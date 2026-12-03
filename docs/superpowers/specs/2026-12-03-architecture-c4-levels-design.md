@@ -1,6 +1,6 @@
 # Architecture as code, revision 2: follow C4's four levels
 
-**Status:** proposed, 2026-12-03. Revises
+**Status:** approved with the C4 audit's amendments, 2026-12-03 (section *Amendments*). Revises
 [the first design](2026-12-03-architecture-as-code-design.md) (built in PR #626) after
 [the audit](../../notes/research/2026-12-03-architecture-audit.md). Base diagrams only; the
 flowcharts (tier ladder, data, run life, agent turn) come later.
@@ -75,11 +75,11 @@ packages, and what a container runs has to be computed.
   package. Example:
 
   ```yaml
-  kind: application        # or: library
-  runs:                    # application only: container id -> entry module
-    comeni.mendel.api: mendel_api.main
-    comeni.mendel.worker: mendel_api.worker
-    comeni.mendel.ai_worker: mendel_api.ai_worker
+  kind: application        # or: library, frontend
+  runs:                    # container id -> entry (module:attribute); see amendments 1 and 2
+    comeni.mendel.api: mendel_api.main:app
+    comeni.mendel.worker: mendel_api.worker:WorkerSettings
+    comeni.mendel.ai_worker: mendel_api.ai_worker:AIWorkerSettings
   components:
     data_scanning:
       title: Data scanning
@@ -153,6 +153,52 @@ several containers.
   - the existing guards, adapted: every package has its file; every Compose service drawn
     or left out; pure libraries tagged `#pure`; no pure library imports an impure one
 - **One more guard:** every container that runs code has at least one component.
+
+### Amendments from the C4 audit (approved 2026-12-03)
+
+[The C4 audit](../../notes/research/2026-12-03-architecture-c4-audit.md) traced every level-2
+arrow to a call site and scored every package's components. Where its findings and the text
+above disagree, these win.
+
+1. **What a container runs is read from its entry surface, not from imports.**
+   - `runs` names `module:attribute`, as Compose does.
+   - The generator reads the entry surface from the AST, in one of three shapes:
+     - a FastAPI app or factory: the modules of the routers it includes, and the apps it mounts;
+     - an arq `WorkerSettings`: each function in `functions` and `cron_jobs`. For a function
+       defined in the worker module itself, the modules its body refers to, including local
+       imports;
+     - a plain module (a CLI, the child process): the module itself.
+   - A component runs in a container when it holds a module of that surface.
+   - Imports (grimp) are used only for `uses` arrows between components, and only direct
+     imports.
+2. **A library is a package that other packages import.** It may also declare `runs`. The
+   compiler (`mendel` CLI), comeni-vendor (its CLI) and comeni-inspect (child process, server
+   runner, measuring step) do.
+3. **Two apps in one module** (Wiener API and event intake) are told apart by `module:attribute`.
+4. **Cross-cutting components** are tagged `crosscutting: true` and hidden from level-3 views by
+   default: error replies, persistence, settings, job-queue plumbing, the app shell, the API
+   client, shared UI. Measured on 2026-12-03, this cuts the level-3 arrows from 84 to 25 in
+   Mendel, from 34 to 14 in Wiener and from 40 to about 15 in the app.
+5. **The app gets level 3**: `frontend/architecture.yml`, with folders as components (`paths`
+   instead of `modules`), and a scan of relative TypeScript imports for `uses`.
+6. **Coverage:** package roots belong to their package. Test support and migration data go in
+   components tagged `test-support` or `migrations`, which views hide.
+7. **Migrations** run at API start; they are a note on both API containers, not a container.
+8. **Thin entries** (the inspection child, the measuring step, both CLIs) link to their
+   library's view instead of getting their own.
+9. **Every hand-written level-2 arrow out of a container that runs code cites its call site**:
+   `metadata { via 'module:function' }`, or a `frontend/src/…` path for the app. A guard checks
+   that each cited function or file exists. Today's model misses 10 traced arrows and draws 2
+   from the wrong box; the rewrite fixes them.
+10. **Deployment is generated from `docker compose -f … config --no-interpolate --format json`**,
+    because the production file is an overlay with `!reset`.
+    - Paths are made relative to the project, so the output is the same on every machine.
+    - Two environments: development and production. The `forget` and `ollama-rocm` overlays are
+      notes, not environments.
+    - It needs Docker, so it is generated and checked in `make architecture`, not in the
+      default suite.
+11. **Package-level `imports` arrows stay** for the overview of all packages. Component-level
+    `uses` arrows are added beside them.
 
 ### What changes from revision 1
 
