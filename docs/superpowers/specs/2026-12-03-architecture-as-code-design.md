@@ -61,12 +61,19 @@ architecture/                       # the LikeC4 project (my call: a top-level f
 packages/<pkg>/architecture.c4      # each package declares itself as a component
 ```
 
-- **A package describes itself beside its code.** Each `packages/<pkg>/architecture.c4` holds
-  its component element with a one- or two-sentence description in plain words. A new package
-  ships its own file, and no central file needs editing. Whether LikeC4 can include files
-  outside its project folder is **for the builder to check** (`likec4.config.json` include
-  paths). If it cannot, `tools/generate_architecture.py` copies them into
-  `architecture/generated/` as a fallback.
+- **A package describes itself beside its code** (operator's choice, 2026-12-03, for modularity).
+  Each `packages/<pkg>/architecture.c4` holds that package's component, written as `model { extend
+  <parent> { … } }`, with one or two sentences in plain words. A new package ships its own file,
+  and deleting a package deletes its description in the same pull request.
+  `likec4.config.json` reads these files with `"include": {"paths": ["../packages"]}`; this was
+  checked in the spike, and LikeC4 1.61.1 validated the files as one model. The defaults
+  (`maxDepth` 3, a warning above 30 files) fit 13 packages.
+- **Where a package sits (my call):** a package goes inside the service that owns it, following
+  CLAUDE.md's source map: `mendel-*`, `comeni-vendor` and `comeni-inspect` under Mendel, and
+  `wiener-*` under Wiener. The packages both services use (`comeni-core`, `comeni-ai`,
+  `comeni-flow`, `dag-core`) sit in a **Shared libraries** box, because an element can have only
+  one parent. The service views pull in the shared packages they use through the generated
+  `imports` arrows.
 - **Generated files are committed**, so the model builds with Node alone and a reviewer sees
   each change in the pull request. A `--check` mode fails when they are stale, as
   `generate_protocol_doc.py --check` does today.
@@ -183,7 +190,6 @@ Mermaid fence in `mkdocs.yml` stays for them.
 
 ## Left to the builder
 
-- Whether package files can live beside packages (above), and the include-path syntax.
 - The exact LikeC4 styling syntax for tag borders and relationship kinds, checked by rendering.
 - Exact names and descriptions, written in plain words and reviewed in the browser.
 
