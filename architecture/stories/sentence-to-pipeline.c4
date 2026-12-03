@@ -1,0 +1,49 @@
+// For anyone: how a sentence becomes a pipeline, and who decides each choice.
+
+views {
+  dynamic view sentence_to_pipeline {
+    title 'How a sentence becomes a pipeline'
+    description 'From a description to a saved pipeline.yml: who decides each choice, and how you can see why'
+    variant sequence
+
+    include
+      researcher,
+      comeni.web,
+      comeni.mendel.api,
+      comeni.mendel.ai_worker,
+      providers,
+      comeni.mendel.mendel_resolver with {
+        title 'The rules engine'
+      },
+      data,
+      comeni.mendel.mendel_compiler with {
+        title 'The Nextflow writer'
+      },
+      comeni.database
+
+    researcher -> comeni.web 'describes the analysis in a sentence'
+    comeni.web -> comeni.mendel.api 'hands the sentence to the builder agent'
+    comeni.mendel.api -> comeni.mendel.ai_worker 'queues the agent\'s turn'
+    comeni.mendel.ai_worker -> providers 'asks the model what to do next'
+    comeni.mendel.ai_worker <- providers 'answers with tool calls only, never pipeline code'
+    comeni.mendel.ai_worker -> comeni.mendel.mendel_resolver 'builds: resolve every choice'
+    comeni.mendel.mendel_resolver -> data 'reads facts measured from your data, in place'
+    alt {
+      when 'the data and the goal force it, or the registry has a convention (tiers 1 and 2)' {
+        comeni.mendel.mendel_resolver -> comeni.mendel.mendel_resolver 'settles it'
+      }
+      when 'a registry rule fits the facts (tier 3)' {
+        comeni.mendel.mendel_resolver -> comeni.mendel.mendel_resolver 'the rule decides; the agent sees it and may override it, giving a reason'
+      }
+      else 'no rule can decide (tier 4)' {
+        comeni.mendel.mendel_resolver -> comeni.mendel.ai_worker 'asks the agent'
+        comeni.mendel.ai_worker -> providers 'the model chooses, with its reason'
+        comeni.mendel.ai_worker -> comeni.database 'records the choice as the AI\'s, flagged for your review'
+      }
+    }
+    comeni.mendel.mendel_resolver -> comeni.mendel.mendel_compiler 'hands over the resolved pipeline'
+    comeni.mendel.mendel_compiler -> comeni.database 'keeps pipeline.yml with every decision and its reason, and the Nextflow files'
+    comeni.web <- comeni.mendel.api 'shows the pipeline, each choice, who made it and why'
+    researcher -> comeni.web 'reviews or changes any choice; it rebuilds at once'
+  }
+}

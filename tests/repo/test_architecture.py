@@ -233,9 +233,12 @@ def test_the_generated_exemption_covers_only_the_generated_tree():
     assert tools in ignored, (
         "docs/reference/tools/ is no longer recognized as generated"
     )
-    strays = {d for d in ignored if d != tools and tools not in d.parents}
+    # The architecture diagram viewer, built by `make architecture-site` from architecture/
+    # (spec 2026-12-03-architecture-as-code): generated, gitignored, and holds no Markdown.
+    trees = {tools, pathlib.Path("docs/assets/architecture")}
+    strays = {d for d in ignored if d not in trees and not trees & set(d.parents)}
     assert not strays, (
-        "the generated-page exemption covers a directory outside docs/reference/tools/: "
+        "the generated-page exemption covers a directory outside the generated trees: "
         f"one of these is now unchecked and nothing says so:\n  {sorted(map(str, strays))}"
     )
 

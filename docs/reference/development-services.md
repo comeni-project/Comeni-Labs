@@ -16,15 +16,8 @@
 
 Mendel builds and explains pipeline artifacts. Wiener launches and observes runs. The browser
 carries a pipeline artifact between them; the two services are not one combined backend.
-
-```mermaid
-flowchart TD
-  UI[Browser app] --> M[Mendel API]
-  M --> A[Pipeline artifact]
-  UI --> W[Wiener API]
-  A --> W
-  W --> N[Nextflow]
-```
+[What Comeni is made of](../explanation/architecture-diagrams.md) draws every service here and
+what each asks of the others, checked against this Compose file.
 
 Start and stop them using the [local stack guide](../how-to/development/local-stack.md).
 

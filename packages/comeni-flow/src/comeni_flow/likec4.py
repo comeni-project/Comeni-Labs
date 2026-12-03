@@ -2,8 +2,9 @@
 
 Each actor is an element kind declared in `architecture/specification.c4`: who acts is the
 colour. A tier is a tag (`#tier12`, `#tier3`, `#tier4`). Anything designed but not built is
-`#planned`. An arrow back to an earlier step, or a retry, is kind `back`, so the main path
-reads first. Pure: it returns text, in declaration order, and the same flow gives the same text.
+`#planned`. An arrow forward is kind `next`, drawn solid; an arrow back to an earlier step,
+or a retry, is kind `back`, drawn faint, so the main path reads first. Pure: it returns text,
+in declaration order, and the same flow gives the same text.
 """
 
 from comeni_flow.protocol import Border, Edge, Protocol
@@ -46,7 +47,7 @@ def to_likec4(protocol: Protocol, parent: str) -> str:
         label = edge.label or edge.case or ""
         title = f" {quote(label)}" if label else ""
         tags = _tags("" if edge.built else "#planned")
-        return f"  {path(edge.source)} {'-[back]->' if back else '->'} {path(edge.target)}{title}{tags}"
+        return f"  {path(edge.source)} {'-[back]->' if back else '-[next]->'} {path(edge.target)}{title}{tags}"
 
     lines += [arrow(e) for e in protocol.edges]
     lines += [

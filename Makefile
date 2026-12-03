@@ -7,7 +7,7 @@
 # Check changes: make test-db, then make check. Use make verify for pipeline execution checks.
 # Each target below describes a command you can run as `make <name>`.
 
-.PHONY: architecture help registry-present buildx-present names-free prepare database-ready check verify slow guards residue links doc-paths doc-sizes test test-db lint fmt types docs docs-status static stub clean demo-seed demo-fake-run \
+.PHONY: architecture architecture-site help registry-present buildx-present names-free prepare database-ready check verify slow guards residue links doc-paths doc-sizes test test-db lint fmt types docs docs-status static stub clean demo-seed demo-fake-run \
 	dev dev-down dev-logs dev-refresh prod prod-down client migrate wiki wiki-tools wiki-serve \
 	ai-up ai-down ai-pull ai-logs
 
@@ -152,12 +152,18 @@ wiki-tools:  ## generate the tool catalogue and registry documentation
 	uv run mendel docs --registry registry/ --out docs/reference/tools/
 	uv run python tools/generate_tools_catalogue.py
 
+# Build the architecture diagrams into the docs tree (git-ignored), so MkDocs copies them into the
+# site and serves them while editing. Hash routes, because a static server has no fallback page.
+architecture-site:  ## build the architecture diagram viewer into docs/assets/architecture/
+	cd architecture && npm ci --no-audit --no-fund --loglevel=error
+	cd architecture && npx likec4 build -o ../docs/assets/architecture --use-hash-history --base ./ --title 'Comeni architecture'
+
 # Generate the tool catalogue before MkDocs builds: mkdocs.yml links to that generated page.
-wiki: wiki-tools  ## build the documentation into site/
+wiki: wiki-tools architecture-site  ## build the documentation into site/
 	uv run --group docs mkdocs build --strict
 
 # Serve documentation on the host without Docker, using WIKI_HOST_PORT when configured.
-wiki-serve: wiki-tools  ## serve documentation on the host with live reload (default localhost:8010)
+wiki-serve: wiki-tools architecture-site  ## serve documentation on the host with live reload (default localhost:8010)
 	uv run --group docs mkdocs serve --dev-addr 127.0.0.1:$(WIKI_PORT)
 
 # -----------------------------------------------------------------------------

@@ -57,7 +57,7 @@ def test_to_likec4_tags_tier_and_planned():
 
 def test_an_edge_back_to_an_earlier_node_is_a_back_edge():
     assert "comeni.shared.comeni_flow.toy_flow.s.check -[back]-> comeni.shared.comeni_flow.toy_flow.s.ask 'back to you'" in OUT
-    assert "toy_flow.s.ask -> comeni.shared.comeni_flow.toy_flow.s.end" in OUT
+    assert "toy_flow.s.ask -[next]-> comeni.shared.comeni_flow.toy_flow.s.end" in OUT
 
 
 def test_an_unbuilt_edge_is_planned():

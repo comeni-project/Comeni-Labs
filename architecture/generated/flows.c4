@@ -18,22 +18,22 @@ model {
     }
   }
 
-  comeni.mendel.mendel_forge.forging_protocol.forge.ask -> comeni.mendel.mendel_forge.forging_protocol.forge.review
-  comeni.mendel.mendel_forge.forging_protocol.forge.review -> comeni.mendel.mendel_forge.forging_protocol.forge.draft 'draft with the AI'
+  comeni.mendel.mendel_forge.forging_protocol.forge.ask -[next]-> comeni.mendel.mendel_forge.forging_protocol.forge.review
+  comeni.mendel.mendel_forge.forging_protocol.forge.review -[next]-> comeni.mendel.mendel_forge.forging_protocol.forge.draft 'draft with the AI'
   comeni.mendel.mendel_forge.forging_protocol.forge.draft -[back]-> comeni.mendel.mendel_forge.forging_protocol.forge.review
-  comeni.mendel.mendel_forge.forging_protocol.forge.review -> comeni.mendel.mendel_forge.forging_protocol.forge.assemble 'all approved'
-  comeni.mendel.mendel_forge.forging_protocol.forge.assemble -> comeni.mendel.mendel_forge.forging_protocol.forge.assembled
+  comeni.mendel.mendel_forge.forging_protocol.forge.review -[next]-> comeni.mendel.mendel_forge.forging_protocol.forge.assemble 'all approved'
+  comeni.mendel.mendel_forge.forging_protocol.forge.assemble -[next]-> comeni.mendel.mendel_forge.forging_protocol.forge.assembled
   comeni.mendel.mendel_forge.forging_protocol.forge.assemble -[back]-> comeni.mendel.mendel_forge.forging_protocol.forge.review 're-opens the blamed piece'
   comeni.mendel.mendel_forge.forging_protocol.forge.assembled -[back]-> comeni.mendel.mendel_forge.forging_protocol.forge.review 'change something'
-  comeni.mendel.mendel_forge.forging_protocol.forge.assembled -> comeni.mendel.mendel_forge.forging_protocol.forge.testing 'run its tests'
-  comeni.mendel.mendel_forge.forging_protocol.forge.testing -> comeni.mendel.mendel_forge.forging_protocol.forge.tested
+  comeni.mendel.mendel_forge.forging_protocol.forge.assembled -[next]-> comeni.mendel.mendel_forge.forging_protocol.forge.testing 'run its tests'
+  comeni.mendel.mendel_forge.forging_protocol.forge.testing -[next]-> comeni.mendel.mendel_forge.forging_protocol.forge.tested
   comeni.mendel.mendel_forge.forging_protocol.forge.testing -[back]-> comeni.mendel.mendel_forge.forging_protocol.forge.assembled 'says what failed'
   comeni.mendel.mendel_forge.forging_protocol.forge.testing -[back]-> comeni.mendel.mendel_forge.forging_protocol.forge.review 'a command landed'
   comeni.mendel.mendel_forge.forging_protocol.forge.tested -[back]-> comeni.mendel.mendel_forge.forging_protocol.forge.review 'change something'
-  comeni.mendel.mendel_forge.forging_protocol.forge.tested -> comeni.mendel.mendel_forge.forging_protocol.forge.publishing 'open pull request'
-  comeni.mendel.mendel_forge.forging_protocol.forge.publishing -> comeni.mendel.mendel_forge.forging_protocol.forge.in_review
+  comeni.mendel.mendel_forge.forging_protocol.forge.tested -[next]-> comeni.mendel.mendel_forge.forging_protocol.forge.publishing 'open pull request'
+  comeni.mendel.mendel_forge.forging_protocol.forge.publishing -[next]-> comeni.mendel.mendel_forge.forging_protocol.forge.in_review
   comeni.mendel.mendel_forge.forging_protocol.forge.publishing -[back]-> comeni.mendel.mendel_forge.forging_protocol.forge.tested 'says what refused it'
-  comeni.mendel.mendel_forge.forging_protocol.forge.in_review -> comeni.mendel.mendel_forge.forging_protocol.forge.merged 'CI green: approve'
+  comeni.mendel.mendel_forge.forging_protocol.forge.in_review -[next]-> comeni.mendel.mendel_forge.forging_protocol.forge.merged 'CI green: approve'
   comeni.mendel.mendel_forge.forging_protocol.forge.in_review -[back]-> comeni.mendel.mendel_forge.forging_protocol.forge.tested 'closed on GitHub'
   comeni.mendel.mendel_forge.forging_protocol.forge.in_review -[back]-> comeni.mendel.mendel_forge.forging_protocol.forge.review 'change something'
 }

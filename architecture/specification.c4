@@ -114,6 +114,11 @@ specification {
     color gray
     line dotted
   }
+  relationship next {
+    notation 'The flow moves on'
+    color primary
+    line solid
+  }
   relationship back {
     notation 'Goes back to an earlier step'
     color muted

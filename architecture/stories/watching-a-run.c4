@@ -1,0 +1,35 @@
+// For anyone: what happens when a pipeline runs.
+
+views {
+  dynamic view watching_a_run {
+    title 'How a run is watched'
+    description 'Wiener starts Nextflow, records each event as it happens, and the app shows the outcome'
+    variant sequence
+
+    include
+      researcher,
+      comeni.web,
+      comeni.wiener.api,
+      comeni.wiener.wiener_core with {
+        title 'The run recorder'
+      },
+      comeni.queue,
+      comeni.wiener.worker,
+      docker_host,
+      data,
+      comeni.wiener.ingest,
+      comeni.database
+
+    researcher -> comeni.web 'starts a run of a built pipeline'
+    comeni.web -> comeni.wiener.api 'submits the run'
+    comeni.wiener.api -> comeni.queue 'queues it'
+    comeni.queue -> comeni.wiener.worker 'hands the run to the worker'
+    comeni.wiener.worker -> docker_host 'launches Nextflow, each step in a container pinned by digest'
+    docker_host -> data 'reads the input files where they are'
+    docker_host -> comeni.wiener.ingest 'sends each event as it happens'
+    comeni.wiener.ingest -> comeni.database 'records the event'
+    comeni.wiener.ingest -> comeni.queue 'streams it live'
+    comeni.wiener.api -> comeni.wiener.wiener_core 'folds the events into the run\'s state'
+    comeni.web <- comeni.wiener.api 'shows progress, and opens a failure on what failed'
+  }
+}

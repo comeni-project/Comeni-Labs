@@ -9,6 +9,9 @@ This page explains component ownership and the construction path. Use the
 [the invariants](invariants.md) for design constraints, and
 [the builder agent](builder-agent.md) for how a conversation builds a pipeline.
 
+**See it:** the [architecture diagrams](architecture-diagrams.md) draw the parts named here, and
+how data and choices move between them, from a model checked against the code.
+
 ## Component ownership
 
 | Component | Responsibility | Boundary |

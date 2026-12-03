@@ -1,7 +1,8 @@
 # The four tiers
 
 Every module choice and important setting exits at one tier. The tier tells you how the choice
-was justified and how much attention it needs.
+was justified and how much attention it needs. [How a sentence becomes a
+pipeline](architecture-diagrams.md) shows where in Comeni each tier is decided.
 
 ```mermaid
 flowchart TD
