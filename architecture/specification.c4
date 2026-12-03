@@ -1,0 +1,122 @@
+// The vocabulary of Comeni's architecture model. Every kind and tag says what it means in
+// `notation`, which LikeC4 shows as the diagram's key.
+
+specification {
+
+  // ---- Structure ----------------------------------------------------------------------
+  element person {
+    notation 'A person who uses Comeni'
+    style {
+      shape person
+      color indigo
+    }
+  }
+  element system {
+    notation 'Comeni itself'
+  }
+  element external {
+    notation 'A system outside Comeni that it talks to'
+    style {
+      color gray
+    }
+  }
+  element subsystem {
+    notation 'A part of Comeni with its own job'
+    style {
+      opacity 10%
+    }
+  }
+  element container {
+    notation 'Something that runs: a service, a worker or the app'
+    style {
+      color primary
+    }
+  }
+  element store {
+    notation 'Where data is kept'
+    style {
+      shape cylinder
+      color sky
+    }
+  }
+  element component {
+    notation 'A Python package in this repository'
+    style {
+      color secondary
+    }
+  }
+
+  // ---- Engine flows (generated from comeni_flow) ----------------------------------------
+  element flow {
+    notation 'A flow the engine runs, drawn from its declaration'
+    style {
+      opacity 5%
+    }
+  }
+  element stage {
+    notation 'A stage of a flow'
+    style {
+      opacity 5%
+      border dotted
+    }
+  }
+  element you {
+    notation 'You act here'
+    style {
+      color blue
+    }
+  }
+  element engine {
+    notation 'The engine acts: same input, same answer'
+    style {
+      color green
+    }
+  }
+  element ai {
+    notation 'The AI acts: typed answers only, always marked'
+    style {
+      color amber
+    }
+  }
+  element safety {
+    notation 'A safety level: what the AI may see'
+    style {
+      color indigo
+    }
+  }
+  element stop {
+    notation 'A stop: it cannot continue'
+    style {
+      color red
+    }
+  }
+
+  // ---- Tags --------------------------------------------------------------------------
+  tag pure {
+    color green
+  }
+  tag tier12 {
+    color green
+  }
+  tag tier3 {
+    color amber
+  }
+  tag tier4 {
+    color red
+  }
+  tag planned {
+    color gray
+  }
+
+  // ---- Relationship kinds --------------------------------------------------------------
+  relationship imports {
+    notation 'Imports from'
+    color gray
+    line dotted
+  }
+  relationship back {
+    notation 'Goes back to an earlier step'
+    color muted
+    line dotted
+  }
+}

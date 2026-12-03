@@ -1,0 +1,34 @@
+// Comeni and the people and systems around it.
+
+model {
+  researcher = person 'Researcher' {
+    description 'Describes an analysis in a sentence, reviews what was decided and why, then runs it'
+  }
+  operator = person 'Operator' {
+    description 'Installs Comeni, chooses its AI models and settings, and keeps the tool registry current'
+  }
+
+  providers = external 'AI model provider' {
+    description 'A hosted model reached by API key or subscription sign-in, or a local endpoint'
+  }
+  github = external 'GitHub' {
+    description 'Holds the tool registry and its releases; forged tools are proposed there as pull requests'
+  }
+  docker_host = external 'Docker and Nextflow' {
+    description 'Where pipelines actually run, each step in a container pinned by digest'
+  }
+  data = external 'Your data folders' {
+    description 'Sequencing files and references, read where they are and never copied'
+  }
+
+  comeni = system 'Comeni' {
+    description 'Builds a Nextflow pipeline from a description, records why each choice was made, runs it and shows the result'
+  }
+
+  researcher -> comeni 'describes, reviews and runs analyses in'
+  operator -> comeni 'installs and configures'
+  comeni -> providers 'asks for typed choices, each with its reason'
+  comeni -> github 'follows registry releases and proposes forged tools to'
+  comeni -> docker_host 'runs pipelines on'
+  comeni -> data 'measures facts about, in place'
+}

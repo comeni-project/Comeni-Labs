@@ -1,0 +1,129 @@
+// What Comeni is made of. Each container names its Compose service in `metadata.compose`;
+// tests/repo/test_architecture.py checks that every service is drawn or deliberately left out.
+
+model {
+  extend comeni {
+
+    web = container 'The app' {
+      description 'What people see: Data, Build, Run, Registry, Forge and Settings'
+      technology 'React, served by nginx'
+      metadata {
+        compose 'web'
+      }
+    }
+
+    mendel = subsystem 'Mendel: describe and build' {
+      description 'Turns a description into a pipeline, with every choice and its reason kept'
+
+      api = container 'Mendel API' {
+        description 'Pipeline building, the builder agent conversation, the registry and the forge'
+        technology 'Python, FastAPI'
+        metadata {
+          compose 'api'
+        }
+      }
+      worker = container 'Mendel worker' {
+        description 'Background jobs: checks, source checks and forging steps'
+        technology 'Python, arq'
+        metadata {
+          compose 'mendel-worker'
+        }
+      }
+      ai_worker = container 'AI worker' {
+        description 'Model calls for the builder conversation and the forge, on their own queue'
+        technology 'Python, arq'
+        metadata {
+          compose 'ai-worker'
+        }
+      }
+    }
+
+    wiener = subsystem 'Wiener: run and watch' {
+      description 'Runs a built pipeline with Nextflow and records what happened'
+
+      api = container 'Wiener API' {
+        description 'Starts runs, reports on them, and holds execution settings'
+        technology 'Python, FastAPI'
+        metadata {
+          compose 'wiener-api'
+        }
+      }
+      worker = container 'Wiener worker' {
+        description 'Launches each run through Nextflow and manages it while it runs'
+        technology 'Python, arq'
+        metadata {
+          compose 'wiener-worker'
+        }
+      }
+      ingest = container 'Event intake' {
+        description 'Receives Nextflow events as a run happens, for the record and the live view'
+        technology 'Python, FastAPI'
+        metadata {
+          compose 'wiener-ingest'
+        }
+      }
+      term = container 'Run console' {
+        description 'Nextflow output and shells in a run folder, behind the Wiener token'
+        technology 'Python, WebSocket'
+        metadata {
+          compose 'wiener-term'
+        }
+      }
+    }
+
+    shared = subsystem 'Shared libraries' {
+      description 'Packages both Mendel and Wiener build on'
+    }
+
+    database = store 'Database' {
+      description 'Pipelines, decisions, conversations and runs; Mendel and Wiener each have their own'
+      technology 'PostgreSQL'
+      metadata {
+        compose 'postgres'
+      }
+    }
+    queue = store 'Job queue' {
+      description 'Background jobs, and the live event stream of each run'
+      technology 'Redis'
+      metadata {
+        compose 'redis'
+      }
+    }
+    registry = store 'Tool registry' {
+      description 'Tool contracts, rules and measurers: a clone of a comeni-registry release'
+      technology 'Files, from Git'
+    }
+    ollama = container 'Local models (optional)' {
+      description 'Serves AI models on this machine instead of a hosted provider'
+      technology 'Ollama'
+      metadata {
+        compose 'ollama'
+      }
+    }
+  }
+
+  // Who talks to whom, by intent.
+  researcher -> comeni.web 'describes, reviews and runs analyses in'
+  operator -> comeni.web 'chooses models and settings in'
+  comeni.web -> comeni.mendel.api 'builds, changes and explains pipelines through'
+  comeni.web -> comeni.wiener.api 'starts and watches runs through'
+  comeni.web -> comeni.wiener.term 'opens a run console through'
+  comeni.mendel.api -> comeni.database 'keeps pipelines and decisions in'
+  comeni.mendel.api -> comeni.queue 'queues jobs and model calls on'
+  comeni.mendel.api -> comeni.registry 'reads tools and rules from'
+  comeni.mendel.api -> data 'measures facts about, in a child process with hard limits'
+  comeni.mendel.worker -> comeni.queue 'takes jobs from'
+  comeni.mendel.worker -> github 'opens forged tools as pull requests on'
+  comeni.mendel.worker -> comeni.wiener.api 'runs a forged tool\'s tests through'
+  comeni.mendel.ai_worker -> comeni.queue 'takes model calls from'
+  comeni.mendel.ai_worker -> providers 'asks for typed choices, each with its reason'
+  comeni.mendel.ai_worker -> comeni.ollama 'or asks the local models'
+  comeni.wiener.api -> comeni.database 'keeps runs in'
+  comeni.wiener.api -> comeni.queue 'queues runs on'
+  comeni.wiener.worker -> comeni.queue 'takes runs from'
+  comeni.wiener.worker -> docker_host 'launches Nextflow on'
+  docker_host -> comeni.wiener.ingest 'sends run events to'
+  comeni.wiener.ingest -> comeni.queue 'streams live events through'
+  comeni.wiener.ingest -> comeni.database 'records events in'
+  comeni.wiener.worker -> data 'mounts read-only for a run'
+}

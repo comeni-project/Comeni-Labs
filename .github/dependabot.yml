@@ -30,3 +30,13 @@ updates:
         patterns: ["*"]
     commit-message:
       prefix: build
+
+  - package-ecosystem: npm
+    directory: /architecture
+    schedule:
+      interval: weekly
+    groups:
+      architecture:
+        patterns: ["*"]
+    commit-message:
+      prefix: build

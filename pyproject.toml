@@ -73,10 +73,12 @@ testpaths = ["tests", "packages", "registry/measurers"]
 markers = [
     "slow: needs Docker and Nextflow; run nightly, not on a pull request",
     "real_settings: read settings from the real Postgres store, not the suite's empty one",
+    "architecture: reads the exported LikeC4 model; make architecture runs them",
 ]
 # Load isolated database configuration before test imports, including package-only runs.
-# Keep execution tests out of the default suite; make slow selects them with -m slow.
-addopts = "--import-mode=importlib -p support.pytest_bootstrap -m 'not slow'"
+# Keep execution tests out of the default suite; make slow selects them with -m slow. The
+# architecture guards need the exported model; make architecture selects them.
+addopts = "--import-mode=importlib -p support.pytest_bootstrap -m 'not slow and not architecture'"
 
 # pytest-asyncio handles explicitly marked async tests and its own decorated fixtures.
 # Sync tests that call asyncio.run() are unaffected by this mode.

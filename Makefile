@@ -7,7 +7,7 @@
 # Check changes: make test-db, then make check. Use make verify for pipeline execution checks.
 # Each target below describes a command you can run as `make <name>`.
 
-.PHONY: help registry-present buildx-present names-free prepare database-ready check verify slow guards residue links doc-paths doc-sizes test test-db lint fmt types docs docs-status static stub clean demo-seed demo-fake-run \
+.PHONY: architecture help registry-present buildx-present names-free prepare database-ready check verify slow guards residue links doc-paths doc-sizes test test-db lint fmt types docs docs-status static stub clean demo-seed demo-fake-run \
 	dev dev-down dev-logs dev-refresh prod prod-down client migrate wiki wiki-tools wiki-serve \
 	ai-up ai-down ai-pull ai-logs
 
@@ -61,7 +61,7 @@ help:  ## list available commands
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed 's/:.*##/\t/' | expand -t20
 
 # Use after editing code or documentation: this combines the regular tests and consistency checks.
-check: registry-present lint test types docs docs-status links doc-paths doc-sizes  ## run repository checks and tests; use test-db for database coverage
+check: registry-present lint test types docs architecture docs-status links doc-paths doc-sizes  ## run repository checks and tests; use test-db for database coverage
 
 # Keep the stages sequential, even when the caller passes -j; stop at the first failure.
 # Use before validating a release or a change that affects pipeline execution.
@@ -134,6 +134,15 @@ docs:  ## check generated diagnostics, protocol, and schema reference documentat
 	uv run python tools/generate_diagnostics_doc.py --check
 	uv run python tools/generate_protocol_doc.py --check
 	uv run python tools/check_reference.py --check
+
+# The LikeC4 model in architecture/: validate it, check its format, export it, then run the
+# pytest guards that compare it with the packages, Compose services and pure-package list.
+architecture:  ## check the architecture model against the code (needs Node 22)
+	cd architecture && npm ci --no-audit --no-fund --loglevel=error
+	cd architecture && npx likec4 validate --max-warnings 0
+	cd architecture && npx likec4 format --check
+	cd architecture && npx likec4 export json -o .build/model.json
+	uv run pytest -m architecture -v || [ $$? -eq 5 ]
 
 # Check that documentation distinguishes implemented features from planned ones.
 docs-status:  ## check wiki implementation-status labels
