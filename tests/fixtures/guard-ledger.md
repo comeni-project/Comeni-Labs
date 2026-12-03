@@ -5792,3 +5792,7 @@ contract gained `pad: 4` (comeni-registry `multiqc-pad`, 5f2407b).
   (`pure packages importing impure ones: [...]`), and `tools/generate_architecture.py --check`
   (`test_the_generated_architecture_is_fresh`) failed on the same edit (`imports.c4 disagrees with the code`).
   Both pass after regenerating.
+- 2026-12-03, `likec4 validate` as the rename guard: renaming `mendel_resolver` to `rules_engine` in
+  `packages/mendel-resolver/architecture.c4` failed validation (`architecture/generated/imports.c4 Line 9: Could not
+  resolve reference to Referenceable named 'mendel_resolver'`, and the story view naming it); valid again after the
+  revert.

@@ -1,8 +1,8 @@
 """Forging's rules: the AI proposes, a person decides, nothing is overwritten (spec §2)."""
 
 import pytest
-from comeni_flow.likec4 import to_likec4
 from comeni_flow.interpret import Refused
+from comeni_flow.likec4 import to_likec4
 from mendel_forge.forging.model import Actor, Adaptation, Command, Move, Piece, Status
 from mendel_forge.forging.protocol import FORGING
 from mendel_forge.forging.rules import apply, next_piece, ready_to_assemble

@@ -49,13 +49,13 @@ and the pure-package list.
 - Produces: element ids `researcher`, `providers`, `github`, `docker_host`, `comeni`, `comeni.mendel`, `comeni.wiener`, `comeni.shared` (kind `subsystem`), and the containers under them with `metadata { compose '<service>' }`. Kinds: `person`, `system`, `external`, `subsystem`, `container`, `store`, `component`, `flow`, `stage`, `you`, `engine`, `ai`, `safety`, `stop`. Tags: `#pure`, `#tier12`, `#tier3`, `#tier4`, `#planned`. Relationship kinds: `imports`, `back`.
 - Produces: `make architecture` = `cd architecture && npm ci && npx likec4 validate --max-warnings 0 && npx likec4 format --check && npx likec4 export json -o .build/model.json`, then `uv run pytest -m architecture -v`.
 
-- [ ] **Step 1:** `npm init` in `architecture/` with `"private": true`, then `npm i -D likec4@1.61.1 --save-exact`. Write `likec4.config.json`: `{"name": "comeni", "title": "Comeni", "include": {"paths": ["../packages"]}}`.
-- [ ] **Step 2:** Write `specification.c4`. Give every kind and tag a `notation` line, which becomes the legend; the wording of the old `_KEY` in `comeni_flow/diagram.py` is the starting point. Use theme colours, not hex: `you` blue, `engine` green, `ai` amber, `safety` indigo, `stop` red. `#planned` is a dashed border at opacity about 50%. `#tier3` and `#tier4` get a thicker border, styled per view with `style * where tag is #tier4 { … }` or global styles. `imports` is thin and grey. `back` is dotted and muted.
-- [ ] **Step 3:** Write `context.c4`: people, the external systems (AI model providers, GitHub, the Docker host and Nextflow) and the `comeni` system, with one-sentence descriptions in plain words. Write `containers.c4`: subsystems `mendel`, `wiener`, `shared` ("Shared libraries"), and one container or store per Compose service, except the left-outs named in Task 3. Use `technology` and `metadata { compose 'api' }` and so on. Hand-write the relationships between containers, each labelled by intent (C4 rule: no bare "uses").
-- [ ] **Step 4:** Run `cd architecture && npx likec4 validate --max-warnings 0 && npx likec4 format --check`. Expected: `✓ Valid`, exit 0. Run `npx likec4 format` first if the check fails on whitespace.
-- [ ] **Step 5:** Add the Makefile target and add `architecture` to `check`'s prerequisites. Add the pytest marker (`"architecture: reads the exported LikeC4 model; make architecture runs them"`) and extend `addopts` to `-m 'not slow and not architecture'`. In CI, add job `architecture` (checkout, `astral-sh/setup-uv` pinned by SHA as in `check`, setup-node 22 with `cache-dependency-path: architecture/package-lock.json`, `uv sync --locked`, `make architecture`). In dependabot, add `npm` for `/architecture`, monthly, like the others.
-- [ ] **Step 6:** Run `make architecture`. Expected: validate passes, and pytest reports "no tests ran" (exit 5 is fine for now; Task 3 adds tests). If exit 5 breaks Make, guard it with `|| [ $$? -eq 5 ]` until Task 3, then remove that.
-- [ ] **Step 7:** Commit: `feat(architecture): LikeC4 project, vocabulary, context and containers`.
+- [x] **Step 1:** `npm init` in `architecture/` with `"private": true`, then `npm i -D likec4@1.61.1 --save-exact`. Write `likec4.config.json`: `{"name": "comeni", "title": "Comeni", "include": {"paths": ["../packages"]}}`.
+- [x] **Step 2:** Write `specification.c4`. Give every kind and tag a `notation` line, which becomes the legend; the wording of the old `_KEY` in `comeni_flow/diagram.py` is the starting point. Use theme colours, not hex: `you` blue, `engine` green, `ai` amber, `safety` indigo, `stop` red. `#planned` is a dashed border at opacity about 50%. `#tier3` and `#tier4` get a thicker border, styled per view with `style * where tag is #tier4 { … }` or global styles. `imports` is thin and grey. `back` is dotted and muted.
+- [x] **Step 3:** Write `context.c4`: people, the external systems (AI model providers, GitHub, the Docker host and Nextflow) and the `comeni` system, with one-sentence descriptions in plain words. Write `containers.c4`: subsystems `mendel`, `wiener`, `shared` ("Shared libraries"), and one container or store per Compose service, except the left-outs named in Task 3. Use `technology` and `metadata { compose 'api' }` and so on. Hand-write the relationships between containers, each labelled by intent (C4 rule: no bare "uses").
+- [x] **Step 4:** Run `cd architecture && npx likec4 validate --max-warnings 0 && npx likec4 format --check`. Expected: `✓ Valid`, exit 0. Run `npx likec4 format` first if the check fails on whitespace.
+- [x] **Step 5:** Add the Makefile target and add `architecture` to `check`'s prerequisites. Add the pytest marker (`"architecture: reads the exported LikeC4 model; make architecture runs them"`) and extend `addopts` to `-m 'not slow and not architecture'`. In CI, add job `architecture` (checkout, `astral-sh/setup-uv` pinned by SHA as in `check`, setup-node 22 with `cache-dependency-path: architecture/package-lock.json`, `uv sync --locked`, `make architecture`). In dependabot, add `npm` for `/architecture`, monthly, like the others.
+- [x] **Step 6:** Run `make architecture`. Expected: validate passes, and pytest reports "no tests ran" (exit 5 is fine for now; Task 3 adds tests). If exit 5 breaks Make, guard it with `|| [ $$? -eq 5 ]` until Task 3, then remove that.
+- [x] **Step 7:** Commit: `feat(architecture): LikeC4 project, vocabulary, context and containers`.
 
 ### Task 2: `comeni_flow.likec4.to_likec4`
 
@@ -66,7 +66,7 @@ and the pure-package list.
 **Interfaces:**
 - Produces: `to_likec4(protocol: Protocol, parent: str) -> str`. It returns a complete `.c4` fragment: `model { extend <parent> { <fid> = flow '<title>' { <stage> = stage '<title>' { <node> = <actor> '<label>' [{ #tags }] } } } <edges> }` plus `views { view <fid> of <parent>.<fid> { title '<title>'  include <parent>.<fid>.**  autoLayout TopBottom } }`, where `fid = protocol.slug.replace("-", "_")`. It also produces `quote(text: str) -> str` (single-quoted, with `\'` escaped) for Task 4's reuse.
 
-- [ ] **Step 1: Write the failing tests** (use the toy `_flow()` shape from `test_flow_protocol.py`, copied locally):
+- [x] **Step 1: Write the failing tests** (use the toy `_flow()` shape from `test_flow_protocol.py`, copied locally):
 
 ```python
 def test_to_likec4_nests_every_node_under_its_stage():
@@ -91,10 +91,10 @@ def test_to_likec4_is_deterministic():
     assert to_likec4(_flow(), "p") == to_likec4(_flow(), "p")
 ```
 
-- [ ] **Step 2:** Run `uv run pytest packages/comeni-flow/tests/test_flow_likec4.py -v`. Expected: FAIL, because `comeni_flow.likec4` does not exist.
-- [ ] **Step 3:** Implement it. An edge is `back` when `edge.returns` is set or its target's index in `protocol.nodes` is lower than its source's. An unbuilt edge gets `{ #planned }`. Its label is `edge.label or edge.case or ""`; an empty label is omitted. Node ids keep the protocol's ids. Export `to_likec4` from `comeni_flow/__init__.py` in place of `to_mermaid`, but leave `diagram.py` itself in place until Task 5.
-- [ ] **Step 4:** Run the tests again. Expected: PASS. Run `make guards` to confirm comeni-flow's purity guard still passes.
-- [ ] **Step 5:** Commit: `feat(comeni-flow): to_likec4 draws a flow as a LikeC4 model and view`.
+- [x] **Step 2:** Run `uv run pytest packages/comeni-flow/tests/test_flow_likec4.py -v`. Expected: FAIL, because `comeni_flow.likec4` does not exist.
+- [x] **Step 3:** Implement it. An edge is `back` when `edge.returns` is set or its target's index in `protocol.nodes` is lower than its source's. An unbuilt edge gets `{ #planned }`. Its label is `edge.label or edge.case or ""`; an empty label is omitted. Node ids keep the protocol's ids. Export `to_likec4` from `comeni_flow/__init__.py` in place of `to_mermaid`, but leave `diagram.py` itself in place until Task 5.
+- [x] **Step 4:** Run the tests again. Expected: PASS. Run `make guards` to confirm comeni-flow's purity guard still passes.
+- [x] **Step 5:** Commit: `feat(comeni-flow): to_likec4 draws a flow as a LikeC4 model and view`.
 
 ### Task 3: A component beside each package, and the guards
 
@@ -106,7 +106,7 @@ def test_to_likec4_is_deterministic():
 - Consumes: Task 1's `make architecture` and `architecture/.build/model.json` (keys `elements`, `relations`; an element has `id`, `kind`, `title`, `tags`, `metadata`).
 - Produces: element `comeni.<group>.<pkg_underscored>` per package, kind `component`, `metadata { package '<dir>' }`, and `#pure` on the seven pure packages.
 
-- [ ] **Step 1: Write the guards** (`pytestmark = pytest.mark.architecture`). Load the JSON once in a module fixture, and fail with "run make architecture" if it is missing.
+- [x] **Step 1: Write the guards** (`pytestmark = pytest.mark.architecture`). Load the JSON once in a module fixture, and fail with "run make architecture" if it is missing.
 
 ```python
 PURE = {"comeni-core", "comeni-flow", "mendel-resolver", "mendel-compiler",
@@ -124,16 +124,16 @@ def test_no_import_leaves_a_pure_package_for_an_impure_one():  # over kind == "i
 ```
 
 Each test first asserts that the collection it loops over is non-empty (testing guide rule).
-- [ ] **Step 2:** Run `make architecture`. Expected: the package and pure tests FAIL, because no package files exist yet.
-- [ ] **Step 3:** Write the 13 `architecture.c4` files: `model { extend comeni.<group> { <id> = component '<dir-name>' { description '<one or two plain sentences>'  technology 'Python'  metadata { package '<dir>' }  [#pure] } } }`. Take the descriptions from each package's README or its `pyproject.toml` description, rewritten plainly.
-- [ ] **Step 4:** Run `make architecture`. Expected: all four pass. The imports test passes trivially until Task 4 generates imports. Note that in the ledger, and re-verify the failure in Task 4.
-- [ ] **Step 5: Ledger.** For each guard, break it once and paste the failure line:
+- [x] **Step 2:** Run `make architecture`. Expected: the package and pure tests FAIL, because no package files exist yet.
+- [x] **Step 3:** Write the 13 `architecture.c4` files: `model { extend comeni.<group> { <id> = component '<dir-name>' { description '<one or two plain sentences>'  technology 'Python'  metadata { package '<dir>' }  [#pure] } } }`. Take the descriptions from each package's README or its `pyproject.toml` description, rewritten plainly.
+- [x] **Step 4:** Run `make architecture`. Expected: all four pass. The imports test passes trivially until Task 4 generates imports. Note that in the ledger, and re-verify the failure in Task 4.
+- [x] **Step 5: Ledger.** For each guard, break it once and paste the failure line:
   - delete `#pure` from `dag-core`
   - move one package's file away
   - add a fake `services: x:` entry to a scratch copy of the Compose file read via an env override, or temporarily edit the file and revert
 
   Restore after each.
-- [ ] **Step 6:** Commit: `feat(architecture): packages describe themselves; guards keep the model honest`.
+- [x] **Step 6:** Commit: `feat(architecture): packages describe themselves; guards keep the model honest`.
 
 ### Task 4: `tools/generate_architecture.py`, with flows and imports generated and checked
 
@@ -145,7 +145,7 @@ Each test first asserts that the collection it loops over is non-empty (testing 
 - Consumes: `to_likec4`, `quote` (Task 2); package placement (Global Constraints).
 - Produces: `element_of(package: str) -> str` (for example `"mendel-resolver"` → `"comeni.mendel.mendel_resolver"`), `FLOWS: tuple[tuple[Protocol, str], ...] = ((FORGING, "mendel-forge"),)`, `files() -> dict[str, str]` (relative path → text), and the CLI `--check` that exits 1 listing stale or orphaned files plus the command to run.
 
-- [ ] **Step 1: Write the failing tests** (default suite, no marker):
+- [x] **Step 1: Write the failing tests** (default suite, no marker):
 
 ```python
 def test_the_generated_architecture_is_fresh():  # subprocess `tools/generate_architecture.py --check` → rc 0
@@ -157,11 +157,11 @@ def test_imports_name_only_workspace_packages():  # every `-[imports]->` line's 
 def test_the_forging_flow_is_generated():  # "forging_protocol = flow" in files()["generated/flows.c4"]
 ```
 
-- [ ] **Step 2:** Run them. Expected: FAIL (no module).
-- [ ] **Step 3:** Implement it. Imports come from `grimp.build_graph(*modules)`, with modules taken from `packages/*/src/*` and `as_packages=True` on `direct_import_exists` or `find_shortest_chain`; use direct imports only. Write one `<a> -[imports]-> <b>` line per ordered pair, sorted. Flows: `to_likec4(protocol, element_of(owner))` for each entry in `FLOWS`, joined in order. Write mode removes a file in `architecture/generated/` that carries the banner and is no longer produced, and reports one without the banner. Follow `generate_protocol_doc.py`'s behaviour.
-- [ ] **Step 4:** Run `uv run python tools/generate_architecture.py`, then `make architecture`. Expected: validate passes with the generated files, and all guards pass, `test_no_import_leaves_a_pure_package_for_an_impure_one` now over real edges (assert there are more than 0 imports edges). Re-break it once by adding a fake `mendel_resolver -[imports]-> mendel_api` line by hand, and record the failure in the ledger.
-- [ ] **Step 5:** Add `uv run python tools/generate_architecture.py --check` to the `docs` Make target, beside the existing checks.
-- [ ] **Step 6:** Commit: `feat(architecture): generate engine flows and package imports; check them`.
+- [x] **Step 2:** Run them. Expected: FAIL (no module).
+- [x] **Step 3:** Implement it. Imports come from `grimp.build_graph(*modules)`, with modules taken from `packages/*/src/*` and `as_packages=True` on `direct_import_exists` or `find_shortest_chain`; use direct imports only. Write one `<a> -[imports]-> <b>` line per ordered pair, sorted. Flows: `to_likec4(protocol, element_of(owner))` for each entry in `FLOWS`, joined in order. Write mode removes a file in `architecture/generated/` that carries the banner and is no longer produced, and reports one without the banner. Follow `generate_protocol_doc.py`'s behaviour.
+- [x] **Step 4:** Run `uv run python tools/generate_architecture.py`, then `make architecture`. Expected: validate passes with the generated files, and all guards pass, `test_no_import_leaves_a_pure_package_for_an_impure_one` now over real edges (assert there are more than 0 imports edges). Re-break it once by adding a fake `mendel_resolver -[imports]-> mendel_api` line by hand, and record the failure in the ledger.
+- [x] **Step 5:** Add `uv run python tools/generate_architecture.py --check` to the `docs` Make target, beside the existing checks.
+- [x] **Step 6:** Commit: `feat(architecture): generate engine flows and package imports; check them`.
 
 ### Task 5: Retire the Mermaid protocol system
 
@@ -169,10 +169,10 @@ def test_the_forging_flow_is_generated():  # "forging_protocol = flow" in files(
 - Delete: `packages/comeni-flow/src/comeni_flow/diagram.py`, `tools/generate_protocol_doc.py`, `tests/repo/test_protocol_doc.py`, `docs/explanation/diagrams/forging-protocol.md` (and the empty folder)
 - Modify: `packages/comeni-flow/tests/test_flow_protocol.py` (drop `test_to_mermaid_draws_each_node` and its import), `packages/mendel-forge/tests/test_forge_forging_rules.py:120` (the test asserts FORGING's nodes appear in `to_likec4(FORGING, "x")` instead), `packages/comeni-flow/src/comeni_flow/protocol.py` (module docstring and `Protocol.slug` docstring now say "the view's id in the architecture model"), `Makefile` (`docs` target drops `generate_protocol_doc.py --check`), `mkdocs.yml:164`, `docs/explanation/index.md:21`
 
-- [ ] **Step 1:** Delete and edit as listed. In `mkdocs.yml`, replace the *Forging protocol diagram* nav entry with `Architecture diagrams: explanation/architecture-diagrams.md`; Task 6 writes that page. In `docs/explanation/index.md`, the forging question links to that page.
-- [ ] **Step 2:** Run `grep -rn "to_mermaid\|generate_protocol_doc\|explanation/diagrams" --include='*.py' --include='*.md' --include='*.yml' . | grep -v -E 'archive/|superpowers/|guard-ledger'`. Expected: no output.
-- [ ] **Step 3:** Run `uv run pytest packages/comeni-flow packages/mendel-forge/tests/test_forge_forging_rules.py tests/repo -q` (pure tests only; no database run in parallel). Expected: PASS.
-- [ ] **Step 4:** Commit: `refactor: retire the Mermaid protocol diagrams; the architecture model draws flows`.
+- [x] **Step 1:** Delete and edit as listed. In `mkdocs.yml`, replace the *Forging protocol diagram* nav entry with `Architecture diagrams: explanation/architecture-diagrams.md`; Task 6 writes that page. In `docs/explanation/index.md`, the forging question links to that page.
+- [x] **Step 2:** Run `grep -rn "to_mermaid\|generate_protocol_doc\|explanation/diagrams" --include='*.py' --include='*.md' --include='*.yml' . | grep -v -E 'archive/|superpowers/|guard-ledger'`. Expected: no output.
+- [x] **Step 3:** Run `uv run pytest packages/comeni-flow packages/mendel-forge/tests/test_forge_forging_rules.py tests/repo -q` (pure tests only; no database run in parallel). Expected: PASS.
+- [x] **Step 4:** Commit: `refactor: retire the Mermaid protocol diagrams; the architecture model draws flows`.
 
 ### Task 6: The views, the wiki page, and publishing
 
@@ -184,28 +184,40 @@ def test_the_forging_flow_is_generated():  # "forging_protocol = flow" in files(
 - Consumes: the element ids from Tasks 1 to 4.
 - Produces: view ids `world`, `sentence_to_pipeline`, `watching_a_run`, `forging_protocol` (generated), `containers`, `inside_mendel`, `inside_wiener`, `packages`, and the published path `docs/assets/architecture/` (built, gitignored).
 
-- [ ] **Step 1: Story views.**
+- [x] **Step 1: Story views.**
   - `world`: the researcher, Comeni and its external systems.
   - `sentence_to_pipeline`: a dynamic view from researcher → app → Mendel API → builder agent → resolver. Use `alt { when 'a rule decides (tier 3)' { … } else 'no rule can: the AI chooses, with its reason, flagged for you (tier 4)' { … } }`, then compiler → `pipeline.yml` in the store. Check the step order against `docs/explanation/builder-agent.md`.
   - `watching_a_run`: app → Wiener API → worker → Nextflow on the Docker host → events folded → the app shows the outcome.
   - Story elements link to their detail views (`navigateTo`).
   - If `alt` misbehaves in 1.61.1, split the view into two dynamic views joined by `navigateTo`, and record the deviation here.
-- [ ] **Step 2: Contributor views.**
+- [x] **Step 2: Contributor views.**
   - `containers`: `view of comeni { include * }`.
   - `inside_mendel`: `view of comeni.mendel { include *, -> comeni.shared.* }`.
   - `inside_wiener`: the same shape.
   - `packages`: `include comeni.mendel.*, comeni.wiener.*, comeni.shared.* where kind is component`, with `imports` arrows.
   - Every view has a `title` naming its type and scope.
-- [ ] **Step 3:** Run `make architecture`. Expected: PASS.
-- [ ] **Step 4: Publishing.** In the Makefile, add `architecture-site: cd architecture && npm ci && npx likec4 build -o ../docs/assets/architecture --use-hash-history --base ./`, and make `wiki` and `wiki-serve` depend on it. Write `architecture-diagrams.md`: one short paragraph per view, saying who it is for and what it shows, with links `../assets/architecture/#/view/<id>/`. Start with the three story views. End the page with how to make one HTML file for readers outside the wiki (`npx likec4 build --output-single-file`), documented, not automated. Give `architecture.md` a 3-line "See it" section linking there. Replace the four pages' Mermaid blocks with a sentence and a link to the matching view.
-- [ ] **Step 5: Look at it.** Run `make wiki`, serve `site/` with `python -m http.server`, and screenshot every view with headless Chrome (`--virtual-time-budget=10000`) at 1600×1000 and 390×844, in light and dark (LikeC4's theme toggle). Expected: every view renders from the built wiki, the forging loops are quiet, the legend shows, and nothing overlaps. Fix and repeat.
-- [ ] **Step 6:** Commit: `docs: architecture views for the PI and contributors, published in the wiki`.
+- [x] **Step 3:** Run `make architecture`. Expected: PASS.
+- [x] **Step 4: Publishing.** In the Makefile, add `architecture-site: cd architecture && npm ci && npx likec4 build -o ../docs/assets/architecture --use-hash-history --base ./`, and make `wiki` and `wiki-serve` depend on it. Write `architecture-diagrams.md`: one short paragraph per view, saying who it is for and what it shows, with links `../assets/architecture/#/view/<id>/`. Start with the three story views. End the page with how to make one HTML file for readers outside the wiki (`npx likec4 build --output-single-file`), documented, not automated. Give `architecture.md` a 3-line "See it" section linking there. Replace the four pages' Mermaid blocks with a sentence and a link to the matching view.
+- [x] **Step 5: Look at it.** Run `make wiki`, serve `site/` with `python -m http.server`, and screenshot every view with headless Chrome (`--virtual-time-budget=10000`) at 1600×1000 and 390×844, in light and dark (LikeC4's theme toggle). Expected: every view renders from the built wiki, the forging loops are quiet, the legend shows, and nothing overlaps. Fix and repeat.
+- [x] **Step 6:** Commit: `docs: architecture views for the PI and contributors, published in the wiki`.
 
 ### Task 7: Close-out
 
 **Files:**
 - Modify: `CHANGELOG.md` (Unreleased → comeni-flow: `to_mermaid` removed, `to_likec4` added; Documentation: the architecture model), `docs/notes/journal/2026-12-03-architecture-as-code.md` (new entry), `docs/how-to/development/contribute.md` (one paragraph: a new package ships `architecture.c4`; `make architecture`), `CLAUDE.md` source-map row for `architecture/` (stay within 300 lines), this plan (tick steps, record deviations)
 
-- [ ] **Step 1:** Write the docs above. Then run the rename check by hand: rename `mendel_resolver` in its package file, run `make architecture`, and see validate fail on `imports.c4` and on the story view. Revert. Record the result in the ledger.
-- [ ] **Step 2:** Run `make check` (it now includes `docs` and `architecture`), with `make test-db` first. Expected: green. Then `make doc-sizes`.
-- [ ] **Step 3:** Commit: `docs: changelog, journal and contributor notes for the architecture model`. Then push the branch and open a PR that links the spec, with screenshots in the body.
+- [x] **Step 1:** Write the docs above. Then run the rename check by hand: rename `mendel_resolver` in its package file, run `make architecture`, and see validate fail on `imports.c4` and on the story view. Revert. Record the result in the ledger.
+- [x] **Step 2:** Run `make check` (it now includes `docs` and `architecture`), with `make test-db` first. Expected: green. Then `make doc-sizes`.
+- [x] **Step 3:** Commit: `docs: changelog, journal and contributor notes for the architecture model`. Then push the branch and open a PR that links the spec, with screenshots in the body.
+
+## Deviations (recorded while building)
+
+- The guards live in `tests/repo/test_architecture_model.py`; `test_architecture.py` was already a guard.
+- Flow arrows forward are kind `next` (solid), so the main path reads before the way back.
+- The two story flows render as sequences, with plain titles for packages, so the tiers read as
+  three labelled `alt` branches and the PI sees no package names.
+- Only `development-services.md` lost its Mermaid diagram. The tier ladder, the product loop and
+  inputs-and-data keep theirs (concepts, not the codebase) and link to the views.
+- `architecture-diagrams.md` was written in Task 5, as the forwarding target of the old page.
+- The link guard's generated-tree exemption names `docs/assets/architecture/` as well.
+- Dependabot's npm entry is weekly and grouped, like the others.

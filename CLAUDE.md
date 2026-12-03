@@ -115,6 +115,7 @@ compliance, call data anonymised, or promise cloud data handling that has not be
 | Sample inspection subprocesses | `packages/comeni-inspect/` |
 | Run-state fold / execution API and worker | `packages/wiener-core/`, `packages/wiener-api/` |
 | Shared graph layout / browser application | `packages/dag-core/`, `frontend/` |
+| Architecture diagrams (LikeC4; `make architecture`) | `architecture/`, `packages/*/architecture.c4` |
 | Services, images and developer commands | `docker-compose.yml`, `docker-compose.prod.yml`, `Dockerfile`, `Makefile` |
 
 The registry is the `registry/` submodule, with its own releases and licence. Initialize it

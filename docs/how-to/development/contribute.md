@@ -43,7 +43,7 @@ make check
 
 `make test-db` needs Docker and prepares both databases on localhost:5442.
 `make check` runs lint, Python tests, generated type and reference checks, documentation
-status, links, source-path checks and document-size checks. Its tests use the isolated
+status, the architecture model, links, source-path checks and document-size checks. Its tests use the isolated
 database URLs. Without reachable test databases, database cases can skip; CI requires
 them to run.
 
@@ -60,6 +60,12 @@ make verify
 This runs the regular checks, slow execution tests and invariant guards in sequence.
 It needs Docker and Nextflow. `make stub` exercises the example pipeline with a stub
 execution gate; initial image downloads can make it substantially slower than a warm run.
+
+The architecture model in `architecture/` is checked against the code (`make architecture`, which
+needs Node 22). A new package ships its own `packages/<name>/architecture.c4`; a new Compose
+service gets a box in `architecture/containers.c4`. After changing imports between packages or
+a flow declared on `comeni_flow`, run `uv run python tools/generate_architecture.py` and commit
+what it writes. See [the architecture diagrams](../../explanation/architecture-diagrams.md).
 
 For frontend changes:
 

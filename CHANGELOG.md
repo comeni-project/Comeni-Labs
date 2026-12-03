@@ -15,6 +15,13 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 ## [Unreleased]
 
+### Documentation
+
+- Architecture diagrams: one LikeC4 model in `architecture/`, with a description beside each
+  package, the engine flows and package imports generated from the code, and checks that fail
+  when the model and the code disagree. Published in the wiki. Story views for anyone, part
+  views for contributors.
+
 ### Deployment
 
 - `COMENI_MEMORY=forget` in `.env` runs the stack without keeping anything between starts:
@@ -283,6 +290,12 @@ or a complete commit history.
 - The test gate enables Docker. Emitted test profiles pin their datasets by commit.
 
 ### comeni-flow
+
+#### Changed
+
+- A flow is drawn as part of the LikeC4 architecture model: `comeni_flow.likec4.to_likec4`
+  replaces `comeni_flow.diagram.to_mermaid`, which is removed. `tools/generate_architecture.py`
+  replaces `tools/generate_protocol_doc.py`.
 
 #### Added
 

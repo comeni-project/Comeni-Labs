@@ -47,7 +47,8 @@ def to_likec4(protocol: Protocol, parent: str) -> str:
         label = edge.label or edge.case or ""
         title = f" {quote(label)}" if label else ""
         tags = _tags("" if edge.built else "#planned")
-        return f"  {path(edge.source)} {'-[back]->' if back else '-[next]->'} {path(edge.target)}{title}{tags}"
+        kind = "-[back]->" if back else "-[next]->"
+        return f"  {path(edge.source)} {kind} {path(edge.target)}{title}{tags}"
 
     lines += [arrow(e) for e in protocol.edges]
     lines += [
