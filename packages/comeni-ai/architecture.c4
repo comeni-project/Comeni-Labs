@@ -1,0 +1,13 @@
+// comeni-ai in the architecture model (architecture/). Keep the description in plain words.
+
+model {
+  extend comeni.shared {
+    comeni_ai = component 'comeni-ai' {
+      description 'Reaches AI models: one call, its answer checked against a declared shape before anything uses it'
+      technology 'Python'
+      metadata {
+        package 'comeni-ai'
+      }
+    }
+  }
+}

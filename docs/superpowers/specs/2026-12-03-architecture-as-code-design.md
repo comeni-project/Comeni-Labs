@@ -131,7 +131,7 @@ large and stale: **no code-level views and no per-class detail**.
 2. `likec4 validate --max-warnings 0`: a view naming a missing element fails. This is what
    keeps hand-written story views honest when something is renamed.
 3. `likec4 format --check`.
-4. pytest guards (`tests/repo/test_architecture.py`), reading `likec4 export json`:
+4. pytest guards (`tests/repo/test_architecture_model.py`), reading `likec4 export json`:
    - every workspace package has a component, and no component lacks a package;
    - every Compose service is a container or listed as left out, with a reason (such as
      `wiki`, `args` or the observability trio, my call);

@@ -1,0 +1,13 @@
+// comeni-inspect in the architecture model (architecture/). Keep the description in plain words.
+
+model {
+  extend comeni.mendel {
+    comeni_inspect = component 'comeni-inspect' {
+      description 'Measures facts about a sample file from its first part, in a child process with hard limits'
+      technology 'Python'
+      metadata {
+        package 'comeni-inspect'
+      }
+    }
+  }
+}

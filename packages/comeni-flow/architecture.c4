@@ -1,0 +1,14 @@
+// comeni-flow in the architecture model (architecture/). Keep the description in plain words.
+
+model {
+  extend comeni.shared {
+    comeni_flow = component 'comeni-flow' {
+      #pure
+      description 'Runs a flow declared as stages, steps and arrows; the same declaration draws its diagram'
+      technology 'Python'
+      metadata {
+        package 'comeni-flow'
+      }
+    }
+  }
+}

@@ -1,0 +1,14 @@
+// dag-core in the architecture model (architecture/). Keep the description in plain words.
+
+model {
+  extend comeni.shared {
+    dag_core = component 'dag-core' {
+      #pure
+      description 'Lays out a pipeline\'s graph the same way every time, for the app\'s pipeline canvas'
+      technology 'Python'
+      metadata {
+        package 'dag-core'
+      }
+    }
+  }
+}

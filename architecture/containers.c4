@@ -1,5 +1,5 @@
 // What Comeni is made of. Each container names its Compose service in `metadata.compose`;
-// tests/repo/test_architecture.py checks that every service is drawn or deliberately left out.
+// tests/repo/test_architecture_model.py checks that every service is drawn or deliberately left out.
 
 model {
   extend comeni {

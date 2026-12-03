@@ -5779,3 +5779,11 @@ contract gained `pad: 4` (comeni-registry `multiqc-pad`, 5f2407b).
   against the committed `comeni_ai`: failed, the probe read `from-the-dotenv`. Passes after. Under full
   collection with a developer `.env`, `test_a_run_says_which_analysis_sent_it` and
   `test_no_token_says_why` failed (401, a token present) and pass after.
+- 2026-12-03, the architecture model (spec 2026-12-03-architecture-as-code), `tests/repo/test_architecture_model.py`,
+  each broken by hand, then `likec4 export json` and `pytest -m architecture`:
+  `test_the_pure_packages_are_tagged_pure` failed with `#pure` removed from `packages/dag-core/architecture.c4`
+  (`tagged #pure: [...]` without `dag-core`); `test_every_package_has_a_component` failed with
+  `packages/wiener-core/architecture.c4` moved away (`packages with no architecture.c4: ['wiener-core']`);
+  `test_every_compose_service_is_drawn_or_left_out` failed with `compose 'wiener-term'` removed from
+  `architecture/containers.c4` (`Compose services not in architecture/containers.c4: ['wiener-term']`). All pass
+  after restoring.

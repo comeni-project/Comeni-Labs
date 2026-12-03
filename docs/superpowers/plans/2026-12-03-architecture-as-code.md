@@ -99,7 +99,7 @@ def test_to_likec4_is_deterministic():
 ### Task 3: A component beside each package, and the guards
 
 **Files:**
-- Create: `packages/<each of the 13>/architecture.c4`, `tests/repo/test_architecture.py`
+- Create: `packages/<each of the 13>/architecture.c4`, `tests/repo/test_architecture_model.py`
 - Modify: `tests/fixtures/guard-ledger.md`
 
 **Interfaces:**

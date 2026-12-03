@@ -1,0 +1,14 @@
+// wiener-core in the architecture model (architecture/). Keep the description in plain words.
+
+model {
+  extend comeni.wiener {
+    wiener_core = component 'wiener-core' {
+      #pure
+      description 'Folds a run\'s events into its state, the same way every time'
+      technology 'Python'
+      metadata {
+        package 'wiener-core'
+      }
+    }
+  }
+}

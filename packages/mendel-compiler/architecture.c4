@@ -1,0 +1,14 @@
+// mendel-compiler in the architecture model (architecture/). Keep the description in plain words.
+
+model {
+  extend comeni.mendel {
+    mendel_compiler = component 'mendel-compiler' {
+      #pure
+      description 'Turns a built pipeline into Nextflow files, checks them, and provides the mendel command'
+      technology 'Python'
+      metadata {
+        package 'mendel-compiler'
+      }
+    }
+  }
+}

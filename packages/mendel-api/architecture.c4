@@ -1,0 +1,13 @@
+// mendel-api in the architecture model (architecture/). Keep the description in plain words.
+
+model {
+  extend comeni.mendel {
+    mendel_api = component 'mendel-api' {
+      description 'Mendel\'s service: the builder agent and its tools, conversations, settings and background jobs'
+      technology 'Python'
+      metadata {
+        package 'mendel-api'
+      }
+    }
+  }
+}
