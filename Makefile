@@ -130,9 +130,8 @@ doc-sizes:  ## check the line budgets for CLAUDE.md (300) and now.md (150)
 	uv run python tools/check_doc_sizes.py
 
 # Use after changing schemas or documented behavior to find reference pages that need updating.
-docs:  ## check generated diagnostics, protocol, and schema reference documentation
+docs:  ## check generated diagnostics, architecture model, and schema reference documentation
 	uv run python tools/generate_diagnostics_doc.py --check
-	uv run python tools/generate_protocol_doc.py --check
 	uv run python tools/generate_architecture.py --check
 	uv run python tools/check_reference.py --check
 

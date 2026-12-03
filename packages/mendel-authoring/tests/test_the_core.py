@@ -12,7 +12,7 @@ def test_the_generator_needs_nothing_from_the_shell():
     from pathlib import Path
 
     root = Path(__file__).resolve().parents[3]
-    tree = ast.parse((root / "tools" / "generate_protocol_doc.py").read_text())
+    tree = ast.parse((root / "tools" / "generate_architecture.py").read_text())
     imported = {
         node.module for node in ast.walk(tree) if isinstance(node, ast.ImportFrom) and node.module
     }

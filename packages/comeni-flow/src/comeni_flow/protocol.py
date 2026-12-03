@@ -1,6 +1,7 @@
 """Declare and validate a flow: stages, nodes and arrows that are the program.
 
-The same declaration generates the diagram, the transition table, retry targets and the
+The same declaration generates the diagram (the architecture model's view, via
+`comeni_flow.likec4`), the transition table, retry targets and the
 interpreter's paths. Planned elements stay visible but do not enter the running machine.
 Construction rejects inconsistent endpoints, events, within-request sections, outgoing arrows
 and forks. Moved from `mendel_authoring.protocol` (forge MVP 3, #364) and made generic.
@@ -16,7 +17,7 @@ from comeni_flow.forks import DEFAULT, Subject
 
 
 class Actor(StrEnum):
-    """Who acts at a node. The diagram's fill."""
+    """Who acts at a node. The diagram's colour: an element kind in the architecture model."""
 
     YOU = "you"
     ENGINE = "engine"
@@ -26,7 +27,7 @@ class Actor(StrEnum):
 
 
 class Border(StrEnum):
-    """The tier a node's decision lands at, when it lands at one. The diagram's border."""
+    """The tier a node's decision lands at, when it lands at one. A tag in the diagram."""
 
     NONE = "none"
     TIER12 = "tier12"
@@ -103,7 +104,7 @@ class Protocol(_Frozen):
 
     title: str
     slug: str
-    """The diagram's file name in `docs/explanation/diagrams/`, without `.md`."""
+    """The flow's id in the architecture model, `-` read as `_`: its element and its view."""
     phases: type[StrEnum]
     events: type[StrEnum]
     commands: frozenset[str]

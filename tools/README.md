@@ -37,7 +37,7 @@ diff and rerun the check. `make check` also runs tests; database coverage needs 
 | Tool | Inputs | Output or role |
 |---|---|---|
 | [generate_diagnostics_doc.py](generate_diagnostics_doc.py) | Shared diagnostic declarations. | Writes `docs/reference/pipelines/diagnostics.md`; `--check` compares without writing. |
-| [generate_protocol_doc.py](generate_protocol_doc.py) | The authoring protocol declaration. | Writes the protocol diagram; `--check` detects stale, missing or orphaned pages. Write mode removes obsolete generated pages and preserves hand-written pages. |
+| [generate_architecture.py](generate_architecture.py) | The engine flows declared on `comeni_flow`, and the workspace packages' imports (grimp). | Writes `architecture/generated/flows.c4` and `imports.c4`; `--check` detects stale, missing or orphaned files. Write mode removes obsolete generated files and preserves hand-written ones. |
 | [generate_tools_catalogue.py](generate_tools_catalogue.py) | Tool pages previously emitted by `mendel docs`. | Writes the catalogue grouped by organization. Use `make wiki-tools` to generate tool pages first. |
 | [documentation_theme.py](documentation_theme.py) | MkDocs `extra.stage`. | Generates the stage badge stylesheet during each site build. The adjacent [theme override](documentation_theme/main.html) preserves diagram source during local-file browsing. |
 | [documentation_locations.py](documentation_locations.py) and [documentation_locations.json](documentation_locations.json) | Old-to-current documentation addresses. | Resolve historical source references and provide generated forwarding pages during a MkDocs build. These are library/configuration files, with no standalone CLI. |

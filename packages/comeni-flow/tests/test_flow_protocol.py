@@ -1,9 +1,8 @@
-"""A flow declared on comeni-flow: its construction checks, transitions and diagram."""
+"""A flow declared on comeni-flow: its construction checks and transitions."""
 
 from enum import StrEnum
 
 import pytest
-from comeni_flow.diagram import to_mermaid
 from comeni_flow.protocol import Actor, Edge, Node, Protocol, Stage
 from pydantic import ValidationError
 
@@ -63,11 +62,6 @@ def test_transitions_lists_each_event_edge():
 
 def test_a_phase_keeps_its_own_type():
     assert _flow().transitions()[(Toy.ASKING, Go.FINISH)] is Toy.DONE
-
-
-def test_to_mermaid_draws_each_node():
-    drawn = to_mermaid(_flow())
-    assert "ask" in drawn and "end" in drawn
 
 
 def test_an_undeclared_refusal_code_is_refused_at_construction():
