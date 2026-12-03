@@ -5787,3 +5787,8 @@ contract gained `pad: 4` (comeni-registry `multiqc-pad`, 5f2407b).
   `test_every_compose_service_is_drawn_or_left_out` failed with `compose 'wiener-term'` removed from
   `architecture/containers.c4` (`Compose services not in architecture/containers.c4: ['wiener-term']`). All pass
   after restoring.
+- 2026-12-03, generated architecture: `test_no_import_leaves_a_pure_package_for_an_impure_one` failed with a hand-added
+  `comeni.mendel.mendel_resolver -[imports]-> comeni.mendel.mendel_api` in `architecture/generated/imports.c4`
+  (`pure packages importing impure ones: [...]`), and `tools/generate_architecture.py --check`
+  (`test_the_generated_architecture_is_fresh`) failed on the same edit (`imports.c4 disagrees with the code`).
+  Both pass after regenerating.

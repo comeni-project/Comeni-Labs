@@ -133,6 +133,7 @@ doc-sizes:  ## check the line budgets for CLAUDE.md (300) and now.md (150)
 docs:  ## check generated diagnostics, protocol, and schema reference documentation
 	uv run python tools/generate_diagnostics_doc.py --check
 	uv run python tools/generate_protocol_doc.py --check
+	uv run python tools/generate_architecture.py --check
 	uv run python tools/check_reference.py --check
 
 # The LikeC4 model in architecture/: validate it, check its format, export it, then run the
