@@ -23,7 +23,7 @@ model {
         }
       }
       worker = container 'Mendel worker' {
-        description 'Background jobs: checks, source checks and forging steps'
+        description 'Background jobs: scanning analysis folders, checks, forging, publishing forged tools and following registry releases'
         technology 'Python, arq'
         metadata {
           compose 'mendel-worker'
@@ -49,7 +49,7 @@ model {
         }
       }
       worker = container 'Wiener worker' {
-        description 'Launches each run through Nextflow and manages it while it runs'
+        description 'Runs Nextflow for each run; Nextflow starts every step as a container'
         technology 'Python, arq'
         metadata {
           compose 'wiener-worker'
@@ -63,7 +63,7 @@ model {
         }
       }
       term = container 'Run console' {
-        description 'Nextflow output and shells in a run folder, behind the Wiener token'
+        description 'Nextflow output and shells in a run folder, behind the Wiener token; it has host-level control through Docker'
         technology 'Python, WebSocket'
         metadata {
           compose 'wiener-term'
@@ -102,28 +102,39 @@ model {
     }
   }
 
-  // Who talks to whom, by intent.
+  // Who talks to whom, by intent. Every container that can read the data folders, or the
+  // Docker socket, says so: this view answers who can touch lab data.
   researcher -> comeni.web 'describes, reviews and runs analyses in'
   operator -> comeni.web 'chooses models and settings in'
   comeni.web -> comeni.mendel.api 'builds, changes and explains pipelines through'
   comeni.web -> comeni.wiener.api 'starts and watches runs through'
   comeni.web -> comeni.wiener.term 'opens a run console through'
-  comeni.mendel.api -> comeni.database 'keeps pipelines and decisions in'
+
+  comeni.mendel.api -> comeni.database 'keeps drafts, decisions and conversations in'
   comeni.mendel.api -> comeni.queue 'queues jobs and model calls on'
   comeni.mendel.api -> comeni.registry 'reads tools and rules from'
-  comeni.mendel.api -> data 'measures facts about, in a child process with hard limits'
+  comeni.mendel.api -> data 'measures facts about, in a child process with hard limits (read-only)'
   comeni.mendel.worker -> comeni.queue 'takes jobs from'
-  comeni.mendel.worker -> github 'opens forged tools as pull requests on'
+  comeni.mendel.worker -> comeni.database 'records scan results and forge state in'
+  comeni.mendel.worker -> data 'scans the analysis folders of, in a child process (read-only)'
+  comeni.mendel.worker -> github 'follows registry releases and opens forged tools as pull requests on'
   comeni.mendel.worker -> comeni.wiener.api 'runs a forged tool\'s tests through'
   comeni.mendel.ai_worker -> comeni.queue 'takes model calls from'
+  comeni.mendel.ai_worker -> comeni.database 'records the conversation and the agent\'s choices in'
+  comeni.mendel.ai_worker -> data 'can read (read-only)'
   comeni.mendel.ai_worker -> providers 'asks for typed choices, each with its reason'
   comeni.mendel.ai_worker -> comeni.ollama 'or asks the local models'
+
   comeni.wiener.api -> comeni.database 'keeps runs in'
   comeni.wiener.api -> comeni.queue 'queues runs on'
   comeni.wiener.worker -> comeni.queue 'takes runs from'
-  comeni.wiener.worker -> docker_host 'launches Nextflow on'
-  docker_host -> comeni.wiener.ingest 'sends run events to'
+  comeni.wiener.worker -> comeni.database 'records each run\'s launch and outcome in'
+  comeni.wiener.worker -> docker_host 'starts each step\'s container on, through Nextflow'
+  comeni.wiener.worker -> data 'gives Nextflow the input files of (read-only)'
+  comeni.wiener.worker -> comeni.wiener.ingest 'Nextflow sends each run event to'
   comeni.wiener.ingest -> comeni.queue 'streams live events through'
-  comeni.wiener.ingest -> comeni.database 'records events in'
-  comeni.wiener.worker -> data 'mounts read-only for a run'
+  comeni.wiener.ingest -> comeni.database 'folds each event into the run\'s record in'
+  comeni.wiener.term -> comeni.database 'checks the run in'
+  comeni.wiener.term -> docker_host 'controls, through the Docker socket'
+  comeni.wiener.term -> data 'opens shells that can read (read-only)'
 }

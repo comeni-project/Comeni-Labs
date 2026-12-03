@@ -7,7 +7,7 @@
 # Check changes: make test-db, then make check. Use make verify for pipeline execution checks.
 # Each target below describes a command you can run as `make <name>`.
 
-.PHONY: architecture architecture-site help registry-present buildx-present names-free prepare database-ready check verify slow guards residue links doc-paths doc-sizes test test-db lint fmt types docs docs-status static stub clean demo-seed demo-fake-run \
+.PHONY: architecture architecture-check architecture-site help registry-present buildx-present names-free prepare database-ready check verify slow guards residue links doc-paths doc-sizes test test-db lint fmt types docs docs-status static stub clean demo-seed demo-fake-run \
 	dev dev-down dev-logs dev-refresh prod prod-down client migrate wiki wiki-tools wiki-serve \
 	ai-up ai-down ai-pull ai-logs
 
@@ -137,12 +137,21 @@ docs:  ## check generated diagnostics, architecture model, and schema reference 
 
 # The LikeC4 model in architecture/: validate it, check its format, export it, then run the
 # pytest guards that compare it with the packages, Compose services and pure-package list.
+# Without Node it says so and stops there, so a Python-only `make check` still runs; CI has Node
+# and always checks the model. LikeC4 is installed once, and again only when its lock changes.
 architecture:  ## check the architecture model against the code (needs Node 22)
-	cd architecture && npm ci --no-audit --no-fund --loglevel=error
+	@if ! command -v npx >/dev/null 2>&1; then \
+		echo "SKIPPED make architecture: Node 22 is not installed (CI checks the model)"; \
+	else $(MAKE) --no-print-directory architecture-check; fi
+
+architecture-check: architecture/node_modules/.package-lock.json
 	cd architecture && npx likec4 validate --max-warnings 0
 	cd architecture && npx likec4 format --check
 	cd architecture && npx likec4 export json -o .build/model.json
-	uv run pytest -m architecture -v || [ $$? -eq 5 ]
+	uv run pytest tests/repo/test_architecture_model.py -m architecture -v
+
+architecture/node_modules/.package-lock.json: architecture/package-lock.json
+	cd architecture && npm ci --no-audit --no-fund --loglevel=error
 
 # Check that documentation distinguishes implemented features from planned ones.
 docs-status:  ## check wiki implementation-status labels
@@ -154,8 +163,7 @@ wiki-tools:  ## generate the tool catalogue and registry documentation
 
 # Build the architecture diagrams into the docs tree (git-ignored), so MkDocs copies them into the
 # site and serves them while editing. Hash routes, because a static server has no fallback page.
-architecture-site:  ## build the architecture diagram viewer into docs/assets/architecture/
-	cd architecture && npm ci --no-audit --no-fund --loglevel=error
+architecture-site: architecture/node_modules/.package-lock.json  ## build the architecture diagram viewer into docs/assets/architecture/
 	cd architecture && npx likec4 build -o ../docs/assets/architecture --use-hash-history --base ./ --title 'Comeni architecture'
 
 # Generate the tool catalogue before MkDocs builds: mkdocs.yml links to that generated page.

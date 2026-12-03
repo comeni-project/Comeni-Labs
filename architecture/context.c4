@@ -14,8 +14,8 @@ model {
   github = external 'GitHub' {
     description 'Holds the tool registry and its releases; forged tools are proposed there as pull requests'
   }
-  docker_host = external 'Docker and Nextflow' {
-    description 'Where pipelines actually run, each step in a container pinned by digest'
+  docker_host = external 'Docker on this machine' {
+    description 'Runs each pipeline step in its own container, pinned by digest'
   }
   data = external 'Your data folders' {
     description 'Sequencing files and references, read where they are and never copied'
@@ -29,6 +29,6 @@ model {
   operator -> comeni 'installs and configures'
   comeni -> providers 'asks for typed choices, each with its reason'
   comeni -> github 'follows registry releases and proposes forged tools to'
-  comeni -> docker_host 'runs pipelines on'
+  comeni -> docker_host 'runs each pipeline step in a container on'
   comeni -> data 'measures facts about, in place'
 }

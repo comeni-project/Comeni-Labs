@@ -15,7 +15,8 @@ change first.
 ## Set up development
 
 Install `uv` and Git. Running the app also requires Docker with Compose and Node.js
-with npm. Execution gates require Nextflow and Java.
+with npm; `make check` uses Node 22 to check the architecture model, and says it skipped that
+check when Node is missing. Execution gates require Nextflow and Java.
 
 ```bash
 git clone --recurse-submodules https://github.com/comeni-project/Comeni-Labs

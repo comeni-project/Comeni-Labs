@@ -27,7 +27,8 @@ views {
     comeni.mendel.ai_worker -> providers 'asks the model what to do next'
     comeni.mendel.ai_worker <- providers 'answers with tool calls only, never pipeline code'
     comeni.mendel.ai_worker -> comeni.mendel.mendel_resolver 'builds: resolve every choice'
-    comeni.mendel.mendel_resolver -> data 'reads facts measured from your data, in place'
+    comeni.mendel.api -> data 'measures facts about your data, in place, in a child process'
+    comeni.mendel.api -> comeni.mendel.mendel_resolver 'hands over the measured facts'
     alt {
       when 'the data and the goal force it, or the registry has a convention (tiers 1 and 2)' {
         comeni.mendel.mendel_resolver -> comeni.mendel.mendel_resolver 'settles it'
@@ -41,9 +42,10 @@ views {
         comeni.mendel.ai_worker -> comeni.database 'records the choice as the AI\'s, flagged for your review'
       }
     }
-    comeni.mendel.mendel_resolver -> comeni.mendel.mendel_compiler 'hands over the resolved pipeline'
-    comeni.mendel.mendel_compiler -> comeni.database 'keeps pipeline.yml with every decision and its reason, and the Nextflow files'
+    comeni.mendel.mendel_resolver -> comeni.mendel.mendel_compiler 'hands over the resolved pipeline, which it checks and turns into Nextflow'
+    comeni.mendel.ai_worker -> comeni.database 'keeps the draft and every decision with its reason'
     comeni.web <- comeni.mendel.api 'shows the pipeline, each choice, who made it and why'
     researcher -> comeni.web 'reviews or changes any choice; it rebuilds at once'
+    researcher -> comeni.web 'keeps the pipeline: pipeline.yml is written, with every decision and its reason'
   }
 }

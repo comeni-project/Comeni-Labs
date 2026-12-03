@@ -11,7 +11,7 @@ colours and shapes.
 ## For anyone: the story
 
 - **[Comeni and its world](../assets/architecture/index.html#/view/world/)**: who uses
-  Comeni, and the systems it works with: AI model providers, GitHub, Docker and Nextflow, and
+  Comeni, and the systems it works with: AI model providers, GitHub, Docker on this machine, and
   your data folders, which are read where they are.
 - **[How a sentence becomes a pipeline](../assets/architecture/index.html#/view/sentence_to_pipeline/)**:
   from the researcher's description to a saved `pipeline.yml`. It shows where a rule decides
@@ -25,7 +25,8 @@ colours and shapes.
 ## For contributors: the parts
 
 - **[What Comeni is made of](../assets/architecture/index.html#/view/containers/)**: every
-  running part, the stores, and what each asks of the others.
+  running part, the stores, and what each asks of the others, including every part that can
+  read your data folders or control Docker.
 - **[Inside Mendel](../assets/architecture/index.html#/view/inside_mendel/)** and
   **[Inside Wiener](../assets/architecture/index.html#/view/inside_wiener/)**: the packages each
   runs, and the shared libraries they use.
