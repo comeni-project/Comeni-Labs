@@ -84,12 +84,6 @@ jobs:
         # nothing tied them together. One assertion now, in the tests, where it can be run
         # locally by `make verify`.
 
-      - name: Emit a profiling pipeline
-        run: uv run mendel profile --have fastq.reads --out profile-build/
-
-      - name: Lint the profiling pipeline too
-        run: uv run mendel profile --have fastq.reads --out profile-lint/ --gate lint
-
       - name: Upload the generated pipelines
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -103,7 +97,6 @@ jobs:
             build/main.nf
             build/nextflow.config
             build/pipeline.yml
-            profile-build/
           retention-days: 14
 
       - name: Upload the Nextflow log on failure
