@@ -54,8 +54,8 @@ cites its entry; the long form is in [the archive](journal/archive/).
 - **An unanswered tier-4 setting is optional** when its route leaves the tool its own behaviour
   (`OMITTABLE`: `ext`, `directive`): still flagged, it stops nothing (#384). Tier 3 is never
   called *measured* (#387, #397). (2026-10-22)
-- **Current decisions are retained rows**, one pointer per subject; corrections cascade reviews,
-  truthful unbuildable answers stay. (2026-10-11)
+- **Current decisions are retained rows**, one pointer per subject; truthful unbuildable answers
+  stay. A review counts while its step's fingerprint matches (`agent/chat.py`). (10-11, 11-15)
 
 ## Rules, constraints and decisions
 
