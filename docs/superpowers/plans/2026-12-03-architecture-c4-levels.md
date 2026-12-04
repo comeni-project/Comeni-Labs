@@ -7,7 +7,7 @@ to the code or the Compose files and checked.
 
 **Architecture:**
 - Each package (and the frontend) describes itself in an `architecture.yml`.
-- A generator package, `tools/architecture/`, reads those files, the AST (entry surfaces), the
+- A generator package, `tools/archmodel/`, reads those files, the AST (entry surfaces), the
   import graph (grimp, plus a TypeScript import scan) and `docker compose config`. It writes
   LikeC4 files under `architecture/generated/`, plus level 4 under the gitignored
   `architecture/code/`.
@@ -62,7 +62,7 @@ to the code or the Compose files and checked.
 ### Task 1: The package file model, loader and coverage
 
 **Files:**
-- Create: `tools/architecture/__init__.py`, `tools/architecture/model.py`
+- Create: `tools/archmodel/__init__.py`, `tools/archmodel/model.py`
 - Test: `tests/repo/test_architecture_files.py`
 
 **Interfaces:**
@@ -90,7 +90,7 @@ to the code or the Compose files and checked.
   - `test_a_package_root_is_covered_by_its_package`: `x/__init__.py` raises no problem
   - `test_frontend_paths_cover_its_files`: `frontend/src/a/b.tsx` covered by `paths: [frontend/src/a]`; `*.test.ts*` ignored
 - [ ] **Step 2:** `uv run pytest tests/repo/test_architecture_files.py -q`. Expected: FAIL (no module).
-- [ ] **Step 3:** Implement in `tools/architecture/model.py`. Python modules come from
+- [ ] **Step 3:** Implement in `tools/archmodel/model.py`. Python modules come from
   `packages/<pkg>/src/**.py` (dotted). Frontend files are `frontend/src/**/*.ts(x)` that are not
   tests. Tests import the package with `sys.path.insert(0, str(ROOT / "tools"))`.
 - [ ] **Step 4:** Run the tests again. Expected: PASS.
@@ -147,7 +147,7 @@ to the code or the Compose files and checked.
 ### Task 3: Entry surfaces
 
 **Files:**
-- Create: `tools/architecture/entries.py`
+- Create: `tools/archmodel/entries.py`
 - Test: `tests/repo/test_architecture_entries.py`
 
 **Interfaces:**
@@ -195,7 +195,7 @@ def test_every_running_container_runs_a_component():
 ### Task 4: `uses` between components
 
 **Files:**
-- Create: `tools/architecture/uses.py`
+- Create: `tools/archmodel/uses.py`
 - Test: `tests/repo/test_architecture_uses.py`
 
 **Interfaces:**
@@ -219,7 +219,7 @@ def test_every_running_container_runs_a_component():
 ### Task 5: Generate levels 3 (elements, runs, uses, views) and retire the package `.c4` files
 
 **Files:**
-- Create: `tools/architecture/render.py`
+- Create: `tools/archmodel/render.py`
 - Modify: `tools/generate_architecture.py` (now a thin CLI over the package),
   `architecture/likec4.config.json` (drop `include`), `architecture/views.c4`,
   `architecture/stories/*.c4` (new ids), `tests/repo/test_architecture_generated.py`,
@@ -290,7 +290,7 @@ def test_every_running_container_runs_a_component():
 ### Task 7: Deployment generated from Compose
 
 **Files:**
-- Create: `tools/architecture/deployment.py`,
+- Create: `tools/archmodel/deployment.py`,
   `tests/fixtures/architecture/compose-config.json` (recorded from `docker compose config`,
   trimmed to 3 services)
 - Modify: `tools/generate_architecture.py` (`--deployment`), `Makefile` (`architecture-check`
@@ -326,7 +326,7 @@ def test_every_running_container_runs_a_component():
 ### Task 8: Level 4 at build time
 
 **Files:**
-- Create: `tools/architecture/code.py`
+- Create: `tools/archmodel/code.py`
 - Modify: `tools/generate_architecture.py` (`--code`), `Makefile` (`architecture-check` and
   `architecture-site` run `--code` first), `architecture/.gitignore` (`code/`),
   `architecture/specification.c4` (kind `code`)
