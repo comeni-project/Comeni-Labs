@@ -1,0 +1,10 @@
+# dag-core in the architecture model (architecture/). Plain words; every module in one component.
+kind: library
+title: dag-core
+description: Lays out a pipeline's graph the same way every time, for the app's canvases.
+pure: true
+components:
+  layout:
+    title: Layout
+    description: Places steps in ranks and routes square wires between them, in whole numbers.
+    modules: [dag_core.layout, dag_core.graph]

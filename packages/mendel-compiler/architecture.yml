@@ -1,0 +1,36 @@
+# mendel-compiler in the architecture model (architecture/). Plain words; every module in one component.
+kind: library
+title: mendel-compiler
+description: Writes a built pipeline as Nextflow files, checks modules against their contracts, runs gates, and provides the mendel command.
+pure: true
+runs:
+  comeni.tools.mendel_cli: mendel_compiler.cli:main
+components:
+  emit:
+    title: Nextflow writer
+    description: Writes main.nf, its config, the staged modules and the measuring steps, the same every time.
+    modules: [mendel_compiler.emit, mendel_compiler.groovy_lookup, mendel_compiler.measure_module, mendel_compiler.staging, mendel_compiler.layout]
+  gates:
+    title: Gates
+    description: Runs Nextflow's lint, preview, stub and test checks on the written pipeline.
+    modules: [mendel_compiler.gates]
+  conformance:
+    title: Conformance
+    description: Compares each tool's declared contract with what its Nextflow source really reads and writes.
+    modules: [mendel_compiler.conformance, mendel_compiler.modulespec]
+  registry_lint:
+    title: Registry checks
+    description: Checks a registry layer against its declared layout, and where it came from.
+    modules: [mendel_compiler.registry_lint, mendel_compiler.locate]
+  pipeline_file:
+    title: Pipeline file
+    description: Reads and writes pipeline.yml, and builds a pipeline in memory from a goal.
+    modules: [mendel_compiler.pipeline_file, mendel_compiler.orchestrate]
+  documents:
+    title: Documents
+    description: The decisions report, the README a downloaded pipeline carries, and the tool pages.
+    modules: [mendel_compiler.report, mendel_compiler.readme, mendel_compiler.tool_docs]
+  cli:
+    title: Command line
+    description: The mendel command - build, upgrade, emit, publish, lint, conformance, docs, explain.
+    modules: [mendel_compiler.cli]

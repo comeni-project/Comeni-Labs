@@ -1,0 +1,56 @@
+# The app (frontend/) in the architecture model (architecture/). Plain words; every file in one component.
+# Cross-cutting components are code every other part uses; level-3 views hide them.
+kind: frontend
+title: frontend
+description: The browser app people use - Data, Build, Run, Registry, Forge and Settings.
+runs:
+  comeni.web: frontend/src/main.tsx
+components:
+  app:
+    title: App shell
+    description: Navigation, the page frame and the app's start.
+    paths: [frontend/src/app, frontend/src/main.tsx]
+    crosscutting: true
+  home:
+    title: Home
+    description: Where a person lands - their analyses and what needs them.
+    paths: [frontend/src/home]
+  analysis:
+    title: Data and Run
+    description: Ticking data folders, what was found in them, and running and watching an analysis.
+    paths: [frontend/src/analysis]
+  build:
+    title: Build
+    description: The conversation with the builder agent beside the pipeline canvas.
+    paths: [frontend/src/build]
+  registry:
+    title: Registry
+    description: Browsing the tools, types and rules Comeni can build with.
+    paths: [frontend/src/registry]
+  forge:
+    title: Forge
+    description: The nf-core catalogue, forging a tool and following it to a release.
+    paths: [frontend/src/forge]
+  preferences:
+    title: Settings
+    description: Installation settings, models and their connections.
+    paths: [frontend/src/preferences]
+  wiener:
+    title: Run client
+    description: How the app talks to Wiener about runs.
+    paths: [frontend/src/wiener]
+  api:
+    title: API clients
+    description: The clients generated from Mendel's and Wiener's schemas.
+    paths: [frontend/src/api]
+    crosscutting: true
+  ui:
+    title: Shared UI
+    description: Buttons, tables and the other pieces every page uses.
+    paths: [frontend/src/ui]
+    crosscutting: true
+  test_support:
+    title: Test setup
+    description: Setup shared by the app's tests.
+    paths: [frontend/src/setupTests.ts]
+    tag: test-support

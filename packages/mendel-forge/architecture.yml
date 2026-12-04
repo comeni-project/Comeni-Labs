@@ -1,0 +1,25 @@
+# mendel-forge in the architecture model (architecture/). Plain words; every module in one component.
+kind: library
+title: mendel-forge
+description: Reads nf-core's modules into a catalogue, compares each with the registry, and forges a module into registry files.
+components:
+  forging:
+    title: Forging
+    description: A module's pieces and their revisions, who may change what, the forging flow, and the proven draft layer.
+    modules: [mendel_forge.forging]
+  catalogue:
+    title: nf-core catalogue
+    description: Each nf-core module folder read from a git clone, with its topics, formats and tool version.
+    modules: [mendel_forge.nfcore, mendel_forge.topics, mendel_forge.versions, mendel_forge.model, mendel_forge.source, mendel_forge.pegi3s]
+  state:
+    title: Catalogue state
+    description: Whether a catalogue module is imported, out of date, unknown, gone, in review or merged.
+    modules: [mendel_forge.state]
+  testing:
+    title: Tool tests
+    description: A tool's test as a small pipeline, and what runs it.
+    modules: [mendel_forge.testing, mendel_forge.runner]
+  publishing:
+    title: Publishing and releases
+    description: A proven draft on its way to comeni-registry as a pull request, and registry releases.
+    modules: [mendel_forge.publishing, mendel_forge.releases]

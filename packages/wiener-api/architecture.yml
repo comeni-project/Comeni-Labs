@@ -1,0 +1,54 @@
+# wiener-api in the architecture model (architecture/). Plain words; every module in one component.
+# Cross-cutting components are code every other part uses; level-3 views hide them.
+kind: application
+title: wiener-api
+description: Wiener's service - stores pipelines, launches runs, records Nextflow's events and streams them.
+runs:
+  comeni.wiener.api: wiener_api.main:create_app
+  comeni.wiener.ingest: wiener_api.routes.ingest:create_ingest_app
+  comeni.wiener.term: wiener_api.terminal:create_app
+  comeni.wiener.worker: wiener_api.worker:WorkerSettings
+components:
+  artifacts:
+    title: Artifacts
+    description: A checked pipeline folder, uploaded and stored by its content digest.
+    modules: [wiener_api.services.artifacts]
+  runs:
+    title: Runs
+    description: Submitting a run, reading what happened, its results and measured facts, cancelling and deleting.
+    modules: [wiener_api.routes.runs, wiener_api.services.verbs, wiener_api.services.deletion, wiener_api.services.measured]
+  live_stream:
+    title: Live stream
+    description: The live tail of a run's events, fanned out through Redis.
+    modules: [wiener_api.services.stream]
+  event_intake:
+    title: Event intake
+    description: Admits each event Nextflow posts, folds it into the run's record, streams it and exports telemetry.
+    modules: [wiener_api.routes.ingest, wiener_api.services.projection, wiener_api.services.telemetry]
+  launcher:
+    title: Launcher
+    description: Starts Nextflow for a run with a config that reports back, and watches for lost runs.
+    modules: [wiener_api.services.launcher, wiener_api.worker]
+  terminals:
+    title: Terminals
+    description: Nextflow's own output and shells in a run's folder, with host-level control behind the Wiener token.
+    modules: [wiener_api.terminal]
+  retention:
+    title: Retention
+    description: The daily sweep of run folders by outcome and age.
+    modules: [wiener_api.services.retention]
+  settings:
+    title: Settings
+    description: Wiener's own settings, read per use.
+    modules: [wiener_api.routes.settings, wiener_api.services.installation, wiener_api.settings]
+    crosscutting: true
+  persistence:
+    title: Persistence
+    description: The database session, Wiener's tables and every query on them.
+    modules: [wiener_api.db, wiener_api.models, wiener_api.repository, wiener_api.shapes, wiener_api.task_query]
+    crosscutting: true
+  app:
+    title: Web apps and jobs
+    description: Builds the public app and hands work to the worker.
+    modules: [wiener_api.main, wiener_api.jobs]
+    crosscutting: true

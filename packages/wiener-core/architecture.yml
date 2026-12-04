@@ -1,0 +1,26 @@
+# wiener-core in the architecture model (architecture/). Plain words; every module in one component.
+kind: library
+title: wiener-core
+description: Folds a run's events into its state, the same way every time, and derives what the app shows.
+pure: true
+components:
+  events:
+    title: Events
+    description: The closed kinds of run event, and how a Nextflow report is admitted.
+    modules: [wiener_core.events, wiener_core.lab, wiener_core.signals]
+  state:
+    title: State fold
+    description: Folds admitted events into the state of the run, each task and each attempt.
+    modules: [wiener_core.state]
+  policy:
+    title: Policy
+    description: Decides what should happen next - relaunch, cancel, escalate, notify or give up - without doing it.
+    modules: [wiener_core.policy]
+  views:
+    title: Views
+    description: The overview, timeline, resource curves, telemetry spans and the coloured run graph.
+    modules: [wiener_core.overview, wiener_core.timeline, wiener_core.series, wiener_core.spans, wiener_core.graph]
+  measured:
+    title: Measured facts
+    description: What a run measured, compared with what the pipeline was built on.
+    modules: [wiener_core.measured]

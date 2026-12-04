@@ -1,0 +1,18 @@
+# comeni-flow in the architecture model (architecture/). Plain words; every module in one component.
+kind: library
+title: comeni-flow
+description: Runs a flow declared as stages, steps and arrows; the same declaration draws its diagram.
+pure: true
+components:
+  protocol:
+    title: Flow declaration
+    description: Stages, steps, arrows and forks, checked when the flow is built.
+    modules: [comeni_flow.protocol, comeni_flow.forks]
+  interpreter:
+    title: Interpreter
+    description: Follows a declared flow until it rests, or refuses a move it does not allow.
+    modules: [comeni_flow.interpret]
+  drawing:
+    title: Drawing
+    description: Writes a flow into this architecture model.
+    modules: [comeni_flow.likec4]

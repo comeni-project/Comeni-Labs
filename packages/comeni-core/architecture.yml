@@ -1,0 +1,48 @@
+# comeni-core in the architecture model (architecture/). Plain words; every module in one component.
+kind: library
+title: comeni-core
+description: The shared language every part speaks - tool contracts, vocabularies, measured facts, the saved pipeline and its settings.
+pure: true
+components:
+  declared:
+    title: Declared registry data
+    description: Tool contracts, data types and their states, measurements, roles, families and how registry layers stack.
+    modules: [comeni_core.declared]
+  goal:
+    title: Goals
+    description: What an analysis has, wants and may constrain, and the facts that justify a choice.
+    modules: [comeni_core.goal]
+  plan:
+    title: Plans and decisions
+    description: The drawn graph, the questions and answers, the resolved pipeline and the four tiers.
+    modules: [comeni_core.plan]
+  artifact:
+    title: The saved pipeline
+    description: The pipeline.yml model, its lockfile, content digests and the record of generated files.
+    modules: [comeni_core.artifact]
+  settings:
+    title: Installation settings
+    description: Every setting declared once, where its value comes from, and why it may be locked.
+    modules: [comeni_core.settings]
+  egress:
+    title: What reaches a model
+    description: The declared payloads for each boundary where data leaves for a model.
+    modules: [comeni_core.egress]
+  review:
+    title: Review questions
+    description: Open questions, offered candidates and validation findings, with where each answer came from.
+    modules: [comeni_core.review]
+  logic:
+    title: Conditions
+    description: The one when-syntax rules and contracts share, and its evaluator.
+    modules: [comeni_core.logic]
+  spell:
+    title: How values are written
+    description: Closed markers, image references, Nextflow directives and the routes a value takes into the files.
+    modules: [comeni_core.spell]
+    crosscutting: true
+  diagnostics:
+    title: Diagnostics
+    description: The coded messages every part reports, declared in one file.
+    modules: [comeni_core.diagnostics, comeni_core.yaml_strict]
+    crosscutting: true

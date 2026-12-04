@@ -101,3 +101,9 @@ def test_frontend_paths_cover_its_files(tmp_path):
     files = load_all(tmp_path)
     assert coverage(tmp_path, files) == ["frontend/src/loose.ts is in no component of frontend"]
     assert component_of("frontend/src/a/b.tsx", files) == ("frontend", "a")
+
+
+def test_the_repository_is_fully_covered():
+    files = load_all(ROOT)
+    assert len(files) == 14, sorted(files)
+    assert coverage(ROOT, files) == []
