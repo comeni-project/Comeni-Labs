@@ -172,4 +172,12 @@ specification {
   deploymentNode service {
     notation 'A Compose service: one container image, its mounts and volumes'
   }
+
+  element code {
+    notation 'C4 level 4: a public class, function or exported name, generated from the source'
+    style {
+      color muted
+      size small
+    }
+  }
 }

@@ -1,6 +1,7 @@
 #!/usr/bin/env python
 """Write the generated part of the architecture model (architecture/generated/).
 
+`--code` writes C4 level 4 into architecture/code/ (gitignored), rebuilt every time.
 `--deployment` writes architecture/deployment/generated.c4 from the Compose files instead. It
 needs Docker and the exported model (architecture/.build/model.json), so `make architecture`
 runs it after the export; without Docker it says it skipped.
@@ -18,10 +19,13 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 
 from archmodel import deployment  # noqa: E402
+from archmodel.code import code_files  # noqa: E402
+from archmodel.model import load_all  # noqa: E402
 from archmodel.render import BANNER, files  # noqa: E402
 
 GENERATED = ROOT / "architecture" / "generated"
 DEPLOYMENT = ROOT / "architecture" / "deployment" / "generated.c4"
+CODE = ROOT / "architecture" / "code"
 MODEL = ROOT / "architecture" / ".build" / "model.json"
 
 
@@ -57,6 +61,14 @@ def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     if "--deployment" in argv:
         return main_deployment("--check" in argv)
+    if "--code" in argv:
+        # Level 4 is rebuilt each time and never committed (architecture/code/ is gitignored).
+        CODE.mkdir(parents=True, exist_ok=True)
+        for old in CODE.glob("*.c4"):
+            old.unlink()
+        for name, text in code_files(load_all(ROOT), ROOT).items():
+            (ROOT / "architecture" / name).write_text(BANNER + "\n" + text)
+        return 0
     want = {ROOT / "architecture" / name: text for name, text in files(ROOT).items()}
     have = set(GENERATED.glob("*.c4")) if GENERATED.exists() else set()
     if "--check" in argv:

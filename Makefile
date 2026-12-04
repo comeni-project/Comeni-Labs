@@ -145,6 +145,7 @@ architecture:  ## check the architecture model against the code (needs Node 22)
 	else $(MAKE) --no-print-directory architecture-check; fi
 
 architecture-check: architecture/node_modules/.package-lock.json
+	uv run python tools/generate_architecture.py --code
 	cd architecture && npx likec4 validate --max-warnings 0
 	cd architecture && npx likec4 format --check
 	cd architecture && npx likec4 export json -o .build/model.json
@@ -165,6 +166,7 @@ wiki-tools:  ## generate the tool catalogue and registry documentation
 # Build the architecture diagrams into the docs tree (git-ignored), so MkDocs copies them into the
 # site and serves them while editing. Hash routes, because a static server has no fallback page.
 architecture-site: architecture/node_modules/.package-lock.json  ## build the architecture diagram viewer into docs/assets/architecture/
+	uv run python tools/generate_architecture.py --code
 	cd architecture && npx likec4 build -o ../docs/assets/architecture --use-hash-history --base ./ --title 'Comeni architecture'
 
 # Generate the tool catalogue before MkDocs builds: mkdocs.yml links to that generated page.
