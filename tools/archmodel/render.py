@@ -101,11 +101,20 @@ def flows(files: dict[str, PackageFile]) -> str:
     return "\n".join(parts)
 
 
-_DECLARED = re.compile(r"^\s*(\w+)\s*=\s*\w+\s+'((?:[^'\\]|\\.)*)'")
+_DECLARED = re.compile(
+    r"""^\s*(\w+)\s*=\s*\w+(?:\s+(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"))?""")
+
+
+def _unescape(text: str) -> str:
+    return re.sub(r"\\(.)", r"\1", text)
 
 
 def titles(root: Path) -> dict[str, str]:
-    """Element id → title, for the hand-written elements in architecture/*.c4 (levels 1 and 2)."""
+    """Element id → title, for the hand-written elements in architecture/*.c4 (levels 1 and 2).
+
+    Tracks nesting through `extend` and element blocks; an element declared without a title is
+    still a parent, and its own id stands in for its title. Single and double quotes, escapes
+    included."""
     found = {}
     for path in sorted((root / "architecture").glob("*.c4")):
         stack: list[str] = []
@@ -118,7 +127,8 @@ def titles(root: Path) -> dict[str, str]:
             if match:
                 parent = next((item for item in reversed(stack) if item), "")
                 ident = f"{parent}.{match.group(1)}" if parent else match.group(1)
-                found[ident] = match.group(2).replace("\\'", "'")
+                quoted = match.group(2) if match.group(2) is not None else match.group(3)
+                found[ident] = _unescape(quoted) if quoted is not None else ident
                 if stripped.endswith("{"):
                     stack.append(ident)
                 continue
@@ -126,7 +136,7 @@ def titles(root: Path) -> dict[str, str]:
                 stack.append("")
             elif stripped == "}" and stack:
                 stack.pop()
-    return {k: v for k, v in found.items() if k}
+    return found
 
 
 def _hidden(files: dict[str, PackageFile]) -> set[str]:

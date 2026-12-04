@@ -77,3 +77,28 @@ def test_hidden_components_are_excluded_from_views():
     views = text.count("\n  view ")
     assert views > 12
     assert text.count("exclude * where tag is #crosscutting") == views
+
+
+def test_titles_follow_nesting_quotes_and_untitled_parents(tmp_path):
+    from archmodel.render import titles
+
+    (tmp_path / "architecture").mkdir()
+    (tmp_path / "architecture" / "m.c4").write_text(
+        "model {\n"
+        "  extend comeni {\n"
+        "    group_box = subsystem {\n"
+        "      inner = container \"Inner \\\"one\\\"\" {\n"
+        "        description 'not a title'\n"
+        "      }\n"
+        "    }\n"
+        "    back = container 'It\\'s a \\\\ path' {\n"
+        "      metadata {\n"
+        "        compose 'x'\n"
+        "      }\n"
+        "    }\n"
+        "  }\n"
+        "}\n")
+    found = titles(tmp_path)
+    assert found["comeni.group_box.inner"] == 'Inner "one"'
+    assert found["comeni.back"] == "It's a \\ path"
+    assert "comeni.group_box" in found
