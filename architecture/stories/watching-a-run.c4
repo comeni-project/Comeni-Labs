@@ -15,7 +15,7 @@ views {
       docker_host,
       data,
       comeni.wiener.ingest,
-      comeni.wiener.wiener_core with {
+      comeni.lib.wiener_core.state with {
         title 'The run recorder'
       },
       comeni.database
@@ -27,7 +27,7 @@ views {
     comeni.wiener.worker -> docker_host 'runs Nextflow, which starts each step in a container pinned by digest'
     docker_host -> data 'reads the input files where they are'
     comeni.wiener.worker -> comeni.wiener.ingest 'Nextflow sends each event as it happens'
-    comeni.wiener.ingest -> comeni.wiener.wiener_core 'folds the event into the run\'s state'
+    comeni.wiener.ingest -> comeni.lib.wiener_core.state 'folds the event into the run\'s state'
     comeni.wiener.ingest -> comeni.database 'records it'
     comeni.wiener.ingest -> comeni.queue 'streams it live'
     comeni.web <- comeni.wiener.api 'shows progress, and opens a failure on what failed'

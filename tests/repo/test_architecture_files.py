@@ -107,3 +107,9 @@ def test_the_repository_is_fully_covered():
     files = load_all(ROOT)
     assert len(files) == 14, sorted(files)
     assert coverage(ROOT, files) == []
+
+
+def test_a_likec4_keyword_is_refused_as_a_key(tmp_path):
+    _package(tmp_path, "x", LIB.replace("  ab:", "  views:"))
+    with pytest.raises(LoadError, match="views"):
+        load_all(tmp_path)

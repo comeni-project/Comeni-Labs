@@ -16,7 +16,7 @@ components:
     title: Policy
     description: Decides what should happen next - relaunch, cancel, escalate, notify or give up - without doing it.
     modules: [wiener_core.policy]
-  views:
+  derived_views:
     title: Views
     description: The overview, timeline, resource curves, telemetry spans and the coloured run graph.
     modules: [wiener_core.overview, wiener_core.timeline, wiener_core.series, wiener_core.spans, wiener_core.graph]

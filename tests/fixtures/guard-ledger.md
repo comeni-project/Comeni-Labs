@@ -5796,3 +5796,8 @@ contract gained `pad: 4` (comeni-registry `multiqc-pad`, 5f2407b).
   `packages/mendel-resolver/architecture.c4` failed validation (`architecture/generated/imports.c4 Line 9: Could not
   resolve reference to Referenceable named 'mendel_resolver'`, and the story view naming it); valid again after the
   revert.
+- 2026-12-03, C4 levels (plan 2026-12-03-architecture-c4-levels): `test_no_component_of_a_pure_package_uses_an_impure_one`
+  failed with a hand-added `comeni.lib.mendel_resolver.rules -[uses]-> comeni.lib.comeni_ai.access` in
+  `architecture/generated/uses.c4` (`pure components using impure ones: [...]`), and passes after regenerating.
+  `test_a_likec4_keyword_is_refused_as_a_key` was written after `likec4 validate` refused wiener-core's component
+  key `views` (a LikeC4 keyword); it failed before `RESERVED` existed and passes after.

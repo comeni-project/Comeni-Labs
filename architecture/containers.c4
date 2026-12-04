@@ -29,6 +29,10 @@ model {
           compose 'mendel-worker'
         }
       }
+      inspect_child = container 'Inspection process' {
+        description 'Measures one sample file\'s first part in a separate process, standard library only, with hard limits'
+        technology 'Python subprocess'
+      }
       ai_worker = container 'AI worker' {
         description 'Model calls for the builder conversation and the forge, on their own queue'
         technology 'Python, arq'
@@ -71,8 +75,21 @@ model {
       }
     }
 
-    shared = subsystem 'Shared libraries' {
-      description 'Packages both Mendel and Wiener build on'
+    tools = subsystem 'Tools' {
+      description 'Commands people and pipelines run, outside the services'
+
+      mendel_cli = container 'mendel command' {
+        description 'Builds, upgrades, emits and checks pipelines and registry layers from a terminal or CI'
+        technology 'Python CLI'
+      }
+      vendor_cli = container 'comeni-vendor command' {
+        description 'Fetches a tool\'s source into a registry layer and pins its container images by digest'
+        technology 'Python CLI'
+      }
+      measure_step = container 'Measuring step' {
+        description 'Runs inside a pipeline task and measures whole files with the same pieces the server uses'
+        technology 'Python, in a pipeline container'
+      }
     }
 
     database = store 'Database' {

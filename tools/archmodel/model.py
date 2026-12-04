@@ -48,9 +48,20 @@ def _files_of(root: Path) -> list[tuple[str, Path]]:
     return found
 
 
+RESERVED = frozenset({
+    "model", "views", "view", "specification", "element", "tag", "relationship", "include",
+    "exclude", "style", "extend", "dynamic", "deployment", "global", "group", "title",
+    "description", "technology", "link", "metadata", "icon", "color", "shape", "it", "this",
+    "with", "where", "kind", "notation", "navigateTo", "autoLayout", "instanceOf",
+})
+"""LikeC4 keywords, which cannot be element names."""
+
+
 def _check_claims(name: str, file: PackageFile) -> None:
     claimed: dict[str, str] = {}
     for key, component in file.components.items():
+        if key in RESERVED:
+            raise LoadError(f"{name}: {key} is a LikeC4 keyword; name the component otherwise")
         for prefix in component.modules + component.paths:
             if prefix in claimed:
                 raise LoadError(f"{name}: {prefix} is claimed by {claimed[prefix]} and {key}")

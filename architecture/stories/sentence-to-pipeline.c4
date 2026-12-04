@@ -12,11 +12,11 @@ views {
       comeni.mendel.api,
       comeni.mendel.ai_worker,
       providers,
-      comeni.mendel.mendel_resolver with {
+      comeni.lib.mendel_resolver.resolution with {
         title 'The rules engine'
       },
       data,
-      comeni.mendel.mendel_compiler with {
+      comeni.lib.mendel_compiler.emit with {
         title 'The Nextflow writer'
       },
       comeni.database
@@ -26,23 +26,23 @@ views {
     comeni.mendel.api -> comeni.mendel.ai_worker 'queues the agent\'s turn'
     comeni.mendel.ai_worker -> providers 'asks the model what to do next'
     comeni.mendel.ai_worker <- providers 'answers with tool calls only, never pipeline code'
-    comeni.mendel.ai_worker -> comeni.mendel.mendel_resolver 'builds: resolve every choice'
+    comeni.mendel.ai_worker -> comeni.lib.mendel_resolver.resolution 'builds: resolve every choice'
     comeni.mendel.api -> data 'measures facts about your data, in place, in a child process'
-    comeni.mendel.api -> comeni.mendel.mendel_resolver 'hands over the measured facts'
+    comeni.mendel.api -> comeni.lib.mendel_resolver.resolution 'hands over the measured facts'
     alt {
       when 'the data and the goal force it, or the registry has a convention (tiers 1 and 2)' {
-        comeni.mendel.mendel_resolver -> comeni.mendel.mendel_resolver 'settles it'
+        comeni.lib.mendel_resolver.resolution -> comeni.lib.mendel_resolver.resolution 'settles it'
       }
       when 'a registry rule fits the facts (tier 3)' {
-        comeni.mendel.mendel_resolver -> comeni.mendel.mendel_resolver 'the rule decides; the agent sees it and may override it, giving a reason'
+        comeni.lib.mendel_resolver.resolution -> comeni.lib.mendel_resolver.resolution 'the rule decides; the agent sees it and may override it, giving a reason'
       }
       else 'no rule can decide (tier 4)' {
-        comeni.mendel.mendel_resolver -> comeni.mendel.ai_worker 'asks the agent'
+        comeni.lib.mendel_resolver.resolution -> comeni.mendel.ai_worker 'asks the agent'
         comeni.mendel.ai_worker -> providers 'the model chooses, with its reason'
         comeni.mendel.ai_worker -> comeni.database 'records the choice as the AI\'s, flagged for your review'
       }
     }
-    comeni.mendel.mendel_resolver -> comeni.mendel.mendel_compiler 'hands over the resolved pipeline, which it checks and turns into Nextflow'
+    comeni.lib.mendel_resolver.resolution -> comeni.lib.mendel_compiler.emit 'hands over the resolved pipeline, which it checks and turns into Nextflow'
     comeni.mendel.ai_worker -> comeni.database 'keeps the draft and every decision with its reason'
     comeni.web <- comeni.mendel.api 'shows the pipeline, each choice, who made it and why'
     researcher -> comeni.web 'reviews or changes any choice; it rebuilds at once'

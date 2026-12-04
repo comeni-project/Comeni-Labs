@@ -1,34 +1,22 @@
-// For contributors: the parts. A view `of` an element is where clicking that element goes.
+// C4 levels 1 and 2, and the overview of all packages, for contributors. Level 3 (one view per
+// container and per library) is generated: architecture/generated/views-components.c4.
 
 views {
   view containers of comeni {
-    title 'What Comeni is made of'
-    description 'Every running part, the stores, and what each asks of the others'
+    title 'Containers: what Comeni is made of'
+    description 'C4 level 2: every running part, the stores, and what each asks of the others'
     include *
-    exclude comeni.mendel.*, comeni.wiener.*, comeni.shared
-    include comeni.mendel.api, comeni.mendel.worker, comeni.mendel.ai_worker
-    include comeni.wiener.api, comeni.wiener.worker, comeni.wiener.ingest, comeni.wiener.term
-    autoLayout TopBottom
-  }
-
-  view inside_mendel of comeni.mendel {
-    title 'Inside Mendel'
-    description 'What Mendel runs, the packages it is built from, and the shared libraries they import'
-    include comeni.mendel.*, comeni.shared.* where kind is component
-    autoLayout TopBottom
-  }
-
-  view inside_wiener of comeni.wiener {
-    title 'Inside Wiener'
-    description 'What Wiener runs, the packages it is built from, and the shared libraries they import'
-    include comeni.wiener.*, comeni.shared.* where kind is component
+    exclude comeni.lib, comeni.app
+    exclude comeni.mendel.*, comeni.wiener.*, comeni.tools.*
+    include comeni.mendel.*, comeni.wiener.*, comeni.tools.*
+    exclude * where kind is component or kind is library or kind is application or kind is codebase
     autoLayout TopBottom
   }
 
   view packages {
     title 'The packages'
-    description 'Every workspace package and what it imports; pure packages do no I/O and are tagged pure'
-    include comeni.** where kind is component
+    description 'Every package of this repository and what it imports; pure packages do no I/O and are tagged pure'
+    include comeni.lib.*, comeni.app.*
     autoLayout TopBottom
   }
 }

@@ -46,17 +46,23 @@ def _metadata(model: dict, key: str) -> dict[str, dict]:
 
 
 def _packages() -> set[str]:
-    return {p.name for p in PACKAGES.iterdir() if (p / "pyproject.toml").exists()}
+    """Every workspace package, and the app (frontend/), which describes itself the same way."""
+    return {p.name for p in PACKAGES.iterdir() if (p / "pyproject.toml").exists()} | {"frontend"}
 
 
-def test_every_package_has_a_component(model):
+def _endpoint(relation: dict, end: str) -> str:
+    value = relation[end]
+    return value["model"] if isinstance(value, dict) else value
+
+
+def test_every_package_is_an_element(model):
     packages = _packages()
-    assert packages, "no packages found: the comparison below would pass vacuously"
+    assert len(packages) > 1, "no packages found: the comparison below would pass vacuously"
     drawn = _metadata(model, "package")
     assert not packages - set(drawn), (
-        f"packages with no architecture.c4: {sorted(packages - set(drawn))}")
+        f"packages with no architecture.yml: {sorted(packages - set(drawn))}")
     assert not set(drawn) - packages, (
-        f"components naming no package: {sorted(set(drawn) - packages)}")
+        f"elements naming no package: {sorted(set(drawn) - packages)}")
 
 
 def test_every_compose_service_is_drawn_or_left_out(model):
@@ -80,14 +86,25 @@ def test_no_import_leaves_a_pure_package_for_an_impure_one(model):
     imports = [r for r in model["relations"].values() if r.get("kind") == "imports"]
     assert imports, "no imports relationships: run uv run python tools/generate_architecture.py"
     pure = {e["id"] for e in model["elements"].values() if "pure" in (e.get("tags") or [])}
-
-    def endpoint(r: dict, end: str) -> str:
-        value = r[end]
-        return value["model"] if isinstance(value, dict) else value
-
     wrong = sorted(
-        f"{endpoint(r, 'source')} -> {endpoint(r, 'target')}"
+        f"{_endpoint(r, 'source')} -> {_endpoint(r, 'target')}"
         for r in imports
-        if endpoint(r, "source") in pure and endpoint(r, "target") not in pure
+        if _endpoint(r, "source") in pure and _endpoint(r, "target") not in pure
     )
     assert not wrong, f"pure packages importing impure ones: {wrong}"
+
+
+def test_no_component_of_a_pure_package_uses_an_impure_one(model):
+    used = [r for r in model["relations"].values() if r.get("kind") == "uses"]
+    assert used, "no uses relationships: run uv run python tools/generate_architecture.py"
+    pure = {e["id"] for e in model["elements"].values() if "pure" in (e.get("tags") or [])}
+
+    def package(component: str) -> str:
+        return component.rsplit(".", 1)[0]
+
+    wrong = sorted(
+        f"{_endpoint(r, 'source')} -> {_endpoint(r, 'target')}"
+        for r in used
+        if package(_endpoint(r, "source")) in pure and package(_endpoint(r, "target")) not in pure
+    )
+    assert not wrong, f"pure components using impure ones: {wrong}"

@@ -39,8 +39,29 @@ specification {
       color sky
     }
   }
+  element codebase {
+    notation 'A grouping of this repository\'s code'
+    style {
+      opacity 5%
+      border dotted
+    }
+  }
+  element library {
+    notation 'A package other packages import (C4: a grouping of components)'
+    style {
+      color secondary
+      opacity 15%
+    }
+  }
+  element application {
+    notation 'The code a service or the app is built from'
+    style {
+      color primary
+      opacity 15%
+    }
+  }
   element component {
-    notation 'A Python package in this repository'
+    notation 'A component: related code behind one job (C4 level 3)'
     style {
       color secondary
     }
@@ -95,6 +116,15 @@ specification {
   tag pure {
     color green
   }
+  tag crosscutting {
+    color gray
+  }
+  tag test_support {
+    color gray
+  }
+  tag migrations {
+    color gray
+  }
   tag tier12 {
     color green
   }
@@ -113,6 +143,16 @@ specification {
     notation 'Imports from'
     color gray
     line dotted
+  }
+  relationship runs {
+    notation 'Runs this component'
+    color primary
+    line solid
+  }
+  relationship uses {
+    notation 'Uses (imports directly)'
+    color gray
+    line dashed
   }
   relationship next {
     notation 'The flow moves on'
