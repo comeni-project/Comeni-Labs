@@ -73,12 +73,12 @@ def test_component_of_takes_the_longest_prefix(tmp_path):
 
 
 def test_an_uncovered_module_is_named(tmp_path):
-    _package(tmp_path, "x", LIB, ["x.__init__", "x.a.__init__", "x.stray"])
+    _package(tmp_path, "x", LIB, ["x.__init__", "x.a.__init__", "x.a.b", "x.stray"])
     assert coverage(tmp_path, load_all(tmp_path)) == ["x.stray is in no component of x"]
 
 
 def test_a_package_root_is_covered_by_its_package(tmp_path):
-    _package(tmp_path, "x", LIB, ["x.__init__", "x.a.__init__"])
+    _package(tmp_path, "x", LIB, ["x.__init__", "x.a.__init__", "x.a.b"])
     assert coverage(tmp_path, load_all(tmp_path)) == []
 
 
@@ -113,3 +113,24 @@ def test_a_likec4_keyword_is_refused_as_a_key(tmp_path):
     _package(tmp_path, "x", LIB.replace("  ab:", "  views:"))
     with pytest.raises(LoadError, match="views"):
         load_all(tmp_path)
+
+
+def test_a_prefix_claimed_by_two_packages_is_refused(tmp_path):
+    _package(tmp_path, "x", LIB)
+    _package(tmp_path, "y", LIB.replace("title: x", "title: y").replace("x.a.b", "y.b"))
+    with pytest.raises(LoadError, match="x.a.*claimed by both x and y|x.a.*y.*x"):
+        load_all(tmp_path)
+
+
+def test_a_prefix_matching_no_module_is_named(tmp_path):
+    _package(tmp_path, "x", LIB, ["x.__init__", "x.a.__init__"])
+    assert coverage(tmp_path, load_all(tmp_path)) == ["x.a.b (component ab) matches no module of x"]
+
+
+def test_a_claim_on_another_packages_module_is_named(tmp_path):
+    _package(tmp_path, "x", LIB, ["x.__init__", "x.a.__init__", "x.a.b"])
+    _package(tmp_path, "y", LIB.replace("title: x", "title: y")
+             .replace("modules: [x.a]", "modules: [y.a]").replace("x.a.b", "x.zzz"),
+             ["y.__init__", "y.a"])
+    problems = coverage(tmp_path, load_all(tmp_path))
+    assert "x.zzz (component ab) matches no module of y" in problems

@@ -78,6 +78,13 @@ def load_all(root: Path) -> dict[str, PackageFile]:
             raise LoadError(f"{name}: {error}") from error
         _check_claims(name, file)
         files[name] = file
+    owner: dict[str, str] = {}
+    for name, file in files.items():
+        for component in file.components.values():
+            for prefix in component.modules + component.paths:
+                if prefix in owner and owner[prefix] != name:
+                    raise LoadError(f"{prefix} is claimed by both {owner[prefix]} and {name}")
+                owner[prefix] = name
     return files
 
 
@@ -141,6 +148,10 @@ def coverage(root: Path, files: dict[str, PackageFile]) -> list[str]:
     problems = []
     for name, file in files.items():
         items = frontend_files(root) if file.kind == "frontend" else python_modules(root, name)
+        for key, component in file.components.items():
+            for prefix in component.modules + component.paths:
+                if not any(_matches(item, prefix) for item in items):
+                    problems.append(f"{prefix} (component {key}) matches no module of {name}")
         for item in items:
             found = component_of(item, {name: file})
             if found is None and not (file.kind != "frontend" and _is_root(item, file)):
