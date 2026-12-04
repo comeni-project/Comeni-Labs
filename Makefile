@@ -148,6 +148,7 @@ architecture-check: architecture/node_modules/.package-lock.json
 	cd architecture && npx likec4 validate --max-warnings 0
 	cd architecture && npx likec4 format --check
 	cd architecture && npx likec4 export json -o .build/model.json
+	uv run python tools/generate_architecture.py --deployment --check
 	uv run pytest tests/repo/test_architecture_model.py -m architecture -v
 
 architecture/node_modules/.package-lock.json: architecture/package-lock.json

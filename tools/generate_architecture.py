@@ -1,6 +1,10 @@
 #!/usr/bin/env python
 """Write the generated part of the architecture model (architecture/generated/).
 
+`--deployment` writes architecture/deployment/generated.c4 from the Compose files instead. It
+needs Docker and the exported model (architecture/.build/model.json), so `make architecture`
+runs it after the export; without Docker it says it skipped.
+
 What is generated, and from what, is described in `tools/archmodel/render.py`. The files are
 committed so the model builds with Node alone. `--check` fails when a file is stale, missing or
 orphaned. Write mode replaces the files and removes an obsolete one only if it carries the
@@ -13,13 +17,46 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 
+from archmodel import deployment  # noqa: E402
 from archmodel.render import BANNER, files  # noqa: E402
 
 GENERATED = ROOT / "architecture" / "generated"
+DEPLOYMENT = ROOT / "architecture" / "deployment" / "generated.c4"
+MODEL = ROOT / "architecture" / ".build" / "model.json"
+
+
+def deployment_text() -> str:
+    import json
+
+    by_service = deployment.containers_by_service(json.loads(MODEL.read_text()))
+    parts = [deployment.render(name, deployment.config(ROOT, compose), by_service)
+             for name, (_, compose) in deployment.ENVIRONMENTS.items()]
+    return BANNER + "\n" + "\n".join(parts)
+
+
+def main_deployment(check: bool) -> int:
+    if not deployment.available():
+        print("SKIPPED deployment views: Docker is not installed (CI checks them)")
+        return 0
+    if not MODEL.exists():
+        print("architecture/.build/model.json is missing: run make architecture")
+        return 1
+    text = deployment_text()
+    if check:
+        if not DEPLOYMENT.exists() or DEPLOYMENT.read_text() != text:
+            print(f"{DEPLOYMENT.relative_to(ROOT)} disagrees with the Compose files — run: "
+                  "uv run python tools/generate_architecture.py --deployment")
+            return 1
+        return 0
+    DEPLOYMENT.parent.mkdir(parents=True, exist_ok=True)
+    DEPLOYMENT.write_text(text)
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
+    if "--deployment" in argv:
+        return main_deployment("--check" in argv)
     want = {ROOT / "architecture" / name: text for name, text in files(ROOT).items()}
     have = set(GENERATED.glob("*.c4")) if GENERATED.exists() else set()
     if "--check" in argv:

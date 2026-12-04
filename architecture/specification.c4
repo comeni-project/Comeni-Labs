@@ -164,4 +164,12 @@ specification {
     color muted
     line dotted
   }
+
+  // ---- Deployment (generated from Compose) ----------------------------------------------
+  deploymentNode environment {
+    notation 'A deployment environment: one set of Compose files'
+  }
+  deploymentNode service {
+    notation 'A Compose service: one container image, its mounts and volumes'
+  }
 }
