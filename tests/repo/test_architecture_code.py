@@ -74,3 +74,32 @@ def test_every_package_gets_a_code_file():
     out = code_files(load_all(ROOT), ROOT)
     assert len(out) == 14
     assert all(text.strip() for text in out.values())
+
+
+OVERLOADED = '''
+    from typing import overload
+
+    @overload
+    def pick(x: int) -> int: ...
+    @overload
+    def pick(x: str) -> str: ...
+    def pick(x):
+        """Pick one."""
+'''
+
+
+def test_an_overloaded_function_is_one_element(tmp_path):
+    files = _package(tmp_path, {"x.__init__": "", "x.a.__init__": "", "x.a.core": OVERLOADED})
+    text = code_files(files, tmp_path)["code/x.c4"]
+    assert text.count("= code 'pick'") == 1
+
+
+def test_ids_that_would_flatten_alike_stay_apart(tmp_path):
+    files = _package(tmp_path, {"x.__init__": "", "x.a.__init__": "",
+                                "x.a.b_c": "def d():\n    pass\n",
+                                "x.a.b.__init__": "def c_d():\n    pass\n"})
+    text = code_files(files, tmp_path)["code/x.c4"]
+    import re
+
+    ids = re.findall(r"^\s+(\w+) = code ", text, flags=re.M)
+    assert ids and len(ids) == len(set(ids))

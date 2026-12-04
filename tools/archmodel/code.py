@@ -55,7 +55,8 @@ def _module_doc(root: Path, package: str, module: str) -> str:
 
 
 def _ident(text: str) -> str:
-    return "c_" + re.sub(r"\W", "_", text)
+    """A LikeC4 id that keeps distinct names distinct: `_` → `_u`, `.` → `__`, others → `_x`."""
+    return "c_" + re.sub(r"\W", "_x", text.replace("_", "_u").replace(".", "__"))
 
 
 def _items(root: Path, name: str, file: PackageFile, key: str) -> list[tuple[str, str, str]]:
@@ -86,7 +87,11 @@ def code_files(files: dict[str, PackageFile], root: Path) -> dict[str, str]:
                 continue
             cid = f"{pid}.{key}"
             model.append(f"  extend {cid} {{")
+            seen: set[str] = set()
             for ident, title, description in sorted(items):
+                if ident in seen:  # an overloaded function, declared several times
+                    continue
+                seen.add(ident)
                 body = f" {{\n      description {quote(description)}\n    }}" if description else ""
                 model.append(f"    {ident} = code {quote(title)}{body}")
             model.append("  }")
