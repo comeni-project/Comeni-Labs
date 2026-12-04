@@ -19,7 +19,7 @@ views {
       comeni.lib.mendel_compiler.emit with {
         title 'The Nextflow writer'
       },
-      comeni.database
+      comeni.mendel_db
 
     researcher -> comeni.web 'describes the analysis in a sentence'
     comeni.web -> comeni.mendel.api 'hands the sentence to the builder agent'
@@ -39,11 +39,11 @@ views {
       else 'no rule can decide (tier 4)' {
         comeni.lib.mendel_resolver.resolution -> comeni.mendel.ai_worker 'asks the agent'
         comeni.mendel.ai_worker -> providers 'the model chooses, with its reason'
-        comeni.mendel.ai_worker -> comeni.database 'records the choice as the AI\'s, flagged for your review'
+        comeni.mendel.ai_worker -> comeni.mendel_db 'records the choice as the AI\'s, flagged for your review'
       }
     }
     comeni.lib.mendel_resolver.resolution -> comeni.lib.mendel_compiler.emit 'hands over the resolved pipeline, which it checks and turns into Nextflow'
-    comeni.mendel.ai_worker -> comeni.database 'keeps the draft and every decision with its reason'
+    comeni.mendel.ai_worker -> comeni.mendel_db 'keeps the draft and every decision with its reason'
     comeni.web <- comeni.mendel.api 'shows the pipeline, each choice, who made it and why'
     researcher -> comeni.web 'reviews or changes any choice; it rebuilds at once'
     researcher -> comeni.web 'keeps the pipeline: pipeline.yml is written, with every decision and its reason'

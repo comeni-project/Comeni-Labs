@@ -13,6 +13,24 @@ views {
     autoLayout TopBottom
   }
 
+  view containers_mendel of comeni.mendel {
+    title 'Containers: Mendel'
+    description 'C4 level 2, focused: Mendel\'s running parts and everything they talk to'
+    include *
+    include comeni.mendel.* ->, -> comeni.mendel.*
+    exclude * where kind is component or kind is library or kind is application or kind is codebase
+    autoLayout TopBottom
+  }
+
+  view containers_wiener of comeni.wiener {
+    title 'Containers: Wiener'
+    description 'C4 level 2, focused: Wiener\'s running parts and everything they talk to'
+    include *
+    include comeni.wiener.* ->, -> comeni.wiener.*
+    exclude * where kind is component or kind is library or kind is application or kind is codebase
+    autoLayout LeftRight
+  }
+
   view packages {
     title 'The packages'
     description 'Every package of this repository and what it imports; pure packages do no I/O and are tagged pure'

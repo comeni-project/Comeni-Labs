@@ -4,6 +4,7 @@ These read the model LikeC4 exports (`make architecture` writes it first), so th
 and not in the default suite: they need Node.
 """
 
+import ast
 import json
 
 import pytest
@@ -22,9 +23,6 @@ PURE = {
 
 LEFT_OUT = {
     "wiki": "serves these documents; not part of Comeni",
-    "clickhouse": "opt-in telemetry (profile telemetry), not part of how Comeni works",
-    "otel-collector": "opt-in telemetry (profile telemetry)",
-    "grafana": "opt-in telemetry (profile telemetry)",
 }
 """Compose services with no box in the model, and why."""
 
@@ -37,12 +35,30 @@ def model() -> dict:
 
 
 def _metadata(model: dict, key: str) -> dict[str, dict]:
+    """Metadata value → element; a comma-separated value (`compose 'a, b'`) names several."""
     found = {}
     for element in model["elements"].values():
         value = (element.get("metadata") or {}).get(key)
         if value is not None:
-            found[value] = element
+            for part in value.split(",") if key == "compose" else [value]:
+                found[part.strip()] = element
     return found
+
+
+def _defines(module: str, name: str) -> bool:
+    """Whether a workspace module defines `name` (a function or class, or `Class.method`)."""
+    parts = module.split(".")
+    for src in PACKAGES.glob("*/src"):
+        for path in (src.joinpath(*parts).with_suffix(".py"), src.joinpath(*parts, "__init__.py")):
+            if path.exists():
+                tree = ast.parse(path.read_text())
+                owner, _, member = name.partition(".")
+                for node in tree.body:
+                    if getattr(node, "name", None) == owner:
+                        return not member or any(
+                            getattr(n, "name", None) == member for n in node.body)
+                return False
+    return False
 
 
 def _packages() -> set[str]:
@@ -108,3 +124,31 @@ def test_no_component_of_a_pure_package_uses_an_impure_one(model):
         if package(_endpoint(r, "source")) in pure and package(_endpoint(r, "target")) not in pure
     )
     assert not wrong, f"pure components using impure ones: {wrong}"
+
+
+def test_every_via_names_a_real_call_site(model):
+    """A level-2 arrow out of a container that runs code cites the function that makes the call
+    (`metadata { via 'module:function' }`), or a `frontend/src/` file for the app. A renamed or
+    deleted call site breaks this, so a hand-drawn arrow cannot outlive the code it describes."""
+    relations = list(model["relations"].values())
+    runners = {_endpoint(r, "source") for r in relations if r.get("kind") == "runs"}
+    drawn = [r for r in relations
+             if not r.get("kind") and _endpoint(r, "source") in runners]
+    assert drawn, "no hand-written arrows out of containers that run code"
+    missing, wrong = [], []
+    for relation in drawn:
+        arrow = f"{_endpoint(relation, 'source')} -> {_endpoint(relation, 'target')}"
+        via = (relation.get("metadata") or {}).get("via")
+        if not via:
+            missing.append(arrow)
+            continue
+        for cited in (v.strip() for v in via.split(",")):
+            if cited.startswith("frontend/"):
+                ok = (ROOT / cited).exists()
+            else:
+                module, _, name = cited.partition(":")
+                ok = bool(name) and _defines(module, name)
+            if not ok:
+                wrong.append(f"{arrow}: {cited}")
+    assert not missing, f"arrows with no via: {missing}"
+    assert not wrong, f"via naming nothing: {wrong}"

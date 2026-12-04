@@ -5801,3 +5801,6 @@ contract gained `pad: 4` (comeni-registry `multiqc-pad`, 5f2407b).
   `architecture/generated/uses.c4` (`pure components using impure ones: [...]`), and passes after regenerating.
   `test_a_likec4_keyword_is_refused_as_a_key` was written after `likec4 validate` refused wiener-core's component
   key `views` (a LikeC4 keyword); it failed before `RESERVED` existed and passes after.
+- 2026-12-03, C4 levels: `test_every_via_names_a_real_call_site` failed with the drafts arrow's `via` changed to
+  `mendel_api.services.drafts:keep_draft` (`via naming nothing: ['comeni.mendel.api -> comeni.drafts: …']`), and
+  passes with `keep`. Before levels 1 and 2 were rewritten it listed 29 arrows with no `via`.
