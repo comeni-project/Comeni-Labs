@@ -1,8 +1,10 @@
 # Architecture diagrams
 
-These diagrams show what Comeni is made of and how data and choices move through it. They are
-drawn from one model kept beside the code, in `architecture/`. The checks fail when the model
-and the code disagree, so the pictures move with the code instead of going stale.
+These diagrams show what Comeni is made of and how data and choices move through it. They follow
+the [C4 model](https://c4model.com/): four levels of zoom, from the people who use Comeni down to
+the code, plus where everything runs. They are drawn from one model kept beside the code, in
+`architecture/`. Checks fail when the model and the code disagree, so the pictures move with the
+code instead of going stale.
 
 Open them in the [diagram viewer](../assets/architecture/index.html). Each box opens its
 description, and a box with more detail opens its own diagram. Each diagram's key explains its
@@ -11,8 +13,8 @@ colours and shapes.
 ## For anyone: the story
 
 - **[Comeni and its world](../assets/architecture/index.html#/view/world/)**: who uses
-  Comeni, and the systems it works with: AI model providers, GitHub, Docker on this machine, and
-  your data folders, which are read where they are.
+  Comeni, and the systems it works with: AI model providers, GitHub, nf-core, Docker on this
+  machine, and your data folders, which are read where they are.
 - **[How a sentence becomes a pipeline](../assets/architecture/index.html#/view/sentence_to_pipeline/)**:
   from the researcher's description to a saved `pipeline.yml`. It shows where a rule decides
   and where no rule can, so the AI chooses with its reason and the choice is flagged for you.
@@ -22,27 +24,53 @@ colours and shapes.
   tool goes from questions to a pull request on the registry. It is drawn from the forge's own
   declaration (`mendel_forge/forging/protocol.py`), so the picture is the machine.
 
-## For contributors: the parts
+## The four levels
 
-- **[What Comeni is made of](../assets/architecture/index.html#/view/containers/)**: every
-  running part, the stores, and what each asks of the others, including every part that can
-  read your data folders or control Docker.
-- **[Inside Mendel](../assets/architecture/index.html#/view/inside_mendel/)** and
-  **[Inside Wiener](../assets/architecture/index.html#/view/inside_wiener/)**: the packages each
-  runs, and the shared libraries they use.
-- **[The packages](../assets/architecture/index.html#/view/packages/)**: every workspace
-  package and what it imports. The pure packages are tagged *pure*.
+1. **Context.** [Comeni and its world](../assets/architecture/index.html#/view/world/): the
+   people, Comeni as one box, and every outside system it talks to.
+2. **Containers.** [What Comeni is made of](../assets/architecture/index.html#/view/containers/):
+   every running part (services, workers, the inspection process, each Nextflow run, the
+   commands) and every place data is kept, with what each asks of the others. Every part that
+   can read your data folders or control Docker is shown. Two focused views:
+   [Mendel](../assets/architecture/index.html#/view/containers_mendel/) and
+   [Wiener](../assets/architecture/index.html#/view/containers_wiener/).
+3. **Components.** One view per running container, for example the
+   [Mendel API](../assets/architecture/index.html#/view/components_comeni_mendel_api/) or
+   [the app](../assets/architecture/index.html#/view/components_comeni_web/). Each shows the
+   parts that container runs and the libraries they use. Each library has its own view, for
+   example the [resolver](../assets/architecture/index.html#/view/library_mendel_resolver/).
+   [The packages](../assets/architecture/index.html#/view/packages/) shows what every package
+   imports. Code every part uses (error replies, persistence, settings, the job queue, the app
+   shell) is left out of these views to keep them readable.
+4. **Code.** One view per component, with its public classes and functions, generated when
+   the site is built.
+
+**Where it runs:** the
+[development](../assets/architecture/index.html#/view/development/) and
+[production](../assets/architecture/index.html#/view/production/) deployments, generated from
+the Compose files. Each service is shown with the containers it runs, its read-only data mounts
+and its Docker access.
 
 ## How the model stays true
 
-- **Each package describes itself** in its own `packages/<name>/architecture.c4`. A new
-  package needs one; a check names any package without it.
-- **Two parts are generated** by `tools/generate_architecture.py` and committed: the engine
-  flows (from `comeni_flow` declarations) and the imports between packages (read from the code).
-  `make docs` fails when either is stale.
-- **`make architecture` validates the model.** A diagram naming something that no longer exists
-  fails. Checks also compare the model with every package, every Compose service and the list
-  of pure packages.
+- **Levels 1 and 2 are written by hand** in `architecture/context.c4` and
+  `architecture/containers.c4`. Every arrow out of a container that runs code names the function
+  that makes the call (`metadata { via 'module:function' }`), and a check fails if that function
+  disappears. Every Compose service must be drawn.
+- **Each package describes itself** in `packages/<name>/architecture.yml` (the app in
+  `frontend/architecture.yml`): its components, as groups of modules or folders, with a plain
+  description. A check fails if any module or file is in no component.
+- **Level 3 is generated** by `tools/generate_architecture.py`:
+  - what each container runs, read from the routes and jobs it registers;
+  - which component uses which, from direct imports;
+  - the package-level imports;
+  - the engine flows declared on `comeni_flow`.
+
+  These files are committed, and `make docs` fails when they are stale.
+- **Level 4 and the deployments** are generated by `make architecture` and
+  `make architecture-site`. The deployments need Docker.
+- **`make architecture` validates the whole model** (a diagram naming something that no longer
+  exists fails), and checks that pure packages stay pure.
 
 To see the diagrams while editing, run `npx likec4 start` in `architecture/` (after
 `npm ci`). To make one HTML file for someone without the wiki, run

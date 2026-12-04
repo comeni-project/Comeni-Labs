@@ -53,7 +53,7 @@ first audit (by package) is [here](2026-12-03-architecture-audit.md).
 | Mendel API | uvicorn | `mendel_api.main:app`; runs `alembic upgrade head` first | yes; note migrations |
 | Mendel worker | arq | `mendel_api.worker.WorkerSettings` (12 jobs, 6 crons) | yes |
 | AI worker | arq | `mendel_api.ai_worker.AIWorkerSettings` (5 jobs) | yes |
-| Inspection child | subprocess | `comeni_inspect.child`, standard library only | yes |
+| Inspection child | subprocess | `python -m comeni_inspect.run`, which uses `child` and `core`, all standard library (corrected 2026-12-04: the process runs `run`, not `child`) | yes |
 | Local models | Ollama, profile `ai` | image | yes |
 | Wiener API | uvicorn | `wiener_api.main:create_app`; migrations first | yes |
 | Event intake | uvicorn, own process | `wiener_api.main:create_ingest_app` | yes |

@@ -81,7 +81,7 @@ to the code or the Compose files and checked.
   - `coverage(root: Path, files) -> list[str]`: problems, as sentences.
   - `LoadError(Exception)`.
 
-- [ ] **Step 1: Write the failing tests** (tmp-path fixtures that write small YAML files and fake modules):
+- [x] **Step 1: Write the failing tests** (tmp-path fixtures that write small YAML files and fake modules):
   - `test_a_package_file_loads` (fields round-trip)
   - `test_an_unknown_field_is_refused` (`LoadError`)
   - `test_a_prefix_claimed_twice_is_refused`: two components list `x.y`, and the message names both
@@ -89,12 +89,12 @@ to the code or the Compose files and checked.
   - `test_an_uncovered_module_is_named`: coverage returns `["x.stray is in no component of x"]`
   - `test_a_package_root_is_covered_by_its_package`: `x/__init__.py` raises no problem
   - `test_frontend_paths_cover_its_files`: `frontend/src/a/b.tsx` covered by `paths: [frontend/src/a]`; `*.test.ts*` ignored
-- [ ] **Step 2:** `uv run pytest tests/repo/test_architecture_files.py -q`. Expected: FAIL (no module).
-- [ ] **Step 3:** Implement in `tools/archmodel/model.py`. Python modules come from
+- [x] **Step 2:** `uv run pytest tests/repo/test_architecture_files.py -q`. Expected: FAIL (no module).
+- [x] **Step 3:** Implement in `tools/archmodel/model.py`. Python modules come from
   `packages/<pkg>/src/**.py` (dotted). Frontend files are `frontend/src/**/*.ts(x)` that are not
   tests. Tests import the package with `sys.path.insert(0, str(ROOT / "tools"))`.
-- [ ] **Step 4:** Run the tests again. Expected: PASS.
-- [ ] **Step 5:** Commit `feat(architecture): package files, loader and coverage`.
+- [x] **Step 4:** Run the tests again. Expected: PASS.
+- [x] **Step 5:** Commit `feat(architecture): package files, loader and coverage`.
 
 ### Task 2: Every package describes itself
 
@@ -125,10 +125,10 @@ to the code or the Compose files and checked.
 | comeni-vendor | `comeni.tools.vendor_cli` | `comeni_vendor.cli:main` |
 | frontend | `comeni.web` | `frontend/src/main.tsx` |
 
-- [ ] **Step 1: Write the failing test** `test_the_repository_is_fully_covered`:
+- [x] **Step 1: Write the failing test** `test_the_repository_is_fully_covered`:
   `assert coverage(ROOT, load_all(ROOT)) == []`, and assert `len(load_all(ROOT)) == 14`.
-- [ ] **Step 2:** Run it. Expected: FAIL (no files).
-- [ ] **Step 3:** Write the 14 files. Use the groupings scored in the C4 audit, section 3.
+- [x] **Step 2:** Run it. Expected: FAIL (no files).
+- [x] **Step 3:** Write the 14 files. Use the groupings scored in the C4 audit, section 3.
   - **`mendel_api`:** builder agent, MCP server, drafts and decisions, pipeline build, data,
     gates, forge, registry, rules learning, retention. Cross-cutting: errors and health, app,
     settings and models, persistence, job queue. `migration_data` is tagged `migrations`.
@@ -141,8 +141,8 @@ to the code or the Compose files and checked.
     and `ui` are cross-cutting. `setupTests.ts` is tagged `test-support`.
   - Every description is one or two plain sentences. Check doubtful ones against the module
     docstrings listed in the package audit.
-- [ ] **Step 4:** Run it. Expected: PASS. Fix the files, never the test.
-- [ ] **Step 5:** Commit `feat(architecture): every package and the app describe their components`.
+- [x] **Step 4:** Run it. Expected: PASS. Fix the files, never the test.
+- [x] **Step 5:** Commit `feat(architecture): every package and the app describe their components`.
 
 ### Task 3: Entry surfaces
 
@@ -166,7 +166,7 @@ to the code or the Compose files and checked.
     refers to, through module-level and local imports.
   - **(c) anything else**: the module itself.
 
-- [ ] **Step 1: Write the failing tests.** On tmp fixtures, one per shape plus
+- [x] **Step 1: Write the failing tests.** On tmp fixtures, one per shape plus
   `test_a_job_defined_in_the_worker_reaches_its_local_import`. On the real repository:
 
 ```python
@@ -185,12 +185,12 @@ def test_every_running_container_runs_a_component():
     assert all(runs(load_all(ROOT), ROOT).values())
 ```
 
-- [ ] **Step 2:** Run them. Expected: FAIL (no module).
-- [ ] **Step 3:** Implement with `ast` only. No imports of the packages themselves, because
+- [x] **Step 2:** Run them. Expected: FAIL (no module).
+- [x] **Step 3:** Implement with `ast` only. No imports of the packages themselves, because
   importing `mendel_api.main` would build the app.
-- [ ] **Step 4:** Run them. Expected: PASS. Compare `runs()` with the C4 audit's section 3 list;
+- [x] **Step 4:** Run them. Expected: PASS. Compare `runs()` with the C4 audit's section 3 list;
   if they differ, either the parser is wrong or the audit was, so check the code.
-- [ ] **Step 5:** Commit `feat(architecture): read what each container runs from its entry surface`.
+- [x] **Step 5:** Commit `feat(architecture): read what each container runs from its entry surface`.
 
 ### Task 4: `uses` between components
 
@@ -206,15 +206,15 @@ def test_every_running_container_runs_a_component():
   - Frontend: relative `import … from '…'` and `import('…')` resolved against the file,
     mapped by `paths`.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - `test_resolver_router_uses_its_rules` (`("comeni.lib.mendel_resolver.router", "comeni.lib.mendel_resolver.rules")` in the result)
   - `test_build_uses_the_api_client` (frontend `build` → `api`)
   - `test_no_component_uses_itself`
   - `test_uses_is_sorted_and_stable` (two calls are equal)
-- [ ] **Step 2:** Run them. Expected: FAIL.
-- [ ] **Step 3:** Implement.
-- [ ] **Step 4:** Run them. Expected: PASS.
-- [ ] **Step 5:** Commit `feat(architecture): component uses from direct imports`.
+- [x] **Step 2:** Run them. Expected: FAIL.
+- [x] **Step 3:** Implement.
+- [x] **Step 4:** Run them. Expected: PASS.
+- [x] **Step 5:** Commit `feat(architecture): component uses from direct imports`.
 
 ### Task 5: Generate levels 3 (elements, runs, uses, views) and retire the package `.c4` files
 
@@ -237,24 +237,24 @@ def test_every_running_container_runs_a_component():
   - `views-components.c4`: one view per container that runs code, id `components_<container id with . as _>`, title `Components of <container title>`. It includes the container, the components it runs, and the non-hidden components those use. The run set sits in a view `group`. One view per library, id `library_<pkg>`.
 - `files() -> dict[str, str]`, `main(argv)`: `--check` as today.
 
-- [ ] **Step 1: Write the failing tests** (`test_architecture_generated.py`, default suite).
+- [x] **Step 1: Write the failing tests** (`test_architecture_generated.py`, default suite).
   Keep the freshness and banner tests, and add:
   - `test_every_component_is_an_element`
   - `test_the_forging_flow_sits_under_its_component`
   - `test_each_running_container_has_a_components_view`
   - `test_crosscutting_components_are_excluded_from_views` (a view text has `exclude * where tag is #crosscutting` or never includes them)
-- [ ] **Step 2:** Run them. Expected: FAIL.
-- [ ] **Step 3:** Implement, regenerate, and delete the package `.c4` files. Update
+- [x] **Step 2:** Run them. Expected: FAIL.
+- [x] **Step 3:** Implement, regenerate, and delete the package `.c4` files. Update
   `specification.c4`: kinds `library`, `application`; tags `crosscutting`, `test_support`,
   `migrations`; relationship kinds `runs` (solid) and `uses` (thin). Point the stories at the
   new ids, keeping their `with { title … }` plain names. Drop `inside_mendel`, `inside_wiener`
   and `packages` from `views.c4`; the library and component views replace them.
-- [ ] **Step 4:** Run `uv run pytest tests/repo/test_architecture_*.py -q`, then
+- [x] **Step 4:** Run `uv run pytest tests/repo/test_architecture_*.py -q`, then
   `make architecture`. Expected: both green. Adapt the model guards to the new ids:
   - every package has a library or application element
   - pure libraries are tagged
   - no pure library's component uses an impure package's component
-- [ ] **Step 5:** Commit `feat(architecture): level 3 generated from entry surfaces and imports`.
+- [x] **Step 5:** Commit `feat(architecture): level 3 generated from entry surfaces and imports`.
 
 ### Task 6: Levels 1 and 2 rewritten, every arrow citing its call site
 
@@ -271,21 +271,21 @@ def test_every_running_container_runs_a_component():
   - `metadata { compose '…' }` may list several services, comma-separated (`postgres` on both
     databases; `clickhouse, otel-collector, grafana` on telemetry)
 
-- [ ] **Step 1: Write the failing guards** (`pytest -m architecture`):
+- [x] **Step 1: Write the failing guards** (`pytest -m architecture`):
   - `test_every_via_names_a_real_call_site`: every relationship whose source has incoming
     `runs` or is `comeni.web` carries `metadata.via`. A `module:function` must exist (AST) and
     a `frontend/src/…` path must exist.
   - `test_every_compose_service_is_drawn_or_left_out`, now splitting comma lists.
     `LEFT_OUT` keeps only `wiki`.
-- [ ] **Step 2:** `make architecture`. Expected: FAIL (no `via` yet).
-- [ ] **Step 3:** Rewrite levels 1 and 2 from the C4 audit: section 1, and section 2b's table
+- [x] **Step 2:** `make architecture`. Expected: FAIL (no `via` yet).
+- [x] **Step 3:** Rewrite levels 1 and 2 from the C4 audit: section 1, and section 2b's table
   including the 10 missing and 2 misattributed arrows. Each arrow gets its `via`. Note the
   migrations on both API containers (description). Label every arrow by intent, with the
   protocol as `technology` (HTTP, WebSocket, SQL, Redis, subprocess, git over HTTPS, Docker
   socket).
-- [ ] **Step 4:** `make architecture`. Expected: PASS. Break one `via` (rename the cited
+- [x] **Step 4:** `make architecture`. Expected: PASS. Break one `via` (rename the cited
   function in the `.c4` file), see the guard name it, restore, and record it in the ledger.
-- [ ] **Step 5:** Commit `feat(architecture): levels 1 and 2 traced to call sites`.
+- [x] **Step 5:** Commit `feat(architecture): levels 1 and 2 traced to call sites`.
 
 ### Task 7: Deployment generated from Compose
 
@@ -311,17 +311,17 @@ def test_every_running_container_runs_a_component():
   `instanceOf` each container whose `compose` metadata names it. The container map is read from
   `architecture/.build/model.json`, so this runs after export.
 
-- [ ] **Step 1: Write the failing tests** (default suite, from the fixture):
+- [x] **Step 1: Write the failing tests** (default suite, from the fixture):
   - `test_a_service_becomes_a_node_holding_its_container`
   - `test_profiles_and_read_only_mounts_are_described`
   - `test_deployment_is_independent_of_the_checkout_path`: the same input with two different
     absolute roots renders the same text
-- [ ] **Step 2:** Run them. Expected: FAIL.
-- [ ] **Step 3:** Implement. In `make architecture-check`, after export, run
+- [x] **Step 2:** Run them. Expected: FAIL.
+- [x] **Step 3:** Implement. In `make architecture-check`, after export, run
   `uv run python tools/generate_architecture.py --deployment --check`.
-- [ ] **Step 4:** Generate, `make architecture`. Expected: PASS. Render one deployment view
+- [x] **Step 4:** Generate, `make architecture`. Expected: PASS. Render one deployment view
   and look at it.
-- [ ] **Step 5:** Commit `feat(architecture): deployment views generated from Compose`.
+- [x] **Step 5:** Commit `feat(architecture): deployment views generated from Compose`.
 
 ### Task 8: Level 4 at build time
 
@@ -340,13 +340,13 @@ def test_every_running_container_runs_a_component():
   - **Frontend:** exported names, matched by regex on `export (function|const|class) Name`.
   - **Readability:** if a component has more than 60 public names, list its modules instead.
 
-- [ ] **Step 1: Write the failing tests:** `test_public_names_become_code_elements`,
+- [x] **Step 1: Write the failing tests:** `test_public_names_become_code_elements`,
   `test_private_names_are_left_out`, `test_a_large_component_lists_modules`.
-- [ ] **Step 2:** Run them. Expected: FAIL.
-- [ ] **Step 3:** Implement. `make architecture` validates with `code/` present.
-- [ ] **Step 4:** `make architecture` and `make architecture-site`. Expected: PASS. Note the
+- [x] **Step 2:** Run them. Expected: FAIL.
+- [x] **Step 3:** Implement. `make architecture` validates with `code/` present.
+- [x] **Step 4:** `make architecture` and `make architecture-site`. Expected: PASS. Note the
   build time in the ledger; if `likec4 build` takes more than 3 minutes, lower the threshold.
-- [ ] **Step 5:** Commit `feat(architecture): level 4 generated at build time`.
+- [x] **Step 5:** Commit `feat(architecture): level 4 generated at build time`.
 
 ### Task 9: Docs, look, close-out
 
@@ -357,8 +357,18 @@ def test_every_running_container_runs_a_component():
   `architecture.yml`; every module in a component; `via` on new level-2 arrows), `CLAUDE.md`
   source-map row (`packages/*/architecture.yml`), this plan (ticks, deviations)
 
-- [ ] **Step 1:** Write the docs.
-- [ ] **Step 2:** `make wiki`. Screenshot one view per level, plus a deployment view, light and
+- [x] **Step 1:** Write the docs.
+- [x] **Step 2:** `make wiki`. Screenshot one view per level, plus a deployment view, light and
   dark, from the built site. Fix what reads badly.
-- [ ] **Step 3:** `make test-db && make check`. Expected: green.
-- [ ] **Step 4:** Commit, final whole-branch review, fix pass, push. Update PR #626's body.
+- [x] **Step 3:** `make test-db && make check`. Expected: green.
+- [x] **Step 4:** Commit, final whole-branch review, fix pass, push. Update PR #626's body.
+
+## Deviations (recorded while building)
+
+- The generator package is `tools/archmodel/`: the root's `architecture/` would shadow `tools/architecture/`.
+- The inspection process's entry is `comeni_inspect.run:main` (it runs `python -m comeni_inspect.run`).
+- The new containers were added in Task 5, because `runs.c4` needs them to validate; Task 6 added their arrows.
+- A container's level-3 view shows its own package's components inside its boundary, and every other package as one box. Drawn component by component, it was a hairball.
+- The loader refuses LikeC4 keywords as component keys; wiener-core's `views` is `derived_views`.
+- Focused level-2 views for Mendel and Wiener sit beside the full one.
+- The deployment file lives in `architecture/deployment/`, apart from the Python-only generated files.

@@ -17,10 +17,13 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 ### Documentation
 
-- Architecture diagrams: one LikeC4 model in `architecture/`, with a description beside each
-  package, the engine flows and package imports generated from the code, and checks that fail
-  when the model and the code disagree. Published in the wiki. Story views for anyone, part
-  views for contributors.
+- Architecture diagrams following the C4 model's four levels, in one LikeC4 model
+  (`architecture/`), published in the wiki. Context and containers are hand-written, and every
+  arrow out of a container cites its call site. Components are generated: each package
+  describes its components in `architecture.yml`, what each container runs is read from the
+  routes and jobs it registers, and which component uses which comes from direct imports. Code
+  (level 4) and the Compose deployments are generated at build time. Story views for anyone.
+  Checks fail when the model and the code disagree.
 
 ### Deployment
 
