@@ -189,10 +189,22 @@ model {
       via 'mendel_api.jobs:enqueue'
     }
   }
-  comeni.mendel.api -> comeni.registry 'reads tools and rules from' {
+  comeni.mendel.api -> comeni.registry 'reads tools and rules from, and writes a learned rule a person approved into the installation\'s own layer' {
     technology 'Files'
     metadata {
-      via 'mendel_api.services.registry:stack'
+      via 'mendel_api.services.registry:stack, mendel_api.services.proposals:approve'
+    }
+  }
+  comeni.mendel.api -> github 'reads registry releases from, for the Releases page' {
+    technology 'REST over HTTPS'
+    metadata {
+      via 'mendel_api.services.forge_releases:overview'
+    }
+  }
+  comeni.mendel.api -> comeni.forge_cache 'assembles a forged tool\'s draft layer in' {
+    technology 'Files'
+    metadata {
+      via 'mendel_api.services.forging:assemble'
     }
   }
   comeni.mendel.api -> comeni.drafts 'writes pipeline.yml to, when a draft is kept' {
@@ -263,6 +275,12 @@ model {
       via 'mendel_api.services.github_publisher:GitHubPublisher, mendel_api.services.github_releases:GitHubReleases'
     }
   }
+  comeni.mendel.worker -> comeni.drafts 'writes a gate\'s Nextflow files and results beside the draft in' {
+    technology 'Files'
+    metadata {
+      via 'mendel_api.services.gates:execute'
+    }
+  }
   comeni.mendel.worker -> comeni.registry 'downloads each new registry release into' {
     technology 'Files'
     metadata {
@@ -307,6 +325,12 @@ model {
       via 'mendel_api.services.data.edits:change'
     }
   }
+  comeni.mendel.ai_worker -> comeni.forge_cache 'reads a module\'s source from, when the AI reviews a forged piece (read-only)' {
+    technology 'Files'
+    metadata {
+      via 'mendel_api.services.forge_review:review_piece'
+    }
+  }
   comeni.mendel.ai_worker -> data 'reads the files a fix changes (read-only)' {
     technology 'Files'
     metadata {
@@ -324,7 +348,7 @@ model {
   comeni.wiener.api -> comeni.queue 'queues launches on, and reads live events from' {
     technology 'Redis'
     metadata {
-      via 'wiener_api.jobs:enqueue, wiener_api.services.stream:read'
+      via 'wiener_api.jobs:enqueue, wiener_api.services.stream:aread'
     }
   }
   comeni.wiener.api -> comeni.run_files 'stores pipelines and run parameters in, and serves results from' {
@@ -333,10 +357,10 @@ model {
       via 'wiener_api.services.artifacts:store, wiener_api.services.launcher:write_params'
     }
   }
-  comeni.wiener.worker -> comeni.queue 'takes launches from' {
+  comeni.wiener.worker -> comeni.queue 'takes launches from, and adds each run\'s heartbeat to its live stream' {
     technology 'Redis'
     metadata {
-      via 'wiener_api.worker:WorkerSettings'
+      via 'wiener_api.worker:WorkerSettings, wiener_api.services.projection:beat, wiener_api.services.stream:retire'
     }
   }
   comeni.wiener.worker -> comeni.wiener_db 'records each launch, and marks lost runs in' {
@@ -351,10 +375,10 @@ model {
       via 'wiener_api.services.launcher:launch'
     }
   }
-  comeni.wiener.worker -> comeni.run_files 'prepares the run folder in' {
+  comeni.wiener.worker -> comeni.run_files 'prepares the run folder in, and clears old working files from' {
     technology 'Files'
     metadata {
-      via 'wiener_api.services.launcher:work_dir'
+      via 'wiener_api.services.launcher:work_dir, wiener_api.services.retention:clear_ended_work'
     }
   }
   comeni.wiener.nextflow -> docker_host 'starts each step as a container on'
@@ -412,7 +436,7 @@ model {
       via 'mendel_compiler.cli:main'
     }
   }
-  comeni.tools.vendor_cli -> nfcore 'clones a tool\'s source at its pin from' {
+  comeni.tools.vendor_cli -> nfcore 'clones a tool\'s source at its pin from (nf-core, or another repository)' {
     technology 'git over HTTPS'
     metadata {
       via 'comeni_vendor.ops:add'

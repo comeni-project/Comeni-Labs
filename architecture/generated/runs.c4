@@ -11,6 +11,7 @@ model {
   comeni.mendel.api -[runs]-> comeni.app.mendel_api.errors
   comeni.mendel.api -[runs]-> comeni.app.mendel_api.forge
   comeni.mendel.api -[runs]-> comeni.app.mendel_api.mcp
+  comeni.mendel.api -[runs]-> comeni.app.mendel_api.model_setup
   comeni.mendel.api -[runs]-> comeni.app.mendel_api.pipeline_build
   comeni.mendel.api -[runs]-> comeni.app.mendel_api.registry
   comeni.mendel.api -[runs]-> comeni.app.mendel_api.rules_learning
@@ -33,6 +34,12 @@ model {
   comeni.wiener.api -[runs]-> comeni.app.wiener_api.settings
   comeni.wiener.ingest -[runs]-> comeni.app.wiener_api.event_intake
   comeni.wiener.term -[runs]-> comeni.app.wiener_api.terminals
+  comeni.wiener.worker -[runs]-> comeni.app.wiener_api.event_intake
   comeni.wiener.worker -[runs]-> comeni.app.wiener_api.launcher
+  comeni.wiener.worker -[runs]-> comeni.app.wiener_api.live_stream
+  comeni.wiener.worker -[runs]-> comeni.app.wiener_api.persistence
   comeni.wiener.worker -[runs]-> comeni.app.wiener_api.retention
+  comeni.wiener.worker -[runs]-> comeni.app.wiener_api.settings
+  comeni.wiener.worker -[runs]-> comeni.lib.wiener_core.policy
+  comeni.wiener.worker -[runs]-> comeni.lib.wiener_core.state
 }

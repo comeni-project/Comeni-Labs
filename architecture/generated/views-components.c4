@@ -16,7 +16,7 @@ views {
     title 'Components of Mendel API'
     description 'Level 3: what Mendel API runs, and what that uses'
     group 'Mendel API' {
-      include comeni.app.mendel_api.app, comeni.app.mendel_api.builder_agent, comeni.app.mendel_api.data, comeni.app.mendel_api.drafts, comeni.app.mendel_api.errors, comeni.app.mendel_api.forge, comeni.app.mendel_api.gates, comeni.app.mendel_api.jobs, comeni.app.mendel_api.mcp, comeni.app.mendel_api.persistence, comeni.app.mendel_api.pipeline_build, comeni.app.mendel_api.registry, comeni.app.mendel_api.rules_learning, comeni.app.mendel_api.settings
+      include comeni.app.mendel_api.app, comeni.app.mendel_api.builder_agent, comeni.app.mendel_api.data, comeni.app.mendel_api.drafts, comeni.app.mendel_api.errors, comeni.app.mendel_api.forge, comeni.app.mendel_api.gates, comeni.app.mendel_api.jobs, comeni.app.mendel_api.mcp, comeni.app.mendel_api.model_setup, comeni.app.mendel_api.persistence, comeni.app.mendel_api.pipeline_build, comeni.app.mendel_api.registry, comeni.app.mendel_api.rules_learning, comeni.app.mendel_api.settings
     }
     include comeni.lib.comeni_ai, comeni.lib.comeni_core, comeni.lib.comeni_flow, comeni.lib.comeni_inspect, comeni.lib.comeni_vendor, comeni.lib.dag_core, comeni.lib.mendel_authoring, comeni.lib.mendel_compiler, comeni.lib.mendel_forge, comeni.lib.mendel_resolver
     exclude * where tag is #crosscutting or tag is #test_support or tag is #migrations
@@ -92,7 +92,7 @@ views {
     group 'Wiener API' {
       include comeni.app.wiener_api.app, comeni.app.wiener_api.artifacts, comeni.app.wiener_api.event_intake, comeni.app.wiener_api.launcher, comeni.app.wiener_api.live_stream, comeni.app.wiener_api.persistence, comeni.app.wiener_api.runs, comeni.app.wiener_api.settings
     }
-    include comeni.lib.comeni_core, comeni.lib.wiener_core
+    include comeni.lib.comeni_core, comeni.lib.dag_core, comeni.lib.wiener_core
     exclude * where tag is #crosscutting or tag is #test_support or tag is #migrations
     autoLayout TopBottom
   }
@@ -122,9 +122,9 @@ views {
     title 'Components of Wiener worker'
     description 'Level 3: what Wiener worker runs, and what that uses'
     group 'Wiener worker' {
-      include comeni.app.wiener_api.app, comeni.app.wiener_api.artifacts, comeni.app.wiener_api.event_intake, comeni.app.wiener_api.launcher, comeni.app.wiener_api.live_stream, comeni.app.wiener_api.persistence, comeni.app.wiener_api.retention, comeni.app.wiener_api.runs, comeni.app.wiener_api.settings
+      include comeni.app.wiener_api.app, comeni.app.wiener_api.artifacts, comeni.app.wiener_api.event_intake, comeni.app.wiener_api.launcher, comeni.app.wiener_api.live_stream, comeni.app.wiener_api.persistence, comeni.app.wiener_api.retention, comeni.app.wiener_api.runs, comeni.app.wiener_api.settings, comeni.lib.wiener_core.derived_views, comeni.lib.wiener_core.events, comeni.lib.wiener_core.policy, comeni.lib.wiener_core.state
     }
-    include comeni.lib.comeni_core, comeni.lib.wiener_core
+    include comeni.lib.comeni_core
     exclude * where tag is #crosscutting or tag is #test_support or tag is #migrations
     autoLayout TopBottom
   }

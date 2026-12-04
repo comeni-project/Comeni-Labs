@@ -7,6 +7,7 @@ importing file. Transitive imports are never followed: they connect nearly every
 
 from __future__ import annotations
 
+import ast
 import re
 from pathlib import Path
 
@@ -32,9 +33,57 @@ def _python(files, root: Path) -> set[tuple[str, str]]:
         if source is None:
             continue
         for imported in graph.find_modules_directly_imported_by(module):
-            target = component_of(imported, files)
-            if target and target != source:
-                found.add((_id(source, files), _id(target, files)))
+            targets = [component_of(imported, files)]
+            if targets[0] is None:
+                # A package root re-exports (`from comeni_ai import Client`): follow the names
+                # this import takes to the submodules the root takes them from.
+                targets = [component_of(m, files)
+                           for m in _through_root(graph, root, module, imported)]
+            for target in targets:
+                if target and target != source:
+                    found.add((_id(source, files), _id(target, files)))
+    return found
+
+
+def _exports(root: Path, package: str) -> dict[str, str]:
+    """Name → submodule, for a package root's own `from package.x import Name` lines."""
+    parts = package.split(".")
+    for init in root.glob(f"packages/*/src/{'/'.join(parts)}/__init__.py"):
+        names = {}
+        for node in ast.parse(init.read_text()).body:
+            if isinstance(node, ast.ImportFrom) and node.module and node.level == 0 \
+                    and node.module.startswith(package + "."):
+                for alias in node.names:
+                    names[alias.asname or alias.name] = node.module
+        return names
+    return {}
+
+
+def _statement(root: Path, module: str, line: int) -> str:
+    """A parenthesised import statement in full, from its first line to its closing bracket."""
+    parts = module.split(".")
+    for src in root.glob("packages/*/src"):
+        for path in (src.joinpath(*parts).with_suffix(".py"), src.joinpath(*parts, "__init__.py")):
+            if path.exists():
+                lines = path.read_text().splitlines()[line - 1:]
+                end = next(i for i, text in enumerate(lines) if ")" in text)
+                return " ".join(lines[: end + 1])
+    return ""
+
+
+def _through_root(graph, root: Path, importer: str, package: str) -> list[str]:
+    exports = _exports(root, package)
+    found = []
+    for detail in graph.get_import_details(importer=importer, imported=package):
+        text = detail["line_contents"].strip()
+        if text.startswith("import "):
+            # `import package`: the code may use anything the root exports.
+            found += sorted(set(exports.values()))
+            continue
+        if text.endswith("("):
+            text = _statement(root, importer, detail["line_number"])
+        names = re.findall(r"\w+", text.split(" import ", 1)[1]) if " import " in text else []
+        found += [exports[n] for n in names if n in exports]
     return found
 
 

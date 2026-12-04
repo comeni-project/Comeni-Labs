@@ -5804,3 +5804,9 @@ contract gained `pad: 4` (comeni-registry `multiqc-pad`, 5f2407b).
 - 2026-12-03, C4 levels: `test_every_via_names_a_real_call_site` failed with the drafts arrow's `via` changed to
   `mendel_api.services.drafts:keep_draft` (`via naming nothing: ['comeni.mendel.api -> comeni.drafts: …']`), and
   passes with `keep`. Before levels 1 and 2 were rewritten it listed 29 arrows with no `via`.
+- 2026-12-04, C4 levels review fixes: `test_a_parenthesised_import_of_a_root_is_followed` failed with the
+  multi-line branch in `archmodel/uses.py` switched off and passes with it; `test_an_import_of_a_package_root_
+  reaches_the_defining_component` failed before root re-exports were followed (`import dag_core` from
+  `wiener_api.routes.runs` drew no arrow). `test_each_runs_entry_is_its_services_compose_command` failed with the
+  intake's entry set back to `wiener_api.routes.ingest:create_ingest_app` (Compose runs
+  `wiener_api.main:create_ingest_app`) and passes with the Compose form.

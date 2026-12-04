@@ -106,19 +106,23 @@ components:
     description: Builds the web app from the routers and the MCP server.
     modules: [mendel_api.main]
     crosscutting: true
+  model_setup:
+    title: Model setup
+    description: Which model answers each call, finding the models an endpoint serves, and signing in to a subscription - never a prompt.
+    modules:
+      - mendel_api.routes.model_setup
+      - mendel_api.services.models
+      - mendel_api.services.probe
+      - mendel_api.services.chatgpt_signin
   settings:
-    title: Settings and models
-    description: Installation settings, which model answers each call, connection setup and sealed secrets.
+    title: Settings
+    description: Installation settings, what each section reports, and sealed secrets.
     modules:
       - mendel_api.routes.settings
-      - mendel_api.routes.model_setup
       - mendel_api.services.settings_actions
       - mendel_api.services.settings_codec
       - mendel_api.services.settings_store
       - mendel_api.services.installation
-      - mendel_api.services.models
-      - mendel_api.services.probe
-      - mendel_api.services.chatgpt_signin
       - mendel_api.services.reports
       - mendel_api.settings
     crosscutting: true

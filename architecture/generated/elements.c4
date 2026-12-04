@@ -599,11 +599,17 @@ model {
             modules 'mendel_api.main'
           }
         }
-        settings = component 'Settings and models' {
-          #crosscutting
-          description 'Installation settings, which model answers each call, connection setup and sealed secrets.'
+        model_setup = component 'Model setup' {
+          description 'Which model answers each call, finding the models an endpoint serves, and signing in to a subscription - never a prompt.'
           metadata {
-            modules 'mendel_api.routes.settings, mendel_api.routes.model_setup, mendel_api.services.settings_actions, mendel_api.services.settings_codec, mendel_api.services.settings_store, mendel_api.services.installation, mendel_api.services.models, mendel_api.services.probe, mendel_api.services.chatgpt_signin, mendel_api.services.reports, mendel_api.settings'
+            modules 'mendel_api.routes.model_setup, mendel_api.services.models, mendel_api.services.probe, mendel_api.services.chatgpt_signin'
+          }
+        }
+        settings = component 'Settings' {
+          #crosscutting
+          description 'Installation settings, what each section reports, and sealed secrets.'
+          metadata {
+            modules 'mendel_api.routes.settings, mendel_api.services.settings_actions, mendel_api.services.settings_codec, mendel_api.services.settings_store, mendel_api.services.installation, mendel_api.services.reports, mendel_api.settings'
           }
         }
         persistence = component 'Persistence' {

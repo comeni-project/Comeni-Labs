@@ -3,8 +3,8 @@
 
 `--code` writes C4 level 4 into architecture/code/ (gitignored), rebuilt every time.
 `--deployment` writes architecture/deployment/generated.c4 from the Compose files instead. It
-needs Docker and the exported model (architecture/.build/model.json), so `make architecture`
-runs it after the export; without Docker it says it skipped.
+needs Docker and the exported model (architecture/.build/model.json); `make architecture`
+checks it (`--deployment --check`) after the export, and without Docker says it skipped.
 
 What is generated, and from what, is described in `tools/archmodel/render.py`. The files are
 committed so the model builds with Node alone. `--check` fails when a file is stale, missing or

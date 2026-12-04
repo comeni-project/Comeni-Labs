@@ -19,6 +19,10 @@ from pathlib import Path
 from archmodel.model import PackageFile, component_of, package_id, python_modules
 
 
+class EntryError(Exception):
+    """An entry that names nothing, so its surface cannot be read."""
+
+
 def _known(root: Path) -> set[str]:
     return {m for p in (root / "packages").iterdir() if (p / "src").is_dir()
             for m in python_modules(root, p.name)}
@@ -42,10 +46,12 @@ def _imports(nodes, here: str, known: set[str]) -> dict[str, str]:
                 target = alias.name if alias.asname else alias.name.split(".")[0]
                 if target in known:
                     names[alias.asname or target] = target
-        elif isinstance(node, ast.ImportFrom) and node.module:
-            base = node.module
+        elif isinstance(node, ast.ImportFrom) and (node.module or node.level):
+            base = node.module or ""
             if node.level:
-                base = ".".join(here.split(".")[: -node.level] + [node.module])
+                # `from . import x` / `from .y import x`, relative to the importing module.
+                tail = [node.module] if node.module else []
+                base = ".".join(here.split(".")[: -node.level] + tail)
             for alias in node.names:
                 full = f"{base}.{alias.name}"
                 target = full if full in known else base
@@ -73,13 +79,21 @@ def _defined(tree: ast.Module, name: str):
     return None
 
 
-def _referenced(function, names: dict[str, str], known: set[str], here: str) -> set[str]:
-    """Workspace modules a function's body refers to, through module and local imports."""
+def _referenced(function, names: dict[str, str], known: set[str], here: str,
+                tree: ast.Module | None = None, seen: set[str] | None = None) -> set[str]:
+    """Workspace modules a function's body refers to, through module and local imports, and
+    through the helpers it calls that are defined in the same module."""
     local = {**names, **_imports(ast.walk(function), here, known)}
+    seen = seen if seen is not None else {getattr(function, "name", "")}
     found = set()
     for node in ast.walk(function):
         if isinstance(node, ast.Name) and node.id in local:
             found.add(local[node.id])
+        elif isinstance(node, ast.Name) and tree is not None and node.id not in seen:
+            helper = _defined(tree, node.id)
+            if isinstance(helper, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                seen.add(node.id)
+                found |= _referenced(helper, names, known, here, tree, seen)
     return found
 
 
@@ -116,7 +130,7 @@ def _arq(cls: ast.ClassDef, tree: ast.Module, here: str, names, known) -> set[st
     found = {here}
     for job in jobs:
         if isinstance(job, ast.Name) and (body := _defined(tree, job.id)) is not None:
-            found |= _referenced(body, names, known, here)
+            found |= _referenced(body, names, known, here, tree)
         elif (root := _root_name(job)) in names:
             found.add(names[root])
     return found
@@ -131,6 +145,11 @@ def surface(entry: str, root: Path) -> set[str]:
     tree = _source(root, module)
     names = _imports(tree.body, module, known)
     node = _defined(tree, attribute)
+    if node is None and attribute in names and names[attribute] != module:
+        # Imported here from another module (`from x.routes.ingest import create_ingest_app`).
+        return surface(f"{names[attribute]}:{attribute}", root)
+    if node is None:
+        raise EntryError(f"{entry}: {module} defines no {attribute}")
     if isinstance(node, ast.Assign) and isinstance(node.value, ast.Call):
         factory = _root_name(node.value.func)
         node = _defined(tree, factory) if factory else None

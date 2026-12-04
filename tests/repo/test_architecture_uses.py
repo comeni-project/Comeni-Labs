@@ -32,3 +32,41 @@ def test_no_component_uses_itself():
 def test_uses_is_sorted_and_stable():
     assert sorted(FOUND) == FOUND
     assert uses(load_all(ROOT), ROOT) == FOUND
+
+
+def test_an_import_of_a_package_root_reaches_the_defining_component():
+    """`from comeni_ai import Client` is a re-export of comeni_ai.client: the forge's model calls
+    must show as using validated generation, not vanish (final review, finding 1)."""
+    assert ("comeni.app.mendel_api.forge", "comeni.lib.comeni_ai.generation") in FOUND
+    assert ("comeni.app.mendel_api.rules_learning", "comeni.lib.comeni_ai.generation") in FOUND
+    assert ("comeni.app.wiener_api.runs", "comeni.lib.dag_core.layout") in FOUND
+
+
+def test_a_parenthesised_import_of_a_root_is_followed(tmp_path, monkeypatch):
+    import textwrap
+
+    from archmodel.model import load_all as load
+
+    pkg = tmp_path / "packages" / "y"
+    (pkg / "src" / "y").mkdir(parents=True)
+    (pkg / "pyproject.toml").write_text("")
+    (pkg / "src" / "y" / "__init__.py").write_text("from y.inner import Thing\n")
+    (pkg / "src" / "y" / "inner.py").write_text("class Thing:\n    pass\n")
+    (pkg / "src" / "y" / "user.py").write_text("from y import (\n    Thing,\n)\n")
+    (pkg / "architecture.yml").write_text(textwrap.dedent("""
+        kind: library
+        title: y
+        description: A library.
+        components:
+          inner:
+            title: Inner
+            description: The inner part.
+            modules: [y.inner]
+          user:
+            title: User
+            description: The user.
+            modules: [y.user]
+    """))
+    monkeypatch.syspath_prepend(str(pkg / "src"))
+    found = uses(load(tmp_path), tmp_path)
+    assert ("comeni.lib.y.user", "comeni.lib.y.inner") in found

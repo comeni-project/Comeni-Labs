@@ -5,7 +5,7 @@ title: wiener-api
 description: Wiener's service - stores pipelines, launches runs, records Nextflow's events and streams them.
 runs:
   comeni.wiener.api: wiener_api.main:create_app
-  comeni.wiener.ingest: wiener_api.routes.ingest:create_ingest_app
+  comeni.wiener.ingest: wiener_api.main:create_ingest_app
   comeni.wiener.term: wiener_api.terminal:create_app
   comeni.wiener.worker: wiener_api.worker:WorkerSettings
 components:
