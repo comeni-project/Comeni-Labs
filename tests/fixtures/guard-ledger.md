@@ -5810,3 +5810,7 @@ contract gained `pad: 4` (comeni-registry `multiqc-pad`, 5f2407b).
   `wiener_api.routes.runs` drew no arrow). `test_each_runs_entry_is_its_services_compose_command` failed with the
   intake's entry set back to `wiener_api.routes.ingest:create_ingest_app` (Compose runs
   `wiener_api.main:create_ingest_app`) and passes with the Compose form.
+- 2026-12-05, closing the `via` guard's gaps: with a hand-drawn `comeni.mendel.api -[uses]-> github` added,
+  `test_generated_kinds_join_only_what_the_generator_joins` failed (`arrows using a generated kind between the wrong
+  elements`); with `comeni.mendel -> github` (drawn from the group), `test_every_via_names_a_real_call_site` failed
+  (`arrows with no via`); with `via 'frontend/src/api'` (a folder), it failed (`via naming nothing`). All pass restored.

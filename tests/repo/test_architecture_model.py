@@ -126,14 +126,42 @@ def test_no_component_of_a_pure_package_uses_an_impure_one(model):
     assert not wrong, f"pure components using impure ones: {wrong}"
 
 
+GENERATED_KINDS = {
+    "runs": ({"container"}, {"component"}),
+    "uses": ({"component"}, {"component"}),
+    "imports": ({"library", "application"}, {"library", "application"}),
+    "next": ({"you", "engine", "ai", "safety", "stop"}, {"you", "engine", "ai", "safety", "stop"}),
+    "back": ({"you", "engine", "ai", "safety", "stop"}, {"you", "engine", "ai", "safety", "stop"}),
+}
+"""Relationship kinds only the generator writes, and the element kinds each may join. A
+hand-drawn arrow given one of these kinds would otherwise slip past the `via` check."""
+
+
+def test_generated_kinds_join_only_what_the_generator_joins(model):
+    kinds = {e["id"]: e["kind"] for e in model["elements"].values()}
+    relations = [r for r in model["relations"].values() if r.get("kind") in GENERATED_KINDS]
+    assert relations
+    wrong = []
+    for relation in relations:
+        source, target = _endpoint(relation, "source"), _endpoint(relation, "target")
+        sources, targets = GENERATED_KINDS[relation["kind"]]
+        if kinds.get(source) not in sources or kinds.get(target) not in targets:
+            wrong.append(f"{source} -[{relation['kind']}]-> {target}")
+    assert not wrong, f"arrows using a generated kind between the wrong elements: {wrong}"
+
+
 def test_every_via_names_a_real_call_site(model):
     """A level-2 arrow out of a container that runs code cites the function that makes the call
     (`metadata { via 'module:function' }`), or a `frontend/src/` file for the app. A renamed or
-    deleted call site breaks this, so a hand-drawn arrow cannot outlive the code it describes."""
+    deleted call site breaks this, so a hand-drawn arrow cannot outlive the code it describes.
+
+    The check covers every arrow that is not generated, out of a container that runs code or out
+    of the group holding one (an arrow drawn from `comeni.mendel` instead of a container)."""
     relations = list(model["relations"].values())
     runners = {_endpoint(r, "source") for r in relations if r.get("kind") == "runs"}
+    groups = {".".join(r.split(".")[:i]) for r in runners for i in range(2, r.count(".") + 1)}
     drawn = [r for r in relations
-             if not r.get("kind") and _endpoint(r, "source") in runners]
+             if r.get("kind") not in GENERATED_KINDS and _endpoint(r, "source") in runners | groups]
     assert drawn, "no hand-written arrows out of containers that run code"
     missing, wrong = [], []
     for relation in drawn:
@@ -144,7 +172,7 @@ def test_every_via_names_a_real_call_site(model):
             continue
         for cited in (v.strip() for v in via.split(",")):
             if cited.startswith("frontend/"):
-                ok = (ROOT / cited).exists()
+                ok = cited.startswith("frontend/src/") and (ROOT / cited).is_file()
             else:
                 module, _, name = cited.partition(":")
                 ok = bool(name) and _defines(module, name)
