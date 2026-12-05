@@ -36,7 +36,7 @@ model {
         }
       }
       worker = container 'Mendel worker' {
-        description 'Background jobs: gates, folder scans, the nf-core catalogue, forge tests, publishing, releases and following the registry'
+        description 'Background jobs: gates, folder scans, the nf-core and pegi3s catalogues, forge tests, publishing, releases and following the registry'
         icon tech:python
         technology 'Container · Python, arq'
         style {
@@ -352,6 +352,12 @@ model {
     technology 'git over HTTPS'
     metadata {
       via 'mendel_api.services.catalogue:run_sync'
+    }
+  }
+  comeni.mendel.worker -> pegi3s 'clones and reads the image metadata from' {
+    technology 'git over HTTPS'
+    metadata {
+      via 'mendel_forge.pegi3s:Pegi3sSource'
     }
   }
   comeni.mendel.worker -> comeni.forge_cache 'keeps its clones in' {

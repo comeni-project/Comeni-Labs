@@ -6,7 +6,7 @@ import { useFilters } from "./useCatalogue";
 
 /** The states in the board's order; one with nothing in it is left out unless ticked. */
 const STATES = ["imported", "update_available", "merged_not_released", "in_review", "unknown", "gone_upstream", "not_imported"] as const;
-const SOURCES: Record<string, string> = { "nf-core": "nf-core", pegi3s: "pegi3s · preview" };
+const SOURCES: Record<string, string> = { "nf-core": "nf-core", pegi3s: "pegi3s" };
 
 const byCount = (counts: Record<string, number>, on: string[]) =>
   Object.entries(counts).filter(([id, n]) => n > 0 || on.includes(id)).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));

@@ -19,6 +19,9 @@ model {
   nfcore = external 'nf-core/modules' {
     description 'The community\'s Nextflow modules, which the forge reads from a git clone'
   }
+  pegi3s = external 'pegi3s/dockerfiles' {
+    description 'The pegi3s Bioinformatics Docker Images Project: container images with their metadata, listed in the forge\'s catalogue'
+  }
   registries = external 'Container registries' {
     description 'Where tool images come from; a run pulls each image by its digest'
   }
@@ -45,6 +48,7 @@ model {
   comeni -> providers 'asks for typed choices, each with its reason'
   comeni -> github 'follows registry releases and proposes forged tools to'
   comeni -> nfcore 'reads modules to forge from'
+  comeni -> pegi3s 'lists images from'
   comeni -> docker_host 'runs each pipeline step in a container on'
   comeni -> data_folders 'measures facts about, in place'
   comeni -> otlp 'sends run telemetry to, when turned on'

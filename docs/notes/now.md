@@ -9,10 +9,10 @@ cites its entry; the long form is in [the archive](journal/archive/).
 ## Where the work is
 
 - **Toward 0.0.1, in order:** finish the pre-release clean-up (#600), a dead-code and quality pass
-  over the rework, the feature issues by system, then release with changelogs. Open decision: one
-  product version or the existing per-package versions. (11-17, #600)
-- **#600's "Now" list is merged** (PRs #603–#616, registry #31, #33, #34) except one measuring
-  piece (#524), sample pipelines 2–5 (#368) and a pegi3s adapter (#65). (11-21)
+  over the rework, the feature issues by system, then release with changelogs, as one product
+  version, 0.0.1. (11-17, 12-03, #600)
+- **#600's "Now" list is merged.** #368 is out of 0.0.1; #524 waits for the forge rework, with the
+  operator; pegi3s is a real source that cannot be forged from (#65). (11-21, 12-05)
 - **PR #620, the PI's requests (#619)**: `COMENI_MEMORY=forget`, a zip that runs
   `-profile test,docker`, a printable decisions report. Green in CI; its browser walk is not done.
   Remote runs (AWS, Azure, SSH) are #618, designed after #600. (11-24)

@@ -87,7 +87,7 @@ def test_a_module_the_parser_chokes_on_is_kept_with_MF0500(upstream, tmp_path, m
 
 
 def test_a_git_that_hangs_is_cut_off_as_SourceUnavailable(tmp_path, monkeypatch):
-    from mendel_forge.nfcore import source as source_module
+    from mendel_forge import source as source_module  # the git helper every source shares
 
     def hang(*args, **kwargs):
         assert kwargs.get("timeout"), "every git call has a time limit"

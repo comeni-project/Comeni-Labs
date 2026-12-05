@@ -643,6 +643,12 @@ or a complete commit history.
 
 ### mendel-forge
 
+- pegi3s is a real catalogue source (#65), replacing the fixed sample shown as a preview: each
+  sync reads the project's `metadata/` from a blobless clone. A tool lists its version, its image
+  (`pegi3s/<name>:<version>`), the formats it reads where pegi3s names one, topics from its DIO
+  categories, and its source and manual links. What pegi3s does not state (what a tool writes) stays
+  empty, and an image pegi3s marks unusable carries `MF0534`. pegi3s ships images, not Nextflow
+  modules, so forging one of its tools is refused with `MF0533` until a module can be generated.
 - A catalogue sync reads nf-core's history with `git log --no-renames`: in the blobless clone,
   rename detection downloaded blobs, and a first sync took about 90 s instead of about 10 (#450).
 - A process draft carries the contract's `does` line, so re-forging a contract keeps it (#500).

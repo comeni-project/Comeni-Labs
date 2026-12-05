@@ -1,0 +1,14 @@
+format-version: 1.2
+
+[Term]
+id: DIO:0000001
+name: Sequence analysis
+
+[Term]
+id: DIO:0000292
+name: Multiple sequence alignment
+is_a: DIO:0000001
+
+[Term]
+id: DIO:0000237
+name: Quality control

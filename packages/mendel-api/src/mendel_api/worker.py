@@ -64,15 +64,16 @@ async def sweep_lost_gates(ctx: dict) -> int:
 
 
 async def sync_catalogue_job(ctx: dict) -> int:
-    """Sync the forge's catalogue from nf-core (forge part 1). Returns the sync's id, or 0.
+    """Sync the forge's catalogue from nf-core (forge part 1), then pegi3s (#65). Returns the
+    nf-core sync's id, or 0.
 
     A clone and a parse of ~2,100 folders are blocking work, so they run in a thread: the worker
     keeps serving gates meanwhile."""
     done = await asyncio.to_thread(catalogue.run_sync)
-    # The pegi3s sample beside it: shown, not imported, so it reads no network (2026-11-17).
-    from mendel_forge.pegi3s import Pegi3sSample
+    # pegi3s beside it: its own sync and row, so one source failing leaves the other's catalogue.
+    from mendel_forge.pegi3s import Pegi3sSource
 
-    await asyncio.to_thread(catalogue.run_sync, Pegi3sSample())
+    await asyncio.to_thread(catalogue.run_sync, Pegi3sSource())
     return done.id if done else 0  # 0: another sync held the source, and this one did nothing
 
 

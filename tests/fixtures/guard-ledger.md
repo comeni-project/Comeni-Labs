@@ -5834,3 +5834,6 @@ contract gained `pad: 4` (comeni-registry `multiqc-pad`, 5f2407b).
   titled shared instances (no `instanceOf comeni.telemetry 'grafana'`), and passes.
   `test_a_view_draws_no_arrows_into_the_packages_around_it` failed against the generator that drew quiet
   boundary arrows (`'color muted' in block`), and passes with `_apart` excluding them.
+- 2026-12-05, pegi3s as a real catalogue source (#65): `test_forging_a_pegi3s_tool_is_refused_with_its_reason`
+  failed with the `SHIPS_MODULE` check in `forging.start` disabled (`201 == 409`: an adaptation of `pegi3s/mafft`
+  was started that no step could finish, having no `main.nf`), and passes restored.

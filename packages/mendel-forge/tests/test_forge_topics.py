@@ -34,3 +34,11 @@ def test_star_align_has_topics_and_formats():
     assert "alignment" in module.topics
     assert "bam" in module.formats_out
     assert "gtf" in module.formats_in
+
+
+def test_pegi3s_category_names_select_topics():
+    """pegi3s's DIO categories name the work in their own words (#65)."""
+    assert topics_of(["phylogenetic analysis"], []) == ["phylogenetics"]
+    assert topics_of(["sequencing quality control"], []) == ["quality control"]
+    assert topics_of(["sequence assembly"], []) == ["assembly"]
+    assert topics_of(["genome analysis"], []) == ["genomics"]
