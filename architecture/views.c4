@@ -16,16 +16,13 @@ views {
       comeni.wiener with {
         navigateTo containers_wiener
       }
-    include comeni.wiener.api, comeni.wiener.ingest, comeni.wiener.worker
+    include comeni.wiener.api, comeni.wiener.ingest, comeni.wiener.worker, comeni.wiener.nextflow
     include comeni.mendel_db, comeni.wiener_db, comeni.queue
-    include providers, github, docker_host, data_folders
+    include providers, github, data_folders
     rank source {
       researcher, operator
     }
-    rank sink {
-      comeni.mendel_db, comeni.wiener_db, comeni.queue
-    }
-    autoLayout TopBottom 100 60
+    autoLayout LeftRight 110 50
   }
 
   view containers_tools of comeni.tools {

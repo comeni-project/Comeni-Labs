@@ -12,13 +12,156 @@ views {
     group 'Libraries it uses' {
       include comeni.lib.comeni_ai, comeni.lib.comeni_core, comeni.lib.comeni_flow, comeni.lib.comeni_vendor, comeni.lib.mendel_authoring, comeni.lib.mendel_compiler, comeni.lib.mendel_forge, comeni.lib.mendel_resolver
     }
+    style comeni.lib.comeni_ai, comeni.lib.comeni_core, comeni.lib.comeni_flow, comeni.lib.comeni_vendor, comeni.lib.mendel_authoring, comeni.lib.mendel_compiler, comeni.lib.mendel_forge, comeni.lib.mendel_resolver {
+      size xsmall
+    }
+    include
+      comeni.app.mendel_api.builder_agent -> comeni.lib.comeni_ai with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.forge -> comeni.lib.comeni_ai with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.rules_learning -> comeni.lib.comeni_ai with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.builder_agent -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.data -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.drafts -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.forge -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.pipeline_build -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.registry -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.rules_learning -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.forge -> comeni.lib.comeni_flow with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.rules_learning -> comeni.lib.comeni_flow with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.forge -> comeni.lib.comeni_vendor with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.builder_agent -> comeni.lib.mendel_authoring with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.data -> comeni.lib.mendel_authoring with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.drafts -> comeni.lib.mendel_authoring with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.drafts -> comeni.lib.mendel_compiler with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.forge -> comeni.lib.mendel_compiler with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.pipeline_build -> comeni.lib.mendel_compiler with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.registry -> comeni.lib.mendel_compiler with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.rules_learning -> comeni.lib.mendel_compiler with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.forge -> comeni.lib.mendel_forge with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.registry -> comeni.lib.mendel_forge with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.drafts -> comeni.lib.mendel_resolver with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.forge -> comeni.lib.mendel_resolver with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.pipeline_build -> comeni.lib.mendel_resolver with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.registry -> comeni.lib.mendel_resolver with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.rules_learning -> comeni.lib.mendel_resolver with {
+        color muted
+        line dotted
+      }
     rank source {
       comeni.mendel.ai_worker
     }
     rank sink {
       comeni.lib.comeni_ai, comeni.lib.comeni_core, comeni.lib.comeni_flow, comeni.lib.comeni_vendor, comeni.lib.mendel_authoring, comeni.lib.mendel_compiler, comeni.lib.mendel_forge, comeni.lib.mendel_resolver
     }
-    autoLayout LeftRight 110 50
+    autoLayout TopBottom 110 50
   }
 
   view components_comeni_mendel_api of comeni.mendel.api {
@@ -32,13 +175,191 @@ views {
     group 'Libraries it uses' {
       include comeni.lib.comeni_ai, comeni.lib.comeni_core, comeni.lib.comeni_flow, comeni.lib.comeni_inspect, comeni.lib.comeni_vendor, comeni.lib.dag_core, comeni.lib.mendel_authoring, comeni.lib.mendel_compiler, comeni.lib.mendel_forge, comeni.lib.mendel_resolver
     }
+    style comeni.lib.comeni_ai, comeni.lib.comeni_core, comeni.lib.comeni_flow, comeni.lib.comeni_inspect, comeni.lib.comeni_vendor, comeni.lib.dag_core, comeni.lib.mendel_authoring, comeni.lib.mendel_compiler, comeni.lib.mendel_forge, comeni.lib.mendel_resolver {
+      size xsmall
+    }
+    include
+      comeni.app.mendel_api.builder_agent -> comeni.lib.comeni_ai with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.forge -> comeni.lib.comeni_ai with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.model_setup -> comeni.lib.comeni_ai with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.rules_learning -> comeni.lib.comeni_ai with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.builder_agent -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.data -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.drafts -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.forge -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.gates -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.mcp -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.model_setup -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.pipeline_build -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.registry -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.rules_learning -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.forge -> comeni.lib.comeni_flow with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.rules_learning -> comeni.lib.comeni_flow with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.data -> comeni.lib.comeni_inspect with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.forge -> comeni.lib.comeni_vendor with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.drafts -> comeni.lib.dag_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.builder_agent -> comeni.lib.mendel_authoring with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.data -> comeni.lib.mendel_authoring with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.drafts -> comeni.lib.mendel_authoring with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.drafts -> comeni.lib.mendel_compiler with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.forge -> comeni.lib.mendel_compiler with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.gates -> comeni.lib.mendel_compiler with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.pipeline_build -> comeni.lib.mendel_compiler with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.registry -> comeni.lib.mendel_compiler with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.rules_learning -> comeni.lib.mendel_compiler with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.forge -> comeni.lib.mendel_forge with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.registry -> comeni.lib.mendel_forge with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.drafts -> comeni.lib.mendel_resolver with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.forge -> comeni.lib.mendel_resolver with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.pipeline_build -> comeni.lib.mendel_resolver with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.registry -> comeni.lib.mendel_resolver with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.rules_learning -> comeni.lib.mendel_resolver with {
+        color muted
+        line dotted
+      }
     rank source {
       comeni.mendel.api
     }
     rank sink {
       comeni.lib.comeni_ai, comeni.lib.comeni_core, comeni.lib.comeni_flow, comeni.lib.comeni_inspect, comeni.lib.comeni_vendor, comeni.lib.dag_core, comeni.lib.mendel_authoring, comeni.lib.mendel_compiler, comeni.lib.mendel_forge, comeni.lib.mendel_resolver
     }
-    autoLayout LeftRight 110 50
+    autoLayout TopBottom 110 50
   }
 
   view components_comeni_mendel_worker of comeni.mendel.worker {
@@ -52,13 +373,216 @@ views {
     group 'Libraries it uses' {
       include comeni.lib.comeni_ai, comeni.lib.comeni_core, comeni.lib.comeni_flow, comeni.lib.comeni_inspect, comeni.lib.comeni_vendor, comeni.lib.mendel_authoring, comeni.lib.mendel_compiler, comeni.lib.mendel_resolver
     }
+    style comeni.lib.comeni_ai, comeni.lib.comeni_core, comeni.lib.comeni_flow, comeni.lib.comeni_inspect, comeni.lib.comeni_vendor, comeni.lib.mendel_authoring, comeni.lib.mendel_compiler, comeni.lib.mendel_resolver {
+      size xsmall
+    }
+    include
+      comeni.app.mendel_api.builder_agent -> comeni.lib.comeni_ai with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.forge -> comeni.lib.comeni_ai with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.builder_agent -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.data -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.drafts -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.forge -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.gates -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.pipeline_build -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.registry -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.retention -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_forge.forging -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_forge.publishing -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_forge.state -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_forge.testing -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.forge -> comeni.lib.comeni_flow with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_forge.forging -> comeni.lib.comeni_flow with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.data -> comeni.lib.comeni_inspect with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.forge -> comeni.lib.comeni_vendor with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_forge.catalogue -> comeni.lib.comeni_vendor with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_forge.forging -> comeni.lib.comeni_vendor with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_forge.state -> comeni.lib.comeni_vendor with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.builder_agent -> comeni.lib.mendel_authoring with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.data -> comeni.lib.mendel_authoring with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.drafts -> comeni.lib.mendel_authoring with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.drafts -> comeni.lib.mendel_compiler with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.forge -> comeni.lib.mendel_compiler with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.gates -> comeni.lib.mendel_compiler with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.pipeline_build -> comeni.lib.mendel_compiler with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.registry -> comeni.lib.mendel_compiler with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_forge.forging -> comeni.lib.mendel_compiler with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_forge.publishing -> comeni.lib.mendel_compiler with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_forge.testing -> comeni.lib.mendel_compiler with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.drafts -> comeni.lib.mendel_resolver with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.forge -> comeni.lib.mendel_resolver with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.pipeline_build -> comeni.lib.mendel_resolver with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api.registry -> comeni.lib.mendel_resolver with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_forge.forging -> comeni.lib.mendel_resolver with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_forge.publishing -> comeni.lib.mendel_resolver with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_forge.state -> comeni.lib.mendel_resolver with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_forge.testing -> comeni.lib.mendel_resolver with {
+        color muted
+        line dotted
+      }
     rank source {
       comeni.mendel.worker
     }
     rank sink {
       comeni.lib.comeni_ai, comeni.lib.comeni_core, comeni.lib.comeni_flow, comeni.lib.comeni_inspect, comeni.lib.comeni_vendor, comeni.lib.mendel_authoring, comeni.lib.mendel_compiler, comeni.lib.mendel_resolver
     }
-    autoLayout LeftRight 110 50
+    autoLayout TopBottom 110 50
   }
 
   view components_comeni_web of comeni.web {
@@ -72,7 +596,7 @@ views {
     rank source {
       comeni.web
     }
-    autoLayout LeftRight 110 50
+    autoLayout TopBottom 110 50
   }
 
   view components_comeni_wiener_api of comeni.wiener.api {
@@ -86,13 +610,61 @@ views {
     group 'Libraries it uses' {
       include comeni.lib.comeni_core, comeni.lib.dag_core, comeni.lib.wiener_core
     }
+    style comeni.lib.comeni_core, comeni.lib.dag_core, comeni.lib.wiener_core {
+      size xsmall
+    }
+    include
+      comeni.app.wiener_api.artifacts -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.wiener_api.event_intake -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.wiener_api.launcher -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.wiener_api.runs -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.wiener_api.runs -> comeni.lib.dag_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.wiener_api.event_intake -> comeni.lib.wiener_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.wiener_api.launcher -> comeni.lib.wiener_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.wiener_api.live_stream -> comeni.lib.wiener_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.wiener_api.runs -> comeni.lib.wiener_core with {
+        color muted
+        line dotted
+      }
     rank source {
       comeni.wiener.api
     }
     rank sink {
       comeni.lib.comeni_core, comeni.lib.dag_core, comeni.lib.wiener_core
     }
-    autoLayout LeftRight 110 50
+    autoLayout TopBottom 110 50
   }
 
   view components_comeni_wiener_ingest of comeni.wiener.ingest {
@@ -106,13 +678,51 @@ views {
     group 'Libraries it uses' {
       include comeni.lib.comeni_core, comeni.lib.wiener_core
     }
+    style comeni.lib.comeni_core, comeni.lib.wiener_core {
+      size xsmall
+    }
+    include
+      comeni.app.wiener_api.event_intake -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.wiener_api.launcher -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.wiener_api.runs -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.wiener_api.event_intake -> comeni.lib.wiener_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.wiener_api.launcher -> comeni.lib.wiener_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.wiener_api.live_stream -> comeni.lib.wiener_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.wiener_api.runs -> comeni.lib.wiener_core with {
+        color muted
+        line dotted
+      }
     rank source {
       comeni.wiener.ingest
     }
     rank sink {
       comeni.lib.comeni_core, comeni.lib.wiener_core
     }
-    autoLayout LeftRight 110 50
+    autoLayout TopBottom 110 50
   }
 
   view components_comeni_wiener_term of comeni.wiener.term {
@@ -126,7 +736,7 @@ views {
     rank source {
       comeni.wiener.term
     }
-    autoLayout LeftRight 110 50
+    autoLayout TopBottom 110 50
   }
 
   view components_comeni_wiener_worker of comeni.wiener.worker {
@@ -140,130 +750,1026 @@ views {
     group 'Libraries it uses' {
       include comeni.lib.comeni_core
     }
+    style comeni.lib.comeni_core {
+      size xsmall
+    }
+    include
+      comeni.app.wiener_api.artifacts -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.wiener_api.event_intake -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.wiener_api.launcher -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.wiener_api.retention -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.wiener_api.runs -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.wiener_core.events -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
     rank source {
       comeni.wiener.worker
     }
     rank sink {
       comeni.lib.comeni_core
     }
-    autoLayout LeftRight 110 50
+    autoLayout TopBottom 110 50
   }
 
   view library_comeni_ai of comeni.lib.comeni_ai {
     title 'Library: comeni-ai'
     description 'Reaches AI models, and checks every reply against a declared shape before anything uses it.'
-    include *
     exclude * where tag is #crosscutting or tag is #test_support or tag is #migrations
-    rank sink {
-      comeni.lib.comeni_core
+    include comeni.lib.comeni_ai, comeni.lib.comeni_ai.*
+    group 'Used by' {
+      include comeni.app.mendel_api
     }
+    rank source {
+      comeni.app.mendel_api
+    }
+    style comeni.app.mendel_api {
+      size xsmall
+    }
+    include
+      comeni.app.mendel_api -> comeni.lib.comeni_ai.access with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api -> comeni.lib.comeni_ai.agent_transport with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api -> comeni.lib.comeni_ai.generation with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api -> comeni.lib.comeni_ai.prompts with {
+        color muted
+        line dotted
+      }
     autoLayout TopBottom 110 50
   }
 
   view library_comeni_core of comeni.lib.comeni_core {
     title 'Library: comeni-core'
     description 'The shared language every part speaks - tool contracts, vocabularies, measured facts, the saved pipeline and its settings.'
-    include *
     exclude * where tag is #crosscutting or tag is #test_support or tag is #migrations
+    include comeni.lib.comeni_core, comeni.lib.comeni_core.*
+    group 'Used by' {
+      include comeni.app.mendel_api, comeni.app.wiener_api, comeni.lib.comeni_vendor, comeni.lib.mendel_authoring, comeni.lib.mendel_compiler, comeni.lib.mendel_forge, comeni.lib.mendel_resolver
+    }
+    rank source {
+      comeni.app.mendel_api, comeni.app.wiener_api, comeni.lib.comeni_vendor, comeni.lib.mendel_authoring, comeni.lib.mendel_compiler, comeni.lib.mendel_forge, comeni.lib.mendel_resolver
+    }
+    style comeni.app.mendel_api, comeni.app.wiener_api, comeni.lib.comeni_vendor, comeni.lib.mendel_authoring, comeni.lib.mendel_compiler, comeni.lib.mendel_forge, comeni.lib.mendel_resolver {
+      size xsmall
+    }
+    exclude comeni.app.mendel_api -> comeni.app.wiener_api, comeni.app.mendel_api -> comeni.app.wiener_api.*, comeni.app.mendel_api.* -> comeni.app.wiener_api, comeni.app.mendel_api.* -> comeni.app.wiener_api.*
+    exclude comeni.app.mendel_api -> comeni.lib.comeni_vendor, comeni.app.mendel_api -> comeni.lib.comeni_vendor.*, comeni.app.mendel_api.* -> comeni.lib.comeni_vendor, comeni.app.mendel_api.* -> comeni.lib.comeni_vendor.*
+    exclude comeni.app.mendel_api -> comeni.lib.mendel_authoring, comeni.app.mendel_api -> comeni.lib.mendel_authoring.*, comeni.app.mendel_api.* -> comeni.lib.mendel_authoring, comeni.app.mendel_api.* -> comeni.lib.mendel_authoring.*
+    exclude comeni.app.mendel_api -> comeni.lib.mendel_compiler, comeni.app.mendel_api -> comeni.lib.mendel_compiler.*, comeni.app.mendel_api.* -> comeni.lib.mendel_compiler, comeni.app.mendel_api.* -> comeni.lib.mendel_compiler.*
+    exclude comeni.app.mendel_api -> comeni.lib.mendel_forge, comeni.app.mendel_api -> comeni.lib.mendel_forge.*, comeni.app.mendel_api.* -> comeni.lib.mendel_forge, comeni.app.mendel_api.* -> comeni.lib.mendel_forge.*
+    exclude comeni.app.mendel_api -> comeni.lib.mendel_resolver, comeni.app.mendel_api -> comeni.lib.mendel_resolver.*, comeni.app.mendel_api.* -> comeni.lib.mendel_resolver, comeni.app.mendel_api.* -> comeni.lib.mendel_resolver.*
+    exclude comeni.app.wiener_api -> comeni.app.mendel_api, comeni.app.wiener_api -> comeni.app.mendel_api.*, comeni.app.wiener_api.* -> comeni.app.mendel_api, comeni.app.wiener_api.* -> comeni.app.mendel_api.*
+    exclude comeni.app.wiener_api -> comeni.lib.comeni_vendor, comeni.app.wiener_api -> comeni.lib.comeni_vendor.*, comeni.app.wiener_api.* -> comeni.lib.comeni_vendor, comeni.app.wiener_api.* -> comeni.lib.comeni_vendor.*
+    exclude comeni.app.wiener_api -> comeni.lib.mendel_authoring, comeni.app.wiener_api -> comeni.lib.mendel_authoring.*, comeni.app.wiener_api.* -> comeni.lib.mendel_authoring, comeni.app.wiener_api.* -> comeni.lib.mendel_authoring.*
+    exclude comeni.app.wiener_api -> comeni.lib.mendel_compiler, comeni.app.wiener_api -> comeni.lib.mendel_compiler.*, comeni.app.wiener_api.* -> comeni.lib.mendel_compiler, comeni.app.wiener_api.* -> comeni.lib.mendel_compiler.*
+    exclude comeni.app.wiener_api -> comeni.lib.mendel_forge, comeni.app.wiener_api -> comeni.lib.mendel_forge.*, comeni.app.wiener_api.* -> comeni.lib.mendel_forge, comeni.app.wiener_api.* -> comeni.lib.mendel_forge.*
+    exclude comeni.app.wiener_api -> comeni.lib.mendel_resolver, comeni.app.wiener_api -> comeni.lib.mendel_resolver.*, comeni.app.wiener_api.* -> comeni.lib.mendel_resolver, comeni.app.wiener_api.* -> comeni.lib.mendel_resolver.*
+    exclude comeni.lib.comeni_vendor -> comeni.app.mendel_api, comeni.lib.comeni_vendor -> comeni.app.mendel_api.*, comeni.lib.comeni_vendor.* -> comeni.app.mendel_api, comeni.lib.comeni_vendor.* -> comeni.app.mendel_api.*
+    exclude comeni.lib.comeni_vendor -> comeni.app.wiener_api, comeni.lib.comeni_vendor -> comeni.app.wiener_api.*, comeni.lib.comeni_vendor.* -> comeni.app.wiener_api, comeni.lib.comeni_vendor.* -> comeni.app.wiener_api.*
+    exclude comeni.lib.comeni_vendor -> comeni.lib.mendel_authoring, comeni.lib.comeni_vendor -> comeni.lib.mendel_authoring.*, comeni.lib.comeni_vendor.* -> comeni.lib.mendel_authoring, comeni.lib.comeni_vendor.* -> comeni.lib.mendel_authoring.*
+    exclude comeni.lib.comeni_vendor -> comeni.lib.mendel_compiler, comeni.lib.comeni_vendor -> comeni.lib.mendel_compiler.*, comeni.lib.comeni_vendor.* -> comeni.lib.mendel_compiler, comeni.lib.comeni_vendor.* -> comeni.lib.mendel_compiler.*
+    exclude comeni.lib.comeni_vendor -> comeni.lib.mendel_forge, comeni.lib.comeni_vendor -> comeni.lib.mendel_forge.*, comeni.lib.comeni_vendor.* -> comeni.lib.mendel_forge, comeni.lib.comeni_vendor.* -> comeni.lib.mendel_forge.*
+    exclude comeni.lib.comeni_vendor -> comeni.lib.mendel_resolver, comeni.lib.comeni_vendor -> comeni.lib.mendel_resolver.*, comeni.lib.comeni_vendor.* -> comeni.lib.mendel_resolver, comeni.lib.comeni_vendor.* -> comeni.lib.mendel_resolver.*
+    exclude comeni.lib.mendel_authoring -> comeni.app.mendel_api, comeni.lib.mendel_authoring -> comeni.app.mendel_api.*, comeni.lib.mendel_authoring.* -> comeni.app.mendel_api, comeni.lib.mendel_authoring.* -> comeni.app.mendel_api.*
+    exclude comeni.lib.mendel_authoring -> comeni.app.wiener_api, comeni.lib.mendel_authoring -> comeni.app.wiener_api.*, comeni.lib.mendel_authoring.* -> comeni.app.wiener_api, comeni.lib.mendel_authoring.* -> comeni.app.wiener_api.*
+    exclude comeni.lib.mendel_authoring -> comeni.lib.comeni_vendor, comeni.lib.mendel_authoring -> comeni.lib.comeni_vendor.*, comeni.lib.mendel_authoring.* -> comeni.lib.comeni_vendor, comeni.lib.mendel_authoring.* -> comeni.lib.comeni_vendor.*
+    exclude comeni.lib.mendel_authoring -> comeni.lib.mendel_compiler, comeni.lib.mendel_authoring -> comeni.lib.mendel_compiler.*, comeni.lib.mendel_authoring.* -> comeni.lib.mendel_compiler, comeni.lib.mendel_authoring.* -> comeni.lib.mendel_compiler.*
+    exclude comeni.lib.mendel_authoring -> comeni.lib.mendel_forge, comeni.lib.mendel_authoring -> comeni.lib.mendel_forge.*, comeni.lib.mendel_authoring.* -> comeni.lib.mendel_forge, comeni.lib.mendel_authoring.* -> comeni.lib.mendel_forge.*
+    exclude comeni.lib.mendel_authoring -> comeni.lib.mendel_resolver, comeni.lib.mendel_authoring -> comeni.lib.mendel_resolver.*, comeni.lib.mendel_authoring.* -> comeni.lib.mendel_resolver, comeni.lib.mendel_authoring.* -> comeni.lib.mendel_resolver.*
+    exclude comeni.lib.mendel_compiler -> comeni.app.mendel_api, comeni.lib.mendel_compiler -> comeni.app.mendel_api.*, comeni.lib.mendel_compiler.* -> comeni.app.mendel_api, comeni.lib.mendel_compiler.* -> comeni.app.mendel_api.*
+    exclude comeni.lib.mendel_compiler -> comeni.app.wiener_api, comeni.lib.mendel_compiler -> comeni.app.wiener_api.*, comeni.lib.mendel_compiler.* -> comeni.app.wiener_api, comeni.lib.mendel_compiler.* -> comeni.app.wiener_api.*
+    exclude comeni.lib.mendel_compiler -> comeni.lib.comeni_vendor, comeni.lib.mendel_compiler -> comeni.lib.comeni_vendor.*, comeni.lib.mendel_compiler.* -> comeni.lib.comeni_vendor, comeni.lib.mendel_compiler.* -> comeni.lib.comeni_vendor.*
+    exclude comeni.lib.mendel_compiler -> comeni.lib.mendel_authoring, comeni.lib.mendel_compiler -> comeni.lib.mendel_authoring.*, comeni.lib.mendel_compiler.* -> comeni.lib.mendel_authoring, comeni.lib.mendel_compiler.* -> comeni.lib.mendel_authoring.*
+    exclude comeni.lib.mendel_compiler -> comeni.lib.mendel_forge, comeni.lib.mendel_compiler -> comeni.lib.mendel_forge.*, comeni.lib.mendel_compiler.* -> comeni.lib.mendel_forge, comeni.lib.mendel_compiler.* -> comeni.lib.mendel_forge.*
+    exclude comeni.lib.mendel_compiler -> comeni.lib.mendel_resolver, comeni.lib.mendel_compiler -> comeni.lib.mendel_resolver.*, comeni.lib.mendel_compiler.* -> comeni.lib.mendel_resolver, comeni.lib.mendel_compiler.* -> comeni.lib.mendel_resolver.*
+    exclude comeni.lib.mendel_forge -> comeni.app.mendel_api, comeni.lib.mendel_forge -> comeni.app.mendel_api.*, comeni.lib.mendel_forge.* -> comeni.app.mendel_api, comeni.lib.mendel_forge.* -> comeni.app.mendel_api.*
+    exclude comeni.lib.mendel_forge -> comeni.app.wiener_api, comeni.lib.mendel_forge -> comeni.app.wiener_api.*, comeni.lib.mendel_forge.* -> comeni.app.wiener_api, comeni.lib.mendel_forge.* -> comeni.app.wiener_api.*
+    exclude comeni.lib.mendel_forge -> comeni.lib.comeni_vendor, comeni.lib.mendel_forge -> comeni.lib.comeni_vendor.*, comeni.lib.mendel_forge.* -> comeni.lib.comeni_vendor, comeni.lib.mendel_forge.* -> comeni.lib.comeni_vendor.*
+    exclude comeni.lib.mendel_forge -> comeni.lib.mendel_authoring, comeni.lib.mendel_forge -> comeni.lib.mendel_authoring.*, comeni.lib.mendel_forge.* -> comeni.lib.mendel_authoring, comeni.lib.mendel_forge.* -> comeni.lib.mendel_authoring.*
+    exclude comeni.lib.mendel_forge -> comeni.lib.mendel_compiler, comeni.lib.mendel_forge -> comeni.lib.mendel_compiler.*, comeni.lib.mendel_forge.* -> comeni.lib.mendel_compiler, comeni.lib.mendel_forge.* -> comeni.lib.mendel_compiler.*
+    exclude comeni.lib.mendel_forge -> comeni.lib.mendel_resolver, comeni.lib.mendel_forge -> comeni.lib.mendel_resolver.*, comeni.lib.mendel_forge.* -> comeni.lib.mendel_resolver, comeni.lib.mendel_forge.* -> comeni.lib.mendel_resolver.*
+    exclude comeni.lib.mendel_resolver -> comeni.app.mendel_api, comeni.lib.mendel_resolver -> comeni.app.mendel_api.*, comeni.lib.mendel_resolver.* -> comeni.app.mendel_api, comeni.lib.mendel_resolver.* -> comeni.app.mendel_api.*
+    exclude comeni.lib.mendel_resolver -> comeni.app.wiener_api, comeni.lib.mendel_resolver -> comeni.app.wiener_api.*, comeni.lib.mendel_resolver.* -> comeni.app.wiener_api, comeni.lib.mendel_resolver.* -> comeni.app.wiener_api.*
+    exclude comeni.lib.mendel_resolver -> comeni.lib.comeni_vendor, comeni.lib.mendel_resolver -> comeni.lib.comeni_vendor.*, comeni.lib.mendel_resolver.* -> comeni.lib.comeni_vendor, comeni.lib.mendel_resolver.* -> comeni.lib.comeni_vendor.*
+    exclude comeni.lib.mendel_resolver -> comeni.lib.mendel_authoring, comeni.lib.mendel_resolver -> comeni.lib.mendel_authoring.*, comeni.lib.mendel_resolver.* -> comeni.lib.mendel_authoring, comeni.lib.mendel_resolver.* -> comeni.lib.mendel_authoring.*
+    exclude comeni.lib.mendel_resolver -> comeni.lib.mendel_compiler, comeni.lib.mendel_resolver -> comeni.lib.mendel_compiler.*, comeni.lib.mendel_resolver.* -> comeni.lib.mendel_compiler, comeni.lib.mendel_resolver.* -> comeni.lib.mendel_compiler.*
+    exclude comeni.lib.mendel_resolver -> comeni.lib.mendel_forge, comeni.lib.mendel_resolver -> comeni.lib.mendel_forge.*, comeni.lib.mendel_resolver.* -> comeni.lib.mendel_forge, comeni.lib.mendel_resolver.* -> comeni.lib.mendel_forge.*
+    include
+      comeni.app.mendel_api -> comeni.lib.comeni_core.artifact with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api -> comeni.lib.comeni_core.declared with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api -> comeni.lib.comeni_core.egress with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api -> comeni.lib.comeni_core.goal with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api -> comeni.lib.comeni_core.logic with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api -> comeni.lib.comeni_core.plan with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api -> comeni.lib.comeni_core.review with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api -> comeni.lib.comeni_core.settings with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.wiener_api -> comeni.lib.comeni_core.artifact with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.wiener_api -> comeni.lib.comeni_core.settings with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.comeni_vendor -> comeni.lib.comeni_core.declared with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_authoring -> comeni.lib.comeni_core.artifact with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_authoring -> comeni.lib.comeni_core.declared with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_authoring -> comeni.lib.comeni_core.goal with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_authoring -> comeni.lib.comeni_core.plan with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_compiler -> comeni.lib.comeni_core.artifact with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_compiler -> comeni.lib.comeni_core.declared with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_compiler -> comeni.lib.comeni_core.goal with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_compiler -> comeni.lib.comeni_core.plan with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_forge -> comeni.lib.comeni_core.artifact with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_forge -> comeni.lib.comeni_core.declared with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_forge -> comeni.lib.comeni_core.goal with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_forge -> comeni.lib.comeni_core.plan with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_resolver -> comeni.lib.comeni_core.artifact with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_resolver -> comeni.lib.comeni_core.declared with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_resolver -> comeni.lib.comeni_core.goal with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_resolver -> comeni.lib.comeni_core.logic with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_resolver -> comeni.lib.comeni_core.plan with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_resolver -> comeni.lib.comeni_core.review with {
+        color muted
+        line dotted
+      }
     autoLayout TopBottom 110 50
   }
 
   view library_comeni_flow of comeni.lib.comeni_flow {
     title 'Library: comeni-flow'
     description 'Runs a flow declared as stages, steps and arrows; the same declaration draws its diagram.'
-    include *
     exclude * where tag is #crosscutting or tag is #test_support or tag is #migrations
-    rank sink {
-      comeni.lib.comeni_core
+    include comeni.lib.comeni_flow, comeni.lib.comeni_flow.*
+    group 'Used by' {
+      include comeni.app.mendel_api, comeni.lib.mendel_forge
     }
+    rank source {
+      comeni.app.mendel_api, comeni.lib.mendel_forge
+    }
+    style comeni.app.mendel_api, comeni.lib.mendel_forge {
+      size xsmall
+    }
+    exclude comeni.app.mendel_api -> comeni.lib.mendel_forge, comeni.app.mendel_api -> comeni.lib.mendel_forge.*, comeni.app.mendel_api.* -> comeni.lib.mendel_forge, comeni.app.mendel_api.* -> comeni.lib.mendel_forge.*
+    exclude comeni.lib.mendel_forge -> comeni.app.mendel_api, comeni.lib.mendel_forge -> comeni.app.mendel_api.*, comeni.lib.mendel_forge.* -> comeni.app.mendel_api, comeni.lib.mendel_forge.* -> comeni.app.mendel_api.*
+    include
+      comeni.app.mendel_api -> comeni.lib.comeni_flow.interpreter with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_forge -> comeni.lib.comeni_flow.interpreter with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_forge -> comeni.lib.comeni_flow.protocol with {
+        color muted
+        line dotted
+      }
     autoLayout TopBottom 110 50
   }
 
   view library_comeni_inspect of comeni.lib.comeni_inspect {
     title 'Library: comeni-inspect'
     description 'Measures facts about a sample file from its first part, in a separate process with hard limits.'
-    include *
     exclude * where tag is #crosscutting or tag is #test_support or tag is #migrations
-    rank sink {
-      comeni.lib.comeni_core
+    include comeni.lib.comeni_inspect, comeni.lib.comeni_inspect.*
+    group 'Used by' {
+      include comeni.app.mendel_api
     }
+    rank source {
+      comeni.app.mendel_api
+    }
+    style comeni.app.mendel_api {
+      size xsmall
+    }
+    include
+      comeni.app.mendel_api -> comeni.lib.comeni_inspect.wire with {
+        color muted
+        line dotted
+      }
     autoLayout TopBottom 110 50
   }
 
   view library_comeni_vendor of comeni.lib.comeni_vendor {
     title 'Library: comeni-vendor'
     description 'Fetches a tool\'s source into a registry layer, checks it still matches its pin, and pins container images by digest.'
-    include *
     exclude * where tag is #crosscutting or tag is #test_support or tag is #migrations
+    include comeni.lib.comeni_vendor, comeni.lib.comeni_vendor.*
+    group 'Used by' {
+      include comeni.app.mendel_api, comeni.lib.mendel_forge
+    }
+    rank source {
+      comeni.app.mendel_api, comeni.lib.mendel_forge
+    }
+    group 'Uses' {
+      include comeni.lib.comeni_core
+    }
     rank sink {
       comeni.lib.comeni_core
     }
+    style comeni.app.mendel_api, comeni.lib.mendel_forge, comeni.lib.comeni_core {
+      size xsmall
+    }
+    exclude comeni.app.mendel_api -> comeni.lib.mendel_forge, comeni.app.mendel_api -> comeni.lib.mendel_forge.*, comeni.app.mendel_api.* -> comeni.lib.mendel_forge, comeni.app.mendel_api.* -> comeni.lib.mendel_forge.*
+    exclude comeni.app.mendel_api -> comeni.lib.comeni_core, comeni.app.mendel_api -> comeni.lib.comeni_core.*, comeni.app.mendel_api.* -> comeni.lib.comeni_core, comeni.app.mendel_api.* -> comeni.lib.comeni_core.*
+    exclude comeni.lib.mendel_forge -> comeni.app.mendel_api, comeni.lib.mendel_forge -> comeni.app.mendel_api.*, comeni.lib.mendel_forge.* -> comeni.app.mendel_api, comeni.lib.mendel_forge.* -> comeni.app.mendel_api.*
+    exclude comeni.lib.mendel_forge -> comeni.lib.comeni_core, comeni.lib.mendel_forge -> comeni.lib.comeni_core.*, comeni.lib.mendel_forge.* -> comeni.lib.comeni_core, comeni.lib.mendel_forge.* -> comeni.lib.comeni_core.*
+    exclude comeni.lib.comeni_core -> comeni.app.mendel_api, comeni.lib.comeni_core -> comeni.app.mendel_api.*, comeni.lib.comeni_core.* -> comeni.app.mendel_api, comeni.lib.comeni_core.* -> comeni.app.mendel_api.*
+    exclude comeni.lib.comeni_core -> comeni.lib.mendel_forge, comeni.lib.comeni_core -> comeni.lib.mendel_forge.*, comeni.lib.comeni_core.* -> comeni.lib.mendel_forge, comeni.lib.comeni_core.* -> comeni.lib.mendel_forge.*
+    include
+      comeni.app.mendel_api -> comeni.lib.comeni_vendor.ops with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.comeni_vendor.ops -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_forge -> comeni.lib.comeni_vendor.ops with {
+        color muted
+        line dotted
+      }
     autoLayout TopBottom 110 50
   }
 
   view library_dag_core of comeni.lib.dag_core {
     title 'Library: dag-core'
     description 'Lays out a pipeline\'s graph the same way every time, for the app\'s canvases.'
-    include *
     exclude * where tag is #crosscutting or tag is #test_support or tag is #migrations
-    rank sink {
-      comeni.lib.comeni_core
+    include comeni.lib.dag_core, comeni.lib.dag_core.*
+    group 'Used by' {
+      include comeni.app.mendel_api, comeni.app.wiener_api, comeni.lib.mendel_compiler, comeni.lib.wiener_core
     }
+    rank source {
+      comeni.app.mendel_api, comeni.app.wiener_api, comeni.lib.mendel_compiler, comeni.lib.wiener_core
+    }
+    style comeni.app.mendel_api, comeni.app.wiener_api, comeni.lib.mendel_compiler, comeni.lib.wiener_core {
+      size xsmall
+    }
+    exclude comeni.app.mendel_api -> comeni.app.wiener_api, comeni.app.mendel_api -> comeni.app.wiener_api.*, comeni.app.mendel_api.* -> comeni.app.wiener_api, comeni.app.mendel_api.* -> comeni.app.wiener_api.*
+    exclude comeni.app.mendel_api -> comeni.lib.mendel_compiler, comeni.app.mendel_api -> comeni.lib.mendel_compiler.*, comeni.app.mendel_api.* -> comeni.lib.mendel_compiler, comeni.app.mendel_api.* -> comeni.lib.mendel_compiler.*
+    exclude comeni.app.mendel_api -> comeni.lib.wiener_core, comeni.app.mendel_api -> comeni.lib.wiener_core.*, comeni.app.mendel_api.* -> comeni.lib.wiener_core, comeni.app.mendel_api.* -> comeni.lib.wiener_core.*
+    exclude comeni.app.wiener_api -> comeni.app.mendel_api, comeni.app.wiener_api -> comeni.app.mendel_api.*, comeni.app.wiener_api.* -> comeni.app.mendel_api, comeni.app.wiener_api.* -> comeni.app.mendel_api.*
+    exclude comeni.app.wiener_api -> comeni.lib.mendel_compiler, comeni.app.wiener_api -> comeni.lib.mendel_compiler.*, comeni.app.wiener_api.* -> comeni.lib.mendel_compiler, comeni.app.wiener_api.* -> comeni.lib.mendel_compiler.*
+    exclude comeni.app.wiener_api -> comeni.lib.wiener_core, comeni.app.wiener_api -> comeni.lib.wiener_core.*, comeni.app.wiener_api.* -> comeni.lib.wiener_core, comeni.app.wiener_api.* -> comeni.lib.wiener_core.*
+    exclude comeni.lib.mendel_compiler -> comeni.app.mendel_api, comeni.lib.mendel_compiler -> comeni.app.mendel_api.*, comeni.lib.mendel_compiler.* -> comeni.app.mendel_api, comeni.lib.mendel_compiler.* -> comeni.app.mendel_api.*
+    exclude comeni.lib.mendel_compiler -> comeni.app.wiener_api, comeni.lib.mendel_compiler -> comeni.app.wiener_api.*, comeni.lib.mendel_compiler.* -> comeni.app.wiener_api, comeni.lib.mendel_compiler.* -> comeni.app.wiener_api.*
+    exclude comeni.lib.mendel_compiler -> comeni.lib.wiener_core, comeni.lib.mendel_compiler -> comeni.lib.wiener_core.*, comeni.lib.mendel_compiler.* -> comeni.lib.wiener_core, comeni.lib.mendel_compiler.* -> comeni.lib.wiener_core.*
+    exclude comeni.lib.wiener_core -> comeni.app.mendel_api, comeni.lib.wiener_core -> comeni.app.mendel_api.*, comeni.lib.wiener_core.* -> comeni.app.mendel_api, comeni.lib.wiener_core.* -> comeni.app.mendel_api.*
+    exclude comeni.lib.wiener_core -> comeni.app.wiener_api, comeni.lib.wiener_core -> comeni.app.wiener_api.*, comeni.lib.wiener_core.* -> comeni.app.wiener_api, comeni.lib.wiener_core.* -> comeni.app.wiener_api.*
+    exclude comeni.lib.wiener_core -> comeni.lib.mendel_compiler, comeni.lib.wiener_core -> comeni.lib.mendel_compiler.*, comeni.lib.wiener_core.* -> comeni.lib.mendel_compiler, comeni.lib.wiener_core.* -> comeni.lib.mendel_compiler.*
+    include
+      comeni.app.mendel_api -> comeni.lib.dag_core.layout with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.wiener_api -> comeni.lib.dag_core.layout with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_compiler -> comeni.lib.dag_core.layout with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.wiener_core -> comeni.lib.dag_core.layout with {
+        color muted
+        line dotted
+      }
     autoLayout TopBottom 110 50
   }
 
   view library_mendel_authoring of comeni.lib.mendel_authoring {
     title 'Library: mendel-authoring'
     description 'Turns recorded decisions into a goal, reads canvas edits as intent, and knows when a review stops counting.'
-    include *
     exclude * where tag is #crosscutting or tag is #test_support or tag is #migrations
+    include comeni.lib.mendel_authoring, comeni.lib.mendel_authoring.*
+    group 'Used by' {
+      include comeni.app.mendel_api
+    }
+    rank source {
+      comeni.app.mendel_api
+    }
+    group 'Uses' {
+      include comeni.lib.comeni_core
+    }
     rank sink {
       comeni.lib.comeni_core
     }
+    style comeni.app.mendel_api, comeni.lib.comeni_core {
+      size xsmall
+    }
+    exclude comeni.app.mendel_api -> comeni.lib.comeni_core, comeni.app.mendel_api -> comeni.lib.comeni_core.*, comeni.app.mendel_api.* -> comeni.lib.comeni_core, comeni.app.mendel_api.* -> comeni.lib.comeni_core.*
+    exclude comeni.lib.comeni_core -> comeni.app.mendel_api, comeni.lib.comeni_core -> comeni.app.mendel_api.*, comeni.lib.comeni_core.* -> comeni.app.mendel_api, comeni.lib.comeni_core.* -> comeni.app.mendel_api.*
+    include
+      comeni.app.mendel_api -> comeni.lib.mendel_authoring.blueprint with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api -> comeni.lib.mendel_authoring.decisions with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api -> comeni.lib.mendel_authoring.intent with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api -> comeni.lib.mendel_authoring.reviews with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_authoring.blueprint -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_authoring.decisions -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_authoring.intent -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
     autoLayout TopBottom 110 50
   }
 
   view library_mendel_compiler of comeni.lib.mendel_compiler {
     title 'Library: mendel-compiler'
     description 'Writes a built pipeline as Nextflow files, checks modules against their contracts, runs gates, and provides the mendel command.'
-    include *
     exclude * where tag is #crosscutting or tag is #test_support or tag is #migrations
-    rank sink {
-      comeni.lib.comeni_core
+    include comeni.lib.mendel_compiler, comeni.lib.mendel_compiler.*
+    group 'Used by' {
+      include comeni.app.mendel_api, comeni.lib.mendel_forge
     }
+    rank source {
+      comeni.app.mendel_api, comeni.lib.mendel_forge
+    }
+    group 'Uses' {
+      include comeni.lib.comeni_core, comeni.lib.dag_core, comeni.lib.mendel_resolver
+    }
+    rank sink {
+      comeni.lib.comeni_core, comeni.lib.dag_core, comeni.lib.mendel_resolver
+    }
+    style comeni.app.mendel_api, comeni.lib.mendel_forge, comeni.lib.comeni_core, comeni.lib.dag_core, comeni.lib.mendel_resolver {
+      size xsmall
+    }
+    exclude comeni.app.mendel_api -> comeni.lib.mendel_forge, comeni.app.mendel_api -> comeni.lib.mendel_forge.*, comeni.app.mendel_api.* -> comeni.lib.mendel_forge, comeni.app.mendel_api.* -> comeni.lib.mendel_forge.*
+    exclude comeni.app.mendel_api -> comeni.lib.comeni_core, comeni.app.mendel_api -> comeni.lib.comeni_core.*, comeni.app.mendel_api.* -> comeni.lib.comeni_core, comeni.app.mendel_api.* -> comeni.lib.comeni_core.*
+    exclude comeni.app.mendel_api -> comeni.lib.dag_core, comeni.app.mendel_api -> comeni.lib.dag_core.*, comeni.app.mendel_api.* -> comeni.lib.dag_core, comeni.app.mendel_api.* -> comeni.lib.dag_core.*
+    exclude comeni.app.mendel_api -> comeni.lib.mendel_resolver, comeni.app.mendel_api -> comeni.lib.mendel_resolver.*, comeni.app.mendel_api.* -> comeni.lib.mendel_resolver, comeni.app.mendel_api.* -> comeni.lib.mendel_resolver.*
+    exclude comeni.lib.mendel_forge -> comeni.app.mendel_api, comeni.lib.mendel_forge -> comeni.app.mendel_api.*, comeni.lib.mendel_forge.* -> comeni.app.mendel_api, comeni.lib.mendel_forge.* -> comeni.app.mendel_api.*
+    exclude comeni.lib.mendel_forge -> comeni.lib.comeni_core, comeni.lib.mendel_forge -> comeni.lib.comeni_core.*, comeni.lib.mendel_forge.* -> comeni.lib.comeni_core, comeni.lib.mendel_forge.* -> comeni.lib.comeni_core.*
+    exclude comeni.lib.mendel_forge -> comeni.lib.dag_core, comeni.lib.mendel_forge -> comeni.lib.dag_core.*, comeni.lib.mendel_forge.* -> comeni.lib.dag_core, comeni.lib.mendel_forge.* -> comeni.lib.dag_core.*
+    exclude comeni.lib.mendel_forge -> comeni.lib.mendel_resolver, comeni.lib.mendel_forge -> comeni.lib.mendel_resolver.*, comeni.lib.mendel_forge.* -> comeni.lib.mendel_resolver, comeni.lib.mendel_forge.* -> comeni.lib.mendel_resolver.*
+    exclude comeni.lib.comeni_core -> comeni.app.mendel_api, comeni.lib.comeni_core -> comeni.app.mendel_api.*, comeni.lib.comeni_core.* -> comeni.app.mendel_api, comeni.lib.comeni_core.* -> comeni.app.mendel_api.*
+    exclude comeni.lib.comeni_core -> comeni.lib.mendel_forge, comeni.lib.comeni_core -> comeni.lib.mendel_forge.*, comeni.lib.comeni_core.* -> comeni.lib.mendel_forge, comeni.lib.comeni_core.* -> comeni.lib.mendel_forge.*
+    exclude comeni.lib.comeni_core -> comeni.lib.dag_core, comeni.lib.comeni_core -> comeni.lib.dag_core.*, comeni.lib.comeni_core.* -> comeni.lib.dag_core, comeni.lib.comeni_core.* -> comeni.lib.dag_core.*
+    exclude comeni.lib.comeni_core -> comeni.lib.mendel_resolver, comeni.lib.comeni_core -> comeni.lib.mendel_resolver.*, comeni.lib.comeni_core.* -> comeni.lib.mendel_resolver, comeni.lib.comeni_core.* -> comeni.lib.mendel_resolver.*
+    exclude comeni.lib.dag_core -> comeni.app.mendel_api, comeni.lib.dag_core -> comeni.app.mendel_api.*, comeni.lib.dag_core.* -> comeni.app.mendel_api, comeni.lib.dag_core.* -> comeni.app.mendel_api.*
+    exclude comeni.lib.dag_core -> comeni.lib.mendel_forge, comeni.lib.dag_core -> comeni.lib.mendel_forge.*, comeni.lib.dag_core.* -> comeni.lib.mendel_forge, comeni.lib.dag_core.* -> comeni.lib.mendel_forge.*
+    exclude comeni.lib.dag_core -> comeni.lib.comeni_core, comeni.lib.dag_core -> comeni.lib.comeni_core.*, comeni.lib.dag_core.* -> comeni.lib.comeni_core, comeni.lib.dag_core.* -> comeni.lib.comeni_core.*
+    exclude comeni.lib.dag_core -> comeni.lib.mendel_resolver, comeni.lib.dag_core -> comeni.lib.mendel_resolver.*, comeni.lib.dag_core.* -> comeni.lib.mendel_resolver, comeni.lib.dag_core.* -> comeni.lib.mendel_resolver.*
+    exclude comeni.lib.mendel_resolver -> comeni.app.mendel_api, comeni.lib.mendel_resolver -> comeni.app.mendel_api.*, comeni.lib.mendel_resolver.* -> comeni.app.mendel_api, comeni.lib.mendel_resolver.* -> comeni.app.mendel_api.*
+    exclude comeni.lib.mendel_resolver -> comeni.lib.mendel_forge, comeni.lib.mendel_resolver -> comeni.lib.mendel_forge.*, comeni.lib.mendel_resolver.* -> comeni.lib.mendel_forge, comeni.lib.mendel_resolver.* -> comeni.lib.mendel_forge.*
+    exclude comeni.lib.mendel_resolver -> comeni.lib.comeni_core, comeni.lib.mendel_resolver -> comeni.lib.comeni_core.*, comeni.lib.mendel_resolver.* -> comeni.lib.comeni_core, comeni.lib.mendel_resolver.* -> comeni.lib.comeni_core.*
+    exclude comeni.lib.mendel_resolver -> comeni.lib.dag_core, comeni.lib.mendel_resolver -> comeni.lib.dag_core.*, comeni.lib.mendel_resolver.* -> comeni.lib.dag_core, comeni.lib.mendel_resolver.* -> comeni.lib.dag_core.*
+    include
+      comeni.app.mendel_api -> comeni.lib.mendel_compiler.conformance with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api -> comeni.lib.mendel_compiler.documents with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api -> comeni.lib.mendel_compiler.emit with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api -> comeni.lib.mendel_compiler.gates with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api -> comeni.lib.mendel_compiler.pipeline_file with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api -> comeni.lib.mendel_compiler.registry_lint with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_compiler.cli -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_compiler.cli -> comeni.lib.mendel_resolver with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_compiler.conformance -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_compiler.documents -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_compiler.emit -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_compiler.emit -> comeni.lib.dag_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_compiler.emit -> comeni.lib.mendel_resolver with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_compiler.gates -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_compiler.pipeline_file -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_compiler.pipeline_file -> comeni.lib.mendel_resolver with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_compiler.registry_lint -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_forge -> comeni.lib.mendel_compiler.cli with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_forge -> comeni.lib.mendel_compiler.conformance with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_forge -> comeni.lib.mendel_compiler.emit with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_forge -> comeni.lib.mendel_compiler.registry_lint with {
+        color muted
+        line dotted
+      }
     autoLayout TopBottom 110 50
   }
 
   view library_mendel_forge of comeni.lib.mendel_forge {
     title 'Library: mendel-forge'
     description 'Reads nf-core\'s modules into a catalogue, compares each with the registry, and forges a module into registry files.'
-    include *
     exclude * where tag is #crosscutting or tag is #test_support or tag is #migrations
-    rank sink {
-      comeni.lib.comeni_core
+    include comeni.lib.mendel_forge, comeni.lib.mendel_forge.*
+    group 'Used by' {
+      include comeni.app.mendel_api
     }
+    rank source {
+      comeni.app.mendel_api
+    }
+    group 'Uses' {
+      include comeni.lib.comeni_core, comeni.lib.comeni_flow, comeni.lib.comeni_vendor, comeni.lib.mendel_compiler, comeni.lib.mendel_resolver
+    }
+    rank sink {
+      comeni.lib.comeni_core, comeni.lib.comeni_flow, comeni.lib.comeni_vendor, comeni.lib.mendel_compiler, comeni.lib.mendel_resolver
+    }
+    style comeni.app.mendel_api, comeni.lib.comeni_core, comeni.lib.comeni_flow, comeni.lib.comeni_vendor, comeni.lib.mendel_compiler, comeni.lib.mendel_resolver {
+      size xsmall
+    }
+    exclude comeni.app.mendel_api -> comeni.lib.comeni_core, comeni.app.mendel_api -> comeni.lib.comeni_core.*, comeni.app.mendel_api.* -> comeni.lib.comeni_core, comeni.app.mendel_api.* -> comeni.lib.comeni_core.*
+    exclude comeni.app.mendel_api -> comeni.lib.comeni_flow, comeni.app.mendel_api -> comeni.lib.comeni_flow.*, comeni.app.mendel_api.* -> comeni.lib.comeni_flow, comeni.app.mendel_api.* -> comeni.lib.comeni_flow.*
+    exclude comeni.app.mendel_api -> comeni.lib.comeni_vendor, comeni.app.mendel_api -> comeni.lib.comeni_vendor.*, comeni.app.mendel_api.* -> comeni.lib.comeni_vendor, comeni.app.mendel_api.* -> comeni.lib.comeni_vendor.*
+    exclude comeni.app.mendel_api -> comeni.lib.mendel_compiler, comeni.app.mendel_api -> comeni.lib.mendel_compiler.*, comeni.app.mendel_api.* -> comeni.lib.mendel_compiler, comeni.app.mendel_api.* -> comeni.lib.mendel_compiler.*
+    exclude comeni.app.mendel_api -> comeni.lib.mendel_resolver, comeni.app.mendel_api -> comeni.lib.mendel_resolver.*, comeni.app.mendel_api.* -> comeni.lib.mendel_resolver, comeni.app.mendel_api.* -> comeni.lib.mendel_resolver.*
+    exclude comeni.lib.comeni_core -> comeni.app.mendel_api, comeni.lib.comeni_core -> comeni.app.mendel_api.*, comeni.lib.comeni_core.* -> comeni.app.mendel_api, comeni.lib.comeni_core.* -> comeni.app.mendel_api.*
+    exclude comeni.lib.comeni_core -> comeni.lib.comeni_flow, comeni.lib.comeni_core -> comeni.lib.comeni_flow.*, comeni.lib.comeni_core.* -> comeni.lib.comeni_flow, comeni.lib.comeni_core.* -> comeni.lib.comeni_flow.*
+    exclude comeni.lib.comeni_core -> comeni.lib.comeni_vendor, comeni.lib.comeni_core -> comeni.lib.comeni_vendor.*, comeni.lib.comeni_core.* -> comeni.lib.comeni_vendor, comeni.lib.comeni_core.* -> comeni.lib.comeni_vendor.*
+    exclude comeni.lib.comeni_core -> comeni.lib.mendel_compiler, comeni.lib.comeni_core -> comeni.lib.mendel_compiler.*, comeni.lib.comeni_core.* -> comeni.lib.mendel_compiler, comeni.lib.comeni_core.* -> comeni.lib.mendel_compiler.*
+    exclude comeni.lib.comeni_core -> comeni.lib.mendel_resolver, comeni.lib.comeni_core -> comeni.lib.mendel_resolver.*, comeni.lib.comeni_core.* -> comeni.lib.mendel_resolver, comeni.lib.comeni_core.* -> comeni.lib.mendel_resolver.*
+    exclude comeni.lib.comeni_flow -> comeni.app.mendel_api, comeni.lib.comeni_flow -> comeni.app.mendel_api.*, comeni.lib.comeni_flow.* -> comeni.app.mendel_api, comeni.lib.comeni_flow.* -> comeni.app.mendel_api.*
+    exclude comeni.lib.comeni_flow -> comeni.lib.comeni_core, comeni.lib.comeni_flow -> comeni.lib.comeni_core.*, comeni.lib.comeni_flow.* -> comeni.lib.comeni_core, comeni.lib.comeni_flow.* -> comeni.lib.comeni_core.*
+    exclude comeni.lib.comeni_flow -> comeni.lib.comeni_vendor, comeni.lib.comeni_flow -> comeni.lib.comeni_vendor.*, comeni.lib.comeni_flow.* -> comeni.lib.comeni_vendor, comeni.lib.comeni_flow.* -> comeni.lib.comeni_vendor.*
+    exclude comeni.lib.comeni_flow -> comeni.lib.mendel_compiler, comeni.lib.comeni_flow -> comeni.lib.mendel_compiler.*, comeni.lib.comeni_flow.* -> comeni.lib.mendel_compiler, comeni.lib.comeni_flow.* -> comeni.lib.mendel_compiler.*
+    exclude comeni.lib.comeni_flow -> comeni.lib.mendel_resolver, comeni.lib.comeni_flow -> comeni.lib.mendel_resolver.*, comeni.lib.comeni_flow.* -> comeni.lib.mendel_resolver, comeni.lib.comeni_flow.* -> comeni.lib.mendel_resolver.*
+    exclude comeni.lib.comeni_vendor -> comeni.app.mendel_api, comeni.lib.comeni_vendor -> comeni.app.mendel_api.*, comeni.lib.comeni_vendor.* -> comeni.app.mendel_api, comeni.lib.comeni_vendor.* -> comeni.app.mendel_api.*
+    exclude comeni.lib.comeni_vendor -> comeni.lib.comeni_core, comeni.lib.comeni_vendor -> comeni.lib.comeni_core.*, comeni.lib.comeni_vendor.* -> comeni.lib.comeni_core, comeni.lib.comeni_vendor.* -> comeni.lib.comeni_core.*
+    exclude comeni.lib.comeni_vendor -> comeni.lib.comeni_flow, comeni.lib.comeni_vendor -> comeni.lib.comeni_flow.*, comeni.lib.comeni_vendor.* -> comeni.lib.comeni_flow, comeni.lib.comeni_vendor.* -> comeni.lib.comeni_flow.*
+    exclude comeni.lib.comeni_vendor -> comeni.lib.mendel_compiler, comeni.lib.comeni_vendor -> comeni.lib.mendel_compiler.*, comeni.lib.comeni_vendor.* -> comeni.lib.mendel_compiler, comeni.lib.comeni_vendor.* -> comeni.lib.mendel_compiler.*
+    exclude comeni.lib.comeni_vendor -> comeni.lib.mendel_resolver, comeni.lib.comeni_vendor -> comeni.lib.mendel_resolver.*, comeni.lib.comeni_vendor.* -> comeni.lib.mendel_resolver, comeni.lib.comeni_vendor.* -> comeni.lib.mendel_resolver.*
+    exclude comeni.lib.mendel_compiler -> comeni.app.mendel_api, comeni.lib.mendel_compiler -> comeni.app.mendel_api.*, comeni.lib.mendel_compiler.* -> comeni.app.mendel_api, comeni.lib.mendel_compiler.* -> comeni.app.mendel_api.*
+    exclude comeni.lib.mendel_compiler -> comeni.lib.comeni_core, comeni.lib.mendel_compiler -> comeni.lib.comeni_core.*, comeni.lib.mendel_compiler.* -> comeni.lib.comeni_core, comeni.lib.mendel_compiler.* -> comeni.lib.comeni_core.*
+    exclude comeni.lib.mendel_compiler -> comeni.lib.comeni_flow, comeni.lib.mendel_compiler -> comeni.lib.comeni_flow.*, comeni.lib.mendel_compiler.* -> comeni.lib.comeni_flow, comeni.lib.mendel_compiler.* -> comeni.lib.comeni_flow.*
+    exclude comeni.lib.mendel_compiler -> comeni.lib.comeni_vendor, comeni.lib.mendel_compiler -> comeni.lib.comeni_vendor.*, comeni.lib.mendel_compiler.* -> comeni.lib.comeni_vendor, comeni.lib.mendel_compiler.* -> comeni.lib.comeni_vendor.*
+    exclude comeni.lib.mendel_compiler -> comeni.lib.mendel_resolver, comeni.lib.mendel_compiler -> comeni.lib.mendel_resolver.*, comeni.lib.mendel_compiler.* -> comeni.lib.mendel_resolver, comeni.lib.mendel_compiler.* -> comeni.lib.mendel_resolver.*
+    exclude comeni.lib.mendel_resolver -> comeni.app.mendel_api, comeni.lib.mendel_resolver -> comeni.app.mendel_api.*, comeni.lib.mendel_resolver.* -> comeni.app.mendel_api, comeni.lib.mendel_resolver.* -> comeni.app.mendel_api.*
+    exclude comeni.lib.mendel_resolver -> comeni.lib.comeni_core, comeni.lib.mendel_resolver -> comeni.lib.comeni_core.*, comeni.lib.mendel_resolver.* -> comeni.lib.comeni_core, comeni.lib.mendel_resolver.* -> comeni.lib.comeni_core.*
+    exclude comeni.lib.mendel_resolver -> comeni.lib.comeni_flow, comeni.lib.mendel_resolver -> comeni.lib.comeni_flow.*, comeni.lib.mendel_resolver.* -> comeni.lib.comeni_flow, comeni.lib.mendel_resolver.* -> comeni.lib.comeni_flow.*
+    exclude comeni.lib.mendel_resolver -> comeni.lib.comeni_vendor, comeni.lib.mendel_resolver -> comeni.lib.comeni_vendor.*, comeni.lib.mendel_resolver.* -> comeni.lib.comeni_vendor, comeni.lib.mendel_resolver.* -> comeni.lib.comeni_vendor.*
+    exclude comeni.lib.mendel_resolver -> comeni.lib.mendel_compiler, comeni.lib.mendel_resolver -> comeni.lib.mendel_compiler.*, comeni.lib.mendel_resolver.* -> comeni.lib.mendel_compiler, comeni.lib.mendel_resolver.* -> comeni.lib.mendel_compiler.*
+    include
+      comeni.app.mendel_api -> comeni.lib.mendel_forge.catalogue with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api -> comeni.lib.mendel_forge.forging with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api -> comeni.lib.mendel_forge.publishing with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api -> comeni.lib.mendel_forge.state with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api -> comeni.lib.mendel_forge.testing with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_forge.catalogue -> comeni.lib.comeni_vendor with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_forge.forging -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_forge.forging -> comeni.lib.comeni_flow with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_forge.forging -> comeni.lib.comeni_vendor with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_forge.forging -> comeni.lib.mendel_compiler with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_forge.forging -> comeni.lib.mendel_resolver with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_forge.publishing -> comeni.lib.mendel_compiler with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_forge.publishing -> comeni.lib.mendel_resolver with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_forge.state -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_forge.state -> comeni.lib.comeni_vendor with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_forge.state -> comeni.lib.mendel_resolver with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_forge.testing -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_forge.testing -> comeni.lib.mendel_compiler with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_forge.testing -> comeni.lib.mendel_resolver with {
+        color muted
+        line dotted
+      }
     autoLayout TopBottom 110 50
   }
 
   view library_mendel_resolver of comeni.lib.mendel_resolver {
     title 'Library: mendel-resolver'
     description 'Works backward from the result you want to the data you have, and decides each choice by tier.'
-    include *
     exclude * where tag is #crosscutting or tag is #test_support or tag is #migrations
+    include comeni.lib.mendel_resolver, comeni.lib.mendel_resolver.*
+    group 'Used by' {
+      include comeni.app.mendel_api, comeni.lib.mendel_compiler, comeni.lib.mendel_forge
+    }
+    rank source {
+      comeni.app.mendel_api, comeni.lib.mendel_compiler, comeni.lib.mendel_forge
+    }
+    group 'Uses' {
+      include comeni.lib.comeni_core
+    }
     rank sink {
       comeni.lib.comeni_core
     }
+    style comeni.app.mendel_api, comeni.lib.mendel_compiler, comeni.lib.mendel_forge, comeni.lib.comeni_core {
+      size xsmall
+    }
+    exclude comeni.app.mendel_api -> comeni.lib.mendel_compiler, comeni.app.mendel_api -> comeni.lib.mendel_compiler.*, comeni.app.mendel_api.* -> comeni.lib.mendel_compiler, comeni.app.mendel_api.* -> comeni.lib.mendel_compiler.*
+    exclude comeni.app.mendel_api -> comeni.lib.mendel_forge, comeni.app.mendel_api -> comeni.lib.mendel_forge.*, comeni.app.mendel_api.* -> comeni.lib.mendel_forge, comeni.app.mendel_api.* -> comeni.lib.mendel_forge.*
+    exclude comeni.app.mendel_api -> comeni.lib.comeni_core, comeni.app.mendel_api -> comeni.lib.comeni_core.*, comeni.app.mendel_api.* -> comeni.lib.comeni_core, comeni.app.mendel_api.* -> comeni.lib.comeni_core.*
+    exclude comeni.lib.mendel_compiler -> comeni.app.mendel_api, comeni.lib.mendel_compiler -> comeni.app.mendel_api.*, comeni.lib.mendel_compiler.* -> comeni.app.mendel_api, comeni.lib.mendel_compiler.* -> comeni.app.mendel_api.*
+    exclude comeni.lib.mendel_compiler -> comeni.lib.mendel_forge, comeni.lib.mendel_compiler -> comeni.lib.mendel_forge.*, comeni.lib.mendel_compiler.* -> comeni.lib.mendel_forge, comeni.lib.mendel_compiler.* -> comeni.lib.mendel_forge.*
+    exclude comeni.lib.mendel_compiler -> comeni.lib.comeni_core, comeni.lib.mendel_compiler -> comeni.lib.comeni_core.*, comeni.lib.mendel_compiler.* -> comeni.lib.comeni_core, comeni.lib.mendel_compiler.* -> comeni.lib.comeni_core.*
+    exclude comeni.lib.mendel_forge -> comeni.app.mendel_api, comeni.lib.mendel_forge -> comeni.app.mendel_api.*, comeni.lib.mendel_forge.* -> comeni.app.mendel_api, comeni.lib.mendel_forge.* -> comeni.app.mendel_api.*
+    exclude comeni.lib.mendel_forge -> comeni.lib.mendel_compiler, comeni.lib.mendel_forge -> comeni.lib.mendel_compiler.*, comeni.lib.mendel_forge.* -> comeni.lib.mendel_compiler, comeni.lib.mendel_forge.* -> comeni.lib.mendel_compiler.*
+    exclude comeni.lib.mendel_forge -> comeni.lib.comeni_core, comeni.lib.mendel_forge -> comeni.lib.comeni_core.*, comeni.lib.mendel_forge.* -> comeni.lib.comeni_core, comeni.lib.mendel_forge.* -> comeni.lib.comeni_core.*
+    exclude comeni.lib.comeni_core -> comeni.app.mendel_api, comeni.lib.comeni_core -> comeni.app.mendel_api.*, comeni.lib.comeni_core.* -> comeni.app.mendel_api, comeni.lib.comeni_core.* -> comeni.app.mendel_api.*
+    exclude comeni.lib.comeni_core -> comeni.lib.mendel_compiler, comeni.lib.comeni_core -> comeni.lib.mendel_compiler.*, comeni.lib.comeni_core.* -> comeni.lib.mendel_compiler, comeni.lib.comeni_core.* -> comeni.lib.mendel_compiler.*
+    exclude comeni.lib.comeni_core -> comeni.lib.mendel_forge, comeni.lib.comeni_core -> comeni.lib.mendel_forge.*, comeni.lib.comeni_core.* -> comeni.lib.mendel_forge, comeni.lib.comeni_core.* -> comeni.lib.mendel_forge.*
+    include
+      comeni.app.mendel_api -> comeni.lib.mendel_resolver.drawn with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api -> comeni.lib.mendel_resolver.layers with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api -> comeni.lib.mendel_resolver.measure_steps with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api -> comeni.lib.mendel_resolver.premises with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api -> comeni.lib.mendel_resolver.resolution with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api -> comeni.lib.mendel_resolver.router with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api -> comeni.lib.mendel_resolver.rule_judging with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.mendel_api -> comeni.lib.mendel_resolver.rules with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_compiler -> comeni.lib.mendel_resolver.diff with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_compiler -> comeni.lib.mendel_resolver.layers with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_compiler -> comeni.lib.mendel_resolver.measure_steps with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_compiler -> comeni.lib.mendel_resolver.replay with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_compiler -> comeni.lib.mendel_resolver.resolution with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_compiler -> comeni.lib.mendel_resolver.router with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_compiler -> comeni.lib.mendel_resolver.rules with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_forge -> comeni.lib.mendel_resolver.layers with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_forge -> comeni.lib.mendel_resolver.measure_steps with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_forge -> comeni.lib.mendel_resolver.rules with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_resolver.at_run -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_resolver.diff -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_resolver.drawn -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_resolver.layers -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_resolver.measure_steps -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_resolver.premises -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_resolver.replay -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_resolver.resolution -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_resolver.router -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_resolver.rule_judging -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.mendel_resolver.rules -> comeni.lib.comeni_core with {
+        color muted
+        line dotted
+      }
     autoLayout TopBottom 110 50
   }
 
   view library_wiener_core of comeni.lib.wiener_core {
     title 'Library: wiener-core'
     description 'Folds a run\'s events into its state, the same way every time, and derives what the app shows.'
-    include *
     exclude * where tag is #crosscutting or tag is #test_support or tag is #migrations
-    rank sink {
-      comeni.lib.comeni_core
+    include comeni.lib.wiener_core, comeni.lib.wiener_core.*
+    group 'Used by' {
+      include comeni.app.wiener_api
     }
+    rank source {
+      comeni.app.wiener_api
+    }
+    group 'Uses' {
+      include comeni.lib.dag_core
+    }
+    rank sink {
+      comeni.lib.dag_core
+    }
+    style comeni.app.wiener_api, comeni.lib.dag_core {
+      size xsmall
+    }
+    exclude comeni.app.wiener_api -> comeni.lib.dag_core, comeni.app.wiener_api -> comeni.lib.dag_core.*, comeni.app.wiener_api.* -> comeni.lib.dag_core, comeni.app.wiener_api.* -> comeni.lib.dag_core.*
+    exclude comeni.lib.dag_core -> comeni.app.wiener_api, comeni.lib.dag_core -> comeni.app.wiener_api.*, comeni.lib.dag_core.* -> comeni.app.wiener_api, comeni.lib.dag_core.* -> comeni.app.wiener_api.*
+    include
+      comeni.app.wiener_api -> comeni.lib.wiener_core.derived_views with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.wiener_api -> comeni.lib.wiener_core.events with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.wiener_api -> comeni.lib.wiener_core.measured with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.wiener_api -> comeni.lib.wiener_core.policy with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.app.wiener_api -> comeni.lib.wiener_core.state with {
+        color muted
+        line dotted
+      }
+    include
+      comeni.lib.wiener_core.derived_views -> comeni.lib.dag_core with {
+        color muted
+        line dotted
+      }
     autoLayout TopBottom 110 50
   }
 }

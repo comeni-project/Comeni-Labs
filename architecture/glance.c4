@@ -370,6 +370,7 @@ views {
       glance.app with {
         navigateTo components_comeni_web
       }
+    exclude glance
     style element.tag = #planned {
       opacity 40%
     }
@@ -377,7 +378,7 @@ views {
       researcher, agents
     }
     rank sink {
-      providers, nfcore, github, docker_host, data_folders, clusters, outputs
+      outputs
     }
     autoLayout LeftRight 120 50
   }

@@ -170,15 +170,22 @@ _ABOUT = ("Level 3: what {title} runs (solid arrows), what that uses inside it, 
           "libraries it uses (below)")
 
 
-def _arranged(container: str, others: list[str]) -> list[str]:
-    """The rest of a level-3 view: other packages grouped below, the container on top."""
+def _arranged(container: str, others: list[str], inside: list[str],
+              by_user: dict[str, set[str]]) -> list[str]:
+    """The rest of a level-3 view: the libraries in a column on the right, their arrows quiet so
+    the container's own arrows read first, and the container on the left."""
     lines = []
     if others:
-        lines += ["    group 'Libraries it uses' {", f"      include {', '.join(others)}", "    }"]
+        lines += ["    group 'Libraries it uses' {", f"      include {', '.join(others)}", "    }",
+                  # Context, not the subject: title-only boxes keep the column short.
+                  f"    style {', '.join(others)} {{", "      size xsmall", "    }"]
+        lines += _quiet([(component, library) for library in others for component in inside
+                         if any(u == library or u.startswith(library + ".")
+                                for u in by_user.get(component, ()))])
     lines += ["    rank source {", f"      {container}", "    }"]
     if others:
         lines += ["    rank sink {", f"      {', '.join(others)}", "    }"]
-    return lines + [f"    autoLayout LeftRight {RANK_GAP} {NODE_GAP}", "  }", ""]
+    return lines + [f"    autoLayout TopBottom {RANK_GAP} {NODE_GAP}", "  }", ""]
 
 
 def views(files: dict[str, PackageFile], root: Path, run, used) -> str:
@@ -219,7 +226,7 @@ def views(files: dict[str, PackageFile], root: Path, run, used) -> str:
                   # below it runs; one it only uses in-process has no such arrow.
                   f"    include {container}",
                   f"    group {quote(title)} {{", f"      include {', '.join(inside)}", "    }"]
-        lines += _arranged(container, others)
+        lines += _arranged(container, others, inside, by_user)
     for name, file in sorted(files.items()):
         if file.kind != "library":
             continue
@@ -227,12 +234,52 @@ def views(files: dict[str, PackageFile], root: Path, run, used) -> str:
         lines += [f"  view library_{name.replace('-', '_')} of {pid} {{",
                   f"    title {quote('Library: ' + file.title)}",
                   f"    description {quote(file.description)}",
-                  "    include *", f"    exclude * where {hidden}"]
-        if pid != CORE:
-            lines += ["    rank sink {", f"      {CORE}", "    }"]
-        lines += [f"    autoLayout TopBottom {RANK_GAP} {NODE_GAP}", "  }", ""]
+                  f"    exclude * where {hidden}"]
+        lines += _library_arranged(pid, used, hidden_ids)
     lines[-1:] = ["}"]
     return "\n".join(lines) + "\n"
+
+
+def _quiet(pairs: list[tuple[str, str]]) -> list[str]:
+    """Arrows to or from other packages: muted and dotted, so a view's own arrows read first."""
+    lines = []
+    for source, target in pairs:
+        lines += ["    include", f"      {source} -> {target} with {{",
+                  "        color muted", "        line dotted", "      }"]
+    return lines
+
+
+def _library_arranged(pid: str, used, hidden_ids: set[str]) -> list[str]:
+    """A library view: who uses it in a row above, its components, what it uses in a row below;
+    the other packages as small boxes and their arrows quiet."""
+    def package(component: str) -> str:
+        return component.rsplit(".", 1)[0]
+
+    def own(component: str) -> bool:
+        return component.startswith(pid + ".")
+
+    visible = [(a, b) for a, b in used if a not in hidden_ids and b not in hidden_ids]
+    users = sorted({package(a) for a, b in visible if own(b) and not own(a)})
+    uses_ = sorted({package(b) for a, b in visible if own(a) and not own(b)} - set(users))
+    lines = [f"    include {pid}, {pid}.*"]
+    if users:
+        lines += ["    group 'Used by' {", f"      include {', '.join(users)}", "    }",
+                  "    rank source {", f"      {', '.join(users)}", "    }"]
+    if uses_:
+        lines += ["    group 'Uses' {", f"      include {', '.join(uses_)}", "    }",
+                  "    rank sink {", f"      {', '.join(uses_)}", "    }"]
+    if users or uses_:
+        context = users + uses_
+        lines += [f"    style {', '.join(context)} {{", "      size xsmall", "    }"]
+        # How the packages around it use each other is not this library's story.
+        lines += [f"    exclude {a} -> {b}, {a} -> {b}.*, {a}.* -> {b}, {a}.* -> {b}.*"
+                  for a in context for b in context if a != b]
+    pairs = sorted({(package(a), b) for a, b in visible if own(b) and package(a) in users}
+                   | {(a, package(b)) for a, b in visible if own(a) and package(b) in uses_})
+    lines += _quiet(pairs)
+    return lines + [f"    autoLayout TopBottom {RANK_GAP} {NODE_GAP}", "  }", ""]
+
+
 
 
 def files(root: Path) -> dict[str, str]:
