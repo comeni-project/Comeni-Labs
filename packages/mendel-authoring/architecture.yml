@@ -1,0 +1,23 @@
+# mendel-authoring in the architecture model (architecture/). Plain words; every module in one component.
+kind: library
+part: mendel
+title: mendel-authoring
+description: Turns recorded decisions into a goal, reads canvas edits as intent, and knows when a review stops counting.
+pure: true
+components:
+  decisions:
+    title: Decisions to a goal
+    description: Composes the selected answers into a goal, keeping who decided and why outside it.
+    modules: [mendel_authoring.decisions, mendel_authoring.payloads, mendel_authoring.canonical, mendel_authoring.ports]
+  intent:
+    title: Edits as intent
+    description: Reads a change on the canvas as the person's own decision.
+    modules: [mendel_authoring.intent]
+  blueprint:
+    title: Blueprint
+    description: The resolved pipeline in reveal order, each step's card, and what changed between two.
+    modules: [mendel_authoring.blueprint, mendel_authoring.diff, mendel_authoring.brief]
+  reviews:
+    title: Reviews
+    description: A review applies to what a step means; changing a producer invalidates what depends on it.
+    modules: [mendel_authoring.reviews]

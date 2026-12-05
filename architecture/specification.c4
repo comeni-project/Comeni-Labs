@@ -1,0 +1,246 @@
+// The vocabulary of Comeni's architecture model. Every kind and tag says what it means in
+// `notation`, which LikeC4 shows as the diagram's key.
+
+specification {
+
+  // ---- The parts of Comeni: one colour each, in every view ---------------------------
+  color mendel #5b5fc7
+  color forge #c27c0e
+  color wiener #17905a
+  color shared #52606d
+  color people #3a6a8c
+  color whole #1f2a4d
+
+  // ---- Structure ----------------------------------------------------------------------
+  element person {
+    notation 'A person who uses Comeni'
+    style {
+      shape person
+      color people
+    }
+  }
+  element system {
+    notation 'Comeni itself'
+    style {
+      color whole
+      size large
+    }
+  }
+  element external {
+    notation 'A system outside Comeni that it talks to'
+    style {
+      color gray
+    }
+  }
+  element subsystem {
+    notation 'A part of Comeni with its own job'
+    style {
+      opacity 10%
+    }
+  }
+  element container {
+    notation 'Something that runs: a service, a worker or the app; coloured by its part'
+    style {
+      color primary
+      size large
+    }
+  }
+  element store {
+    notation 'Where data is kept: a database, a queue or a folder; coloured by its part'
+    style {
+      shape cylinder
+      color sky
+    }
+  }
+  element codebase {
+    notation 'A grouping of this repository\'s code'
+    style {
+      opacity 5%
+      border dotted
+    }
+  }
+  element library {
+    notation 'A package other packages import (C4: a grouping of components)'
+    style {
+      color secondary
+      opacity 15%
+    }
+  }
+  element application {
+    notation 'The code a service or the app is built from'
+    style {
+      color primary
+      opacity 15%
+    }
+  }
+  element component {
+    notation 'A component: related code behind one job (C4 level 3)'
+    style {
+      color secondary
+    }
+  }
+
+  element landscape {
+    notation 'Comeni at a glance: its parts and what each does'
+    style {
+      opacity 3%
+      border none
+    }
+  }
+  element part {
+    notation 'A part of Comeni: Mendel, the Forge or Wiener'
+    style {
+      opacity 8%
+      border dashed
+    }
+  }
+  element capability {
+    notation 'What a part does; it stands for real code, and opens its view'
+    style {
+      size large
+    }
+  }
+  element deliverable {
+    notation 'What you get at the end'
+    style {
+      shape document
+      color green
+      size large
+    }
+  }
+
+  // ---- Engine flows (generated from comeni_flow) ----------------------------------------
+  element flow {
+    notation 'A flow the engine runs, drawn from its declaration'
+    style {
+      opacity 5%
+    }
+  }
+  element stage {
+    notation 'A stage of a flow'
+    style {
+      color muted
+      opacity 5%
+      border dotted
+    }
+  }
+  element you {
+    notation 'You act here'
+    style {
+      color blue
+    }
+  }
+  element engine {
+    notation 'The engine acts: same input, same answer'
+    style {
+      color green
+    }
+  }
+  element ai {
+    notation 'The AI acts: typed answers only, always marked'
+    style {
+      color amber
+    }
+  }
+  element safety {
+    notation 'A safety level: what the AI may see'
+    style {
+      color indigo
+    }
+  }
+  element stop {
+    notation 'A stop: it cannot continue'
+    style {
+      color red
+    }
+  }
+
+  // ---- Tags --------------------------------------------------------------------------
+  tag pure {
+    color green
+  }
+  tag crosscutting {
+    color gray
+  }
+  tag test_support {
+    color gray
+  }
+  tag migrations {
+    color gray
+  }
+  tag tier12 {
+    color green
+  }
+  tag tier3 {
+    color amber
+  }
+  tag tier4 {
+    color red
+  }
+  tag planned {
+    color gray
+  }
+  tag ai_sees {
+    color amber
+  }
+
+  // ---- Relationship kinds --------------------------------------------------------------
+  relationship imports {
+    notation 'Imports from'
+    color gray
+    line dotted
+  }
+  relationship runs {
+    notation 'Runs this component'
+    color primary
+    line solid
+  }
+  relationship uses {
+    notation 'Uses (imports directly)'
+    color gray
+    line dashed
+  }
+  relationship queues {
+    notation 'Hands work over through the job queue'
+    color amber
+    line dotted
+  }
+  relationship glance {
+    notation 'What one part does for another'
+    color primary
+    line solid
+  }
+  relationship next {
+    notation 'The flow moves on'
+    color primary
+    line solid
+  }
+  relationship back {
+    notation 'Goes back to an earlier step'
+    color muted
+    line dotted
+  }
+
+  // ---- Deployment (generated from Compose) ----------------------------------------------
+  deploymentNode environment {
+    notation 'A deployment environment: one set of Compose files'
+  }
+  deploymentNode zone {
+    notation 'Services a reader can set aside: the optional telemetry stack and the docs site'
+    style {
+      border dashed
+      opacity 5%
+    }
+  }
+  deploymentNode service {
+    notation 'A Compose service: one container image, its mounts and volumes'
+  }
+
+  element code {
+    notation 'C4 level 4: a public class, function or exported name, generated from the source'
+    style {
+      color muted
+      size small
+    }
+  }
+}

@@ -161,4 +161,4 @@ nav:
           - Builder agent: explanation/builder-agent.md
           - Product voice: explanation/product-language.md
           - Visual identity: explanation/visual-identity.md
-          - Forging protocol diagram: explanation/diagrams/forging-protocol.md
+          - Architecture diagrams: explanation/architecture-diagrams.md

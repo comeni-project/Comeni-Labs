@@ -2,7 +2,8 @@
 
 Comeni Labs turns a scientific request into a pipeline through a loop a person can inspect.
 Tool selections, settings and unresolved questions retain their reasons so a reviewer
-can inspect how the pipeline was constructed.
+can inspect how the pipeline was constructed. The [architecture
+diagrams](architecture-diagrams.md) show which part of Comeni does each step.
 
 ```mermaid
 flowchart TD

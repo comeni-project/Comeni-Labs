@@ -1,0 +1,30 @@
+# comeni-inspect in the architecture model (architecture/). Plain words; every module in one component.
+kind: library
+part: mendel
+title: comeni-inspect
+description: Measures facts about a sample file from its first part, in a separate process with hard limits.
+runs:
+  comeni.mendel.inspect_child: comeni_inspect.run:main
+  comeni.tools.measure_step: comeni_inspect.measure_cli:main
+components:
+  wire:
+    title: Wire protocol
+    description: The request and report exchanged with the inspection process, checked on the server side.
+    modules: [comeni_inspect.wire]
+  child:
+    title: Child side
+    description: Reads the request and writes the report inside the process, with the standard library only.
+    modules: [comeni_inspect.child]
+  core:
+    title: One streamed pass
+    description: Decodes a capped stream once and runs every measure over it.
+    modules: [comeni_inspect.core, comeni_inspect.stream, comeni_inspect.records, comeni_inspect.outcome]
+  runners:
+    title: Runners
+    description: The server's runner for one upload's head, and the pipeline's runner for whole files.
+    modules: [comeni_inspect.run, comeni_inspect.measure_cli]
+  harness:
+    title: Test harness
+    description: Fixture requests and golden reports for comparing implementations.
+    modules: [comeni_inspect.harness]
+    tag: test-support

@@ -1,0 +1,31 @@
+# comeni-ai in the architecture model (architecture/). Plain words; every module in one component.
+kind: library
+part: mendel
+title: comeni-ai
+description: Reaches AI models, and checks every reply against a declared shape before anything uses it.
+components:
+  access:
+    title: Model access
+    description: Which model to reach, and how - an API key, a local endpoint or a subscription sign-in.
+    modules: [comeni_ai.access]
+  generation:
+    title: Validated generation
+    description: Sends a prompt through the provider and accepts only a reply that fits the declared shape.
+    modules: [comeni_ai.client, comeni_ai.formats, comeni_ai.tool_policy, comeni_ai.chat]
+  choices:
+    title: Closed choices
+    description: Asks a model to pick from a fixed list of options, and refuses anything off the list.
+    modules: [comeni_ai.choice]
+  agent_transport:
+    title: Agent transport
+    description: A conversation with tools - what the builder agent sends and the tool calls it gets back.
+    modules: [comeni_ai.agent]
+  prompts:
+    title: Prompts
+    description: Loads versioned prompt files owned by their callers, and names each version.
+    modules: [comeni_ai.prompts]
+  recordings:
+    title: Recorded replies
+    description: Records and replays model replies, so tests never call a live model.
+    modules: [comeni_ai.recorded]
+    tag: test-support

@@ -1,0 +1,20 @@
+# comeni-vendor in the architecture model (architecture/). Plain words; every module in one component.
+kind: library
+part: forge
+title: comeni-vendor
+description: Fetches a tool's source into a registry layer, checks it still matches its pin, and pins container images by digest.
+runs:
+  comeni.tools.vendor_cli: comeni_vendor.cli:main
+components:
+  ops:
+    title: Fetch and check
+    description: Clones a tool's source at its pin into a layer, and checks what was copied still matches.
+    modules: [comeni_vendor.ops]
+  images:
+    title: Image digests
+    description: Resolves a container tag to the digest a run pulls.
+    modules: [comeni_vendor.images]
+  cli:
+    title: Command line
+    description: The comeni-vendor command - add, check and pin.
+    modules: [comeni_vendor.cli]

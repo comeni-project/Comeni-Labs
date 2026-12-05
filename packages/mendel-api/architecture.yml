@@ -1,0 +1,146 @@
+# mendel-api in the architecture model (architecture/). Plain words; every module in one component.
+# Cross-cutting components are code every other part uses; level-3 views hide them.
+kind: application
+part: mendel
+title: mendel-api
+description: Mendel's service - the builder agent, drafts and decisions, your data, gates, the forge and settings.
+runs:
+  comeni.mendel.api: mendel_api.main:app
+  comeni.mendel.worker: mendel_api.worker:WorkerSettings
+  comeni.mendel.ai_worker: mendel_api.ai_worker:AIWorkerSettings
+components:
+  builder_agent:
+    title: Builder agent
+    description: The agent's loop and its tools - read, change, build and ask - and the record of each model call.
+    modules: [mendel_api.agent, mendel_api.services.session, mendel_api.invocations]
+  mcp:
+    title: MCP server
+    description: The agent's tools served to other agents, behind a bearer token.
+    modules: [mendel_api.agent.mcp]
+  drafts:
+    title: Drafts and decisions
+    description: Every decision with who made it and why, the one writer all changes go through, and keeping a draft.
+    modules:
+      - mendel_api.routes.authoring
+      - mendel_api.services.drafts
+      - mendel_api.services.decisions
+      - mendel_api.services.changes
+      - mendel_api.services.draft_mutations
+      - mendel_api.services.authoring_decisions
+      - mendel_api.services.authoring_canvas
+      - mendel_api.services.blueprint
+      - mendel_api.services.compare
+      - mendel_api.services.gaps
+      - mendel_api.services.explain
+      - mendel_api.services.deletion
+      - mendel_api.decision_models
+      - mendel_api.authoring
+  pipeline_build:
+    title: Pipeline build
+    description: A goal in, a resolved and laid-out pipeline out; checks, candidates, tool pages and the downloadable zip.
+    modules:
+      - mendel_api.routes.build
+      - mendel_api.services.build
+      - mendel_api.services.validate
+      - mendel_api.services.candidates
+      - mendel_api.services.bundle
+      - mendel_api.services.lookup
+      - mendel_api.services.module_page
+  data:
+    title: Your data
+    description: The folders you tick, the files found in them paired into samples, and the facts measured about them.
+    modules: [mendel_api.routes.data, mendel_api.services.data, mendel_api.services.inspect, mendel_api.services.measurers]
+  gates:
+    title: Gates
+    description: Runs a gate on a written pipeline as a background job, and remembers how it ended.
+    modules: [mendel_api.services.gates]
+  forge:
+    title: Forge
+    description: The nf-core catalogue, forging a module with the AI, testing it on Wiener, and publishing it to comeni-registry.
+    modules:
+      - mendel_api.routes.forge
+      - mendel_api.routes.tool_tests
+      - mendel_api.services.forging
+      - mendel_api.services.forging_ai
+      - mendel_api.services.forge_checks
+      - mendel_api.services.forge_constructors
+      - mendel_api.services.forge_context
+      - mendel_api.services.forge_publish
+      - mendel_api.services.forge_releases
+      - mendel_api.services.forge_review
+      - mendel_api.services.forge_rule_preview
+      - mendel_api.services.forge_tests
+      - mendel_api.services.catalogue
+      - mendel_api.services.github_publisher
+      - mendel_api.services.wiener_runner
+      - mendel_api.forge
+    part: forge
+  registry:
+    title: Registry
+    description: The loaded registry, what a person can pick from it, and following its releases.
+    modules:
+      - mendel_api.routes.registry
+      - mendel_api.services.registry
+      - mendel_api.services.declared
+      - mendel_api.services.registry_choices
+      - mendel_api.services.registry_releases
+      - mendel_api.services.github_releases
+    part: forge
+  rules_learning:
+    title: Rules learning
+    description: Proposes rule rows from people's past answers, judged by the engine before a person approves them.
+    modules: [mendel_api.routes.proposals, mendel_api.services.proposals, mendel_api.services.rules_ai, mendel_api.rules]
+  retention:
+    title: Retention
+    description: The daily sweep of what is past its keeping limit.
+    modules: [mendel_api.services.retention, mendel_api.services.visits]
+  errors:
+    title: Errors and health
+    description: How a refusal looks on the wire, health checks, what needs attention, and who an answer is recorded as.
+    modules:
+      - mendel_api.refusals
+      - mendel_api.routes.health
+      - mendel_api.routes.attention
+      - mendel_api.services.attention
+      - mendel_api.identity
+    crosscutting: true
+  app:
+    title: Web app
+    description: Builds the web app from the routers and the MCP server.
+    modules: [mendel_api.main]
+    crosscutting: true
+  model_setup:
+    title: Model setup
+    description: Which model answers each call, finding the models an endpoint serves, and signing in to a subscription - never a prompt.
+    modules:
+      - mendel_api.routes.model_setup
+      - mendel_api.services.models
+      - mendel_api.services.probe
+      - mendel_api.services.chatgpt_signin
+  settings:
+    title: Settings
+    description: Installation settings, what each section reports, and sealed secrets.
+    modules:
+      - mendel_api.routes.settings
+      - mendel_api.services.settings_actions
+      - mendel_api.services.settings_codec
+      - mendel_api.services.settings_store
+      - mendel_api.services.installation
+      - mendel_api.services.reports
+      - mendel_api.settings
+    crosscutting: true
+  persistence:
+    title: Persistence
+    description: The database session and the tables Mendel keeps.
+    modules: [mendel_api.db, mendel_api.models, mendel_api.shapes, mendel_api.services.decision_migration]
+    crosscutting: true
+  migrations:
+    title: Frozen migration data
+    description: Versioned converters the database migrations use, never imported at run time.
+    modules: [mendel_api.migration_data]
+    tag: migrations
+  jobs:
+    title: Job queue
+    description: Hands work to a worker, and the two workers' job lists.
+    modules: [mendel_api.jobs, mendel_api.worker, mendel_api.ai_worker]
+    crosscutting: true

@@ -1,0 +1,548 @@
+// C4 level 2: what Comeni is made of - each thing that runs, and each place data is kept.
+//
+// A container names its Compose service(s) in `metadata.compose`; tests/repo/test_architecture_model.py
+// checks every service is drawn. Every arrow out of a container that runs code names the function
+// that makes the call in `metadata.via` (or a frontend file), and the same test checks it exists.
+// Traced in docs/notes/research/2026-12-03-architecture-c4-audit.md, section 2b.
+
+model {
+  extend comeni {
+
+    web = container 'The app' {
+      description 'What people see: Data, Build, Run, Registry, Forge and Settings'
+      icon tech:react
+      technology 'Container · React, served by nginx'
+      style {
+        color shared
+        shape browser
+      }
+      metadata {
+        compose 'web'
+      }
+    }
+
+    mendel = subsystem 'Mendel: describe and build' {
+      description 'Turns a description into a pipeline, with every choice and its reason kept'
+
+      api = container 'Mendel API' {
+        description 'Pipeline building, the builder conversation, your data, the registry, the forge and settings; runs the database migrations when it starts'
+        icon tech:python
+        technology 'Container · Python, FastAPI'
+        style {
+          color mendel
+        }
+        metadata {
+          compose 'api'
+        }
+      }
+      worker = container 'Mendel worker' {
+        description 'Background jobs: gates, folder scans, the nf-core catalogue, forge tests, publishing, releases and following the registry'
+        icon tech:python
+        technology 'Container · Python, arq'
+        style {
+          color mendel
+        }
+        metadata {
+          compose 'mendel-worker'
+        }
+      }
+      ai_worker = container 'AI worker' {
+        description 'Every call that sends a model a prompt: the builder agent\'s turns, forging and rule proposals'
+        icon tech:python
+        technology 'Container · Python, arq'
+        style {
+          color mendel
+        }
+        metadata {
+          compose 'ai-worker'
+        }
+      }
+      inspect_child = container 'Inspection process' {
+        description 'Measures one sample file\'s first part in a separate process, standard library only, with hard limits'
+        icon tech:python
+        technology 'Container · Python subprocess'
+        style {
+          color mendel
+        }
+      }
+    }
+
+    wiener = subsystem 'Wiener: run and watch' {
+      description 'Runs a built pipeline with Nextflow and records what happened'
+
+      api = container 'Wiener API' {
+        description 'Stores pipelines, starts runs, reports on them and streams them live; runs the database migrations when it starts'
+        icon tech:python
+        technology 'Container · Python, FastAPI'
+        style {
+          color wiener
+        }
+        metadata {
+          compose 'wiener-api'
+        }
+      }
+      ingest = container 'Event intake' {
+        description 'Receives each event Nextflow posts, records it, streams it and exports telemetry'
+        icon tech:python
+        technology 'Container · Python, FastAPI, its own process'
+        style {
+          color wiener
+        }
+        metadata {
+          compose 'wiener-ingest'
+        }
+      }
+      term = container 'Run console' {
+        description 'Nextflow\'s output and shells in a run folder, behind the Wiener token; it has host-level control through Docker'
+        icon tech:python
+        technology 'Container · Python, WebSocket'
+        style {
+          color wiener
+        }
+        metadata {
+          compose 'wiener-term'
+        }
+      }
+      worker = container 'Wiener worker' {
+        description 'Launches Nextflow for each run, and marks runs lost when they stop reporting'
+        icon tech:python
+        technology 'Container · Python, arq'
+        style {
+          color wiener
+        }
+        metadata {
+          compose 'wiener-worker'
+        }
+      }
+      nextflow = container 'Nextflow run' {
+        description 'One Nextflow process per run: it starts each step as a container and reports every event back'
+        icon tech:docker
+        technology 'Container · Nextflow, a subprocess of the Wiener worker'
+        style {
+          color wiener
+        }
+      }
+    }
+
+    tools = subsystem 'Tools' {
+      description 'Commands people and pipelines run, outside the services'
+
+      mendel_cli = container 'mendel command' {
+        description 'Builds, upgrades, emits and checks pipelines and registry layers from a terminal or CI'
+        icon tech:bash
+        technology 'Container · Python command line'
+        style {
+          color mendel
+        }
+      }
+      vendor_cli = container 'comeni-vendor command' {
+        description 'Fetches a tool\'s source into a registry layer and pins its container images by digest'
+        icon tech:bash
+        technology 'Container · Python command line'
+        style {
+          color forge
+        }
+      }
+      measure_step = container 'Measuring step' {
+        description 'Runs inside a pipeline task and measures whole files with the same pieces the server uses'
+        icon tech:python
+        technology 'Container · Python, in a pipeline container'
+        style {
+          color mendel
+        }
+      }
+    }
+
+    mendel_db = store 'Mendel database' {
+      description 'Drafts, decisions with who made them and why, conversations, model calls, gates and the forge'
+      icon tech:postgresql
+      technology 'Store · PostgreSQL'
+      style {
+        color mendel
+      }
+      metadata {
+        compose 'postgres'
+      }
+    }
+    wiener_db = store 'Wiener database' {
+      description 'Runs, their events, tasks and stored pipelines'
+      icon tech:postgresql
+      technology 'Store · PostgreSQL'
+      style {
+        color wiener
+      }
+      metadata {
+        compose 'postgres'
+      }
+    }
+    queue = store 'Job queue and live streams' {
+      description 'Background jobs for both halves, and the live event stream of each run'
+      icon tech:redis
+      technology 'Store · Redis'
+      style {
+        color shared
+        shape queue
+      }
+      metadata {
+        compose 'redis'
+      }
+    }
+    drafts = store 'Drafts folder' {
+      description 'Each kept pipeline as pipeline.yml, written when a person keeps a draft'
+      technology 'Store · files'
+      style {
+        color mendel
+        shape storage
+      }
+    }
+    run_files = store 'Artifacts and run folders' {
+      description 'Stored pipelines by digest, each run\'s parameters, working files and results'
+      technology 'Store · files'
+      style {
+        color wiener
+        shape storage
+      }
+    }
+    forge_cache = store 'Forge cache' {
+      description 'The nf-core clone and the comeni-registry working copy the forge publishes from'
+      icon tech:git
+      technology 'Store · files, git'
+      style {
+        color forge
+        shape storage
+      }
+    }
+    registry = store 'Tool registry' {
+      description 'Tool contracts, rules and measurers: a release of comeni-registry, plus the installation\'s own layer'
+      icon tech:git
+      technology 'Store · files, from git'
+      style {
+        color forge
+        shape storage
+      }
+    }
+    telemetry = store 'Telemetry (optional)' {
+      description 'Run traces and metrics, and dashboards over them, when the telemetry profile is on'
+      icon tech:grafana
+      technology 'Store · OpenTelemetry collector, ClickHouse, Grafana'
+      style {
+        color shared
+      }
+      metadata {
+        compose 'clickhouse, otel-collector, grafana'
+      }
+    }
+    ollama = container 'Local models (optional)' {
+      description 'Serves AI models on this machine instead of a hosted provider'
+      technology 'Container · Ollama'
+      style {
+        color mendel
+      }
+      metadata {
+        compose 'ollama'
+      }
+    }
+  }
+
+  // ---- The app -----------------------------------------------------------------------------
+  researcher -> comeni.web 'describes, reviews and runs analyses in'
+  operator -> comeni.web 'chooses models and settings in'
+  agents -> comeni.mendel.api 'calls the builder\'s tools at /api/mcp'
+  comeni.web -> comeni.mendel.api 'builds, changes and explains pipelines through' {
+    technology 'HTTP /api'
+    metadata {
+      via 'frontend/src/api/client.ts'
+    }
+  }
+  comeni.web -> comeni.wiener.api 'starts runs and watches them live through' {
+    technology 'HTTP /api/runs, WebSocket'
+    metadata {
+      via 'frontend/src/wiener/api/client.ts'
+    }
+  }
+  comeni.web -> comeni.wiener.term 'opens a run console through' {
+    technology 'WebSocket'
+    metadata {
+      via 'frontend/src/analysis/run/ConsolePage.tsx'
+    }
+  }
+
+  // ---- Mendel API ---------------------------------------------------------------------------
+  comeni.mendel.api -> comeni.mendel_db 'keeps drafts, decisions and conversations in' {
+    technology 'SQL'
+    metadata {
+      via 'mendel_api.db:session_scope'
+    }
+  }
+  comeni.mendel.api -[queues]-> comeni.queue 'queues agent turns, gates, scans and forge jobs on' {
+    technology 'Redis'
+    metadata {
+      via 'mendel_api.jobs:enqueue'
+    }
+  }
+  comeni.mendel.api -> comeni.registry 'reads tools and rules from, and writes a learned rule a person approved into the installation\'s own layer' {
+    technology 'Files'
+    metadata {
+      via 'mendel_api.services.registry:stack, mendel_api.services.proposals:approve'
+    }
+  }
+  comeni.mendel.api -> github 'reads registry releases from, for the Releases page' {
+    technology 'REST over HTTPS'
+    metadata {
+      via 'mendel_api.services.forge_releases:overview'
+    }
+  }
+  comeni.mendel.api -> comeni.forge_cache 'assembles a forged tool\'s draft layer in' {
+    technology 'Files'
+    metadata {
+      via 'mendel_api.services.forging:assemble'
+    }
+  }
+  comeni.mendel.api -> comeni.drafts 'writes pipeline.yml to, when a draft is kept' {
+    technology 'Files'
+    metadata {
+      via 'mendel_api.services.drafts:keep'
+    }
+  }
+  comeni.mendel.api -> comeni.mendel.inspect_child 'measures one sample file in' {
+    technology 'subprocess, stdin/stdout'
+    metadata {
+      via 'mendel_api.services.inspect:inspect_sample'
+    }
+  }
+  comeni.mendel.api -> data_folders 'lists folders in (read-only)' {
+    technology 'Files'
+    metadata {
+      via 'mendel_api.services.data.roots:list_folder'
+    }
+  }
+  comeni.mendel.api -> providers 'lists models and signs in to a subscription with; never a prompt' {
+    technology 'HTTP'
+    metadata {
+      via 'mendel_api.services.probe:listed, mendel_api.services.chatgpt_signin:start'
+    }
+  }
+
+  // ---- Mendel worker ------------------------------------------------------------------------
+  comeni.mendel.worker -[queues]-> comeni.queue 'takes jobs from' {
+    technology 'Redis'
+    metadata {
+      via 'mendel_api.worker:WorkerSettings'
+    }
+  }
+  comeni.mendel.worker -> comeni.mendel_db 'records scans, gates and forge state in' {
+    technology 'SQL'
+    metadata {
+      via 'mendel_api.db:session_scope'
+    }
+  }
+  comeni.mendel.worker -> comeni.mendel.inspect_child 'measures every sample of a folder scan in' {
+    technology 'subprocess, stdin/stdout'
+    metadata {
+      via 'mendel_api.services.data.scan:scan'
+    }
+  }
+  comeni.mendel.worker -> data_folders 'scans the ticked folders of (read-only)' {
+    technology 'Files'
+    metadata {
+      via 'mendel_api.services.data.scan:scan'
+    }
+  }
+  comeni.mendel.worker -> nfcore 'clones and reads the catalogue from' {
+    technology 'git over HTTPS'
+    metadata {
+      via 'mendel_api.services.catalogue:run_sync'
+    }
+  }
+  comeni.mendel.worker -> comeni.forge_cache 'keeps its clones in' {
+    technology 'Files, git'
+    metadata {
+      via 'mendel_api.services.github_publisher:GitHubPublisher'
+    }
+  }
+  comeni.mendel.worker -> github 'publishes, merges and releases forged tools on, and reads releases from' {
+    technology 'git and REST over HTTPS'
+    metadata {
+      via 'mendel_api.services.github_publisher:GitHubPublisher, mendel_api.services.github_releases:GitHubReleases'
+    }
+  }
+  comeni.mendel.worker -> comeni.drafts 'writes a gate\'s Nextflow files and results beside the draft in' {
+    technology 'Files'
+    metadata {
+      via 'mendel_api.services.gates:execute'
+    }
+  }
+  comeni.mendel.worker -> comeni.registry 'downloads each new registry release into' {
+    technology 'Files'
+    metadata {
+      via 'mendel_api.services.registry_releases:follow'
+    }
+  }
+  comeni.mendel.worker -> comeni.wiener.api 'runs a forged tool\'s tests through' {
+    technology 'HTTP, Wiener token'
+    metadata {
+      via 'mendel_api.services.wiener_runner:WienerRunner'
+    }
+  }
+
+  // ---- AI worker ----------------------------------------------------------------------------
+  comeni.mendel.ai_worker -[queues]-> comeni.queue 'takes model calls from' {
+    technology 'Redis'
+    metadata {
+      via 'mendel_api.ai_worker:AIWorkerSettings'
+    }
+  }
+  comeni.mendel.ai_worker -> comeni.mendel_db 'records the conversation, the agent\'s choices and each model call in' {
+    technology 'SQL'
+    metadata {
+      via 'mendel_api.db:session_scope'
+    }
+  }
+  comeni.mendel.ai_worker -> providers 'sends prompts and gets typed answers from' {
+    technology 'HTTP'
+    metadata {
+      via 'mendel_api.agent.loop:run_builder_turn, mendel_api.services.forging_ai:draft_piece, mendel_api.services.rules_ai:propose'
+    }
+  }
+  comeni.mendel.ai_worker -> comeni.ollama 'or sends them to the local models' {
+    technology 'HTTP'
+    metadata {
+      via 'mendel_api.agent.loop:run_builder_turn'
+    }
+  }
+  comeni.mendel.ai_worker -> comeni.mendel.inspect_child 'remeasures a sample when the agent applies a fix, in' {
+    technology 'subprocess, stdin/stdout'
+    metadata {
+      via 'mendel_api.services.data.edits:change'
+    }
+  }
+  comeni.mendel.ai_worker -> comeni.forge_cache 'reads a module\'s source from, when the AI reviews a forged piece (read-only)' {
+    technology 'Files'
+    metadata {
+      via 'mendel_api.services.forge_review:review_piece'
+    }
+  }
+  comeni.mendel.ai_worker -> data_folders 'reads the files a fix changes (read-only)' {
+    technology 'Files'
+    metadata {
+      via 'mendel_api.services.data.edits:change'
+    }
+  }
+
+  // ---- Wiener -------------------------------------------------------------------------------
+  comeni.wiener.api -> comeni.wiener_db 'keeps runs in' {
+    technology 'SQL'
+    metadata {
+      via 'wiener_api.db:session_scope'
+    }
+  }
+  comeni.wiener.api -[queues]-> comeni.queue 'queues launches on, and reads live events from' {
+    technology 'Redis'
+    metadata {
+      via 'wiener_api.jobs:enqueue, wiener_api.services.stream:aread'
+    }
+  }
+  comeni.wiener.api -> comeni.run_files 'stores pipelines and run parameters in, and serves results from' {
+    technology 'Files'
+    metadata {
+      via 'wiener_api.services.artifacts:store, wiener_api.services.launcher:write_params'
+    }
+  }
+  comeni.wiener.worker -[queues]-> comeni.queue 'takes launches from, and adds each run\'s heartbeat to its live stream' {
+    technology 'Redis'
+    metadata {
+      via 'wiener_api.worker:WorkerSettings, wiener_api.services.projection:beat, wiener_api.services.stream:retire'
+    }
+  }
+  comeni.wiener.worker -> comeni.wiener_db 'records each launch, and marks lost runs in' {
+    technology 'SQL'
+    metadata {
+      via 'wiener_api.db:session_scope'
+    }
+  }
+  comeni.wiener.worker -> comeni.wiener.nextflow 'starts one for each run' {
+    technology 'subprocess'
+    metadata {
+      via 'wiener_api.services.launcher:launch'
+    }
+  }
+  comeni.wiener.worker -> comeni.run_files 'prepares the run folder in, and clears old working files from' {
+    technology 'Files'
+    metadata {
+      via 'wiener_api.services.launcher:work_dir, wiener_api.services.retention:clear_ended_work'
+    }
+  }
+  comeni.wiener.nextflow -> docker_host 'starts each step as a container on'
+  comeni.wiener.nextflow -> data_folders 'reads the input files from, where they are (read-only)'
+  comeni.wiener.nextflow -> comeni.wiener.ingest 'posts each event, with the run\'s secret, to'
+  comeni.wiener.nextflow -> comeni.tools.measure_step 'runs, when the pipeline measures a fact'
+  comeni.wiener.nextflow -> comeni.run_files 'writes working files and results to'
+  comeni.wiener.ingest -> comeni.wiener_db 'folds each event into the run\'s record in' {
+    technology 'SQL'
+    metadata {
+      via 'wiener_api.services.projection:record'
+    }
+  }
+  comeni.wiener.ingest -[queues]-> comeni.queue 'streams each event live through' {
+    technology 'Redis'
+    metadata {
+      via 'wiener_api.services.stream:publish'
+    }
+  }
+  comeni.wiener.ingest -> otlp 'exports run telemetry to, when turned on' {
+    technology 'OTLP'
+    metadata {
+      via 'wiener_api.services.telemetry:export'
+    }
+  }
+  comeni.wiener.term -> comeni.wiener_db 'checks the run in' {
+    technology 'SQL'
+    metadata {
+      via 'wiener_api.db:session_scope'
+    }
+  }
+  comeni.wiener.term -> comeni.run_files 'opens shells in the run folder of' {
+    technology 'subprocess, pty'
+    metadata {
+      via 'wiener_api.services.launcher:work_dir'
+    }
+  }
+  comeni.wiener.term -> docker_host 'controls, through the Docker socket' {
+    technology 'Docker socket'
+    metadata {
+      via 'wiener_api.terminal:create_app'
+    }
+  }
+  comeni.wiener.term -> data_folders 'opens shells that can read (read-only)' {
+    technology 'Files'
+    metadata {
+      via 'wiener_api.terminal:create_app'
+    }
+  }
+
+  // ---- Tools --------------------------------------------------------------------------------
+  comeni.tools.mendel_cli -> comeni.registry 'builds from, and checks, registry layers' {
+    technology 'Files'
+    metadata {
+      via 'mendel_compiler.cli:main'
+    }
+  }
+  comeni.tools.vendor_cli -> nfcore 'clones a tool\'s source at its pin from (nf-core, or another repository)' {
+    technology 'git over HTTPS'
+    metadata {
+      via 'comeni_vendor.ops:add'
+    }
+  }
+  comeni.tools.vendor_cli -> registries 'resolves image tags to digests with' {
+    technology 'HTTPS'
+    metadata {
+      via 'comeni_vendor.images:digest_of_image'
+    }
+  }
+  comeni.tools.vendor_cli -> comeni.registry 'writes fetched sources and pinned images into' {
+    technology 'Files'
+    metadata {
+      via 'comeni_vendor.ops:add, comeni_vendor.images:pin_containers'
+    }
+  }
+}

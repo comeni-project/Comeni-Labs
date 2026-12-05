@@ -1,0 +1,22 @@
+// For anyone: who uses Comeni and what it works with.
+
+views {
+  view world {
+    title 'Comeni and its world'
+    description 'Who uses Comeni, and the systems it works with'
+    include
+      researcher,
+      operator,
+      agents,
+      comeni,
+      providers,
+      github,
+      nfcore,
+      docker_host,
+      data_folders
+    rank source {
+      researcher, operator, agents
+    }
+    autoLayout LeftRight
+  }
+}

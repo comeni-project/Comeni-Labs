@@ -1,0 +1,51 @@
+# mendel-resolver in the architecture model (architecture/). Plain words; every module in one component.
+kind: library
+part: mendel
+title: mendel-resolver
+description: Works backward from the result you want to the data you have, and decides each choice by tier.
+pure: true
+components:
+  router:
+    title: Router
+    description: Finds a route backward from the wanted outputs to the available inputs.
+    modules: [mendel_resolver.router, mendel_resolver.compatibility]
+  premises:
+    title: Premises
+    description: Builds the facts a rule may read, each with where it came from.
+    modules: [mendel_resolver.premises]
+  resolution:
+    title: Tier resolution
+    description: Settles every choice - by shape, by convention, by a rule, or by asking (tier 4) - with its reason.
+    modules: [mendel_resolver.resolve, mendel_resolver.ports, mendel_resolver.goal]
+  rules:
+    title: Rules
+    description: The registry's rule tables - their format, loading, stacking and checks, and the cases they cover.
+    modules: [mendel_resolver.rules, mendel_resolver.cases]
+  at_run:
+    title: Run-time settings
+    description: Settings decided while the pipeline runs, from a fact it measures.
+    modules: [mendel_resolver.at_run]
+  measure_steps:
+    title: Measuring steps
+    description: Adds a measuring step when a fact is missing.
+    modules: [mendel_resolver.measure_steps]
+  replay:
+    title: Replay
+    description: Reuses recorded decisions first, and asks only what is new.
+    modules: [mendel_resolver.replay]
+  rule_judging:
+    title: Rule judging
+    description: Judges a rule proposed from people's answers against the evidence, before anyone approves it.
+    modules: [mendel_resolver.proposals]
+  layers:
+    title: Registry layers
+    description: Loads the stack of registry layers and checks them against each other.
+    modules: [mendel_resolver.layers]
+  drawn:
+    title: Drawn graphs
+    description: Reads a graph a person or the agent drew back into a goal, and checks it.
+    modules: [mendel_resolver.materialise, mendel_resolver.validate]
+  diff:
+    title: Pipeline differences
+    description: Describes what changed between two saved pipelines.
+    modules: [mendel_resolver.diff]

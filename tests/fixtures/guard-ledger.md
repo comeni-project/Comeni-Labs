@@ -5779,3 +5779,58 @@ contract gained `pad: 4` (comeni-registry `multiqc-pad`, 5f2407b).
   against the committed `comeni_ai`: failed, the probe read `from-the-dotenv`. Passes after. Under full
   collection with a developer `.env`, `test_a_run_says_which_analysis_sent_it` and
   `test_no_token_says_why` failed (401, a token present) and pass after.
+- 2026-12-03, the architecture model (spec 2026-12-03-architecture-as-code), `tests/repo/test_architecture_model.py`,
+  each broken by hand, then `likec4 export json` and `pytest -m architecture`:
+  `test_the_pure_packages_are_tagged_pure` failed with `#pure` removed from `packages/dag-core/architecture.c4`
+  (`tagged #pure: [...]` without `dag-core`); `test_every_package_has_a_component` failed with
+  `packages/wiener-core/architecture.c4` moved away (`packages with no architecture.c4: ['wiener-core']`);
+  `test_every_compose_service_is_drawn_or_left_out` failed with `compose 'wiener-term'` removed from
+  `architecture/containers.c4` (`Compose services not in architecture/containers.c4: ['wiener-term']`). All pass
+  after restoring.
+- 2026-12-03, generated architecture: `test_no_import_leaves_a_pure_package_for_an_impure_one` failed with a hand-added
+  `comeni.mendel.mendel_resolver -[imports]-> comeni.mendel.mendel_api` in `architecture/generated/imports.c4`
+  (`pure packages importing impure ones: [...]`), and `tools/generate_architecture.py --check`
+  (`test_the_generated_architecture_is_fresh`) failed on the same edit (`imports.c4 disagrees with the code`).
+  Both pass after regenerating.
+- 2026-12-03, `likec4 validate` as the rename guard: renaming `mendel_resolver` to `rules_engine` in
+  `packages/mendel-resolver/architecture.c4` failed validation (`architecture/generated/imports.c4 Line 9: Could not
+  resolve reference to Referenceable named 'mendel_resolver'`, and the story view naming it); valid again after the
+  revert.
+- 2026-12-03, C4 levels (plan 2026-12-03-architecture-c4-levels): `test_no_component_of_a_pure_package_uses_an_impure_one`
+  failed with a hand-added `comeni.lib.mendel_resolver.rules -[uses]-> comeni.lib.comeni_ai.access` in
+  `architecture/generated/uses.c4` (`pure components using impure ones: [...]`), and passes after regenerating.
+  `test_a_likec4_keyword_is_refused_as_a_key` was written after `likec4 validate` refused wiener-core's component
+  key `views` (a LikeC4 keyword); it failed before `RESERVED` existed and passes after.
+- 2026-12-03, C4 levels: `test_every_via_names_a_real_call_site` failed with the drafts arrow's `via` changed to
+  `mendel_api.services.drafts:keep_draft` (`via naming nothing: ['comeni.mendel.api -> comeni.drafts: …']`), and
+  passes with `keep`. Before levels 1 and 2 were rewritten it listed 29 arrows with no `via`.
+- 2026-12-04, C4 levels review fixes: `test_a_parenthesised_import_of_a_root_is_followed` failed with the
+  multi-line branch in `archmodel/uses.py` switched off and passes with it; `test_an_import_of_a_package_root_
+  reaches_the_defining_component` failed before root re-exports were followed (`import dag_core` from
+  `wiener_api.routes.runs` drew no arrow). `test_each_runs_entry_is_its_services_compose_command` failed with the
+  intake's entry set back to `wiener_api.routes.ingest:create_ingest_app` (Compose runs
+  `wiener_api.main:create_ingest_app`) and passes with the Compose form.
+- 2026-12-05, closing the `via` guard's gaps: with a hand-drawn `comeni.mendel.api -[uses]-> github` added,
+  `test_generated_kinds_join_only_what_the_generator_joins` failed (`arrows using a generated kind between the wrong
+  elements`); with `comeni.mendel -> github` (drawn from the group), `test_every_via_names_a_real_call_site` failed
+  (`arrows with no via`); with `via 'frontend/src/api'` (a folder), it failed (`via naming nothing`). All pass restored.
+- 2026-12-05, readable C4 views (plan 2026-12-05-architecture-c4-readability):
+  `test_every_package_says_which_part_of_comeni_it_belongs_to` failed with `part:` removed from comeni-vendor's
+  `architecture.yml` (`assert ['comeni-vendor'] == []`), and passes restored.
+  `test_every_glance_arrow_is_backed_by_the_code` failed with an invented `glance.mendel.inspect -[glance]->
+  glance.wiener.recorder` (`comeni.lib.comeni_inspect imports nothing of comeni.lib.wiener_core`), and with the
+  registry arrow's via changed to `mendel_resolver.layers:loaded` (`via naming nothing`); passes restored.
+  `test_the_containers_overview_stays_small` failed with `nfcore` added to the overview (`17 boxes: [...]`), and
+  passes restored (16).
+  `test_a_label_reads_the_same_whatever_order_the_names_came_in` failed under 2 of 6 `PYTHONHASHSEED` values with
+  the exact-name tie-break removed from `archmodel.uses.label` (`State`/`state` swapped; found when
+  `generated/uses.c4` came out different on a second run), and passes under all with it.
+  Task 5: `test_a_components_view_shows_what_its_container_runs` (rewritten: no container box; a 'What it starts'
+  group holding only components the container runs) failed against the previous generator (`include
+  comeni.mendel.ai_worker` present), and passes with the boundary layout. `test_code_elements_take_their_components_part_colour`
+  failed before `code.py` styled elements (`assert 0 == 2`), and passes. `test_optional_and_development_only_services_sit_in_their_own_boxes`
+  failed before `deployment.render` grouped services (no `telemetry = zone`), and passes.
+  #627: `test_one_container_in_several_services_is_titled_by_each_service` failed before `deployment.render`
+  titled shared instances (no `instanceOf comeni.telemetry 'grafana'`), and passes.
+  `test_a_view_draws_no_arrows_into_the_packages_around_it` failed against the generator that drew quiet
+  boundary arrows (`'color muted' in block`), and passes with `_apart` excluding them.

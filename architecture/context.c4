@@ -1,0 +1,52 @@
+// C4 level 1: Comeni, the people who use it, and the systems it works with.
+// Each external system is traced to the code that reaches it in
+// docs/notes/research/2026-12-03-architecture-c4-audit.md, section 1.
+
+model {
+  researcher = person 'Researcher' {
+    description 'Describes an analysis in a sentence, reviews what was decided and why, then runs it'
+  }
+  operator = person 'Operator' {
+    description 'Installs Comeni, chooses its AI models and settings, and keeps the tool registry current'
+  }
+
+  providers = external 'AI model provider' {
+    description 'A hosted model reached by API key or subscription sign-in, or a local endpoint'
+  }
+  github = external 'GitHub: comeni-registry' {
+    description 'Holds the tool registry and its releases; forged tools are proposed there as pull requests'
+  }
+  nfcore = external 'nf-core/modules' {
+    description 'The community\'s Nextflow modules, which the forge reads from a git clone'
+  }
+  registries = external 'Container registries' {
+    description 'Where tool images come from; a run pulls each image by its digest'
+  }
+  docker_host = external 'Docker on this machine' {
+    description 'Runs each pipeline step in its own container, pinned by digest'
+  }
+  data_folders = external 'Your data folders' {
+    description 'Sequencing files and references, read where they are and never copied'
+  }
+  agents = external 'Other agents' {
+    description 'Another AI agent using the builder\'s tools over MCP, with a token'
+  }
+  otlp = external 'Telemetry endpoint (optional)' {
+    description 'An OpenTelemetry collector that receives run traces and metrics when telemetry is turned on'
+  }
+
+  comeni = system 'Comeni' {
+    description 'Builds a Nextflow pipeline from a description, records why each choice was made, runs it and shows the result'
+  }
+
+  researcher -> comeni 'describes, reviews and runs analyses in'
+  operator -> comeni 'installs and configures'
+  agents -> comeni 'builds pipelines through the builder\'s tools in'
+  comeni -> providers 'asks for typed choices, each with its reason'
+  comeni -> github 'follows registry releases and proposes forged tools to'
+  comeni -> nfcore 'reads modules to forge from'
+  comeni -> docker_host 'runs each pipeline step in a container on'
+  comeni -> data_folders 'measures facts about, in place'
+  comeni -> otlp 'sends run telemetry to, when turned on'
+  docker_host -> registries 'pulls tool images by digest from'
+}

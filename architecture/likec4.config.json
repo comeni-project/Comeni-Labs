@@ -1,0 +1,5 @@
+{
+  "$schema": "./node_modules/likec4/config/schema.json",
+  "name": "comeni",
+  "title": "Comeni"
+}

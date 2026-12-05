@@ -65,3 +65,6 @@ frontend/dist/
 # The authored introduction is docs/reference/tools.md, outside the generated tree.
 /docs/reference/tools/*.md
 /docs/reference/tools/**/*.md
+
+# Built by make architecture-site from architecture/.
+docs/assets/architecture/

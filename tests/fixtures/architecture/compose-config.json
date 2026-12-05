@@ -1,0 +1,179 @@
+{
+ "name": "comeni-labs",
+ "services": {
+  "ollama": {
+   "container_name": "${OLLAMA_CONTAINER_NAME:-mendel-ollama}",
+   "environment": [
+    "OLLAMA_CONTEXT_LENGTH",
+    "OLLAMA_KEEP_ALIVE=${OLLAMA_KEEP_ALIVE:-1h}",
+    "OLLAMA_NUM_PARALLEL=${OLLAMA_NUM_PARALLEL:-1}"
+   ],
+   "healthcheck": {
+    "interval": "5s",
+    "retries": 30,
+    "test": [
+     "CMD",
+     "ollama",
+     "list"
+    ],
+    "timeout": "5s"
+   },
+   "image": "${OLLAMA_IMAGE:-ollama/ollama:0.34.4}",
+   "networks": {
+    "default": null
+   },
+   "ports": [
+    "127.0.0.1:${OLLAMA_HOST_PORT:-11434}:11434"
+   ],
+   "profiles": [
+    "ai"
+   ],
+   "volumes": [
+    {
+     "source": "${OLLAMA_MODELS:-ollama-models}",
+     "target": "/root/.ollama",
+     "type": "volume",
+     "volume": {}
+    }
+   ]
+  },
+  "postgres": {
+   "container_name": "${DB_CONTAINER_NAME:-comeni-db}",
+   "environment": {
+    "MENDEL_DB_PASSWORD": "${MENDEL_DB_PASSWORD:-mendel}",
+    "POSTGRES_DB": "postgres",
+    "POSTGRES_PASSWORD": "${POSTGRES_ADMIN_PASSWORD:-comeni-local-admin}",
+    "POSTGRES_USER": "comeni_admin",
+    "WIENER_DB_PASSWORD": "${WIENER_DB_PASSWORD:-wiener}"
+   },
+   "healthcheck": {
+    "interval": "2s",
+    "retries": 30,
+    "test": [
+     "CMD",
+     "sh",
+     "/usr/local/bin/comeni-postgres-health"
+    ],
+    "timeout": "2s"
+   },
+   "image": "postgres:17-alpine",
+   "networks": {
+    "default": null
+   },
+   "ports": [
+    "127.0.0.1:${DB_HOST_PORT:-5432}:5432"
+   ],
+   "restart": "unless-stopped",
+   "volumes": [
+    {
+     "source": "comeni-pg",
+     "target": "/var/lib/postgresql/data",
+     "type": "volume",
+     "volume": {}
+    },
+    {
+     "bind": {
+      "create_host_path": true
+     },
+     "read_only": true,
+     "source": "/home/someone/Comeni-Labs/ops/postgres/validate-passwords.sh",
+     "target": "/docker-entrypoint-initdb.d/00-validate-passwords.sh",
+     "type": "bind"
+    },
+    {
+     "bind": {
+      "create_host_path": true
+     },
+     "read_only": true,
+     "source": "/home/someone/Comeni-Labs/ops/postgres/init.sql",
+     "target": "/docker-entrypoint-initdb.d/10-applications.sql",
+     "type": "bind"
+    },
+    {
+     "bind": {
+      "create_host_path": true
+     },
+     "read_only": true,
+     "source": "/home/someone/Comeni-Labs/ops/postgres/healthcheck.sh",
+     "target": "/usr/local/bin/comeni-postgres-health",
+     "type": "bind"
+    }
+   ]
+  },
+  "wiener-worker": {
+   "build": {
+    "args": {
+     "RUNTIME_GID": "${DOCKER_GID:-1000}",
+     "RUNTIME_UID": "${DOCKER_UID:-1000}"
+    },
+    "context": "/home/someone/Comeni-Labs",
+    "dockerfile": "Dockerfile"
+   },
+   "command": "arq wiener_api.worker.WorkerSettings",
+   "container_name": "${WIENER_WORKER_CONTAINER_NAME:-wiener-worker}",
+   "depends_on": {
+    "postgres": {
+     "condition": "service_healthy",
+     "required": true
+    },
+    "redis": {
+     "condition": "service_healthy",
+     "required": true
+    },
+    "wiener-api": {
+     "condition": "service_healthy",
+     "required": true
+    }
+   },
+   "environment": {
+    "WIENER_API_TOKEN": "${WIENER_API_TOKEN:-}",
+    "WIENER_ARTIFACT_ROOT": "${PWD}/.run/wiener/artifacts",
+    "WIENER_CONTAINER_PROFILE": "docker",
+    "WIENER_DATABASE_URL": "postgresql+psycopg://wiener:${WIENER_DB_PASSWORD:-wiener}@postgres:5432/wiener",
+    "WIENER_DATA_ROOTS": "[\"${COMENI_DATA_ROOT:-${PWD}/.run/data}\"]",
+    "WIENER_INGEST_BASE_URL": "http://wiener-ingest:8099",
+    "WIENER_REDIS_URL": "redis://redis:6379/1",
+    "WIENER_WORK_ROOT": "${PWD}/.run/wiener/work"
+   },
+   "group_add": [
+    "${DOCKER_GID_SOCK:-957}"
+   ],
+   "networks": {
+    "default": null
+   },
+   "restart": "unless-stopped",
+   "user": "${DOCKER_UID:-1000}:${DOCKER_GID:-1000}",
+   "volumes": [
+    {
+     "bind": {
+      "create_host_path": true
+     },
+     "source": "/var/run/docker.sock",
+     "target": "/var/run/docker.sock",
+     "type": "bind"
+    },
+    {
+     "source": "${PWD}/.run/wiener",
+     "target": "${PWD}/.run/wiener",
+     "type": "volume",
+     "volume": {}
+    },
+    {
+     "read_only": true,
+     "source": "${COMENI_DATA_ROOT:-${PWD}/.run/data}",
+     "target": "${COMENI_DATA_ROOT:-${PWD}/.run/data}",
+     "type": "volume",
+     "volume": {}
+    }
+   ]
+  }
+ },
+ "volumes": {
+  "comeni-pg": {
+   "name": "comeni-labs_comeni-pg"
+  },
+  "ollama-models": {
+   "name": "comeni-labs_ollama-models"
+  }
+ }
+}

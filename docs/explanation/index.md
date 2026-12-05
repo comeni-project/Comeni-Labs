@@ -18,7 +18,7 @@ Use the [tutorials](../tutorials/index.md) to learn through an example or the
 | What knowledge does the registry contribute? | [The registry](registry.md) |
 | Which boundaries must implementation preserve? | [Invariants](invariants.md) |
 | How does the builder agent build a pipeline? | [Builder agent](builder-agent.md) |
-| How are the forge's transitions represented? | [Forging protocol diagram](diagrams/forging-protocol.md) |
+| What is Comeni made of, and how do data and choices move through it? | [Architecture diagrams](architecture-diagrams.md) |
 | How should the app phrase questions and decisions? | [Product voice](product-language.md) |
 | Why do the screens look the way they do? | [Visual identity](visual-identity.md) |
 

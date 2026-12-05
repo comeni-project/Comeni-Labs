@@ -1,8 +1,8 @@
 """Forging's rules: the AI proposes, a person decides, nothing is overwritten (spec §2)."""
 
 import pytest
-from comeni_flow.diagram import to_mermaid
 from comeni_flow.interpret import Refused
+from comeni_flow.likec4 import to_likec4
 from mendel_forge.forging.model import Actor, Adaptation, Command, Move, Piece, Status
 from mendel_forge.forging.protocol import FORGING
 from mendel_forge.forging.rules import apply, next_piece, ready_to_assemble
@@ -117,7 +117,7 @@ def test_changing_an_approved_output_reopens_a_measurer():
 
 
 def test_the_forging_protocol_is_valid_and_draws():
-    drawn = to_mermaid(FORGING)
+    drawn = to_likec4(FORGING, "comeni.mendel.mendel_forge")
     assert FORGING.refusal_code == "MF0506"
     for node in ("review", "draft", "assemble", "assembled"):
         assert node in drawn

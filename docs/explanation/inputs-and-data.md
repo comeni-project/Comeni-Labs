@@ -53,7 +53,8 @@ reference sets ("standard references") is planned.
 Comeni builds and records the workflow. Nextflow runs it where you point the run. In the local
 alpha stack, the run service launches Nextflow against the files Data read, where they are.
 
-The key boundary is:
+The key boundary is below; [What Comeni is made of](architecture-diagrams.md) shows every part
+that can read your data folders, all of them read-only.
 
 ```mermaid
 flowchart TD

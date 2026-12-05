@@ -15,6 +15,21 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 ## [Unreleased]
 
+### Documentation
+
+- Architecture diagrams following the C4 model's four levels, in one LikeC4 model
+  (`architecture/`), published in the wiki. Context and containers are hand-written, and every
+  arrow out of a container cites its call site. Components are generated: each package
+  describes its components in `architecture.yml`, what each container runs is read from the
+  routes and jobs it registers, and which component uses which comes from direct imports. Code
+  (level 4) and the Compose deployments are generated at build time. Story views for anyone.
+  Checks fail when the model and the code disagree.
+- The architecture diagrams are readable: a first view, *Comeni at a glance*, shows Mendel, the
+  Forge and Wiener with their capabilities and what you get, with planned parts faded. Every box is
+  coloured by its part and names its C4 type; the containers overview is kept to 16 boxes; level 3
+  draws each container as the boundary around its parts, labels every import arrow with the names
+  imported, and puts the libraries in a row below. `make architecture-serve` builds and opens them.
+
 ### Deployment
 
 - `COMENI_MEMORY=forget` in `.env` runs the stack without keeping anything between starts:
@@ -283,6 +298,12 @@ or a complete commit history.
 - The test gate enables Docker. Emitted test profiles pin their datasets by commit.
 
 ### comeni-flow
+
+#### Changed
+
+- A flow is drawn as part of the LikeC4 architecture model: `comeni_flow.likec4.to_likec4`
+  replaces `comeni_flow.diagram.to_mermaid`, which is removed. `tools/generate_architecture.py`
+  replaces `tools/generate_protocol_doc.py`.
 
 #### Added
 

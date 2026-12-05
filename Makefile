@@ -7,7 +7,7 @@
 # Check changes: make test-db, then make check. Use make verify for pipeline execution checks.
 # Each target below describes a command you can run as `make <name>`.
 
-.PHONY: help registry-present buildx-present names-free prepare database-ready check verify slow guards residue links doc-paths doc-sizes test test-db lint fmt types docs docs-status static stub clean demo-seed demo-fake-run \
+.PHONY: architecture architecture-check architecture-site architecture-serve help registry-present buildx-present names-free prepare database-ready check verify slow guards residue links doc-paths doc-sizes test test-db lint fmt types docs docs-status static stub clean demo-seed demo-fake-run \
 	dev dev-down dev-logs dev-refresh prod prod-down client migrate wiki wiki-tools wiki-serve \
 	ai-up ai-down ai-pull ai-logs
 
@@ -35,6 +35,7 @@ PIDFILE  := $(RUN_DIR)/vite.pid
 NODEDEPS := frontend/node_modules/.package-lock.json
 # Use the same wiki port for the container and host server; 8010 avoids the API default of 8000.
 WIKI_PORT := $(shell tools/command_env.py --setting WIKI_HOST_PORT 8010)
+ARCHITECTURE_PORT ?= 8791
 
 # Test fixtures truncate rows. Use an isolated test server instead of the development database.
 # Start and migrate it with make test-db before running database tests.
@@ -61,7 +62,7 @@ help:  ## list available commands
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed 's/:.*##/\t/' | expand -t20
 
 # Use after editing code or documentation: this combines the regular tests and consistency checks.
-check: registry-present lint test types docs docs-status links doc-paths doc-sizes  ## run repository checks and tests; use test-db for database coverage
+check: registry-present lint test types docs architecture docs-status links doc-paths doc-sizes  ## run repository checks and tests; use test-db for database coverage
 
 # Keep the stages sequential, even when the caller passes -j; stop at the first failure.
 # Use before validating a release or a change that affects pipeline execution.
@@ -130,10 +131,30 @@ doc-sizes:  ## check the line budgets for CLAUDE.md (300) and now.md (150)
 	uv run python tools/check_doc_sizes.py
 
 # Use after changing schemas or documented behavior to find reference pages that need updating.
-docs:  ## check generated diagnostics, protocol, and schema reference documentation
+docs:  ## check generated diagnostics, architecture model, and schema reference documentation
 	uv run python tools/generate_diagnostics_doc.py --check
-	uv run python tools/generate_protocol_doc.py --check
+	uv run python tools/generate_architecture.py --check
 	uv run python tools/check_reference.py --check
+
+# The LikeC4 model in architecture/: validate it, check its format, export it, then run the
+# pytest guards that compare it with the packages, Compose services and pure-package list.
+# Without Node it says so and stops there, so a Python-only `make check` still runs; CI has Node
+# and always checks the model. LikeC4 is installed once, and again only when its lock changes.
+architecture:  ## check the architecture model against the code (needs Node 22)
+	@if ! command -v npx >/dev/null 2>&1; then \
+		echo "SKIPPED make architecture: Node 22 is not installed (CI checks the model)"; \
+	else $(MAKE) --no-print-directory architecture-check; fi
+
+architecture-check: architecture/node_modules/.package-lock.json
+	uv run python tools/generate_architecture.py --code
+	cd architecture && npx likec4 validate --max-warnings 0
+	cd architecture && npx likec4 format --check
+	cd architecture && npx likec4 export json -o .build/model.json
+	uv run python tools/generate_architecture.py --deployment --check
+	uv run pytest tests/repo/test_architecture_model.py -m architecture -v
+
+architecture/node_modules/.package-lock.json: architecture/package-lock.json
+	cd architecture && npm ci --no-audit --no-fund --loglevel=error
 
 # Check that documentation distinguishes implemented features from planned ones.
 docs-status:  ## check wiki implementation-status labels
@@ -143,12 +164,33 @@ wiki-tools:  ## generate the tool catalogue and registry documentation
 	uv run mendel docs --registry registry/ --out docs/reference/tools/
 	uv run python tools/generate_tools_catalogue.py
 
+# Build the architecture diagrams into the docs tree (git-ignored), so MkDocs copies them into the
+# site and serves them while editing. Hash routes, because a static server has no fallback page.
+# LikeC4's own output goes to architecture/.build/site.log, shown only when the build fails.
+ARCHITECTURE_LOG := architecture/.build/site.log
+architecture-site: architecture/node_modules/.package-lock.json  ## build the architecture diagram viewer into docs/assets/architecture/
+	@mkdir -p architecture/.build
+	@echo "Building the architecture diagrams…"
+	@uv run python tools/generate_architecture.py --code
+	@(cd architecture && npx likec4 build -o ../docs/assets/architecture --use-hash-history --base ./ --title 'Comeni architecture') > $(ARCHITECTURE_LOG) 2>&1 \
+		|| (cat $(ARCHITECTURE_LOG); exit 1)
+	@echo "Built into docs/assets/architecture/ (log: $(ARCHITECTURE_LOG))."
+	@echo "Open them with: make architecture-serve"
+
+# Build the diagrams and serve them on this machine; Ctrl-C stops the server.
+architecture-serve: architecture-site  ## build and open the architecture diagrams (default localhost:8791)
+	@echo ""
+	@echo "  Architecture diagrams:  http://localhost:$(ARCHITECTURE_PORT)/index.html"
+	@echo ""
+	@echo "  Ctrl-C stops the server."
+	@uv run python -m http.server $(ARCHITECTURE_PORT) --bind 127.0.0.1 --directory docs/assets/architecture 2>/dev/null
+
 # Generate the tool catalogue before MkDocs builds: mkdocs.yml links to that generated page.
-wiki: wiki-tools  ## build the documentation into site/
+wiki: wiki-tools architecture-site  ## build the documentation into site/
 	uv run --group docs mkdocs build --strict
 
 # Serve documentation on the host without Docker, using WIKI_HOST_PORT when configured.
-wiki-serve: wiki-tools  ## serve documentation on the host with live reload (default localhost:8010)
+wiki-serve: wiki-tools architecture-site  ## serve documentation on the host with live reload (default localhost:8010)
 	uv run --group docs mkdocs serve --dev-addr 127.0.0.1:$(WIKI_PORT)
 
 # -----------------------------------------------------------------------------

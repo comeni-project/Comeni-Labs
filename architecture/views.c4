@@ -1,0 +1,87 @@
+// C4 levels 1 and 2, and the overview of all packages, for contributors. Level 3 (one view per
+// container and per library) is generated: architecture/generated/views-components.c4.
+
+views {
+  view containers of comeni {
+    title 'Containers: what Comeni is made of'
+    description 'C4 level 2, overview: the services that run, where data is kept, and the systems outside. Open Mendel, Wiener or the tools for every part.'
+    include researcher, operator
+    include comeni.web
+    include
+      comeni.mendel with {
+        navigateTo containers_mendel
+      }
+    include comeni.mendel.api, comeni.mendel.worker, comeni.mendel.ai_worker
+    include
+      comeni.wiener with {
+        navigateTo containers_wiener
+      }
+    include comeni.wiener.api, comeni.wiener.ingest, comeni.wiener.worker, comeni.wiener.nextflow
+    include comeni.mendel_db, comeni.wiener_db, comeni.queue
+    include providers, github, data_folders
+    rank source {
+      researcher, operator
+    }
+    autoLayout LeftRight 110 50
+  }
+
+  view containers_tools of comeni.tools {
+    title 'Containers: the commands'
+    description 'C4 level 2, focused: the commands people and pipelines run, outside the services'
+    include *
+    // A thin entry into one library opens that library's view (its level 3).
+    include
+      comeni.tools.measure_step with {
+        navigateTo library_comeni_inspect
+      }
+    include
+      comeni.tools.mendel_cli with {
+        navigateTo library_mendel_compiler
+      }
+    include
+      comeni.tools.vendor_cli with {
+        navigateTo library_comeni_vendor
+      }
+    exclude * where kind is component or kind is library or kind is application or kind is codebase
+    autoLayout TopBottom
+  }
+
+  view containers_mendel of comeni.mendel {
+    title 'Containers: Mendel'
+    description 'C4 level 2, focused: Mendel\'s running parts and everything they talk to'
+    include *
+    include comeni.mendel.* ->, -> comeni.mendel.*
+    exclude * where kind is component or kind is library or kind is application or kind is codebase
+    // A thin entry into one library opens that library's view (its level 3).
+    include
+      comeni.mendel.inspect_child with {
+        navigateTo library_comeni_inspect
+      }
+    rank source {
+      agents, comeni.web
+    }
+    autoLayout LeftRight 110 50
+  }
+
+  view containers_wiener of comeni.wiener {
+    title 'Containers: Wiener'
+    description 'C4 level 2, focused: Wiener\'s running parts and everything they talk to'
+    include *
+    include comeni.wiener.* ->, -> comeni.wiener.*
+    exclude * where kind is component or kind is library or kind is application or kind is codebase
+    rank source {
+      comeni.web
+    }
+    rank sink {
+      comeni.wiener_db, comeni.queue, comeni.run_files
+    }
+    autoLayout LeftRight
+  }
+
+  view packages {
+    title 'The packages'
+    description 'Every package of this repository and what it imports; pure packages do no I/O and are tagged pure'
+    include comeni.lib.*, comeni.app.*
+    autoLayout TopBottom
+  }
+}
