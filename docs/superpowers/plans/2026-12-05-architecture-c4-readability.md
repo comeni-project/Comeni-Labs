@@ -30,30 +30,49 @@
 
 ### Task 1 (prototype): the visual language
 
-- [ ] `specification.c4`: colours `mendel forge wiener shared`; `container` and `system` `size large`; relationship `queues` (amber, dotted); tag `#planned`; a notation for each.
-- [ ] `PackageFile.part` (required: `mendel|forge|wiener|shared`) and `Component.part` (optional override). Tests: missing part refused; override wins. Fill in every `architecture.yml`.
-- [ ] Generator: libraries, applications and components get `style { color <part> }`; a component's technology is "Component · Python" (frontend "Component · TypeScript, React"). Update the generated tests.
-- [ ] `containers.c4` and `context.c4`: part colours on containers and stores; shapes (web `browser` with `tech:react`, the queue `queue` with `tech:redis`, the folders `storage`, the databases `tech:postgresql`); technology lines "Container · …" and "Store · …"; arrows into the queue become `-[queues]->`.
-- [ ] Commit.
+- [x] `specification.c4`: colours `mendel forge wiener shared`; `container` and `system` `size large`; relationship `queues` (amber, dotted); tag `#planned`; a notation for each.
+- [x] `PackageFile.part` (required: `mendel|forge|wiener|shared`) and `Component.part` (optional override). Tests: missing part refused; override wins. Fill in every `architecture.yml`.
+- [x] Generator: libraries, applications and components get `style { color <part> }`; a component's technology is "Component · Python" (frontend "Component · TypeScript, React"). Update the generated tests.
+- [x] `containers.c4` and `context.c4`: part colours on containers and stores; shapes (web `browser` with `tech:react`, the queue `queue` with `tech:redis`, the folders `storage`, the databases `tech:postgresql`); technology lines "Container · …" and "Store · …"; arrows into the queue become `-[queues]->`.
+- [x] Commit.
 
 ### Task 2 (prototype): "Comeni at a glance"
 
-- [ ] `architecture/glance.c4`. Planned elements: AI memory, a Wiener AI, and Kubernetes or AWS Batch, each tagged `#planned`. Hand-written relationships of kind `glance` between existing components, each with `via`; planned ones get `#planned` and no via. View `index`: groups Mendel, Forge, Wiener; about 15 capabilities `with { title, description }`; generated `uses` and `runs` arrows excluded; a "What you get" element.
-- [ ] Via check: cover kind `glance`; skip `#planned`. Ledger evidence.
-- [ ] Commit.
+- [x] `architecture/glance.c4`. Planned elements: AI memory, a Wiener AI, and Kubernetes or AWS Batch, each tagged `#planned`. Hand-written relationships of kind `glance` between existing components, each with `via`; planned ones get `#planned` and no via. View `index`: groups Mendel, Forge, Wiener; about 15 capabilities `with { title, description }`; generated `uses` and `runs` arrows excluded; a "What you get" element.
+- [x] Via check: cover kind `glance`; skip `#planned`. Ledger evidence.
+- [x] Commit.
 
 ### Task 3 (prototype): the containers overview
 
-- [ ] `views.c4`: `containers` keeps the people, the app, the Mendel and Wiener containers that run as services, the databases and the queue, with outside systems as one group. No more than 16 elements; checked by a test on the exported model in the architecture tests.
-- [ ] Commit.
+- [x] `views.c4`: `containers` keeps the people, the app, the Mendel and Wiener containers that run as services, the databases and the queue, with outside systems as one group. No more than 16 elements; checked by a test on the exported model in the architecture tests.
+- [x] Commit.
 
 ### Task 4 (prototype): organised level 3
 
-- [ ] `uses.py`: `uses()` returns `(user, used, label)`, where the label is up to three imported names, then "…", or "module x" for `import x`. Frontend names come from `import { a, b }`. The generator writes the labels; the tests are updated.
-- [ ] `render.views()`: the container is `rank source`; the own group comes first; other packages go into a `Libraries` group; comeni-core is `rank sink`; `autoLayout TopBottom` with spacing.
-- [ ] Screenshots before and after of the four prototype views. **Stop for the operator's review.**
+- [x] `uses.py`: `uses()` returns `(user, used, label)`, where the label is up to three imported names, then "…", or "module x" for `import x`. Frontend names come from `import { a, b }`. The generator writes the labels; the tests are updated.
+- [x] `render.views()`: the container is `rank source`; the own group comes first; other packages go into a `Libraries` group; comeni-core is `rank sink`; `autoLayout TopBottom` with spacing.
+- [x] Screenshots before and after of the four prototype views. **Stop for the operator's review.**
 
 ### Task 5: the rest (after review)
 
-- [ ] Part views (`containers_mendel`, `containers_wiener`) with ranks; library views; "The packages"; deployment groups.
-- [ ] Re-score every view; update `docs/explanation/architecture-diagrams.md` and the changelog; guard ledger; `make check`; push.
+- [x] Part views (`containers_mendel`, `containers_wiener`) with ranks; library views; "The packages"; deployment groups.
+- [x] Re-score every view; update `docs/explanation/architecture-diagrams.md` and the changelog; guard ledger; `make check`; push.
+
+## Deviations (recorded 2026-12-05)
+
+- **Glance boxes are their own layer** (`glance.c4`, kind `capability`, `stands_for` metadata), not
+  existing elements shown with `include … with { title }`: LikeC4 draws an element under its model
+  parent, so view groups could not hold them. The backing check reads `stands_for` instead.
+- **Level 3 has no container box** (operator, 2026-12-05: "the thing that most fits C4, and is more
+  readable"). The container is the dashed boundary; a nested *What it starts* group replaces the
+  `runs` arrows, which looped over the view. Pinning that group to the top row made the Mendel API
+  one long strip, so it is not pinned.
+- **Library views** put users above (`rank source`) and dependencies below (`rank sink`), and leave
+  out arrows between those neighbours.
+- **The Mendel part view** is laid out left to right. Grouping its stores and outside systems
+  pulled the app into the outside group, so that was dropped.
+- **Deployment zones** are a deployment node kind (`zone`), not view groups. The docs site's box is
+  *The docs site*, not *development only*: production runs it behind the `wiki` profile.
+- **Shipped as is, by the operator's choice:** views that still need work are listed in a
+  follow-up issue rather than reworked here. The story views and the forging protocol were left
+  alone; `world` was restyled and gained nf-core and the other agents.

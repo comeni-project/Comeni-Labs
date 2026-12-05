@@ -6,12 +6,24 @@ the code, plus where everything runs. They are drawn from one model kept beside 
 `architecture/`. Checks fail when the model and the code disagree, so the pictures move with the
 code instead of going stale.
 
-Open them in the [diagram viewer](../assets/architecture/index.html). Each box opens its
-description, and a box with more detail opens its own diagram. Each diagram's key explains its
-colours and shapes.
+Open them in the [diagram viewer](../assets/architecture/index.html), or run
+`make architecture-serve` and open the link it prints. Each box opens its description, and a box
+with more detail opens its own diagram. Each diagram's key explains its colours and shapes.
+
+**One visual language.** Every box is coloured by the part of Comeni it belongs to: Mendel
+(describe and build) indigo, the Forge (add and maintain tools) amber, Wiener (run and watch)
+green, and code shared by all of them slate. Outside systems are grey and people are steel blue.
+Each box names its C4 type first ("Container · Python, FastAPI", "Component · Python",
+"Store · PostgreSQL"). Dotted amber arrows hand work over through the Redis queue, and amber
+arrows on the first view mark where data reaches an AI model. Faded boxes are planned, not built.
 
 ## For anyone: the story
 
+- **[Comeni at a glance](../assets/architecture/index.html#/view/index/)**, the first view:
+  Mendel, the Forge and Wiener, the few capabilities in each that explain the product, the
+  outside systems each one uses, and what you get at the end. Planned parts (AI memory, a Wiener
+  AI, launching on Kubernetes or AWS Batch) are drawn faded. Most boxes open the diagram of the
+  code they stand for.
 - **[Comeni and its world](../assets/architecture/index.html#/view/world/)**: who uses
   Comeni, and the systems it works with: AI model providers, GitHub, nf-core, Docker on this
   machine, and your data folders, which are read where they are.
@@ -29,19 +41,24 @@ colours and shapes.
 1. **Context.** [Comeni and its world](../assets/architecture/index.html#/view/world/): the
    people, Comeni as one box, and every outside system it talks to.
 2. **Containers.** [What Comeni is made of](../assets/architecture/index.html#/view/containers/):
-   every running part (services, workers, the inspection process, each Nextflow run, the
-   commands) and every place data is kept, with what each asks of the others. Every part that
-   can read your data folders or control Docker is shown. Two focused views:
-   [Mendel](../assets/architecture/index.html#/view/containers_mendel/) and
-   [Wiener](../assets/architecture/index.html#/view/containers_wiener/).
+   an overview of the services, the databases, the queue and the outside systems, kept to 16
+   boxes by a check. The focused views hold everything else, including every part that can read
+   your data folders or control Docker:
+   [Mendel](../assets/architecture/index.html#/view/containers_mendel/) (with the inspection
+   process and the folders), [Wiener](../assets/architecture/index.html#/view/containers_wiener/)
+   (with the run console and each Nextflow run) and
+   [the commands](../assets/architecture/index.html#/view/containers_tools/).
 3. **Components.** One view per running container, for example the
    [Mendel API](../assets/architecture/index.html#/view/components_comeni_mendel_api/) or
-   [the app](../assets/architecture/index.html#/view/components_comeni_web/). Each shows the
-   parts inside that container: a solid arrow from the container marks each part it runs, and
-   the rest are parts those use in the same process. Other libraries appear as one box each.
+   [the app](../assets/architecture/index.html#/view/components_comeni_web/). As in C4, the
+   container is the dashed boundary around its parts. Inside it, *What it starts* holds the parts
+   the container starts; the rest are parts those use in the same process. Every arrow is labelled
+   with the names imported. The libraries it uses sit in a row of small boxes at the bottom, and
+   arrows to them are faint so the container's own arrows read first.
    A command or process that is only an entry into one library (the `mendel` command, say)
    opens that library's view instead. Each library has its own view, for
-   example the [resolver](../assets/architecture/index.html#/view/library_mendel_resolver/).
+   example the [resolver](../assets/architecture/index.html#/view/library_mendel_resolver/), with
+   the packages that use it above and the ones it uses below.
    [The packages](../assets/architecture/index.html#/view/packages/) shows what every package
    imports. Code every part uses (error replies, persistence, settings, the job queue, the app
    shell) is left out of these views to keep them readable.
@@ -52,7 +69,8 @@ colours and shapes.
 [development](../assets/architecture/index.html#/view/development/) and
 [production](../assets/architecture/index.html#/view/production/) deployments, generated from
 the Compose files. Each service is shown with the containers it runs, its read-only data mounts
-and its Docker access.
+and its Docker access. The optional telemetry services and the docs site each sit in a box of
+their own.
 
 ## How the model stays true
 
@@ -61,8 +79,14 @@ and its Docker access.
   that makes the call (`metadata { via 'module:function' }`), and a check fails if that function
   disappears. Every Compose service must be drawn.
 - **Each package describes itself** in `packages/<name>/architecture.yml` (the app in
-  `frontend/architecture.yml`): its components, as groups of modules or folders, with a plain
-  description. A check fails if any module or file is in no component.
+  `frontend/architecture.yml`): which part of Comeni it belongs to (`part: mendel | forge |
+  wiener | shared`, which a component may override), and its components, as groups of modules or
+  folders, with a plain description. A check fails if any module or file is in no component, or a
+  package names no part.
+- **Comeni at a glance is written by hand** in `architecture/glance.c4`. Each capability stands
+  for real code (`metadata { stands_for '<element id>' }`). An arrow between two capabilities must
+  be backed by an import between the code they stand for, and any other arrow names its call in
+  `via`; a check fails otherwise. Planned parts are tagged `#planned` and exempt.
 - **Level 3 is generated** by `tools/generate_architecture.py`:
   - what each container runs, read from the routes and jobs it registers;
   - which component uses which, from direct imports;
@@ -77,6 +101,6 @@ and its Docker access.
 - **`make architecture` validates the whole model** (a diagram naming something that no longer
   exists fails), and checks that pure packages stay pure.
 
-To see the diagrams while editing, run `npx likec4 start` in `architecture/` (after
-`npm ci`). To make one HTML file for someone without the wiki, run
+To see the built diagrams, run `make architecture-serve`. While editing, `npx likec4 start` in
+`architecture/` (after `npm ci`) reloads as you type. To make one HTML file for someone without the wiki, run
 `npx likec4 build --output-single-file -o <folder>`.

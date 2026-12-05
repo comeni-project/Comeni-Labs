@@ -64,12 +64,14 @@ execution gate; initial image downloads can make it substantially slower than a 
 
 The architecture model in `architecture/` is checked against the code (`make architecture`, which
 needs Node 22, and Docker for the deployment views). A new package ships its own
-`packages/<name>/architecture.yml`; every module (and every file of the app, in
-`frontend/architecture.yml`) must sit in one of its components. A new Compose service gets a box
+`packages/<name>/architecture.yml`, saying which part of Comeni it belongs to (`part:`); every
+module (and every file of the app, in `frontend/architecture.yml`) must sit in one of its
+components. A new Compose service gets a box
 in `architecture/containers.c4`, and a new arrow out of a container that runs code names its call
 site in `metadata { via 'module:function' }`. After changing imports, entry points, components or
 a flow declared on `comeni_flow`, run `uv run python tools/generate_architecture.py` and commit
-what it writes. See [the architecture diagrams](../../explanation/architecture-diagrams.md).
+what it writes. `make architecture-serve` builds the diagrams and prints a link to open them. See
+[the architecture diagrams](../../explanation/architecture-diagrams.md).
 
 For frontend changes:
 

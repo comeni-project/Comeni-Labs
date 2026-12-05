@@ -24,6 +24,11 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
   routes and jobs it registers, and which component uses which comes from direct imports. Code
   (level 4) and the Compose deployments are generated at build time. Story views for anyone.
   Checks fail when the model and the code disagree.
+- The architecture diagrams are readable: a first view, *Comeni at a glance*, shows Mendel, the
+  Forge and Wiener with their capabilities and what you get, with planned parts faded. Every box is
+  coloured by its part and names its C4 type; the containers overview is kept to 16 boxes; level 3
+  draws each container as the boundary around its parts, labels every import arrow with the names
+  imported, and puts the libraries in a row below. `make architecture-serve` builds and opens them.
 
 ### Deployment
 
