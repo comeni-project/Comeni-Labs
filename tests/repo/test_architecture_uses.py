@@ -70,3 +70,13 @@ def test_a_parenthesised_import_of_a_root_is_followed(tmp_path, monkeypatch):
     monkeypatch.syspath_prepend(str(pkg / "src"))
     found = uses(load(tmp_path), tmp_path)
     assert ("comeni.lib.y.user", "comeni.lib.y.inner") in found
+
+
+def test_a_label_reads_the_same_whatever_order_the_names_came_in():
+    """`State` and `state` tie when sorted without case; the label must not follow set order."""
+    from archmodel.uses import label
+
+    names = ["state", "State", "Held", "module x", "BEST_ORDER"]
+    assert label(set(names)) == "imports BEST_ORDER, Held, State and 2 more"
+    assert label(set(reversed(names))) == label(set(names))
+    assert label({"module x"}) == "imports module x"

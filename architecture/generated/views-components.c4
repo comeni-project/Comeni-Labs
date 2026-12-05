@@ -3,96 +3,150 @@
 views {
   view components_comeni_mendel_ai_worker of comeni.mendel.ai_worker {
     title 'Components of AI worker'
-    description 'Level 3: what AI worker runs, and what that uses'
+    description 'Level 3: what AI worker runs (solid arrows), what that uses inside it, and the libraries it uses (below)'
     exclude * where tag is #crosscutting or tag is #test_support or tag is #migrations
     include comeni.mendel.ai_worker
     group 'AI worker' {
       include comeni.app.mendel_api.builder_agent, comeni.app.mendel_api.data, comeni.app.mendel_api.drafts, comeni.app.mendel_api.forge, comeni.app.mendel_api.pipeline_build, comeni.app.mendel_api.registry, comeni.app.mendel_api.rules_learning
     }
-    include comeni.lib.comeni_ai, comeni.lib.comeni_core, comeni.lib.comeni_flow, comeni.lib.comeni_vendor, comeni.lib.mendel_authoring, comeni.lib.mendel_compiler, comeni.lib.mendel_forge, comeni.lib.mendel_resolver
-    autoLayout TopBottom
+    group 'Libraries it uses' {
+      include comeni.lib.comeni_ai, comeni.lib.comeni_core, comeni.lib.comeni_flow, comeni.lib.comeni_vendor, comeni.lib.mendel_authoring, comeni.lib.mendel_compiler, comeni.lib.mendel_forge, comeni.lib.mendel_resolver
+    }
+    rank source {
+      comeni.mendel.ai_worker
+    }
+    rank sink {
+      comeni.lib.comeni_ai, comeni.lib.comeni_core, comeni.lib.comeni_flow, comeni.lib.comeni_vendor, comeni.lib.mendel_authoring, comeni.lib.mendel_compiler, comeni.lib.mendel_forge, comeni.lib.mendel_resolver
+    }
+    autoLayout LeftRight 110 50
   }
 
   view components_comeni_mendel_api of comeni.mendel.api {
     title 'Components of Mendel API'
-    description 'Level 3: what Mendel API runs, and what that uses'
+    description 'Level 3: what Mendel API runs (solid arrows), what that uses inside it, and the libraries it uses (below)'
     exclude * where tag is #crosscutting or tag is #test_support or tag is #migrations
     include comeni.mendel.api
     group 'Mendel API' {
       include comeni.app.mendel_api.builder_agent, comeni.app.mendel_api.data, comeni.app.mendel_api.drafts, comeni.app.mendel_api.forge, comeni.app.mendel_api.gates, comeni.app.mendel_api.mcp, comeni.app.mendel_api.model_setup, comeni.app.mendel_api.pipeline_build, comeni.app.mendel_api.registry, comeni.app.mendel_api.rules_learning
     }
-    include comeni.lib.comeni_ai, comeni.lib.comeni_core, comeni.lib.comeni_flow, comeni.lib.comeni_inspect, comeni.lib.comeni_vendor, comeni.lib.dag_core, comeni.lib.mendel_authoring, comeni.lib.mendel_compiler, comeni.lib.mendel_forge, comeni.lib.mendel_resolver
-    autoLayout TopBottom
+    group 'Libraries it uses' {
+      include comeni.lib.comeni_ai, comeni.lib.comeni_core, comeni.lib.comeni_flow, comeni.lib.comeni_inspect, comeni.lib.comeni_vendor, comeni.lib.dag_core, comeni.lib.mendel_authoring, comeni.lib.mendel_compiler, comeni.lib.mendel_forge, comeni.lib.mendel_resolver
+    }
+    rank source {
+      comeni.mendel.api
+    }
+    rank sink {
+      comeni.lib.comeni_ai, comeni.lib.comeni_core, comeni.lib.comeni_flow, comeni.lib.comeni_inspect, comeni.lib.comeni_vendor, comeni.lib.dag_core, comeni.lib.mendel_authoring, comeni.lib.mendel_compiler, comeni.lib.mendel_forge, comeni.lib.mendel_resolver
+    }
+    autoLayout LeftRight 110 50
   }
 
   view components_comeni_mendel_worker of comeni.mendel.worker {
     title 'Components of Mendel worker'
-    description 'Level 3: what Mendel worker runs, and what that uses'
+    description 'Level 3: what Mendel worker runs (solid arrows), what that uses inside it, and the libraries it uses (below)'
     exclude * where tag is #crosscutting or tag is #test_support or tag is #migrations
     include comeni.mendel.worker
     group 'Mendel worker' {
       include comeni.app.mendel_api.builder_agent, comeni.app.mendel_api.data, comeni.app.mendel_api.drafts, comeni.app.mendel_api.forge, comeni.app.mendel_api.gates, comeni.app.mendel_api.pipeline_build, comeni.app.mendel_api.registry, comeni.app.mendel_api.retention, comeni.lib.mendel_forge.catalogue, comeni.lib.mendel_forge.forging, comeni.lib.mendel_forge.publishing, comeni.lib.mendel_forge.state, comeni.lib.mendel_forge.testing
     }
-    include comeni.lib.comeni_ai, comeni.lib.comeni_core, comeni.lib.comeni_flow, comeni.lib.comeni_inspect, comeni.lib.comeni_vendor, comeni.lib.mendel_authoring, comeni.lib.mendel_compiler, comeni.lib.mendel_resolver
-    autoLayout TopBottom
+    group 'Libraries it uses' {
+      include comeni.lib.comeni_ai, comeni.lib.comeni_core, comeni.lib.comeni_flow, comeni.lib.comeni_inspect, comeni.lib.comeni_vendor, comeni.lib.mendel_authoring, comeni.lib.mendel_compiler, comeni.lib.mendel_resolver
+    }
+    rank source {
+      comeni.mendel.worker
+    }
+    rank sink {
+      comeni.lib.comeni_ai, comeni.lib.comeni_core, comeni.lib.comeni_flow, comeni.lib.comeni_inspect, comeni.lib.comeni_vendor, comeni.lib.mendel_authoring, comeni.lib.mendel_compiler, comeni.lib.mendel_resolver
+    }
+    autoLayout LeftRight 110 50
   }
 
   view components_comeni_web of comeni.web {
     title 'Components of The app'
-    description 'Level 3: what The app runs, and what that uses'
+    description 'Level 3: what The app runs (solid arrows), what that uses inside it, and the libraries it uses (below)'
     exclude * where tag is #crosscutting or tag is #test_support or tag is #migrations
     include comeni.web
     group 'The app' {
       include comeni.app.frontend.analysis, comeni.app.frontend.app, comeni.app.frontend.build, comeni.app.frontend.forge, comeni.app.frontend.home, comeni.app.frontend.preferences, comeni.app.frontend.registry, comeni.app.frontend.wiener
     }
-    autoLayout TopBottom
+    rank source {
+      comeni.web
+    }
+    autoLayout LeftRight 110 50
   }
 
   view components_comeni_wiener_api of comeni.wiener.api {
     title 'Components of Wiener API'
-    description 'Level 3: what Wiener API runs, and what that uses'
+    description 'Level 3: what Wiener API runs (solid arrows), what that uses inside it, and the libraries it uses (below)'
     exclude * where tag is #crosscutting or tag is #test_support or tag is #migrations
     include comeni.wiener.api
     group 'Wiener API' {
       include comeni.app.wiener_api.artifacts, comeni.app.wiener_api.event_intake, comeni.app.wiener_api.launcher, comeni.app.wiener_api.live_stream, comeni.app.wiener_api.runs
     }
-    include comeni.lib.comeni_core, comeni.lib.dag_core, comeni.lib.wiener_core
-    autoLayout TopBottom
+    group 'Libraries it uses' {
+      include comeni.lib.comeni_core, comeni.lib.dag_core, comeni.lib.wiener_core
+    }
+    rank source {
+      comeni.wiener.api
+    }
+    rank sink {
+      comeni.lib.comeni_core, comeni.lib.dag_core, comeni.lib.wiener_core
+    }
+    autoLayout LeftRight 110 50
   }
 
   view components_comeni_wiener_ingest of comeni.wiener.ingest {
     title 'Components of Event intake'
-    description 'Level 3: what Event intake runs, and what that uses'
+    description 'Level 3: what Event intake runs (solid arrows), what that uses inside it, and the libraries it uses (below)'
     exclude * where tag is #crosscutting or tag is #test_support or tag is #migrations
     include comeni.wiener.ingest
     group 'Event intake' {
       include comeni.app.wiener_api.event_intake, comeni.app.wiener_api.launcher, comeni.app.wiener_api.live_stream, comeni.app.wiener_api.runs
     }
-    include comeni.lib.comeni_core, comeni.lib.wiener_core
-    autoLayout TopBottom
+    group 'Libraries it uses' {
+      include comeni.lib.comeni_core, comeni.lib.wiener_core
+    }
+    rank source {
+      comeni.wiener.ingest
+    }
+    rank sink {
+      comeni.lib.comeni_core, comeni.lib.wiener_core
+    }
+    autoLayout LeftRight 110 50
   }
 
   view components_comeni_wiener_term of comeni.wiener.term {
     title 'Components of Run console'
-    description 'Level 3: what Run console runs, and what that uses'
+    description 'Level 3: what Run console runs (solid arrows), what that uses inside it, and the libraries it uses (below)'
     exclude * where tag is #crosscutting or tag is #test_support or tag is #migrations
     include comeni.wiener.term
     group 'Run console' {
       include comeni.app.wiener_api.launcher, comeni.app.wiener_api.terminals
     }
-    autoLayout TopBottom
+    rank source {
+      comeni.wiener.term
+    }
+    autoLayout LeftRight 110 50
   }
 
   view components_comeni_wiener_worker of comeni.wiener.worker {
     title 'Components of Wiener worker'
-    description 'Level 3: what Wiener worker runs, and what that uses'
+    description 'Level 3: what Wiener worker runs (solid arrows), what that uses inside it, and the libraries it uses (below)'
     exclude * where tag is #crosscutting or tag is #test_support or tag is #migrations
     include comeni.wiener.worker
     group 'Wiener worker' {
       include comeni.app.wiener_api.artifacts, comeni.app.wiener_api.event_intake, comeni.app.wiener_api.launcher, comeni.app.wiener_api.live_stream, comeni.app.wiener_api.retention, comeni.app.wiener_api.runs, comeni.lib.wiener_core.derived_views, comeni.lib.wiener_core.events, comeni.lib.wiener_core.policy, comeni.lib.wiener_core.state
     }
-    include comeni.lib.comeni_core
-    autoLayout TopBottom
+    group 'Libraries it uses' {
+      include comeni.lib.comeni_core
+    }
+    rank source {
+      comeni.wiener.worker
+    }
+    rank sink {
+      comeni.lib.comeni_core
+    }
+    autoLayout LeftRight 110 50
   }
 
   view library_comeni_ai of comeni.lib.comeni_ai {
@@ -100,7 +154,10 @@ views {
     description 'Reaches AI models, and checks every reply against a declared shape before anything uses it.'
     include *
     exclude * where tag is #crosscutting or tag is #test_support or tag is #migrations
-    autoLayout TopBottom
+    rank sink {
+      comeni.lib.comeni_core
+    }
+    autoLayout TopBottom 110 50
   }
 
   view library_comeni_core of comeni.lib.comeni_core {
@@ -108,7 +165,7 @@ views {
     description 'The shared language every part speaks - tool contracts, vocabularies, measured facts, the saved pipeline and its settings.'
     include *
     exclude * where tag is #crosscutting or tag is #test_support or tag is #migrations
-    autoLayout TopBottom
+    autoLayout TopBottom 110 50
   }
 
   view library_comeni_flow of comeni.lib.comeni_flow {
@@ -116,7 +173,10 @@ views {
     description 'Runs a flow declared as stages, steps and arrows; the same declaration draws its diagram.'
     include *
     exclude * where tag is #crosscutting or tag is #test_support or tag is #migrations
-    autoLayout TopBottom
+    rank sink {
+      comeni.lib.comeni_core
+    }
+    autoLayout TopBottom 110 50
   }
 
   view library_comeni_inspect of comeni.lib.comeni_inspect {
@@ -124,7 +184,10 @@ views {
     description 'Measures facts about a sample file from its first part, in a separate process with hard limits.'
     include *
     exclude * where tag is #crosscutting or tag is #test_support or tag is #migrations
-    autoLayout TopBottom
+    rank sink {
+      comeni.lib.comeni_core
+    }
+    autoLayout TopBottom 110 50
   }
 
   view library_comeni_vendor of comeni.lib.comeni_vendor {
@@ -132,7 +195,10 @@ views {
     description 'Fetches a tool\'s source into a registry layer, checks it still matches its pin, and pins container images by digest.'
     include *
     exclude * where tag is #crosscutting or tag is #test_support or tag is #migrations
-    autoLayout TopBottom
+    rank sink {
+      comeni.lib.comeni_core
+    }
+    autoLayout TopBottom 110 50
   }
 
   view library_dag_core of comeni.lib.dag_core {
@@ -140,7 +206,10 @@ views {
     description 'Lays out a pipeline\'s graph the same way every time, for the app\'s canvases.'
     include *
     exclude * where tag is #crosscutting or tag is #test_support or tag is #migrations
-    autoLayout TopBottom
+    rank sink {
+      comeni.lib.comeni_core
+    }
+    autoLayout TopBottom 110 50
   }
 
   view library_mendel_authoring of comeni.lib.mendel_authoring {
@@ -148,7 +217,10 @@ views {
     description 'Turns recorded decisions into a goal, reads canvas edits as intent, and knows when a review stops counting.'
     include *
     exclude * where tag is #crosscutting or tag is #test_support or tag is #migrations
-    autoLayout TopBottom
+    rank sink {
+      comeni.lib.comeni_core
+    }
+    autoLayout TopBottom 110 50
   }
 
   view library_mendel_compiler of comeni.lib.mendel_compiler {
@@ -156,7 +228,10 @@ views {
     description 'Writes a built pipeline as Nextflow files, checks modules against their contracts, runs gates, and provides the mendel command.'
     include *
     exclude * where tag is #crosscutting or tag is #test_support or tag is #migrations
-    autoLayout TopBottom
+    rank sink {
+      comeni.lib.comeni_core
+    }
+    autoLayout TopBottom 110 50
   }
 
   view library_mendel_forge of comeni.lib.mendel_forge {
@@ -164,7 +239,10 @@ views {
     description 'Reads nf-core\'s modules into a catalogue, compares each with the registry, and forges a module into registry files.'
     include *
     exclude * where tag is #crosscutting or tag is #test_support or tag is #migrations
-    autoLayout TopBottom
+    rank sink {
+      comeni.lib.comeni_core
+    }
+    autoLayout TopBottom 110 50
   }
 
   view library_mendel_resolver of comeni.lib.mendel_resolver {
@@ -172,7 +250,10 @@ views {
     description 'Works backward from the result you want to the data you have, and decides each choice by tier.'
     include *
     exclude * where tag is #crosscutting or tag is #test_support or tag is #migrations
-    autoLayout TopBottom
+    rank sink {
+      comeni.lib.comeni_core
+    }
+    autoLayout TopBottom 110 50
   }
 
   view library_wiener_core of comeni.lib.wiener_core {
@@ -180,6 +261,9 @@ views {
     description 'Folds a run\'s events into its state, the same way every time, and derives what the app shows.'
     include *
     exclude * where tag is #crosscutting or tag is #test_support or tag is #migrations
-    autoLayout TopBottom
+    rank sink {
+      comeni.lib.comeni_core
+    }
+    autoLayout TopBottom 110 50
   }
 }

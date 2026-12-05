@@ -5822,3 +5822,6 @@ contract gained `pad: 4` (comeni-registry `multiqc-pad`, 5f2407b).
   registry arrow's via changed to `mendel_resolver.layers:loaded` (`via naming nothing`); passes restored.
   `test_the_containers_overview_stays_small` failed with `nfcore` added to the overview (`17 boxes: [...]`), and
   passes restored (16).
+  `test_a_label_reads_the_same_whatever_order_the_names_came_in` failed under 2 of 6 `PYTHONHASHSEED` values with
+  the exact-name tie-break removed from `archmodel.uses.label` (`State`/`state` swapped; found when
+  `generated/uses.c4` came out different on a second run), and passes under all with it.
