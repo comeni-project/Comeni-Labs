@@ -1,5 +1,6 @@
 # mendel-authoring in the architecture model (architecture/). Plain words; every module in one component.
 kind: library
+part: mendel
 title: mendel-authoring
 description: Turns recorded decisions into a goal, reads canvas edits as intent, and knows when a review stops counting.
 pure: true

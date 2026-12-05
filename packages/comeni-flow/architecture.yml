@@ -1,5 +1,6 @@
 # comeni-flow in the architecture model (architecture/). Plain words; every module in one component.
 kind: library
+part: forge
 title: comeni-flow
 description: Runs a flow declared as stages, steps and arrows; the same declaration draws its diagram.
 pure: true

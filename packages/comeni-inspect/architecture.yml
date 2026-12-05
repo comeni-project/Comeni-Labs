@@ -1,5 +1,6 @@
 # comeni-inspect in the architecture model (architecture/). Plain words; every module in one component.
 kind: library
+part: mendel
 title: comeni-inspect
 description: Measures facts about a sample file from its first part, in a separate process with hard limits.
 runs:

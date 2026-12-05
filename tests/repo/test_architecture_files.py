@@ -134,3 +134,21 @@ def test_a_claim_on_another_packages_module_is_named(tmp_path):
              ["y.__init__", "y.a"])
     problems = coverage(tmp_path, load_all(tmp_path))
     assert "x.zzz (component ab) matches no module of y" in problems
+
+
+def test_every_package_says_which_part_of_comeni_it_belongs_to():
+    files = load_all(ROOT)
+    assert files
+    assert [name for name, f in files.items() if f.part is None] == []
+
+
+def test_a_components_own_part_wins_over_its_packages(tmp_path):
+    from archmodel.model import part_of
+
+    _package(tmp_path, "x", LIB.replace("kind: library", "kind: library\npart: mendel")
+             .replace("    modules: [x.a]\n", "    modules: [x.a]\n    part: forge\n", 1),
+             modules=["x.a", "x.ab"])
+    file = load_all(tmp_path)["x"]
+    assert part_of(file) == "mendel"
+    assert part_of(file, "a") == "forge"
+    assert part_of(file, "ab") == "mendel"

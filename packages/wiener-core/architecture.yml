@@ -1,5 +1,6 @@
 # wiener-core in the architecture model (architecture/). Plain words; every module in one component.
 kind: library
+part: wiener
 title: wiener-core
 description: Folds a run's events into its state, the same way every time, and derives what the app shows.
 pure: true

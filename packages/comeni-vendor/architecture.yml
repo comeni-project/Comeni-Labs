@@ -1,5 +1,6 @@
 # comeni-vendor in the architecture model (architecture/). Plain words; every module in one component.
 kind: library
+part: forge
 title: comeni-vendor
 description: Fetches a tool's source into a registry layer, checks it still matches its pin, and pins container images by digest.
 runs:

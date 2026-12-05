@@ -1,5 +1,6 @@
 # mendel-compiler in the architecture model (architecture/). Plain words; every module in one component.
 kind: library
+part: mendel
 title: mendel-compiler
 description: Writes a built pipeline as Nextflow files, checks modules against their contracts, runs gates, and provides the mendel command.
 pure: true

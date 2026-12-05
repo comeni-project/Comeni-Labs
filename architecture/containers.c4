@@ -10,7 +10,12 @@ model {
 
     web = container 'The app' {
       description 'What people see: Data, Build, Run, Registry, Forge and Settings'
-      technology 'React, served by nginx'
+      icon tech:react
+      technology 'Container · React, served by nginx'
+      style {
+        color shared
+        shape browser
+      }
       metadata {
         compose 'web'
       }
@@ -21,28 +26,44 @@ model {
 
       api = container 'Mendel API' {
         description 'Pipeline building, the builder conversation, your data, the registry, the forge and settings; runs the database migrations when it starts'
-        technology 'Python, FastAPI'
+        icon tech:python
+        technology 'Container · Python, FastAPI'
+        style {
+          color mendel
+        }
         metadata {
           compose 'api'
         }
       }
       worker = container 'Mendel worker' {
         description 'Background jobs: gates, folder scans, the nf-core catalogue, forge tests, publishing, releases and following the registry'
-        technology 'Python, arq'
+        icon tech:python
+        technology 'Container · Python, arq'
+        style {
+          color mendel
+        }
         metadata {
           compose 'mendel-worker'
         }
       }
       ai_worker = container 'AI worker' {
         description 'Every call that sends a model a prompt: the builder agent\'s turns, forging and rule proposals'
-        technology 'Python, arq'
+        icon tech:python
+        technology 'Container · Python, arq'
+        style {
+          color mendel
+        }
         metadata {
           compose 'ai-worker'
         }
       }
       inspect_child = container 'Inspection process' {
         description 'Measures one sample file\'s first part in a separate process, standard library only, with hard limits'
-        technology 'Python subprocess'
+        icon tech:python
+        technology 'Container · Python subprocess'
+        style {
+          color mendel
+        }
       }
     }
 
@@ -51,35 +72,55 @@ model {
 
       api = container 'Wiener API' {
         description 'Stores pipelines, starts runs, reports on them and streams them live; runs the database migrations when it starts'
-        technology 'Python, FastAPI'
+        icon tech:python
+        technology 'Container · Python, FastAPI'
+        style {
+          color wiener
+        }
         metadata {
           compose 'wiener-api'
         }
       }
       ingest = container 'Event intake' {
         description 'Receives each event Nextflow posts, records it, streams it and exports telemetry'
-        technology 'Python, FastAPI, its own process'
+        icon tech:python
+        technology 'Container · Python, FastAPI, its own process'
+        style {
+          color wiener
+        }
         metadata {
           compose 'wiener-ingest'
         }
       }
       term = container 'Run console' {
         description 'Nextflow\'s output and shells in a run folder, behind the Wiener token; it has host-level control through Docker'
-        technology 'Python, WebSocket'
+        icon tech:python
+        technology 'Container · Python, WebSocket'
+        style {
+          color wiener
+        }
         metadata {
           compose 'wiener-term'
         }
       }
       worker = container 'Wiener worker' {
         description 'Launches Nextflow for each run, and marks runs lost when they stop reporting'
-        technology 'Python, arq'
+        icon tech:python
+        technology 'Container · Python, arq'
+        style {
+          color wiener
+        }
         metadata {
           compose 'wiener-worker'
         }
       }
       nextflow = container 'Nextflow run' {
         description 'One Nextflow process per run: it starts each step as a container and reports every event back'
-        technology 'Nextflow, a subprocess of the Wiener worker'
+        icon tech:docker
+        technology 'Container · Nextflow, a subprocess of the Wiener worker'
+        style {
+          color wiener
+        }
       }
     }
 
@@ -88,65 +129,115 @@ model {
 
       mendel_cli = container 'mendel command' {
         description 'Builds, upgrades, emits and checks pipelines and registry layers from a terminal or CI'
-        technology 'Python CLI'
+        icon tech:bash
+        technology 'Container · Python command line'
+        style {
+          color mendel
+        }
       }
       vendor_cli = container 'comeni-vendor command' {
         description 'Fetches a tool\'s source into a registry layer and pins its container images by digest'
-        technology 'Python CLI'
+        icon tech:bash
+        technology 'Container · Python command line'
+        style {
+          color forge
+        }
       }
       measure_step = container 'Measuring step' {
         description 'Runs inside a pipeline task and measures whole files with the same pieces the server uses'
-        technology 'Python, in a pipeline container'
+        icon tech:python
+        technology 'Container · Python, in a pipeline container'
+        style {
+          color mendel
+        }
       }
     }
 
     mendel_db = store 'Mendel database' {
       description 'Drafts, decisions with who made them and why, conversations, model calls, gates and the forge'
-      technology 'PostgreSQL'
+      icon tech:postgresql
+      technology 'Store · PostgreSQL'
+      style {
+        color mendel
+      }
       metadata {
         compose 'postgres'
       }
     }
     wiener_db = store 'Wiener database' {
       description 'Runs, their events, tasks and stored pipelines'
-      technology 'PostgreSQL'
+      icon tech:postgresql
+      technology 'Store · PostgreSQL'
+      style {
+        color wiener
+      }
       metadata {
         compose 'postgres'
       }
     }
     queue = store 'Job queue and live streams' {
       description 'Background jobs for both halves, and the live event stream of each run'
-      technology 'Redis'
+      icon tech:redis
+      technology 'Store · Redis'
+      style {
+        color shared
+        shape queue
+      }
       metadata {
         compose 'redis'
       }
     }
     drafts = store 'Drafts folder' {
       description 'Each kept pipeline as pipeline.yml, written when a person keeps a draft'
-      technology 'Files'
+      technology 'Store · files'
+      style {
+        color mendel
+        shape storage
+      }
     }
     run_files = store 'Artifacts and run folders' {
       description 'Stored pipelines by digest, each run\'s parameters, working files and results'
-      technology 'Files'
+      technology 'Store · files'
+      style {
+        color wiener
+        shape storage
+      }
     }
     forge_cache = store 'Forge cache' {
       description 'The nf-core clone and the comeni-registry working copy the forge publishes from'
-      technology 'Files, git'
+      icon tech:git
+      technology 'Store · files, git'
+      style {
+        color forge
+        shape storage
+      }
     }
     registry = store 'Tool registry' {
       description 'Tool contracts, rules and measurers: a release of comeni-registry, plus the installation\'s own layer'
-      technology 'Files, from git'
+      icon tech:git
+      technology 'Store · files, from git'
+      style {
+        color forge
+        shape storage
+      }
     }
     telemetry = store 'Telemetry (optional)' {
       description 'Run traces and metrics, and dashboards over them, when the telemetry profile is on'
-      technology 'OpenTelemetry collector, ClickHouse, Grafana'
+      icon tech:grafana
+      technology 'Store · OpenTelemetry collector, ClickHouse, Grafana'
+      style {
+        color shared
+      }
       metadata {
         compose 'clickhouse, otel-collector, grafana'
       }
     }
     ollama = container 'Local models (optional)' {
       description 'Serves AI models on this machine instead of a hosted provider'
-      technology 'Ollama'
+      technology 'Container · Ollama'
+      style {
+        color mendel
+      }
       metadata {
         compose 'ollama'
       }
@@ -183,7 +274,7 @@ model {
       via 'mendel_api.db:session_scope'
     }
   }
-  comeni.mendel.api -> comeni.queue 'queues agent turns, gates, scans and forge jobs on' {
+  comeni.mendel.api -[queues]-> comeni.queue 'queues agent turns, gates, scans and forge jobs on' {
     technology 'Redis'
     metadata {
       via 'mendel_api.jobs:enqueue'
@@ -233,7 +324,7 @@ model {
   }
 
   // ---- Mendel worker ------------------------------------------------------------------------
-  comeni.mendel.worker -> comeni.queue 'takes jobs from' {
+  comeni.mendel.worker -[queues]-> comeni.queue 'takes jobs from' {
     technology 'Redis'
     metadata {
       via 'mendel_api.worker:WorkerSettings'
@@ -295,7 +386,7 @@ model {
   }
 
   // ---- AI worker ----------------------------------------------------------------------------
-  comeni.mendel.ai_worker -> comeni.queue 'takes model calls from' {
+  comeni.mendel.ai_worker -[queues]-> comeni.queue 'takes model calls from' {
     technology 'Redis'
     metadata {
       via 'mendel_api.ai_worker:AIWorkerSettings'
@@ -345,7 +436,7 @@ model {
       via 'wiener_api.db:session_scope'
     }
   }
-  comeni.wiener.api -> comeni.queue 'queues launches on, and reads live events from' {
+  comeni.wiener.api -[queues]-> comeni.queue 'queues launches on, and reads live events from' {
     technology 'Redis'
     metadata {
       via 'wiener_api.jobs:enqueue, wiener_api.services.stream:aread'
@@ -357,7 +448,7 @@ model {
       via 'wiener_api.services.artifacts:store, wiener_api.services.launcher:write_params'
     }
   }
-  comeni.wiener.worker -> comeni.queue 'takes launches from, and adds each run\'s heartbeat to its live stream' {
+  comeni.wiener.worker -[queues]-> comeni.queue 'takes launches from, and adds each run\'s heartbeat to its live stream' {
     technology 'Redis'
     metadata {
       via 'wiener_api.worker:WorkerSettings, wiener_api.services.projection:beat, wiener_api.services.stream:retire'
@@ -392,7 +483,7 @@ model {
       via 'wiener_api.services.projection:record'
     }
   }
-  comeni.wiener.ingest -> comeni.queue 'streams each event live through' {
+  comeni.wiener.ingest -[queues]-> comeni.queue 'streams each event live through' {
     technology 'Redis'
     metadata {
       via 'wiener_api.services.stream:publish'

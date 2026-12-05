@@ -1,6 +1,7 @@
 # The app (frontend/) in the architecture model (architecture/). Plain words; every file in one component.
 # Cross-cutting components are code every other part uses; level-3 views hide them.
 kind: frontend
+part: shared
 title: frontend
 description: The browser app people use - Data, Build, Run, Registry, Forge and Settings.
 runs:
@@ -19,18 +20,22 @@ components:
     title: Data and Run
     description: Ticking data folders, what was found in them, and running and watching an analysis.
     paths: [frontend/src/analysis]
+    part: shared
   build:
     title: Build
     description: The conversation with the builder agent beside the pipeline canvas.
     paths: [frontend/src/build]
+    part: mendel
   registry:
     title: Registry
     description: Browsing the tools, types and rules Comeni can build with.
     paths: [frontend/src/registry]
+    part: forge
   forge:
     title: Forge
     description: The nf-core catalogue, forging a tool and following it to a release.
     paths: [frontend/src/forge]
+    part: forge
   preferences:
     title: Settings
     description: Installation settings, models and their connections.
@@ -39,6 +44,7 @@ components:
     title: Run client
     description: How the app talks to Wiener about runs.
     paths: [frontend/src/wiener]
+    part: wiener
   api:
     title: API clients
     description: The clients generated from Mendel's and Wiener's schemas.

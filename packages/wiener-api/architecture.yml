@@ -1,6 +1,7 @@
 # wiener-api in the architecture model (architecture/). Plain words; every module in one component.
 # Cross-cutting components are code every other part uses; level-3 views hide them.
 kind: application
+part: wiener
 title: wiener-api
 description: Wiener's service - stores pipelines, launches runs, records Nextflow's events and streams them.
 runs:

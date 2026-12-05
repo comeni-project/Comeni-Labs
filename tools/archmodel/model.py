@@ -22,6 +22,10 @@ class _Strict(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
 
+Part = Literal["mendel", "forge", "wiener", "shared"]
+"""Which part of Comeni a package or component belongs to; it sets its colour in every view."""
+
+
 class Component(_Strict):
     title: str
     description: str
@@ -29,10 +33,13 @@ class Component(_Strict):
     paths: list[str] = []
     crosscutting: bool = False
     tag: Literal["test-support", "migrations"] | None = None
+    part: Part | None = None
+    """Only where it differs from its package's (the forge's routes inside mendel-api)."""
 
 
 class PackageFile(_Strict):
     kind: Literal["library", "application", "frontend"]
+    part: Part | None = None
     title: str
     description: str
     pure: bool = False
@@ -86,6 +93,12 @@ def load_all(root: Path) -> dict[str, PackageFile]:
                     raise LoadError(f"{prefix} is claimed by both {owner[prefix]} and {name}")
                 owner[prefix] = name
     return files
+
+
+def part_of(file: PackageFile, component: str | None = None) -> str:
+    """A component's part, else its package's; `shared` when neither says."""
+    own = file.components[component].part if component else None
+    return own or file.part or "shared"
 
 
 def package_id(name: str, file: PackageFile) -> str:

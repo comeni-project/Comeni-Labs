@@ -1,5 +1,6 @@
 # mendel-forge in the architecture model (architecture/). Plain words; every module in one component.
 kind: library
+part: forge
 title: mendel-forge
 description: Reads nf-core's modules into a catalogue, compares each with the registry, and forges a module into registry files.
 components:

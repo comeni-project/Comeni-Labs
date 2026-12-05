@@ -1,6 +1,7 @@
 # mendel-api in the architecture model (architecture/). Plain words; every module in one component.
 # Cross-cutting components are code every other part uses; level-3 views hide them.
 kind: application
+part: mendel
 title: mendel-api
 description: Mendel's service - the builder agent, drafts and decisions, your data, gates, the forge and settings.
 runs:
@@ -73,6 +74,7 @@ components:
       - mendel_api.services.github_publisher
       - mendel_api.services.wiener_runner
       - mendel_api.forge
+    part: forge
   registry:
     title: Registry
     description: The loaded registry, what a person can pick from it, and following its releases.
@@ -83,6 +85,7 @@ components:
       - mendel_api.services.registry_choices
       - mendel_api.services.registry_releases
       - mendel_api.services.github_releases
+    part: forge
   rules_learning:
     title: Rules learning
     description: Proposes rule rows from people's past answers, judged by the engine before a person approves them.

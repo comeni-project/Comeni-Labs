@@ -5814,3 +5814,6 @@ contract gained `pad: 4` (comeni-registry `multiqc-pad`, 5f2407b).
   `test_generated_kinds_join_only_what_the_generator_joins` failed (`arrows using a generated kind between the wrong
   elements`); with `comeni.mendel -> github` (drawn from the group), `test_every_via_names_a_real_call_site` failed
   (`arrows with no via`); with `via 'frontend/src/api'` (a folder), it failed (`via naming nothing`). All pass restored.
+- 2026-12-05, readable C4 views (plan 2026-12-05-architecture-c4-readability):
+  `test_every_package_says_which_part_of_comeni_it_belongs_to` failed with `part:` removed from comeni-vendor's
+  `architecture.yml` (`assert ['comeni-vendor'] == []`), and passes restored.

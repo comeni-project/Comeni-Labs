@@ -1,5 +1,6 @@
 # mendel-resolver in the architecture model (architecture/). Plain words; every module in one component.
 kind: library
+part: mendel
 title: mendel-resolver
 description: Works backward from the result you want to the data you have, and decides each choice by tier.
 pure: true

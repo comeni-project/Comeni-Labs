@@ -1,5 +1,6 @@
 # comeni-core in the architecture model (architecture/). Plain words; every module in one component.
 kind: library
+part: shared
 title: comeni-core
 description: The shared language every part speaks - tool contracts, vocabularies, measured facts, the saved pipeline and its settings.
 pure: true

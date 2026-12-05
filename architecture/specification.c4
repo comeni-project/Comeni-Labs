@@ -3,6 +3,12 @@
 
 specification {
 
+  // ---- The parts of Comeni: one colour each, in every view ---------------------------
+  color mendel #5b5fc7
+  color forge #c27c0e
+  color wiener #17905a
+  color shared #52606d
+
   // ---- Structure ----------------------------------------------------------------------
   element person {
     notation 'A person who uses Comeni'
@@ -13,6 +19,9 @@ specification {
   }
   element system {
     notation 'Comeni itself'
+    style {
+      size large
+    }
   }
   element external {
     notation 'A system outside Comeni that it talks to'
@@ -27,13 +36,14 @@ specification {
     }
   }
   element container {
-    notation 'Something that runs: a service, a worker or the app'
+    notation 'Something that runs: a service, a worker or the app; coloured by its part'
     style {
       color primary
+      size large
     }
   }
   element store {
-    notation 'Where data is kept'
+    notation 'Where data is kept: a database, a queue or a folder; coloured by its part'
     style {
       shape cylinder
       color sky
@@ -137,6 +147,9 @@ specification {
   tag planned {
     color gray
   }
+  tag ai_sees {
+    color amber
+  }
 
   // ---- Relationship kinds --------------------------------------------------------------
   relationship imports {
@@ -153,6 +166,16 @@ specification {
     notation 'Uses (imports directly)'
     color gray
     line dashed
+  }
+  relationship queues {
+    notation 'Hands work over through the job queue'
+    color amber
+    line dotted
+  }
+  relationship glance {
+    notation 'What one part does for another'
+    color primary
+    line solid
   }
   relationship next {
     notation 'The flow moves on'

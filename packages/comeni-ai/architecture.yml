@@ -1,5 +1,6 @@
 # comeni-ai in the architecture model (architecture/). Plain words; every module in one component.
 kind: library
+part: mendel
 title: comeni-ai
 description: Reaches AI models, and checks every reply against a declared shape before anything uses it.
 components:
