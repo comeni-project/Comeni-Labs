@@ -10,6 +10,23 @@ views {
     exclude comeni.mendel.*, comeni.wiener.*, comeni.tools.*
     include comeni.mendel.*, comeni.wiener.*, comeni.tools.*
     exclude * where kind is component or kind is library or kind is application or kind is codebase
+    // A thin entry into one library opens that library's view (its level 3).
+    include
+      comeni.mendel.inspect_child with {
+        navigateTo library_comeni_inspect
+      }
+    include
+      comeni.tools.measure_step with {
+        navigateTo library_comeni_inspect
+      }
+    include
+      comeni.tools.mendel_cli with {
+        navigateTo library_mendel_compiler
+      }
+    include
+      comeni.tools.vendor_cli with {
+        navigateTo library_comeni_vendor
+      }
     autoLayout TopBottom
   }
 

@@ -139,6 +139,17 @@ def titles(root: Path) -> dict[str, str]:
     return found
 
 
+def thin(run: dict[str, set[str]]) -> dict[str, str]:
+    """Containers that are only an entry into one library → that library's view. Their level 3
+    is the library's, so they open it instead of a copy (spec amendment 8)."""
+    found = {}
+    for container, components in run.items():
+        packages = {c.rsplit(".", 1)[0] for c in components}
+        if len(packages) == 1 and (package := packages.pop()).startswith("comeni.lib."):
+            found[container] = f"library_{package.rsplit('.', 1)[1]}"
+    return found
+
+
 def _hidden(files: dict[str, PackageFile]) -> set[str]:
     return {f"{package_id(name, file)}.{key}"
             for name, file in files.items() for key, c in file.components.items()
@@ -153,7 +164,10 @@ def views(files: dict[str, PackageFile], root: Path, run, used) -> str:
         by_user.setdefault(a, set()).add(b)
     lines = ["views {"]
     hidden_ids = _hidden(files)
+    entries = thin(run)
     for container, components in sorted(run.items()):
+        if container in entries:
+            continue  # it opens its library's view (architecture/views.c4)
         shown = set(components)
         # Expand one step from what the container runs that a reader sees; the plumbing every
         # part uses (hidden) would pull in everything. A container that runs only plumbing (the

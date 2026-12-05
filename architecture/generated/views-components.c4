@@ -23,16 +23,6 @@ views {
     autoLayout TopBottom
   }
 
-  view components_comeni_mendel_inspect_child of comeni.mendel.inspect_child {
-    title 'Components of Inspection process'
-    description 'Level 3: what Inspection process runs, and what that uses'
-    group 'Inspection process' {
-      include comeni.lib.comeni_inspect.child, comeni.lib.comeni_inspect.core, comeni.lib.comeni_inspect.runners, comeni.lib.comeni_inspect.wire
-    }
-    exclude * where tag is #crosscutting or tag is #test_support or tag is #migrations
-    autoLayout TopBottom
-  }
-
   view components_comeni_mendel_worker of comeni.mendel.worker {
     title 'Components of Mendel worker'
     description 'Level 3: what Mendel worker runs, and what that uses'
@@ -40,38 +30,6 @@ views {
       include comeni.app.mendel_api.builder_agent, comeni.app.mendel_api.data, comeni.app.mendel_api.drafts, comeni.app.mendel_api.errors, comeni.app.mendel_api.forge, comeni.app.mendel_api.gates, comeni.app.mendel_api.jobs, comeni.app.mendel_api.persistence, comeni.app.mendel_api.pipeline_build, comeni.app.mendel_api.registry, comeni.app.mendel_api.retention, comeni.app.mendel_api.settings, comeni.lib.mendel_forge.catalogue, comeni.lib.mendel_forge.forging, comeni.lib.mendel_forge.publishing, comeni.lib.mendel_forge.state, comeni.lib.mendel_forge.testing
     }
     include comeni.lib.comeni_ai, comeni.lib.comeni_core, comeni.lib.comeni_flow, comeni.lib.comeni_inspect, comeni.lib.comeni_vendor, comeni.lib.mendel_authoring, comeni.lib.mendel_compiler, comeni.lib.mendel_resolver
-    exclude * where tag is #crosscutting or tag is #test_support or tag is #migrations
-    autoLayout TopBottom
-  }
-
-  view components_comeni_tools_measure_step of comeni.tools.measure_step {
-    title 'Components of Measuring step'
-    description 'Level 3: what Measuring step runs, and what that uses'
-    group 'Measuring step' {
-      include comeni.lib.comeni_inspect.child, comeni.lib.comeni_inspect.core, comeni.lib.comeni_inspect.runners, comeni.lib.comeni_inspect.wire
-    }
-    exclude * where tag is #crosscutting or tag is #test_support or tag is #migrations
-    autoLayout TopBottom
-  }
-
-  view components_comeni_tools_mendel_cli of comeni.tools.mendel_cli {
-    title 'Components of mendel command'
-    description 'Level 3: what mendel command runs, and what that uses'
-    group 'mendel command' {
-      include comeni.lib.mendel_compiler.cli, comeni.lib.mendel_compiler.conformance, comeni.lib.mendel_compiler.documents, comeni.lib.mendel_compiler.emit, comeni.lib.mendel_compiler.gates, comeni.lib.mendel_compiler.pipeline_file, comeni.lib.mendel_compiler.registry_lint
-    }
-    include comeni.lib.comeni_core, comeni.lib.mendel_resolver
-    exclude * where tag is #crosscutting or tag is #test_support or tag is #migrations
-    autoLayout TopBottom
-  }
-
-  view components_comeni_tools_vendor_cli of comeni.tools.vendor_cli {
-    title 'Components of comeni-vendor command'
-    description 'Level 3: what comeni-vendor command runs, and what that uses'
-    group 'comeni-vendor command' {
-      include comeni.lib.comeni_vendor.cli, comeni.lib.comeni_vendor.images, comeni.lib.comeni_vendor.ops
-    }
-    include comeni.lib.comeni_core
     exclude * where tag is #crosscutting or tag is #test_support or tag is #migrations
     autoLayout TopBottom
   }

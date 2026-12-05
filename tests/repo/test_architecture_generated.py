@@ -64,12 +64,29 @@ def test_the_forging_flow_sits_under_its_component():
     assert "forging_protocol = flow" in text
 
 
+THIN = {
+    "comeni.mendel.inspect_child": "library_comeni_inspect",
+    "comeni.tools.measure_step": "library_comeni_inspect",
+    "comeni.tools.mendel_cli": "library_mendel_compiler",
+    "comeni.tools.vendor_cli": "library_comeni_vendor",
+}
+"""Containers that are only an entry into one library: they open that library's view."""
+
+
 def test_each_running_container_has_a_components_view():
     text = OUT["generated/views-components.c4"]
     found = runs(FILES, ROOT)
-    assert found
+    assert set(THIN) <= set(found)
     for container in found:
-        assert f"view components_{container.replace('.', '_')} of {container} {{" in text
+        view = f"view components_{container.replace('.', '_')} of {container} {{"
+        assert (view in text) == (container not in THIN), container
+
+
+def test_a_thin_entry_opens_its_librarys_view():
+    views = (ROOT / "architecture" / "views.c4").read_text()
+    for container, library in THIN.items():
+        pattern = rf"include\s+{re.escape(container)} with \{{\s*navigateTo {library}\b"
+        assert re.search(pattern, views), container
 
 
 def test_hidden_components_are_excluded_from_views():
