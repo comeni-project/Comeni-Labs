@@ -76,3 +76,9 @@
 - **Shipped as is, by the operator's choice:** views that still need work are listed in a
   follow-up issue rather than reworked here. The story views and the forging protocol were left
   alone; `world` was restyled and gained nf-core and the other agents.
+- **#627 (after the push):** the stories are linked in sequence mode (`?dynamic=sequence`; the
+  viewer ignores a view's `variant`); the Wiener part view puts its stores in a column on the right;
+  telemetry instances are titled by their service; the flow `stage` swatch is neutral. Arrows across
+  a level-3 or library view's boundary are dropped (operator's choice; spec non-goal amended), which
+  also settles the dense comeni-core view. Layout trials for the Mendel part view (stores pinned,
+  top to bottom, grouped) were no better than its column, which stays.

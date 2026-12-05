@@ -5832,3 +5832,5 @@ contract gained `pad: 4` (comeni-registry `multiqc-pad`, 5f2407b).
   failed before `deployment.render` grouped services (no `telemetry = zone`), and passes.
   #627: `test_one_container_in_several_services_is_titled_by_each_service` failed before `deployment.render`
   titled shared instances (no `instanceOf comeni.telemetry 'grafana'`), and passes.
+  `test_a_view_draws_no_arrows_into_the_packages_around_it` failed against the generator that drew quiet
+  boundary arrows (`'color muted' in block`), and passes with `_apart` excluding them.

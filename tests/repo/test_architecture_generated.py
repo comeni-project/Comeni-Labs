@@ -135,3 +135,19 @@ def test_a_components_view_shows_what_its_container_runs():
         assert f"    include {container}\n" not in block, container
         started = block.split("group 'What it starts' {\n        include ", 1)[1].split("\n", 1)[0]
         assert started.split(", ") and set(started.split(", ")) <= found[container], container
+
+
+def test_a_view_draws_no_arrows_into_the_packages_around_it():
+    """Arrows across a level-3 or library view's boundary swept over the whole picture; each box
+    around it opens its own view, where those arrows are drawn (operator, 2026-12-05, #627)."""
+    text = OUT["generated/views-components.c4"]
+    blocks = text.split("\n  view ")[1:]
+    assert blocks
+    for block in blocks:
+        assert "color muted" not in block, block.split(" ", 1)[0]
+    api = next(b for b in blocks if b.startswith("components_comeni_mendel_api "))
+    excluded = [line for line in api.splitlines() if line.strip().startswith("exclude ")]
+    assert any("comeni.app.mendel_api.* -> comeni.lib.mendel_resolver" in x for x in excluded)
+    core = next(b for b in blocks if b.startswith("library_comeni_core "))
+    excluded = [line for line in core.splitlines() if line.strip().startswith("exclude ")]
+    assert any("comeni.lib.mendel_resolver.* -> comeni.lib.comeni_core.*" in x for x in excluded)

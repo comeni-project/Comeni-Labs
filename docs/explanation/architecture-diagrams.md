@@ -53,12 +53,13 @@ arrows on the first view mark where data reaches an AI model. Faded boxes are pl
    [the app](../assets/architecture/index.html#/view/components_comeni_web/). As in C4, the
    container is the dashed boundary around its parts. Inside it, *What it starts* holds the parts
    the container starts; the rest are parts those use in the same process. Every arrow is labelled
-   with the names imported. The libraries it uses sit in a row of small boxes at the bottom, and
-   arrows to them are faint so the container's own arrows read first.
+   with the names imported. The libraries it uses are a row of small boxes with no arrows to them:
+   each opens its own view, where the arrows into it are drawn.
    A command or process that is only an entry into one library (the `mendel` command, say)
    opens that library's view instead. Each library has its own view, for
    example the [resolver](../assets/architecture/index.html#/view/library_mendel_resolver/), with
-   the packages that use it above and the ones it uses below.
+   the packages that use it and the ones it uses beside it, again without arrows across its
+   boundary.
    [The packages](../assets/architecture/index.html#/view/packages/) shows what every package
    imports. Code every part uses (error replies, persistence, settings, the job queue, the app
    shell) is left out of these views to keep them readable.

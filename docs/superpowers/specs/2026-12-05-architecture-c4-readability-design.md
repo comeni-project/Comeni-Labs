@@ -136,5 +136,8 @@ The operator's decisions (2026-12-05):
 
 - Flowcharts (the operator's).
 - Changing what the model says about the code.
-- Removing components or arrows from level 3.
+- Removing components or arrows from level 3. **Amended 2026-12-05 (#627, operator's choice):**
+  arrows across a level-3 or library view's boundary are dropped. About 40 real imports cross the
+  Mendel API's boundary, and no layout kept them from sweeping over the view. The packages around a
+  view stay as boxes, each opening its own view, where those arrows are drawn.
 
