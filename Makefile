@@ -7,7 +7,7 @@
 # Check changes: make test-db, then make check. Use make verify for pipeline execution checks.
 # Each target below describes a command you can run as `make <name>`.
 
-.PHONY: architecture architecture-check architecture-site help registry-present buildx-present names-free prepare database-ready check verify slow guards residue links doc-paths doc-sizes test test-db lint fmt types docs docs-status static stub clean demo-seed demo-fake-run \
+.PHONY: architecture architecture-check architecture-site architecture-serve help registry-present buildx-present names-free prepare database-ready check verify slow guards residue links doc-paths doc-sizes test test-db lint fmt types docs docs-status static stub clean demo-seed demo-fake-run \
 	dev dev-down dev-logs dev-refresh prod prod-down client migrate wiki wiki-tools wiki-serve \
 	ai-up ai-down ai-pull ai-logs
 
@@ -35,6 +35,7 @@ PIDFILE  := $(RUN_DIR)/vite.pid
 NODEDEPS := frontend/node_modules/.package-lock.json
 # Use the same wiki port for the container and host server; 8010 avoids the API default of 8000.
 WIKI_PORT := $(shell tools/command_env.py --setting WIKI_HOST_PORT 8010)
+ARCHITECTURE_PORT ?= 8791
 
 # Test fixtures truncate rows. Use an isolated test server instead of the development database.
 # Start and migrate it with make test-db before running database tests.
@@ -165,9 +166,24 @@ wiki-tools:  ## generate the tool catalogue and registry documentation
 
 # Build the architecture diagrams into the docs tree (git-ignored), so MkDocs copies them into the
 # site and serves them while editing. Hash routes, because a static server has no fallback page.
+# LikeC4's own output goes to architecture/.build/site.log, shown only when the build fails.
+ARCHITECTURE_LOG := architecture/.build/site.log
 architecture-site: architecture/node_modules/.package-lock.json  ## build the architecture diagram viewer into docs/assets/architecture/
-	uv run python tools/generate_architecture.py --code
-	cd architecture && npx likec4 build -o ../docs/assets/architecture --use-hash-history --base ./ --title 'Comeni architecture'
+	@mkdir -p architecture/.build
+	@echo "Building the architecture diagrams…"
+	@uv run python tools/generate_architecture.py --code
+	@(cd architecture && npx likec4 build -o ../docs/assets/architecture --use-hash-history --base ./ --title 'Comeni architecture') > $(ARCHITECTURE_LOG) 2>&1 \
+		|| (cat $(ARCHITECTURE_LOG); exit 1)
+	@echo "Built into docs/assets/architecture/ (log: $(ARCHITECTURE_LOG))."
+	@echo "Open them with: make architecture-serve"
+
+# Build the diagrams and serve them on this machine; Ctrl-C stops the server.
+architecture-serve: architecture-site  ## build and open the architecture diagrams (default localhost:8791)
+	@echo ""
+	@echo "  Architecture diagrams:  http://localhost:$(ARCHITECTURE_PORT)/index.html"
+	@echo ""
+	@echo "  Ctrl-C stops the server."
+	@uv run python -m http.server $(ARCHITECTURE_PORT) --bind 127.0.0.1 --directory docs/assets/architecture 2>/dev/null
 
 # Generate the tool catalogue before MkDocs builds: mkdocs.yml links to that generated page.
 wiki: wiki-tools architecture-site  ## build the documentation into site/
