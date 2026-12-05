@@ -103,3 +103,12 @@ def test_ids_that_would_flatten_alike_stay_apart(tmp_path):
 
     ids = re.findall(r"^\s+(\w+) = code ", text, flags=re.M)
     assert ids and len(ids) == len(set(ids))
+
+
+def test_code_elements_take_their_components_part_colour(tmp_path):
+    files = _package(tmp_path, {"x.__init__": "", "x.a.__init__": "", "x.a.core": SOURCE})
+    files["x"] = files["x"].model_copy(update={"part": "forge"})
+    text = code_files(files, tmp_path)["code/x.c4"]
+    elements = [line for line in text.splitlines() if "= code " in line]
+    assert elements
+    assert text.count("color forge") == len(elements)

@@ -57,7 +57,10 @@ views {
       comeni.mendel.inspect_child with {
         navigateTo library_comeni_inspect
       }
-    autoLayout TopBottom
+    rank source {
+      agents, comeni.web
+    }
+    autoLayout LeftRight 110 50
   }
 
   view containers_wiener of comeni.wiener {

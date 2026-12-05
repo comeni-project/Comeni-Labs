@@ -5825,3 +5825,8 @@ contract gained `pad: 4` (comeni-registry `multiqc-pad`, 5f2407b).
   `test_a_label_reads_the_same_whatever_order_the_names_came_in` failed under 2 of 6 `PYTHONHASHSEED` values with
   the exact-name tie-break removed from `archmodel.uses.label` (`State`/`state` swapped; found when
   `generated/uses.c4` came out different on a second run), and passes under all with it.
+  Task 5: `test_a_components_view_shows_what_its_container_runs` (rewritten: no container box; a 'What it starts'
+  group holding only components the container runs) failed against the previous generator (`include
+  comeni.mendel.ai_worker` present), and passes with the boundary layout. `test_code_elements_take_their_components_part_colour`
+  failed before `code.py` styled elements (`assert 0 == 2`), and passes. `test_optional_and_development_only_services_sit_in_their_own_boxes`
+  failed before `deployment.render` grouped services (no `telemetry = zone`), and passes.

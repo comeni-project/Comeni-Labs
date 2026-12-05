@@ -49,3 +49,16 @@ def test_deployment_is_independent_of_the_checkout_path():
 
 def test_a_deployment_view_per_environment():
     assert "deployment view development {" in _text()
+
+
+def test_optional_and_development_only_services_sit_in_their_own_boxes():
+    raw = json.loads(json.dumps(RAW))
+    raw["services"]["grafana"] = {"image": "grafana/grafana", "profiles": ["telemetry"]}
+    raw["services"]["wiki"] = {"image": "squidfunk/mkdocs-material:9"}
+    text = _text(raw)
+    telemetry = text[text.index("telemetry = zone 'Telemetry (optional)' {"):]
+    assert telemetry.index("grafana = service") < telemetry.index("\n    }\n")
+    docs = text[text.index("docs = zone 'The docs site' {"):]
+    assert docs.index("wiki = service") < docs.index("\n    }\n")
+    assert "postgres = service" not in telemetry[: telemetry.index("\n    }\n")]
+    assert "include development.telemetry.*" in text and "include development.docs.*" in text

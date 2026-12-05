@@ -226,7 +226,8 @@ def views(files: dict[str, PackageFile], root: Path, run, used) -> str:
                   f"    description {quote(_ABOUT.format(title=title))}",
                   f"    exclude * where {hidden}",
                   f"    group {quote(title)} {{",
-                  "      group 'What it starts' {", f"        include {', '.join(started)}", "      }"]
+                  "      group 'What it starts' {",
+                  f"        include {', '.join(started)}", "      }"]
         if rest:
             lines += [f"      include {', '.join(rest)}"]
         lines += ["    }"]

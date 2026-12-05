@@ -19,6 +19,7 @@ from archmodel.model import (
     component_of,
     frontend_files,
     package_id,
+    part_of,
     python_modules,
 )
 
@@ -86,14 +87,16 @@ def code_files(files: dict[str, PackageFile], root: Path) -> dict[str, str]:
             if not items:
                 continue
             cid = f"{pid}.{key}"
+            colour = part_of(file, key)
             model.append(f"  extend {cid} {{")
             seen: set[str] = set()
             for ident, title, description in sorted(items):
                 if ident in seen:  # an overloaded function, declared several times
                     continue
                 seen.add(ident)
-                body = f" {{\n      description {quote(description)}\n    }}" if description else ""
-                model.append(f"    {ident} = code {quote(title)}{body}")
+                about = f"      description {quote(description)}\n" if description else ""
+                model.append(f"    {ident} = code {quote(title)} {{\n{about}"
+                             f"      style {{\n        color {colour}\n      }}\n    }}")
             model.append("  }")
             views += [f"  view code_{cid.replace('.', '_')} of {cid} {{",
                       f"    title {quote(f'Code: {component.title} ({file.title})')}",

@@ -11,14 +11,6 @@ deployment {
       description 'built from this repository; reads your data folders (read-only)'
       instanceOf comeni.mendel.api
     }
-    clickhouse = service 'clickhouse' {
-      description 'image clickhouse/clickhouse-server:25.3-alpine; profile telemetry (optional); keeps volume wiener-clickhouse'
-      instanceOf comeni.telemetry
-    }
-    grafana = service 'grafana' {
-      description 'image grafana/grafana:11.6.0; profile telemetry (optional)'
-      instanceOf comeni.telemetry
-    }
     mendel_worker = service 'mendel-worker' {
       description 'built from this repository; reads your data folders (read-only)'
       instanceOf comeni.mendel.worker
@@ -26,10 +18,6 @@ deployment {
     ollama = service 'ollama' {
       description 'image ${OLLAMA_IMAGE:-ollama/ollama:0.34.4}; profile ai (optional)'
       instanceOf comeni.ollama
-    }
-    otel_collector = service 'otel-collector' {
-      description 'image otel/opentelemetry-collector-contrib:0.121.0; profile telemetry (optional)'
-      instanceOf comeni.telemetry
     }
     postgres = service 'postgres' {
       description 'image postgres:17-alpine; keeps volume comeni-pg'
@@ -60,8 +48,24 @@ deployment {
       description 'built from this repository; has the Docker socket (host-level control); reads your data folders (read-only)'
       instanceOf comeni.wiener.worker
     }
-    wiki = service 'wiki' {
-      description 'image squidfunk/mkdocs-material:9'
+    telemetry = zone 'Telemetry (optional)' {
+      clickhouse = service 'clickhouse' {
+        description 'image clickhouse/clickhouse-server:25.3-alpine; profile telemetry (optional); keeps volume wiener-clickhouse'
+        instanceOf comeni.telemetry
+      }
+      grafana = service 'grafana' {
+        description 'image grafana/grafana:11.6.0; profile telemetry (optional)'
+        instanceOf comeni.telemetry
+      }
+      otel_collector = service 'otel-collector' {
+        description 'image otel/opentelemetry-collector-contrib:0.121.0; profile telemetry (optional)'
+        instanceOf comeni.telemetry
+      }
+    }
+    docs = zone 'The docs site' {
+      wiki = service 'wiki' {
+        description 'image squidfunk/mkdocs-material:9'
+      }
     }
   }
 }
@@ -71,6 +75,8 @@ views {
     title 'Deployment: development'
     description 'Where each container runs, from the Compose files'
     include development.*, development.**
+    include development.telemetry.*
+    include development.docs.*
   }
 }
 
@@ -85,14 +91,6 @@ deployment {
       description 'built from this repository'
       instanceOf comeni.mendel.api
     }
-    clickhouse = service 'clickhouse' {
-      description 'image clickhouse/clickhouse-server:25.3-alpine; profile telemetry (optional); keeps volume wiener-clickhouse'
-      instanceOf comeni.telemetry
-    }
-    grafana = service 'grafana' {
-      description 'image grafana/grafana:11.6.0; profile telemetry (optional)'
-      instanceOf comeni.telemetry
-    }
     mendel_worker = service 'mendel-worker' {
       description 'built from this repository'
       instanceOf comeni.mendel.worker
@@ -100,10 +98,6 @@ deployment {
     ollama = service 'ollama' {
       description 'image ${OLLAMA_IMAGE:-ollama/ollama:0.34.4}; profile ai (optional)'
       instanceOf comeni.ollama
-    }
-    otel_collector = service 'otel-collector' {
-      description 'image otel/opentelemetry-collector-contrib:0.121.0; profile telemetry (optional)'
-      instanceOf comeni.telemetry
     }
     postgres = service 'postgres' {
       description 'image postgres:17-alpine; keeps volume comeni-pg'
@@ -134,8 +128,24 @@ deployment {
       description 'built from this repository; has the Docker socket (host-level control); reads your data folders (read-only)'
       instanceOf comeni.wiener.worker
     }
-    wiki = service 'wiki' {
-      description 'image squidfunk/mkdocs-material:9; profile wiki (optional)'
+    telemetry = zone 'Telemetry (optional)' {
+      clickhouse = service 'clickhouse' {
+        description 'image clickhouse/clickhouse-server:25.3-alpine; profile telemetry (optional); keeps volume wiener-clickhouse'
+        instanceOf comeni.telemetry
+      }
+      grafana = service 'grafana' {
+        description 'image grafana/grafana:11.6.0; profile telemetry (optional)'
+        instanceOf comeni.telemetry
+      }
+      otel_collector = service 'otel-collector' {
+        description 'image otel/opentelemetry-collector-contrib:0.121.0; profile telemetry (optional)'
+        instanceOf comeni.telemetry
+      }
+    }
+    docs = zone 'The docs site' {
+      wiki = service 'wiki' {
+        description 'image squidfunk/mkdocs-material:9; profile wiki (optional)'
+      }
     }
   }
 }
@@ -145,5 +155,7 @@ views {
     title 'Deployment: production'
     description 'Where each container runs, from the Compose files'
     include production.*, production.**
+    include production.telemetry.*
+    include production.docs.*
   }
 }

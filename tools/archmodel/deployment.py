@@ -65,21 +65,47 @@ def _describe(service: dict) -> str:
     return "; ".join(parts)
 
 
+ZONES = {"telemetry": "Telemetry (optional)", "docs": "The docs site"}
+"""Boxes for services a reader can set aside: the optional telemetry stack and the docs site."""
+
+
+def _zone(name: str, service: dict) -> str | None:
+    if "telemetry" in service.get("profiles", []):
+        return "telemetry"
+    return "docs" if name == "wiki" else None
+
+
+def _service(name: str, service: dict, containers: dict[str, list[str]], pad: str) -> list[str]:
+    lines = [f"{pad}{_ident(name)} = service {quote(name)} {{"]
+    description = _describe(service)
+    if description:
+        lines.append(f"{pad}  description {quote(description)}")
+    lines += [f"{pad}  instanceOf {element}" for element in sorted(containers.get(name, []))]
+    return lines + [f"{pad}}}"]
+
+
 def render(environment: str, model: dict, containers: dict[str, list[str]]) -> str:
     """One deployment environment and its view, as LikeC4 text."""
     title = ENVIRONMENTS.get(environment, (environment.title(), []))[0]
     lines = ["deployment {", f"  environment {environment} {{", f"    title {quote(title)}"]
-    for name, service in sorted(model.get("services", {}).items()):
-        lines += [f"    {_ident(name)} = service {quote(name)} {{"]
-        description = _describe(service)
-        if description:
-            lines.append(f"      description {quote(description)}")
-        lines += [f"      instanceOf {element}" for element in sorted(containers.get(name, []))]
-        lines.append("    }")
+    services = sorted(model.get("services", {}).items())
+    for name, service in services:
+        if _zone(name, service) is None:
+            lines += _service(name, service, containers, "    ")
+    for zone, zone_title in ZONES.items():
+        inside = [(n, s) for n, s in services if _zone(n, s) == zone]
+        if inside:
+            lines.append(f"    {zone} = zone {quote(zone_title)} {{")
+            for name, service in inside:
+                lines += _service(name, service, containers, "      ")
+            lines.append("    }")
     lines += ["  }", "}", "", "views {", f"  deployment view {environment} {{",
               f"    title {quote('Deployment: ' + title.lower())}",
               f"    description {quote('Where each container runs, from the Compose files')}",
-              f"    include {environment}.*, {environment}.**", "  }", "}"]
+              f"    include {environment}.*, {environment}.**"]
+    lines += [f"    include {environment}.{zone}.*" for zone in ZONES
+              if any(_zone(n, s) == zone for n, s in services)]
+    lines += ["  }", "}"]
     return "\n".join(lines) + "\n"
 
 

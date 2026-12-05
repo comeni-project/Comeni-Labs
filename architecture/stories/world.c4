@@ -7,11 +7,16 @@ views {
     include
       researcher,
       operator,
+      agents,
       comeni,
       providers,
       github,
+      nfcore,
       docker_host,
       data_folders
+    rank source {
+      researcher, operator, agents
+    }
     autoLayout LeftRight
   }
 }
