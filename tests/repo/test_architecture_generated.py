@@ -119,3 +119,15 @@ def test_titles_follow_nesting_quotes_and_untitled_parents(tmp_path):
     assert found["comeni.group_box.inner"] == 'Inner "one"'
     assert found["comeni.back"] == "It's a \\ path"
     assert "comeni.group_box" in found
+
+
+def test_a_components_view_shows_what_its_container_runs():
+    """The container's own box is in its level-3 view, so `runs` arrows say which components it
+    runs; a component it only uses in-process has none (final review, minor 3)."""
+    text = OUT["generated/views-components.c4"]
+    blocks = text.split("\n  view ")[1:]
+    shown = [b for b in blocks if b.startswith("components_")]
+    assert shown
+    for block in shown:
+        container = block.split(" of ", 1)[1].split(" ", 1)[0]
+        assert f"    include {container}\n" in block, container

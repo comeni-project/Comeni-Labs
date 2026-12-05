@@ -37,7 +37,10 @@ colours and shapes.
 3. **Components.** One view per running container, for example the
    [Mendel API](../assets/architecture/index.html#/view/components_comeni_mendel_api/) or
    [the app](../assets/architecture/index.html#/view/components_comeni_web/). Each shows the
-   parts that container runs and the libraries they use. Each library has its own view, for
+   parts inside that container: a solid arrow from the container marks each part it runs, and
+   the rest are parts those use in the same process. Other libraries appear as one box each.
+   A command or process that is only an entry into one library (the `mendel` command, say)
+   opens that library's view instead. Each library has its own view, for
    example the [resolver](../assets/architecture/index.html#/view/library_mendel_resolver/).
    [The packages](../assets/architecture/index.html#/view/packages/) shows what every package
    imports. Code every part uses (error replies, persistence, settings, the job queue, the app

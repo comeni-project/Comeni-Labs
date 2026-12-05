@@ -181,13 +181,22 @@ def views(files: dict[str, PackageFile], root: Path, run, used) -> str:
         # component view; LikeC4 merges the arrows to their components onto that box.
         others = sorted({c.rsplit(".", 1)[0] for c in shown - set(own)})
         title = known.get(container, container)
+        # Hidden code (plumbing, test support) stays out, except what a container runs when it
+        # runs nothing else (the app runs only its shell): then its `runs` arrow needs it.
+        runs_only_hidden = not [c for c in components if c not in hidden_ids]
+        keep = set(components) if runs_only_hidden else set()
+        inside = [c for c in own if c not in hidden_ids or c in keep]
         lines += [f"  view components_{container.replace('.', '_')} of {container} {{",
                   f"    title {quote('Components of ' + title)}",
                   f"    description {quote(f'Level 3: what {title} runs, and what that uses')}",
-                  f"    group {quote(title)} {{", f"      include {', '.join(own)}", "    }"]
+                  f"    exclude * where {hidden}",
+                  # The container's own box: its `runs` arrows say which of the components
+                  # below it runs; one it only uses in-process has no such arrow.
+                  f"    include {container}",
+                  f"    group {quote(title)} {{", f"      include {', '.join(inside)}", "    }"]
         if others:
             lines.append(f"    include {', '.join(others)}")
-        lines += [f"    exclude * where {hidden}", "    autoLayout TopBottom", "  }", ""]
+        lines += ["    autoLayout TopBottom", "  }", ""]
     for name, file in sorted(files.items()):
         if file.kind != "library":
             continue
