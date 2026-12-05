@@ -62,3 +62,14 @@ def test_optional_and_development_only_services_sit_in_their_own_boxes():
     assert docs.index("wiki = service") < docs.index("\n    }\n")
     assert "postgres = service" not in telemetry[: telemetry.index("\n    }\n")]
     assert "include development.telemetry.*" in text and "include development.docs.*" in text
+
+
+def test_one_container_in_several_services_is_titled_by_each_service():
+    raw = json.loads(json.dumps(RAW))
+    raw["services"]["grafana"] = {"image": "grafana/grafana", "profiles": ["telemetry"]}
+    raw["services"]["clickhouse"] = {"image": "clickhouse/server", "profiles": ["telemetry"]}
+    shared = {**CONTAINERS, "grafana": ["comeni.telemetry"], "clickhouse": ["comeni.telemetry"]}
+    text = render("development", normalise(raw, "/home/someone/Comeni-Labs"), shared)
+    assert "instanceOf comeni.telemetry 'grafana'" in text
+    assert "instanceOf comeni.telemetry 'clickhouse'" in text
+    assert "instanceOf comeni.wiener.worker\n" in text

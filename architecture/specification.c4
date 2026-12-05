@@ -119,6 +119,7 @@ specification {
   element stage {
     notation 'A stage of a flow'
     style {
+      color muted
       opacity 5%
       border dotted
     }

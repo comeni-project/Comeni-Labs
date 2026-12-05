@@ -5830,3 +5830,5 @@ contract gained `pad: 4` (comeni-registry `multiqc-pad`, 5f2407b).
   comeni.mendel.ai_worker` present), and passes with the boundary layout. `test_code_elements_take_their_components_part_colour`
   failed before `code.py` styled elements (`assert 0 == 2`), and passes. `test_optional_and_development_only_services_sit_in_their_own_boxes`
   failed before `deployment.render` grouped services (no `telemetry = zone`), and passes.
+  #627: `test_one_container_in_several_services_is_titled_by_each_service` failed before `deployment.render`
+  titled shared instances (no `instanceOf comeni.telemetry 'grafana'`), and passes.

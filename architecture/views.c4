@@ -69,6 +69,12 @@ views {
     include *
     include comeni.wiener.* ->, -> comeni.wiener.*
     exclude * where kind is component or kind is library or kind is application or kind is codebase
+    rank source {
+      comeni.web
+    }
+    rank sink {
+      comeni.wiener_db, comeni.queue, comeni.run_files
+    }
     autoLayout LeftRight
   }
 

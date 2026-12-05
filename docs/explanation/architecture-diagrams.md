@@ -27,10 +27,10 @@ arrows on the first view mark where data reaches an AI model. Faded boxes are pl
 - **[Comeni and its world](../assets/architecture/index.html#/view/world/)**: who uses
   Comeni, and the systems it works with: AI model providers, GitHub, nf-core, Docker on this
   machine, and your data folders, which are read where they are.
-- **[How a sentence becomes a pipeline](../assets/architecture/index.html#/view/sentence_to_pipeline/)**:
+- **[How a sentence becomes a pipeline](../assets/architecture/index.html#/view/sentence_to_pipeline/?dynamic=sequence)**:
   from the researcher's description to a saved `pipeline.yml`. It shows where a rule decides
   and where no rule can, so the AI chooses with its reason and the choice is flagged for you.
-- **[How a run is watched](../assets/architecture/index.html#/view/watching_a_run/)**: Wiener
+- **[How a run is watched](../assets/architecture/index.html#/view/watching_a_run/?dynamic=sequence)**: Wiener
   starts Nextflow, records each event as it happens, and the app shows the outcome.
 - **[Forging a tool](../assets/architecture/index.html#/view/forging_protocol/)**: how a new
   tool goes from questions to a pull request on the registry. It is drawn from the forge's own

@@ -51,15 +51,15 @@ deployment {
     telemetry = zone 'Telemetry (optional)' {
       clickhouse = service 'clickhouse' {
         description 'image clickhouse/clickhouse-server:25.3-alpine; profile telemetry (optional); keeps volume wiener-clickhouse'
-        instanceOf comeni.telemetry
+        instanceOf comeni.telemetry 'clickhouse'
       }
       grafana = service 'grafana' {
         description 'image grafana/grafana:11.6.0; profile telemetry (optional)'
-        instanceOf comeni.telemetry
+        instanceOf comeni.telemetry 'grafana'
       }
       otel_collector = service 'otel-collector' {
         description 'image otel/opentelemetry-collector-contrib:0.121.0; profile telemetry (optional)'
-        instanceOf comeni.telemetry
+        instanceOf comeni.telemetry 'otel-collector'
       }
     }
     docs = zone 'The docs site' {
@@ -131,15 +131,15 @@ deployment {
     telemetry = zone 'Telemetry (optional)' {
       clickhouse = service 'clickhouse' {
         description 'image clickhouse/clickhouse-server:25.3-alpine; profile telemetry (optional); keeps volume wiener-clickhouse'
-        instanceOf comeni.telemetry
+        instanceOf comeni.telemetry 'clickhouse'
       }
       grafana = service 'grafana' {
         description 'image grafana/grafana:11.6.0; profile telemetry (optional)'
-        instanceOf comeni.telemetry
+        instanceOf comeni.telemetry 'grafana'
       }
       otel_collector = service 'otel-collector' {
         description 'image otel/opentelemetry-collector-contrib:0.121.0; profile telemetry (optional)'
-        instanceOf comeni.telemetry
+        instanceOf comeni.telemetry 'otel-collector'
       }
     }
     docs = zone 'The docs site' {
