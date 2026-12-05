@@ -310,7 +310,7 @@ model {
       via 'mendel_api.services.inspect:inspect_sample'
     }
   }
-  comeni.mendel.api -> data 'lists folders in (read-only)' {
+  comeni.mendel.api -> data_folders 'lists folders in (read-only)' {
     technology 'Files'
     metadata {
       via 'mendel_api.services.data.roots:list_folder'
@@ -342,7 +342,7 @@ model {
       via 'mendel_api.services.data.scan:scan'
     }
   }
-  comeni.mendel.worker -> data 'scans the ticked folders of (read-only)' {
+  comeni.mendel.worker -> data_folders 'scans the ticked folders of (read-only)' {
     technology 'Files'
     metadata {
       via 'mendel_api.services.data.scan:scan'
@@ -422,7 +422,7 @@ model {
       via 'mendel_api.services.forge_review:review_piece'
     }
   }
-  comeni.mendel.ai_worker -> data 'reads the files a fix changes (read-only)' {
+  comeni.mendel.ai_worker -> data_folders 'reads the files a fix changes (read-only)' {
     technology 'Files'
     metadata {
       via 'mendel_api.services.data.edits:change'
@@ -473,7 +473,7 @@ model {
     }
   }
   comeni.wiener.nextflow -> docker_host 'starts each step as a container on'
-  comeni.wiener.nextflow -> data 'reads the input files from, where they are (read-only)'
+  comeni.wiener.nextflow -> data_folders 'reads the input files from, where they are (read-only)'
   comeni.wiener.nextflow -> comeni.wiener.ingest 'posts each event, with the run\'s secret, to'
   comeni.wiener.nextflow -> comeni.tools.measure_step 'runs, when the pipeline measures a fact'
   comeni.wiener.nextflow -> comeni.run_files 'writes working files and results to'
@@ -513,7 +513,7 @@ model {
       via 'wiener_api.terminal:create_app'
     }
   }
-  comeni.wiener.term -> data 'opens shells that can read (read-only)' {
+  comeni.wiener.term -> data_folders 'opens shells that can read (read-only)' {
     technology 'Files'
     metadata {
       via 'wiener_api.terminal:create_app'

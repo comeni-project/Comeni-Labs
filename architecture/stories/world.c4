@@ -11,7 +11,7 @@ views {
       providers,
       github,
       docker_host,
-      data
+      data_folders
     autoLayout LeftRight
   }
 }

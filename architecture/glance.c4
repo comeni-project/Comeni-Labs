@@ -241,7 +241,7 @@ model {
     }
   }
   glance.mendel.builder -[glance]-> glance.mendel.your_data 'reads the facts about your data from'
-  glance.mendel.your_data -[glance]-> data 'reads your folders in place, never copying them' {
+  glance.mendel.your_data -[glance]-> data_folders 'reads your folders in place, never copying them' {
     metadata {
       via 'mendel_api.services.data.scan:scan'
     }
@@ -329,7 +329,7 @@ views {
     include glance.mendel, glance.mendel.*
     include glance.forge, glance.forge.*
     include glance.wiener, glance.wiener.*
-    include providers, nfcore, github, docker_host, data, clusters, outputs
+    include providers, nfcore, github, docker_host, data_folders, clusters, outputs
     include
       glance.mendel.builder with {
         navigateTo components_comeni_mendel_ai_worker
@@ -377,7 +377,7 @@ views {
       researcher, agents
     }
     rank sink {
-      providers, nfcore, github, docker_host, data, clusters, outputs
+      providers, nfcore, github, docker_host, data_folders, clusters, outputs
     }
     autoLayout LeftRight 120 50
   }

@@ -25,7 +25,7 @@ model {
   docker_host = external 'Docker on this machine' {
     description 'Runs each pipeline step in its own container, pinned by digest'
   }
-  data = external 'Your data folders' {
+  data_folders = external 'Your data folders' {
     description 'Sequencing files and references, read where they are and never copied'
   }
   agents = external 'Other agents' {
@@ -46,7 +46,7 @@ model {
   comeni -> github 'follows registry releases and proposes forged tools to'
   comeni -> nfcore 'reads modules to forge from'
   comeni -> docker_host 'runs each pipeline step in a container on'
-  comeni -> data 'measures facts about, in place'
+  comeni -> data_folders 'measures facts about, in place'
   comeni -> otlp 'sends run telemetry to, when turned on'
   docker_host -> registries 'pulls tool images by digest from'
 }

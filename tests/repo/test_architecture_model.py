@@ -237,3 +237,15 @@ def test_every_glance_arrow_is_backed_by_the_code(model):
             wrong.append(f"{arrow}: {missing}")
     assert not unbacked, f"glance arrows the code does not back: {unbacked}"
     assert not wrong, f"via naming nothing: {wrong}"
+
+
+OVERVIEW_LIMIT = 16
+"""Boxes the containers overview may hold. C4's reference container diagram has 8; past about 16 a
+fitted view stops being readable (audit, 2026-12-05). The part views hold the rest."""
+
+
+def test_the_containers_overview_stays_small(model):
+    nodes = model["views"]["containers"]["nodes"]
+    leaves = [n["id"] for n in nodes if not n.get("children")]
+    assert leaves
+    assert len(leaves) <= OVERVIEW_LIMIT, f"{len(leaves)} boxes: {sorted(leaves)}"

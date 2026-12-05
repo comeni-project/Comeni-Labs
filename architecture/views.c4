@@ -4,17 +4,35 @@
 views {
   view containers of comeni {
     title 'Containers: what Comeni is made of'
-    description 'C4 level 2: every running part, the stores, and what each asks of the others'
-    include *
-    exclude comeni.lib, comeni.app
-    exclude comeni.mendel.*, comeni.wiener.*, comeni.tools.*
-    include comeni.mendel.*, comeni.wiener.*, comeni.tools.*
-    exclude * where kind is component or kind is library or kind is application or kind is codebase
-    // A thin entry into one library opens that library's view (its level 3).
+    description 'C4 level 2, overview: the services that run, where data is kept, and the systems outside. Open Mendel, Wiener or the tools for every part.'
+    include researcher, operator
+    include comeni.web
     include
-      comeni.mendel.inspect_child with {
-        navigateTo library_comeni_inspect
+      comeni.mendel with {
+        navigateTo containers_mendel
       }
+    include comeni.mendel.api, comeni.mendel.worker, comeni.mendel.ai_worker
+    include
+      comeni.wiener with {
+        navigateTo containers_wiener
+      }
+    include comeni.wiener.api, comeni.wiener.ingest, comeni.wiener.worker
+    include comeni.mendel_db, comeni.wiener_db, comeni.queue
+    include providers, github, docker_host, data_folders
+    rank source {
+      researcher, operator
+    }
+    rank sink {
+      comeni.mendel_db, comeni.wiener_db, comeni.queue
+    }
+    autoLayout TopBottom 100 60
+  }
+
+  view containers_tools of comeni.tools {
+    title 'Containers: the commands'
+    description 'C4 level 2, focused: the commands people and pipelines run, outside the services'
+    include *
+    // A thin entry into one library opens that library's view (its level 3).
     include
       comeni.tools.measure_step with {
         navigateTo library_comeni_inspect
@@ -27,6 +45,7 @@ views {
       comeni.tools.vendor_cli with {
         navigateTo library_comeni_vendor
       }
+    exclude * where kind is component or kind is library or kind is application or kind is codebase
     autoLayout TopBottom
   }
 
@@ -36,6 +55,11 @@ views {
     include *
     include comeni.mendel.* ->, -> comeni.mendel.*
     exclude * where kind is component or kind is library or kind is application or kind is codebase
+    // A thin entry into one library opens that library's view (its level 3).
+    include
+      comeni.mendel.inspect_child with {
+        navigateTo library_comeni_inspect
+      }
     autoLayout TopBottom
   }
 

@@ -15,7 +15,7 @@ views {
       comeni.lib.mendel_resolver.resolution with {
         title 'The rules engine'
       },
-      data,
+      data_folders,
       comeni.lib.mendel_compiler.emit with {
         title 'The Nextflow writer'
       },
@@ -27,7 +27,7 @@ views {
     comeni.mendel.ai_worker -> providers 'asks the model what to do next'
     comeni.mendel.ai_worker <- providers 'answers with tool calls only, never pipeline code'
     comeni.mendel.ai_worker -> comeni.lib.mendel_resolver.resolution 'builds: resolve every choice'
-    comeni.mendel.api -> data 'measures facts about your data, in place, in a child process'
+    comeni.mendel.api -> data_folders 'measures facts about your data, in place, in a child process'
     comeni.mendel.api -> comeni.lib.mendel_resolver.resolution 'hands over the measured facts'
     alt {
       when 'the data and the goal force it, or the registry has a convention (tiers 1 and 2)' {
