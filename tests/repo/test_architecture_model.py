@@ -180,3 +180,60 @@ def test_every_via_names_a_real_call_site(model):
                 wrong.append(f"{arrow}: {cited}")
     assert not missing, f"arrows with no via: {missing}"
     assert not wrong, f"via naming nothing: {wrong}"
+
+
+def _cited(via: str) -> list[str]:
+    """Each call site a `via` names that does not exist."""
+    wrong = []
+    for cited in (v.strip() for v in via.split(",")):
+        if cited.startswith("frontend/"):
+            ok = cited.startswith("frontend/src/") and (ROOT / cited).is_file()
+        else:
+            module, _, name = cited.partition(":")
+            ok = bool(name) and _defines(module, name)
+        if not ok:
+            wrong.append(cited)
+    return wrong
+
+
+def test_every_glance_arrow_is_backed_by_the_code(model):
+    """"Comeni at a glance" (architecture/glance.c4) draws capabilities that stand for real code.
+    An arrow between two of them must match an import between that code (a generated `uses` or
+    `runs` arrow, at any depth); an arrow out of one to anything else must name a real call site
+    in `via`. Only arrows tagged #planned are exempt; an unbuilt capability stands for nothing."""
+    elements = model["elements"]
+    stands = {i: (e.get("metadata") or {}).get("stands_for") for i, e in elements.items()
+              if e["kind"] == "capability"}
+    assert stands, "no capabilities: is architecture/glance.c4 in the model?"
+    planned = {i for i, e in elements.items() if "planned" in (e.get("tags") or [])}
+    unmapped = sorted(i for i, s in stands.items()
+                      if i not in planned and (not s or s not in elements))
+    assert not unmapped, f"capabilities standing for no element: {unmapped}"
+
+    code = [(_endpoint(r, "source"), _endpoint(r, "target"))
+            for r in model["relations"].values() if r.get("kind") in ("uses", "runs")]
+
+    def under(item: str, top: str) -> bool:
+        return item == top or item.startswith(top + ".")
+
+    glance = [r for r in model["relations"].values() if r.get("kind") == "glance"]
+    assert glance
+    unbacked, wrong = [], []
+    for relation in glance:
+        if "planned" in (relation.get("tags") or []):
+            continue
+        source, target = _endpoint(relation, "source"), _endpoint(relation, "target")
+        if source not in stands:
+            continue  # a person or an outside system acts; nothing in the code to cite
+        arrow = f"{source} -> {target}"
+        via = (relation.get("metadata") or {}).get("via")
+        if target in stands and not via:
+            a, b = stands[source], stands[target]
+            if not any(under(x, a) and under(y, b) for x, y in code):
+                unbacked.append(f"{arrow} ({a} imports nothing of {b})")
+        elif not via:
+            unbacked.append(f"{arrow} (no via)")
+        elif missing := _cited(via):
+            wrong.append(f"{arrow}: {missing}")
+    assert not unbacked, f"glance arrows the code does not back: {unbacked}"
+    assert not wrong, f"via naming nothing: {wrong}"

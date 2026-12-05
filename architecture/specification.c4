@@ -77,6 +77,35 @@ specification {
     }
   }
 
+  element landscape {
+    notation 'Comeni at a glance: its parts and what each does'
+    style {
+      opacity 3%
+      border none
+    }
+  }
+  element part {
+    notation 'A part of Comeni: Mendel, the Forge or Wiener'
+    style {
+      opacity 8%
+      border dashed
+    }
+  }
+  element capability {
+    notation 'What a part does; it stands for real code, and opens its view'
+    style {
+      size large
+    }
+  }
+  element deliverable {
+    notation 'What you get at the end'
+    style {
+      shape document
+      color green
+      size large
+    }
+  }
+
   // ---- Engine flows (generated from comeni_flow) ----------------------------------------
   element flow {
     notation 'A flow the engine runs, drawn from its declaration'

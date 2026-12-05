@@ -5817,3 +5817,6 @@ contract gained `pad: 4` (comeni-registry `multiqc-pad`, 5f2407b).
 - 2026-12-05, readable C4 views (plan 2026-12-05-architecture-c4-readability):
   `test_every_package_says_which_part_of_comeni_it_belongs_to` failed with `part:` removed from comeni-vendor's
   `architecture.yml` (`assert ['comeni-vendor'] == []`), and passes restored.
+  `test_every_glance_arrow_is_backed_by_the_code` failed with an invented `glance.mendel.inspect -[glance]->
+  glance.wiener.recorder` (`comeni.lib.comeni_inspect imports nothing of comeni.lib.wiener_core`), and with the
+  registry arrow's via changed to `mendel_resolver.layers:loaded` (`via naming nothing`); passes restored.

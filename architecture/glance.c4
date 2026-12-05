@@ -1,0 +1,384 @@
+// Comeni at a glance: the first view. Mendel, the Forge and Wiener, the few capabilities in each
+// that explain the product, and what you get at the end. After the operator's sketch (2026-12-05).
+//
+// Each capability stands for real code (`metadata { stands_for '<element id>' }`) and opens its
+// view. Arrows are kind `glance`. Between two capabilities, an import between the code they stand
+// for must back the arrow (the generated `uses`/`runs`); any other arrow out of a capability names
+// the function that makes the call in `via`. tests/repo/test_architecture_model.py checks both.
+// Parts not built yet are tagged #planned, stand for nothing and carry no `via`.
+
+model {
+  glance = landscape 'Comeni' {
+    description 'Mendel builds the pipeline, the Forge adds the tools it builds with, Wiener runs it'
+
+    app = capability 'The app' {
+      description 'Where you describe the analysis, tick your data, build, forge tools and run'
+      technology 'React'
+      icon tech:react
+      style {
+        color shared
+        shape browser
+      }
+      metadata {
+        stands_for 'comeni.web'
+      }
+    }
+
+    mendel = part 'Mendel: describe and build' {
+      style {
+        color mendel
+      }
+      builder = capability 'The builder agent' {
+        description 'Talks with you, uses the engine\'s tools, and chooses only where no rule can, giving its reason'
+        style {
+          color mendel
+        }
+        metadata {
+          stands_for 'comeni.app.mendel_api.builder_agent'
+        }
+      }
+      ai = capability 'AI access' {
+        description 'Any provider, a local model or a subscription; only typed, checked answers come back'
+        style {
+          color mendel
+        }
+        metadata {
+          stands_for 'comeni.lib.comeni_ai'
+        }
+      }
+      mcp = capability 'MCP' {
+        description 'Other agents can use the builder\'s tools'
+        style {
+          color mendel
+        }
+        metadata {
+          stands_for 'comeni.app.mendel_api.mcp'
+        }
+      }
+      your_data = capability 'Your data' {
+        description 'Finds the samples in your folders and what kind of data they are, without AI'
+        style {
+          color mendel
+        }
+        metadata {
+          stands_for 'comeni.app.mendel_api.data'
+        }
+      }
+      inspect = capability 'Data inspection' {
+        description 'Measures facts from each file in a separate process with hard limits'
+        style {
+          color mendel
+        }
+        metadata {
+          stands_for 'comeni.lib.comeni_inspect'
+        }
+      }
+      pipeline = capability 'The pipeline being built' {
+        description 'Every change, by you or the agent, is settled and written out again at once'
+        style {
+          color mendel
+        }
+        metadata {
+          stands_for 'comeni.app.mendel_api.drafts'
+        }
+      }
+      rules = capability 'The rule system' {
+        description 'Works backward from your goal and settles each choice by tier: forced, convention, measured or undecided'
+        style {
+          color mendel
+        }
+        metadata {
+          stands_for 'comeni.lib.mendel_resolver'
+        }
+      }
+      compiler = capability 'The compiler' {
+        description 'Writes the settled pipeline as runnable Nextflow and checks it against each tool\'s contract'
+        style {
+          color mendel
+        }
+        metadata {
+          stands_for 'comeni.lib.mendel_compiler'
+        }
+      }
+      memory = capability 'AI memory' {
+        #planned
+        description 'Planned: remembers past conversations and decisions across builds'
+        style {
+          color muted
+        }
+      }
+    }
+
+    forge = part 'The Forge: add and maintain tools' {
+      style {
+        color forge
+      }
+      forging = capability 'The forge' {
+        description 'Turns an nf-core module into a Comeni tool: the AI drafts, a person approves'
+        style {
+          color forge
+        }
+        metadata {
+          stands_for 'comeni.app.mendel_api.forge'
+        }
+      }
+      engine = capability 'Forge engine' {
+        description 'The catalogue, forging, testing and publishing'
+        style {
+          color forge
+        }
+        metadata {
+          stands_for 'comeni.lib.mendel_forge'
+        }
+      }
+      vendor = capability 'Vendoring' {
+        description 'Fetches a tool\'s source and pins its container images by digest'
+        style {
+          color forge
+        }
+        metadata {
+          stands_for 'comeni.lib.comeni_vendor'
+        }
+      }
+      registry = capability 'The tool registry' {
+        description 'Every tool\'s contract, formats, measurers and rules, from comeni-registry releases'
+        style {
+          color forge
+          shape storage
+        }
+        metadata {
+          stands_for 'comeni.registry'
+        }
+      }
+    }
+
+    wiener = part 'Wiener: run and watch' {
+      style {
+        color wiener
+      }
+      runs = capability 'Runs' {
+        description 'Takes the kept pipeline, starts the run and reports on it live'
+        style {
+          color wiener
+        }
+        metadata {
+          stands_for 'comeni.app.wiener_api.runs'
+        }
+      }
+      launcher = capability 'The launcher' {
+        description 'Starts Nextflow for each run, on this machine'
+        style {
+          color wiener
+        }
+        metadata {
+          stands_for 'comeni.app.wiener_api.launcher'
+        }
+      }
+      intake = capability 'Event intake' {
+        description 'Records every event Nextflow sends while it runs'
+        style {
+          color wiener
+        }
+        metadata {
+          stands_for 'comeni.app.wiener_api.event_intake'
+        }
+      }
+      recorder = capability 'The run recorder' {
+        description 'Folds the events into the run\'s state, the same way every time'
+        style {
+          color wiener
+        }
+        metadata {
+          stands_for 'comeni.lib.wiener_core'
+        }
+      }
+      diagnosis = capability 'Wiener AI' {
+        #planned
+        description 'Planned: explains why a run failed and suggests a fix'
+        style {
+          color muted
+        }
+      }
+    }
+  }
+
+  clusters = external 'Kubernetes or AWS Batch' {
+    #planned
+    description 'Planned: the profiles are written into every pipeline today, but runs launch only on this machine'
+    style {
+      color muted
+    }
+  }
+
+  outputs = deliverable 'What you get' {
+    description 'A reproducible pipeline (pipeline.yml and its Nextflow), every decision with who made it and why, the run\'s results and record, and the tools\' citations'
+  }
+
+  // ---- Mendel ------------------------------------------------------------------------
+  researcher -[glance]-> glance.app 'describes, reviews and runs analyses in'
+  glance.app -[glance]-> glance.mendel.builder 'you describe the analysis to' {
+    metadata {
+      via 'frontend/src/api/client.ts'
+    }
+  }
+  agents -[glance]-> glance.mendel.mcp 'use the builder\'s tools through'
+  glance.mendel.mcp -[glance]-> glance.mendel.builder 'hands other agents the tools of'
+  glance.mendel.builder -[glance]-> glance.mendel.ai 'asks the model what to do next through' {
+    #ai_sees
+    style {
+      color amber
+      line solid
+    }
+  }
+  glance.mendel.ai -[glance]-> providers 'sends the prompt to, and checks each typed answer from' {
+    #ai_sees
+    style {
+      color amber
+      line solid
+    }
+    metadata {
+      via 'comeni_ai.client:Client'
+    }
+  }
+  glance.mendel.builder -[glance]-> glance.mendel.your_data 'reads the facts about your data from'
+  glance.mendel.your_data -[glance]-> data 'reads your folders in place, never copying them' {
+    metadata {
+      via 'mendel_api.services.data.scan:scan'
+    }
+  }
+  glance.mendel.your_data -[glance]-> glance.mendel.inspect 'measures each sample file with'
+  glance.mendel.builder -[glance]-> glance.mendel.pipeline 'changes the pipeline in'
+  glance.mendel.pipeline -[glance]-> glance.mendel.rules 'settles every choice with'
+  glance.mendel.pipeline -[glance]-> glance.mendel.compiler 'writes and checks the Nextflow with'
+  glance.mendel.rules -[glance]-> glance.forge.registry 'reads tools, formats and rules from' {
+    metadata {
+      via 'mendel_resolver.layers:load'
+    }
+  }
+  glance.mendel.pipeline -[glance]-> outputs 'keeps pipeline.yml, with every decision and its reason, as' {
+    metadata {
+      via 'mendel_api.services.drafts:keep'
+    }
+  }
+  glance.mendel.builder -[glance]-> glance.mendel.memory 'remembers across conversations in' {
+    #planned
+  }
+
+  // ---- The Forge -----------------------------------------------------------------------
+  glance.app -[glance]-> glance.forge.forging 'you add a tool through' {
+    metadata {
+      via 'frontend/src/api/client.ts'
+    }
+  }
+  glance.forge.forging -[glance]-> nfcore 'reads the module catalogue from' {
+    metadata {
+      via 'mendel_api.services.catalogue:run_sync'
+    }
+  }
+  glance.forge.forging -[glance]-> glance.mendel.ai 'asks the model to draft and review a tool through' {
+    #ai_sees
+    style {
+      color amber
+      line solid
+    }
+  }
+  glance.forge.forging -[glance]-> glance.forge.engine 'drafts, tests and publishes each tool with'
+  glance.forge.engine -[glance]-> glance.forge.vendor 'fetches source and pins images with'
+  glance.forge.forging -[glance]-> github 'proposes each tool as a pull request to' {
+    metadata {
+      via 'mendel_api.services.github_publisher:GitHubPublisher'
+    }
+  }
+  github -[glance]-> glance.forge.registry 'each release is downloaded into'
+
+  // ---- Wiener --------------------------------------------------------------------------
+  glance.app -[glance]-> glance.wiener.runs 'you run the kept pipeline and watch it through' {
+    metadata {
+      via 'frontend/src/wiener/api/client.ts'
+    }
+  }
+  glance.wiener.runs -[glance]-> glance.wiener.launcher 'starts each run with'
+  glance.wiener.launcher -[glance]-> docker_host 'starts Nextflow, each step in its own container, on' {
+    metadata {
+      via 'wiener_api.services.launcher:launch'
+    }
+  }
+  docker_host -[glance]-> glance.wiener.intake 'Nextflow posts every event to'
+  glance.wiener.intake -[glance]-> glance.wiener.recorder 'folds each event into the run\'s state with'
+  glance.wiener.runs -[glance]-> glance.wiener.recorder 'shows progress and the outcome from'
+  glance.wiener.runs -[glance]-> outputs 'adds the run\'s results and record to' {
+    metadata {
+      via 'wiener_api.services.launcher:results_dir'
+    }
+  }
+  glance.wiener.launcher -[glance]-> clusters 'launches on' {
+    #planned
+  }
+  glance.wiener.recorder -[glance]-> glance.wiener.diagnosis 'hands a failed run to' {
+    #planned
+  }
+}
+
+views {
+  view index {
+    title 'Comeni at a glance'
+    description 'Mendel builds a pipeline from your description, the Forge adds the tools it builds with, Wiener runs it. Amber arrows are where data reaches an AI model; faded boxes are planned.'
+
+    include researcher, agents
+    include glance.app
+    include glance.mendel, glance.mendel.*
+    include glance.forge, glance.forge.*
+    include glance.wiener, glance.wiener.*
+    include providers, nfcore, github, docker_host, data, clusters, outputs
+    include
+      glance.mendel.builder with {
+        navigateTo components_comeni_mendel_ai_worker
+      }
+    include
+      glance.mendel.rules with {
+        navigateTo library_mendel_resolver
+      }
+    include
+      glance.mendel.compiler with {
+        navigateTo library_mendel_compiler
+      }
+    include
+      glance.mendel.inspect with {
+        navigateTo library_comeni_inspect
+      }
+    include
+      glance.mendel.ai with {
+        navigateTo library_comeni_ai
+      }
+    include
+      glance.forge.engine with {
+        navigateTo library_mendel_forge
+      }
+    include
+      glance.forge.vendor with {
+        navigateTo library_comeni_vendor
+      }
+    include
+      glance.wiener.recorder with {
+        navigateTo library_wiener_core
+      }
+    include
+      glance.wiener.runs with {
+        navigateTo components_comeni_wiener_api
+      }
+    include
+      glance.app with {
+        navigateTo components_comeni_web
+      }
+    style element.tag = #planned {
+      opacity 40%
+    }
+    rank source {
+      researcher, agents
+    }
+    rank sink {
+      providers, nfcore, github, docker_host, data, clusters, outputs
+    }
+    autoLayout LeftRight 120 50
+  }
+}
