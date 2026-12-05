@@ -1,6 +1,6 @@
 # Architecture as code, revision 3: readable C4 views
 
-**Status:** draft for approval, 2026-12-05. Follows the C4 audit of 2026-12-05 (published privately
+**Status:** approved 2026-12-05 (unbuilt parts drawn as planned). Follows the C4 audit of 2026-12-05 (published privately
 to the operator: screenshots of every view against c4model.com's review checklist). Builds on
 [the C4 levels](2026-12-03-architecture-c4-levels-design.md) (PR #626). The flowcharts are out of
 scope: the operator will build them.
@@ -73,8 +73,10 @@ The operator's decisions (2026-12-05):
   distinct colour with a key entry.
 - **"What you get"** is one element listing the outputs that exist: the reproducible pipeline
   (`pipeline.yml`), its decisions and reasons, the run's results, and the tools' citations.
-- **Unbuilt parts are left out** (AI memory, a Wiener AI, launching on Kubernetes or AWS
-  Batch), as with the flowcharts. *Open:* the operator may prefer them dashed with `#planned`.
+- **Unbuilt parts are drawn, marked planned** (operator, 2026-12-05): AI memory, a Wiener AI,
+  and launching on Kubernetes or AWS Batch (whose profiles are emitted today but not launched).
+  Each is an element or arrow tagged `#planned`, drawn dashed and faded, with a key entry. They
+  carry no `via`, and the via check skips `#planned`.
 - It becomes the first view (`index`), with the current landscape kept as `landscape`.
 
 ### 3. Level 2, split
@@ -136,6 +138,3 @@ The operator's decisions (2026-12-05):
 - Changing what the model says about the code.
 - Removing components or arrows from level 3.
 
-## Open for the operator
-
-- Unbuilt parts on "at a glance": left out (default) or dashed?
