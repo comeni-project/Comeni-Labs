@@ -3,11 +3,13 @@
 views {
   view components_comeni_mendel_ai_worker of comeni.mendel.ai_worker {
     title 'Components of AI worker'
-    description 'Level 3: what AI worker runs (solid arrows), what that uses inside it, and the libraries it uses (below)'
+    description 'Level 3: inside AI worker. \'What it starts\' holds the parts it starts; the rest are used inside it; the libraries it uses are at the bottom'
     exclude * where tag is #crosscutting or tag is #test_support or tag is #migrations
-    include comeni.mendel.ai_worker
     group 'AI worker' {
-      include comeni.app.mendel_api.builder_agent, comeni.app.mendel_api.data, comeni.app.mendel_api.drafts, comeni.app.mendel_api.forge, comeni.app.mendel_api.pipeline_build, comeni.app.mendel_api.registry, comeni.app.mendel_api.rules_learning
+      group 'What it starts' {
+        include comeni.app.mendel_api.builder_agent, comeni.app.mendel_api.forge, comeni.app.mendel_api.rules_learning
+      }
+      include comeni.app.mendel_api.data, comeni.app.mendel_api.drafts, comeni.app.mendel_api.pipeline_build, comeni.app.mendel_api.registry
     }
     group 'Libraries it uses' {
       include comeni.lib.comeni_ai, comeni.lib.comeni_core, comeni.lib.comeni_flow, comeni.lib.comeni_vendor, comeni.lib.mendel_authoring, comeni.lib.mendel_compiler, comeni.lib.mendel_forge, comeni.lib.mendel_resolver
@@ -155,9 +157,6 @@ views {
         color muted
         line dotted
       }
-    rank source {
-      comeni.mendel.ai_worker
-    }
     rank sink {
       comeni.lib.comeni_ai, comeni.lib.comeni_core, comeni.lib.comeni_flow, comeni.lib.comeni_vendor, comeni.lib.mendel_authoring, comeni.lib.mendel_compiler, comeni.lib.mendel_forge, comeni.lib.mendel_resolver
     }
@@ -166,11 +165,13 @@ views {
 
   view components_comeni_mendel_api of comeni.mendel.api {
     title 'Components of Mendel API'
-    description 'Level 3: what Mendel API runs (solid arrows), what that uses inside it, and the libraries it uses (below)'
+    description 'Level 3: inside Mendel API. \'What it starts\' holds the parts it starts; the rest are used inside it; the libraries it uses are at the bottom'
     exclude * where tag is #crosscutting or tag is #test_support or tag is #migrations
-    include comeni.mendel.api
     group 'Mendel API' {
-      include comeni.app.mendel_api.builder_agent, comeni.app.mendel_api.data, comeni.app.mendel_api.drafts, comeni.app.mendel_api.forge, comeni.app.mendel_api.gates, comeni.app.mendel_api.mcp, comeni.app.mendel_api.model_setup, comeni.app.mendel_api.pipeline_build, comeni.app.mendel_api.registry, comeni.app.mendel_api.rules_learning
+      group 'What it starts' {
+        include comeni.app.mendel_api.data, comeni.app.mendel_api.drafts, comeni.app.mendel_api.forge, comeni.app.mendel_api.mcp, comeni.app.mendel_api.model_setup, comeni.app.mendel_api.pipeline_build, comeni.app.mendel_api.registry, comeni.app.mendel_api.rules_learning
+      }
+      include comeni.app.mendel_api.builder_agent, comeni.app.mendel_api.gates
     }
     group 'Libraries it uses' {
       include comeni.lib.comeni_ai, comeni.lib.comeni_core, comeni.lib.comeni_flow, comeni.lib.comeni_inspect, comeni.lib.comeni_vendor, comeni.lib.dag_core, comeni.lib.mendel_authoring, comeni.lib.mendel_compiler, comeni.lib.mendel_forge, comeni.lib.mendel_resolver
@@ -353,9 +354,6 @@ views {
         color muted
         line dotted
       }
-    rank source {
-      comeni.mendel.api
-    }
     rank sink {
       comeni.lib.comeni_ai, comeni.lib.comeni_core, comeni.lib.comeni_flow, comeni.lib.comeni_inspect, comeni.lib.comeni_vendor, comeni.lib.dag_core, comeni.lib.mendel_authoring, comeni.lib.mendel_compiler, comeni.lib.mendel_forge, comeni.lib.mendel_resolver
     }
@@ -364,11 +362,13 @@ views {
 
   view components_comeni_mendel_worker of comeni.mendel.worker {
     title 'Components of Mendel worker'
-    description 'Level 3: what Mendel worker runs (solid arrows), what that uses inside it, and the libraries it uses (below)'
+    description 'Level 3: inside Mendel worker. \'What it starts\' holds the parts it starts; the rest are used inside it; the libraries it uses are at the bottom'
     exclude * where tag is #crosscutting or tag is #test_support or tag is #migrations
-    include comeni.mendel.worker
     group 'Mendel worker' {
-      include comeni.app.mendel_api.builder_agent, comeni.app.mendel_api.data, comeni.app.mendel_api.drafts, comeni.app.mendel_api.forge, comeni.app.mendel_api.gates, comeni.app.mendel_api.pipeline_build, comeni.app.mendel_api.registry, comeni.app.mendel_api.retention, comeni.lib.mendel_forge.catalogue, comeni.lib.mendel_forge.forging, comeni.lib.mendel_forge.publishing, comeni.lib.mendel_forge.state, comeni.lib.mendel_forge.testing
+      group 'What it starts' {
+        include comeni.app.mendel_api.builder_agent, comeni.app.mendel_api.data, comeni.app.mendel_api.forge, comeni.app.mendel_api.gates, comeni.app.mendel_api.registry, comeni.app.mendel_api.retention, comeni.lib.mendel_forge.catalogue
+      }
+      include comeni.app.mendel_api.drafts, comeni.app.mendel_api.pipeline_build, comeni.lib.mendel_forge.forging, comeni.lib.mendel_forge.publishing, comeni.lib.mendel_forge.state, comeni.lib.mendel_forge.testing
     }
     group 'Libraries it uses' {
       include comeni.lib.comeni_ai, comeni.lib.comeni_core, comeni.lib.comeni_flow, comeni.lib.comeni_inspect, comeni.lib.comeni_vendor, comeni.lib.mendel_authoring, comeni.lib.mendel_compiler, comeni.lib.mendel_resolver
@@ -576,9 +576,6 @@ views {
         color muted
         line dotted
       }
-    rank source {
-      comeni.mendel.worker
-    }
     rank sink {
       comeni.lib.comeni_ai, comeni.lib.comeni_core, comeni.lib.comeni_flow, comeni.lib.comeni_inspect, comeni.lib.comeni_vendor, comeni.lib.mendel_authoring, comeni.lib.mendel_compiler, comeni.lib.mendel_resolver
     }
@@ -587,25 +584,26 @@ views {
 
   view components_comeni_web of comeni.web {
     title 'Components of The app'
-    description 'Level 3: what The app runs (solid arrows), what that uses inside it, and the libraries it uses (below)'
+    description 'Level 3: inside The app. \'What it starts\' holds the parts it starts; the rest are used inside it; the libraries it uses are at the bottom'
     exclude * where tag is #crosscutting or tag is #test_support or tag is #migrations
-    include comeni.web
     group 'The app' {
-      include comeni.app.frontend.analysis, comeni.app.frontend.app, comeni.app.frontend.build, comeni.app.frontend.forge, comeni.app.frontend.home, comeni.app.frontend.preferences, comeni.app.frontend.registry, comeni.app.frontend.wiener
-    }
-    rank source {
-      comeni.web
+      group 'What it starts' {
+        include comeni.app.frontend.app
+      }
+      include comeni.app.frontend.analysis, comeni.app.frontend.build, comeni.app.frontend.forge, comeni.app.frontend.home, comeni.app.frontend.preferences, comeni.app.frontend.registry, comeni.app.frontend.wiener
     }
     autoLayout TopBottom 110 50
   }
 
   view components_comeni_wiener_api of comeni.wiener.api {
     title 'Components of Wiener API'
-    description 'Level 3: what Wiener API runs (solid arrows), what that uses inside it, and the libraries it uses (below)'
+    description 'Level 3: inside Wiener API. \'What it starts\' holds the parts it starts; the rest are used inside it; the libraries it uses are at the bottom'
     exclude * where tag is #crosscutting or tag is #test_support or tag is #migrations
-    include comeni.wiener.api
     group 'Wiener API' {
-      include comeni.app.wiener_api.artifacts, comeni.app.wiener_api.event_intake, comeni.app.wiener_api.launcher, comeni.app.wiener_api.live_stream, comeni.app.wiener_api.runs
+      group 'What it starts' {
+        include comeni.app.wiener_api.runs
+      }
+      include comeni.app.wiener_api.artifacts, comeni.app.wiener_api.event_intake, comeni.app.wiener_api.launcher, comeni.app.wiener_api.live_stream
     }
     group 'Libraries it uses' {
       include comeni.lib.comeni_core, comeni.lib.dag_core, comeni.lib.wiener_core
@@ -658,9 +656,6 @@ views {
         color muted
         line dotted
       }
-    rank source {
-      comeni.wiener.api
-    }
     rank sink {
       comeni.lib.comeni_core, comeni.lib.dag_core, comeni.lib.wiener_core
     }
@@ -669,11 +664,13 @@ views {
 
   view components_comeni_wiener_ingest of comeni.wiener.ingest {
     title 'Components of Event intake'
-    description 'Level 3: what Event intake runs (solid arrows), what that uses inside it, and the libraries it uses (below)'
+    description 'Level 3: inside Event intake. \'What it starts\' holds the parts it starts; the rest are used inside it; the libraries it uses are at the bottom'
     exclude * where tag is #crosscutting or tag is #test_support or tag is #migrations
-    include comeni.wiener.ingest
     group 'Event intake' {
-      include comeni.app.wiener_api.event_intake, comeni.app.wiener_api.launcher, comeni.app.wiener_api.live_stream, comeni.app.wiener_api.runs
+      group 'What it starts' {
+        include comeni.app.wiener_api.event_intake
+      }
+      include comeni.app.wiener_api.launcher, comeni.app.wiener_api.live_stream, comeni.app.wiener_api.runs
     }
     group 'Libraries it uses' {
       include comeni.lib.comeni_core, comeni.lib.wiener_core
@@ -716,9 +713,6 @@ views {
         color muted
         line dotted
       }
-    rank source {
-      comeni.wiener.ingest
-    }
     rank sink {
       comeni.lib.comeni_core, comeni.lib.wiener_core
     }
@@ -727,25 +721,26 @@ views {
 
   view components_comeni_wiener_term of comeni.wiener.term {
     title 'Components of Run console'
-    description 'Level 3: what Run console runs (solid arrows), what that uses inside it, and the libraries it uses (below)'
+    description 'Level 3: inside Run console. \'What it starts\' holds the parts it starts; the rest are used inside it; the libraries it uses are at the bottom'
     exclude * where tag is #crosscutting or tag is #test_support or tag is #migrations
-    include comeni.wiener.term
     group 'Run console' {
-      include comeni.app.wiener_api.launcher, comeni.app.wiener_api.terminals
-    }
-    rank source {
-      comeni.wiener.term
+      group 'What it starts' {
+        include comeni.app.wiener_api.terminals
+      }
+      include comeni.app.wiener_api.launcher
     }
     autoLayout TopBottom 110 50
   }
 
   view components_comeni_wiener_worker of comeni.wiener.worker {
     title 'Components of Wiener worker'
-    description 'Level 3: what Wiener worker runs (solid arrows), what that uses inside it, and the libraries it uses (below)'
+    description 'Level 3: inside Wiener worker. \'What it starts\' holds the parts it starts; the rest are used inside it; the libraries it uses are at the bottom'
     exclude * where tag is #crosscutting or tag is #test_support or tag is #migrations
-    include comeni.wiener.worker
     group 'Wiener worker' {
-      include comeni.app.wiener_api.artifacts, comeni.app.wiener_api.event_intake, comeni.app.wiener_api.launcher, comeni.app.wiener_api.live_stream, comeni.app.wiener_api.retention, comeni.app.wiener_api.runs, comeni.lib.wiener_core.derived_views, comeni.lib.wiener_core.events, comeni.lib.wiener_core.policy, comeni.lib.wiener_core.state
+      group 'What it starts' {
+        include comeni.app.wiener_api.event_intake, comeni.app.wiener_api.launcher, comeni.app.wiener_api.live_stream, comeni.app.wiener_api.retention, comeni.lib.wiener_core.policy, comeni.lib.wiener_core.state
+      }
+      include comeni.app.wiener_api.artifacts, comeni.app.wiener_api.runs, comeni.lib.wiener_core.derived_views, comeni.lib.wiener_core.events
     }
     group 'Libraries it uses' {
       include comeni.lib.comeni_core
@@ -783,9 +778,6 @@ views {
         color muted
         line dotted
       }
-    rank source {
-      comeni.wiener.worker
-    }
     rank sink {
       comeni.lib.comeni_core
     }

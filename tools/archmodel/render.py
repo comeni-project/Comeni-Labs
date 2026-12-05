@@ -166,14 +166,14 @@ def _hidden(files: dict[str, PackageFile]) -> set[str]:
 CORE = "comeni.lib.comeni_core"
 """The shared language every package speaks: placed last, so arrows to it all run downward."""
 RANK_GAP, NODE_GAP = 110, 50
-_ABOUT = ("Level 3: what {title} runs (solid arrows), what that uses inside it, and the "
-          "libraries it uses (below)")
+_ABOUT = ("Level 3: inside {title}. 'What it starts' holds the parts it starts; the rest are "
+          "used inside it; the libraries it uses are at the bottom")
 
 
-def _arranged(container: str, others: list[str], inside: list[str],
+def _arranged(others: list[str], inside: list[str],
               by_user: dict[str, set[str]]) -> list[str]:
-    """The rest of a level-3 view: the libraries in a column on the right, their arrows quiet so
-    the container's own arrows read first, and the container on the left."""
+    """The rest of a level-3 view: the libraries in a row at the bottom, their arrows quiet so the
+    container's own arrows read first."""
     lines = []
     if others:
         lines += ["    group 'Libraries it uses' {", f"      include {', '.join(others)}", "    }",
@@ -182,7 +182,6 @@ def _arranged(container: str, others: list[str], inside: list[str],
         lines += _quiet([(component, library) for library in others for component in inside
                          if any(u == library or u.startswith(library + ".")
                                 for u in by_user.get(component, ()))])
-    lines += ["    rank source {", f"      {container}", "    }"]
     if others:
         lines += ["    rank sink {", f"      {', '.join(others)}", "    }"]
     return lines + [f"    autoLayout TopBottom {RANK_GAP} {NODE_GAP}", "  }", ""]
@@ -218,15 +217,20 @@ def views(files: dict[str, PackageFile], root: Path, run, used) -> str:
         runs_only_hidden = not [c for c in components if c not in hidden_ids]
         keep = set(components) if runs_only_hidden else set()
         inside = [c for c in own if c not in hidden_ids or c in keep]
+        # C4 draws a component view inside its container's boundary. What the container starts is
+        # its own first row, which tells it apart from what is only used in-process.
+        started = [c for c in inside if c in components]
+        rest = [c for c in inside if c not in components]
         lines += [f"  view components_{container.replace('.', '_')} of {container} {{",
                   f"    title {quote('Components of ' + title)}",
                   f"    description {quote(_ABOUT.format(title=title))}",
                   f"    exclude * where {hidden}",
-                  # The container's own box: its `runs` arrows say which of the components
-                  # below it runs; one it only uses in-process has no such arrow.
-                  f"    include {container}",
-                  f"    group {quote(title)} {{", f"      include {', '.join(inside)}", "    }"]
-        lines += _arranged(container, others, inside, by_user)
+                  f"    group {quote(title)} {{",
+                  "      group 'What it starts' {", f"        include {', '.join(started)}", "      }"]
+        if rest:
+            lines += [f"      include {', '.join(rest)}"]
+        lines += ["    }"]
+        lines += _arranged(others, inside, by_user)
     for name, file in sorted(files.items()):
         if file.kind != "library":
             continue

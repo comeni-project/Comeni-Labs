@@ -122,12 +122,16 @@ def test_titles_follow_nesting_quotes_and_untitled_parents(tmp_path):
 
 
 def test_a_components_view_shows_what_its_container_runs():
-    """The container's own box is in its level-3 view, so `runs` arrows say which components it
-    runs; a component it only uses in-process has none (final review, minor 3)."""
+    """C4 draws a component view inside its container's boundary, not beside a box of it: what the
+    container starts is a first row of its own, so a component it only uses in-process is told apart
+    without `runs` arrows looping over the view (operator, 2026-12-05)."""
     text = OUT["generated/views-components.c4"]
+    found = runs(FILES, ROOT)
     blocks = text.split("\n  view ")[1:]
     shown = [b for b in blocks if b.startswith("components_")]
     assert shown
     for block in shown:
         container = block.split(" of ", 1)[1].split(" ", 1)[0]
-        assert f"    include {container}\n" in block, container
+        assert f"    include {container}\n" not in block, container
+        started = block.split("group 'What it starts' {\n        include ", 1)[1].split("\n", 1)[0]
+        assert started.split(", ") and set(started.split(", ")) <= found[container], container
