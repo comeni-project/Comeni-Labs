@@ -90,14 +90,14 @@ it("the filters ticked show in the search bar: one comes off alone, Clear all ta
   await vi.waitFor(() => expect(screen.queryByRole("button", { name: /^Remove / })).toBeNull());
 });
 
-it("a tool from a source shown as a sample says so", async () => {
-  at({ ...PAGE, rows: [{ ...PAGE.rows[0], source: "pegi3s", path: "mafft", name: "mafft", preview: true }] });
+it("a tool from a source that ships no module is listed, and says why it cannot be forged", async () => {
+  at({ ...PAGE, rows: [{ ...PAGE.rows[0], source: "pegi3s", path: "mafft", name: "mafft", tool_version: "7.526", state: "not_imported", forgeable: false }] });
   expect(await screen.findByRole("row", { name: /mafft/ })).toBeTruthy();
-  expect(screen.getAllByText("pegi3s · preview").length).toBeGreaterThan(0);
-  expect(screen.getByText(/not synced from pegi3s/)).toBeTruthy();
-  // Nothing was synced, so there is nothing to forge: no button that would fail.
+  expect(screen.queryByText(/preview/)).toBeNull();
+  expect(screen.getAllByText("7.526").length).toBeGreaterThan(0);
+  // pegi3s ships an image, not a Nextflow module: no button that would be refused.
   expect(screen.queryByRole("button", { name: "Forge this" })).toBeNull();
-  expect(screen.getByText("Forging from pegi3s is not built yet.")).toBeTruthy();
+  expect(screen.getByText(/pegi3s ships a container image, not a Nextflow module/)).toBeTruthy();
 });
 
 it("selecting a row fills the panel and links an imported tool", async () => {

@@ -160,7 +160,7 @@ model {
   comeni.app.mendel_api.jobs -[uses]-> comeni.app.mendel_api.retention 'imports catalogue, forge_publish, forge_releases and 3 more'
   comeni.app.mendel_api.jobs -[uses]-> comeni.app.mendel_api.rules_learning 'imports forge_review, forging_ai, proposals'
   comeni.app.mendel_api.jobs -[uses]-> comeni.app.mendel_api.settings 'imports settings'
-  comeni.app.mendel_api.jobs -[uses]-> comeni.lib.mendel_forge.catalogue 'imports Pegi3sSample'
+  comeni.app.mendel_api.jobs -[uses]-> comeni.lib.mendel_forge.catalogue 'imports Pegi3sSource'
   comeni.app.mendel_api.mcp -[uses]-> comeni.app.mendel_api.builder_agent 'imports call, Tool, ToolContext and 1 more'
   comeni.app.mendel_api.mcp -[uses]-> comeni.app.mendel_api.drafts 'imports decisions, drafts'
   comeni.app.mendel_api.mcp -[uses]-> comeni.app.mendel_api.settings 'imports settings'

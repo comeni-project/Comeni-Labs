@@ -12,6 +12,7 @@ views {
       providers,
       github,
       nfcore,
+      pegi3s,
       docker_host,
       data_folders
     rank source {

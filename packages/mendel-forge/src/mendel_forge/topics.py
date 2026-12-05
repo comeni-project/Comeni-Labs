@@ -1,8 +1,9 @@
-"""The catalogue's topics and formats, from what nf-core itself wrote.
+"""The catalogue's topics and formats, from what each source itself wrote.
 
 **nf-core has no topic field**, so topics are derived: a keyword or an EDAM term listed here
-selects its topic. The table is ours to keep and the operator's to adjust (forge part 1 spec,
-§2). A module matching nothing has no topic; it is never given a likely one.
+selects its topic. pegi3s's DIO category names are keywords too (#65). The table is ours to
+keep and the operator's to adjust (forge part 1 spec, §2). A module matching nothing has no
+topic; it is never given a likely one.
 """
 
 import re
@@ -12,7 +13,7 @@ from mendel_forge.model import Channel
 
 TOPICS: dict[str, frozenset[str]] = {
     "genomics": frozenset({
-        "genomics", "genome", "wgs", "wes", "dna", "http://edamontology.org/topic_0622",
+        "genomics", "genome", "wgs", "wes", "dna", "genome analysis", "http://edamontology.org/topic_0622",
     }),
     "metagenomics": frozenset({
         "metagenomics", "metagenome", "taxonomy", "taxonomic profiling", "classification",
@@ -23,7 +24,7 @@ TOPICS: dict[str, frozenset[str]] = {
         "http://edamontology.org/operation_0292", "http://edamontology.org/operation_0492",
     }),
     "assembly": frozenset({
-        "assembly", "assembler", "de novo assembly", "contigs", "scaffolding",
+        "assembly", "assembler", "de novo assembly", "contigs", "scaffolding", "sequence assembly",
         "http://edamontology.org/operation_0310", "http://edamontology.org/topic_0196",
     }),
     "variant calling": frozenset({
@@ -31,7 +32,7 @@ TOPICS: dict[str, frozenset[str]] = {
         "http://edamontology.org/operation_3227", "http://edamontology.org/topic_0199",
     }),
     "quality control": frozenset({
-        "quality control", "qc", "quality", "trimming", "adapters",
+        "quality control", "qc", "quality", "trimming", "adapters", "sequencing quality control",
         "http://edamontology.org/operation_3218", "http://edamontology.org/operation_2428",
     }),
     "transcriptomics": frozenset({
@@ -51,7 +52,8 @@ TOPICS: dict[str, frozenset[str]] = {
         "http://edamontology.org/topic_3383",
     }),
     "phylogenetics": frozenset({
-        "phylogenetics", "phylogeny", "tree", "phylogenetic",
+        "phylogenetics", "phylogeny", "tree", "phylogenetic", "phylogenetic analysis",
+        "phylogenetic inference",
         "http://edamontology.org/topic_0084",
     }),
 }

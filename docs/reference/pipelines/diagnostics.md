@@ -316,3 +316,5 @@ decline to curate one.
 | `MF0530` | an output main.nf marks optional has no `produced_when` |
 | `MF0531` | an input the script reads only under `?:` is marked required |
 | `MF0532` | an nf_inputs entry whose inputs are all optional has no `absent` |
+| `MF0533` | this source ships no Nextflow module to forge from |
+| `MF0534` | the source marks this tool's image as not usable |

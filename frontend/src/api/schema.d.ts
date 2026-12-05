@@ -4489,10 +4489,10 @@ export interface components {
             /** Source */
             source: string;
             /**
-             * Preview
-             * @default false
+             * Forgeable
+             * @default true
              */
-            preview: boolean;
+            forgeable: boolean;
             /** Path */
             path: string;
             /** Name */

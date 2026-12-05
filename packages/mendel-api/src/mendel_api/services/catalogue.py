@@ -16,8 +16,7 @@ import sqlalchemy as sa
 from mendel_forge import state as state_module
 from mendel_forge.model import Problem, UpstreamModule
 from mendel_forge.nfcore.source import TEST_DATASETS, NfCoreSource
-from mendel_forge.pegi3s import PREVIEW_SOURCES
-from mendel_forge.source import CatalogueSource, SourceUnavailable
+from mendel_forge.source import SHIPS_MODULE, CatalogueSource, SourceUnavailable
 from mendel_forge.state import BEST_ORDER, Held, State
 from mendel_forge.topics import ALIASES, canonical, mentioned
 from pydantic import BaseModel
@@ -235,8 +234,8 @@ def last_good_sync() -> CatalogueSync | None:
 
 class ModuleRow(BaseModel):
     source: str
-    preview: bool = False
-    """From a source shown as a sample of what it would look like (pegi3s), not one read."""
+    forgeable: bool = True
+    """Its source ships a Nextflow module to adapt. pegi3s ships images only (#65, `MF0533`)."""
     path: str
     name: str
     description: str | None
@@ -519,7 +518,7 @@ def _row_view(module: CatalogueModule, state: State, held: dict[str, Held]) -> M
     document = UpstreamModule.model_validate(module.document)
     here = held.get(module.path)
     return ModuleRow(
-        source=module.source, preview=module.source in PREVIEW_SOURCES,
+        source=module.source, forgeable=module.source in SHIPS_MODULE,
         path=module.path, name=module.name,
         description=document.description, formats_in=module.formats_in,
         formats_out=module.formats_out, mentions_in=module.mentions_in,

@@ -3533,6 +3533,34 @@ MF0532:
   explanation: |
     Without it the compiler cannot fill the slot when the inputs are left out; assembly would refuse it as MD0601 (#460).
 
+MF0533:
+  emitted_by: api
+  concern: catalogue
+  says: "this source ships no Nextflow module to forge from"
+  fires_on: [forging]
+  refuses: true
+  fix: |
+    Use the tool from a source that ships a module (nf-core), or wait for module generation. A
+    pegi3s tool is listed for what it is, a container image with its documentation; it is not
+    yet something the forge can adapt.
+  explanation: |
+    Forging adapts a module's `main.nf` into a contract: its ports, settings and outputs are
+    read from that file. pegi3s ships container images only, so there is nothing to adapt
+    until a module is generated for the image (#65).
+
+MF0534:
+  emitted_by: forge
+  concern: catalogue
+  says: "the source marks this tool's image as not usable"
+  fires_on: [catalogue sync]
+  refuses: false
+  fix: |
+    Nothing to do here: the status is the source's. The tool stays in the catalogue with the
+    warning; choose another tool for the same job, or check the source for a newer image.
+  explanation: |
+    pegi3s marks each image Usable, Not_recommended or Unusable. Anything but Usable is shown,
+    not hidden, so the catalogue's counts match the source and the warning travels with the row.
+
 MI0001:
   emitted_by: api
   concern: gates

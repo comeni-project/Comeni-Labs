@@ -43,6 +43,7 @@ from mendel_forge.forging.validate import (
 )
 from mendel_forge.forging.values import items_of, validate_value, value_problems
 from mendel_forge.model import Problem
+from mendel_forge.source import SHIPS_MODULE
 from pydantic import BaseModel, JsonValue, ValidationError
 from sqlalchemy.exc import IntegrityError
 
@@ -209,8 +210,14 @@ def module_folder(source: str, path: str) -> Path:
     return settings.forge_cache / "nf-core-modules" / PREFIX[source] / path
 
 
+class NotForgeable(Exception):
+    """The source ships no Nextflow module to adapt (`MF0533`): pegi3s lists images only."""
+
+
 def start(source: str, path: str, by: str, reforge: str | None = None) -> AdaptationView:
     detail = catalogue.read_module(source, path)  # KeyError → MF0503 at the route
+    if source not in SHIPS_MODULE:
+        raise NotForgeable(source)
     adaptation_id = uuid.uuid4().hex
     with db.transaction() as session:
         session.add(ForgeAdaptation(

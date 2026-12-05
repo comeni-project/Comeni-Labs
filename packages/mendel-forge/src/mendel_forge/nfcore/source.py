@@ -6,8 +6,6 @@ modules then cost one fetch, not one API call each (forge MVP design, answer 6).
 """
 
 import logging
-import os
-import subprocess
 from collections.abc import Iterator
 from datetime import datetime
 from pathlib import Path
@@ -16,7 +14,8 @@ from comeni_vendor.ops import PREFIX, REPOS
 
 from mendel_forge.model import Problem, UpstreamModule
 from mendel_forge.nfcore.parse import parse_module
-from mendel_forge.source import Snapshot, SourceUnavailable
+from mendel_forge.source import Snapshot, SourceUnavailable, checkout
+from mendel_forge.source import git as _git
 
 log = logging.getLogger(__name__)
 
@@ -35,22 +34,8 @@ class NfCoreSource:
 
     def sync(self, cache: Path) -> Snapshot:
         repo = cache / CLONE
-        if not (repo / ".git").is_dir():
-            cache.mkdir(parents=True, exist_ok=True)
-            _git(None, "clone", "--quiet", "--filter=blob:none", "--no-checkout", self.url,
-                 str(repo))
-        else:
-            # Left by a git that was killed mid-sync. Safe to remove: one sync runs at a time
-            # (the API claims the source before syncing).
-            (repo / ".git" / "index.lock").unlink(missing_ok=True)
-            _git(repo, "remote", "set-url", "origin", self.url)
-            _git(repo, "fetch", "--quiet", "origin")
-            _git(repo, "remote", "set-head", "origin", "--auto")
-        # Every time, not only after cloning: a first sync that stopped between the two steps
-        # would otherwise leave a clone that checks out the whole repository.
-        _git(repo, "sparse-checkout", "set", PREFIX[NAME])
-        _git(repo, "checkout", "--quiet", "--detach", "origin/HEAD")
-        return Snapshot(source=NAME, commit=_git(repo, "rev-parse", "HEAD"), root=repo,
+        commit = checkout(self.url, repo, PREFIX[NAME])
+        return Snapshot(source=NAME, commit=commit, root=repo,
                         test_data_commit=self._test_data_commit())
 
     def _test_data_commit(self) -> str | None:
@@ -110,23 +95,3 @@ def _owner(file: str, paths: set[str]) -> str | None:
     parts = file.split("/")
     owners = ["/".join(parts[:n]) for n in range(len(parts) - 1, 0, -1)]
     return next((owner for owner in owners if owner in paths), None)
-
-
-GIT_TIMEOUT = 900
-"""Seconds any one git step may take. A stalled fetch otherwise holds the sync, and with it
-*Sync now*, forever: the worker's job timeout cancels the coroutine, not this thread."""
-
-
-def _git(repo: Path | None, *args: str) -> str:
-    command = ["git", *(["-C", str(repo)] if repo else []), *args]
-    # Never prompt: a worker has nobody to type a password.
-    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
-    try:
-        done = subprocess.run(command, check=True, capture_output=True, text=True, env=env,
-                              timeout=GIT_TIMEOUT)
-    except subprocess.TimeoutExpired as error:
-        raise SourceUnavailable(f"`git {args[0]}` timed out after {GIT_TIMEOUT}s") from error
-    except (OSError, subprocess.CalledProcessError) as error:
-        said = getattr(error, "stderr", None) or str(error)
-        raise SourceUnavailable(f"`git {args[0]}` failed: {said.strip()}") from error
-    return done.stdout.strip()

@@ -9,8 +9,8 @@ components:
     description: A module's pieces and their revisions, who may change what, the forging flow, and the proven draft layer.
     modules: [mendel_forge.forging]
   catalogue:
-    title: nf-core catalogue
-    description: Each nf-core module folder read from a git clone, with its topics, formats and tool version.
+    title: Catalogue sources
+    description: Each nf-core module folder, and each pegi3s image from its metadata, read from a git clone, with its topics, formats and tool version.
     modules: [mendel_forge.nfcore, mendel_forge.topics, mendel_forge.versions, mendel_forge.model, mendel_forge.source, mendel_forge.pegi3s]
   state:
     title: Catalogue state

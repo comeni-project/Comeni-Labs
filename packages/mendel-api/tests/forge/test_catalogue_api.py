@@ -194,21 +194,43 @@ def test_states_combine(client):
     assert sorted(row["path"] for row in page["rows"]) == ["fastqc", "samtools/sort", "star/align"]
 
 
-def test_the_pegi3s_sample_is_a_second_source_marked_preview(client):
-    """pegi3s shown, not imported: a fixed sample synced like nf-core, each row a preview, and
-    filtered by source like any other."""
-    from mendel_forge.pegi3s import Pegi3sSample
+class _Pegi3sFixture:
+    """`Pegi3sSource` reading the forge's pegi3s fixture in place of a clone: no network."""
 
-    catalogue.run_sync(Pegi3sSample())
+    def __new__(cls):
+        from pathlib import Path
+
+        from mendel_forge.pegi3s import Pegi3sSource
+        from mendel_forge.source import Snapshot
+
+        forge_tests = Path(__file__).resolve().parents[3] / "mendel-forge" / "tests"
+        root = forge_tests / "fixtures" / "pegi3s"
+        source = Pegi3sSource()
+        source.sync = lambda cache: Snapshot(source="pegi3s", commit="fixture", root=root)
+        return source
+
+
+def test_pegi3s_is_a_second_source_listed_but_not_forgeable(client):
+    """pegi3s read from its metadata (#65): its tools are listed like nf-core's and filtered by
+    source, but only a source that ships a Nextflow module can be forged from."""
+    catalogue.run_sync(_Pegi3sFixture())
     page = _page(client, source="pegi3s", limit=200)
-    assert page["rows"], "the sample is in the catalogue"
-    assert all(row["source"] == "pegi3s" and row["preview"] for row in page["rows"])
+    assert sorted(row["path"] for row in page["rows"]) == ["fastqc", "mafft", "oldtool"]
+    assert not any(row["forgeable"] for row in page["rows"])
     assert page["counts"]["sources"]["pegi3s"] == page["total"]
     nf = _page(client, source="nf-core", limit=200)
-    assert nf["rows"] and not any(row["preview"] for row in nf["rows"])
+    assert nf["rows"] and all(row["forgeable"] for row in nf["rows"])
     both = _page(client, source=["nf-core", "pegi3s"], limit=200)
     assert both["total"] == page["total"] + nf["total"]
-    assert any(row["source"] == "pegi3s" for row in _page(client, q="mafft")["rows"])
+    mafft = next(row for row in _page(client, q="mafft")["rows"] if row["source"] == "pegi3s")
+    assert mafft["tool_version"] == "7.526" and mafft["formats_in"] == ["fasta"]
+
+
+def test_forging_a_pegi3s_tool_is_refused_with_its_reason(client):
+    catalogue.run_sync(_Pegi3sFixture())
+    answer = client.post("/api/forge/adaptations", json={"source": "pegi3s", "path": "mafft"})
+    assert answer.status_code == 409, answer.text
+    assert "MF0533" in answer.text
 
 
 def test_the_flow_follows_the_source_filter(client):

@@ -502,8 +502,8 @@ model {
             modules 'mendel_forge.forging'
           }
         }
-        catalogue = component 'nf-core catalogue' {
-          description 'Each nf-core module folder read from a git clone, with its topics, formats and tool version.'
+        catalogue = component 'Catalogue sources' {
+          description 'Each nf-core module folder, and each pegi3s image from its metadata, read from a git clone, with its topics, formats and tool version.'
           technology 'Component · Python'
           style {
             color forge

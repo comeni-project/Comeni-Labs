@@ -1,0 +1,36 @@
+[
+  {
+    "name": "mafft",
+    "description": "Sequence alignment",
+    "latest": "7.526",
+    "status": "Usable",
+    "gui": false,
+    "input_data_type": ["fasta"],
+    "manual_url": "https://mafft.cbrc.jp/alignment/server/",
+    "source_url": "https://gitlab.com/sysimm/mafft",
+    "not_working": [],
+    "auto_tests": [{"docker_image": "pegi3s/mafft:7.526"}]
+  },
+  {
+    "name": "fastqc",
+    "description": "Quality control of high throughput sequence data",
+    "latest": "0.12.1",
+    "status": "Usable",
+    "gui": false,
+    "input_data_type": ["fastq1", "fastq_gz2", "input", "config"],
+    "manual_url": "https://www.bioinformatics.babraham.ac.uk/projects/fastqc/",
+    "source_url": "",
+    "not_working": []
+  },
+  {
+    "name": "oldtool",
+    "description": "A tool pegi3s no longer supports",
+    "latest": "1.0",
+    "status": "Unusable",
+    "gui": true,
+    "input_data_type": [],
+    "manual_url": "",
+    "source_url": "",
+    "not_working": ["1.0"]
+  }
+]

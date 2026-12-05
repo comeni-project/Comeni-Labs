@@ -166,6 +166,9 @@ def _unknown(adaptation_id: str) -> HTTPException:
 def start_adaptation(body: StartBody) -> forging.AdaptationView:
     try:
         return forging.start(body.source, body.path, default_author(), body.reforge)
+    except forging.NotForgeable as source:
+        raise HTTPException(status_code=409, detail=coded(
+            "MF0533", f"{source.args[0]} ships no Nextflow module to forge from")) from None
     except KeyError as missing:
         raise HTTPException(status_code=404, detail=coded(
             "MF0503", f"no module or tool {missing.args[0]!r} to forge from")) from None
