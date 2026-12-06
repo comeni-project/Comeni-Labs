@@ -17,6 +17,9 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 ### Documentation
 
+- **Known limitations** (`docs/explanation/limitations/`): limits shipped on purpose, one page
+  each in an ADR-like shape (status, context, limitation, consequences, revisit when). L-0001:
+  the Console's shell is host-level control (#525, #609).
 - Architecture diagrams following the C4 model's four levels, in one LikeC4 model
   (`architecture/`), published in the wiki. Context and containers are hand-written, and every
   arrow out of a container cites its call site. Components are generated: each package
@@ -32,6 +35,8 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 ### Deployment
 
+- A test holds that production runs every service nginx proxies to, `wiener-term` included,
+  behind the Wiener token (#609).
 - `COMENI_MEMORY=forget` in `.env` runs the stack without keeping anything between starts:
   databases in memory, application and run state under `.run/forget/`, emptied by Make on start
   and stop. `kept` stays the default, and named volumes are untouched in either mode (#619).
@@ -218,7 +223,10 @@ or a complete commit history.
 - Every `withName:` in `nextflow.config` goes through the process-name check again; it had lost
   its caller, and the A27 guard now tests the config emitter itself (#623).
 - `report.render(pipeline)`: the decisions report, one printable HTML page of every choice, who
-  made it and why, tier-4 choices first, from `pipeline.yml` alone (#619).
+  made it and why, tier-4 choices first, from `pipeline.yml` alone (#619). A setting a rule
+  sets in the run reads *Decided in the run*, naming the rule and what measures its fact, not
+  *Measured*; a setting no rule covered is chosen by *nobody yet*, and is flagged once rather
+  than again as its decision; a long step breaks between choices when printed (#625).
 - `readme.render(pipeline)`: a downloaded pipeline's README, how to run its `test` profile or
   which inputs have no public example (`emit.test_profile_missing`) (#619).
 - The emitted `nextflow.config` requires at least the Nextflow its directives were checked on
@@ -723,6 +731,8 @@ or a complete commit history.
 
 ### wiener-core
 
+- `graph.recorded(state)`: a run's processes as graph nodes, first started first, with the fold's
+  counts and no edges, for a run whose artifact is gone (#613).
 - `fold` keeps the task counts by the one task an event changed instead of recounting every task, so a replay is linear in events: 10k events 2.1 s → 0.45 s (#565).
 - `fold_task` folds one event against a run's facts and the one task it touches, sharing its code with `fold`; `counts_of` turns per-status task counts into `Counts` (#566).
 - `series` draws cores used: each task's mean CPU spread over its run (derived), beside cores reserved (#511).
@@ -740,6 +750,8 @@ or a complete commit history.
 
 ### wiener-api
 
+- `/runs/{id}/graph` answers a run whose artifact is gone with the processes its tasks recorded,
+  marked `inferred` and without wires, instead of a 404 (#613).
 - The `/stream` websocket reads Redis through `redis.asyncio`, not a thread-pool thread held for as long as each socket is open (#593).
 - `/runs/{id}`, `/graph` and `/overview` carry an ETag (last event, phase, end, and what else each names) and answer a matching `If-None-Match` with 304, restoring and laying out nothing; the launcher reaps a finished run's process instead of leaving a zombie (#593).
 - A run's `pipeline.yml` is read once per artifact, not on every `/graph` and `/overview` poll; the worker launches runs in a thread, off its event loop; the heartbeat beats each run in its own transaction, so one run's row lock or failure no longer holds the others (#568).
@@ -790,6 +802,9 @@ or a complete commit history.
 - Build's pipeline file offers the kept pipeline as **Zip** and its **Decisions** report (#619).
 - `/runs/:id` opens a run under the analysis it records, falling back to the pipeline digest only
   for an older run (#613).
+- A run whose pipeline file is gone says so, and its Overview, Steps and Outputs draw the steps its
+  tasks recorded, with how far each got, rather than marking a finished run's steps *did not run*
+  (#613).
 - Run → Outputs lists a sample's result first, then its files in pipeline order, instead of by
   process name (#535).
 - The forge's list asks again every fifteen seconds, not five, while its forgings only wait in review (#576).

@@ -105,3 +105,35 @@ def coloured(pipeline, layout: Layout, state: RunState) -> RunGraph:
             attempts=max((len(t.attempts) for t in tasks), default=1),
         ))
     return RunGraph(layout=layout, nodes=tuple(runs))
+
+
+def recorded(state: RunState) -> tuple[Graph, tuple[NodeRun, ...]]:
+    """A run whose artifact is gone, drawn from the tasks it recorded (#613, the operator's
+    choice): one node per process, in the order its first task was seen, with the fold's counts.
+
+    **Inferred, not declared**: the steps a run never reached are not known, and **there are no
+    edges**, because no event says which task read another's output. A node's id is its
+    process name, lowercased and without its workflow prefix (`NFCORE:STAR_ALIGN` →
+    `star_align`), which is how the emitter names a step's process; two processes that fold to
+    one id keep their full names.
+    """
+    by_process: dict[str, list] = {}
+    for task in sorted(state.tasks.values(), key=lambda t: (t.first_seen_ms, t.task_id)):
+        by_process.setdefault(task.process, []).append(task)
+
+    short = [process.rsplit(":", 1)[-1].lower() for process in by_process]
+    ids = [s if short.count(s) == 1 else p.lower() for s, p in zip(short, by_process, strict=True)]
+    runs = [
+        NodeRun(
+            id=node_id, process=process,
+            done=sum(1 for t in tasks if t.status in ("COMPLETED", "CACHED")),
+            failed=sum(1 for t in tasks if t.status in ("FAILED", "ABORTED")),
+            running=sum(1 for t in tasks if t.status in ("RUNNING", "SUBMITTED")),
+            total=len(tasks),
+            attempts=max((len(t.attempts) for t in tasks), default=1),
+        )
+        for node_id, (process, tasks) in zip(ids, by_process.items(), strict=True)
+    ]
+    graph = Graph(nodes=tuple(Node(id=run.id, inputs=(), outputs=(), tier=0) for run in runs),
+                  edges=())
+    return graph, tuple(runs)

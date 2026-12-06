@@ -1,16 +1,19 @@
 import type { Positions } from "../../build/geometry";
 import { LivingCanvas } from "../../build/living/LivingCanvas";
 import { Loading } from "../../ui/States";
-import { progressOf, type RunNode } from "./model";
+import type { StepProgress } from "../../build/living/LivingNode";
+import { progressOf, type RunNode, type StepFacts } from "./model";
 import { factsOf, useBuildCanvas, useReferences } from "./useRuns";
 
 /** **The run, drawn on Build's canvas** (#511, `Run.dc.html`): the same steps where Build put them,
  *  each with how far it has got. Every run is drawn here, an earlier one too: a step it did not
- *  run shows as waiting. There is no other drawing of a run. */
-export function RunCanvas({ draftId, nodes, samples, live, selected, onSelect, lit = null, focus = null, fit = true }: {
+ *  run shows as waiting. The one other drawing is of a run whose pipeline file is gone (#613). */
+export function RunCanvas({ draftId, nodes, inferred = false, samples, live, selected, onSelect, lit = null, focus = null, fit = true }: {
   draftId: string;
   runId: string;
   nodes: RunNode[];
+  /** `/graph`'s `inferred`: the run's pipeline file is gone, and `nodes` are what its tasks recorded. */
+  inferred?: boolean;
   samples: number;
   live: boolean;
   selected: string | null;
@@ -24,6 +27,7 @@ export function RunCanvas({ draftId, nodes, samples, live, selected, onSelect, l
 }) {
   const canvas = useBuildCanvas(draftId);
   const given = useReferences(draftId);
+  if (inferred) return <Recorded nodes={nodes} live={live} selected={selected} onSelect={onSelect} />;
   if (canvas.isPending) return <Loading what="the pipeline" />;
   const frame = canvas.data?.canvas;
   if (!frame) return <p className="m-0 p-4 text-[13px] text-ink-3">The pipeline could not be drawn.</p>;
@@ -48,5 +52,44 @@ export function RunCanvas({ draftId, nodes, samples, live, selected, onSelect, l
       focus={focus}
       fitOnOpen={fit}
     />
+  );
+}
+
+const SHADE: Record<StepProgress["state"], string> = {
+  done: "var(--done)", running: "var(--now)", waiting: "var(--line-2)", failed: "var(--needs-you)",
+};
+
+/** **A run whose pipeline file is gone, drawn from its tasks** (#613, the operator's choice): one
+ *  box per step its tasks name, in the order they started, each with how far it got. Not the
+ *  analysis's canvas, which may have changed since, and no lines between them: nothing the run
+ *  recorded says how its steps connect. */
+function Recorded({ nodes, live, selected, onSelect }: {
+  nodes: RunNode[]; live: boolean; selected: string | null; onSelect: (step: string | null) => void;
+}) {
+  const facts: StepFacts = { perSample: true, gathers: false };
+  return (
+    <div className="flex h-full flex-col gap-3 overflow-auto p-4">
+      <p className="m-0 max-w-[60ch] text-[13px] text-ink-2">
+        This run's pipeline file is no longer kept, so its steps are drawn from the tasks it recorded,
+        in the order they started. How they connect was not recorded.
+      </p>
+      <ol className="m-0 flex list-none flex-wrap gap-2 p-0">
+        {nodes.map((node) => {
+          const progress = progressOf(node, facts, 0, live);
+          const on = selected === node.id;
+          return (
+            <li key={node.id}>
+              <button type="button" data-testid={`recorded-${node.id}`} aria-pressed={on}
+                      onClick={() => onSelect(on ? null : node.id)}
+                      className="flex min-w-[11rem] flex-col items-start gap-1 rounded-md border bg-surface px-3 py-2 text-left"
+                      style={{ borderColor: on ? "var(--ink)" : "var(--line)", borderLeft: `4px solid ${SHADE[progress.state]}` }}>
+                <span className="font-mono text-[12px] text-ink">{node.process}</span>
+                <span className="text-[12px] text-ink-3">{progress.label}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
   );
 }

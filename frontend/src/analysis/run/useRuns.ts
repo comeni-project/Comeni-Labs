@@ -72,7 +72,7 @@ export function useRun(runId: string) {
   });
   const graph = useQuery({
     queryKey: ["run-graph", runId],
-    queryFn: () => fromWiener<{ nodes: RunNode[] }>(`/api/runs/${runId}/graph`),
+    queryFn: () => fromWiener<{ nodes: RunNode[]; inferred?: boolean }>(`/api/runs/${runId}/graph`),
     refetchInterval: live ? 4_000 : false,
   });
   // **Read once more when it ends** (walk 2026-11-16): polling stops with the run, and the last
