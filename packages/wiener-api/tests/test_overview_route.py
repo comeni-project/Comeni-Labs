@@ -1,4 +1,4 @@
-"""The default view's endpoint. **It answers where `/graph` refuses** — A192."""
+"""The default view's endpoint, and `/graph`, when the artifact is gone (A192, #613)."""
 
 import json
 from pathlib import Path
@@ -14,18 +14,37 @@ def _ingest(ingest_client, a_run):
 
 
 def test_an_unreadable_artifact_still_answers(client, ingest_client, a_run):
-    """A192. `/graph` 404s here and this must not: the counts are folded from events and are
-    worth showing. A 404 on the DEFAULT view turns a readable run into a blank page."""
+    """A192. The counts are folded from events and are worth showing. A 404 on the DEFAULT
+    view turns a readable run into a blank page."""
     _ingest(ingest_client, a_run)
 
-    assert client.get(f"/api/runs/{a_run.id}/graph").status_code == 404, (
-        "the premise: this run's artifact cannot be read"
-    )
     answer = client.get(f"/api/runs/{a_run.id}/overview")
     assert answer.status_code == 200
     body = answer.json()
     assert body["steps_declared"] == 0
     assert body["rows"] and all(row["declared"] is False for row in body["rows"])
+
+
+def test_a_run_whose_artifact_is_gone_is_drawn_from_its_tasks(client, ingest_client, a_run):
+    """#613, the operator's choice (2026-12-03): not a 404, which drew a finished run's steps as
+    *did not run*. One node per process the run recorded, in the order they started, with its
+    counts, **marked inferred**; no wires, because nothing recorded says how they connect."""
+    _ingest(ingest_client, a_run)
+    overview = client.get(f"/api/runs/{a_run.id}/overview").json()
+    assert overview["steps_declared"] == 0, "the premise: this run's artifact cannot be read"
+
+    answer = client.get(f"/api/runs/{a_run.id}/graph")
+    assert answer.status_code == 200
+    body = answer.json()
+    assert body["inferred"] is True
+    assert body["wires"] == []
+    processes = {row["process"] for row in overview["rows"]}
+    assert body["nodes"] and {node["process"] for node in body["nodes"]} == processes
+    for node in body["nodes"]:
+        row = next(r for r in overview["rows"] if r["process"] == node["process"])
+        assert (node["done"], node["failed"], node["total"]) == (row["done"], row["failed"],
+                                                                 row["tasks"])
+    assert len({node["id"] for node in body["nodes"]}) == len(body["nodes"])
 
 
 def _spine_bundle() -> bytes:
@@ -55,6 +74,7 @@ def test_every_declared_step_is_a_row_before_the_run_starts(client):
     assert len(body["rows"]) == 5
     assert all(row["declared"] and not row["reached"] for row in body["rows"])
     assert all(row["memory_peak_bytes"] is None for row in body["rows"]), "absent, not zero"
+    assert client.get(f"/api/runs/{run_id}/graph").json()["inferred"] is False
 
 
 def test_an_unknown_run_has_no_overview(client):

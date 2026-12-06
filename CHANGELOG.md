@@ -721,6 +721,8 @@ or a complete commit history.
 
 ### wiener-core
 
+- `graph.recorded(state)`: a run's processes as graph nodes, first started first, with the fold's
+  counts and no edges, for a run whose artifact is gone (#613).
 - `fold` keeps the task counts by the one task an event changed instead of recounting every task, so a replay is linear in events: 10k events 2.1 s → 0.45 s (#565).
 - `fold_task` folds one event against a run's facts and the one task it touches, sharing its code with `fold`; `counts_of` turns per-status task counts into `Counts` (#566).
 - `series` draws cores used: each task's mean CPU spread over its run (derived), beside cores reserved (#511).
@@ -738,6 +740,8 @@ or a complete commit history.
 
 ### wiener-api
 
+- `/runs/{id}/graph` answers a run whose artifact is gone with the processes its tasks recorded,
+  marked `inferred` and without wires, instead of a 404 (#613).
 - The `/stream` websocket reads Redis through `redis.asyncio`, not a thread-pool thread held for as long as each socket is open (#593).
 - `/runs/{id}`, `/graph` and `/overview` carry an ETag (last event, phase, end, and what else each names) and answer a matching `If-None-Match` with 304, restoring and laying out nothing; the launcher reaps a finished run's process instead of leaving a zombie (#593).
 - A run's `pipeline.yml` is read once per artifact, not on every `/graph` and `/overview` poll; the worker launches runs in a thread, off its event loop; the heartbeat beats each run in its own transaction, so one run's row lock or failure no longer holds the others (#568).
@@ -787,6 +791,9 @@ or a complete commit history.
 - Build's pipeline file offers the kept pipeline as **Zip** and its **Decisions** report (#619).
 - `/runs/:id` opens a run under the analysis it records, falling back to the pipeline digest only
   for an older run (#613).
+- A run whose pipeline file is gone says so, and its Overview, Steps and Outputs draw the steps its
+  tasks recorded, with how far each got, rather than marking a finished run's steps *did not run*
+  (#613).
 - Run → Outputs lists a sample's result first, then its files in pipeline order, instead of by
   process name (#535).
 - The forge's list asks again every fifteen seconds, not five, while its forgings only wait in review (#576).
