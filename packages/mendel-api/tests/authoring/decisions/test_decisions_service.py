@@ -306,3 +306,42 @@ def test_every_http_request_has_its_own_memo():
     assert client.get("/probe").json() == {"memo": True}
     assert client.get("/probe").json() == {"memo": True}
     assert seen[0] is not seen[1]
+
+
+def _authored_goal():
+    return Goal.model_validate(
+        {
+            "have": [{"type_id": "reads.fastq", "name": "reads"}],
+            "want": ["reads.fastq"],
+            "constraints": {
+                "params": [
+                    {"name": "threads", "value": 4},
+                    {"name": "min_len", "value": 20, "by": "model", "because": "short reads"},
+                ],
+                "producers": [{"site": {"type_id": "reads.fastq"}, "contract": "lab/trim@1.0.0",
+                               "by": "model", "because": "the only trimmer"}],
+            },
+        }
+    )
+
+
+def test_an_imported_file_keeps_who_chose_each_value_and_why():
+    """#521: a saved pipeline opened again keeps the AI's choices as the AI's."""
+    service = _service()
+    draft = drafts.create(DraftGraph(), "imported", "ana")
+    service.import_goal(draft, _authored_goal(), who="ana", keep_authors=True)
+    decided = service.read(draft)
+    by_name = {p.name: (p.by, p.because) for p in decided.parameters}
+    assert by_name == {"threads": ("person", ""), "min_len": ("model", "short reads")}
+    [pin] = decided.producers
+    assert (pin.by, pin.because) == ("model", "the only trimmer")
+    assert service.goal(draft) == _authored_goal()
+
+
+def test_an_imported_goal_is_the_importers_unless_authors_are_kept():
+    service = _service()
+    draft = drafts.create(DraftGraph(), "imported", "ana")
+    service.import_goal(draft, _authored_goal(), who="ana")
+    decided = service.read(draft)
+    assert decided.parameters and decided.producers
+    assert all(p.by == "person" for p in [*decided.parameters, *decided.producers])

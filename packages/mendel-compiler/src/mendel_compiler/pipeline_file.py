@@ -226,3 +226,45 @@ def stale_reasons(pipeline: Pipeline) -> list[str]:
                     f"`override_reason`, and make `why.reason` say the override answered it."
                 )
     return stale
+
+
+def differences(saved: Pipeline, rebuilt: Pipeline) -> list[str]:
+    """What a pipeline built again from a saved file's decisions does differently, in plain
+    words, sorted (#521). Empty means the file can be kept as it is.
+
+    **Only what would run differently**: each step's tool, its contract digest and its setting
+    values, and the channels. A changed `why:` or an order is not a difference here; the file's
+    own text is what is kept, so its reasons stay as written.
+    """
+    said: list[str] = []
+    before = {step.id: step for step in saved.steps}
+    after = {step.id: step for step in rebuilt.steps}
+    for node in sorted(before.keys() - after.keys()):
+        said.append(f"step {node} ({before[node].module.contract_id}) is no longer built")
+    for node in sorted(after.keys() - before.keys()):
+        said.append(f"step {node} ({after[node].module.contract_id}) is built now and was not "
+                    "in the file")
+    for node in sorted(before.keys() & after.keys()):
+        was, now = before[node], after[node]
+        if was.module.contract_id != now.module.contract_id:
+            said.append(f"step {node}: {was.module.contract_id} in the file, "
+                        f"{now.module.contract_id} now")
+            continue
+        if was.module.digest != now.module.digest:
+            said.append(f"step {node}: {was.module.contract_id} has changed since the file was "
+                        "saved")
+        values = {s.name: s.value for s in now.settings}
+        for setting in sorted(was.settings, key=lambda s: s.name):
+            if setting.name not in values:
+                said.append(f"{node}.{setting.name}: {setting.value!r} in the file, not set now")
+            elif values[setting.name] != setting.value:
+                said.append(f"{node}.{setting.name}: {setting.value!r} in the file, "
+                            f"{values[setting.name]!r} now")
+        for name in sorted(values.keys() - {s.name for s in was.settings}):
+            said.append(f"{node}.{name}: not in the file, {values[name]!r} now")
+    channels_before = {c.name for c in saved.channels}
+    channels_after = {c.name for c in rebuilt.channels}
+    said += [f"input {name} is no longer asked for"
+             for name in sorted(channels_before - channels_after)]
+    said += [f"input {name} is asked for now" for name in sorted(channels_after - channels_before)]
+    return said

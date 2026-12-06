@@ -225,6 +225,49 @@ def create_draft(body: DraftIn) -> DraftOut:
     return DraftOut(id=draft_id, name=name, graph=body.graph, revision=0)
 
 
+class PipelineFileIn(BaseModel):
+    """A saved `pipeline.yml`, as its text: the browser reads the file, so no path is sent."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    text: str
+    name: str = ""
+
+
+class OpenedFile(BaseModel):
+    """The analysis a pipeline file became, and whether it is kept as the file was saved."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    draft_id: str
+    session_id: str
+    kept: bool
+    """The file's text is the analysis's kept pipeline, so it runs as it was saved."""
+    differences: list[str]
+    """What today's tools build differently from the file, in plain words; empty when kept."""
+
+
+@router.post(
+    "/drafts/import",
+    operation_id="openPipelineFile",
+    summary="Start an analysis from a saved pipeline.yml",
+    status_code=201,
+    responses=REFUSES,
+)
+def open_pipeline_file(body: PipelineFileIn) -> OpenedFile:
+    """**Its decisions, with who made them, and the file itself when nothing moved** (#521):
+    `services/imported.py`. Never re-resolved silently: a build that differs keeps nothing and
+    says what moved."""
+    from mendel_api.services import imported
+
+    try:
+        done = imported.open_file(body.text, name=body.name, who=identity.default_author())
+    except imported.Refused as refused:
+        raise HTTPException(status_code=422, detail=str(refused)) from None
+    return OpenedFile(draft_id=done.draft_id, session_id=done.session_id, kept=done.kept,
+                      differences=done.differences)
+
+
 @router.get("/drafts/{draft_id}", operation_id="readDraft", summary="A draft as it stands")
 def read_draft(draft_id: str) -> DraftOut:
     try:

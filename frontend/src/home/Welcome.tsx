@@ -2,6 +2,7 @@ import { NoRail } from "../app/rail/RailContext";
 import { Icon } from "../app/rail/icons";
 import { painted, useTheme } from "../app/useTheme";
 import { Ask } from "./Ask";
+import { OpenFile } from "./OpenFile";
 import { useAiConfigured } from "./useAiConfigured";
 import { useStart } from "./useStart";
 
@@ -41,6 +42,7 @@ export function Welcome() {
             <button type="button" onClick={() => byHand.mutate()} className={LINK}>
               <Icon name="build" size={15} /> Build by hand
             </button>
+            <OpenFile className={LINK} />
           </nav>
           {byHand.error && <p role="alert" className="m-0 text-center text-[12.5px] text-needs-you-ink">{byHand.error.message}</p>}
         </div>

@@ -4,7 +4,7 @@ model {
   comeni.app.frontend.analysis -[uses]-> comeni.app.frontend.api 'imports AuthoringSession, blob, components and 4 more'
   comeni.app.frontend.analysis -[uses]-> comeni.app.frontend.app 'imports RailControls, useAnalysis, useTitle and 1 more'
   comeni.app.frontend.analysis -[uses]-> comeni.app.frontend.build 'imports Answered, AnsweredStep, ChatPanel and 10 more'
-  comeni.app.frontend.analysis -[uses]-> comeni.app.frontend.home 'imports useAiConfigured'
+  comeni.app.frontend.analysis -[uses]-> comeni.app.frontend.home 'imports OpenedState, useAiConfigured'
   comeni.app.frontend.analysis -[uses]-> comeni.app.frontend.ui 'imports Column, DataTable, Drawer and 7 more'
   comeni.app.frontend.analysis -[uses]-> comeni.app.frontend.wiener 'imports components, fromWiener, get and 5 more'
   comeni.app.frontend.app -[uses]-> comeni.app.frontend.analysis 'imports BuildPage, DataPage, inkOf and 4 more'

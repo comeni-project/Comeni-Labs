@@ -15,6 +15,24 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 ## [Unreleased]
 
+### mendel-api
+
+- **Open a pipeline file** (#521): `POST /api/pipeline/drafts/import` starts an analysis from a
+  saved `pipeline.yml`'s text. Its decisions are imported with their authors, so the model's
+  choices stay the model's (`import_goal(keep_authors=True)`). If today's build matches the file,
+  the file is kept verbatim and runs as saved; otherwise nothing is kept and the differences are
+  returned.
+
+### mendel-compiler
+
+- `pipeline_file.differences(saved, rebuilt)`: what a rebuild does differently from a saved
+  pipeline, in plain words. It compares tools, contract digests, setting values and inputs.
+
+### frontend
+
+- *Open a pipeline file* on Welcome and Home. Build shows, once, what moved when a file was
+  rebuilt.
+
 ## [0.0.1] - 2026-12-06
 
 The first tagged release, and the first as one product version: every package and the web app

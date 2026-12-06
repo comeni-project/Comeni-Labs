@@ -92,6 +92,24 @@ the modules, a README and, when every input has public example data, a test you 
 `nextflow run . -profile test,docker`. **Decisions** opens its
 [decisions report](review.md#share-the-decisions-as-a-report).
 
+## Open a saved pipeline file
+
+**Open a pipeline file**, on Welcome or beside *Analyses* on Home, starts an analysis from a
+`pipeline.yml` you or a colleague saved. Comeni reads the file's decisions, including who made
+each one and why. A choice the builder agent made stays marked as the AI's and flagged for
+review.
+
+It then builds the pipeline once with the tools on this machine:
+
+- If the build matches the file (the same tools at the same versions, with the same settings),
+  the file itself becomes the analysis's kept pipeline. It runs and downloads exactly as it was
+  saved.
+- If anything differs, nothing is kept. Build lists what moved, for example
+  `trim.min_len: 20 in the file, 25 now`. Review the pipeline, then keep it to save it anew.
+
+The browser sends the file's text, never a path on your machine. Files over 2 MiB, and anything
+that is not a valid pipeline file, are refused with the reason.
+
 ## Where the science enters
 
 Tools, types, measurements, and rules come from the registry. If the builder cannot choose a
