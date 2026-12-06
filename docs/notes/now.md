@@ -8,19 +8,16 @@ cites its entry; the long form is in [the archive](journal/archive/).
 
 ## Where the work is
 
-- **Toward 0.0.1, in order:** finish the pre-release clean-up (#600), a dead-code and quality pass
-  over the rework, the feature issues by system, then release with changelogs, as one product
-  version, 0.0.1. (11-17, 12-03, #600)
+- **0.0.1 is released** (tag `v0.0.1`): one product version, every package at it. The clean-up
+  (#600), the dead-code pass (#623) and the release tooling landed first. (12-06)
 - **#600's "Now" list is merged.** #368 is out of 0.0.1; #524 waits for the forge rework, with the
   operator; pegi3s is a real source that cannot be forged from (#65). (11-21, 12-05)
-- **PR #620, the PI's requests (#619)**: `COMENI_MEMORY=forget`, a zip that runs
-  `-profile test,docker`, a printable decisions report. Green in CI; its browser walk is not done.
+- **The PI's requests (#619)**: `COMENI_MEMORY=forget`, a zip that runs `-profile test,docker`, a
+  printable decisions report (fixed in #625). Its browser walk is not done.
   Remote runs (AWS, Azure, SSH) are #618, designed after #600. (11-24)
 - **Waiting on #600:** the builder agent's browser checks and the QUAST walk, tuning how much the
   AI decides (`MIN_CASES`), #497, #501–#503; the redesign's phone walk and final review (#521–#523);
   data sources on hold for a rework (#514–#516, #519). Later: #599, #579, #83.
-- **Open design choice (#613):** a run whose pipeline artifact is gone says *0 of 0 steps* and
-  *did not run*; whether to draw it from its tasks or show tasks without a canvas is the operator's.
 - **On `main`:** the redesign (#511), one builder (#395), all of #463, the forge MVPs and the perf
   audit (#543, #596); the 11-17 triage closed what was done, obsolete or not planned. (11-17)
 - **Walks run on GPT** through the ChatGPT subscription (#457), not local models. (11-10)
