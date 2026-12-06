@@ -157,6 +157,7 @@ def test_every_operation_is_named_by_hand():
         ("/api/data/{draft_id}/references", "post"): "addReference",
         ("/api/data/{draft_id}/references/{index}", "delete"): "removeReference",
         ("/api/data/{draft_id}/columns", "put"): "setDataColumn",
+        ("/api/data/{draft_id}/sheet", "post"): "joinSampleSheet",
         ("/api/data/{draft_id}/bindings", "get"): "readRunBindings",
         ("/api/settings", "get"): "readSettings",
         ("/api/settings/{key}/check", "get"): "checkSetting",

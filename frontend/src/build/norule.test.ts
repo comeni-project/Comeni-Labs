@@ -62,8 +62,11 @@ describe("invariant 15, on the screen that draws a pipeline", () => {
     // the other half — that the BUILDER never grows a field for one. The cheapest possible check
     // on the most expensive possible mistake.
     //
-    // `type="file"` is the obvious shape; a placeholder or label mentioning a path is the one
-    // somebody would actually write while meaning well.
+    // A placeholder or label asking for a path is the shape somebody would write while meaning
+    // well. **A file input is not that shape** (#515, operator 2026-12-06): a browser never hands
+    // the page a chosen file's path, only its name and its bytes, so it cannot put a path
+    // anywhere. A sample sheet read with `file.text()` lands in the analysis's data, like a typed
+    // cell, never in the graph or `pipeline.yml`.
     // **`Submit.tsx` is the one place a path is legitimate, and the guard caught it — which is
     // how the boundary got drawn properly rather than assumed.**
     //
@@ -94,7 +97,6 @@ describe("invariant 15, on the screen that draws a pipeline", () => {
       const text = readFileSync(file, "utf8")
         .replace(/\/\*[\s\S]*?\*\//g, "")
         .replace(/(^|[^:])\/\/.*$/gm, "$1");
-      if (/type=\s*["'`]file/.test(text)) offenders.push(`${entry}: a file input`);
       if (/(placeholder|aria-label)\s*=\s*["'`][^"'`]*(path|filename|samplesheet)/i.test(text)) {
         offenders.push(`${entry}: a control asking for a path`);
       }

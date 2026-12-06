@@ -35,7 +35,7 @@ export function Start({ ticked, onTick, onCancel, usedFiles = [] }: {
   const only = (roots.data?.folders ?? []).length === 1;
 
   return (
-    <div className="grid gap-[14px] items-start lg:grid-cols-[minmax(0,1fr)_340px]">
+    <div className="grid gap-[14px] items-start grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_340px]">
       <Panel title="Folders" actions={
         <input aria-label="Find a folder" placeholder="Find a folder" value={find} onChange={(e) => setFind(e.target.value)}
                className="h-[32px] w-[220px] max-w-full px-[10px] border border-line-2 rounded-control bg-surface text-[13px] text-ink" />

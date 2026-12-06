@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
 import { del, get, post, put } from "../../api/client";
-import type { AnalysisData, DataFix } from "./types";
+import type { AnalysisData, DataFix, SheetReport } from "./types";
 
 const base = (draftId: string) => `/data/${encodeURIComponent(draftId)}`;
 
@@ -60,6 +60,11 @@ export function useAnalysisData(draftId: string) {
         : del<AnalysisData>(`${base(draftId)}${path}`),
     onSuccess: take,
   });
+  const sheet = useMutation({
+    mutationFn: (text: string) =>
+      post<{ data: AnalysisData; report: SheetReport }>(`${base(draftId)}/sheet`, { text }),
+    onSuccess: ({ data: next }) => take(next),
+  });
   const perform = async (actions: { method: Method; path: string; body?: unknown }[], label: string) => {
     // The ref closes the gap before React renders disabled buttons after the first click.
     if (saving.current) return;
@@ -78,10 +83,10 @@ export function useAnalysisData(draftId: string) {
     data: data.data ?? null,
     loading: data.isPending,
     /** The last refusal, shown on the page whatever was loaded before it. */
-    error: tick.error ?? change.error ?? null,
+    error: tick.error ?? change.error ?? sheet.error ?? null,
     loadError: data.error ?? null,
-    dismiss: () => { tick.reset(); change.reset(); },
-    busy: tick.isPending || change.isPending || pendingFix !== null,
+    dismiss: () => { tick.reset(); change.reset(); sheet.reset(); },
+    busy: tick.isPending || change.isPending || sheet.isPending || pendingFix !== null,
     pendingFix,
     tick: (folders: string[]) => tick.mutate(folders),
     fix: (fix: DataFix | DataFix[]) => {
@@ -99,6 +104,8 @@ export function useAnalysisData(draftId: string) {
     addReference: (path: string, typeId: string) => quietly("post", "/references", { path, type_id: typeId }),
     removeReference: (index: number) => quietly("delete", `/references/${index}`),
     addColumn: (name: string) => quietly("put", "/columns", { name, values: {} }),
+    /** Resolves with what the sheet joined; a refusal shows as the page's error. */
+    joinSheet: async (text: string) => (await sheet.mutateAsync(text)).report,
     setCell: (column: string, sample: string, value: string) =>
       quietly("put", `/columns/${encodeURIComponent(column)}/${encodeURIComponent(sample)}`, { value }),
   };

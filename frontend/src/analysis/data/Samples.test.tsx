@@ -165,3 +165,30 @@ it("the rule's count says how many of its samples are left out (walk 2026-11-17)
   const rule = screen.getByRole("region", { name: "How the samples were read" });
   expect(within(rule).getByText(/1 left out/)).toBeTruthy();
 });
+
+const REPORT = { sample_column: "sample", matched: 1, joined: ["condition", "batch"], unmatched: ["S99"],
+                 missing: ["L02"], ambiguous: [], skipped: [{ column: "read_length", reason: "measured on this data already" }] };
+
+it("a chosen sample sheet is sent as text and what it joined is reported (issue 515)", async () => {
+  const joinSheet = vi.fn(async () => REPORT);
+  samples(analysis(), { ...actions(), joinSheet } as ReturnType<typeof actions>);
+  const file = new File(["sample,condition\nL01,wt\n"], "sheet.csv", { type: "text/csv" });
+  fireEvent.change(screen.getByLabelText("Sample sheet"), { target: { files: [file] } });
+  const joined = await screen.findByRole("status", { name: "Sample sheet joined" });
+  expect(joinSheet).toHaveBeenCalledWith("sample,condition\nL01,wt\n");
+  expect(joined).toHaveTextContent(/Joined condition, batch for 1 of \d+ samples, matched by sample/);
+  expect(joined).toHaveTextContent("1 sample has no row: L02.");
+  expect(joined).toHaveTextContent("1 row matches no sample: S99.");
+  expect(joined).toHaveTextContent("Column read_length was skipped: measured on this data already.");
+  fireEvent.click(within(joined).getByRole("button", { name: "Dismiss" }));
+  expect(screen.queryByRole("status", { name: "Sample sheet joined" })).toBeNull();
+});
+
+it("a sample sheet dropped on the samples is joined the same way", async () => {
+  const joinSheet = vi.fn(async () => REPORT);
+  samples(analysis(), { ...actions(), joinSheet } as ReturnType<typeof actions>);
+  const file = new File(["sample,condition\nL01,wt\n"], "sheet.tsv");
+  fireEvent.drop(screen.getByTestId("samples-drop"), { dataTransfer: { files: [file], types: ["Files"] } });
+  await screen.findByRole("status", { name: "Sample sheet joined" });
+  expect(joinSheet).toHaveBeenCalledTimes(1);
+});

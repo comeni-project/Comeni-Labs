@@ -89,9 +89,10 @@ export function DataPage() {
               <>
                 <ScanState data={data.data} onRescan={data.rescan} />
                 <Checks data={data.data} onFix={data.fix} busy={data.busy || data.data.scan.state === "scanning"} pendingFix={data.pendingFix} />
-                <div className="grid gap-[14px] items-start lg:grid-cols-[minmax(0,1fr)_340px]">
+                <div className="grid gap-[14px] items-start grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_340px]">
                   <Samples data={data.data} setRule={data.setRule} confirmRule={data.confirmRule}
                            undoFix={data.undoFix} setCell={data.setCell} addColumn={data.addColumn}
+                           joinSheet={data.joinSheet}
                            busy={data.busy || data.data.scan.state === "scanning"} />
                   <div className="flex flex-col gap-[14px] min-w-0">
                     <ReferencesCard data={data.data} />

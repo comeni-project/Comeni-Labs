@@ -1470,6 +1470,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/data/{draft_id}/sheet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Join a sample sheet's columns to the samples table
+         * @description **One change, one rebuild** (#515): every column the sheet adds lands together, matched
+         *     to the samples by name, and the report names what could not be placed
+         *     (`services/data/sheet.py`).
+         */
+        post: operations["joinSampleSheet"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/data/{draft_id}/bindings": {
         parameters: {
             query?: never;
@@ -5708,6 +5730,54 @@ export interface components {
             evidence?: ("measured" | "read_by_ai" | "not_measured") | null;
         };
         /**
+         * SheetIn
+         * @description A sample sheet's text: the browser reads the file, so no path is sent.
+         */
+        SheetIn: {
+            /** Text */
+            text: string;
+        };
+        /** SheetJoined */
+        SheetJoined: {
+            data: components["schemas"]["AnalysisDataView"];
+            report: components["schemas"]["SheetReport"];
+        };
+        /**
+         * SheetReport
+         * @description What the sheet joined, and everything it could not place.
+         */
+        SheetReport: {
+            /** Sample Column */
+            sample_column: string;
+            /** Matched */
+            matched: number;
+            /**
+             * Joined
+             * @default []
+             */
+            joined: string[];
+            /**
+             * Unmatched
+             * @default []
+             */
+            unmatched: string[];
+            /**
+             * Missing
+             * @default []
+             */
+            missing: string[];
+            /**
+             * Ambiguous
+             * @default []
+             */
+            ambiguous: string[];
+            /**
+             * Skipped
+             * @default []
+             */
+            skipped: components["schemas"]["Skipped"][];
+        };
+        /**
          * Shown
          * @description What a server may say about a value. For a secret, `value` is always `None`.
          */
@@ -5763,6 +5833,13 @@ export interface components {
             type_id: string;
             /** States */
             states?: string[];
+        };
+        /** Skipped */
+        Skipped: {
+            /** Column */
+            column: string;
+            /** Reason */
+            reason: string;
         };
         /**
          * Sort
@@ -9005,6 +9082,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AnalysisDataView"];
+                };
+            };
+            /** @description The id in the path names nothing. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    joinSampleSheet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draft_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SheetIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetJoined"];
                 };
             };
             /** @description The id in the path names nothing. */
