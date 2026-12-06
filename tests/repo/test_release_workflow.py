@@ -65,3 +65,14 @@ def test_the_notes_are_extracted_before_the_build():
     text = WORKFLOW.read_text()
     assert text.index("changelog_section.py") < text.index("uv build")
     assert "uv build --all-packages" in text
+
+
+def test_the_gate_has_the_databases_and_node_make_check_needs():
+    """The first `v0.0.1` run failed at the gate: no PostgreSQL, so every database test failed
+    to connect. `make check` needs the test databases (`make test-db`) and Node 22 for the
+    architecture model, as CI's jobs provide them; an unreachable database must fail, not skip."""
+    text = WORKFLOW.read_text()
+    gate = text.index("run: make check")
+    assert -1 < text.find("run: make test-db") < gate
+    assert -1 < text.find('node-version: "22"') < gate
+    assert 'COMENI_REQUIRE_DB: "1"' in text
