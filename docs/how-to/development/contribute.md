@@ -158,7 +158,7 @@ is a feature for versioning purposes; see [releasing](release.md).
 
 ## Releases, licensing and conduct
 
-Packages version independently with tags such as `comeni-core-v0.2.0`. Review the
+Comeni releases as one product version, tagged `v0.0.1`; every package carries it. Review the
 version bump in the pull request: a fix changes the patch version, a feature the minor
 version, and a breaking change the major version. Follow [the release procedure](release.md).
 Record notable unreleased changes by package in the root `CHANGELOG.md`; registry

@@ -1,9 +1,9 @@
 [project]
 name = "wiener-core"
-version = "0.1.0"
+version = "0.0.1"
 requires-python = ">=3.12"
 description = "Run state, folded from events. Pure."
-dependencies = ["comeni-core>=0.1.0", "dag-core>=0.1.0", "pydantic>=2.12"]
+dependencies = ["comeni-core>=0.0.1", "dag-core>=0.0.1", "pydantic>=2.12"]
 
 [build-system]
 requires = ["hatchling"]

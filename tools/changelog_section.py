@@ -1,10 +1,11 @@
 #!/usr/bin/env python
-"""Print one package's release notes from the shared changelog.
+"""Print one version's release notes from the changelog.
 
-The release workflow supplies a package and version. Read the body under `### <package>`
-within `## [<version>]`, stopping at the next peer or parent heading. Missing headings and
-`Unreleased` return exit code 2; successful extraction prints the body to stdout. This does
-not parse arbitrary Markdown or write files."""
+Comeni releases as one product version (decided 2026-12-03): the release workflow supplies the
+version, and the notes are the whole body of `## [<version>]`, its `### <package>` headings
+included, up to the next `## ` heading. A missing or empty section, and `Unreleased`, return
+exit code 2; successful extraction prints the body to stdout. This does not parse arbitrary
+Markdown or write files."""
 
 import argparse
 import pathlib
@@ -14,56 +15,28 @@ import sys
 ROOT = pathlib.Path(__file__).parent.parent
 
 
-def section(changelog: pathlib.Path, package: str, version: str) -> str:
-    """The body under `### <package>` inside `## [<version>]`, stripped.
-
-    Raises `LookupError` when either heading is absent, naming which one — a caller that
-    cannot tell "no such version" from "no notes for this package" will report the wrong
-    thing to whoever is cutting the release.
-    """
+def section(changelog: pathlib.Path, version: str) -> str:
+    """The body under `## [<version>]`, stripped. Raises `LookupError` when the heading is
+    absent or the section is empty, because a release with empty notes looks finished."""
     lines = changelog.read_text().splitlines()
-
-    starts = [
-        index
-        for index, line in enumerate(lines)
-        if re.match(rf"^##\s+\[{re.escape(version)}\]", line)
-    ]
+    heading = re.compile(rf"^##\s+\[{re.escape(version)}\]")
+    starts = [i for i, line in enumerate(lines) if heading.match(line)]
     if not starts:
         raise LookupError(f"{changelog} has no `## [{version}]` heading")
     start = starts[0]
-
-    end = next(
-        (index for index in range(start + 1, len(lines)) if lines[index].startswith("## ")),
-        len(lines),
-    )
-
-    within = [
-        index
-        for index in range(start + 1, end)
-        if re.match(rf"^###\s+{re.escape(package)}\s*$", lines[index])
-    ]
-    if not within:
+    end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith("## ")), len(lines))
+    body = "\n".join(lines[start + 1:end]).strip()
+    if not body:
         raise LookupError(
-            f"{changelog} has no `### {package}` section under `## [{version}]`. "
-            "A release with empty notes looks finished; write the section or do not tag."
+            f"{changelog} has an empty `## [{version}]` section. "
+            "A release with empty notes looks finished; write the notes or do not tag."
         )
-    body_start = within[0] + 1
-
-    body_end = next(
-        (
-            index
-            for index in range(body_start, end)
-            if lines[index].startswith("### ") or lines[index].startswith("## ")
-        ),
-        end,
-    )
-    return "\n".join(lines[body_start:body_end]).strip()
+    return body
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("package", help="e.g. comeni-core")
-    parser.add_argument("version", help="e.g. 0.2.0 — never `Unreleased`")
+    parser.add_argument("version", help="e.g. 0.0.1 — never `Unreleased`")
     parser.add_argument("--changelog", type=pathlib.Path, default=ROOT / "CHANGELOG.md")
     args = parser.parse_args()
 
@@ -73,7 +46,7 @@ def main() -> int:
         print("`Unreleased` is not a version; a release needs a version heading.", file=sys.stderr)
         return 2
     try:
-        print(section(args.changelog, args.package, args.version))
+        print(section(args.changelog, args.version))
     except LookupError as error:
         print(error, file=sys.stderr)
         return 2

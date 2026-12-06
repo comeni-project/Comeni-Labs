@@ -1,6 +1,6 @@
 [project]
 name = "comeni-ai"
-version = "0.1.0"
+version = "0.0.1"
 requires-python = ">=3.12"
 description = "Model access for Comeni Labs — one primitive, validated against a declared shape"
 license = "Apache-2.0"
@@ -21,7 +21,7 @@ classifiers = [
 # Runtime lower bounds follow the workspace release policy in docs/guides/releasing.md.
 # comeni-core supplies coded diagnostics; domain models remain caller-owned.
 dependencies = [
-  "comeni-core>=0.1.0",
+  "comeni-core>=0.0.1",
   "litellm>=1.50",
   "pydantic>=2.9",
 ]

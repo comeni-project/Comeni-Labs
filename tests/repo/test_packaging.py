@@ -2,8 +2,9 @@
 
 In a `uv` workspace `dependencies = ["comeni-core"]` resolves to the checkout and is fine. As a
 **released artifact** it is meaningless: a `mendel-compiler` tarball would accept any
-`comeni-core`, including one predating a type it imports. Tags became per-package and versions
-independent on 2026-08-16, and independent versions are only real if the constraints are.
+`comeni-core`, including one predating a type it imports. Every package now carries the one
+product version (2026-12-03), but a package is still installed alone from a git tag, and the
+bound is what stops it pairing with an older sibling.
 """
 
 import pathlib
@@ -42,12 +43,9 @@ def test_every_workspace_dependency_carries_a_lower_bound():
 
 
 def test_no_workspace_dependency_carries_an_upper_bound():
-    """A cap on a package released from this same repository is a promise to bump in lockstep.
-
-    Which is the thing independent versioning exists to avoid: `mendel-compiler` pinning
-    `comeni-core<0.3` means every `comeni-core` minor release breaks the compiler until somebody
-    edits a file, and that is lockstep wearing a different hat.
-    """
+    """A cap on a package released from this same repository says nothing the one product
+    version does not, and breaks the next release: `mendel-compiler` pinning `comeni-core<0.1`
+    refuses `0.1.0` until somebody edits a file."""
     capped = []
     for path in PYPROJECTS:
         for requirement in _dependencies(path):

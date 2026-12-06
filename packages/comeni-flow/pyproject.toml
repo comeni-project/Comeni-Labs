@@ -1,6 +1,6 @@
 [project]
 name = "comeni-flow"
-version = "0.1.0"
+version = "0.0.1"
 requires-python = ">=3.12"
 description = "A declarative flow engine: stages, nodes and arrows that are the program, and their interpreter"
 license = "Apache-2.0"
@@ -21,7 +21,7 @@ classifiers = [
 # Lower bounds follow the repository's package policy; see docs/how-to/development/release.md.
 # Pure: no network, files, clock or database. Core supplies coded diagnostics.
 dependencies = [
-  "comeni-core>=0.1.0",
+  "comeni-core>=0.0.1",
   "pydantic>=2.9",
 ]
 

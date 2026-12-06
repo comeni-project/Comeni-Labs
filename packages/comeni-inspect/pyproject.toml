@@ -1,6 +1,6 @@
 [project]
 name = "comeni-inspect"
-version = "0.1.0"
+version = "0.0.1"
 requires-python = ">=3.12"
 description = "Measure an uploaded sample's head: the records, the accumulators, the wire protocol and the runner"
 license = "Apache-2.0"
