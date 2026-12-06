@@ -736,6 +736,64 @@
             "title": "Grain",
             "type": "string"
           },
+          "StandardFile": {
+            "additionalProperties": false,
+            "description": "One file of a standard reference set (#514): a public download, pinned by its digest.\n\nFiles of one `set` belong together, such as the genome and annotation of one release, and are\noffered as one choice. Comeni fetches one only when downloads are switched on, and uses it\nonly once its sha256 matches.",
+            "properties": {
+              "set": {
+                "pattern": "^[a-z0-9][a-z0-9.-]{0,63}$",
+                "title": "Set",
+                "type": "string"
+              },
+              "label": {
+                "maxLength": 80,
+                "minLength": 1,
+                "title": "Label",
+                "type": "string"
+              },
+              "url": {
+                "maxLength": 500,
+                "pattern": "^https://[^\\s]+$",
+                "title": "Url",
+                "type": "string"
+              },
+              "sha256": {
+                "pattern": "^[0-9a-f]{64}$",
+                "title": "Sha256",
+                "type": "string"
+              },
+              "size": {
+                "exclusiveMinimum": 0,
+                "title": "Size",
+                "type": "integer"
+              },
+              "unpack": {
+                "default": "none",
+                "enum": [
+                  "gzip",
+                  "none"
+                ],
+                "title": "Unpack",
+                "type": "string"
+              },
+              "licence": {
+                "maxLength": 300,
+                "minLength": 1,
+                "title": "Licence",
+                "type": "string"
+              }
+            },
+            "required": [
+              "set",
+              "label",
+              "url",
+              "sha256",
+              "size",
+              "licence"
+            ],
+            "title": "StandardFile",
+            "type": "object"
+          },
           "TypeDeclaration": {
             "additionalProperties": false,
             "description": "One data type, including its closed states and default pipeline-entry settings.",
@@ -836,6 +894,13 @@
                 ],
                 "default": null,
                 "title": "Explain"
+              },
+              "standard": {
+                "items": {
+                  "$ref": "#/$defs/StandardFile"
+                },
+                "title": "Standard",
+                "type": "array"
               }
             },
             "required": [
