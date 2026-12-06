@@ -17,6 +17,9 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 ### Documentation
 
+- **Known limitations** (`docs/explanation/limitations/`): limits shipped on purpose, one page
+  each in an ADR-like shape (status, context, limitation, consequences, revisit when). L-0001:
+  the Console's shell is host-level control (#525, #609).
 - Architecture diagrams following the C4 model's four levels, in one LikeC4 model
   (`architecture/`), published in the wiki. Context and containers are hand-written, and every
   arrow out of a container cites its call site. Components are generated: each package
@@ -32,6 +35,8 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 ### Deployment
 
+- A test holds that production runs every service nginx proxies to, `wiener-term` included,
+  behind the Wiener token (#609).
 - `COMENI_MEMORY=forget` in `.env` runs the stack without keeping anything between starts:
   databases in memory, application and run state under `.run/forget/`, emptied by Make on start
   and stop. `kept` stays the default, and named volumes are untouched in either mode (#619).

@@ -11,6 +11,7 @@ is the structural half of it.
 """
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -153,6 +154,20 @@ def test_nginx_routes_both_halves_of_the_api():
         "the WebSocket needs Upgrade forwarded, or the console never connects and nothing on "
         "screen says why"
     )
+
+
+def test_production_runs_every_service_nginx_proxies_to(effective_prod):
+    """#609: a `location` whose upstream production does not run fails at the proxy, and only
+    when someone opens that screen. Run → Console's terminal goes to `wiener-term`, which the
+    production stack inherits from the base file; its shell is a known limitation (L-0001)."""
+    conf = (ROOT / "ops" / "nginx" / "default.conf.template").read_text()
+    upstreams = set(re.findall(r"http://([a-z][a-z0-9-]*):\d+", conf))
+    assert "wiener-term" in upstreams
+    running = {name for name, service in effective_prod["services"].items()
+               if not service.get("profiles")}
+    assert upstreams <= running, f"proxied to, not run in production: {upstreams - running}"
+    term = env_of(effective_prod["services"]["wiener-term"])
+    assert term.get("WIENER_API_TOKEN"), "the terminal is behind the Wiener token, as every route"
 
 
 def test_the_telemetry_backend_is_opt_in(base):
