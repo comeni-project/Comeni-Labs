@@ -14,9 +14,9 @@ lands as its own commit.
       work URI, site facts (the resource limits move to `LocalRunner`), environment and staging
       (`_stage` and `_materialise_tables` behind `place_file` / `place_sample` hooks). Every
       existing launcher test passes unchanged.
-- [ ] 3. **`ObjectStore`, `MemoryStore` and `S3Store`**: one contract test suite runs against
-      both, with MinIO in a container (skipped without Docker locally; a CI service). `boto3`
-      is a direct dependency of `wiener-api`.
+- [x] 3. **`ObjectStore`, `MemoryStore` and `S3Store`**: one contract test suite runs against
+      both, S3 on moto in-process (deviation: MinIO's images need a login now). `boto3` is a
+      direct dependency of `wiener-api`; `moto[s3]` a dev one.
 - [ ] 4. **`BatchRunner` and `AwsBatchRunner`, `AwsBatchConfig`**: staging uploads and rewrites
       (sample folders, samplesheet cells, path params), `site_config` with no secrets, credentials
       only in `environment()`, `clean`, and `check`. Tests use a `MemoryStore`. A guard fails if a
@@ -28,6 +28,6 @@ lands as its own commit.
 - [ ] 6. **Frontend**: the run sheet's *Where it runs* picker, the copy notice listing the files
       and size before launch (D1, D7), and the runner shown on the run page.
 - [ ] 7. **Docs and CI**: a how-to for setting up AWS Batch (resources, an IAM policy to copy,
-      the AMI's CLI); MinIO as a CI service pinned by digest; CHANGELOG. Targeted tests and the
+      the AMI's CLI); CHANGELOG. Targeted tests and the
       full `make check`.
 - [ ] 8. **Manual AWS walk**: by the operator, with a real account. The how-to says what to check.

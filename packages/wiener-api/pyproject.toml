@@ -9,6 +9,8 @@ dependencies = [
     "sqlalchemy>=2.0", "alembic>=1.13", "psycopg[binary]>=3.2",
     "redis>=5.0", "arq>=0.26", "pydantic-settings>=2.4",
     "opentelemetry-sdk>=1.27", "opentelemetry-exporter-otlp-proto-grpc>=1.27",
+    # Remote runners (#618): S3 for staging and AWS Batch's checks. Only the runners import it.
+    "boto3>=1.35",
 ]
 
 [build-system]

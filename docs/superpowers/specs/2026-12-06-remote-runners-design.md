@@ -97,8 +97,10 @@ gives the policy to copy.
 
 ## Testing without an AWS account
 
-- `ObjectStore` contract tests run against **MinIO** in a container in CI. The same tests also
-  run against an in-memory `FakeStore`, so the two cannot drift.
+- `ObjectStore` contract tests run one suite against `MemoryStore` and against `S3Store` on
+  **moto**, which serves the S3 API in-process. The S3 code runs its real boto3 calls in CI with
+  no container and no account. MinIO was the first plan, but its images are no longer pullable
+  without a login (2026-12-06).
 - `AwsBatchRunner` is tested with a `FakeStore`: the config lines, the work URI, the environment
   (it holds the key, and `site.config` never does), staging rewrites, and cleaning.
 - `LocalRunner` keeps every existing launcher test.
