@@ -1,6 +1,7 @@
 # Safety audit: when data and runs leave the machine (0.0.2)
 
-Status: **draft for the operator's decisions**. Nothing here is built. Milestone 0.0.2.
+Status: **decided** (operator, 2026-12-06; see [Decisions](#decisions)). Nothing here is built
+yet. Milestone 0.0.2.
 Covers #514 (standard references), #516 (cloud storage as a source), #519 (upload for a
 remote runner) and #618 (remote runs: AWS, Azure, SSH). It also covers what each of them
 changes in #525 (the console shell) and in invariant 15's second clause.
@@ -95,7 +96,8 @@ worker.
   progress bar and a disk-space check first. Files go to one machine-wide folder under a data
   root, read-only once complete. Catalogue: a `standard:` list on the vocabulary type, beside
   `test_data` (operator, 2026-12-06: no new registry kind). It is **off unless switched on** in
-  Settings, so a machine with no network access behaves as it does today.
+  Settings, so a machine with no network access behaves as it does today. A person may
+  switch it on anywhere, including on an installation marked offline (decision 4).
 - **Cloud source (#516):** objects are listed and their first 4 MB measured with the same limits
   as local files. Object keys are treated like paths: they never enter a pipeline, a goal or a
   log. Reading cloud data is a separate setting from running in the cloud. A lab may want one
@@ -145,13 +147,19 @@ CI runs it against **MinIO** (S3) and **Azurite** (Azure Blob) in containers, an
 `sshd` container. Batch itself is faked at the adapter boundary. A real AWS walk is a manual
 step, recorded as walk evidence, never in CI.
 
-## Open questions for the operator
+## Decisions
 
-1. Do you accept D1, the rewrite of invariant 15 §2? Everything else depends on it.
-2. Which runner goes first, given the PI's request: AWS Batch, Azure Batch or SSH? This audit
-   assumes AWS.
-3. Results home (D5): are there output sizes where copying back is not acceptable (for example,
-   BAMs of a large cohort)? If so, we need a "kept in the bucket" mode with its own deletion
-   rules.
-4. Should #514's downloads be allowed at all on an installation marked offline, or refused there
-   outright?
+The operator's answers, 2026-12-06:
+
+1. **D1 is accepted.** Invariant 15 §2 becomes: *read in place; copied only to a runner a person
+   chose, for that run, and removed with the run's work directory unless the person keeps it.*
+   `docs/explanation/invariants.md` is rewritten when #519 lands, because until then the current
+   text is still what the code does.
+2. **AWS Batch goes first** (operator: "you can decide"). The PI asked for it first, and it can
+   be tested in CI with MinIO and no account. Azure Batch and SSH follow, in that order.
+3. **Results always come home** (operator: "probably not" to a size where that is unacceptable).
+   There is no keep-in-the-bucket mode. If a real cohort shows otherwise, it is a later issue.
+4. **Offline installations:** reference downloads stay **optional**. They are off by default
+   everywhere, and a person may switch them on, including on an installation marked offline.
+
+D2 to D7 stand as recommended.
