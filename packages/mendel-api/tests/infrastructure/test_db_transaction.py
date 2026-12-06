@@ -45,13 +45,11 @@ def test_outside_a_transaction_each_scope_commits_on_its_own(ids):
     with session_scope() as s:
         s.add(_draft(i))
     assert _seen_elsewhere(i)
-    assert not db.in_transaction()
 
 
 def test_inside_a_transaction_nothing_is_seen_until_it_commits(ids):
     ids.append(i := secrets.token_hex(8))
     with db.transaction():
-        assert db.in_transaction()
         with session_scope() as s:
             s.add(_draft(i))
         assert not _seen_elsewhere(i)

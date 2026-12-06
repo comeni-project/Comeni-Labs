@@ -93,7 +93,7 @@ components:
   retention:
     title: Retention
     description: The daily sweep of what is past its keeping limit.
-    modules: [mendel_api.services.retention, mendel_api.services.visits]
+    modules: [mendel_api.services.retention]
   errors:
     title: Errors and health
     description: How a refusal looks on the wire, health checks, what needs attention, and who an answer is recorded as.

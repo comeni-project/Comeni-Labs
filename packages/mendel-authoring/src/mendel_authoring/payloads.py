@@ -1,6 +1,6 @@
 """Frozen values carried by protocol arrows, separate from command results."""
 
-from typing import Literal, NamedTuple
+from typing import Literal
 
 from comeni_core.spell.marks import HumanParamValue
 from pydantic import BaseModel, ConfigDict, Field
@@ -116,10 +116,3 @@ def check(arrow: str | None, payload: Payload) -> Payload:
     if type(payload) is not expected:
         raise ValueError(f"{arrow}: payload must be {expected.__name__}")
     return payload
-
-
-class ContextStamp(NamedTuple):
-    """Plain immutable values identifying the context a background result belongs to."""
-
-    decision_revision: int
-    context_digest: str

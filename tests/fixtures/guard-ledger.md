@@ -5841,3 +5841,6 @@ contract gained `pad: 4` (comeni-registry `multiqc-pad`, 5f2407b).
   `wiener-term` put behind a profile in `docker-compose.prod.yml` (`proxied to, not run in production:
   {'wiener-term'}`), and passes with the overlay as it is. #609's premise was wrong: the production overlay already
   keeps `wiener-term` from the base file; the test now holds that.
+- 2026-12-06, dead-code pass (#623): `test_a27_a_config_process_block_cannot_be_broken_out_of` rewritten to drive
+  `emit._process_scope`; it failed against the emitter writing `withName: {step.process}` raw (`DID NOT RAISE
+  ValueError`), and passes with every site going through `_render_process_name`.

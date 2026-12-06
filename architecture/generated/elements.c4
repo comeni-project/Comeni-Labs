@@ -958,7 +958,7 @@ model {
             color mendel
           }
           metadata {
-            modules 'mendel_api.services.retention, mendel_api.services.visits'
+            modules 'mendel_api.services.retention'
           }
         }
         errors = component 'Errors and health' {

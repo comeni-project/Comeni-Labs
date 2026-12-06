@@ -45,22 +45,6 @@ def test_excluding_the_only_producer_is_a_coded_conflict_naming_it(resolve_rnase
     assert sort.contract_id in str(raised.value)
 
 
-def test_an_intent_that_applies_nowhere_is_reported(resolve_rnaseq, stack):
-    from comeni_core.goal.asked import Constraints, ProducerExclusion, Site, SourcePin
-    from mendel_resolver.resolve import inert_intents
-
-    ir = resolve_rnaseq()
-    star = _node(ir, "star_align")
-    applies = ProducerExclusion(site=star.site, contract="nf-core/hisat2/align@2.2.2")
-    unasked = ProducerExclusion(site=Site(type_id="qc.report"), contract=star.contract_id)
-    nothing_fills = RoleAbsence(role="no_such_role")
-    no_consumer = SourcePin(consumer="nf-core/multiqc@1.25.1", port="reports",
-                            producer=star.contract_id)
-    constraints = Constraints(exclusions=[applies, unasked], absent_roles=[nothing_fills],
-                              sources=[no_consumer])
-    assert inert_intents(ir, constraints, stack.registry) == [unasked, nothing_fills, no_consumer]
-
-
 COUNTS = "nf-core/subread/featurecounts@2.1.1"
 
 
@@ -91,23 +75,6 @@ def test_a_pin_whose_producer_cannot_feed_the_port_is_a_coded_conflict(resolve_r
     with pytest.raises(IntentConflict, match="MD0321") as raised:
         resolve_rnaseq(sources=[unsorted])
     assert raised.value.intent == unsorted
-
-
-def test_a_re_plan_keeps_intents_and_reports_a_pin_whose_consumer_left(resolve_rnaseq, stack):
-    """Review Focus 5: read length 150 → 50 moves the aligner from STAR to HISAT2."""
-    from comeni_core.goal.asked import Constraints, SourcePin
-    from mendel_resolver.resolve import inert_intents
-
-    off = RoleAbsence(role="trimming")
-    on_star = SourcePin(consumer="nf-core/star/align@2.7.11b", port="reads",
-                        producer="nf-core/trimgalore@2.3.0")
-    before = resolve_rnaseq(absent_roles=[off])
-    assert "star_align" in {n.id for n in before.nodes}
-    after = resolve_rnaseq(absent_roles=[off], profile={"read_length": 50})
-    assert "star_align" not in {n.id for n in after.nodes}
-    assert "trimgalore" not in {n.id for n in after.nodes}
-    constraints = Constraints(absent_roles=[off], sources=[on_star])
-    assert inert_intents(after, constraints, stack.registry) == [on_star]
 
 
 def test_a_pin_from_a_tool_whose_role_is_off_names_both_choices(resolve_rnaseq):

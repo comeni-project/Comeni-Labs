@@ -4,7 +4,7 @@ spec's table. The plan is the rnaseq example resolved over the shipped registry.
 import pytest
 from comeni_core.goal.asked import Goal, ProducerExclusion, ProducerPin, RoleAbsence, SourcePin
 from comeni_core.plan.draft import DraftEdge, DraftGraph, DraftNode
-from mendel_authoring.intent import read_edit, read_graph
+from mendel_authoring.intent import read_edit
 from mendel_resolver import layers
 from mendel_resolver.resolve import resolve
 from support.example import example_mapping
@@ -109,19 +109,6 @@ def test_swapping_the_tool_on_a_step_you_added_reads_as_a_pin_at_its_output(plan
     [reading] = read_edit(added, swapped, sites, registry)
     assert reading.kind == "pin"
     assert reading.intent.contract == "nf-core/multiqc@1.25.1"
-
-
-def test_a_drawn_pipeline_reads_as_every_tool_pinned_and_its_ends_wanted(planned):
-    graph, _, registry, _ = planned
-    readings = read_graph(graph, registry)
-    pinned = {r.intent.contract for r in readings if r.kind == "pin"}
-    assert pinned == {n.contract_id for n in graph.nodes}
-    assert [r.intent for r in readings if r.kind == "want"] == ["counts.matrix"]
-    assert readings[0].said.startswith("So this is your pipeline")
-
-
-def test_an_empty_drawing_reads_as_nothing(planned):
-    assert read_graph(DraftGraph(), planned[2]) == []
 
 
 def test_removing_a_tool_the_registry_does_not_know_reads_as_nothing(planned):

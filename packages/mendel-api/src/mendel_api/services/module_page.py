@@ -121,11 +121,6 @@ class ModulePage(BaseModel):
     forgotten."""
 
 
-def contracts_with_role(role: str) -> list[str]:
-    stack = registry.stack()
-    return sorted(c.id for c in stack.registry.all() if role in c.roles)
-
-
 def read(id: str) -> ModulePage:
     """`KeyError` when no contract has that id."""
     stack = registry.stack()

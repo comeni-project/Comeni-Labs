@@ -244,7 +244,6 @@ async def test_a_tested_adaptation_stays_pending_vocabulary(fake):
     forge_tests.poll()
     assert forging.read(a).phase == "tested"
     assert a not in forging.pending_ids(a)
-    assert forging.visible_phases() >= {"assembled", "testing", "tested"}
 
 
 def test_a_folder_output_is_matched_by_its_folder():

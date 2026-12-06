@@ -28,11 +28,6 @@ from mendel_api.models import _one_of
 from mendel_api.shapes import Json
 
 
-class Ownership(StrEnum):
-    AUTHORED = "authored"
-    MANUAL = "manual"
-
-
 class SelectionAction(StrEnum):
     SELECT = "select"
     RETAIN = "retain"
