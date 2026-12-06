@@ -120,15 +120,6 @@ export const FAKE_STEPS = {
       port("bam", "alignment.bam", "out", ["coordinate_sorted"])] },
 } as unknown as Record<string, Step>;
 
-/** A slice of the registry's vocabulary, so the fixture's goal card has something to add. */
-export const FAKE_VOCABULARY: Record<string, string[]> = {
-  "annotation.gtf": [],
-  "counts.matrix": ["gene_level", "normalised", "transcript_level"],
-  "fastq.reads": ["deduplicated", "subsampled", "trimmed"],
-  "genome.fasta": [],
-  "qc.report": ["aggregated"],
-};
-
 /** The fixture's entry channels, in the drawn view's shape. `reads` was measured at 12 samples. */
 export const FAKE_CHANNELS = [
   { name: "reads", param: "input", type_id: "fastq.reads", grain: "sample", count: 12, states: [],

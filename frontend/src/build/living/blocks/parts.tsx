@@ -7,42 +7,6 @@
 
 export type Tick = "you" | "resolver" | "model" | "person" | "open" | "wait" | "quiet";
 
-export function TickMark({ kind }: { kind: Tick }) {
-  const style: React.CSSProperties = {
-    left: -20,
-    top: 4,
-    width: 7,
-    height: 7,
-    border: "1px solid var(--line-2)",
-    background: "var(--paper)",
-  };
-  if (kind === "you") Object.assign(style, { background: "var(--now)", borderColor: "var(--now)" });
-  if (kind === "model") Object.assign(style, { borderStyle: "dashed", borderColor: "var(--ink-2)" });
-  if (kind === "person") Object.assign(style, { background: "var(--ink-2)", borderColor: "var(--ink-2)" });
-  if (kind === "open") Object.assign(style, { borderColor: "var(--needs-you)" });
-  if (kind === "wait") Object.assign(style, { borderColor: "var(--measured)" });
-  return <span aria-hidden data-tick={kind} className="absolute" style={style} />;
-}
-
-/** One entry on the log: a tick, then whatever the entry is. */
-export function Turn({
-  tick,
-  children,
-  anchor,
-}: {
-  tick: Tick;
-  children: React.ReactNode;
-  /** A node this entry is about — what selecting that node scrolls to. */
-  anchor?: string;
-}) {
-  return (
-    <li className="relative pb-[18px] list-none" data-decision-node={anchor}>
-      <TickMark kind={tick} />
-      {children}
-    </li>
-  );
-}
-
 export function BlockFrame({
   title,
   aside,

@@ -72,10 +72,6 @@ def _visible(entries):
     return [e for e in entries if not e.name.startswith(".")]
 
 
-def _count_files(folder: Path) -> int:
-    return _count(folder)[0]
-
-
 def _count(folder: Path) -> tuple[int, int]:
     """Files and subfolders, hidden ones left out."""
     try:

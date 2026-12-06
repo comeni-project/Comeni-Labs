@@ -145,6 +145,10 @@ export interface paths {
          * The pipeline's own graph, coloured by what the run did
          * @description **Nothing new is computed** — §9.1. The layout is `dag-core`'s, the same one the builder
          *     draws, and the colouring is the fold's. A graph that cannot disagree with either.
+         *
+         *     **A run whose artifact is gone is drawn from its tasks** (#613, the operator's choice), not
+         *     refused: a 404 drew a finished run's steps as *did not run*. `inferred` says so, and there
+         *     are no wires, because nothing the run recorded says how its steps connect.
          */
         get: operations["readRunGraph"];
         put?: never;
@@ -1127,6 +1131,11 @@ export interface components {
              * @default 0
              */
             height: number;
+            /**
+             * Inferred
+             * @default false
+             */
+            inferred: boolean;
         };
         /**
          * RunPhase

@@ -6,7 +6,7 @@ from comeni_core.diagnostics import coded
 from comeni_core.plan.draft import DraftGraph, DraftProvenance
 
 from mendel_api.db import session_scope
-from mendel_api.models import PipelineAuthoringSession, PipelineDraft
+from mendel_api.models import PipelineDraft
 
 
 class Conflict(ValueError):
@@ -20,16 +20,6 @@ def lock(db, draft_id, *, expected_revision=None):
     if expected_revision is not None and expected_revision != draft.revision:
         raise Conflict(coded("MI0201", "this draft changed; reload before saving again"))
     return draft
-
-
-def lock_session(db, session_id):
-    # Read the identity first, acquire locks only in draft → session order.
-    row = db.get(PipelineAuthoringSession, session_id)
-    if row is None:
-        raise KeyError(session_id)
-    lock(db, row.draft_id)
-    return db.get(PipelineAuthoringSession, session_id, with_for_update=True,
-                  populate_existing=True)
 
 
 def touch(db, draft):
@@ -55,10 +45,6 @@ def project(db, draft, graph, *, provenance, resolved_from: int | None = None):
         touch(db, draft)
     draft.projection_revision = draft.decision_revision
     draft.projection_current = True
-
-
-def _semantic(graph):
-    return graph.model_dump(mode="json", exclude={"labels"})
 
 
 def save(draft_id, *, expected_revision, graph=None, name=None):

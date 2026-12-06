@@ -162,3 +162,6 @@ nav:
           - Product voice: explanation/product-language.md
           - Visual identity: explanation/visual-identity.md
           - Architecture diagrams: explanation/architecture-diagrams.md
+      - Known limitations:
+          - explanation/limitations/index.md
+          - "L-0001: Console shell": explanation/limitations/0001-console-shell-host-control.md

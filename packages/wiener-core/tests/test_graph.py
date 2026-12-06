@@ -89,3 +89,28 @@ def test_a_step_that_never_ran_is_drawn_as_nothing_rather_than_omitted(spine):
     empty = coloured(spine, dag_core.of(graph_of(spine)), replay([]))
     assert len(empty.nodes) == len(spine.steps)
     assert all(node.total == 0 for node in empty.nodes)
+
+
+def test_a_run_without_its_artifact_is_drawn_from_its_processes():
+    """#613: one node per recorded process, first started first, no edges; the workflow prefix
+    is dropped from the id unless two processes would then share one."""
+    from wiener_core.graph import recorded
+    from wiener_core.state import RunState, TaskState
+
+    def task(n: int, process: str, status: str, seen: int) -> TaskState:
+        return TaskState(task_id=n, process=process, status=status, first_seen_ms=seen,
+                         last_change_ms=seen)
+
+    state = RunState(tasks={
+        1: task(1, "NFCORE:STAR_ALIGN", "COMPLETED", 20),
+        2: task(2, "FASTQC", "COMPLETED", 10),
+        3: task(3, "NFCORE:STAR_ALIGN", "FAILED", 30),
+        4: task(4, "A:SORT", "RUNNING", 40),
+        5: task(5, "B:SORT", "COMPLETED", 50),
+    })
+    graph, runs = recorded(state)
+    assert [r.id for r in runs] == ["fastqc", "star_align", "a:sort", "b:sort"]
+    assert [n.id for n in graph.nodes] == [r.id for r in runs] and graph.edges == ()
+    star = runs[1]
+    assert (star.process, star.done, star.failed, star.total) == ("NFCORE:STAR_ALIGN", 1, 1, 2)
+    assert runs[2].running == 1

@@ -98,7 +98,7 @@ export function Overview({ draftId, runId, base, state, live, stop }: {
           <Link to={`${base}/steps`} className="h-[28px] px-3 inline-flex items-center rounded-control border border-line-2 bg-surface text-[12.5px] font-semibold text-ink no-underline hover:bg-surface-2">Open</Link>
         }>
           <div className="relative flex-1 min-h-[440px] flex flex-col border-t border-line-soft" data-testid="run-pipeline">
-            <RunCanvas draftId={draftId} runId={runId} nodes={nodes} samples={samples.length} live={live}
+            <RunCanvas draftId={draftId} runId={runId} nodes={nodes} inferred={run.graph.data?.inferred} samples={samples.length} live={live}
                        selected={null} onSelect={(step) => step && navigate(`${base}/steps?step=${encodeURIComponent(step)}`)} />
           </div>
         </Panel>

@@ -773,11 +773,6 @@ def _pull_request_view(session, adaptation_id: str) -> PullRequestView | None:
                            merging=found.state == "open" and found.approved_by is not None)
 
 
-def visible_phases() -> frozenset[str]:
-    """The phases whose vocabulary later adaptations may use (spec §5, MVP 4 §4)."""
-    return frozenset(p.value for p in _ASSEMBLED)
-
-
 def _sentence(key: str, value: JsonValue) -> str | None:
     """The plain sentence for a constraint or group item; none if it does not validate yet."""
     try:

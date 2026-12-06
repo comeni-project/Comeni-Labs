@@ -118,29 +118,6 @@ def read_edit(
     return sorted(readings, key=lambda r: (_ORDER[r.kind], r.subject))
 
 
-def read_graph(graph: DraftGraph, registry: Registry) -> list[Reading]:
-    """A pipeline drawn by hand, read whole: every tool is the person's choice, pinned where its
-    output is, and every output nothing reads is wanted. Unknown tools are skipped; validation
-    names them."""
-    readings: list[Reading] = []
-    read_from = {e.from_node for e in graph.edges}
-    for node in sorted(graph.nodes, key=lambda n: n.id):
-        contract = registry.contracts.get(node.contract_id)
-        site = _output_site(contract)
-        if site is None:
-            continue
-        if node.id not in read_from:
-            readings.append(Reading(kind="want", subject=site.type_id, said="",
-                                    intent=site.type_id))
-        readings.append(Reading(kind="pin", subject=node.id, said="",
-                                intent=ProducerPin(site=site, contract=node.contract_id)))
-    readings = sorted(readings, key=lambda r: (_ORDER[r.kind], r.subject))
-    tools = ", ".join(_process(registry, r.intent.contract) for r in readings if r.kind == "pin")
-    return [r.model_copy(update={"said": (
-        f"So this is your pipeline, with these tools: {tools} — right?" if i == 0 else "…")})
-        for i, r in enumerate(readings)]
-
-
 def _removed(node_id, tool, before: DraftGraph, sites, registry: Registry) -> Reading | None:
     """What removing a step means; nothing for a tool the registry does not know, which has no
     site to exclude it at (validation names it)."""
@@ -190,4 +167,3 @@ def _process(registry: Registry, tool: str) -> str:
 def _output_site(contract: ModuleContract | None) -> Site | None:
     made = contract.produces[0] if contract is not None and contract.produces else None
     return Site(type_id=made.type_id, states=frozenset(made.state)) if made else None
-

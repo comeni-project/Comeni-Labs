@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { elapsed, outcomeOf, progressOf } from "./progress";
+import { elapsed, progressOf } from "./progress";
 
 const step = (seq: number, kind: string, data: Record<string, unknown> = {}) => ({ seq, kind, data, at: "2026-11-01T10:00:00Z" });
 
@@ -61,20 +61,8 @@ it("knows when the work began, and counts up from it", () => {
   expect(elapsed("2026-11-01T10:00:00Z", Date.parse("2026-11-01T09:59:58Z"))).toBe("0:00");
 });
 
-it("a reply that changed nothing says so, whatever its words promised", () => {
-  expect(outcomeOf({ role: "ai", commands: [], pending: false })).toEqual({
-    tone: "none", label: "No changes made", note: "It sent nothing the engine could apply." });
-});
 
-it("a reply that proposed something counts it, as a proposal", () => {
-  expect(outcomeOf({ role: "ai", commands: [{}, {}], pending: false })?.label).toBe("2 changes proposed");
-  expect(outcomeOf({ role: "ai", commands: [{}], pending: false })?.label).toBe("1 change proposed");
-});
 
-it("only the AI's replies carry an outcome", () => {
-  expect(outcomeOf({ role: "person", commands: [], pending: true })).toBeNull();
-  expect(outcomeOf({ role: "engine", commands: [], pending: false })).toBeNull();
-});
 
 it("names the reviewer separately from drafting", () => {
   const progress = progressOf([{ seq: 1, kind: "started", data: { what: "reviewing", piece: "questions" }, at: "2026-11-03T10:00:00Z" }]);

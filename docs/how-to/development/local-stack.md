@@ -84,5 +84,9 @@ public: a person enters it in the browser. Only the web port is published; appli
 from the image while registry, drafts and workspace remain writable. See the
 [operations guide](https://github.com/comeni-project/Comeni-Labs/blob/main/ops/README.md#application-deployment) for binding and image requirements.
 
+Anyone holding that token can open Run → Console's shell, which has the host's Docker socket:
+install the production stack only where everyone who can reach it is trusted with the host
+([L-0001](../../explanation/limitations/0001-console-shell-host-control.md)).
+
 See [Development services](../../reference/development-services.md) for service ownership
 and [Configure a model](configure-model.md) for local or hosted model setup and troubleshooting.

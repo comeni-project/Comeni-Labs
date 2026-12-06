@@ -34,11 +34,6 @@ export function seconds(ms: number | null | undefined): string {
   return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m`;
 }
 
-export function percent(value: number | null | undefined): string {
-  if (value === null || value === undefined) return ABSENT;
-  return `${Math.round(value)}%`;
-}
-
 /** `31.0 / 64 GB` — the artboard's spelling of a comparison.
  *
  * **One unit for the pair**, chosen from the larger half, because two numbers with different
@@ -64,14 +59,4 @@ export function pair(used: number | null | undefined, asked: number | null | und
   // reader can see the two are orders apart rather than being quietly misled about the scale.
   if (used > 0 && Number(peak) === 0) return `${bytes(used)} / ${bytes(asked)}`;
   return `${peak} / ${round(asked)} ${units[unit]}`;
-}
-
-/** `1.2G / 31G` — read and written, kept apart. The artboard shows both because *which step
- *  moves the data* is the question, and a sum answers a different one. */
-export function shortBytes(value: number | null | undefined): string {
-  if (value === null || value === undefined) return ABSENT;
-  const units = ["B", "K", "M", "G", "T"];
-  let size = value, unit = 0;
-  while (size >= 1024 && unit < units.length - 1) { size /= 1024; unit += 1; }
-  return `${size < 10 && unit > 0 ? size.toFixed(1) : Math.round(size)}${units[unit]}`;
 }

@@ -46,10 +46,12 @@ type Answers = {
   runs?: unknown[];
   bindings?: unknown;
   posted?: (url: string, body: unknown) => void;
+  /** What `/graph` answers, when not the two steps drawn on the pipeline's canvas. */
+  graph?: unknown;
 };
 
 /** Stubs `fetch` for the Run pages. `runs` are Wiener's runs; `bindings` what Data answers. */
-export function stubRunServers({ runs = [], bindings, posted = () => {} }: Answers = {}) {
+export function stubRunServers({ runs = [], bindings, posted = () => {}, graph }: Answers = {}) {
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     const ok = (body: unknown) => ({ ok: true, status: 200, json: async () => body, blob: async () => new Blob(["zip"]) });
     if (init?.method === "POST") {
@@ -81,6 +83,7 @@ export function stubRunServers({ runs = [], bindings, posted = () => {} }: Answe
                                       samples: ["WT_REP1", "WT_REP2", "RAP1"].map((name) => ({ name, files: [], facts: [], left_out: false, type_id: "fastq.reads" })) }
       : path.startsWith("/api/runs?") ? { runs, total: runs.length }
       : path.endsWith("/overview") ? { rows: [], steps_declared: 2, steps_finished: 1 }
+      : path.endsWith("/graph") && graph ? graph
       : path.endsWith("/graph") ? { nodes: [node("star_align", "STAR_ALIGN", 3, 0), node("samtools_sort", "SAMTOOLS_SORT", 1, 1)], wires: [] }
       : path.endsWith("/timeline") ? { from_ms: 0, to_ms: 100_000, open: false, lanes: [
           { process: "STAR_ALIGN", declared: true, rows: 1, dense: 0, bars: [{ task_id: 1, attempt: 1, status: "COMPLETED", start_ms: 0, end_ms: 60_000, row: 0 }] },

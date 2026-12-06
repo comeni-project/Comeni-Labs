@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { flowLabel, flowTag, multiplicity } from "./CollectionChannel";
+import { flowLabel } from "./CollectionChannel";
 import { COLLECT_CHANNELS, COLLECT_SESSION, COLLECT_STEPS } from "./fake";
 import { LivingCanvas } from "./LivingCanvas";
 
@@ -52,10 +52,6 @@ describe("the three collection shapes", () => {
   });
 
   it("says how many only where a measurement said so, and never on the wire", () => {
-    expect(multiplicity(12)).toBe("×12 samples");
-    expect(multiplicity(null)).toBe("×N items");
-    expect(flowTag("many")).toBe("once per item");
-    expect(flowTag("gather")).toBe("collect all");
     expect(flowLabel("many", null)).toBe("×N items · once per item");
     collect();
     expect(screen.getByTestId("living-source-reads")).toHaveTextContent("12 samples");

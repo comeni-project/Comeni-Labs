@@ -3,7 +3,6 @@
 Alternative cards, amendment receipts, and hand-edit receipts share this deterministic diff.
 """
 
-from comeni_core.plan.draft import DraftGraph
 from pydantic import BaseModel, ConfigDict
 
 from mendel_authoring.blueprint import Blueprint
@@ -56,12 +55,3 @@ def diff_of(before: Blueprint, after: Blueprint) -> BlueprintDiff:
     return difference.model_copy(update={"updated": [
         n for n in after.order if n in before.order and n not in swapped
         and fingerprint(before, n) != fingerprint(after, n)]})
-
-
-def graph_diff(before: DraftGraph, after: DraftGraph) -> BlueprintDiff:
-    def tools(graph: DraftGraph) -> dict[str, str]:
-        return {node.id: node.contract_id for node in graph.nodes}
-
-    return _between(
-        tools(before), [n.id for n in before.nodes], tools(after), [n.id for n in after.nodes]
-    )

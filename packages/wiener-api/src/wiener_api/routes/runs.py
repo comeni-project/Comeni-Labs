@@ -557,6 +557,9 @@ class RunGraphOut(BaseModel):
     wires: list[DrawnWire] = []
     width: int = 0
     height: int = 0
+    inferred: bool = False
+    """**The run's artifact is gone** (#613): the nodes are the processes its tasks recorded, in
+    the order they started, not the steps a pipeline declared, and there are no wires."""
 
 
 @router.get("/runs/{run_id}/graph", operation_id="readRunGraph",
@@ -564,29 +567,36 @@ class RunGraphOut(BaseModel):
 def graph(run_id: str, request: Request, response: Response) -> RunGraphOut:
     """**Nothing new is computed** — §9.1. The layout is `dag-core`'s, the same one the builder
     draws, and the colouring is the fold's. A graph that cannot disagree with either.
+
+    **A run whose artifact is gone is drawn from its tasks** (#613, the operator's choice), not
+    refused: a 404 drew a finished run's steps as *did not run*. `inferred` says so, and there
+    are no wires, because nothing the run recorded says how its steps connect.
     """
     import dag_core
-    from wiener_core.graph import coloured, graph_of
+    from wiener_core.graph import coloured, graph_of, recorded
 
     with db.session_scope() as session:
         row = repository.run(session, settings.lab_id, run_id)
         if row is None:
             raise HTTPException(status_code=404)
         pipeline = _pipeline_of(session, run_id)
-        if pipeline is None:
-            raise HTTPException(status_code=404, detail="this run's artifact cannot be read")
-        held = _unchanged(request, response, _tag(row))
+        held = _unchanged(request, response, _tag(row, pipeline is not None))
         if held is not None:
             return held
         state = restored(session, settings.lab_id, run_id)
 
-    laid = dag_core.of(graph_of(pipeline))
-    run = coloured(pipeline, laid, state)
-    by_id = {node.id: node for node in run.nodes}
-    ports = {node.id: node for node in graph_of(pipeline).nodes}
+    if pipeline is None:
+        drawn, runs = recorded(state)
+        laid = dag_core.of(drawn)
+    else:
+        drawn = graph_of(pipeline)
+        laid = dag_core.of(drawn)
+        runs = coloured(pipeline, laid, state).nodes
+    by_id = {node.id: node for node in runs}
+    ports = {node.id: node for node in drawn.nodes}
 
     finished = {
-        node.id for node in run.nodes if node.total and node.done + node.failed == node.total
+        node.id for node in runs if node.total and node.done + node.failed == node.total
     }
     return RunGraphOut(
         nodes=[
@@ -614,6 +624,7 @@ def graph(run_id: str, request: Request, response: Response) -> RunGraphOut:
             for wire in laid.wires
         ],
         width=laid.width, height=laid.height,
+        inferred=pipeline is None,
     )
 
 
