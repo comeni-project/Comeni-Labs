@@ -8,7 +8,7 @@ lands as its own commit.
       `mendel_api.services.settings_codec` to `comeni_core.settings.codec`, beside the
       `SecretCodec` protocol, and Mendel's module re-exports them. `comeni-core` gains
       `cryptography`. Wiener's `installation()` gets the codec. Existing codec tests move with it.
-- [ ] 2. **`Runner` and `LocalRunner`**, as a refactor with no behaviour change:
+- [x] 2. **`Runner` and `LocalRunner`**, as a refactor with no behaviour change:
       `wiener_api/runners/` with `base.py` (`Runner` ABC, `Problem`) and `local.py`. The launcher
       keeps claiming, copying, weblog, `--outdir`, pty and pid, and asks the runner for the profile,
       work URI, site facts (the resource limits move to `LocalRunner`), environment and staging

@@ -1097,6 +1097,16 @@ model {
             modules 'wiener_api.services.launcher, wiener_api.worker'
           }
         }
+        runners = component 'Runners' {
+          description 'Where a run executes, one Runner per place (this machine, a batch service); what differs by place, from the executor profile to staging inputs and cleaning up.'
+          technology 'Component · Python'
+          style {
+            color wiener
+          }
+          metadata {
+            modules 'wiener_api.runners'
+          }
+        }
         terminals = component 'Terminals' {
           description 'Nextflow\'s own output and shells in a run\'s folder, with host-level control behind the Wiener token.'
           technology 'Component · Python'

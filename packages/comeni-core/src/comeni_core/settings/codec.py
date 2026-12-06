@@ -16,8 +16,9 @@ key, and the code that uses a key learns it cannot be read rather than receiving
 
 from collections.abc import Mapping
 
-from comeni_core.settings.resolve import SETTINGS_KEY_ENV
 from cryptography.fernet import Fernet, InvalidToken
+
+from comeni_core.settings.resolve import SETTINGS_KEY_ENV
 
 
 class UnreadableSecret(ValueError):
