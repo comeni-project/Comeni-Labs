@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from comeni_core.artifact.pipeline import Pipeline, Why
+from comeni_core.plan.at_run import AtRun
 from comeni_core.plan.tiers import TIER_VOCABULARY, Tier, ValueSource
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 from markupsafe import escape as _escape
@@ -34,6 +35,16 @@ SOURCE_WORDS: dict[ValueSource, str] = {
     ValueSource.DERIVED: "read from the inputs",
 }
 """Who supplied a value, in a reader's words."""
+
+IN_THE_RUN = "Decided in the run"
+"""A setting a rule sets while the pipeline runs, from a fact the run measures (#625). Not
+*Measured*: before the run nothing has been measured, so the rule has matched nothing yet."""
+
+IN_THE_RUN_WHAT = ("a rule sets it while the pipeline runs, from a fact the run measures — "
+                   "check the rule and what it reads")
+
+NOBODY = "nobody yet"
+"""Who chose what no rule covered (#625): a placeholder no one has judged is no one's choice."""
 
 FOOTER = ("Curated tools are reference material for a laboratory to validate. This pipeline is "
           "not a validated clinical test.")
@@ -72,7 +83,13 @@ def _value(value) -> str:
     return str(value)
 
 
-def _choice(step: str, what: str, why: Why, value=None) -> Choice:
+def _who(why: Why) -> str:
+    if why.tier is Tier.AMBIGUOUS and why.source is ValueSource.RESOLVER:
+        return NOBODY
+    return SOURCE_WORDS[why.source]
+
+
+def _choice(step: str, what: str, why: Why, value=None, at_run: AtRun | None = None) -> Choice:
     layer = why.from_layer or ""
     if why.displaced_layer:
         layer = f"{layer} (over {why.displaced_layer})" if layer else f"over {why.displaced_layer}"
@@ -81,12 +98,20 @@ def _choice(step: str, what: str, why: Why, value=None) -> Choice:
         o = why.overrode
         overrode = f"Over the rule “{o.rule}”, which gave {_value(o.value)}"
         overrode += f" ({o.cite})." if o.cite else "."
+    tier, who = TIER_VOCABULARY[why.tier].name, _who(why)
+    facts = [f"{p.id} = {_value(p.value)} ({p.origin.value})" for p in why.premise]
+    shown = value if value is not None else why.for_value
+    if at_run is not None:
+        tier, who = IN_THE_RUN, f"rule {at_run.rule}"
+        facts = [f"{f.measurement}, measured in the run by {f.measured_by}"
+                 if f.measured_by else f"{f.measurement}, read in the run"
+                 for f in at_run.facts]
+        if shown is None:
+            shown = "set in the run"
     return Choice(
-        step=step, what=what, value=_value(value if value is not None else why.for_value),
-        tier=TIER_VOCABULARY[why.tier].name, who=SOURCE_WORDS[why.source], reason=why.reason,
-        method=why.axis_reason,
-        facts=[f"{p.id} = {_value(p.value)} ({p.origin.value})" for p in why.premise],
-        layer=layer, overrode=overrode, flagged=why.tier is Tier.AMBIGUOUS,
+        step=step, what=what, value=_value(shown), tier=tier, who=who, reason=why.reason,
+        method=why.axis_reason, facts=facts, layer=layer, overrode=overrode,
+        flagged=why.tier is Tier.AMBIGUOUS,
     )
 
 
@@ -95,7 +120,7 @@ def _steps(pipeline: Pipeline) -> list[dict]:
     for step in pipeline.steps:
         tool = _choice(step.id, "tool", step.why, step.module.contract_id)
         needed = _choice(step.id, "why this step", step.presence) if step.presence else None
-        settings = [_choice(step.id, s.name, s.why, s.value) for s in step.settings]
+        settings = [_choice(step.id, s.name, s.why, s.value, s.at_run) for s in step.settings]
         steps.append({
             "id": step.id, "tool": step.module.contract_id, "chosen": tool, "needed": needed,
             "settings": settings,
@@ -115,9 +140,11 @@ def _decisions(pipeline: Pipeline) -> list[dict]:
         elif model is not None:
             answer, who = model, "the AI"
         else:
-            answer, who = getattr(d, "chosen", None), f"a rule ({d.resolved_by})"
+            answer = getattr(d, "chosen", None)
+            who = NOBODY if d.tier is Tier.AMBIGUOUS else f"a rule ({d.resolved_by})"
         rows.append({
-            "subject": str(d.subject), "kind": str(d.kind.value), "answer": _value(answer),
+            "key": str(d.key), "subject": str(d.subject), "kind": str(d.kind.value),
+            "answer": _value(answer),
             "who": who, "tier": TIER_VOCABULARY[d.tier].name,
             "reason": getattr(d, "override_reason", "") or d.reason,
             "flagged": d.tier is Tier.AMBIGUOUS,
@@ -134,6 +161,8 @@ def render(pipeline: Pipeline) -> str:
     every = [c for s in steps for c in [s["chosen"], *([s["needed"]] if s["needed"] else []),
                                         *s["settings"]]]
     decisions = _decisions(pipeline)
+    shown = {f"{c.step}.{c.what}" for c in every if c.flagged}
+    """A setting's decision is keyed `<step>.<setting>`: flagged once, as the setting (#625)."""
     layers = [{"name": layer.name, "digest": layer.digest,
                "at": layer.release or (layer.commit or "")[:12]}
               for layer in pipeline.registry.layers]
@@ -141,12 +170,14 @@ def render(pipeline: Pipeline) -> str:
         produces=[str(t) for t in pipeline.intent.want],
         steps=steps,
         flagged=[c for c in every if c.flagged],
-        flagged_decisions=[d for d in decisions if d["flagged"]],
+        flagged_decisions=[d for d in decisions
+                           if d["flagged"] and d["key"] not in shown],
         decisions=decisions,
         ai_choices=sorted(({"step": c.node, "what": c.what, "reviewed": c.reviewed}
                            for c in pipeline.ai_choices),
                           key=lambda c: (c["step"], c["what"])),
         layers=layers,
-        tiers=[(TIER_VOCABULARY[t].name, TIER_VOCABULARY[t].what) for t in Tier],
+        tiers=[(TIER_VOCABULARY[t].name, TIER_VOCABULARY[t].what) for t in Tier]
+        + ([(IN_THE_RUN, IN_THE_RUN_WHAT)] if any(c.tier == IN_THE_RUN for c in every) else []),
         footer=FOOTER,
     )

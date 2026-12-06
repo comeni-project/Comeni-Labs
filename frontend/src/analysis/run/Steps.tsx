@@ -39,7 +39,7 @@ export function Steps({ draftId, runId, live }: { draftId: string; runId: string
         <Gantt runId={runId} draftId={draftId} nodes={nodes} live={live} selected={step} onSelect={setStep} />
       ) : (
         <section aria-label="Pipeline" className="relative h-[min(60vh,620px)] min-h-[380px] flex flex-col bg-surface border border-line rounded-panel overflow-hidden">
-          <RunCanvas draftId={draftId} runId={runId} nodes={nodes} samples={samples.length} live={live}
+          <RunCanvas draftId={draftId} runId={runId} nodes={nodes} inferred={run.graph.data?.inferred} samples={samples.length} live={live}
                      selected={step || null} onSelect={(id) => setStep(id ?? "")} />
         </section>
       )}

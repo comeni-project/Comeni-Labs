@@ -18,6 +18,10 @@ choice: what was chosen, who chose it (a rule, the data, a person or the AI) and
 flagged for review come first, each AI choice with the rule it overrode beside it. Print the
 page to save it as a PDF. The same page is `decisions.html` in the pipeline's zip.
 
+A setting labelled *Decided in the run* has no value yet: a rule sets it while the pipeline runs,
+from a fact the run measures, such as STAR's index size from the genome's length. The report
+names the rule and the step that measures the fact.
+
 ## What to do with each label
 
 | Label | Meaning | What you do |
