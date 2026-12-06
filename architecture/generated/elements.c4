@@ -888,7 +888,7 @@ model {
             color mendel
           }
           metadata {
-            modules 'mendel_api.routes.authoring, mendel_api.services.drafts, mendel_api.services.decisions, mendel_api.services.changes, mendel_api.services.draft_mutations, mendel_api.services.authoring_decisions, mendel_api.services.authoring_canvas, mendel_api.services.blueprint, mendel_api.services.compare, mendel_api.services.gaps, mendel_api.services.explain, mendel_api.services.deletion, mendel_api.decision_models, mendel_api.authoring'
+            modules 'mendel_api.routes.authoring, mendel_api.services.drafts, mendel_api.services.imported, mendel_api.services.decisions, mendel_api.services.changes, mendel_api.services.draft_mutations, mendel_api.services.authoring_decisions, mendel_api.services.authoring_canvas, mendel_api.services.blueprint, mendel_api.services.compare, mendel_api.services.gaps, mendel_api.services.explain, mendel_api.services.deletion, mendel_api.decision_models, mendel_api.authoring'
           }
         }
         pipeline_build = component 'Pipeline build' {
