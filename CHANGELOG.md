@@ -15,6 +15,12 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 ## [Unreleased]
 
+## [0.0.1] - 2026-12-06
+
+The first tagged release, and the first as one product version: every package and the web app
+are 0.0.1. The `0.1.0` entry below records the packages' first versions from August 2026; it was
+never tagged or released.
+
 ### Documentation
 
 - **Known limitations** (`docs/explanation/limitations/`): limits shipped on purpose, one page
