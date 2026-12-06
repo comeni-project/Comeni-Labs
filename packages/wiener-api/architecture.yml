@@ -33,7 +33,7 @@ components:
   runners:
     title: Runners
     description: Where a run executes, one Runner per place (this machine, a batch service); what differs by place, from the executor profile to staging inputs and cleaning up.
-    modules: [wiener_api.runners]
+    modules: [wiener_api.runners, wiener_api.routes.runners]
   terminals:
     title: Terminals
     description: Nextflow's own output and shells in a run's folder, with host-level control behind the Wiener token.

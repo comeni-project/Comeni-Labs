@@ -394,13 +394,46 @@ TELEMETRY = _reported(
     "a privacy matter, kept here because Wiener is what sends them.",
     WIENER_ENV,
 )
+RUNNERS = Setting.collection(
+    key="running.runners",
+    label="Other places to run",
+    help=(
+        "Somewhere besides this machine that runs a pipeline's steps, such as AWS Batch. "
+        "Nextflow still runs here and the results come back here; each step runs there, and "
+        "the files a run uses are copied to the bucket for that run, then deleted with it. "
+        "The secret is stored sealed. Use a key limited to one bucket and one queue."
+    ),
+    fields=(
+        Setting.text(key="runner.name", label="Name",
+                     help="How a run sheet names it: lowercase letters, digits and dashes."),
+        Setting.text(key="runner.label", label="Label",
+                     help="What a run sheet shows, e.g. AWS Batch."),
+        Setting.choice(key="runner.kind", label="Kind", help="Which service runs the steps.",
+                       options=[("awsbatch", "AWS Batch")], default="awsbatch"),
+        Setting.text(key="runner.region", label="Region", help="The AWS region, e.g. eu-west-1."),
+        Setting.text(key="runner.queue", label="Job queue",
+                     help="The Batch job queue's name or ARN; it must be ENABLED and VALID."),
+        Setting.text(key="runner.bucket", label="Bucket",
+                     help="The S3 bucket a run's inputs and work are copied to."),
+        Setting.text(key="runner.prefix", label="Prefix",
+                     help="The folder in the bucket Comeni may use, e.g. comeni."),
+        Setting.text(key="runner.cli_path", label="AWS CLI path",
+                     help="Where the AWS CLI is on the queue's instances, e.g. "
+                          "/home/ec2-user/miniconda/bin/aws."),
+        Setting.text(key="runner.access_key_id", label="Access key id",
+                     help="An IAM user's access key id, limited to the bucket prefix and the "
+                          "queue."),
+        Setting.secret(key="runner.secret_access_key", label="Secret access key",
+                       help="Stored sealed; shown only as its last four characters."),
+    ),
+)
 RUNNING = Section(
     key="running",
     title="Running",
     lede="How runs execute, as Wiener reports it from its own settings.",
     order=7,
     served_by="wiener",
-    settings=(EXECUTOR, CONTAINER_RUNTIME, LOST_AFTER, API_TOKEN, TELEMETRY),
+    settings=(EXECUTOR, RUNNERS, CONTAINER_RUNTIME, LOST_AFTER, API_TOKEN, TELEMETRY),
 )
 
 DEV_MODE = Setting.toggle(

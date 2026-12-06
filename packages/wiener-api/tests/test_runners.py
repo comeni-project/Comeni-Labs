@@ -1,0 +1,162 @@
+"""Where runs execute (#618): the factory, the run's runner at submit and launch, the routes,
+cleaning, and no shell beside a remote run."""
+
+import io
+import zipfile
+
+import pytest
+from fastapi.testclient import TestClient
+from pydantic import SecretStr
+from wiener_api import runners, terminal
+from wiener_api.runners.aws import AwsBatchRunner
+from wiener_api.runners.local import LocalRunner
+from wiener_api.runners.store import MemoryStore
+
+RECORD = {"name": "lab-aws", "label": "Lab AWS", "kind": "awsbatch", "region": "eu-west-1",
+          "queue": "comeni-queue", "bucket": "lab-bucket", "prefix": "comeni",
+          "cli_path": "/home/ec2-user/miniconda/bin/aws", "access_key_id": "AKIAIOSFODNN7EXAMPLE",
+          "secret_access_key": SecretStr("wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY")}
+
+
+def test_this_machine_is_always_there_and_a_good_record_becomes_its_runner():
+    built = runners.configured([RECORD])
+    assert isinstance(built.runners["local"], LocalRunner)
+    aws = built.runners["lab-aws"]
+    assert isinstance(aws, AwsBatchRunner) and aws.label == "Lab AWS"
+    assert aws.store.uri("x") == "s3://lab-bucket/comeni/x"
+    assert built.problems == {}
+
+
+@pytest.mark.parametrize("change,why", [
+    ({"secret_access_key": None}, "secret_access_key"),
+    ({"kind": "k8s"}, "not a kind of runner"),
+    ({"queue": "q'; exit"}, "queue"),
+    ({"name": "local"}, "already taken"),
+])
+def test_a_record_that_cannot_be_built_is_left_out_and_says_why(change, why):
+    built = runners.configured([{**RECORD, **change}])
+    assert list(built.runners) == ["local"]
+    [(name, problems)] = built.problems.items()
+    assert why in problems[0].what
+
+
+def test_the_shell_is_a_property_of_the_runners_class():
+    assert runners.runner_class("local").console_shell
+    assert not runners.runner_class("awsbatch").console_shell
+    assert runners.runner_class("k8s") is None
+
+
+@pytest.fixture
+def aws(monkeypatch):
+    """`lab-aws` configured, on a MemoryStore, so nothing reaches AWS."""
+    store = MemoryStore("s3://lab-bucket/comeni")
+
+    def built():
+        made = runners.configured([RECORD])
+        made.runners["lab-aws"].store = store
+        return made
+
+    monkeypatch.setattr(runners, "of_installation", built)
+    return store
+
+
+def _artifact(client) -> str:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("main.nf", "workflow {}\n")
+    stored = client.post("/api/artifacts", files={"bundle": ("run.zip", buffer.getvalue())})
+    return stored.json()["artifact_id"]
+
+
+def test_a_run_is_submitted_to_a_configured_runner_and_never_to_an_unknown_one(client, aws):
+    artifact = _artifact(client)
+    refused = client.post("/api/runs", json={"artifact_id": artifact, "params": {},
+                                             "runner": "elsewhere"})
+    assert refused.status_code == 422 and "MW0104" in refused.text
+    run_id = client.post("/api/runs", json={"artifact_id": artifact, "params": {},
+                                            "runner": "lab-aws"}).json()["run_id"]
+    row = next(r for r in client.get("/api/runs").json()["runs"] if r["id"] == run_id)
+    assert (row["runner"], row["executor"]) == ("lab-aws", "awsbatch")
+    local = client.post("/api/runs", json={"artifact_id": artifact, "params": {}}).json()["run_id"]
+    row = next(r for r in client.get("/api/runs").json()["runs"] if r["id"] == local)
+    assert (row["runner"], row["executor"]) == ("local", "local")
+
+
+def test_the_runners_are_listed_with_where_their_copies_go(client, aws, monkeypatch):
+    monkeypatch.setattr(runners, "of_installation", lambda: runners.Configured(
+        {**runners.configured([RECORD]).runners},
+        {"broken": [runners.Problem("secret_access_key: Field required")]}))
+    page = client.get("/api/runners").json()
+    assert [(r["name"], r["remote"], r["destination"]) for r in page["runners"]] == [
+        ("local", False, ""), ("lab-aws", True, "s3://lab-bucket/comeni/")]
+    assert page["unusable"] == [{"name": "broken", "why": ["secret_access_key: Field required"]}]
+
+
+def test_what_a_run_would_copy_is_counted_before_it_is_launched(client, aws, tmp_path,
+                                                               monkeypatch):
+    from wiener_api.settings import settings
+
+    data = tmp_path / "data"
+    data.mkdir()
+    (data / "a.fq.gz").write_bytes(b"x" * 10)
+    (data / "b.fq.gz").write_bytes(b"x" * 5)
+    monkeypatch.setattr(settings, "data_roots", [data])
+    got = client.post("/api/runners/lab-aws/copies", json={"params": {
+        "reads": {"stage": [{"sample": "S", "files": [str(data / "a.fq.gz"),
+                                                       str(data / "b.fq.gz")]}]},
+        "again": str(data / "a.fq.gz"), "elsewhere": "/etc/passwd", "n": 3}}).json()
+    assert got == {"destination": "s3://lab-bucket/comeni/", "files": 2, "bytes": 15}
+    assert client.post("/api/runners/local/copies", json={"params": {}}).json()["files"] == 0
+
+
+def test_a_run_whose_runner_was_removed_fails_at_launch_and_is_never_run_elsewhere(
+        a_run, session, tmp_path, monkeypatch):
+    from wiener_api import repository
+    from wiener_api.services import launcher
+    from wiener_api.settings import settings
+
+    monkeypatch.setattr(settings, "artifact_root", tmp_path / "artifacts")
+    monkeypatch.setattr(settings, "work_root", tmp_path / "work")
+    (settings.artifact_root / a_run.artifact_id).mkdir(parents=True)
+    a_run.runner, a_run.executor = "gone", "awsbatch"
+    session.commit()
+    monkeypatch.setattr(runners, "of_installation", lambda: runners.configured([]))
+    spawned = []
+    monkeypatch.setattr(launcher, "_spawn", lambda argv, cwd, env=None: spawned.append(argv))
+    assert launcher.launch(a_run.id) is False
+    assert spawned == []
+    assert repository.run(session, a_run.lab_id, a_run.id).phase == "failed"
+
+
+def test_deleting_a_remote_run_deletes_its_copies(a_run, session, aws, tmp_path, monkeypatch):
+    from wiener_api.services import deletion
+    from wiener_api.settings import settings
+
+    monkeypatch.setattr(settings, "work_root", tmp_path / "work")
+    aws.objects = {f"runs/{a_run.id}/inputs/a": b"", f"runs/{a_run.id}/work/b": b"",
+                   "runs/other/inputs/c": b""}
+    a_run.runner, a_run.executor, a_run.phase = "lab-aws", "awsbatch", "succeeded"
+    session.commit()
+    deletion.delete_run(a_run.id)
+    assert list(aws.objects) == ["runs/other/inputs/c"]
+
+
+def test_no_shell_opens_beside_a_remote_run(a_run, session, tmp_path, monkeypatch):
+    from wiener_api.services import launcher
+    from wiener_api.settings import settings
+
+    monkeypatch.setattr(settings, "work_root", tmp_path / "work")
+    monkeypatch.setattr(settings, "api_token", "")
+    launcher.work_dir(a_run.id).mkdir(parents=True)
+    a_run.executor, a_run.runner = "awsbatch", "lab-aws"
+    session.commit()
+    client = TestClient(terminal.create_app())
+    with (pytest.raises(Exception) as closed,
+          client.websocket_connect(f"/api/runs/{a_run.id}/terminal/shell") as socket):
+        socket.receive_bytes()
+    assert "4409" in repr(closed.value) or getattr(closed.value, "code", None) == 4409
+    assert not terminal._shell_allowed(a_run.id)
+    a_run.executor = "local"
+    session.commit()
+    assert terminal._shell_allowed(a_run.id)
+

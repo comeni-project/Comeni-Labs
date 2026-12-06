@@ -40,7 +40,12 @@ def _clear_work(now: datetime, phases: set[str], limit: int | None) -> int:
         for run in runs:
             shutil.rmtree(launcher.work_dir(run.id) / "work", ignore_errors=True)
             run.work_cleared_at = now
-        return len(runs)
+        remote = [launcher.RunRef(r.id, r.runner) for r in runs if r.runner != "local"]
+        cleared = len(runs)
+    # After the commit: a storage call never holds the sweep's transaction (#618).
+    for ref in remote:
+        launcher.clean_remote(ref)
+    return cleared
 
 
 def sweep(now: datetime) -> dict[str, int]:

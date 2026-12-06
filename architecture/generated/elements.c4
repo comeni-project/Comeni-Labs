@@ -1104,7 +1104,7 @@ model {
             color wiener
           }
           metadata {
-            modules 'wiener_api.runners'
+            modules 'wiener_api.runners, wiener_api.routes.runners'
           }
         }
         terminals = component 'Terminals' {

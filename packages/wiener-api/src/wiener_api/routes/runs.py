@@ -22,7 +22,7 @@ from fastapi import (
     WebSocketDisconnect,
 )
 from fastapi.responses import FileResponse
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from wiener_core.events import EventKind, RunEvent, TaskStatus
 from wiener_core.measured import DecidedValue, MeasuredView
 from wiener_core.series import Series, series
@@ -88,9 +88,10 @@ class SubmitRequest(BaseModel):
     it.
     """
     executor: Literal["local"] = "local"
-    """`local` only in W1. k8s and awsbatch are W5, and an enum that accepted them before
-    anything had run there would be a lie the API tells its own generated client, which would
-    offer them in a dropdown."""
+    """Kept for clients that send it; where a run executes is `runner` now (#618)."""
+    runner: str = Field(default="local", pattern=r"^[a-z0-9][a-z0-9-]{0,39}$")
+    """Where it runs: `local`, or a runner configured in Settings → Running (`GET /runners`).
+    Anything else is refused (`MW0104`)."""
 
 
 class RunRuleView(BaseModel):
@@ -199,6 +200,8 @@ class RunRow(BaseModel):
     id: str
     phase: str
     executor: str
+    runner: str = "local"
+    """Which runner launched it (#618): `local`, or a name from Settings → Running."""
     name: str = ""
     """What a person called the pipeline this run is of — Plan 6 phase 2.
 
@@ -317,6 +320,12 @@ async def upload_artifact(
 @router.post("/runs", status_code=202, operation_id="submitRun", summary="Run a pipeline")
 async def submit(body: SubmitRequest) -> RunAccepted:
     run_id = secrets.token_hex(16)
+    from wiener_api import runners
+
+    chosen = runners.of_installation().runners.get(body.runner)
+    if chosen is None:
+        raise HTTPException(status_code=422, detail=coded(
+            "MW0104", f"there is no runner {body.runner!r} on this installation"))
     with db.session_scope() as session:
         if repository.artifact(session, settings.lab_id, body.artifact_id) is None:
             raise HTTPException(status_code=404, detail="no such artifact")
@@ -351,7 +360,8 @@ async def submit(body: SubmitRequest) -> RunAccepted:
             })
         repository.add(session, settings.lab_id, Run(
             id=run_id, artifact_id=body.artifact_id, submitted_by="operator",
-            submitted_at=datetime.now(UTC), phase="queued", executor=body.executor,
+            submitted_at=datetime.now(UTC), phase="queued", executor=chosen.kind,
+            runner=chosen.name,
             ingest_secret=secrets.token_hex(16),
         ))
         # **Written before the row commits** (#273): a run never exists without its
@@ -401,7 +411,7 @@ def board(phase: RunPhase | None = None, who: str | None = None, executor: str |
         )
         return RunsPage(
             runs=[
-                RunRow(id=r.id, phase=r.phase, executor=r.executor,
+                RunRow(id=r.id, phase=r.phase, executor=r.executor, runner=r.runner,
                        submitted_by=r.submitted_by, submitted_at=r.submitted_at,
                        ended_at=r.ended_at,
                        tasks_done=counts.get(r.id, (0, 0))[0],

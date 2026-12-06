@@ -32,6 +32,7 @@ model {
   comeni.tools.vendor_cli -[runs]-> comeni.lib.comeni_vendor.cli
   comeni.web -[runs]-> comeni.app.frontend.app
   comeni.wiener.api -[runs]-> comeni.app.wiener_api.app
+  comeni.wiener.api -[runs]-> comeni.app.wiener_api.runners
   comeni.wiener.api -[runs]-> comeni.app.wiener_api.runs
   comeni.wiener.api -[runs]-> comeni.app.wiener_api.settings
   comeni.wiener.ingest -[runs]-> comeni.app.wiener_api.event_intake

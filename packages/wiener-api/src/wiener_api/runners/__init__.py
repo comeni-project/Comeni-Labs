@@ -1,0 +1,94 @@
+"""Where runs execute (#618): the factory that turns Settings into `Runner`s.
+
+**`KINDS` is the one place a runner kind is registered.** A new place to run (Azure Batch, SSH)
+is a config class, a runner class and one line here; nothing else in Wiener changes.
+
+`LocalRunner` is always there, as `local`. A configured runner that cannot be built (an unknown
+kind, a missing or unreadable secret, a value its config refuses) is left out and reported,
+never half-built.
+"""
+
+from dataclasses import dataclass, field
+
+from pydantic import BaseModel, ValidationError
+
+from wiener_api.runners.aws import AwsBatchConfig, AwsBatchRunner
+from wiener_api.runners.base import Problem, Runner
+from wiener_api.runners.local import LocalRunner
+
+LOCAL = "local"
+
+
+@dataclass(frozen=True)
+class Kind:
+    """How one kind of runner is configured, and the class that runs it."""
+
+    config: type[BaseModel]
+    runner: type[Runner]
+
+
+KINDS: dict[str, Kind] = {
+    "awsbatch": Kind(AwsBatchConfig, AwsBatchRunner),
+}
+
+
+def runner_class(kind: str) -> type[Runner] | None:
+    """The class for a run's `executor` (its runner's kind), without building one: what the
+    terminal asks before it opens a shell beside a run (audit D6)."""
+    if kind == LocalRunner.kind:
+        return LocalRunner
+    found = KINDS.get(kind)
+    return found.runner if found else None
+
+
+@dataclass(frozen=True)
+class Configured:
+    runners: dict[str, Runner]
+    problems: dict[str, list[Problem]] = field(default_factory=dict)
+    """Configured runners that could not be built, by name, and why."""
+
+
+def _why(refused: ValidationError) -> str:
+    first = refused.errors()[0]
+    where = ".".join(str(part) for part in first["loc"]) or "the record"
+    return f"{where}: {first['msg']}"
+
+
+def configured(records: list[dict] | None) -> Configured:
+    """Runners from `running.runners` records, as `Installation.get` returns them: secrets
+    already opened as `SecretStr`, or `None` when they cannot be."""
+    runners: dict[str, Runner] = {LOCAL: LocalRunner()}
+    problems: dict[str, list[Problem]] = {}
+    for record in records or []:
+        if not record:
+            continue
+        name = str(record.get("name") or "?")
+        kind = KINDS.get(str(record.get("kind")))
+        if kind is None:
+            problems[name] = [Problem(f"{record.get('kind')!r} is not a kind of runner here")]
+            continue
+        given = {k: v for k, v in record.items()
+                 if k in kind.config.model_fields and v not in (None, "")}
+        try:
+            runner = kind.runner(kind.config.model_validate(given))
+        except ValidationError as refused:
+            problems[name] = [Problem(_why(refused))]
+            continue
+        if runner.name == LOCAL or runner.name in runners:
+            problems[name] = [Problem(f"the name {runner.name!r} is already taken")]
+            continue
+        runners[runner.name] = runner
+    return Configured(runners, problems)
+
+
+def of_installation() -> Configured:
+    """This installation's runners, read now: a change on the menu reaches the next launch."""
+    from comeni_core.settings import catalogue
+
+    from wiener_api.services.installation import installation
+
+    return configured(installation().get(catalogue.RUNNERS))
+
+
+__all__ = ["KINDS", "LOCAL", "Configured", "Problem", "Runner", "configured", "of_installation",
+           "runner_class"]

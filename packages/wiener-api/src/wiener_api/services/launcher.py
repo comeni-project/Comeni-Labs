@@ -21,6 +21,7 @@ import termios
 import threading
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import NamedTuple
 
 from comeni_core.diagnostics import coded
 from wiener_core.state import RunPhase
@@ -71,9 +72,23 @@ WEBLOG_PLUGIN = "nf-weblog@1.2.0"
 same version at build (`Dockerfile`), so a run never downloads it."""
 
 
+class NoRunner(LookupError):
+    """The run names a runner this installation no longer has (`MW0104`)."""
+
+
 def runner_for(run: Run) -> Runner:
-    """The run's runner. Only this machine until runners are configured (#618)."""
-    return LocalRunner()
+    """The run's runner, built now from Settings (#618), so a changed key reaches the next
+    launch. A runner removed since the run was submitted is refused, never replaced by another."""
+    from wiener_api import runners
+
+    name = getattr(run, "runner", None) or runners.LOCAL
+    if name == runners.LOCAL:
+        return LocalRunner()
+    found = runners.of_installation().runners.get(name)
+    if found is None:
+        raise NoRunner(coded("MW0104", f"run {run.id} names runner {name!r}, which this "
+                                       "installation does not have"))
+    return found
 
 
 def site_config(run: Run, runner: Runner | None = None) -> str:
@@ -309,7 +324,13 @@ def launch(run_id: str) -> bool:
             run.ended_at = datetime.now(UTC)
             return False
         shutil.copytree(settings.artifact_root / artifact.id, workdir, dirs_exist_ok=True)
-        runner = runner_for(run)
+        try:
+            runner = runner_for(run)
+        except NoRunner as gone:
+            log.error(str(gone))
+            run.phase = RunPhase.FAILED
+            run.ended_at = datetime.now(UTC)
+            return False
         (workdir / "site.config").write_text(site_config(run, runner))
         if params:
             params = _materialise_tables(params, workdir, runner, run)
@@ -332,3 +353,22 @@ def launch(run_id: str) -> bool:
             run.pid_started_at = process_started_at(spawned.pid)
             run.pid_host = socket.gethostname()
     return True
+
+
+class RunRef(NamedTuple):
+    """What cleaning needs of a run, kept past its session so no storage call holds a lock."""
+
+    id: str
+    runner: str
+
+
+def clean_remote(run: "Run | RunRef") -> None:
+    """Delete what a run left on its runner (audit D5). A runner that cannot be built or reached
+    is logged, never raised: the local folder is deleted either way, and the bucket's own
+    lifecycle rule is the backstop the how-to asks for."""
+    from wiener_api.runners.store import StoreError
+
+    try:
+        runner_for(run).clean(run)
+    except (NoRunner, StoreError) as failed:
+        log.warning("run %s: its remote copies were not deleted: %s", run.id, failed)

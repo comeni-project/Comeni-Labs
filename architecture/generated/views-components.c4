@@ -358,7 +358,7 @@ views {
     exclude * where tag is #crosscutting or tag is #test_support or tag is #migrations
     group 'Wiener API' {
       group 'What it starts' {
-        include comeni.app.wiener_api.runs
+        include comeni.app.wiener_api.runners, comeni.app.wiener_api.runs
       }
       include comeni.app.wiener_api.artifacts, comeni.app.wiener_api.event_intake, comeni.app.wiener_api.launcher, comeni.app.wiener_api.live_stream
     }
@@ -422,7 +422,18 @@ views {
       group 'What it starts' {
         include comeni.app.wiener_api.terminals
       }
-      include comeni.app.wiener_api.launcher
+      include comeni.app.wiener_api.launcher, comeni.app.wiener_api.runners
+    }
+    group 'Libraries it uses' {
+      include comeni.lib.comeni_core
+    }
+    style comeni.lib.comeni_core {
+      size xsmall
+    }
+    exclude comeni.app.wiener_api -> comeni.lib.comeni_core, comeni.app.wiener_api -> comeni.lib.comeni_core.*, comeni.app.wiener_api.* -> comeni.lib.comeni_core, comeni.app.wiener_api.* -> comeni.lib.comeni_core.*
+    exclude comeni.lib.comeni_core -> comeni.app.wiener_api, comeni.lib.comeni_core -> comeni.app.wiener_api.*, comeni.lib.comeni_core.* -> comeni.app.wiener_api, comeni.lib.comeni_core.* -> comeni.app.wiener_api.*
+    rank sink {
+      comeni.lib.comeni_core
     }
     autoLayout TopBottom 110 50
   }
@@ -435,7 +446,7 @@ views {
       group 'What it starts' {
         include comeni.app.wiener_api.event_intake, comeni.app.wiener_api.launcher, comeni.app.wiener_api.live_stream, comeni.app.wiener_api.retention, comeni.lib.wiener_core.policy, comeni.lib.wiener_core.state
       }
-      include comeni.app.wiener_api.artifacts, comeni.app.wiener_api.runs, comeni.lib.wiener_core.derived_views, comeni.lib.wiener_core.events
+      include comeni.app.wiener_api.artifacts, comeni.app.wiener_api.runners, comeni.app.wiener_api.runs, comeni.lib.wiener_core.derived_views, comeni.lib.wiener_core.events
     }
     group 'Libraries it uses' {
       include comeni.lib.comeni_core

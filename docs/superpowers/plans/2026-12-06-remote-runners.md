@@ -21,7 +21,7 @@ lands as its own commit.
       (sample folders, samplesheet cells, path params), `site_config` with no secrets, credentials
       only in `environment()`, `clean`, and `check`. Tests use a `MemoryStore`. A guard fails if a
       secret appears in the run's folder.
-- [ ] 5. **The factory and settings**: `running.runners` collection (AWS fields, a sealed
+- [x] 5. **The factory and settings**: `running.runners` collection (AWS fields, a sealed
       secret) and `runners.of(installation)`. A run records `runner` (migration); the run API
       takes a configured runner's name (`MW0104` otherwise); the launcher builds the run's runner;
       retention and deletion call `clean`; the terminal refuses a remote run (`MW0103`).

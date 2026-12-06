@@ -35,6 +35,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import yaml
+from comeni_core.diagnostics import coded
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel
 
@@ -81,6 +82,16 @@ def _run_dir(run_id: str) -> Path | None:
             return None
     root = launcher.work_dir(run_id).resolve()
     return root if root.is_dir() else None
+
+
+def _shell_allowed(run_id: str) -> bool:
+    """Only beside a run on this machine (audit D6, `MW0105`): the run's kind of runner says."""
+    from wiener_api.runners import runner_class
+
+    with db.session_scope() as session:
+        run = repository.run(session, settings.lab_id, run_id)
+        kind = runner_class(run.executor) if run is not None else None
+    return kind is not None and kind.console_shell
 
 
 def _under(root: Path, sub: str) -> Path:
@@ -273,6 +284,10 @@ def create_app() -> FastAPI:
         root = _run_dir(run_id)
         if root is None:
             await socket.close(code=4404)
+            return
+        if not _shell_allowed(run_id):
+            await socket.close(code=4409, reason=coded(
+                "MW0105", "a shell opens only beside a run on this machine"))
             return
         await socket.accept()
         where = _under(root, cwd)

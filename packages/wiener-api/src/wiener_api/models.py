@@ -79,6 +79,9 @@ class Run(Base):
     submitted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     phase: Mapped[str] = mapped_column(_one_of(RunPhase, 16, "phase"), index=True)
     executor: Mapped[str] = mapped_column(String(16), default="local")
+    runner: Mapped[str] = mapped_column(String(40), default="local", server_default="local")
+    """Which configured runner launches it (#618): `local`, or a name from Settings → Running.
+    `executor` stays its kind, which is the Nextflow profile."""
     ingest_secret: Mapped[str] = mapped_column(String(64))
     """Generated at launch and carried in the head process's weblog URL — §13.1."""
     nextflow_run_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
