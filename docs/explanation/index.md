@@ -21,6 +21,7 @@ Use the [tutorials](../tutorials/index.md) to learn through an example or the
 | What is Comeni made of, and how do data and choices move through it? | [Architecture diagrams](architecture-diagrams.md) |
 | How should the app phrase questions and decisions? | [Product voice](product-language.md) |
 | Why do the screens look the way they do? | [Visual identity](visual-identity.md) |
+| What does Comeni deliberately not do yet, and what would change that? | [Known limitations](limitations/index.md) |
 
 ## Implementation and registry design
 

@@ -5837,3 +5837,7 @@ contract gained `pad: 4` (comeni-registry `multiqc-pad`, 5f2407b).
 - 2026-12-05, pegi3s as a real catalogue source (#65): `test_forging_a_pegi3s_tool_is_refused_with_its_reason`
   failed with the `SHIPS_MODULE` check in `forging.start` disabled (`201 == 409`: an adaptation of `pegi3s/mafft`
   was started that no step could finish, having no `main.nf`), and passes restored.
+- 2026-12-06, the Console in production (#609): `test_production_runs_every_service_nginx_proxies_to` failed with
+  `wiener-term` put behind a profile in `docker-compose.prod.yml` (`proxied to, not run in production:
+  {'wiener-term'}`), and passes with the overlay as it is. #609's premise was wrong: the production overlay already
+  keeps `wiener-term` from the base file; the test now holds that.
