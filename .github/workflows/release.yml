@@ -63,10 +63,22 @@ jobs:
               sys.exit(1)
           PY
 
+      # The gate's needs, as CI's jobs provide them: the test databases (`make test-db` starts
+      # PostgreSQL in Docker and migrates both) and Node 22 for the architecture model. An
+      # unreachable database fails rather than skips (`COMENI_REQUIRE_DB`).
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+
+      - name: The test databases
+        run: make test-db
+
       # `make check`, not `make verify`. `verify` needs Docker and the slow lane, which the
       # nightly workflow already runs against `main`; a release blocked on a container pull is
       # a release people stop cutting. Recorded as a decision, not an omission.
       - name: The gate, before anything is published
+        env:
+          COMENI_REQUIRE_DB: "1"
         run: make check
 
       - name: Notes, from the changelog — before building, so a missing section fails early
