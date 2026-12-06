@@ -1,16 +1,16 @@
 [project]
 name = "mendel-api"
-version = "0.1.0"
+version = "0.0.1"
 requires-python = ">=3.12"
 description = "HTTP surface over the Mendel engine"
 dependencies = [
-    "comeni-core>=0.1.0",
-    "comeni-ai>=0.1.0",
-    "mendel-resolver>=0.1.0",
-    "mendel-compiler>=0.1.0",
-    "mendel-authoring>=0.1.0",
-    "comeni-flow>=0.1.0",
-    "mendel-forge>=0.1.0",
+    "comeni-core>=0.0.1",
+    "comeni-ai>=0.0.1",
+    "mendel-resolver>=0.0.1",
+    "mendel-compiler>=0.0.1",
+    "mendel-authoring>=0.0.1",
+    "comeni-flow>=0.0.1",
+    "mendel-forge>=0.0.1",
     "fastapi>=0.115",
     "uvicorn[standard]>=0.30",
     "sqlalchemy>=2.0",
@@ -23,7 +23,7 @@ dependencies = [
     # An uploaded sample is inspected in a child process running `comeni_inspect.run`, and its
     # body is streamed through python-multipart so only each file's head is ever held (#134);
     # 0.0.27 is the first release whose parser caps a part's header count and size (#226).
-    "comeni-inspect>=0.1.0",
+    "comeni-inspect>=0.0.1",
     "python-multipart>=0.0.27",
     # The engine's tools served to other agents over MCP (#463).
     "mcp>=1.9",

@@ -1,6 +1,6 @@
 [project]
 name = "mendel-authoring"
-version = "0.1.0"
+version = "0.0.1"
 requires-python = ">=3.12"
 description = "The authoring protocol — the diagram the engine runs — and its interpreter. Pure."
 license = "Apache-2.0"
@@ -9,7 +9,7 @@ readme = "README.md"
 authors = [{name = "Rafael Correia"}]
 
 # A lower bound and no cap, as `mendel-resolver` argues (docs/internals/releasing.md).
-dependencies = ["comeni-core>=0.1.0", "comeni-flow>=0.1.0", "pydantic>=2.12"]
+dependencies = ["comeni-core>=0.0.1", "comeni-flow>=0.0.1", "pydantic>=2.12"]
 
 [build-system]
 requires = ["hatchling"]

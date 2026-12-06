@@ -170,7 +170,7 @@ authentication boundary and mount the run directory at the same absolute path in
 outside the container. Mendel's development API reloads mounted source; background workers
 need a restart after changes. Check Compose mounts before deciding whether a rebuild is needed.
 
-Packages version independently with tags such as `comeni-core-v0.2.0`. Read
+Comeni releases as one product version, tagged `v0.0.1`; every package carries it. Read
 [the release procedure](docs/how-to/development/release.md) before tagging. `CHANGELOG.md` records
 notable unreleased changes by package, not every commit; registry changes belong in its own
 repository. Preserve historical release entries. GitHub Actions are pinned by commit SHA.

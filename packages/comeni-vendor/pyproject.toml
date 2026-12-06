@@ -1,6 +1,6 @@
 [project]
 name = "comeni-vendor"
-version = "0.1.0"
+version = "0.0.1"
 requires-python = ">=3.12"
 description = "Fetch a tool's source into a registry layer, and check it still matches its pin"
 license = "Apache-2.0"
@@ -22,7 +22,7 @@ classifiers = [
 # Core supplies the module declaration and diagnostic helpers. Vendoring remains separate from
 # resolution and compilation because it performs network and filesystem I/O.
 dependencies = [
-  "comeni-core>=0.1.0",
+  "comeni-core>=0.0.1",
   "pydantic>=2.9",
   "pyyaml>=6.0",
 ]

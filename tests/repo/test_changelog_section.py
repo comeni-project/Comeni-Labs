@@ -1,9 +1,8 @@
-"""One package's notes, extracted from the shared changelog. `tools/changelog_section.py`.
+"""One version's notes, extracted from the changelog. `tools/changelog_section.py`.
 
-The changelog is one file with a section per package under each version heading, rather than a
-changelog per package: the repository is one repository today, and splitting it before splitting
-the repository would leave four files describing the same commits. The release workflow reads a
-section by heading, so the split can happen later without changing the mechanism.
+Comeni releases as one product version (decided 2026-12-03): one tag, one changelog section,
+one GitHub Release. The section keeps a `###` heading per package, so a reader still sees what
+changed where, and the release notes are the whole section.
 """
 
 import pathlib
@@ -76,9 +75,9 @@ SAMPLE = """\
 """
 
 
-def _run(changelog: pathlib.Path, package: str, version: str) -> subprocess.CompletedProcess:
+def _run(changelog: pathlib.Path, version: str) -> subprocess.CompletedProcess:
     return subprocess.run(
-        [sys.executable, str(TOOL), package, version, "--changelog", str(changelog)],
+        [sys.executable, str(TOOL), version, "--changelog", str(changelog)],
         capture_output=True, text=True, check=False,
     )
 
@@ -96,42 +95,41 @@ def changelog(tmp_path):
     return path
 
 
-def test_it_extracts_one_package_from_one_version(changelog):
-    result = _run(changelog, "comeni-core", "0.2.0")
+def test_it_extracts_the_whole_version_with_its_packages(changelog):
+    result = _run(changelog, "0.2.0")
     assert result.returncode == 0, result.stderr
-    assert result.stdout.strip() == "- a thing\n- another thing"
-
-
-def test_it_stops_at_the_next_package(changelog):
-    """The bug this is really guarding: reading to the next `##` would swallow the sibling."""
-    assert "compiler thing" not in _run(changelog, "comeni-core", "0.2.0").stdout
+    assert result.stdout.strip() == (
+        "### comeni-core\n\n- a thing\n- another thing\n\n"
+        "### mendel-compiler\n\n- a compiler thing")
 
 
 def test_it_stops_at_the_next_version(changelog):
-    assert "the first thing" not in _run(changelog, "comeni-core", "0.2.0").stdout
+    assert "the first thing" not in _run(changelog, "0.2.0").stdout
 
 
 def test_it_reads_the_right_version(changelog):
-    result = _run(changelog, "comeni-core", "0.1.0")
-    assert result.stdout.strip() == "- the first thing"
-
-
-def test_a_missing_package_section_is_refused(changelog):
-    """A release with empty notes is worse than a refused release: it looks finished."""
-    result = _run(changelog, "mendel-resolver", "0.2.0")
-    assert result.returncode != 0
-    assert "mendel-resolver" in result.stderr and "0.2.0" in result.stderr
+    result = _run(changelog, "0.1.0")
+    assert result.stdout.strip() == "### comeni-core\n\n- the first thing"
 
 
 def test_a_missing_version_is_refused(changelog):
-    result = _run(changelog, "comeni-core", "9.9.9")
+    result = _run(changelog, "9.9.9")
     assert result.returncode != 0
     assert "9.9.9" in result.stderr
+
+
+def test_an_empty_version_is_refused(tmp_path):
+    """A release with empty notes is worse than a refused release: it looks finished."""
+    path = tmp_path / "CHANGELOG.md"
+    path.write_text("# Changelog\n\n## [0.3.0] - 2026-10-01\n\n## [0.2.0] - 2026-09-01\n\n- x\n")
+    result = _run(path, "0.3.0")
+    assert result.returncode != 0
+    assert "0.3.0" in result.stderr
 
 
 def test_unreleased_is_not_a_version(changelog):
     """`## [Unreleased]` must never satisfy a version lookup, or a release would ship the
     notes for everything that has *not* been released."""
-    result = _run(changelog, "comeni-core", "Unreleased")
+    result = _run(changelog, "Unreleased")
     assert result.returncode != 0
     assert "something not yet released" not in result.stdout

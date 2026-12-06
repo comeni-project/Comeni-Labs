@@ -513,7 +513,7 @@ wheels = [
 
 [[package]]
 name = "comeni-ai"
-version = "0.1.0"
+version = "0.0.1"
 source = { editable = "packages/comeni-ai" }
 dependencies = [
     { name = "comeni-core" },
@@ -530,7 +530,7 @@ requires-dist = [
 
 [[package]]
 name = "comeni-core"
-version = "0.2.0"
+version = "0.0.1"
 source = { editable = "packages/comeni-core" }
 dependencies = [
     { name = "pydantic" },
@@ -545,7 +545,7 @@ requires-dist = [
 
 [[package]]
 name = "comeni-flow"
-version = "0.1.0"
+version = "0.0.1"
 source = { editable = "packages/comeni-flow" }
 dependencies = [
     { name = "comeni-core" },
@@ -560,7 +560,7 @@ requires-dist = [
 
 [[package]]
 name = "comeni-inspect"
-version = "0.1.0"
+version = "0.0.1"
 source = { editable = "packages/comeni-inspect" }
 dependencies = [
     { name = "pydantic" },
@@ -575,7 +575,7 @@ requires-dist = [
 
 [[package]]
 name = "comeni-labs"
-version = "0.1.0"
+version = "0.0.1"
 source = { virtual = "." }
 default-groups = ["dev", "docs"]
 dependencies = [
@@ -645,7 +645,7 @@ docs = [
 
 [[package]]
 name = "comeni-vendor"
-version = "0.1.0"
+version = "0.0.1"
 source = { editable = "packages/comeni-vendor" }
 dependencies = [
     { name = "comeni-core" },
@@ -794,7 +794,7 @@ wheels = [
 
 [[package]]
 name = "dag-core"
-version = "0.1.0"
+version = "0.0.1"
 source = { editable = "packages/dag-core" }
 
 [[package]]
@@ -1699,7 +1699,7 @@ wheels = [
 
 [[package]]
 name = "mendel-api"
-version = "0.1.0"
+version = "0.0.1"
 source = { editable = "packages/mendel-api" }
 dependencies = [
     { name = "alembic" },
@@ -1748,7 +1748,7 @@ requires-dist = [
 
 [[package]]
 name = "mendel-authoring"
-version = "0.1.0"
+version = "0.0.1"
 source = { editable = "packages/mendel-authoring" }
 dependencies = [
     { name = "comeni-core" },
@@ -1765,7 +1765,7 @@ requires-dist = [
 
 [[package]]
 name = "mendel-compiler"
-version = "0.1.0"
+version = "0.0.1"
 source = { editable = "packages/mendel-compiler" }
 dependencies = [
     { name = "comeni-core" },
@@ -1790,7 +1790,7 @@ requires-dist = [
 
 [[package]]
 name = "mendel-forge"
-version = "0.1.0"
+version = "0.0.1"
 source = { editable = "packages/mendel-forge" }
 dependencies = [
     { name = "comeni-core" },
@@ -1815,7 +1815,7 @@ requires-dist = [
 
 [[package]]
 name = "mendel-resolver"
-version = "0.1.0"
+version = "0.0.1"
 source = { editable = "packages/mendel-resolver" }
 dependencies = [
     { name = "comeni-core" },
@@ -3528,7 +3528,7 @@ wheels = [
 
 [[package]]
 name = "wiener-api"
-version = "0.1.0"
+version = "0.0.1"
 source = { editable = "packages/wiener-api" }
 dependencies = [
     { name = "alembic" },
@@ -3565,7 +3565,7 @@ requires-dist = [
 
 [[package]]
 name = "wiener-core"
-version = "0.1.0"
+version = "0.0.1"
 source = { editable = "packages/wiener-core" }
 dependencies = [
     { name = "comeni-core" },

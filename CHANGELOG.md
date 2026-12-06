@@ -5,9 +5,9 @@ breaking changes, deprecations and operational changes. Routine commits do not e
 an entry. Add relevant notes under Unreleased as work lands, then group them for release.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), with
-[Semantic Versioning](https://semver.org/spec/v2.0.0.html). Packages version independently,
-using tags such as `comeni-core-v0.2.0`. Each version has one `###` heading per package;
-[the release workflow](.github/workflows/release.yml) extracts that package's section.
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html). Comeni releases as one product
+version, tagged `v0.0.1`; each version keeps one `###` heading per package, and
+[the release workflow](.github/workflows/release.yml) publishes the whole section as the notes.
 See [the release procedure](docs/how-to/development/release.md) before tagging.
 
 Registry data lives in [comeni-registry](https://github.com/comeni-project/comeni-registry),
@@ -32,6 +32,9 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 ### Deployment
 
+- Comeni releases as one product version: one tag (`v0.0.1`), every package and the web app at
+  that version, one changelog section and one GitHub Release with every package's wheel and
+  sdist. Workspace packages require `>=0.0.1` of each other (decided 2026-12-03).
 - `COMENI_MEMORY=forget` in `.env` runs the stack without keeping anything between starts:
   databases in memory, application and run state under `.run/forget/`, emptied by Make on start
   and stop. `kept` stays the default, and named volumes are untouched in either mode (#619).
