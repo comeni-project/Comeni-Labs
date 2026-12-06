@@ -170,10 +170,6 @@ CONSOLE_SIZE = (40, 160)
 """The terminal Nextflow is given, rows and columns: wide enough for its progress lines."""
 
 
-def console_path(run_id: str) -> Path:
-    return work_dir(run_id) / CONSOLE
-
-
 def _tee(master: int, path: Path) -> None:
     """Copy what Nextflow prints into `console.log` until its terminal closes."""
     with path.open("ab") as out:

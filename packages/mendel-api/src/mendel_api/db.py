@@ -22,15 +22,8 @@ class Base(DeclarativeBase):
     })
 
 
-
-
-
 _joined: ContextVar[Session | None] = ContextVar("mendel_db_joined", default=None)
 """The transaction an action opened (`transaction()`), which every scope beneath it joins."""
-
-
-def in_transaction() -> bool:
-    return _joined.get() is not None
 
 
 @contextmanager

@@ -1,6 +1,5 @@
 """Read-only inventory over the versioned legacy snapshot; no transcript is reported."""
 
-from dataclasses import asdict
 
 from sqlalchemy import inspect, text
 
@@ -47,7 +46,3 @@ def inventory(connection):
             Conversion("already_rows") if snapshot.draft_id in authored else convert(snapshot),
         )
     ]
-
-
-def archive_payload(snapshot):
-    return asdict(snapshot)

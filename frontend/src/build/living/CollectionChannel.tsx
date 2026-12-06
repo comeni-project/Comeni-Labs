@@ -19,24 +19,12 @@ import { useTypeNames } from "./useTypeNames";
 
 export type Flow = "one" | "many" | "gather";
 
-/** What a flow says on the wire at rest: **the behaviour, never the count.** The count is on the
- *  source box. The first render put the whole sentence here and a 90px gutter clipped it to
- *  `lue · read once pe` — the design note had already said the count belongs on the source. */
-export function flowTag(flow: Flow): string {
-  return flow === "one" ? "once per task" : flow === "gather" ? "collect all" : "once per item";
-}
-
 /** What a flow says in full, when either end is selected. */
 export function flowLabel(flow: Flow, count: number | null): string {
   const many = count === null ? "×N items" : `×${count} samples`;
   if (flow === "one") return "one value · read once per task";
   if (flow === "gather") return `${count === null ? "×N" : `×${count}`} · collect all`;
   return `${many} · once per item`;
-}
-
-/** The count as the source box and a step's footer say it. */
-export function multiplicity(count: number | null): string {
-  return count === null ? "×N items" : `×${count} samples`;
 }
 
 const STRAND = 3; // px between strands

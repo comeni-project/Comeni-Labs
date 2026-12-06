@@ -2,7 +2,6 @@
 
 import re
 from pathlib import Path
-from typing import NamedTuple
 
 from comeni_core.artifact.pipeline import (
     Grain,
@@ -24,18 +23,6 @@ from mendel_compiler.groovy_lookup import closure, condition, literal
 
 _TEMPLATES = Path(__file__).parent / "templates"
 
-
-class _ParamView(NamedTuple):
-    """What the template needs from a resolved parameter.
-
-    Was an anonymous `type("V", (), {...})()`, which the plan's own constraint — no
-    dicts-as-models — forbids in spirit: the same idea wearing a class.
-    """
-
-    tier: object
-    review_level: object
-    reason: str
-    rendered: str
 
 def _empty(width: int) -> str:
     """An empty tuple of the arity the process declares."""
@@ -1541,14 +1528,13 @@ def _ext_scope(step: Step, crosses: str | None = None) -> list[str]:
         own = fragments.get("prefix")
         fragments["prefix"] = [*own[:-1], own[-1] + suffix] if own else ["${meta.id}" + suffix]
     lines = []
+    name = _render_process_name(step.process)
     for key in sorted(fragments):
         joined = " ".join(fragments[key])
         if "${" in joined:
-            lines.append(f'    withName: {step.process} {{ ext.{key} = {{ "{joined}" }} }}')
+            lines.append(f'    withName: {name} {{ ext.{key} = {{ "{joined}" }} }}')
         else:
-            lines.append(
-                f"    withName: {step.process} {{ ext.{key} = {_render_literal(joined)} }}"
-            )
+            lines.append(f"    withName: {name} {{ ext.{key} = {_render_literal(joined)} }}")
     return lines
 
 
@@ -1561,6 +1547,7 @@ def _directive_scope(step: Step) -> list[str]:
     the `ext` route: invariant 6 flags it, it does not block the build.
     """
     lines = []
+    name = _render_process_name(step.process)
     for setting in sorted(step.settings, key=lambda s: s.name):
         if setting.via is not Via.DIRECTIVE:
             continue
@@ -1572,7 +1559,7 @@ def _directive_scope(step: Step) -> list[str]:
             value = _sized(step, setting)
         else:
             value = _render_literal(setting.value)
-        lines.append(f"    withName: {step.process} {{ {setting.name} = {value} }}")
+        lines.append(f"    withName: {name} {{ {setting.name} = {value} }}")
     return lines
 
 
@@ -1585,7 +1572,8 @@ def _container_scope(step: Step) -> list[str]:
     container = step.module.container
     if not container or "@sha256:" not in container:
         return []
-    return [f"    withName: {step.process} {{ container = {_render_literal(container)} }}"]
+    name = _render_process_name(step.process)
+    return [f"    withName: {name} {{ container = {_render_literal(container)} }}"]
 
 
 def _unit(step: Step, setting) -> tuple[str, str]:

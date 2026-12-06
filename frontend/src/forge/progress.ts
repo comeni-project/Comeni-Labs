@@ -52,12 +52,3 @@ export function elapsed(from: string, now: number): string {
 }
 
 export type Outcome = { tone: "none" | "some"; label: string; note?: string };
-
-/** What a reply did, from the commands it sent and never from its words: a promise and a change
- *  must not look alike (#423). */
-export function outcomeOf(message: { role: string; commands: unknown[]; pending: boolean }): Outcome | null {
-  if (message.role !== "ai") return null;
-  const n = message.commands.length;
-  if (n === 0) return { tone: "none", label: "No changes made", note: "It sent nothing the engine could apply." };
-  return { tone: "some", label: `${n} ${n === 1 ? "change" : "changes"} proposed` };
-}

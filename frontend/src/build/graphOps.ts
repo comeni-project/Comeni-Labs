@@ -97,29 +97,6 @@ export function withContract(g: DraftGraph, id: string, contractId: string): Dra
   };
 }
 
-/** Name one socket; an empty label removes the entry rather than storing `""`. */
-export function withLabel(g: DraftGraph, key: string, label: string): DraftGraph {
-  const rest = (g.labels ?? []).filter((l) => l.key !== key);
-  return { ...g, labels: label ? [...rest, { key, label }] : rest };
-}
-
-/** Give one socket a channel of its own. A port already on its own channel is left alone. */
-export function withSplit(g: DraftGraph, port: string): DraftGraph {
-  const channels = g.channels ?? [];
-  if (channels.some((c) => c.ports.includes(port))) return g;
-  return { ...g, channels: [...channels, { ports: [port], why: "" }] };
-}
-
-/** Put a socket back on its type's shared channel, dropping a group left feeding nothing. */
-export function withMerge(g: DraftGraph, port: string): DraftGraph {
-  return {
-    ...g,
-    channels: (g.channels ?? [])
-      .map((c) => ({ ...c, ports: c.ports.filter((p) => p !== port) }))
-      .filter((c) => c.ports.length > 0),
-  };
-}
-
 /** A step id for a module added by hand: the tool's path, numbered past any already taken. */
 export function idFor(graph: DraftGraph, contract: string): string {
   const base = contract.split("@")[0].split("/").slice(1).join("_").replace(/\W/g, "_") || "step";

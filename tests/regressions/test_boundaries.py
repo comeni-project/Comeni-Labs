@@ -477,11 +477,28 @@ def test_a27_a_config_process_block_cannot_be_broken_out_of():
     never went near Jinja. `nf_process` is an `NfIdentifier` now; this asserts the *render*
     as well, so the config surface does not go back to trusting its input.
     """
-    from mendel_compiler.emit import _render_process_name
+    from types import SimpleNamespace
 
+    from comeni_core.artifact.pipeline import Pipeline, Setting, Step, Why
+    from comeni_core.plan.tiers import ValueSource
+    from comeni_core.spell.routes import Via
+    from mendel_compiler.emit import _process_scope
+
+    def config_for(process: str) -> list[str]:
+        why = Why.model_construct(tier=Tier.CONVENTION, source=ValueSource.RESOLVER, reason="")
+        step = Step.model_construct(
+            id="lab_sort", module=SimpleNamespace(container=None), process=process,
+            include="modules/lab/sort/main",
+            why=why, inputs=[], settings=[Setting.model_construct(
+                name="cpus", value=4, via=Via.DIRECTIVE, key=None, template=None, why=why,
+                at_run=None)])
+        return _process_scope(Pipeline.model_construct(steps=[step], channels=[]))
+
+    # #623: the check had lost its caller and every `withName:` was written raw; this goes
+    # through the config emitter itself, so it fails if any site trusts its input again.
     with pytest.raises(ValueError, match="identifier"):
-        _render_process_name("LAB_SORT { ext.args = '' }\nprintln 'OWNED'")
-    assert _render_process_name("SAMTOOLS_SORT") == "SAMTOOLS_SORT"
+        config_for("LAB_SORT { ext.args = '' }\nprintln 'OWNED'")
+    assert any("withName: LAB_SORT { cpus = 4 }" in line for line in config_for("LAB_SORT"))
 
 
 def test_a29_a_goal_type_id_must_name_a_declared_type():

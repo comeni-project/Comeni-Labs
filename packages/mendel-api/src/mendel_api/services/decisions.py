@@ -9,7 +9,6 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from enum import StrEnum
 from secrets import token_hex
 
 from comeni_core.diagnostics import coded
@@ -717,32 +716,6 @@ def history(draft_id, subject):
         return sorted(result, key=lambda entry: entry["seq"])
 
 
-class ObservationOutcome(StrEnum):
-    UNKNOWN = "unknown"
-    AGREEMENT = "agreement"
-    DISAGREEMENT = "disagreement"
-
-
-def assess_observation(draft_id, observation_id):
-    """A domain result for chat routing; assessment never selects the evidence."""
-    with session_scope() as db:
-        _draft(db, draft_id)
-        if db.get(PipelineEvidenceAccess, (draft_id, observation_id)) is None:
-            raise ValueError("this draft has no access to the evidence")
-        observed = db.get(PipelineObservation, observation_id)
-        for subject, revision in _current(db, draft_id, "fact"):
-            if subject.subject_key == observed.subject:
-                current = _observation(db, revision.observation_id)
-                if current is None:
-                    return ObservationOutcome.UNKNOWN
-                return (
-                    ObservationOutcome.AGREEMENT
-                    if current.value == observed.value
-                    else ObservationOutcome.DISAGREEMENT
-                )
-        return ObservationOutcome.UNKNOWN
-
-
 _FIELDS = {
     "input": ("type_id", "name", "states", "present", "origin", "units", "table"),
     "want": ("type_id", "states", "present"),
@@ -1096,10 +1069,6 @@ def _review_state_in(db, draft_id) -> ReviewState:
     )
 
 
-def _reviews_in(db, draft_id):
-    return _review_state_in(db, draft_id).retained
-
-
 def review_state(draft_id) -> ReviewState:
     with session_scope() as db:
         _draft(db, draft_id)
@@ -1132,148 +1101,3 @@ def record_review(draft_id, blueprint, node, *, who, actor_kind=ActorKind.PERSON
             who=who,
             actor_kind=actor_kind,
         ).id
-
-
-def cascade_reviews(draft_id, before, fresh):
-    from mendel_authoring.reviews import Applicability, cascade, fingerprint
-
-    with session_scope() as db:
-        draft = _draft(db, draft_id)
-        active = _reviews_in(db, draft_id)
-        applicability = cascade(before, fresh, active)
-        by_node = {o.node: o for o in applicability}
-        for subject, revision in _current(db, draft_id, "review"):
-            applied = by_node.get(subject.subject_key)
-            if applied is not None and applied.status is not Applicability.RETAINED:
-                # **Updated in place** (issue 496): settings alone changed, so the review stands
-                # on the step as it now is, and the walk does not offer it again.
-                updated = applied.status is Applicability.UPDATED
-                _write(
-                    db,
-                    draft,
-                    "review",
-                    subject.subject_key,
-                    {
-                        "node": revision.node,
-                        "contract": revision.contract,
-                        "fingerprint": (fingerprint(fresh, revision.node) if updated
-                                        else revision.fingerprint),
-                        "status": "reviewed" if updated else applied.status.value,
-                        "decision_revision": revision.decision_revision,
-                        "proposal_id": revision.proposal_id,
-                    },
-                    # Still the person's review, of the step as it now is.
-                    who=revision.who if updated else "resolver",
-                    actor_kind=ActorKind(revision.actor_kind) if updated else ActorKind.RESOLVER,
-                )
-        return applicability
-
-
-def _acknowledge(db, draft, observation_id, disposition, *, who, actor_kind):
-    from mendel_api.decision_models import EvidenceDisposition
-
-    admitted = Attribution(kind=actor_kind, who=who)
-    access = db.get(PipelineEvidenceAccess, (draft.id, observation_id))
-    if access is None:
-        raise ValueError("this draft has no access to the evidence")
-    if access.acknowledged_as is None:
-        access.acknowledged_as = EvidenceDisposition(disposition).value
-        access.acknowledged_revision = draft.decision_revision
-        access.acknowledged_at = datetime.now(UTC)
-        access.acknowledged_by = admitted.who
-        access.acknowledged_kind = admitted.kind.value
-
-
-def acknowledge_observation(
-    draft_id, observation_id, disposition, *, who, actor_kind=ActorKind.PERSON
-):
-    """An acknowledgement is metadata about evidence, never a selected factual value."""
-    with session_scope() as db:
-        draft = _draft(db, draft_id)
-        _acknowledge(db, draft, observation_id, disposition, who=who, actor_kind=actor_kind)
-
-
-def pending_evidence(draft_id):
-    """Unseen evidence, compared afresh; obsolete/equal observations never reopen a question."""
-    with session_scope() as db:
-        draft = _draft(db, draft_id)
-        selections = {s.subject_key: r for s, r in _current(db, draft_id, "fact")}
-        selected_ids = set(
-            db.scalars(
-                select(PipelineFactRevision.observation_id).where(
-                    PipelineFactRevision.draft_id == draft_id
-                )
-            )
-        )
-        observations = db.scalars(
-            select(PipelineObservation)
-            .join(
-                PipelineEvidenceAccess,
-                PipelineEvidenceAccess.observation_id == PipelineObservation.id,
-            )
-            .where(
-                PipelineEvidenceAccess.draft_id == draft_id,
-                PipelineEvidenceAccess.acknowledged_as.is_(None),
-            )
-            .order_by(PipelineObservation.seq, PipelineObservation.subject, PipelineObservation.id)
-        )
-        unseen = []
-        for observed in observations:
-            if observed.id in selected_ids:
-                continue
-            revision = selections.get(observed.subject)
-            active = _fact(
-                _observation(db, revision.observation_id) if revision else None, observed.subject
-            )
-            if observed.value == active.value:
-                _acknowledge(
-                    db,
-                    draft,
-                    observed.id,
-                    "obsolete",
-                    who="resolver",
-                    actor_kind=ActorKind.RESOLVER,
-                )
-                continue
-            unseen.append(
-                dict(
-                    subject=observed.subject,
-                    observation_id=observed.id,
-                    observed_value=observed.value,
-                    observed_origin=observed.origin,
-                    current_value=active.value,
-                    current_origin=active.origin.value,
-                    current_revision_id=revision.id if revision else None,
-                )
-            )
-        return unseen
-
-
-def answers_in(db, draft_id):
-    """Facts selected by an answered offer, not today's values substituted into yesterday."""
-    result = {}
-    for subject, revision in db.execute(
-        select(PipelineFact, PipelineFactRevision)
-        .join(PipelineFactRevision, PipelineFact.id == PipelineFactRevision.subject_id)
-        .where(PipelineFact.draft_id == draft_id, PipelineFactRevision.proposal_id.is_not(None))
-        .order_by(PipelineFactRevision.seq)
-    ):
-        fact = _fact(_observation(db, revision.observation_id), subject.subject_key)
-        result.setdefault(revision.proposal_id, []).append(
-            dict(
-                kind="measurement",
-                subject=subject.subject_key,
-                value=fact.value,
-                source=fact.origin,
-            )
-        )
-    for _subject, revision in db.execute(
-        select(PipelineInput, PipelineInputRevision)
-        .join(PipelineInputRevision, PipelineInput.id == PipelineInputRevision.subject_id)
-        .where(PipelineInput.draft_id == draft_id, PipelineInputRevision.proposal_id.is_not(None))
-        .order_by(PipelineInputRevision.seq)
-    ):
-        result.setdefault(revision.proposal_id, []).append(
-            dict(kind="input", subject=revision.type_id, source=revision.origin)
-        )
-    return result

@@ -101,20 +101,6 @@ def test_keeping_current_value_records_an_answer_without_changing_goal_revision(
     assert [e["current"] for e in history] == [False, False, True]
 
 
-def test_unknown_can_be_explicitly_replaced_by_sample_evidence():
-    service = _service()
-    draft = drafts.create(DraftGraph(), "facts", "ana")
-    service.set_fact(draft, "read_length", None, who="ana")
-    observed = service.observe(draft, "read_length", 100)
-    assert service.assess_observation(draft, observed).value == "unknown"
-    service.select_observation(draft, "read_length", observed, who="ana")
-    assert service.goal(draft).profile.get("read_length") == 100
-    disagreeing = service.observe(draft, "read_length", 150)
-    assert service.assess_observation(draft, disagreeing).value == "disagreement"
-    agreeing = service.observe(draft, "read_length", 100)
-    assert service.assess_observation(draft, agreeing).value == "agreement"
-
-
 def test_concurrent_answers_with_the_same_revision_cannot_overwrite_each_other():
     from concurrent.futures import ThreadPoolExecutor
     from threading import Barrier
@@ -196,7 +182,7 @@ def test_reordering_selected_inputs_updates_goal_and_decision_revision():
         assert db.get(PipelineDraft, draft).decision_revision == 2
 
 
-def test_reviews_are_retained_rows_with_real_actor_kind_and_cascade_status():
+def test_reviews_are_retained_rows_with_real_actor_kind():
     import json
 
     from mendel_api.models import PipelineReviewRevision
@@ -213,27 +199,13 @@ def test_reviews_are_retained_rows_with_real_actor_kind_and_cascade_status():
     service.record_review(draft, before, node, who="engine", actor_kind=ActorKind.RESOLVER)
     [reviewed] = service.reviews(draft)
     assert reviewed.actor_kind is ActorKind.RESOLVER and reviewed.by == "engine"
-    changed = before.step(node).model_copy(
-        update={
-            "module": before.step(node).module.model_copy(update={"digest": "sha256:" + "f" * 64})
-        }
-    )
-    fresh = before.model_copy(
-        update={
-            "pipeline": before.pipeline.model_copy(
-                update={"steps": [changed if s.id == node else s for s in before.pipeline.steps]}
-            )
-        }
-    )
-    service.cascade_reviews(draft, before, fresh)
-    assert service.reviews(draft) == []
     with session_scope() as db:
         revisions = db.scalars(
             select(PipelineReviewRevision)
             .where(PipelineReviewRevision.draft_id == draft)
             .order_by(PipelineReviewRevision.seq)
         ).all()
-        assert [r.status for r in revisions] == ["reviewed", "superseded"]
+        assert [r.status for r in revisions] == ["reviewed"]
         assert revisions[0].who == "engine" and revisions[0].actor_kind == "resolver"
         assert db.get(PipelineDraft, draft).decision_revision == 0
 

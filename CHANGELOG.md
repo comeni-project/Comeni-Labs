@@ -215,6 +215,8 @@ or a complete commit history.
 
 ### mendel-compiler
 
+- Every `withName:` in `nextflow.config` goes through the process-name check again; it had lost
+  its caller, and the A27 guard now tests the config emitter itself (#623).
 - `report.render(pipeline)`: the decisions report, one printable HTML page of every choice, who
   made it and why, tier-4 choices first, from `pipeline.yml` alone (#619).
 - `readme.render(pipeline)`: a downloaded pipeline's README, how to run its `test` profile or
@@ -350,6 +352,9 @@ or a complete commit history.
 
 ### mendel-api
 
+- Dead code removed (#623): the curator queue's visit stamp, the review cascade, observation
+  acknowledgement and assessment, and other functions nothing called. The `queue_visit` and
+  `pipeline_decision_migration` tables stay.
 - `GET /api/pipeline/drafts/{id}/decisions` serves the kept pipeline's decisions report, and the
   zip carries it as `decisions.html` (#619).
 - The pipeline zip carries a `README.md` and, for a samplesheet pipeline with a `test` profile,
@@ -781,6 +786,7 @@ or a complete commit history.
 
 ### frontend
 
+- Dead code removed (#623): the rule preview, the run context menu, and exports nothing used.
 - Build's pipeline file offers the kept pipeline as **Zip** and its **Decisions** report (#619).
 - `/runs/:id` opens a run under the analysis it records, falling back to the pipeline digest only
   for an older run (#613).
