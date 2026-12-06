@@ -23,6 +23,8 @@ services:
       - ./.run/drafts:/app/drafts
       - ./.run/forge:/app/forge
       - ./.run/chatgpt:/app/chatgpt
+      - ${COMENI_DATA_ROOT:-${PWD}/.run/data}:${COMENI_DATA_ROOT:-${PWD}/.run/data}:ro
+      - ${COMENI_REFERENCE_ROOT:-${PWD}/.run/references}:${COMENI_REFERENCE_ROOT:-${PWD}/.run/references}:ro
     command: sh -c "cd packages/mendel-api && alembic upgrade head && cd /app && exec uvicorn mendel_api.main:app --host 0.0.0.0 --port 8000"
   mendel-worker:
     volumes: !override
@@ -31,6 +33,8 @@ services:
       - ./workspace:/app/workspace
       - ./.run/drafts:/app/drafts
       - ./.run/forge:/app/forge
+      - ${COMENI_DATA_ROOT:-${PWD}/.run/data}:${COMENI_DATA_ROOT:-${PWD}/.run/data}:ro
+      - ${COMENI_REFERENCE_ROOT:-${PWD}/.run/references}:${COMENI_REFERENCE_ROOT:-${PWD}/.run/references}
   ai-worker:
     volumes: !override
       - ./.run/registry:/app/registry
@@ -40,6 +44,7 @@ services:
       - ./.run/forge:/app/forge:ro
       - ./.run/chatgpt:/app/chatgpt
       - ${COMENI_DATA_ROOT:-${PWD}/.run/data}:${COMENI_DATA_ROOT:-${PWD}/.run/data}:ro
+      - ${COMENI_REFERENCE_ROOT:-${PWD}/.run/references}:${COMENI_REFERENCE_ROOT:-${PWD}/.run/references}:ro
 
   ollama:
     restart: unless-stopped

@@ -26,11 +26,31 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
   sheet's text, matches its rows to the samples by name, ignoring case, and joins the other
   columns in one change and one rebuild. It reports unmatched rows, samples with no row,
   ambiguous names and skipped columns. A sheet that matches nothing is refused (`MI0229`).
+- **Standard references** (#514): `GET /api/data/standards`, `POST /api/data/standards/{set}/download`
+  and `POST /api/data/{id}/standards/{set}`. A worker job streams each file, stops one larger than
+  declared, deletes one whose sha256 does not match the registry's, unpacks it and writes a
+  manifest. A set's folder is its state. Downloads are off until the
+  `registry.reference_downloads` setting is switched on (`MI0230`), and a set is used only once
+  verified (`MI0231`). The reference folder (`MENDEL_REFERENCE_ROOT`) is a data root for path
+  checks, never a folder to tick.
+
+### comeni-core
+
+- The vocabulary type gains `standard:`: public downloads pinned by sha256 and size, grouped into
+  sets such as one release's genome and annotation (`Vocabulary.standards`, #514).
 
 ### mendel-compiler
 
 - `pipeline_file.differences(saved, rebuilt)`: what a rebuild does differently from a saved
   pipeline, in plain words. It compares tools, contract digests, setting values and inputs.
+
+### Deployment
+
+- `COMENI_REFERENCE_ROOT` (default `.run/references`) is mounted read-write in Mendel's worker
+  and read-only in the API, the AI worker and Wiener's worker and terminal, and is added to
+  both services' data roots.
+- Production mounts the data folder in the API and Mendel's worker. Their volume overrides had
+  left it out, so Data could not read a person's files there.
 
 ### frontend
 
@@ -38,6 +58,8 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
   rebuilt.
 - *Add a sample sheet* on Data, or drop a sheet onto the samples. A report says what joined and
   what could not be placed.
+- *Standard references* on References: Download, progress, Retry with the reason, Use in this
+  analysis, and *In use · checksums matched*.
 - The Data pages no longer overflow on a phone. Below the wide layout, their grid had no column
   template, so the samples table widened the page.
 

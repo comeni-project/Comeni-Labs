@@ -1238,6 +1238,69 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/data/standards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Standard reference sets, and which are on this machine
+         * @description **Read from disk at every call** (`services/data/standard.py`): a set's folder is its
+         *     state, so one deleted by hand reads as absent.
+         */
+        get: operations["readStandardReferences"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/data/standards/{set_id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Download and verify a standard reference set, once for this machine
+         * @description Queued on Mendel's worker, the one service that may write the reference folder. **Off
+         *     unless switched on** (`MI0230`): switched off, nothing reaches the internet.
+         */
+        post: operations["downloadStandardReference"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/data/{draft_id}/standards/{set_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Use a downloaded standard reference set in this analysis
+         * @description Each file becomes this analysis's reference of its type, replacing any it had, and is
+         *     measured like any reference. Only a set whose every file matched its checksum (`MI0231`).
+         */
+        post: operations["useStandardReference"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/data/{draft_id}": {
         parameters: {
             query?: never;
@@ -5870,6 +5933,66 @@ export interface components {
             /** Producer */
             producer: string;
         };
+        /** StandardFileView */
+        StandardFileView: {
+            /** Type Id */
+            type_id: string;
+            /** Name */
+            name: string;
+            /** Size */
+            size: number;
+            /** Licence */
+            licence: string;
+            /** Path */
+            path?: string | null;
+        };
+        /** StandardState */
+        StandardState: {
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "absent" | "downloading" | "ready" | "failed";
+            /**
+             * Done
+             * @default 0
+             */
+            done: number;
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+            /**
+             * Why
+             * @default
+             */
+            why: string;
+        };
+        /** StandardView */
+        StandardView: {
+            /** Set */
+            set: string;
+            /** Label */
+            label: string;
+            /** Size */
+            size: number;
+            /** Files */
+            files: components["schemas"]["StandardFileView"][];
+            status: components["schemas"]["StandardState"];
+        };
+        /**
+         * Standards
+         * @description Standard reference sets this registry offers, each with its state on this machine.
+         */
+        Standards: {
+            /** Enabled */
+            enabled: boolean;
+            /** Available */
+            available: boolean;
+            /** Sets */
+            sets: components["schemas"]["StandardView"][];
+        };
         /** StartBody */
         StartBody: {
             /** Source */
@@ -8571,6 +8694,107 @@ export interface operations {
                 };
                 content: {
                     "application/json": string[];
+                };
+            };
+            /** @description The id in the path names nothing. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    readStandardReferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Standards"];
+                };
+            };
+        };
+    };
+    downloadStandardReference: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                set_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandardView"];
+                };
+            };
+            /** @description The id in the path names nothing. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    useStandardReference: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draft_id: string;
+                set_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalysisDataView"];
                 };
             };
             /** @description The id in the path names nothing. */

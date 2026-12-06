@@ -57,6 +57,10 @@ class Settings(BaseSettings):
     """The folders Comeni may read a person's files from (`MENDEL_DATA_ROOTS`, a JSON list), each
     mounted read-only at the same absolute path in Mendel and in Wiener's worker (#511, #508).
     Files are read where they are, never copied. Empty: Data says no folder is configured."""
+    reference_root: Path | None = None
+    """Where standard references are downloaded, once per machine (`MENDEL_REFERENCE_ROOT`, #514).
+    Writable by the worker that downloads; it is also one of the data roots, so a downloaded file
+    is read and run like any other. `None` offers no download."""
     forge_cache: Path = Path("./.run/forge")
     """Where the forge keeps its clone of each catalogue source between syncs, so a restart does
     not re-clone nf-core/modules. Only the worker that syncs reads it. `MENDEL_FORGE_CACHE`."""
@@ -136,6 +140,22 @@ class Settings(BaseSettings):
         shared = os.environ.get("COMENI_AI_MAX_CONCURRENT_JOBS", "").strip()
         if shared:
             object.__setattr__(self, "ai_max_jobs", int(shared))
+        return self
+
+
+    @property
+    def person_roots(self) -> list[Path]:
+        """The data roots a person ticks folders in: all but the reference folder, whose files
+        are chosen as standard references and are never anybody's samples (#514)."""
+        return [root for root in self.data_roots if root != self.reference_root]
+
+    @model_validator(mode="after")
+    def _references_are_a_data_root(self) -> "Settings":
+        """The reference folder is read like any data root (#514): a downloaded genome is chosen,
+        measured and run through the same path checks (`MI0221`) as a person's own file."""
+        root = self.reference_root
+        if root is not None and root not in self.data_roots:
+            object.__setattr__(self, "data_roots", [*self.data_roots, root])
         return self
 
 

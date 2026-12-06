@@ -86,10 +86,11 @@ def prepare(root: Path) -> None:
         except FileExistsError:
             pass
     prepare_docker_group(root)
-    # `.run/data` is the default data root (COMENI_DATA_ROOT): made here, so that Docker does not
-    # make it as root when it mounts it.
+    # `.run/data` is the default data root (COMENI_DATA_ROOT), and `.run/references` the default
+    # reference folder (COMENI_REFERENCE_ROOT): made here, so that Docker does not make them as
+    # root when it mounts them.
     for path in [".run/wiener/artifacts", ".run/wiener/work", ".run/drafts", ".run/forge",
-                 ".run/data", ".run/registries", ".run/chatgpt", "workspace"]:
+                 ".run/data", ".run/references", ".run/registries", ".run/chatgpt", "workspace"]:
         (root / path).mkdir(parents=True, exist_ok=True)
     if not os.access(root / ".run/chatgpt", os.W_OK):
         raise RuntimeError(

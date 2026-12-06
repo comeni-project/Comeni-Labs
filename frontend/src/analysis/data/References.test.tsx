@@ -9,6 +9,7 @@ vi.mock("../../api/client", () => ({
   get: vi.fn(async (url: string) => {
     if (url.endsWith("/reference-types")) return ["annotation.gff", "annotation.gtf", "genome.fasta"];
     if (url.endsWith("/vocabulary")) return { names: { "annotation.gff": "reference annotation (GFF)", "genome.fasta": "reference genome (FASTA)" } };
+    if (url === "/data/standards") return { enabled: false, available: true, sets: [] };
     if (url === "/data/readers") return [{ id: "fasta", type_id: "assembly.fasta", extensions: [".fasta", ".fna"], compressed: [".gz"], measures: [] }];
     if (url.startsWith("/pipeline/authoring/")) return { canvas: { channels: [
       { name: "genome", grain: "study", type_id: "genome.fasta", param: "genome", ports: [], states: [] },
@@ -29,7 +30,7 @@ function refs(data = analysis(), add = vi.fn(), remove = vi.fn()) {
   render(
     <MemoryRouter>
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-        <References data={data} onAdd={add} onRemove={remove} />
+        <References data={data} onAdd={add} onRemove={remove} onUse={vi.fn()} />
       </QueryClientProvider>
     </MemoryRouter>,
   );
@@ -54,12 +55,12 @@ it("one slot a study-wide input of the pipeline: set ones say their file, open o
   expect(add).toHaveBeenCalledWith("/d/ref/genes.gff", "annotation.gff");
 });
 
-it("another file can be found by name, and standard references are later", async () => {
+it("another file can be found by name, and the standard references panel is there (issue 514)", async () => {
   refs(withGenome());
   const gff = await screen.findByRole("region", { name: "Annotation" });
   fireEvent.change(within(gff).getByRole("textbox", { name: /Find another file/ }), { target: { value: "notes" } });
   expect(await within(gff).findByText("notes.txt")).toBeTruthy();
-  expect(screen.getByText(/downloaded once and kept/)).toBeTruthy();
+  expect(await screen.findByRole("region", { name: "Standard references" })).toBeTruthy();
   expect(screen.queryByText("one file each, for the whole analysis")).toBeNull();
 });
 

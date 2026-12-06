@@ -103,6 +103,7 @@ export function useAnalysisData(draftId: string) {
     rescan: () => once("post", "/rescan"),
     addReference: (path: string, typeId: string) => quietly("post", "/references", { path, type_id: typeId }),
     removeReference: (index: number) => quietly("delete", `/references/${index}`),
+    useStandard: (set: string) => quietly("post", `/standards/${encodeURIComponent(set)}`),
     addColumn: (name: string) => quietly("put", "/columns", { name, values: {} }),
     /** Resolves with what the sheet joined; a refusal shows as the page's error. */
     joinSheet: async (text: string) => (await sheet.mutateAsync(text)).report,

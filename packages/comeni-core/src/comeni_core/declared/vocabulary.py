@@ -2,7 +2,7 @@
 
 from collections.abc import Iterable, Sequence
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_serializer, model_validator
 
@@ -38,6 +38,59 @@ class UnknownStateError(ValueError):
         self.state = state
 
 
+class StandardFile(BaseModel):
+    """One file of a standard reference set (#514): a public download, pinned by its digest.
+
+    Files of one `set` belong together, such as the genome and annotation of one release, and are
+    offered as one choice. Comeni fetches one only when downloads are switched on, and uses it
+    only once its sha256 matches.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    set: str = Field(pattern=r"^[a-z0-9][a-z0-9.-]{0,63}$")
+    label: str = Field(min_length=1, max_length=80)
+    url: str = Field(pattern=r"^https://[^\s]+$", max_length=500)
+    sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    size: int = Field(gt=0)
+    """Bytes as served: a download larger than this is stopped."""
+    unpack: Literal["gzip", "none"] = "none"
+    licence: str = Field(min_length=1, max_length=300)
+
+    @property
+    def name(self) -> str:
+        """The file's name on disk: the URL's last part, without `.gz` when it is unpacked."""
+        base = self.url.rsplit("/", 1)[-1]
+        return base.removesuffix(".gz") if self.unpack == "gzip" else base
+
+
+class StandardSetFile(BaseModel):
+    """A set's file, with the type it fills."""
+
+    model_config = ConfigDict(frozen=True)
+
+    type_id: TypeId
+    file: StandardFile
+
+    @property
+    def name(self) -> str:
+        return self.file.name
+
+
+class StandardSet(BaseModel):
+    """Every file of one set, sorted by type."""
+
+    model_config = ConfigDict(frozen=True)
+
+    set: str
+    label: str
+    files: list[StandardSetFile]
+
+    @property
+    def size(self) -> int:
+        return sum(f.file.size for f in self.files)
+
+
 class TypeDeclaration(BaseModel):
     """One data type, including its closed states and default pipeline-entry settings."""
 
@@ -68,6 +121,8 @@ class TypeDeclaration(BaseModel):
     """Optional user-facing name; the type ID is shown when this is absent."""
     explain: str | None = Field(default=None, min_length=1, max_length=600)
     """Short user-facing explanation of the type and its usual source."""
+    standard: list[StandardFile] = Field(default_factory=list)
+    """Standard references of this type, downloadable once per machine (#514)."""
 
     @model_validator(mode="after")
     def _an_entry_channel_names_no_param_of_its_own(self) -> "TypeDeclaration":
@@ -142,6 +197,20 @@ def _merge_type(
     return old.model_copy(update={"states": old.states | frozenset(new.add_states)})
 
 
+def _standards(sets: dict[str, list[StandardSetFile]]) -> list[StandardSet]:
+    """Each set's files, sorted; a set must carry one label on every type, as it is one choice."""
+    out = []
+    for set_id in sorted(sets):
+        files = sorted(sets[set_id], key=lambda f: (f.type_id, f.name))
+        labels = sorted({f.file.label for f in files})
+        if len(labels) > 1:
+            raise ValueError(f"standard reference set {set_id!r} has more than one label: "
+                             f"{', '.join(labels)}. Its files are offered as one choice, so they "
+                             "must share one")
+        out.append(StandardSet(set=set_id, label=labels[0], files=files))
+    return out
+
+
 class Vocabulary(BaseModel):
     types: dict[str, frozenset[str]]
 
@@ -167,6 +236,8 @@ class Vocabulary(BaseModel):
 
     entry_channels: dict[str, str] = {}
     """Entry-channel expressions keyed by type ID; absent entries use compiler defaults."""
+    standards: list[StandardSet] = []
+    """Standard reference sets, each gathering its files across types, sorted by set (#514)."""
 
     @field_serializer("types")
     def _sorted(self, types: dict[str, frozenset[str]]) -> dict[str, list[str]]:
@@ -196,6 +267,7 @@ class Vocabulary(BaseModel):
         params: dict[str, str] = {}
         names: dict[str, str] = {}
         explains: dict[str, str] = {}
+        sets: dict[str, list[StandardSetFile]] = {}
         for type_id, entry in stacked.entries.items():
             if isinstance(entry, TypeExtension):
                 raise ValueError(
@@ -216,6 +288,9 @@ class Vocabulary(BaseModel):
                 explains[type_id] = entry.explain
             if entry.test_data:
                 test_data[type_id] = entry.test_data
+            for standard in entry.standard:
+                sets.setdefault(standard.set, []).append(
+                    StandardSetFile(type_id=type_id, file=standard))
         return cls(
             types=types,
             entry_channels=entry_channels,
@@ -226,6 +301,7 @@ class Vocabulary(BaseModel):
             names=names,
             explains=explains,
             test_data=test_data,
+            standards=_standards(sets),
             displaced=list(stacked.displaced),
         )
 

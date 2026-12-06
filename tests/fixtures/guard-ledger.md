@@ -5845,3 +5845,5 @@ contract gained `pad: 4` (comeni-registry `multiqc-pad`, 5f2407b).
   `emit._process_scope`; it failed against the emitter writing `withName: {step.process}` raw (`DID NOT RAISE
   ValueError`), and passes with every site going through `_render_process_name`.
 | 2026-12-06 | `norule.test.ts` "invariant 15 … offers no control that takes a filesystem path", narrowed (#515, operator): a file input is no longer an offence, a path-asking control still is | `Samples.tsx` given `placeholder="path to the condition file"` | failed | `analysis/data/Samples.tsx: a control asking for a path` |
+| 2026-12-06 | `test_standard.py` "a checksum mismatch deletes the file and fails the set" (#514, audit D4) | the sha256 comparison in `standard.download` disabled (`if False and …`) | failed | `DID NOT RAISE Failed`: a tampered annotation was unpacked and the set read as ready |
+| 2026-12-06 | `test_standard.py` "the reference folder is not a folder to tick" (#514) | the tree and folder routes given `settings.data_roots` instead of `person_roots` | failed | the reference folder listed among the folders a person ticks |
