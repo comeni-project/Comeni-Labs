@@ -5837,3 +5837,6 @@ contract gained `pad: 4` (comeni-registry `multiqc-pad`, 5f2407b).
 - 2026-12-05, pegi3s as a real catalogue source (#65): `test_forging_a_pegi3s_tool_is_refused_with_its_reason`
   failed with the `SHIPS_MODULE` check in `forging.start` disabled (`201 == 409`: an adaptation of `pegi3s/mafft`
   was started that no step could finish, having no `main.nf`), and passes restored.
+- 2026-12-06, dead-code pass (#623): `test_a27_a_config_process_block_cannot_be_broken_out_of` rewritten to drive
+  `emit._process_scope`; it failed against the emitter writing `withName: {step.process}` raw (`DID NOT RAISE
+  ValueError`), and passes with every site going through `_render_process_name`.
