@@ -2,7 +2,7 @@
 
 import pytest
 from cryptography.fernet import Fernet
-from mendel_api.services.settings_codec import (
+from comeni_core.settings.codec import (
     FernetCodec,
     UnreadableSecret,
     codec_from_env,
