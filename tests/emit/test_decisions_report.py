@@ -5,9 +5,12 @@ build can produce (an AI choice over a rule, a person's answer) rather than run 
 """
 
 import re
+import subprocess
 
 import pytest
+import yaml
 from comeni_core.artifact.pipeline import AiChoice, Pipeline, Why
+from comeni_core.plan.decision import ParamDecision
 from comeni_core.plan.draft import DraftEdge, DraftGraph, DraftNode
 from comeni_core.plan.ir import Overrode
 from comeni_core.plan.tiers import TIER_VOCABULARY, Tier, ValueSource
@@ -124,3 +127,76 @@ def test_it_is_a_whole_page_that_prints(built):
     assert html.startswith("<!doctype html>")
     assert "@media print" in html
     assert "<link" not in html and "<script" not in html, "self-contained: no fetched assets"
+
+
+
+@pytest.fixture(scope="module")
+def example(tmp_path_factory) -> Pipeline:
+    """`examples/rnaseq.yml` built whole: STAR's index settings are set in the run."""
+    out = tmp_path_factory.mktemp("report") / "build"
+    subprocess.run(["uv", "run", "mendel", "build", str(ROOT / "examples/rnaseq.yml"),
+                    "--out", str(out), "--root", str(ROOT)], cwd=ROOT, check=True,
+                   capture_output=True)
+    return Pipeline.model_validate(yaml.safe_load((out / "pipeline.yml").read_text()))
+
+
+def test_a_value_set_in_the_run_is_not_called_measured(example):
+    """#625: STAR's `memory` is set by a rule from what the run measures. Before the run nothing
+    is measured, so *Measured* (a rule matched measured data) would be false."""
+    in_run = [(step, s) for step in example.steps for s in step.settings if s.at_run]
+    assert in_run
+    html = report.render(example)
+    assert report.IN_THE_RUN in html
+    for step, setting in in_run:
+        section = html[html.index(f'id="step-{step.id}"'):]
+        box = section[section.index(f"<code>{setting.name}</code>"):]
+        box = box[:box.index("</div>\n</div>") if "</div>\n</div>" in box else 2000]
+        head = box[:box.index("<p>")]
+        assert report.IN_THE_RUN in head and "Measured" not in head
+        assert "(unmeasured)" not in box, "a value the run will measure is not missing"
+        assert setting.at_run.rule in box
+        for fact in setting.at_run.facts:
+            assert fact.measured_by in box
+
+
+def test_the_legend_explains_decided_in_the_run(example):
+    legend = _section(report.render(example), "How to read it")
+    assert report.IN_THE_RUN in legend
+
+
+def _flag_only(pipeline: Pipeline) -> tuple[Pipeline, str, str]:
+    """The first setting of a step, left to nobody, with the decision a build records for it."""
+    steps = list(pipeline.steps)
+    at = next(i for i, step in enumerate(steps) if step.settings)
+    step, first = steps[at], steps[at].settings[0]
+    reason = f"nothing decided '{first.name}'; please review"
+    why = Why(tier=Tier.AMBIGUOUS, source=ValueSource.RESOLVER, reason=reason)
+    steps[at] = step.model_copy(update={"settings": [first.model_copy(update={"why": why}),
+                                                     *step.settings[1:]]})
+    decision = ParamDecision(key=f"{step.id}.{first.name}", subject=first.name, reason=reason,
+                        confidence=0.0, resolved_by="flag-only", tier=Tier.AMBIGUOUS,
+                        candidates=[None], chosen=None)
+    return pipeline.model_copy(update={"steps": steps, "decisions": [decision]}), step.id, reason
+
+
+def test_a_setting_flagged_with_its_decision_is_listed_once(built):
+    """#625: `seq_platform` was flagged twice, as the setting and as the build's decision."""
+    pipeline, _, reason = _flag_only(built)
+    flagged = _section(report.render(pipeline), "Flagged for review")
+    assert flagged.count(report.escape(reason)) == 1
+
+
+def test_nobody_chose_what_no_rule_covered(built):
+    """#625: *Undecided · chosen by a rule* contradicted the legend's *no rule covered it*."""
+    pipeline, _, _ = _flag_only(built)
+    html = report.render(pipeline)
+    assert "chosen by a rule" not in _section(html, "Flagged for review")
+    assert "a rule (flag-only)" not in html
+    assert report.NOBODY in _section(html, "Flagged for review")
+
+
+def test_a_long_step_may_break_across_pages(built):
+    """#625: keeping a whole step on one page left pages half empty; each choice stays whole."""
+    css = report.render(built).split("</style>")[0]
+    assert not re.search(r"section\.step\s*\{[^}]*break-inside:\s*avoid", css)
+    assert re.search(r"\.choice\s*\{[^}]*break-inside:\s*avoid", css)

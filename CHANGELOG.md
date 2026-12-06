@@ -216,7 +216,10 @@ or a complete commit history.
 ### mendel-compiler
 
 - `report.render(pipeline)`: the decisions report, one printable HTML page of every choice, who
-  made it and why, tier-4 choices first, from `pipeline.yml` alone (#619).
+  made it and why, tier-4 choices first, from `pipeline.yml` alone (#619). A setting a rule
+  sets in the run reads *Decided in the run*, naming the rule and what measures its fact, not
+  *Measured*; a setting no rule covered is chosen by *nobody yet*, and is flagged once rather
+  than again as its decision; a long step breaks between choices when printed (#625).
 - `readme.render(pipeline)`: a downloaded pipeline's README, how to run its `test` profile or
   which inputs have no public example (`emit.test_profile_missing`) (#619).
 - The emitted `nextflow.config` requires at least the Nextflow its directives were checked on
