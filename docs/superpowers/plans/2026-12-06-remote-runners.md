@@ -17,7 +17,7 @@ lands as its own commit.
 - [x] 3. **`ObjectStore`, `MemoryStore` and `S3Store`**: one contract test suite runs against
       both, S3 on moto in-process (deviation: MinIO's images need a login now). `boto3` is a
       direct dependency of `wiener-api`; `moto[s3]` a dev one.
-- [ ] 4. **`BatchRunner` and `AwsBatchRunner`, `AwsBatchConfig`**: staging uploads and rewrites
+- [x] 4. **`BatchRunner` and `AwsBatchRunner`, `AwsBatchConfig`**: staging uploads and rewrites
       (sample folders, samplesheet cells, path params), `site_config` with no secrets, credentials
       only in `environment()`, `clean`, and `check`. Tests use a `MemoryStore`. A guard fails if a
       secret appears in the run's folder.
