@@ -18,6 +18,7 @@ start with the [pipeline tutorial](../tutorials/first-pipeline.md).
 | Review pipeline choices | [Reviewing decisions](pipelines/review.md) |
 | Submit a local run | [Running pipelines](pipelines/run.md) |
 | Run steps on AWS Batch | [Run on AWS Batch](pipelines/run-on-aws-batch.md) |
+| Run steps on Azure Batch | [Run on Azure Batch](pipelines/run-on-azure-batch.md) |
 | Inspect progress and failures | [Watching runs](pipelines/watch.md) |
 
 ## Maintain registry data

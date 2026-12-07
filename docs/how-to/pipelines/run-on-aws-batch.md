@@ -99,7 +99,7 @@ The first real run on a new account is worth watching. Check that:
 
 ## Limits
 
-- One cloud so far. Azure Batch and SSH runners come next, with the same settings and the same
-  rules about copies.
+- Azure Batch works the same way: [Run on Azure Batch](run-on-azure-batch.md). An SSH runner
+  comes next, with the same rules about copies.
 - Inputs are copied each run. A dataset already in S3 cannot be read in place yet (#516).
 - Cancelling a run stops Nextflow here, which cancels its Batch jobs.

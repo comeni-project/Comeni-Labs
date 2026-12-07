@@ -48,3 +48,14 @@ lands as its own commit.
   through Wiener's settings route (its secret Fernet-sealed in `wiener_setting`), the run sheet at
   1440 and 390 px saying *14 files (26 MB) will be copied to s3://lab-bucket/comeni/*, and a
   submit stored as `lab-aws` / `awsbatch`. Not launched: there was no AWS account.
+
+## Azure Batch (2026-12-07)
+
+- [x] `AzureBlobStore` (contract suite on Azurite, a CI service pinned by digest) and
+      `AzureBatchRunner` / `AzureBatchConfig`, registered in `KINDS`. Azure fields added to
+      `running.runners`.
+- [x] `Runner.profile` may be `None`: the emitted profiles are a fixed set inside every kept
+      pipeline's digests, so Azure names `process.executor = 'azurebatch'` in `site.config` and
+      the run passes only the container profile.
+- [x] How-to `run-on-azure-batch.md`; guard shown failing with a key planted in `site.config`.
+- [ ] Manual Azure walk by the operator, with a real subscription.

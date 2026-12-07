@@ -128,7 +128,7 @@ def command(run: Run, workdir: str, has_params: bool = False,
     runner = runner or runner_for(run)
     argv = [
         "nextflow", "run", ".",
-        "-profile", f"{runner.profile},{settings.container_profile}",
+        "-profile", ",".join(p for p in (runner.profile, settings.container_profile) if p),
         "-c", f"{workdir}/site.config",
         "-w", runner.work_uri(run, Path(workdir)),
         # **`--outdir` here and NOT in `site.config`, and it is not a preference.**

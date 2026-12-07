@@ -45,6 +45,10 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
   `c3d9e1f7a604`); an unknown one is refused (`MW0104`), and no shell opens beside a remote run
   (`MW0105`). Routes: `GET /api/wiener/runners`, `…/{name}/check`, `…/{name}/copies`.
 - The launcher's place-specific parts moved behind `Runner`, with no change for local runs.
+- **Runs on Azure Batch** (#618): `AzureBatchRunner` with `AzureBlobStore`, through the same
+  registry and template. Its auto pools and jobs are deleted when the run ends, both account keys
+  reach Nextflow through its environment, and `azurebatch` is named in `site.config`, so the
+  emitted pipeline and its recorded digests are unchanged. `Runner.profile` may be `None`.
 
 ### comeni-core
 
@@ -64,6 +68,8 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
   and read-only in the API, the AI worker and Wiener's worker and terminal, and is added to
   both services' data roots.
 - Wiener's API and worker get `COMENI_SETTINGS_KEY`, which opens a runner's sealed credentials.
+- CI runs Azurite (pinned by digest) for the Azure Blob store's contract tests; an unreachable
+  emulator fails there (`COMENI_REQUIRE_AZURITE`).
 - Production mounts the data folder in the API and Mendel's worker. Their volume overrides had
   left it out, so Data could not read a person's files there.
 

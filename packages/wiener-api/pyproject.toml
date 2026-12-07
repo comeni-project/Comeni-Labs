@@ -11,6 +11,8 @@ dependencies = [
     "opentelemetry-sdk>=1.27", "opentelemetry-exporter-otlp-proto-grpc>=1.27",
     # Remote runners (#618): S3 for staging and AWS Batch's checks. Only the runners import it.
     "boto3>=1.35",
+    # Azure Batch (#618): Blob storage for staging, and the Batch account check.
+    "azure-storage-blob>=12.20", "azure-batch>=14.2",
 ]
 
 [build-system]

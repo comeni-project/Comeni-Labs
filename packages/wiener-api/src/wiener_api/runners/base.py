@@ -54,8 +54,11 @@ class Runner(ABC):
     # ---- what the head process is told ------------------------------------------------------
 
     @property
-    def profile(self) -> str:
-        """The executor profile the emitted `nextflow.config` declares for this place."""
+    def profile(self) -> str | None:
+        """The executor profile the emitted `nextflow.config` declares for this place, or `None`
+        when the runner names its executor in `site.config` instead. The emitted profiles are a
+        fixed set (`local`, `k8s`, `awsbatch`) inside every kept pipeline's recorded digests, so a
+        new kind of place does not add one."""
         return self.kind
 
     @abstractmethod

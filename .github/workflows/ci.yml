@@ -39,10 +39,17 @@ jobs:
         options: >-
           --health-cmd "pg_isready -h 127.0.0.1 -U mendel" --health-interval 2s --health-timeout 5s
           --health-retries 20
+      # Azure Blob's emulator (#618): the object store's contract tests run Azure's real SDK
+      # against it, as they run S3's against moto. Its default command serves blobs on 10000.
+      azurite:
+        image: mcr.microsoft.com/azure-storage/azurite@sha256:c26024d62bf4a5b88a40968afd217234c00e1fc9a4790dc6105d1ca7979f6eec
+        ports: ["10000:10000"]
     env:
       MENDEL_TEST_DATABASE_URL: postgresql+psycopg://mendel:mendel@127.0.0.1:5442/mendel
       WIENER_TEST_DATABASE_URL: postgresql+psycopg://mendel:mendel@127.0.0.1:5442/wiener
       COMENI_REQUIRE_DB: "1"
+      AZURITE_BLOB_URL: http://127.0.0.1:10000/devstoreaccount1
+      COMENI_REQUIRE_AZURITE: "1"
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
