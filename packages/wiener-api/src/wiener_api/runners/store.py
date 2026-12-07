@@ -5,10 +5,36 @@ the only code in Wiener that calls that cloud's storage API. Keys are relative t
 prefix, so a runner never joins a bucket name and a key itself.
 """
 
+from __future__ import annotations
+
 from abc import ABC, abstractmethod
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from wiener_api.runners.base import Problem
+
+
+@dataclass(frozen=True)
+class Listed:
+    """One object directly in a folder: its name, its key under the store's prefix, its size,
+    and a version that changes when its bytes do (an ETag), for the scan's reuse key (#570)."""
+
+    name: str
+    key: str
+    size: int
+    version: str
+
+
+@dataclass(frozen=True)
+class Listing:
+    """A folder's own objects and its sub-folders, each sorted by name."""
+
+    files: list[Listed] = field(default_factory=list)
+    folders: list[str] = field(default_factory=list)
+
+
+def _folder(prefix: str) -> str:
+    return prefix.strip("/") + "/" if prefix.strip("/") else ""
 
 
 class StoreError(RuntimeError):
@@ -33,6 +59,14 @@ class ObjectStore(ABC):
     @abstractmethod
     def delete(self, prefix: str) -> int:
         """Delete every object under `prefix`; how many were deleted."""
+
+    @abstractmethod
+    def list(self, prefix: str) -> Listing:
+        """The objects directly under `prefix` and its sub-folders, as a data source shows them."""
+
+    @abstractmethod
+    def head(self, key: str, size: int) -> bytes:
+        """The first `size` bytes of `key`, read and nothing more: what the scan measures."""
 
     def check(self) -> list[Problem]:
         """Write, read and delete one object, so Settings → Check proves this store works."""
@@ -74,3 +108,24 @@ class MemoryStore(ObjectStore):
         for key in gone:
             del self.objects[key]
         return len(gone)
+
+    def list(self, prefix: str) -> Listing:
+        base = _folder(prefix)
+        files, folders = [], set()
+        for key, data in self.objects.items():
+            if not key.startswith(base):
+                continue
+            rest = key[len(base):]
+            if "/" in rest:
+                folders.add(rest.split("/", 1)[0])
+            else:
+                import hashlib
+
+                files.append(Listed(name=rest, key=key, size=len(data),
+                                    version=hashlib.md5(data).hexdigest()))  # noqa: S324
+        return Listing(files=sorted(files, key=lambda f: f.name), folders=sorted(folders))
+
+    def head(self, key: str, size: int) -> bytes:
+        if key not in self.objects:
+            raise StoreError(f"no object {key}")
+        return self.objects[key][:size]

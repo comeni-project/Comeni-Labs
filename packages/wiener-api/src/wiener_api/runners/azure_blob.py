@@ -1,8 +1,10 @@
 """Azure Blob Storage, as an `ObjectStore`: the only code in Wiener that calls Blob storage."""
 
+from __future__ import annotations
+
 from pathlib import Path
 
-from wiener_api.runners.store import ObjectStore, StoreError
+from wiener_api.runners.store import Listed, Listing, ObjectStore, StoreError, _folder
 
 
 class AzureBlobStore(ObjectStore):
@@ -63,3 +65,22 @@ class AzureBlobStore(ObjectStore):
                 self._client.delete_blob(name)
             return len(names)
         return self._call("delete", run)
+
+    def list(self, prefix: str) -> Listing:
+        base = self._key(_folder(prefix)) if prefix.strip("/") else _folder(self.prefix)
+        under = len(_folder(self.prefix))
+
+        def run() -> Listing:
+            files, folders = [], []
+            for item in self._client.walk_blobs(name_starts_with=base, delimiter="/"):
+                if item.name.endswith("/"):
+                    folders.append(item.name[len(base):].rstrip("/"))
+                else:
+                    files.append(Listed(name=item.name[len(base):], key=item.name[under:],
+                                        size=item.size, version=str(item.etag).strip('"')))
+            return Listing(files=sorted(files, key=lambda f: f.name), folders=sorted(folders))
+        return self._call("list", run)
+
+    def head(self, key: str, size: int) -> bytes:
+        return self._call("read", lambda: self._client.download_blob(
+            self._key(key), offset=0, length=max(size, 1)).readall())
