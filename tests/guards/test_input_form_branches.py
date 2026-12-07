@@ -10,7 +10,6 @@ from support.paths import PACKAGES
 COMPARES = re.compile(r"input_form\s+(is|==|!=)")
 ALLOWED = {
     "comeni-core/src/comeni_core/artifact/pipeline.py",  # the artifact validates its own field
-    "mendel-api/src/mendel_api/services/data/bindings.py",  # until #649
 }
 
 

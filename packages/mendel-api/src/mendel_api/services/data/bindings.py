@@ -14,6 +14,7 @@ written to the draft or to a table (invariant 15).
 """
 
 import os
+from abc import ABC, abstractmethod
 from typing import Any
 
 from comeni_core.artifact.pipeline import InputForm, Pipeline
@@ -39,6 +40,82 @@ def _plural(n: int, word: str) -> str:
     return f"{n} {word}{'' if n == 1 else 's'}"
 
 
+class SampleBinding(ABC):
+    """How the kept samples answer a pipeline's per-sample channels, for one input form (#649):
+    chosen from `BINDINGS`, as the compiler chooses `inputs.FORMS`, so `bind` never compares
+    the form."""
+
+    @abstractmethod
+    def bind_channel(self, channel, mine: list[dict], params: dict[str, Any],
+                     rows: dict[str, dict[str, str]], missing: list[Missing]) -> None:
+        """Answer one per-sample channel with its samples, `mine`."""
+
+    def finish(self, pipeline: Pipeline, kept: list[dict], rows: dict[str, dict[str, str]],
+               columns: dict[str, dict[str, str]], missing: list[Missing],
+               params: dict[str, Any]) -> None:
+        """Anything the whole form needs once every channel is answered."""
+        return None
+
+
+class StagedBinding(SampleBinding):
+    """A direct pipeline: each channel's samples sent as `stage`, which Wiener links into the
+    run's own folder under their names."""
+
+    def bind_channel(self, channel, mine, params, rows, missing) -> None:
+        if len(channel.columns) == 2 and any(len(s["files"]) != 2 for s in mine):
+            # `fromFilePairs` reads pairs only: a lone file would be dropped without a word.
+            lone = [s["name"] for s in mine if len(s["files"]) != 2]
+            missing.append(Missing(channel=channel.name, type_id=channel.type_id,
+                                   why=f"this pipeline reads pairs; {', '.join(lone[:3])} "
+                                       "has one file"))
+        else:
+            params[channel.param] = {"stage": [{"sample": s["name"], "files": s["files"]}
+                                               for s in mine]}
+
+
+class RowBinding(SampleBinding):
+    """A samplesheet pipeline: each sample is a row, its files in the channel's columns, and
+    the sheet's facts filled from measurements or the person's columns."""
+
+    def bind_channel(self, channel, mine, params, rows, missing) -> None:
+        for s in mine:
+            row = rows.setdefault(s["name"], {SAMPLE: s["name"]})
+            row.update(dict(zip(channel.columns, s["files"], strict=False)))
+
+    def finish(self, pipeline, kept, rows, columns, missing, params) -> None:
+        if not rows:
+            return
+        by_name = {s["name"]: s for s in kept}
+        # **Every row has every column**, blank where empty: Wiener writes the CSV's header from
+        # the rows, and a short first row would drop a column for every sample (Checkpoint B).
+        header = [SAMPLE, *[c for ch in pipeline.channels if ch.grain.value == "sample"
+                            and ch.table is None for c in ch.columns]]
+        for fact in pipeline.sheet_facts:
+            if fact.from_row is not None:
+                continue  # the row states it: its file cell is there or blank (Checkpoint B)
+            header.append(fact.column)
+            given = columns.get(fact.measurement, {})
+            for name, row in rows.items():
+                values = {f["measurement"]: f.get("value") for f in by_name[name]["facts"]}
+                value = values.get(fact.measurement)
+                if value is None and given.get(name, "").strip():
+                    value = given[name].strip()
+                if value is not None:
+                    row[fact.column] = str(value).lower() if isinstance(value, bool) else str(value)
+                elif fact.required:
+                    missing.append(Missing(channel=fact.column, type_id=fact.describes,
+                                           why=f"{name} has no {fact.measurement}: measure it or "
+                                               f"give it in a column named {fact.measurement}"))
+        params["input"] = [{column: row.get(column, "") for column in dict.fromkeys(header)}
+                           for row in rows.values()]
+
+
+BINDINGS: dict[InputForm, SampleBinding] = {
+    InputForm.DIRECT: StagedBinding(),
+    InputForm.SAMPLESHEET: RowBinding(),
+}
+
+
 def _gone(paths: list[str]) -> list[str]:
     """Local files that are not there now. A cloud file is not looked for here: Mendel's API
     holds no keys, and Wiener refuses a run whose object it cannot read (#516)."""
@@ -60,6 +137,7 @@ def bind(pipeline: Pipeline | None, samples: list[dict], references: list[dict],
     rows: dict[str, dict[str, str]] = {}
     used_refs: set[str] = set()
     used_samples: set[str] = set()
+    form = BINDINGS[pipeline.input_form]
     for channel in pipeline.channels:
         if channel.table is not None:
             missing.append(Missing(channel=channel.name, type_id=channel.type_id,
@@ -80,19 +158,7 @@ def bind(pipeline: Pipeline | None, samples: list[dict], references: list[dict],
                                        why=f"file not found: {', '.join(gone[:3])}"))
                 continue
             used_samples.update(s["name"] for s in mine)
-            if pipeline.input_form is InputForm.SAMPLESHEET:
-                for s in mine:
-                    row = rows.setdefault(s["name"], {SAMPLE: s["name"]})
-                    row.update(dict(zip(channel.columns, s["files"], strict=False)))
-            elif len(channel.columns) == 2 and any(len(s["files"]) != 2 for s in mine):
-                # `fromFilePairs` reads pairs only: a lone file would be dropped without a word.
-                lone = [s["name"] for s in mine if len(s["files"]) != 2]
-                missing.append(Missing(channel=channel.name, type_id=channel.type_id,
-                                       why=f"this pipeline reads pairs; {', '.join(lone[:3])} "
-                                           "has one file"))
-            else:
-                params[channel.param] = {"stage": [{"sample": s["name"], "files": s["files"]}
-                                                   for s in mine]}
+            form.bind_channel(channel, mine, params, rows, missing)
             continue
         of_kind = [r for r in references if r["type_id"] == channel.type_id]
         if len(of_kind) > 1:
@@ -117,30 +183,7 @@ def bind(pipeline: Pipeline | None, samples: list[dict], references: list[dict],
         else:
             missing.append(Missing(channel=channel.name, type_id=channel.type_id,
                                    why=f"no reference is {channel.type_id}"))
-    if pipeline.input_form is InputForm.SAMPLESHEET and rows:
-        by_name = {s["name"]: s for s in kept}
-        # **Every row has every column**, blank where empty: Wiener writes the CSV's header from
-        # the rows, and a short first row would drop a column for every sample (Checkpoint B).
-        header = [SAMPLE, *[c for ch in pipeline.channels if ch.grain.value == "sample"
-                            and ch.table is None for c in ch.columns]]
-        for fact in pipeline.sheet_facts:
-            if fact.from_row is not None:
-                continue  # the row states it: its file cell is there or blank (Checkpoint B)
-            header.append(fact.column)
-            given = columns.get(fact.measurement, {})
-            for name, row in rows.items():
-                values = {f["measurement"]: f.get("value") for f in by_name[name]["facts"]}
-                value = values.get(fact.measurement)
-                if value is None and given.get(name, "").strip():
-                    value = given[name].strip()
-                if value is not None:
-                    row[fact.column] = str(value).lower() if isinstance(value, bool) else str(value)
-                elif fact.required:
-                    missing.append(Missing(channel=fact.column, type_id=fact.describes,
-                                           why=f"{name} has no {fact.measurement}: measure it or "
-                                               f"give it in a column named {fact.measurement}"))
-        params["input"] = [{column: row.get(column, "") for column in dict.fromkeys(header)}
-                           for row in rows.values()]
+    form.finish(pipeline, kept, rows, columns, missing, params)
     sample_count = len(used_samples)
     words = [_plural(sample_count, "sample")]
     if used_refs:
