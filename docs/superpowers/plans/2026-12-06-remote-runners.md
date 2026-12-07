@@ -25,9 +25,26 @@ lands as its own commit.
       secret) and `runners.of(installation)`. A run records `runner` (migration); the run API
       takes a configured runner's name (`MW0104` otherwise); the launcher builds the run's runner;
       retention and deletion call `clean`; the terminal refuses a remote run (`MW0103`).
-- [ ] 6. **Frontend**: the run sheet's *Where it runs* picker, the copy notice listing the files
+- [x] 6. **Frontend**: the run sheet's *Where it runs* picker, the copy notice listing the files
       and size before launch (D1, D7), and the runner shown on the run page.
-- [ ] 7. **Docs and CI**: a how-to for setting up AWS Batch (resources, an IAM policy to copy,
+- [x] 7. **Docs and CI**: a how-to for setting up AWS Batch (resources, an IAM policy to copy,
       the AMI's CLI); CHANGELOG. Targeted tests and the
       full `make check`.
 - [ ] 8. **Manual AWS walk**: by the operator, with a real account. The how-to says what to check.
+
+## Deviations
+
+- S3 is tested on moto in-process, not MinIO in a container: MinIO's images need a login now.
+  CI needs no new service.
+- The routes are `/api/wiener/runners…`, under Wiener's existing prefix, so nginx and Vite route
+  them with no new rule.
+- The diagnostics are `MW0104` (unknown runner) and `MW0105` (no shell beside a remote run):
+  `MW0103` was taken.
+- Cleaning a run's remote copies happens after its transaction commits, so no storage call holds
+  a row lock or the retention sweep's transaction.
+- The run sheet's copy notice is inline whenever a remote runner is chosen, rather than a
+  one-time dialog. Choosing the runner is the choice; the notice says what it means.
+- Walked in a browser (2026-12-07) against a throwaway Mendel, Wiener and Redis: a runner saved
+  through Wiener's settings route (its secret Fernet-sealed in `wiener_setting`), the run sheet at
+  1440 and 390 px saying *14 files (26 MB) will be copied to s3://lab-bucket/comeni/*, and a
+  submit stored as `lab-aws` / `awsbatch`. Not launched: there was no AWS account.

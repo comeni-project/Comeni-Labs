@@ -357,6 +357,61 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/wiener/runners": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Where runs can execute */
+        get: operations["listRunners"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/wiener/runners/{name}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Whether a runner can launch now: its store and its queue */
+        post: operations["checkRunner"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/wiener/runners/{name}/copies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * What a run would copy to a remote runner, before it is launched
+         * @description Counted from the same paths the launcher would stage, each once, and only those inside the
+         *     data roots: the run is refused anyway if any other is named.
+         */
+        post: operations["previewRunnerCopies"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/wiener/settings": {
         parameters: {
             query?: never;
@@ -593,6 +648,15 @@ export interface components {
         Change: {
             value?: components["schemas"]["JsonValue"];
         };
+        /** Checked */
+        Checked: {
+            /** Name */
+            name: string;
+            /** Ok */
+            ok: boolean;
+            /** Problems */
+            problems: string[];
+        };
         /** ChoiceOption */
         ChoiceOption: {
             /** Value */
@@ -601,6 +665,25 @@ export interface components {
             label: string;
             /** Designed */
             designed?: string | null;
+        };
+        /**
+         * Copies
+         * @description What a run on this runner would copy off this machine, before anything is.
+         */
+        Copies: {
+            /** Destination */
+            destination: string;
+            /** Files */
+            files: number;
+            /** Bytes */
+            bytes: number;
+        };
+        /** CopiesIn */
+        CopiesIn: {
+            /** Params */
+            params: {
+                [key: string]: components["schemas"]["JsonValue"];
+            };
         };
         /** Curve */
         Curve: {
@@ -1151,6 +1234,11 @@ export interface components {
             /** Executor */
             executor: string;
             /**
+             * Runner
+             * @default local
+             */
+            runner: string;
+            /**
              * Name
              * @default
              */
@@ -1202,6 +1290,36 @@ export interface components {
             forbids: string[];
             /** Says */
             says: string;
+        };
+        /** RunnerProblem */
+        RunnerProblem: {
+            /** Name */
+            name: string;
+            /** Why */
+            why: string[];
+        };
+        /** RunnerView */
+        RunnerView: {
+            /** Name */
+            name: string;
+            /** Label */
+            label: string;
+            /** Kind */
+            kind: string;
+            /** Remote */
+            remote: boolean;
+            /**
+             * Destination
+             * @default
+             */
+            destination: string;
+        };
+        /** RunnersPage */
+        RunnersPage: {
+            /** Runners */
+            runners: components["schemas"]["RunnerView"][];
+            /** Unusable */
+            unusable: components["schemas"]["RunnerProblem"][];
         };
         /**
          * RunsPage
@@ -1358,6 +1476,11 @@ export interface components {
              * @constant
              */
             executor: "local";
+            /**
+             * Runner
+             * @default local
+             */
+            runner: string;
         };
         /**
          * TableInputView
@@ -2010,6 +2133,92 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listRunners: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunnersPage"];
+                };
+            };
+        };
+    };
+    checkRunner: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Checked"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    previewRunnerCopies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CopiesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Copies"];
+                };
             };
             /** @description Validation Error */
             422: {

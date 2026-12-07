@@ -103,6 +103,7 @@ nav:
           - Build from another agent: how-to/pipelines/build-from-another-agent.md
           - Review decisions: how-to/pipelines/review.md
           - Run a pipeline: how-to/pipelines/run.md
+          - Run on AWS Batch: how-to/pipelines/run-on-aws-batch.md
           - Watch a run: how-to/pipelines/watch.md
       - Maintain registry data:
           - Browse the module catalogue: how-to/registry/browse-catalogue.md

@@ -11,7 +11,7 @@ from wiener_api.runners.batch import BatchRunner
 from wiener_api.services import launcher
 from wiener_api.settings import settings
 
-router = APIRouter(prefix="/api/runners", tags=["runners"])
+router = APIRouter(prefix="/api/wiener/runners", tags=["runners"])
 
 
 class RunnerView(BaseModel):

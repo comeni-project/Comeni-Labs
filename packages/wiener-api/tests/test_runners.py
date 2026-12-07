@@ -86,7 +86,7 @@ def test_the_runners_are_listed_with_where_their_copies_go(client, aws, monkeypa
     monkeypatch.setattr(runners, "of_installation", lambda: runners.Configured(
         {**runners.configured([RECORD]).runners},
         {"broken": [runners.Problem("secret_access_key: Field required")]}))
-    page = client.get("/api/runners").json()
+    page = client.get("/api/wiener/runners").json()
     assert [(r["name"], r["remote"], r["destination"]) for r in page["runners"]] == [
         ("local", False, ""), ("lab-aws", True, "s3://lab-bucket/comeni/")]
     assert page["unusable"] == [{"name": "broken", "why": ["secret_access_key: Field required"]}]
@@ -101,12 +101,12 @@ def test_what_a_run_would_copy_is_counted_before_it_is_launched(client, aws, tmp
     (data / "a.fq.gz").write_bytes(b"x" * 10)
     (data / "b.fq.gz").write_bytes(b"x" * 5)
     monkeypatch.setattr(settings, "data_roots", [data])
-    got = client.post("/api/runners/lab-aws/copies", json={"params": {
+    got = client.post("/api/wiener/runners/lab-aws/copies", json={"params": {
         "reads": {"stage": [{"sample": "S", "files": [str(data / "a.fq.gz"),
                                                        str(data / "b.fq.gz")]}]},
         "again": str(data / "a.fq.gz"), "elsewhere": "/etc/passwd", "n": 3}}).json()
     assert got == {"destination": "s3://lab-bucket/comeni/", "files": 2, "bytes": 15}
-    assert client.post("/api/runners/local/copies", json={"params": {}}).json()["files"] == 0
+    assert client.post("/api/wiener/runners/local/copies", json={"params": {}}).json()["files"] == 0
 
 
 def test_a_run_whose_runner_was_removed_fails_at_launch_and_is_never_run_elsewhere(

@@ -86,6 +86,9 @@ and job queue, an instance role that can read and write the bucket, an AMI with 
 `cli_path`, and an IAM user whose policy is limited to that bucket prefix and that queue. The how-to
 gives the policy to copy.
 
+**Routes** sit under Wiener's existing `/api/wiener` prefix (`/api/wiener/runners`, `…/check`,
+`…/copies`), so nginx and Vite route them to Wiener with no new rule.
+
 ## Settings and storage of secrets
 
 - `running.runners`, a collection setting in Wiener's *Running* section. Each item is a named
