@@ -10,6 +10,7 @@ from mendel_api.db import session_scope
 from mendel_api.models import AnalysisData, PipelineDraft
 from mendel_api.services import decisions, inspect
 from mendel_api.services.data import scan as scanning
+from mendel_api.services.data.files import LocalFile
 from mendel_api_tests.building import clean as clean
 from mendel_api_tests.data import PAIR, draft, pairs, tick, view
 from mendel_api_tests.database import reachable
@@ -77,14 +78,15 @@ def test_scan_reads_at_most_head_bytes_per_file(clean, client, root, monkeypatch
     (folder / "huge.fq").write_bytes(b"@r\nACGT\n+\nIIII\n" * 10_000)
     monkeypatch.setattr(inspect, "HEAD_BYTES", 64)
     read = []
-    real = scanning._head
+    real = LocalFile.head
 
-    def spy(path, size):
-        out = real(path, size)
+    def spy(self, size):
+        out = real(self, size)
         read.append(len(out))
         return out
 
-    monkeypatch.setattr(scanning, "_head", spy)
+    # The head every local file is read through (#516: the scan reads a `DataFile`).
+    monkeypatch.setattr(LocalFile, "head", spy)
     tick(client, d, folder)
     scanning.scan(d, who="ana")
     assert read == [64]
@@ -97,12 +99,12 @@ def test_scan_of_many_samples_holds_one_samples_heads_at_a_time(clean, client, r
     d = draft(client)
     pairs(root / "many", *[f"s{n:03}" for n in range(30)])
     held, peak = [0], [0]
-    read, inspected = scanning._head, inspect.inspect_sample
+    read, inspected = LocalFile.head, inspect.inspect_sample
 
-    def reading(path, size):
+    def reading(self, size):
         held[0] += 1
         peak[0] = max(peak[0], held[0])
-        return read(path, size)
+        return read(self, size)
 
     def inspecting(files, stack, claimed=None, sizes=()):
         try:
@@ -110,7 +112,7 @@ def test_scan_of_many_samples_holds_one_samples_heads_at_a_time(clean, client, r
         finally:
             held[0] -= len(files)
 
-    monkeypatch.setattr(scanning, "_head", reading)
+    monkeypatch.setattr(LocalFile, "head", reading)
     monkeypatch.setattr(inspect, "inspect_sample", inspecting)
     tick(client, d, root / "many")
     scanning.scan(d, who="ana")

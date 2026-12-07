@@ -18,7 +18,6 @@ import hashlib
 import importlib.metadata
 import json
 import os
-import stat
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
@@ -29,6 +28,7 @@ from mendel_api.db import session_scope
 from mendel_api.models import AnalysisData
 from mendel_api.services import decisions, inspect, registry
 from mendel_api.services.data import rule
+from mendel_api.services.data.files import DataFile, LocalFile, cloud, is_cloud
 from mendel_api.services.data.roots import inside_roots
 from mendel_api.services.data.rule import Fix, Rule
 from mendel_api.services.data.types import Scan, ScannedFile, StoredSample
@@ -36,32 +36,31 @@ from mendel_api.settings import settings
 
 
 def _head(path: Path, size: int) -> bytes:
-    """A regular file's first `size` bytes, read and nothing more. **Opened without following a
-    link, and checked to be a regular file on the open descriptor**, so nothing swapped in
-    after the check is read, and a FIFO or device cannot hang the scan."""
-    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-    try:
-        if not stat.S_ISREG(os.fstat(fd).st_mode):
-            raise OSError(f"{path.name} is not a regular file")
-        with os.fdopen(fd, "rb", closefd=False) as handle:
-            return handle.read(size)
-    finally:
-        os.close(fd)
+    """A local file's first `size` bytes (`files.LocalFile.head`): kept for the callers that
+    measure one local file, a reference or a re-paired sample."""
+    return LocalFile(path).head(size)
 
 
-def _files(folders: list[str]) -> list[list[Path]]:
+def _files(folders: list[str]) -> list[list[DataFile]]:
     """Each ticked folder's own regular files (not its subfolders', which are ticked on their
-    own), resolved, each inside a data root, sorted by name; hidden ones left out. **A link that
-    leads outside the roots is skipped, not followed** (Checkpoint A). A folder ticked twice
-    counts once."""
+    own), sorted by name; hidden ones left out. A local folder's files are resolved, each inside
+    a data root, and **a link that leads outside the roots is skipped, not followed**
+    (Checkpoint A). A cloud folder is listed by Wiener, which holds its source's keys (#516). A
+    folder ticked twice counts once."""
     roots = settings.data_roots
-    seen: set[Path] = set()
+    seen: set[str] = set()
     out = []
     for folder in folders:
-        where = inside_roots(folder, roots)
-        if where in seen:
+        if is_cloud(folder):
+            if folder in seen:
+                continue
+            seen.add(folder)
+            out.append(sorted(cloud().files(folder), key=lambda f: f.name))
             continue
-        seen.add(where)
+        where = inside_roots(folder, roots)
+        if str(where) in seen:
+            continue
+        seen.add(str(where))
         kept = []
         with os.scandir(where) as entries:
             for entry in entries:
@@ -73,7 +72,7 @@ def _files(folders: list[str]) -> list[list[Path]]:
                     continue
                 if resolved.is_file():
                     kept.append(resolved)
-        out.append(sorted(set(kept), key=lambda p: p.name))
+        out.append([LocalFile(p) for p in sorted(set(kept), key=lambda p: p.name)])
     return out
 
 
@@ -96,13 +95,13 @@ def _measurers() -> str:
     return ",".join(importlib.metadata.version(name) for name in ("comeni-inspect", "mendel-api"))
 
 
-def _key(digest: str, chosen: list[Path], stats: list[os.stat_result]) -> str:
-    """The reuse key of one sample (#570): its files in order, each file's size, modification
-    time and inode, the registry digest and the measurers' versions. A digest of them, so the
-    stored key says nothing about the files."""
-    made = [digest, _measurers(),
-            [[str(p), st.st_size, st.st_mtime_ns, st.st_ino] for p, st in zip(chosen, stats,
-                                                                              strict=True)]]
+def _key(digest: str, chosen: list[DataFile]) -> str:
+    """The reuse key of one sample (#570): its files in order, each identified by what changes
+    with its bytes (a local file's size, modification time and inode; a cloud object's size and
+    ETag), the registry digest and the measurers' versions. A digest of them, so the stored key
+    says nothing about the files. A local file's part is what it always was, so nothing is
+    measured again for this change."""
+    made = [digest, _measurers(), [f.key_part() for f in chosen]]
     return "sha256:" + hashlib.sha256(json.dumps(made).encode()).hexdigest()
 
 
@@ -151,18 +150,18 @@ def _run(draft_id: str, folders: list[str], revision: int, who: str, reading: Ru
         for listed in groups:
             # A file named as a reference is the study's, not a sample (#511).
             paths = [p for p in listed if str(p) not in references
-                     and p.parent.name.lower() not in REFERENCE_FOLDERS]
+                     and p.folder_name.lower() not in REFERENCE_FOLDERS]
             for p in listed:
-                if str(p) in references or p.parent.name.lower() in REFERENCE_FOLDERS:
+                if str(p) in references or p.folder_name.lower() in REFERENCE_FOLDERS:
                     files.append(ScannedFile(
-                        path=str(p), name=p.name, size=p.stat().st_size,
+                        path=str(p), name=p.name, size=p.size(),
                         used_as="reference" if str(p) in references else "candidate"))
                     done += 1
             grouped = rule.group([p.name for p in paths], reading, fixes, taken)
             examples += grouped.examples[:3 - len(examples)]
             for index in grouped.unfit:
                 try:
-                    size = paths[index].stat().st_size
+                    size = paths[index].size()
                 except OSError:
                     continue  # gone since it was listed: not a file of this folder any more
                 unfit.append(paths[index].name)
@@ -176,17 +175,16 @@ def _run(draft_id: str, folders: list[str], revision: int, who: str, reading: Ru
             for name, indexes in grouped.samples:
                 chosen = [paths[i] for i in indexes]
                 try:
-                    stats = [p.stat() for p in chosen]
+                    sizes = tuple(p.size() for p in chosen)
+                    key = _key(digest, chosen)
                 except OSError:
                     continue  # gone since it was listed: not a sample
-                key = _key(digest, chosen, stats)
-                plan.append((name, chosen, tuple(st.st_size for st in stats), key,
-                             measured.get(key)))
+                plan.append((name, chosen, sizes, key, measured.get(key)))
 
             def measure(entry):
                 _, chosen, sizes, _, _ = entry
                 try:
-                    heads = [(p.name, _head(p, inspect.HEAD_BYTES)) for p in chosen]
+                    heads = [(p.name, p.head(inspect.HEAD_BYTES)) for p in chosen]
                 except OSError:
                     return None  # gone, or not a regular file any more: not a sample
                 return inspect.inspect_sample(heads, stack, None, sizes=sizes)
