@@ -59,6 +59,9 @@ CLOSED_PACKAGES = {
         "pydantic",
         "yaml",
         "comeni_core",
+        # The settings codec (#618, operator 2026-12-07): Fernet seals secrets in memory and does
+        # no network or file I/O. Shared here so Wiener and Mendel seal with one implementation.
+        "cryptography",
     },
     "mendel-resolver": {
         "collections",
