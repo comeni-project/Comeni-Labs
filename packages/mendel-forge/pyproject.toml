@@ -1,6 +1,6 @@
 [project]
 name = "mendel-forge"
-version = "0.0.1"
+version = "0.0.2"
 requires-python = ">=3.12"
 description = "The forge: the catalogue of upstream modules, read against a registry"
 license = "Apache-2.0"

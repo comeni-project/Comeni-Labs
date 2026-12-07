@@ -15,6 +15,8 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 ## [Unreleased]
 
+## [0.0.2] - 2026-12-07
+
 ### mendel-api
 
 - **Open a pipeline file** (#521): `POST /api/pipeline/drafts/import` starts an analysis from a
@@ -33,6 +35,9 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
   `registry.reference_downloads` setting is switched on (`MI0230`), and a set is used only once
   verified (`MI0231`). The reference folder (`MENDEL_REFERENCE_ROOT`) is a data root for path
   checks, never a folder to tick.
+- **Data reads a cloud folder** (#516) through Wiener, which holds the keys: the scan, re-pairing
+  fixes and bindings now see a `DataFile` (`LocalFile` unchanged, so nothing is measured again;
+  `CloudFile` keyed on the object's ETag). A cloud folder is ticked by its URI.
 
 ### wiener-api
 
@@ -68,10 +73,6 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 - The vocabulary type gains `standard:`: public downloads pinned by sha256 and size, grouped into
   sets such as one release's genome and annotation (`Vocabulary.standards`, #514).
 
-- **Data reads a cloud folder** (#516) through Wiener, which holds the keys: the scan, re-pairing
-  fixes and bindings now see a `DataFile` (`LocalFile` unchanged, so nothing is measured again;
-  `CloudFile` keyed on the object's ETag). A cloud folder is ticked by its URI.
-
 ### mendel-compiler
 
 - `pipeline_file.differences(saved, rebuilt)`: what a rebuild does differently from a saved
@@ -79,6 +80,7 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 ### Deployment
 
+- The registry is pinned to v0.8.0, which declares the standard references (#514).
 - `COMENI_REFERENCE_ROOT` (default `.run/references`) is mounted read-write in Mendel's worker
   and read-only in the API, the AI worker and Wiener's worker and terminal, and is added to
   both services' data roots.
