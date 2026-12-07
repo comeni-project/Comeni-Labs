@@ -22,7 +22,12 @@ const QUIET = "h-7 px-[10px] rounded-control border border-line-2 bg-surface tex
  * The shell is host-level control behind the Wiener token (#525). The assistant runs only
  * read-only commands, through Wiener's check (`/terminal/exec`), and the page carries what the
  * console showed to it — Mendel never reaches Wiener (A179). */
-export function ConsolePage({ draftId, runId, phase }: { draftId: string; runId: string; phase: string }) {
+export function ConsolePage({ draftId, runId, phase, remoteOn }: {
+  draftId: string; runId: string; phase: string;
+  /** The runner's label when the steps ran elsewhere (#618): no shell opens beside such a run
+   *  (`MW0105`), so the output takes the whole page and one line says why. */
+  remoteOn?: string;
+}) {
   const nextflow = useRef<TerminalHandle>(null);
   const shell = useRef<TerminalHandle>(null);
   const [cwd, setCwd] = useState("");
@@ -88,9 +93,14 @@ export function ConsolePage({ draftId, runId, phase }: { draftId: string; runId:
                       aria-pressed={assistant}>Assistant</button>
             </span>
           </div>
-          <div className="flex flex-col min-h-0" style={{ flex: split }}>
+          <div className="flex flex-col min-h-0" style={{ flex: remoteOn ? 1 : split }}>
             <Terminal ref={nextflow} path={`${base}/console`} label="What Nextflow printed" onState={setLive} />
           </div>
+          {remoteOn ? (
+            <p data-testid="no-shell" className="m-0 shrink-0 px-[14px] py-[10px] border-t border-line-soft bg-surface-2 text-[12.5px] text-ink-2">
+              A shell opens only beside runs on this machine. This run's steps run on {remoteOn}; what Nextflow printed is above.
+            </p>
+          ) : (<>
           <div role="separator" aria-orientation="horizontal" aria-label="Resize the panes" onPointerDown={dragSplit}
                className="h-[9px] shrink-0 flex items-center justify-center bg-surface-2 border-y border-line-soft cursor-row-resize touch-none">
             <span aria-hidden className="w-[36px] h-[3px] rounded-full bg-line-2" />
@@ -116,6 +126,7 @@ export function ConsolePage({ draftId, runId, phase }: { draftId: string; runId:
             <Terminal key={`${shellKey}:${cwd}`} ref={shell} interactive label="Shell in the run's folder"
                       path={`${base}/shell${cwd ? `?cwd=${encodeURIComponent(cwd)}` : ""}`} />
           </div>
+          </>)}
         </section>
         {assistant && (
           <ConsoleAssistant draftId={draftId} runId={runId} cwd={cwd} base={base}

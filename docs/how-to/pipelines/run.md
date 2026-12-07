@@ -68,7 +68,7 @@ The input model is explained in [Inputs in the alpha](../../explanation/inputs-a
 | New run | the app answers each input from Data and runs the pre-flight checks |
 | Keep | the pipeline is written as an artifact, as Build shows it |
 | Lint gate | the app checks the artifact before it is sent |
-| Send | the run service launches Nextflow from the artifact here; its steps run here or on the runner chosen under **Where it runs** |
+| Send | the run service launches Nextflow from the artifact; its steps run here or on the place chosen with **Run on … ▾**, remembered per analysis |
 
 ## Expected to change
 

@@ -93,7 +93,8 @@ gives the policy to copy.
 
 - `running.runners`, a collection setting in Wiener's *Running* section. Each item is a named
   runner config, and the AWS secret is a sealed field (Fernet, `COMENI_SETTINGS_KEY`, as Mendel
-  seals model keys). `running.executor` stays as the default runner's name.
+  seals model keys). The old `running.executor` choice is removed: each run picks its place on the
+  run sheet (Run on ▾), remembered per analysis.
 - A run records `runner` (its name) and keeps `executor` for its profile. The run API accepts
   any configured runner's name, replacing `Literal["local"]`, and answers 422 (`MW0104`) for
   an unknown one.

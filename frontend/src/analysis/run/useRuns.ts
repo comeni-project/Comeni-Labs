@@ -94,6 +94,8 @@ export type RunState = {
   started_at_ms: number | null;
   ended_at_ms: number | null;
   executor?: string;
+  /** Which runner launched it (#618): `local`, or a name from Settings → Running. */
+  runner?: string;
   name?: string;
   work_cleared?: boolean;
   last_activity_ms?: number | null;

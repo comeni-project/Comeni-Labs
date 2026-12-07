@@ -373,14 +373,6 @@ LOST_AFTER = _reported(
     "How long a run may say nothing before it is called lost. Longer than the slowest step.",
     WIENER_ENV,
 )
-EXECUTOR = Setting.choice(
-    key="running.executor",
-    label="Where runs execute",
-    help="This machine, a Kubernetes cluster or AWS Batch. Only this machine launches today.",
-    options=[("local", "This machine"), ("k8s", "Kubernetes"), ("awsbatch", "AWS Batch")],
-    default="local",
-    unavailable=Designed(where="k8s and awsbatch profiles are emitted, not launched"),
-)
 API_TOKEN = _reported(
     "running.token",
     "Who may submit runs",
@@ -396,7 +388,7 @@ TELEMETRY = _reported(
 )
 RUNNERS = Setting.collection(
     key="running.runners",
-    label="Other places to run",
+    label="Places to run",
     help=(
         "Somewhere besides this machine that runs a pipeline's steps: AWS Batch, Azure "
         "Batch, or a cluster or server over SSH. "
@@ -474,7 +466,7 @@ RUNNING = Section(
     lede="How runs execute, as Wiener reports it from its own settings.",
     order=7,
     served_by="wiener",
-    settings=(EXECUTOR, RUNNERS, CONTAINER_RUNTIME, LOST_AFTER, API_TOKEN, TELEMETRY),
+    settings=(RUNNERS, CONTAINER_RUNTIME, LOST_AFTER, API_TOKEN, TELEMETRY),
 )
 
 DEV_MODE = Setting.toggle(

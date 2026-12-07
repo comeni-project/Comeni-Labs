@@ -48,7 +48,7 @@ both.
 
 ## Add the runner
 
-1. Open **Settings → Running → Other places to run** and add one, with **Kind** *A cluster or
+1. Open **Settings → Running → Places to run** and add one, with **Kind** *A cluster or
    server over SSH*.
 2. Give it a **Name** (such as `lab-hpc`) and a **Label**.
 3. Fill in the fields marked *SSH*: **Host**, **Port**, **User**, **Host key** (the whole
@@ -64,7 +64,7 @@ submit command are there.
 
 ## Run
 
-On an analysis's **Run** page, choose the runner under **Where it runs**, then **Run on <label>**.
+On an analysis's **Run** page, open the menu on the run button (**Run on … ▾**) and choose the runner, then **Run on <label>**.
 Run → Console shows each stage as it happens: preparing the folder, sending it, copying inputs,
 Nextflow's own output from the cluster, and bringing the results home. It does not open a shell
 (`MW0105`).

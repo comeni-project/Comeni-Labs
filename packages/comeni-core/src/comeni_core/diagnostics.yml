@@ -4038,7 +4038,7 @@ MW0104:
   refuses: true
   fix: |
     Choose where it runs from the run sheet, which lists this installation's runners, or add the
-    runner in Settings → Running → Other places to run. A runner whose settings cannot be read is
+    runner in Settings → Running → Places to run. A runner whose settings cannot be read is
     listed there with why.
   explanation: |
     A runner is this machine (`local`) or one configured in Settings. A run never launches
