@@ -88,11 +88,11 @@ deployment {
       instanceOf comeni.mendel.ai_worker
     }
     api = service 'api' {
-      description 'built from this repository'
+      description 'built from this repository; reads your data folders (read-only)'
       instanceOf comeni.mendel.api
     }
     mendel_worker = service 'mendel-worker' {
-      description 'built from this repository'
+      description 'built from this repository; reads your data folders (read-only)'
       instanceOf comeni.mendel.worker
     }
     ollama = service 'ollama' {
