@@ -59,3 +59,37 @@ lands as its own commit.
       the run passes only the container profile.
 - [x] How-to `run-on-azure-batch.md`; guard shown failing with a key planted in `site.config`.
 - [ ] Manual Azure walk by the operator, with a real subscription.
+
+## SSH (2026-12-07)
+
+Spec: [2026-12-07-ssh-runner-design.md](../specs/2026-12-07-ssh-runner-design.md).
+
+- [x] `Runner.wrap` and `Runner.ingest_url` hooks (defaults unchanged); the launcher uses them.
+- [x] `SshConfig` / `SshRunner`: read in place under the shared folder, `rsync` the rest; sample
+      links point at remote paths; the samplesheet and argv are named as the cluster sees them;
+      schedulers `slurm`, `pbspro`, `lsf`, `sge` and `local`.
+- [x] `ssh_session`: a per-run agent fed by stdin, mirror up, `ssh -tt -R` with
+      `ExitOnForwardFailure`, results home, and the agent always stopped. Tested against
+      stand-in binaries; guard shown failing with the key planted in `ssh-session.json`.
+- [x] How-to `run-on-a-cluster.md`.
+- [ ] Manual cluster walk by the operator.
+
+## Runner UI (2026-12-07)
+
+Designs: the *Comeni runners UI* board, option C ("Run on ▾"), chosen by the operator.
+
+- [x] `Runner.reads_in_place` and `summary` per class; the copies preview splits read in place
+      from copied; `runner_check` remembers each runner's last check; `POST /runners/check`
+      checks an unsaved record.
+- [x] Settings → Running → **Places to run** (`preferences/Runners.tsx`): only the chosen kind's
+      fields, a hidden multi-line key, check before saving, last check per runner, unusable
+      runners with why, two-step remove. The obsolete `running.executor` setting is removed.
+- [x] Run sheet: **Run on … ▾** (`RunOn.tsx`) with each place's data handling and check, the
+      choice remembered per analysis, and a **What happens** panel. The radio list (`Where.tsx`)
+      is gone.
+- [x] The run page names where a run ran (header chip, rail); the Console offers no shell beside
+      a remote run; the Now panel names the place.
+- [x] Browser walk at 1440 and 390 px against a throwaway Mendel, Wiener and Redis. It found and
+      fixed: the obsolete setting above the editor, the phone menu under the rail, a queued run
+      saying "Running on", the Now panel saying "this machine", and a missing separator in the
+      menu.

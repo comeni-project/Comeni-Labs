@@ -49,6 +49,11 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
   registry and template. Its auto pools and jobs are deleted when the run ends, both account keys
   reach Nextflow through its environment, and `azurebatch` is named in `site.config`, so the
   emitted pipeline and its recorded digests are unchanged. `Runner.profile` may be `None`.
+- **Runs on a cluster over SSH** (#618): `SshRunner` (Slurm, PBS Pro, LSF, Grid Engine, or the
+  host itself). Nextflow's head runs there; events come home through a per-run reverse tunnel to
+  the ingest app alone. Files under a shared folder are read in place and the rest `rsync`ed.
+  The key goes into a per-run `ssh-agent` by stdin and never touches disk, and the host key is
+  pinned. `Runner` gains `wrap` and `ingest_url` hooks, which default to what they were.
 
 ### comeni-core
 
@@ -79,8 +84,14 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
   rebuilt.
 - *Add a sample sheet* on Data, or drop a sheet onto the samples. A report says what joined and
   what could not be placed.
-- *Where it runs* on a new run lists this machine and each configured runner. A remote one says
-  how many files, and how much data, will be copied where, before the run is sent.
+- **Run on … ▾** on a new run: the run button names where the run goes, and its menu lists this
+  machine and each place to run with what it does with the data and its last check; one that
+  cannot be used stays listed with why. The choice is remembered per analysis. **What happens on
+  …** says what is read in place and what is copied where, before the run is sent.
+- Settings → Running → **Places to run**: its own editor, with only the chosen kind's fields, a
+  hidden multi-line private key, a check before saving, each runner's last check, and runners
+  that cannot be used listed with why. The obsolete *Where runs execute* setting is removed.
+- A run says where it ran (header and rail), and the Console offers no shell beside a remote run.
 - *Standard references* on References: Download, progress, Retry with the reason, Use in this
   analysis, and *In use · checksums matched*.
 - The Data pages no longer overflow on a phone. Below the wide layout, their grid had no column

@@ -45,7 +45,7 @@ saved. `make dev` passes it to both.
 
 ## Add the runner
 
-1. Open **Settings → Running → Other places to run** and add one, with **Kind** *Azure Batch*.
+1. Open **Settings → Running → Places to run** and add one, with **Kind** *Azure Batch*.
 2. Give it a **Name** (lowercase letters, digits and dashes, such as `lab-azure`) and a
    **Label**.
 3. Fill in the fields marked *Azure*: **Location** (for example `westeurope`), **Batch
@@ -60,7 +60,7 @@ the prefix, and asks the Batch account for its pools with your key.
 
 ## Run
 
-On an analysis's **Run** page, choose your runner under **Where it runs**. The page says how many
+On an analysis's **Run** page, open the menu on the run button (**Run on … ▾**) and choose your runner. The page says how many
 files, and how much data, will be copied and where. **Run on <label>** starts it.
 
 Run → Console shows Nextflow's output. It does not open a shell beside a remote run (`MW0105`).

@@ -1,0 +1,84 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
+import { beforeEach, expect, it, vi } from "vitest";
+
+/** Run on ▾ (issue 618, board option C): the button names where the run goes; its menu says what
+ *  each place does with the data; one that cannot be used stays listed with why. */
+
+const posted = vi.hoisted(() => vi.fn());
+vi.mock("../../wiener/api/client", () => ({
+  get: vi.fn(),
+  post: vi.fn(async (url: string, body: unknown) => {
+    posted(url, body);
+    if (url.includes("lab-hpc")) return { destination: "h:/scratch", in_place: 12, files: 2, bytes: 310 * 2 ** 20 };
+    return { destination: "s3://lab-bucket/comeni/", in_place: 0, files: 14, bytes: 26 * 2 ** 20 };
+  }),
+}));
+
+import { RunOn, WhatHappens, useChosenRunner, type Runner } from "./RunOn";
+
+const LOCAL: Runner = { name: "local", label: "This machine", kind: "local", remote: false, destination: "", summary: "20 cores", problems: [] };
+const AWS: Runner = { name: "lab-aws", label: "Lab AWS", kind: "awsbatch", remote: true, destination: "s3://lab-bucket/comeni/",
+                      summary: "eu-west-1 · queue q", checked_at: new Date().toISOString(), problems: [] };
+const HPC: Runner = { name: "lab-hpc", label: "Lab HPC", kind: "ssh", remote: true, destination: "h:/scratch",
+                      summary: "ana@login · Slurm", checked_at: new Date().toISOString(), problems: [] };
+const BROKEN: Runner = { ...AWS, name: "old-aws", label: "Old AWS", problems: ["queue q is DISABLED"] };
+const PARAMS = { reads: "/d/a.fq.gz" };
+
+function Sheet({ runners, onRun = () => undefined }: { runners: Runner[]; onRun?: () => void }) {
+  const [chosen, choose] = useChosenRunner("d1", runners);
+  return <>
+    <RunOn runners={runners} unusable={[{ name: "lab-azure", why: ["its key cannot be read"] }]} chosen={chosen}
+           onChoose={choose} onRun={onRun} disabled={false} sending={false} params={PARAMS} />
+    <WhatHappens runner={runners.find((r) => r.name === chosen)} params={PARAMS} />
+  </>;
+}
+
+function sheet(runners = [LOCAL, AWS, HPC, BROKEN], onRun = vi.fn()) {
+  render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <Sheet runners={runners} onRun={onRun} />
+  </QueryClientProvider></MemoryRouter>);
+  return onRun;
+}
+
+beforeEach(() => { localStorage.clear(); posted.mockClear(); });
+
+it("runs on this machine until another place is chosen, and nothing is copied there", () => {
+  const onRun = sheet();
+  fireEvent.click(screen.getByRole("button", { name: "Run on this machine" }));
+  expect(onRun).toHaveBeenCalled();
+  expect(screen.getByRole("heading", { name: "What happens on this machine" })).toBeTruthy();
+  expect(screen.queryByRole("note", { name: "What is copied" })).toBeNull();
+});
+
+it("the menu says what each place does with the data, and keeps one that cannot be used with why", async () => {
+  sheet();
+  fireEvent.click(screen.getByRole("button", { name: "Choose where it runs" }));
+  const menu = screen.getByRole("listbox", { name: "Where it runs" });
+  expect(await within(menu).findByText("Reads 12 in place, copies 2 files (310 MB)")).toBeTruthy();
+  expect(within(within(menu).getByRole("option", { name: /Lab AWS/ })).getByText("Copies 14 files (26 MB)")).toBeTruthy();
+  const broken = within(menu).getByRole("option", { name: /Old AWS/ });
+  expect(broken).toBeDisabled();
+  expect(broken).toHaveTextContent("queue q is DISABLED · fix it in Settings");
+  expect(within(menu).getByRole("option", { name: /lab-azure/ })).toHaveTextContent("its key cannot be read");
+});
+
+it("choosing a place renames the button, says what is copied where, and is remembered", async () => {
+  sheet();
+  fireEvent.click(screen.getByRole("button", { name: "Choose where it runs" }));
+  fireEvent.click(screen.getByRole("option", { name: /Lab HPC/ }));
+  expect(screen.getByRole("button", { name: "Run on Lab HPC" })).toBeTruthy();
+  expect(screen.queryByRole("listbox")).toBeNull();
+  await screen.findByText(/These 2 files/);
+  expect(screen.getByRole("note", { name: "What is copied" }))
+    .toHaveTextContent("These 2 files (310 MB) will be copied to h:/scratch for this run, and deleted with it.");
+  expect(screen.getByText("12 files are read in place.")).toBeTruthy();
+  expect(localStorage.getItem("comeni.runner.d1")).toBe("lab-hpc");
+});
+
+it("a remembered place that cannot be used now falls back to this machine", () => {
+  localStorage.setItem("comeni.runner.d1", "old-aws");
+  sheet();
+  expect(screen.getByRole("button", { name: "Run on this machine" })).toBeTruthy();
+});

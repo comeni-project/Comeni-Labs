@@ -373,14 +373,6 @@ LOST_AFTER = _reported(
     "How long a run may say nothing before it is called lost. Longer than the slowest step.",
     WIENER_ENV,
 )
-EXECUTOR = Setting.choice(
-    key="running.executor",
-    label="Where runs execute",
-    help="This machine, a Kubernetes cluster or AWS Batch. Only this machine launches today.",
-    options=[("local", "This machine"), ("k8s", "Kubernetes"), ("awsbatch", "AWS Batch")],
-    default="local",
-    unavailable=Designed(where="k8s and awsbatch profiles are emitted, not launched"),
-)
 API_TOKEN = _reported(
     "running.token",
     "Who may submit runs",
@@ -396,10 +388,10 @@ TELEMETRY = _reported(
 )
 RUNNERS = Setting.collection(
     key="running.runners",
-    label="Other places to run",
+    label="Places to run",
     help=(
-        "Somewhere besides this machine that runs a pipeline's steps: AWS Batch or Azure "
-        "Batch. "
+        "Somewhere besides this machine that runs a pipeline's steps: AWS Batch, Azure "
+        "Batch, or a cluster or server over SSH. "
         "Nextflow still runs here and the results come back here; each step runs there, and "
         "the files a run uses are copied to the bucket for that run, then deleted with it. "
         "The secret is stored sealed. Use a key limited to one bucket and one queue."
@@ -410,11 +402,13 @@ RUNNERS = Setting.collection(
         Setting.text(key="runner.label", label="Label",
                      help="What a run sheet shows, e.g. AWS Batch."),
         Setting.choice(key="runner.kind", label="Kind", help="Which service runs the steps.",
-                       options=[("awsbatch", "AWS Batch"), ("azurebatch", "Azure Batch")],
+                       options=[("awsbatch", "AWS Batch"), ("azurebatch", "Azure Batch"),
+                                ("ssh", "A cluster or server over SSH")],
                        default="awsbatch"),
         Setting.text(key="runner.region", label="Region", help="AWS: the region, e.g. eu-west-1."),
         Setting.text(key="runner.queue", label="Job queue",
-                     help="AWS: the Batch job queue's name or ARN; it must be ENABLED and VALID."),
+                     help="AWS: the Batch job queue's name or ARN, ENABLED and VALID. SSH: the "
+                          "scheduler's partition or queue, if any."),
         Setting.text(key="runner.bucket", label="Bucket",
                      help="AWS: the S3 bucket a run's inputs and work are copied to."),
         Setting.text(key="runner.prefix", label="Prefix",
@@ -439,6 +433,31 @@ RUNNERS = Setting.collection(
                        help="Azure: stored sealed; shown only as its last four characters."),
         Setting.text(key="runner.container", label="Container",
                      help="Azure: the blob container in that storage account."),
+        Setting.text(key="runner.host", label="Host",
+                     help="SSH: the cluster's login node or the server, e.g. "
+                          "login.hpc.example.org."),
+        Setting.number(key="runner.port", label="Port",
+                       help="SSH: the port sshd listens on; usually 22.", default=22,
+                       minimum=1, maximum=65535),
+        Setting.text(key="runner.user", label="User", help="SSH: your account on the host."),
+        Setting.text(key="runner.host_key", label="Host key",
+                     help="SSH: the host's line from known_hosts, e.g. from ssh-keyscan; no host "
+                          "is trusted on first use."),
+        Setting.secret(key="runner.private_key", label="Private key",
+                       help="SSH: stored sealed; it never touches the disk, even during a run."),
+        Setting.text(key="runner.remote_root", label="Folder on the host",
+                     help="SSH: where runs are kept there, e.g. /scratch/you/comeni."),
+        Setting.choice(key="runner.scheduler", label="Scheduler",
+                       help="SSH: what runs each step there.",
+                       options=[("slurm", "Slurm"), ("pbspro", "PBS Pro / OpenPBS"),
+                                ("lsf", "IBM LSF"), ("sge", "Grid Engine (SGE)"),
+                                ("local", "None: the host itself")],
+                       default="slurm"),
+        Setting.text(key="runner.shared_here", label="Shared folder here",
+                     help="SSH: a folder on this machine the cluster also sees, e.g. /mnt/lab. "
+                          "Files under it are read in place, never copied."),
+        Setting.text(key="runner.shared_there", label="Same folder on the cluster",
+                     help="SSH: that folder as the cluster sees it, e.g. /shared/lab."),
     ),
 )
 RUNNING = Section(
@@ -447,7 +466,7 @@ RUNNING = Section(
     lede="How runs execute, as Wiener reports it from its own settings.",
     order=7,
     served_by="wiener",
-    settings=(EXECUTOR, RUNNERS, CONTAINER_RUNTIME, LOST_AFTER, API_TOKEN, TELEMETRY),
+    settings=(RUNNERS, CONTAINER_RUNTIME, LOST_AFTER, API_TOKEN, TELEMETRY),
 )
 
 DEV_MODE = Setting.toggle(

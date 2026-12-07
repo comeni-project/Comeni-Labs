@@ -16,8 +16,10 @@ type Machine = components["schemas"]["Machine"];
 
 /** Run's Overview (`Run.dc.html`): how far it has got first, then the live pipeline, what is worth a
  *  look, the results so far and this machine. */
-export function Overview({ draftId, runId, base, state, live, stop }: {
+export function Overview({ draftId, runId, base, state, live, stop, where = "this machine" }: {
   draftId: string; runId: string; base: string; state: RunState; live: boolean; stop: ReactNode;
+  /** Where its steps run, as the Now panel says it (#618). */
+  where?: string;
 }) {
   const navigate = useNavigate();
   const run = useRun(runId);
@@ -123,7 +125,7 @@ export function Overview({ draftId, runId, base, state, live, stop }: {
             ]}
           />
           <ResultsSoFar runId={runId} base={base} nodes={nodes} facts={facts} samples={samples.length} live={live} />
-          <MachineCard runId={runId} rows={rows} live={live} nameOf={nameOf} />
+          <MachineCard runId={runId} rows={rows} live={live} nameOf={nameOf} where={where} />
         </div>
       </div>
       {/* What the run measured beside what it was built on (issue 465): a disagreement flags the
@@ -212,8 +214,8 @@ type Series = { curves: Curve[]; from_ms: number; to_ms: number; open: boolean }
  *  tasks reserved, and how many ran at once — drawn over the run's time. While it runs, the card is
  *  *Now*, with the machine's free cores and memory beside it (counting every program on it); once
  *  it is over, it is *What it used*: the same curves as the run's history, with its peaks. */
-export function MachineCard({ runId, rows, live, nameOf }: {
-  runId: string; rows: ProcessRow[]; live: boolean; nameOf: (process: string) => string;
+export function MachineCard({ runId, rows, live, nameOf, where = "this machine" }: {
+  runId: string; rows: ProcessRow[]; live: boolean; nameOf: (process: string) => string; where?: string;
 }) {
   const machine = useQuery({
     queryKey: ["machine"],
@@ -253,7 +255,7 @@ export function MachineCard({ runId, rows, live, nameOf }: {
   );
   return (
     <Panel title={live ? "Now" : "What it used"} actions={
-      <span className="text-[12.5px] text-ink-3">{live ? "this run, on this machine" : `over ${seconds(span)}`}</span>
+      <span className="text-[12.5px] text-ink-3">{live ? `this run, on ${where}` : `over ${seconds(span)}`}</span>
     }>
       <div className="flex flex-col gap-3 px-5 pb-4">
         {series.data && cores.length > 0 ? (

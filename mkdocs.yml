@@ -105,6 +105,7 @@ nav:
           - Run a pipeline: how-to/pipelines/run.md
           - Run on AWS Batch: how-to/pipelines/run-on-aws-batch.md
           - Run on Azure Batch: how-to/pipelines/run-on-azure-batch.md
+          - Run on a cluster over SSH: how-to/pipelines/run-on-a-cluster.md
           - Watch a run: how-to/pipelines/watch.md
       - Maintain registry data:
           - Browse the module catalogue: how-to/registry/browse-catalogue.md

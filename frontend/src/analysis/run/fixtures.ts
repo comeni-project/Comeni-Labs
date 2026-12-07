@@ -44,6 +44,8 @@ export const RUN = (id: string, digest: string, at: string, phase = "succeeded")
 
 type Answers = {
   runs?: unknown[];
+  /** The runner the open run names (#618); this machine when unset. */
+  runner?: string;
   bindings?: unknown;
   posted?: (url: string, body: unknown) => void;
   /** What `/graph` answers, when not the two steps drawn on the pipeline's canvas. */
@@ -51,7 +53,7 @@ type Answers = {
 };
 
 /** Stubs `fetch` for the Run pages. `runs` are Wiener's runs; `bindings` what Data answers. */
-export function stubRunServers({ runs = [], bindings, posted = () => {}, graph }: Answers = {}) {
+export function stubRunServers({ runs = [], bindings, posted = () => {}, graph, runner }: Answers = {}) {
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     const ok = (body: unknown) => ({ ok: true, status: 200, json: async () => body, blob: async () => new Blob(["zip"]) });
     if (init?.method === "POST") {
@@ -97,10 +99,13 @@ export function stubRunServers({ runs = [], bindings, posted = () => {}, graph }
       : path.includes("/tasks") ? { tasks: [], total: 0 }
       : path.endsWith("/measured") ? { facts: [], decided: [] }
       : path.includes("/results") ? { files: [], total: 0, published: true }
+      : path.endsWith("/api/wiener/runners") ? { unusable: [], runners: [
+          { name: "local", label: "This machine", kind: "local", remote: false, destination: "", summary: "12 cores", problems: [] },
+          { name: "lab-hpc", label: "Lab HPC", kind: "ssh", remote: true, destination: "h:/scratch", summary: "ana@login · Slurm", problems: [] }] }
       : path.includes("/events") ? { events: [], next: null }
       : /\/api\/runs\/[^/]+$/.test(path) ? { run_id: path.split("/").pop(), phase: "succeeded",
           counts: { succeeded: 5, failed: 0, cached: 0, running: 0, submitted: 0 },
-          started_at_ms: 0, ended_at_ms: 100_000, executor: "local" }
+          started_at_ms: 0, ended_at_ms: 100_000, executor: runner ? "ssh" : "local", runner: runner ?? "local" }
       : {};
     return ok(body);
   }));

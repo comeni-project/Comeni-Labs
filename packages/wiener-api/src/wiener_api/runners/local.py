@@ -43,6 +43,13 @@ class LocalRunner(Runner):
     def site_config(self, run: Run) -> str:
         return resource_limits()
 
+    def summary(self) -> str:
+        cores = os.cpu_count() or 1
+        return f"{cores} cores · steps run here, in containers"
+
+    def reads_in_place(self, path: str) -> bool:
+        return True
+
     def place_file(self, run: Run, path: str, key: str) -> str:
         return path
 

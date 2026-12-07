@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 
 import { get } from "../../api/client";
@@ -13,7 +12,7 @@ import type { AnalysisData } from "../data/types";
 import type { ProcessRow } from "./model";
 import { useAnalysisRuns, useBuildCanvas } from "./useRuns";
 import { useSend } from "./useSend";
-import { useRunners, Where } from "./Where";
+import { RunOn, useChosenRunner, useRunners, WhatHappens } from "./RunOn";
 
 type Machine = components["schemas"]["Machine"];
 type State = "ok" | "warn" | "fail";
@@ -27,9 +26,10 @@ const GB = 2 ** 30;
 export function Send({ draftId, kept }: { draftId: string; kept: boolean }) {
   const { name } = useAnalysis();
   const navigate = useNavigate();
-  const [where, setWhere] = useState("local");
-  const sending = useSend(draftId, { name, keep: !kept, runner: where });
   const runners = useRunners();
+  const places = runners.data?.runners ?? [];
+  const [where, setWhere] = useChosenRunner(draftId, places);
+  const sending = useSend(draftId, { name, keep: !kept, runner: where });
   const base = `/a/${encodeURIComponent(draftId)}`;
   const typeName = useTypeNames();
   const canvas = useBuildCanvas(draftId);
@@ -134,11 +134,9 @@ export function Send({ draftId, kept }: { draftId: string; kept: boolean }) {
               <span aria-hidden className={`w-[7px] h-[7px] rounded-full ${ready ? "bg-done" : "bg-needs-you"}`} />
               {ready ? (looking.length ? `Ready · ${looking.length} to look at` : "Ready") : `${failing.length + (missing.length && !failing.length ? 1 : 0) || 1} to fix first`}
             </span>
-            <button type="button" onClick={go} disabled={!ready || sending.sending}
-                    className="h-[42px] px-[22px] rounded-button border-0 bg-action text-on-action shadow-raise text-[14.5px] font-semibold cursor-pointer
-                               disabled:bg-line-soft disabled:text-ink-3 disabled:shadow-none disabled:cursor-not-allowed">
-              {sending.sending ? "Starting…" : `Run on ${runners.data?.runners?.find((r) => r.name === where && r.remote)?.label ?? "this machine"}`}
-            </button>
+            <RunOn runners={places} unusable={runners.data?.unusable ?? []} chosen={where} onChoose={setWhere}
+                   onRun={go} disabled={!ready} sending={sending.sending}
+                   params={(sending.bindings?.params as Record<string, unknown> | undefined) ?? null} />
           </span>
         </header>
         {sending.error && kept && <p role="alert" className="m-0 text-[13px] text-needs-you-ink">{sending.error}</p>}
@@ -249,8 +247,8 @@ export function Send({ draftId, kept }: { draftId: string; kept: boolean }) {
                 <span className="text-[12px] text-ink-3">Run comes on by itself once these are done.</span>
               </section>
             )}
-            <Where runners={runners.data?.runners ?? []} chosen={where} onChoose={setWhere}
-                   params={(sending.bindings?.params as Record<string, unknown> | undefined) ?? null} machine={m} />
+            <WhatHappens runner={places.find((r) => r.name === where) ?? places[0]}
+                         params={(sending.bindings?.params as Record<string, unknown> | undefined) ?? null} machine={m} />
             {previous && (
               <section aria-label="Last time" className="bg-surface border border-line rounded-panel px-[18px] py-[14px] flex flex-col gap-[6px]">
                 <h2 className="m-0 text-[15.5px] font-semibold text-ink">Last time</h2>

@@ -89,6 +89,8 @@ def test_the_runners_are_listed_with_where_their_copies_go(client, aws, monkeypa
     page = client.get("/api/wiener/runners").json()
     assert [(r["name"], r["remote"], r["destination"]) for r in page["runners"]] == [
         ("local", False, ""), ("lab-aws", True, "s3://lab-bucket/comeni/")]
+    assert page["runners"][1]["summary"] == "eu-west-1 · queue comeni-queue"
+    assert page["runners"][1]["checked_at"] is None
     assert page["unusable"] == [{"name": "broken", "why": ["secret_access_key: Field required"]}]
 
 
@@ -105,8 +107,10 @@ def test_what_a_run_would_copy_is_counted_before_it_is_launched(client, aws, tmp
         "reads": {"stage": [{"sample": "S", "files": [str(data / "a.fq.gz"),
                                                        str(data / "b.fq.gz")]}]},
         "again": str(data / "a.fq.gz"), "elsewhere": "/etc/passwd", "n": 3}}).json()
-    assert got == {"destination": "s3://lab-bucket/comeni/", "files": 2, "bytes": 15}
-    assert client.post("/api/wiener/runners/local/copies", json={"params": {}}).json()["files"] == 0
+    assert got == {"destination": "s3://lab-bucket/comeni/", "in_place": 0, "files": 2, "bytes": 15}
+    local = client.post("/api/wiener/runners/local/copies", json={"params": {
+        "again": str(data / "a.fq.gz")}}).json()
+    assert (local["in_place"], local["files"]) == (1, 0)
 
 
 def test_a_run_whose_runner_was_removed_fails_at_launch_and_is_never_run_elsewhere(
@@ -160,3 +164,42 @@ def test_no_shell_opens_beside_a_remote_run(a_run, session, tmp_path, monkeypatc
     session.commit()
     assert terminal._shell_allowed(a_run.id)
 
+
+
+def test_a_check_is_remembered_and_shown_with_the_runner(client, aws, monkeypatch):
+    from wiener_api.runners.aws import AwsBatchRunner
+
+    monkeypatch.setattr(AwsBatchRunner, "check_service",
+                        lambda self: [runners.Problem("queue comeni-queue is DISABLED")])
+    checked = client.post("/api/wiener/runners/lab-aws/check").json()
+    assert checked == {"name": "lab-aws", "ok": False,
+                       "problems": ["queue comeni-queue is DISABLED"]}
+    [aws_row] = [r for r in client.get("/api/wiener/runners").json()["runners"]
+                 if r["name"] == "lab-aws"]
+    assert aws_row["checked_at"] and aws_row["problems"] == ["queue comeni-queue is DISABLED"]
+
+
+def test_an_unsaved_runner_is_checked_with_the_stored_secret_and_nothing_is_kept(
+        client, monkeypatch):
+    from comeni_core.settings import catalogue
+    from wiener_api.runners.aws import AwsBatchRunner
+    from wiener_api.services import installation as inst
+
+    seen = []
+
+    def check(self):
+        seen.append(self.config.secret_access_key.get_secret_value())
+        return []
+
+    monkeypatch.setattr(AwsBatchRunner, "check", check)
+    monkeypatch.setattr(inst, "installation", lambda: type("I", (), {
+        "get": staticmethod(lambda s: [RECORD] if s is catalogue.RUNNERS else None)})())
+    record = {k: (None if k == "secret_access_key" else v) for k, v in RECORD.items()}
+    got = client.post("/api/wiener/runners/check",
+                      json={"record": {**record, "region": "us-east-1"}})
+    assert got.json() == {"name": "lab-aws", "ok": True, "problems": []}
+    assert seen == [RECORD["secret_access_key"].get_secret_value()]
+    # A new runner has no stored secret to fall back on, so a missing one is said, not checked.
+    bad = client.post("/api/wiener/runners/check",
+                      json={"record": {**record, "name": "new-aws"}}).json()
+    assert bad["ok"] is False and bad["problems"][0].startswith("secret_access_key")

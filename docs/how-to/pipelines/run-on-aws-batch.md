@@ -64,7 +64,7 @@ saved. `make dev` passes it to both.
 
 ## Add the runner
 
-1. Open **Settings → Running → Other places to run** and add one.
+1. Open **Settings → Running → Places to run** and add one.
 2. Give it a **Name** (lowercase letters, digits and dashes, such as `lab-aws`) and a **Label**
    (what the run sheet shows).
 3. Fill in the **Region**, **Job queue**, **Bucket**, **Prefix** and **AWS CLI path**, and the
@@ -79,8 +79,10 @@ and deletes one object under the prefix, and checks that the queue is ENABLED an
 
 ## Run
 
-On an analysis's **Run** page, choose your runner under **Where it runs**. The page says how many
-files, and how much data, will be copied and where. **Run on <label>** starts it.
+On an analysis's **Run** page, open the menu on the run button (**Run on … ▾**) and choose your
+runner. Each place says what it would do with the data; the **What happens** panel says how many
+files, and how much data, will be copied and where. **Run on <label>** starts it. The choice is
+remembered for the analysis's next run.
 
 Run → Console shows Nextflow's output as usual. It does not open a shell beside a remote run
 (`MW0105`), because the steps did not run on this machine.
@@ -99,7 +101,7 @@ The first real run on a new account is worth watching. Check that:
 
 ## Limits
 
-- Azure Batch works the same way: [Run on Azure Batch](run-on-azure-batch.md). An SSH runner
-  comes next, with the same rules about copies.
+- Azure Batch works the same way: [Run on Azure Batch](run-on-azure-batch.md). A cluster you
+  reach over SSH: [Run on a cluster over SSH](run-on-a-cluster.md).
 - Inputs are copied each run. A dataset already in S3 cannot be read in place yet (#516).
 - Cancelling a run stops Nextflow here, which cancels its Batch jobs.

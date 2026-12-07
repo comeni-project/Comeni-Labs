@@ -66,6 +66,9 @@ class AwsBatchRunner(BatchRunner):
             "}\n"
         )
 
+    def summary(self) -> str:
+        return f"{self.config.region} · queue {self.config.queue}"
+
     def environment(self) -> dict[str, str]:
         return {
             "AWS_ACCESS_KEY_ID": self.config.access_key_id,

@@ -383,8 +383,32 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Whether a runner can launch now: its store and its queue */
+        /**
+         * Whether a runner can launch now: its store and its queue
+         * @description Checked now, and remembered: Settings and the run sheet show when, and what it found.
+         */
         post: operations["checkRunner"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/wiener/runners/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Whether a runner would work, before it is saved
+         * @description Built through the same registry as a saved runner, checked, and forgotten: nothing is
+         *     stored and nothing remembered. A record that cannot be built answers with why.
+         */
+        post: operations["checkUnsavedRunner"];
         delete?: never;
         options?: never;
         head?: never;
@@ -401,9 +425,10 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * What a run would copy to a remote runner, before it is launched
+         * What a run would read in place and what it would copy, before it is sent
          * @description Counted from the same paths the launcher would stage, each once, and only those inside the
-         *     data roots: the run is refused anyway if any other is named.
+         *     data roots: the run is refused anyway if any other is named. The runner says which it reads
+         *     in place (`Runner.reads_in_place`).
          */
         post: operations["previewRunnerCopies"];
         delete?: never;
@@ -668,11 +693,13 @@ export interface components {
         };
         /**
          * Copies
-         * @description What a run on this runner would copy off this machine, before anything is.
+         * @description What a run on this runner would do with the files it names, before anything is sent.
          */
         Copies: {
             /** Destination */
             destination: string;
+            /** In Place */
+            in_place: number;
             /** Files */
             files: number;
             /** Bytes */
@@ -1313,6 +1340,18 @@ export interface components {
              * @default
              */
             destination: string;
+            /**
+             * Summary
+             * @default
+             */
+            summary: string;
+            /** Checked At */
+            checked_at?: string | null;
+            /**
+             * Problems
+             * @default []
+             */
+            problems: string[];
         };
         /** RunnersPage */
         RunnersPage: {
@@ -1577,6 +1616,13 @@ export interface components {
              * @default false
              */
             open: boolean;
+        };
+        /** Unsaved */
+        Unsaved: {
+            /** Record */
+            record: {
+                [key: string]: components["schemas"]["JsonValue"];
+            };
         };
         /** ValidationError */
         ValidationError: {
@@ -2175,6 +2221,39 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Checked"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    checkUnsavedRunner: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Unsaved"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

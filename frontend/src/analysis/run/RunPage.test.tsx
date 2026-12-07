@@ -68,3 +68,26 @@ it("run opens a new run, with the earlier runs in the rail", async () => {
   const rail = await screen.findByRole("list", { name: "Runs of this analysis" });
   expect(within(rail).getByRole("link", { name: /^Run 1/ }).getAttribute("href")).toBe("/a/d1/run/r1");
 });
+
+
+it("a run says where it ran, in its header and in the rail (issue 618)", async () => {
+  stubRunServers({ runner: "lab-hpc", runs: [{ ...RUN("r1", DIGEST, "2026-11-16T09:00:00Z"), runner: "lab-hpc", executor: "ssh" }] });
+  at("/a/d1/run/r1");
+  expect(await screen.findByTestId("run-where")).toHaveTextContent("Ran on Lab HPC · Slurm");
+  const rail = await screen.findByRole("list", { name: "Runs of this analysis" });
+  expect(await within(rail).findByText(/Lab HPC · done/)).toBeTruthy();
+});
+
+it("a run on this machine says so and wears no runner chip", async () => {
+  stubRunServers({ runs: [RUN("r1", DIGEST, "2026-11-16T09:00:00Z")] });
+  at("/a/d1/run/r1");
+  expect(await screen.findByText(/this machine/)).toBeTruthy();
+  expect(screen.queryByTestId("run-where")).toBeNull();
+});
+
+it("the console of a remote run offers no shell, and says why", async () => {
+  stubRunServers({ runner: "lab-hpc", runs: [{ ...RUN("r1", DIGEST, "2026-11-16T09:00:00Z"), runner: "lab-hpc", executor: "ssh" }] });
+  at("/a/d1/run/r1/console");
+  expect(await screen.findByTestId("no-shell")).toHaveTextContent("This run's steps run on Lab HPC");
+  expect(screen.queryByLabelText("Shell in the run's folder")).toBeNull();
+});
