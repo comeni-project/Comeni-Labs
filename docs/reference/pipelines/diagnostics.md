@@ -230,6 +230,8 @@ decline to curate one.
 | `MI0226` | a fix names a sample or file this data does not have |
 | `MI0228` | the AI set a fact the data measured to another value |
 | `MI0229` | a sample sheet names no sample this analysis has |
+| `MI0230` | standard reference downloads are switched off on this installation |
+| `MI0231` | this standard reference set is not downloaded and verified yet |
 | `MI0500` | a rule proposal cannot be approved as it stands |
 | `MI0501` | no model is set to propose rules |
 

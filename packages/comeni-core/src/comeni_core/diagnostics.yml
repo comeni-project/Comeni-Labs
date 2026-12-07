@@ -3881,6 +3881,31 @@ MI0229:
   explanation: |
     A sheet that matches no sample would join nothing and still look applied. It is refused, with
     the column the names were read from, so a sheet keyed on another column is easy to spot.
+MI0230:
+  emitted_by: api
+  concern: workflow
+  says: "standard reference downloads are switched off on this installation"
+  fires_on: [authoring]
+  refuses: true
+  fix: |
+    Switch on Settings → Registry → Download standard references, or put the files
+    under a data root yourself and choose them on References.
+  explanation: |
+    Downloading is the one thing on References that reaches the internet, so it happens only when
+    someone on this installation has said it may. Off, Comeni makes no such request at all.
+MI0231:
+  emitted_by: api
+  concern: workflow
+  says: "this standard reference set is not downloaded and verified yet"
+  fires_on: [authoring]
+  refuses: true
+  fix: |
+    Download it on References and wait for it to be ready, or retry it if it failed; the reason is
+    shown beside it.
+  explanation: |
+    A set is used only once every file is on this machine and its checksum matched the one the
+    registry pins. A half-downloaded or mismatched genome would be aligned against without anyone
+    knowing it was not the one named.
 MI0300:
   emitted_by: api
   concern: settings

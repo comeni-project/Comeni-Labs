@@ -31,6 +31,12 @@ The folder is mounted read-only, at the same path, into the services that measur
 run pipelines. Unset, it is `.run/data` in the checkout. Data shows this folder's tree for you to
 tick. A path outside it is refused with `MI0221`.
 
+Standard references, such as human GRCh38 from Ensembl, are downloaded into a second folder,
+`COMENI_REFERENCE_ROOT` (`.run/references` unless set), once for every analysis on the machine.
+Only Mendel's worker writes it; the rest read it like the data folder. Downloads are off until you
+switch on **Settings → Registry → Download standard references** (or set
+`COMENI_REFERENCE_DOWNLOADS=true`). Off, Comeni makes no such request.
+
 ## Keep or forget your work between starts
 
 By default the app keeps everything between one start and the next: your analyses, drafts,

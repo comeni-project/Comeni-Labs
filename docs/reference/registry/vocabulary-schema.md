@@ -43,6 +43,26 @@ Model: `comeni_core.declared.vocabulary.TypeDeclaration`
 | `test_data` | string \| [string] \| null | `null` | a pinned example, for the generated `test` profile |
 | `name` | string \| null | `null` | what a person calls it, as it reads mid-sentence: *gene annotation (GTF)*. Absent, the id is shown. Read by nothing that builds |
 | `explain` | string \| null | `null` | what it is and where it usually comes from, one short paragraph shown under a question about it and handed to the AI as a source |
+| `standard` | [entry] | `[]` | standard references of this type, downloaded once per machine when a person switches downloads on (#514). See below |
+
+### `standard`: public downloads, pinned
+
+```yaml
+standard:
+  - set: grch38-ensembl-116           # files of one set are offered as one choice
+    label: Human GRCh38 · Ensembl 116  # the same on every type in the set
+    url: https://ftp.ensembl.org/pub/release-116/gtf/homo_sapiens/Homo_sapiens.GRCh38.116.gtf.gz
+    sha256: ed992f0e…                  # 64 hex characters, of the file as served
+    size: 141121632                    # bytes as served; a larger download is stopped
+    unpack: gzip                       # gzip | none
+    licence: Ensembl places no restrictions on the use of its data (…)
+```
+
+A set gathers one release's files across types, such as a genome and the annotation that goes
+with it, so the two always agree. `url` must be `https`. A file is used only if its sha256
+matches; one that does not is deleted. A set whose label differs between types is refused at
+load, because its files are one choice. Take each checksum from the file itself, never from a
+listing.
 
 ### `states` is closed, and that is the point
 
@@ -102,6 +122,7 @@ Model: `comeni_core.declared.vocabulary.Vocabulary`
 | `entry_channels` | dict | per type, from `entry_channel` above |
 | `names` | dict | per type that declares one, from `name` above |
 | `explains` | dict | per type that declares one, from `explain` above |
+| `standards` | list | each `set`, with its files across types, sorted by set and then by type |
 
 **Overlays extend or replace.** `states:` replaces a type's states; `add_states:` extends them.
 A replacement is recorded as a `Displacement` and printed in the build's `OVERLAY` block, so an

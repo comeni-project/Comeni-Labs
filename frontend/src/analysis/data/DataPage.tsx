@@ -83,7 +83,8 @@ export function DataPage() {
               <Start ticked={folders} usedFiles={usedFiles} onTick={(chosen) => { data.tick(chosen); toData(); }}
                      onCancel={folders.length ? toData : undefined} />
             )
-            : sub === "references" ? <References data={data.data} onAdd={data.addReference} onRemove={data.removeReference} />
+            : sub === "references" ? <References data={data.data} onAdd={data.addReference} onRemove={data.removeReference}
+                                                      onUse={data.useStandard} busy={data.busy} />
             : sub === "files" ? <Files draftId={draftId} />
             : (
               <>

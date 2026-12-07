@@ -24,6 +24,8 @@ model {
   comeni.mendel.worker -[runs]-> comeni.app.mendel_api.jobs
   comeni.mendel.worker -[runs]-> comeni.app.mendel_api.registry
   comeni.mendel.worker -[runs]-> comeni.app.mendel_api.retention
+  comeni.mendel.worker -[runs]-> comeni.app.mendel_api.settings
+  comeni.mendel.worker -[runs]-> comeni.lib.comeni_core.settings
   comeni.mendel.worker -[runs]-> comeni.lib.mendel_forge.catalogue
   comeni.tools.measure_step -[runs]-> comeni.lib.comeni_inspect.runners
   comeni.tools.mendel_cli -[runs]-> comeni.lib.mendel_compiler.cli

@@ -44,6 +44,27 @@ sample sheet**, or drop the file onto the samples. The first row must be a heade
 A sheet that matches no sample changes nothing, and is refused with the column it read the names
 from (`MI0229`). The joined values are then ordinary cells, which you can edit one by one.
 
+## Choose references
+
+A pipeline that aligns or counts reads needs a reference genome and its gene annotation, once for
+the whole analysis. On **Data → References**, each one the pipeline asks for has a slot: choose a
+file from your ticked folders, or find any other file by name.
+
+Or use a **standard reference**, such as *Human GRCh38 · Ensembl 116*. It is downloaded once for
+every analysis on this machine:
+
+1. Switch on **Settings → Registry → Download standard references**. It is off until someone does;
+   off, Comeni makes no such request.
+2. On References, choose **Download** beside the set. Its genome and annotation come from one
+   release, so they agree.
+3. When it reads ready, choose **Use in this analysis**. Both files become this analysis's
+   references and are measured like any other.
+
+Each file comes from the address the registry pins and is used only if its sha256 matches; a file
+that does not match is deleted, and the set says why. Nothing about your data is sent. The files
+live in the reference folder (`COMENI_REFERENCE_ROOT`), which is never offered as a folder of
+samples. Deleting a set there by hand is safe: it reads as not downloaded.
+
 ## What the facts say
 
 - **Where every sample agrees**, the value is the analysis's fact, marked *measured*.

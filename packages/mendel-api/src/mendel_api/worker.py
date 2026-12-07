@@ -50,6 +50,29 @@ async def scan_analysis_data(ctx: dict, draft_id: str, who: str, revision: int) 
     return draft_id
 
 
+async def download_standard_reference(ctx: dict, set_id: str) -> str:
+    """Download and verify a standard reference set (#514), in a thread. Re-checks the switch:
+    one turned off after queueing stops it. A failure is written beside the set and shown."""
+    from comeni_core.settings import catalogue
+
+    from mendel_api.services import registry
+    from mendel_api.services.data import standard
+    from mendel_api.services.installation import installation
+    from mendel_api.settings import settings
+
+    if not installation().get(catalogue.REFERENCE_DOWNLOADS) or settings.reference_root is None:
+        return "switched off"
+    found = next((s for s in registry.stack().vocabulary.standards if s.set == set_id), None)
+    if found is None:
+        return "unknown"
+    try:
+        await asyncio.to_thread(standard.download, settings.reference_root, found)
+    except standard.Failed as failed:
+        logging.getLogger(__name__).warning("standard reference %s: %s", set_id, failed)
+        return "failed"
+    return "ready"
+
+
 async def sweep_lost_gates(ctx: dict) -> int:
     """Fail every gate whose worker never finished it (issue 278). Returns how many.
 
@@ -134,6 +157,8 @@ class WorkerSettings:
         sweep_lost_gates,
         # One try and no kept result: ticking again queues the next revision's scan.
         func(scan_analysis_data, timeout=3600, max_tries=1, keep_result=0),
+        # One try and no kept result: a failure is written beside the set; Retry queues again.
+        func(download_standard_reference, timeout=4 * 3600, max_tries=1, keep_result=0),
         # One try: a failed sync is recorded and shown, and waits for tomorrow or *Sync now*.
         func(sync_catalogue_job, timeout=1800, max_tries=1),
         # No kept result: it would hold the job id and refuse the next attempt.

@@ -14,7 +14,7 @@ from mendel_api import identity, jobs
 from mendel_api.db import session_scope
 from mendel_api.models import AnalysisData, PipelineDraft
 from mendel_api.refusals import REFUSES
-from mendel_api.services.data import roots, rule, sheet
+from mendel_api.services.data import roots, rule, sheet, standard
 from mendel_api.services.data.bindings import Bindings, bind
 from mendel_api.services.data.kinds import Reader
 from mendel_api.services.data.rule import Fix, Rule
@@ -48,7 +48,7 @@ def read_tree(path: str | None = None,
 
     from mendel_api.services.data import kinds
 
-    listing = roots.list_folder(path, settings.data_roots, offset=file_offset)
+    listing = roots.list_folder(path, settings.person_roots, offset=file_offset)
     for folder in listing.folders:
         folder.looks_like = kinds.looks_like(Path(folder.path))
     if listing.entries:
@@ -94,7 +94,7 @@ def machine() -> Machine:
             pass
         return 0.0
 
-    where = settings.data_roots[0] if settings.data_roots else "."
+    where = settings.person_roots[0] if settings.person_roots else "."
     try:
         free = shutil.disk_usage(where).free / 2**30
     except OSError:
@@ -161,6 +161,88 @@ def _view(draft_id: str, row: AnalysisData | None) -> AnalysisDataView:
 def _draft(db, draft_id: str) -> None:
     if db.get(PipelineDraft, draft_id) is None:
         raise HTTPException(status_code=404, detail=f"no draft {draft_id}")
+
+
+class Standards(BaseModel):
+    """Standard reference sets this registry offers, each with its state on this machine."""
+
+    enabled: bool
+    """Whether downloads are switched on here (`registry.reference_downloads`)."""
+    available: bool
+    """Whether this installation has a reference folder to download into."""
+    sets: list[standard.StandardView]
+
+
+def _downloads_on() -> bool:
+    from comeni_core.settings import catalogue
+
+    from mendel_api.services.installation import installation
+
+    return bool(installation().get(catalogue.REFERENCE_DOWNLOADS))
+
+
+def _standard_sets():
+    """The registry's sets: the one seam the route tests replace."""
+    from mendel_api.services import registry
+
+    return registry.stack().vocabulary.standards
+
+
+def _standard_set(set_id: str):
+    found = next((s for s in _standard_sets() if s.set == set_id), None)
+    if found is None:
+        raise HTTPException(status_code=404, detail=f"no standard reference set {set_id}")
+    return found
+
+
+@router.get("/standards", operation_id="readStandardReferences",
+            summary="Standard reference sets, and which are on this machine")
+def read_standards() -> Standards:
+    """**Read from disk at every call** (`services/data/standard.py`): a set's folder is its
+    state, so one deleted by hand reads as absent."""
+    root = settings.reference_root
+    return Standards(enabled=_downloads_on(), available=root is not None,
+                     sets=[standard.view(root, s) for s in _standard_sets()])
+
+
+@router.post("/standards/{set_id}/download", operation_id="downloadStandardReference",
+             summary="Download and verify a standard reference set, once for this machine",
+             responses=REFUSES)
+async def download_standard(set_id: str) -> standard.StandardView:
+    """Queued on Mendel's worker, the one service that may write the reference folder. **Off
+    unless switched on** (`MI0230`): switched off, nothing reaches the internet."""
+    found = _standard_set(set_id)
+    if not _downloads_on() or settings.reference_root is None:
+        raise HTTPException(status_code=409, detail=coded(
+            "MI0230", "standard reference downloads are switched off on this installation"))
+    shown = standard.view(settings.reference_root, found)
+    if shown.status.state in ("ready", "downloading"):
+        return shown
+    from mendel_api import jobs
+
+    await jobs.enqueue("download_standard_reference", set_id, job_id=f"standard:{set_id}")
+    return shown.model_copy(update={"status": standard.StandardState(
+        state="downloading", total=found.size)})
+
+
+@router.post("/{draft_id}/standards/{set_id}", operation_id="useStandardReference",
+             summary="Use a downloaded standard reference set in this analysis",
+             responses=REFUSES)
+async def use_standard(draft_id: str, set_id: str) -> AnalysisDataView:
+    """Each file becomes this analysis's reference of its type, replacing any it had, and is
+    measured like any reference. Only a set whose every file matched its checksum (`MI0231`)."""
+    found = _standard_set(set_id)
+    shown = standard.view(settings.reference_root, found)
+    if shown.status.state != "ready":
+        raise ValueError(coded("MI0231", f"{found.label} is not downloaded and verified yet"))
+    made = [await run_in_threadpool(_measured_reference, NamedFile(path=f.path, type_id=f.type_id))
+            for f in shown.files if f.path]
+    types = {m.type_id for m in made}
+
+    def keep(row):
+        kept = [r for r in (row.references or []) if r["type_id"] not in types]
+        row.references = [*kept, *(m.model_dump(mode="json") for m in made)]
+    return await _rescan(draft_id, keep)
 
 
 @router.get("/{draft_id}", operation_id="readAnalysisData",
@@ -246,7 +328,7 @@ async def tick_folders(draft_id: str, body: Folders) -> AnalysisDataView:
     """Each folder is checked against the data roots, then the scan is queued: the page polls
     `readAnalysisData` while it runs."""
     ticked = await run_in_threadpool(
-        lambda: sorted({str(roots.inside_folder(f, settings.data_roots)) for f in body.folders}))
+        lambda: sorted({str(roots.inside_folder(f, settings.person_roots)) for f in body.folders}))
     return await _rescan(draft_id, lambda row: setattr(row, "folders", ticked))
 
 

@@ -9,6 +9,7 @@ import { useTypeNames } from "../../build/living/useTypeNames";
 import { Panel } from "../../ui/Panel";
 import { useBuildCanvas } from "../run/useRuns";
 import { allFiles } from "./files";
+import { Standards } from "./Standards";
 import type { AnalysisData } from "./types";
 import { bytes } from "./values";
 
@@ -22,9 +23,11 @@ const BUTTON = "h-[36px] px-[14px] rounded-control text-[13px] cursor-pointer";
  *  Build's canvas has them. A slot set says its file; an open one offers the files in the ticked
  *  folders that can be one — those in a folder named for references and with the kind's
  *  extension first — and any other file by name. A reference the pipeline does not ask for yet is
- *  added by kind. Standard references, downloaded once per machine, come later (#514). */
-export function References({ data, onAdd, onRemove }: {
+ *  added by kind. Standard references are downloaded once per machine (`Standards`, #514). */
+export function References({ data, onAdd, onRemove, onUse, busy = false }: {
   data: AnalysisData; onAdd: (path: string, typeId: string) => void; onRemove: (index: number) => void;
+  /** Uses a downloaded standard set: each file becomes this analysis's reference of its type. */
+  onUse: (set: string) => void; busy?: boolean;
 }) {
   const typeName = useTypeNames();
   const canvas = useBuildCanvas(data.draft_id);
@@ -54,11 +57,7 @@ export function References({ data, onAdd, onRemove }: {
         <ByKind choices={choices} onAdd={onAdd} />
       </div>
       <div className="flex flex-col gap-[14px] min-w-0">
-        <Panel title="Standard references" hint="later">
-          <p className="m-0 px-5 pb-4 text-[12.5px] text-ink-2 leading-[1.5]">
-            Genomes by name, such as GRCh38 or sacCer3, downloaded once and kept for every analysis on this machine.
-          </p>
-        </Panel>
+        <Standards data={data} onUse={onUse} busy={busy} />
       </div>
     </div>
   );

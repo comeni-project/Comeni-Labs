@@ -320,12 +320,25 @@ RETENTION_RUNS = Section(
 )
 
 
+REFERENCE_DOWNLOADS = Setting.toggle(
+    key="registry.reference_downloads",
+    label="Download standard references",
+    help=(
+        "Lets References download a standard genome and its annotation, such as human GRCh38 "
+        "from Ensembl, once for every analysis on this machine. Each file comes from the address "
+        "the registry pins and is used only if its checksum matches. Nothing about your data is "
+        "sent. Off, Comeni makes no such request."
+    ),
+    default=False,
+    env="COMENI_REFERENCE_DOWNLOADS",
+)
 REGISTRY = Section(
     key="registry",
     title="Registry & sources",
     lede="Where tools and types are read from, and what the forge can reach.",
     order=8,
-    settings=(REGISTRY_RELEASE, RELEASE_IN_USE, REGISTRY_ROOT, REGISTRY_LAYERS, GITHUB_TOKEN),
+    settings=(REGISTRY_RELEASE, RELEASE_IN_USE, REGISTRY_ROOT, REGISTRY_LAYERS, GITHUB_TOKEN,
+              REFERENCE_DOWNLOADS),
 )
 AUTHOR = Setting.text(
     key="system.author",

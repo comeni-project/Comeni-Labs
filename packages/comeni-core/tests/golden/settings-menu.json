@@ -965,6 +965,35 @@
             "set": null,
             "last4": null
           }
+        },
+        {
+          "setting": {
+            "key": "registry.reference_downloads",
+            "label": "Download standard references",
+            "help": "Lets References download a standard genome and its annotation, such as human GRCh38 from Ensembl, once for every analysis on this machine. Each file comes from the address the registry pins and is used only if its checksum matches. Nothing about your data is sent. Off, Comeni makes no such request.",
+            "kind": "toggle",
+            "default": false,
+            "env": "COMENI_REFERENCE_DOWNLOADS",
+            "options": [],
+            "minimum": null,
+            "maximum": null,
+            "unavailable": null,
+            "where": "installation",
+            "fields": [],
+            "item_name": "name",
+            "from_env": null,
+            "actions": [],
+            "inherit_default": true,
+            "of": null
+          },
+          "shown": {
+            "value": false,
+            "source": "default",
+            "locked": false,
+            "reason": null,
+            "set": null,
+            "last4": null
+          }
         }
       ]
     },
