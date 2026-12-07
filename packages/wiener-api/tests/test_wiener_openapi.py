@@ -20,6 +20,7 @@ def test_every_operation_is_named_by_hand():
         ("/api/runs", "post"): "submitRun",
         ("/api/wiener/runners", "get"): "listRunners",
         ("/api/wiener/runners/{name}/check", "post"): "checkRunner",
+        ("/api/wiener/runners/check", "post"): "checkUnsavedRunner",
         ("/api/wiener/runners/{name}/copies", "post"): "previewRunnerCopies",
         ("/api/wiener/settings", "get"): "readWienerSettings",
         ("/api/wiener/settings/{key}", "put"): "writeWienerSetting",

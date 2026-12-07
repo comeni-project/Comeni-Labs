@@ -2,12 +2,14 @@
 remote runner would copy, said before it is launched (safety audit D1, D7)."""
 
 import os
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, JsonValue
 
-from wiener_api import runners
+from wiener_api import db, repository, runners
 from wiener_api.runners.batch import BatchRunner
+from wiener_api.runners.ssh import SshRunner
 from wiener_api.services import launcher
 from wiener_api.settings import settings
 
@@ -22,6 +24,12 @@ class RunnerView(BaseModel):
     """Its steps run elsewhere, so the files a run uses are copied there for that run."""
     destination: str = ""
     """Where those copies go, e.g. `s3://lab-bucket/comeni/`; empty for this machine."""
+    summary: str = ""
+    """One line under its name: where, and on what."""
+    checked_at: datetime | None = None
+    """When it was last checked; `None` when never."""
+    problems: list[str] = []
+    """What that check found; empty when it found nothing."""
 
 
 class RunnerProblem(BaseModel):
@@ -35,10 +43,24 @@ class RunnersPage(BaseModel):
     """Configured runners that cannot be built, and why: shown in Settings, never offered."""
 
 
-def _view(runner: runners.Runner) -> RunnerView:
-    remote = isinstance(runner, BatchRunner)
-    return RunnerView(name=runner.name, label=runner.label, kind=runner.kind, remote=remote,
-                      destination=runner.store.uri("") if remote else "")
+def _destination(runner: runners.Runner) -> str:
+    if isinstance(runner, BatchRunner):
+        return runner.store.uri("")
+    if isinstance(runner, SshRunner):
+        return f"{runner.config.host}:{runner.config.remote_root}"
+    return ""
+
+
+def _view(runner: runners.Runner, checks: dict) -> RunnerView:
+    checked_at, problems = checks.get(runner.name, (None, []))
+    return RunnerView(name=runner.name, label=runner.label, kind=runner.kind,
+                      remote=runner.kind != "local", destination=_destination(runner),
+                      summary=runner.summary(), checked_at=checked_at, problems=problems)
+
+
+def _checks() -> dict:
+    with db.session_scope() as session:
+        return repository.runner_checks(session, settings.lab_id)
 
 
 def _runner(name: str) -> runners.Runner:
@@ -51,8 +73,9 @@ def _runner(name: str) -> runners.Runner:
 @router.get("", operation_id="listRunners", summary="Where runs can execute")
 def list_runners() -> RunnersPage:
     built = runners.of_installation()
+    checks = _checks()
     return RunnersPage(
-        runners=[_view(r) for _, r in sorted(built.runners.items(),
+        runners=[_view(r, checks) for _, r in sorted(built.runners.items(),
                                              key=lambda item: (item[0] != runners.LOCAL, item[0]))],
         unusable=[RunnerProblem(name=n, why=[p.what for p in ps])
                   for n, ps in sorted(built.problems.items())])
@@ -67,7 +90,44 @@ class Checked(BaseModel):
 @router.post("/{name}/check", operation_id="checkRunner",
              summary="Whether a runner can launch now: its store and its queue")
 def check_runner(name: str) -> Checked:
+    """Checked now, and remembered: Settings and the run sheet show when, and what it found."""
     problems = [p.what for p in _runner(name).check()]
+    with db.session_scope() as session:
+        repository.record_check(session, settings.lab_id, name, datetime.now(UTC), problems)
+    return Checked(name=name, ok=not problems, problems=problems)
+
+
+class Unsaved(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    record: dict[str, JsonValue]
+    """One `running.runners` record as the form holds it. A secret left `None` is the one
+    stored under the same name, so editing a runner checks without retyping its key."""
+
+
+@router.post("/check", operation_id="checkUnsavedRunner",
+             summary="Whether a runner would work, before it is saved")
+def check_unsaved(body: Unsaved) -> Checked:
+    """Built through the same registry as a saved runner, checked, and forgotten: nothing is
+    stored and nothing remembered. A record that cannot be built answers with why."""
+    from comeni_core.settings import catalogue
+
+    from wiener_api.services.installation import installation
+
+    record = dict(body.record)
+    name = str(record.get("name") or "")
+    stored = next((r for r in installation().get(catalogue.RUNNERS) or []
+                   if r and r.get("name") == name), None)
+    if stored:
+        for field in catalogue.RUNNERS.fields:
+            key = field.field_name
+            if field.kind.value == "secret" and record.get(key) in (None, ""):
+                record[key] = stored.get(key)
+    built = runners.configured([record])
+    if name in built.problems or name not in built.runners:
+        why = [p.what for p in built.problems.get(name, [])] or ["this runner could not be built"]
+        return Checked(name=name, ok=False, problems=why)
+    problems = [p.what for p in built.runners[name].check()]
     return Checked(name=name, ok=not problems, problems=problems)
 
 
@@ -78,24 +138,28 @@ class CopiesIn(BaseModel):
 
 
 class Copies(BaseModel):
-    """What a run on this runner would copy off this machine, before anything is."""
+    """What a run on this runner would do with the files it names, before anything is sent."""
 
     destination: str
+    in_place: int
+    """Files the tasks read where they are."""
     files: int
+    """Files copied for the run."""
     bytes: int
+    """The size of those copies."""
 
 
 @router.post("/{name}/copies", operation_id="previewRunnerCopies",
-             summary="What a run would copy to a remote runner, before it is launched")
+             summary="What a run would read in place and what it would copy, before it is sent")
 def preview_copies(name: str, body: CopiesIn) -> Copies:
     """Counted from the same paths the launcher would stage, each once, and only those inside the
-    data roots: the run is refused anyway if any other is named."""
+    data roots: the run is refused anyway if any other is named. The runner says which it reads
+    in place (`Runner.reads_in_place`)."""
     runner = _runner(name)
-    if not isinstance(runner, BatchRunner):
-        return Copies(destination="", files=0, bytes=0)
     paths = sorted({p for value in body.params.values() for p in launcher._paths(value)})
     roots = settings.data_roots
     outside = set(launcher.paths_outside({"p": paths}, roots)) if roots else set()
     counted = [p for p in paths if p not in outside and os.path.isfile(p)]
-    return Copies(destination=runner.store.uri(""), files=len(counted),
-                  bytes=sum(os.path.getsize(p) for p in counted))
+    copied = [p for p in counted if not runner.reads_in_place(p)]
+    return Copies(destination=_destination(runner), in_place=len(counted) - len(copied),
+                  files=len(copied), bytes=sum(os.path.getsize(p) for p in copied))

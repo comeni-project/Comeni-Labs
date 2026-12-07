@@ -34,6 +34,8 @@ SESSION, INPUTS, KNOWN_HOSTS = "ssh-session.json", "ssh-inputs.json", "known_hos
 KEY_ENV = "COMENI_SSH_KEY"
 SUBMIT = {"slurm": "sbatch", "pbspro": "qsub", "lsf": "bsub", "sge": "qsub", "local": None}
 """Each scheduler, Nextflow's own executor name, and the command that submits to it."""
+SCHEDULER_LABEL = {"slurm": "Slurm", "pbspro": "PBS Pro", "lsf": "LSF", "sge": "Grid Engine",
+                   "local": "on the host itself"}
 
 _PATH = r"^/[A-Za-z0-9._/-]*$"
 
@@ -127,6 +129,13 @@ class SshRunner(Runner):
         if here and there and (path == here or path.startswith(here.rstrip("/") + "/")):
             return there.rstrip("/") + path[len(here.rstrip("/")):]
         return None
+
+    def summary(self) -> str:
+        where = f"{self.config.user}@{self.config.host}"
+        return f"{where} · {SCHEDULER_LABEL[self.config.scheduler]}"
+
+    def reads_in_place(self, path: str) -> bool:
+        return (self._shared(os.path.realpath(path)) or self._shared(path)) is not None
 
     def _remote_of(self, run: Run, path: str, key: str) -> str:
         shared = self._shared(os.path.realpath(path)) or self._shared(path)

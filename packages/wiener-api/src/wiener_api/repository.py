@@ -25,6 +25,7 @@ from wiener_api.models import (
     RunArtifact,
     RunEventRow,
     RunIntent,
+    RunnerCheck,
     RunTask,
     WienerSetting,
 )
@@ -517,3 +518,18 @@ def last_sweep(session: Session, lab_id: str) -> tuple[datetime, dict[str, int]]
     rows = session.execute(select(RetentionSweep.category, RetentionSweep.removed).where(
         RetentionSweep.lab_id == lab_id, RetentionSweep.ran_at == ran_at)).all()
     return ran_at, dict(rows)
+
+
+def record_check(session: Session, lab_id: str, name: str, at: datetime,
+                 problems: list[str]) -> None:
+    """A runner's latest check, replacing the one before."""
+    row = session.get(RunnerCheck, (lab_id, name))
+    if row is None:
+        session.add(RunnerCheck(lab_id=lab_id, name=name, checked_at=at, problems=problems))
+    else:
+        row.checked_at, row.problems = at, problems
+
+
+def runner_checks(session: Session, lab_id: str) -> dict[str, tuple[datetime, list[str]]]:
+    rows = session.scalars(select(RunnerCheck).where(RunnerCheck.lab_id == lab_id)).all()
+    return {r.name: (r.checked_at, list(r.problems or [])) for r in rows}

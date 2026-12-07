@@ -84,6 +84,9 @@ class AzureBatchRunner(BatchRunner):
             "}\n"
         )
 
+    def summary(self) -> str:
+        return f"{self.config.location} · Batch account {self.config.batch_account}"
+
     def environment(self) -> dict[str, str]:
         c = self.config
         return {

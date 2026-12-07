@@ -330,3 +330,16 @@ class RetentionSweep(Base):
     ran_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     category: Mapped[str] = mapped_column(String(32))
     removed: Mapped[int] = mapped_column(Integer)
+
+
+class RunnerCheck(Base):
+    """**The last check of each runner** (#618): Settings and the run sheet say *checked 3 minutes
+    ago* and what it found, so a runner that stopped working is seen before a run is sent. One
+    row per runner per lab, replaced by each check; deleting the runner leaves it unread."""
+
+    __tablename__ = "runner_check"
+
+    lab_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    name: Mapped[str] = mapped_column(String(40), primary_key=True)
+    checked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    problems: Mapped[object] = mapped_column(Json)

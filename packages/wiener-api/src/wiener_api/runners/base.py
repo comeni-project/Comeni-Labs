@@ -149,6 +149,15 @@ class Runner(ABC):
             return self.place_file(run, value, f"{name}/{os.path.basename(value)}")
         return value
 
+    def summary(self) -> str:
+        """One line a person reads under the runner's name: where, and on what."""
+        return ""
+
+    def reads_in_place(self, path: str) -> bool:
+        """Whether the tasks read `path` where it is, rather than a copy: what the run sheet
+        tells a person before anything is sent (audit D1, D7). A runner elsewhere copies."""
+        return False
+
     # ---- afterwards ---------------------------------------------------------------------------
 
     def clean(self, run: Run) -> None:

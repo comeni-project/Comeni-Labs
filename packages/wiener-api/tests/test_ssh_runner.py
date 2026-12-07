@@ -212,3 +212,10 @@ def test_a_launched_ssh_run_spawns_the_session_with_the_key_in_its_environment_o
     assert tunnel in (workdir / "site.config").read_text()
     for path in [p for p in workdir.rglob("*") if p.is_file()]:
         assert b"SECRETSECRET" not in path.read_bytes(), path
+
+
+def test_the_runner_says_what_it_reads_in_place():
+    runner = _runner()
+    assert runner.reads_in_place("/mnt/lab/reads/S1_R1.fq.gz")
+    assert not runner.reads_in_place("/refs/r64/genome.fa")
+    assert runner.summary() == "ana@login.hpc.example.org · Slurm"

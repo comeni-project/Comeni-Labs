@@ -280,7 +280,7 @@ model {
   comeni.app.wiener_api.retention -[uses]-> comeni.lib.comeni_core.settings 'imports catalogue, days'
   comeni.app.wiener_api.retention -[uses]-> comeni.lib.wiener_core.state 'imports RunPhase'
   comeni.app.wiener_api.runners -[uses]-> comeni.app.wiener_api.launcher 'imports launcher'
-  comeni.app.wiener_api.runners -[uses]-> comeni.app.wiener_api.persistence 'imports Run'
+  comeni.app.wiener_api.runners -[uses]-> comeni.app.wiener_api.persistence 'imports db, repository, Run and 1 more'
   comeni.app.wiener_api.runners -[uses]-> comeni.app.wiener_api.settings 'imports installation, settings'
   comeni.app.wiener_api.runners -[uses]-> comeni.lib.comeni_core.settings 'imports catalogue'
   comeni.app.wiener_api.runs -[uses]-> comeni.app.wiener_api.app 'imports db, jobs, repository'
