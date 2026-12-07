@@ -398,7 +398,8 @@ RUNNERS = Setting.collection(
     key="running.runners",
     label="Other places to run",
     help=(
-        "Somewhere besides this machine that runs a pipeline's steps, such as AWS Batch. "
+        "Somewhere besides this machine that runs a pipeline's steps: AWS Batch or Azure "
+        "Batch. "
         "Nextflow still runs here and the results come back here; each step runs there, and "
         "the files a run uses are copied to the bucket for that run, then deleted with it. "
         "The secret is stored sealed. Use a key limited to one bucket and one queue."
@@ -409,22 +410,35 @@ RUNNERS = Setting.collection(
         Setting.text(key="runner.label", label="Label",
                      help="What a run sheet shows, e.g. AWS Batch."),
         Setting.choice(key="runner.kind", label="Kind", help="Which service runs the steps.",
-                       options=[("awsbatch", "AWS Batch")], default="awsbatch"),
-        Setting.text(key="runner.region", label="Region", help="The AWS region, e.g. eu-west-1."),
+                       options=[("awsbatch", "AWS Batch"), ("azurebatch", "Azure Batch")],
+                       default="awsbatch"),
+        Setting.text(key="runner.region", label="Region", help="AWS: the region, e.g. eu-west-1."),
         Setting.text(key="runner.queue", label="Job queue",
-                     help="The Batch job queue's name or ARN; it must be ENABLED and VALID."),
+                     help="AWS: the Batch job queue's name or ARN; it must be ENABLED and VALID."),
         Setting.text(key="runner.bucket", label="Bucket",
-                     help="The S3 bucket a run's inputs and work are copied to."),
+                     help="AWS: the S3 bucket a run's inputs and work are copied to."),
         Setting.text(key="runner.prefix", label="Prefix",
-                     help="The folder in the bucket Comeni may use, e.g. comeni."),
+                     help="The folder in the bucket or container Comeni may use, e.g. comeni."),
         Setting.text(key="runner.cli_path", label="AWS CLI path",
-                     help="Where the AWS CLI is on the queue's instances, e.g. "
+                     help="AWS: where the AWS CLI is on the queue's instances, e.g. "
                           "/home/ec2-user/miniconda/bin/aws."),
         Setting.text(key="runner.access_key_id", label="Access key id",
-                     help="An IAM user's access key id, limited to the bucket prefix and the "
-                          "queue."),
+                     help="AWS: an IAM user's access key id, limited to the bucket prefix and "
+                          "the queue."),
         Setting.secret(key="runner.secret_access_key", label="Secret access key",
-                       help="Stored sealed; shown only as its last four characters."),
+                       help="AWS: stored sealed; shown only as its last four characters."),
+        Setting.text(key="runner.location", label="Location",
+                     help="Azure: the Batch account's region, e.g. westeurope."),
+        Setting.text(key="runner.batch_account", label="Batch account",
+                     help="Azure: the Batch account's name."),
+        Setting.secret(key="runner.batch_account_key", label="Batch account key",
+                       help="Azure: stored sealed; shown only as its last four characters."),
+        Setting.text(key="runner.storage_account", label="Storage account",
+                     help="Azure: the storage account a run's inputs and work are copied to."),
+        Setting.secret(key="runner.storage_account_key", label="Storage account key",
+                       help="Azure: stored sealed; shown only as its last four characters."),
+        Setting.text(key="runner.container", label="Container",
+                     help="Azure: the blob container in that storage account."),
     ),
 )
 RUNNING = Section(

@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from pydantic import BaseModel, ValidationError
 
 from wiener_api.runners.aws import AwsBatchConfig, AwsBatchRunner
+from wiener_api.runners.azure import AzureBatchConfig, AzureBatchRunner
 from wiener_api.runners.base import Problem, Runner
 from wiener_api.runners.local import LocalRunner
 
@@ -29,6 +30,7 @@ class Kind:
 
 KINDS: dict[str, Kind] = {
     "awsbatch": Kind(AwsBatchConfig, AwsBatchRunner),
+    "azurebatch": Kind(AzureBatchConfig, AzureBatchRunner),
 }
 
 
