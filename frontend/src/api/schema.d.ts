@@ -383,6 +383,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/pipeline/drafts/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start an analysis from a saved pipeline.yml
+         * @description **Its decisions, with who made them, and the file itself when nothing moved** (#521):
+         *     `services/imported.py`. Never re-resolved silently: a build that differs keeps nothing and
+         *     says what moved.
+         */
+        post: operations["openPipelineFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/pipeline/drafts/{draft_id}": {
         parameters: {
             query?: never;
@@ -4646,6 +4668,20 @@ export interface components {
             /** Setting */
             setting: string;
         };
+        /**
+         * OpenedFile
+         * @description The analysis a pipeline file became, and whether it is kept as the file was saved.
+         */
+        OpenedFile: {
+            /** Draft Id */
+            draft_id: string;
+            /** Session Id */
+            session_id: string;
+            /** Kept */
+            kept: boolean;
+            /** Differences */
+            differences: string[];
+        };
         /** OutputCheck */
         OutputCheck: {
             /** Contract */
@@ -4753,6 +4789,19 @@ export interface components {
             env: string;
             /** Says */
             readonly says: string;
+        };
+        /**
+         * PipelineFileIn
+         * @description A saved `pipeline.yml`, as its text: the browser reads the file, so no path is sent.
+         */
+        PipelineFileIn: {
+            /** Text */
+            text: string;
+            /**
+             * Name
+             * @default
+             */
+            name: string;
         };
         /** PlacedNode */
         PlacedNode: {
@@ -6750,6 +6799,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DraftOut"];
+                };
+            };
+            /** @description The id in the path names nothing. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    openPipelineFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PipelineFileIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenedFile"];
                 };
             };
             /** @description The id in the path names nothing. */

@@ -526,8 +526,15 @@ def _site_key(site):
     return canonical_json(site.model_dump(mode="json"))
 
 
-def import_goal(draft_id, goal: Goal, *, who, expected_revision=None):
+def import_goal(draft_id, goal: Goal, *, who, expected_revision=None, keep_authors=False):
+    """Write a goal as the draft's decisions. **Who chose is the importer's** by default; with
+    `keep_authors` (#521, a saved pipeline opened again) a tool or a setting the file says the
+    model chose is written as the model's, with its reason, so it stays tier 4 and flagged."""
     decisions = Decisions.from_goal(goal)
+    authored = {}
+    if keep_authors:
+        authored = {("parameter", p.name): p for p in decisions.parameters} | {
+            ("producer", _site_key(p.site)): p for p in decisions.producers}
     # Validate the full profile before writing even the first subject.
     decisions.goal(registry.stack().measurements)
     with session_scope() as db:
@@ -593,7 +600,14 @@ def import_goal(draft_id, goal: Goal, *, who, expected_revision=None):
                         if name != "origin"
                     ):
                         fields = {**fields, "origin": old.origin}
-                _write(db, draft, family, key, fields, who=who, action="import", position=position)
+                chosen = authored.get((family, key))
+                actor_kind = ActorKind.PERSON
+                if chosen is not None:
+                    fields = {**fields, "because": chosen.because or None}
+                    if chosen.by == "model":
+                        actor_kind = ActorKind.MODEL
+                _write(db, draft, family, key, fields, who=who, actor_kind=actor_kind,
+                       action="import", position=position)
         facts = {f.subject: f for f in decisions.facts}
         for subject, _revision in _current(db, draft_id, "fact"):
             if subject.subject_key not in facts:

@@ -125,6 +125,7 @@ def test_every_operation_is_named_by_hand():
         ("/api/pipeline/drafts/{draft_id}", "delete"): "deleteDraft",
         # One builder (#395): every pipeline opens as a conversation.
         ("/api/pipeline/drafts/{draft_id}/session", "post"): "openDraftSession",
+        ("/api/pipeline/drafts/import", "post"): "openPipelineFile",
         ("/api/pipeline/drafts/{draft_id}/keep", "post"): "keepDraft",
         ("/api/pipeline/drafts/{draft_id}/artifact", "get"): "readArtifact",
         # **The only route that answers with bytes** — the courier's Mendel half, A179. It

@@ -5,6 +5,7 @@ import { analysisAddress } from "../app/address";
 import {
   type Draft, type RunRow, type Stage, STAGE_WORDS, buildStage, dataLine, dataStage, latestRuns, runStage, when,
 } from "./progress";
+import { OpenFile } from "./OpenFile";
 import { useStart } from "./useStart";
 
 const STAGE_COLOUR: Record<Stage, string> = {
@@ -23,9 +24,12 @@ export function Analyses({ drafts, runs }: { drafts: Draft[]; runs: RunRow[] }) 
       <header className="flex items-center gap-3 flex-wrap">
         <h2 className="m-0 text-[15.5px] font-semibold text-ink">Analyses</h2>
         <span className="text-[12.5px] text-ink-3">{drafts.length}</span>
+        <span className="ml-auto" />
+        <OpenFile className="flex items-center gap-2 border-0 bg-transparent px-2 py-1 text-[13px] text-ink-2
+                             cursor-pointer hover:text-ink rounded-control" />
         <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search"
                aria-label="Search analyses"
-               className="ml-auto w-[200px] max-w-full px-3 py-[6px] rounded-control border border-line bg-surface
+               className="w-[200px] max-w-full px-3 py-[6px] rounded-control border border-line bg-surface
                           text-[13px] text-ink outline-none focus:shadow-[var(--ring)]" />
       </header>
       <ul className="list-none m-0 p-0 grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(280px,1fr))]">

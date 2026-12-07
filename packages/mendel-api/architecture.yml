@@ -23,6 +23,7 @@ components:
     modules:
       - mendel_api.routes.authoring
       - mendel_api.services.drafts
+      - mendel_api.services.imported
       - mendel_api.services.decisions
       - mendel_api.services.changes
       - mendel_api.services.draft_mutations
