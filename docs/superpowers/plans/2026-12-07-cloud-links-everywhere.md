@@ -26,9 +26,9 @@ cloud object is a `Runner` hook (`cloud_input`).
 - A saved `DIRECT` pipeline emits byte-identical `main.nf` and `nextflow.config`.
 - `LINK_TTL = 7 days` (604800 s).
 - No key value is ever written to a run's folder, a session file, or the cluster.
-- After tasks 1 and 2, no module compares `input_form` except `inputs.py`, `bindings.py`,
-  comeni-core materialise and validation, and Wiener's `artifacts.py` and `routes/runs.py`
-  (data, not behaviour).
+- After task 2, no module under `packages/*/src` **compares** `input_form` (`input_form is`,
+  `is not`, `==`) except `comeni_core/artifact/pipeline.py` (validation). Strategy tables key on
+  `InputForm.X` and Wiener reads `.value` as data; neither is a comparison.
 - `make verify` runs before the PR (emission changes).
 
 ## Review focus
@@ -39,8 +39,9 @@ cloud object is a `Runner` hook (`cloud_input`).
    read. Test in task 4.
 3. **A saved `DIRECT` pipeline with cloud samples on this machine.** It keeps working with keys
    and a pattern. Regression test in task 4.
-4. **A run whose sources the runner's check cannot sign** (expired or invalid keys). Refused at
-   launch with the source's name, never half-staged. Test in task 4.
+4. **A source whose keys are wrong.** Presigning is computed locally and never fails on bad keys,
+   so launch reads one byte of one named object per source (`store.head(key, 1)`) before
+   spawning, and refuses naming the source. Never half-staged. Test in task 4.
 5. **A one-input pipeline with a single-end sample** (one file per row). The sheet emits
    `file(row.<col>)` with no second column. Test in task 3.
 
@@ -94,9 +95,10 @@ The two pairs `sampleA` and `sampleB` stay in `DirectInput.write_stub_fixtures`,
   - `form_of(p).form is p.input_form`;
   - `DirectInput().test_files(p) == {}`;
   - `SheetInput().test_files(p)` has `TEST_SAMPLESHEET` as its key.
-- [ ] Step 2: Write the guard. It greps `packages/*/src` for `InputForm.DIRECT|InputForm.SAMPLESHEET|input_form is`
-  outside the allowed files (Global constraints) and asserts the list is empty. It must fail
-  now: record that in `tests/fixtures/guard-ledger.md`.
+- [ ] Step 2: Write the guard. It greps `packages/*/src` for `input_form is|input_form ==` and
+  asserts the list is empty, with an allow-list of `comeni_core/artifact/pipeline.py` and,
+  **until task 2**, `mendel_api/services/data/bindings.py`. It must fail now (emit, gates,
+  readme, bundle): record that in `tests/fixtures/guard-ledger.md`.
 - [ ] Step 3: Run both tests and see them fail.
 - [ ] Step 4: Move the code into `groovy.py` and `sheet.py` verbatim, then write `inputs.py`.
   Rewire the callers.
@@ -122,8 +124,10 @@ BINDINGS: dict[InputForm, SampleBinding]   # DIRECT: StagedBinding, SAMPLESHEET:
 - `RowBinding` holds the row filling and the header block, lines 120–145.
 
 - [ ] Step 1: Run the existing bindings tests and confirm they pass before the change.
-- [ ] Step 2: Make the change, then run the bindings tests and the guard. Both pass.
-- [ ] Step 3: Commit `refactor(data): sample binding as a strategy (#649)`.
+- [ ] Step 2: Remove `bindings.py` from the guard's allow-list and see the guard fail on its two
+  comparisons (ledger).
+- [ ] Step 3: Make the change, then run the bindings tests and the guard. Both pass.
+- [ ] Step 4: Commit `refactor(data): sample binding as a strategy (#649)`.
 
 ### Task 3: Every new pipeline reads a sample sheet (#650)
 
@@ -134,15 +138,18 @@ BINDINGS: dict[InputForm, SampleBinding]   # DIRECT: StagedBinding, SAMPLESHEET:
 - `tests/regressions/test_fan_out.py`.
 - `CHANGELOG.md`.
 
-- [ ] Step 1: Write the test `tests/emit/test_direct_frozen.py`. It loads a saved `DIRECT`
-  fixture `pipeline.yml`, emits it, and compares against the committed `main.nf` and
-  `nextflow.config` (copy today's goldens first).
+- [ ] Step 1: The `DIRECT` freeze already exists: `packages/mendel-compiler/tests/test_emit.py`
+  `test_matches_the_golden_file` and `test_the_config_matches_its_golden_file` build the spine
+  `Pipeline` directly (default `input_form = DIRECT`) and compare against `tests/golden/spine/`.
+  Confirm they pass, and that they still pass, unchanged, after step 3.
 - [ ] Step 2: Write the test `test_one_input_is_a_sheet`. Materialise a one-input analysis and
   assert `input_form is InputForm.SAMPLESHEET` and `"splitCsv"` in `emit(p)`. Also write
   `test_single_end_sheet`: one file per row, so the emitted text has `file(row.` once for that
   channel. Both fail.
-- [ ] Step 3: Change `_form`. Re-bless the one-input goldens with the repository's golden update
-  command, read the diff, and check that only one-input pipelines moved.
+- [ ] Step 3: Change `_form`. Goldens are hand-written files, with no update command: for each
+  failing golden that comes from `materialise` (such as `tests/golden/example/main.nf`, read by
+  `tests/artifact/test_starter.py`), write the new `emit` output over it. Read the diff and check
+  that only the per-sample channel lines and the stub and test profile lines moved.
 - [ ] Step 4: Run `make check`, then `make verify`, which runs the stub gate through the sheet
   (`stub_samplesheet`, two rows).
 - [ ] Step 5: Add to CHANGELOG under Unreleased, comeni-core: "new builds of one-input analyses
@@ -172,8 +179,15 @@ class Runner:      def cloud_input(self, source: DataSource, uri: str) -> str   
 
 - `AwsBatchRunner.cloud_input` returns `uri` for S3, else a link.
 - `AzureBatchRunner.cloud_input` returns `uri` for its own storage account, else a link.
-- `reads_source` now returns `None` for every source a link can serve. Batch keeps no refusals.
-- `cannot_read` keeps only the `DIRECT`-pattern rules.
+- `reads_source` is renamed `reads_pattern(source) -> str | None`. It is asked only for the source
+  of a saved `DIRECT` pipeline's cloud pattern (one folder, so one source):
+  - `LocalRunner`: `None` (keys through `source_environment`, as today);
+  - `AwsBatchRunner`: `None` for S3; `AzureBatchRunner`: `None` for its own account;
+  - `SshRunner`: the refusal (task 5); base: a refusal.
+- `cannot_read(sources)` becomes `cannot_read_pattern(source)`, which returns
+  `reads_pattern(source)`. Named files never refuse, because links always serve them. The
+  one-set-per-cloud check in `LocalRunner` is deleted: one pattern means one source.
+- `SshRunner.stage` overrides `stage`: it takes and passes on the new `sources` argument.
 
 - [ ] Step 1: Write the tests.
   - Store contract on moto and Azurite: `httpx.get(store.signed_url(k, ttl)).content == body`.
@@ -197,8 +211,8 @@ class Runner:      def cloud_input(self, source: DataSource, uri: str) -> str   
 
 ### Task 5: The cluster reads cloud data (#652)
 
-**Files:** `runners/ssh.py`: drop the `reads_source` refusal; `cannot_read` refuses a `DIRECT`
-cloud pattern with `MW0106` and the text "this saved pipeline reads samples by a pattern, which
+**Files:** `runners/ssh.py`: `reads_pattern` refuses a `DIRECT` cloud pattern with `MW0106` and
+the text "this saved pipeline reads samples by a pattern, which
 needs keys; rebuild it". Test: `tests/.../test_ssh_runner.py`.
 
 - [ ] Step 1: Write the tests.
