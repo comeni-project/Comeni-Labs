@@ -89,12 +89,13 @@ def test_a_fix_uses_saved_measurements_without_queueing_or_reading_files(
     tick(client, d, pairs(root / "a", "Y1"))
     scanning.scan(d, who="ana")
     client.queued.clear()
-    from mendel_api.services.data import edits
+    from mendel_api.services.data.files import LocalFile
 
     def unexpected(*args):
         raise AssertionError("a sample choice must not read files")
 
-    monkeypatch.setattr(edits, "_head", unexpected)
+    # Every file a fix could read goes through `DataFile.head` (#516).
+    monkeypatch.setattr(LocalFile, "head", unexpected)
     before = view(client, d)
     for _ in range(5):
         got = client.post(f"/api/data/{d}/fixes", json={"kind": "leave_out", "sample": "Y1"})
@@ -109,13 +110,13 @@ def test_a_fix_uses_saved_measurements_without_queueing_or_reading_files(
 
 
 def test_pairing_and_undo_read_only_the_affected_sample(clean, client, root, monkeypatch):
-    from mendel_api.services.data import edits
+    from mendel_api.services.data.files import LocalFile
 
     d = stray(client, root)
     read = []
-    original = edits._head
+    original = LocalFile.head
     monkeypatch.setattr(
-        edits, "_head", lambda path, size: (read.append(path.name), original(path, size))[1]
+        LocalFile, "head", lambda self, size: (read.append(self.name), original(self, size))[1]
     )
     client.queued.clear()
     before = view(client, d)

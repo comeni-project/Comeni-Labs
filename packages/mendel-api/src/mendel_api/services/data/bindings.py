@@ -40,7 +40,10 @@ def _plural(n: int, word: str) -> str:
 
 
 def _gone(paths: list[str]) -> list[str]:
-    return [os.path.basename(p) for p in paths if not os.path.exists(p)]
+    """Local files that are not there now. A cloud file is not looked for here: Mendel's API
+    holds no keys, and Wiener refuses a run whose object it cannot read (#516)."""
+    return [os.path.basename(p) for p in paths
+            if not p.startswith(("s3://", "az://")) and not os.path.exists(p)]
 
 
 def bind(pipeline: Pipeline | None, samples: list[dict], references: list[dict],

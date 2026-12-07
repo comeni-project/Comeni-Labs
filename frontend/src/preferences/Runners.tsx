@@ -6,8 +6,22 @@ import type { components as wiener } from "../wiener/api/schema";
 import type { Entry } from "./usePreferences";
 
 type RunnersPage = wiener["schemas"]["RunnersPage"];
-type RunnerView = wiener["schemas"]["RunnerView"];
+type SourcesPage = wiener["schemas"]["SourcesPage"];
 type Checked = wiener["schemas"]["Checked"];
+
+/** One row of the list, whatever the collection: a runner or a cloud data source. */
+type Item = { name: string; label: string; kind: string; summary: string; local?: boolean;
+              checked_at?: string | null; problems: string[] };
+
+/** **What differs between the collections one editor serves** (#618, #516): the words, the kinds
+ *  and their fields, and where the list and its checks are. Everything else is the same editor. */
+export type Spec = {
+  noun: string; adding: string; intro: string; empty: string; ariaList: string;
+  kinds: { id: string; label: string; says: string; fields: string[] }[];
+  common: string[]; multiline: Set<string>; kindLabel: Record<string, string>;
+  listPath: string; queryKey: string; checkPath: (name: string) => string; checkUnsavedPath: string;
+  items: (page: unknown) => { items: Item[]; unusable: { name: string; why: string[] }[] };
+};
 type Field = { key: string; label: string; help: string; kind: string; default?: unknown;
                options?: { value: string; label: string }[] };
 type Stored = { [field: string]: unknown };
@@ -17,7 +31,7 @@ type Secret = { set?: boolean; last4?: string | null };
  *  every kind, and each kind's config takes only its own fields, so the form shows only those.
  *  `Runners.test.tsx` holds that every declared field belongs to a kind or to all of them. */
 export const COMMON = ["name", "label"];
-export const KINDS: { id: string; label: string; says: string; fields: string[] }[] = [
+export const KINDS: Spec["kinds"] = [
   { id: "awsbatch", label: "AWS Batch", says: "Steps on Batch; files via S3",
     fields: ["region", "queue", "bucket", "prefix", "cli_path", "access_key_id", "secret_access_key"] },
   { id: "azurebatch", label: "Azure Batch", says: "Steps on Batch pools; files via Blob",
@@ -27,9 +41,44 @@ export const KINDS: { id: string; label: string; says: string; fields: string[] 
     fields: ["host", "port", "user", "host_key", "private_key", "remote_root", "scheduler", "queue",
              "shared_here", "shared_there"] },
 ];
-const MULTILINE = new Set(["host_key", "private_key"]);
 const KIND_LABEL: { [kind: string]: string } = { local: "This machine", awsbatch: "AWS Batch",
   azurebatch: "Azure Batch", ssh: "Cluster over SSH" };
+
+export const RUNNERS_SPEC: Spec = {
+  noun: "place to run", adding: "Add a place to run", ariaList: "Places to run",
+  intro: "This machine is always there. Add AWS Batch, Azure Batch or a cluster over SSH: results come back here, and the files a run uses are copied for that run only.",
+  empty: "",
+  kinds: KINDS, common: COMMON, multiline: new Set(["host_key", "private_key"]), kindLabel: KIND_LABEL,
+  listPath: "/api/wiener/runners", queryKey: "runners", checkPath: (n) => `/api/wiener/runners/${encodeURIComponent(n)}/check`,
+  checkUnsavedPath: "/api/wiener/runners/check",
+  items: (page) => {
+    const p = page as RunnersPage | undefined;
+    return { items: (p?.runners ?? []).map((r) => ({ ...r, local: r.kind === "local",
+               summary: `${r.summary}${r.destination ? ` · copies to ${r.destination}` : ""}` })),
+             unusable: p?.unusable ?? [] };
+  },
+};
+
+/** `running.sources` (#516): buckets and containers a lab's data already sits in, read in place. */
+export const SOURCE_KINDS: Spec["kinds"] = [
+  { id: "s3", label: "Amazon S3", says: "A bucket, read with a key that can list and read it",
+    fields: ["region", "bucket", "prefix", "access_key_id", "secret_access_key"] },
+  { id: "azure", label: "Azure Blob", says: "A container, read with its storage account key",
+    fields: ["storage_account", "storage_account_key", "container", "prefix"] },
+];
+
+export const SOURCES_SPEC: Spec = {
+  noun: "cloud source", adding: "Add cloud data", ariaList: "Cloud data",
+  intro: "A bucket or container your data already sits in. Data lists its folders and measures each file's first 4 MB; runs read the files where they are. Comeni only reads it.",
+  empty: "No cloud data yet.",
+  kinds: SOURCE_KINDS, common: COMMON, multiline: new Set(), kindLabel: { s3: "Amazon S3", azure: "Azure Blob" },
+  listPath: "/api/wiener/sources", queryKey: "sources", checkPath: (n) => `/api/wiener/sources/${encodeURIComponent(n)}/check`,
+  checkUnsavedPath: "/api/wiener/sources/check",
+  items: (page) => {
+    const p = page as SourcesPage | undefined;
+    return { items: (p?.sources ?? []).map((s) => ({ ...s, summary: s.uri })), unusable: p?.unusable ?? [] };
+  },
+};
 
 const nameOf = (field: Field) => field.key.split(".").pop() as string;
 /** A field's help without the "AWS:" kind prefix the shared record needs in other menus. */
@@ -51,15 +100,25 @@ export function ago(iso: string, now = Date.now()): string {
  *  configured runner, each with its last check and what it found; one that cannot be used is
  *  listed with why rather than left out. Adding or editing opens a form showing only that kind's
  *  fields, with a multi-line key that stays hidden and a check before saving. */
-export function Runners({ entry, onWrite }: { entry: Entry; onWrite: (value: unknown) => void }) {
+export function Runners(props: { entry: Entry; onWrite: (value: unknown) => void }) {
+  return <Editor spec={RUNNERS_SPEC} {...props} />;
+}
+
+/** **Settings → Running → Cloud data** (#516): the same editor, for sources. */
+export function Sources(props: { entry: Entry; onWrite: (value: unknown) => void }) {
+  return <Editor spec={SOURCES_SPEC} {...props} />;
+}
+
+function Editor({ spec, entry, onWrite }: { spec: Spec; entry: Entry; onWrite: (value: unknown) => void }) {
   const client = useQueryClient();
   const fields = (entry.setting.fields ?? []) as unknown as Field[];
   const stored = ((entry.shown.value as Stored[] | null) ?? []).filter((r) => !r.locked);
-  const page = useQuery({ queryKey: ["runners"], queryFn: () => fromWiener<RunnersPage>("/api/wiener/runners"), retry: false });
+  const listKey = [spec.queryKey];
+  const page = useQuery({ queryKey: listKey, queryFn: () => fromWiener<unknown>(spec.listPath), retry: false });
   const [editing, setEditing] = useState<Stored | "new" | null>(null);
   const check = useMutation({
-    mutationFn: (name: string) => toWiener<Checked>(`/api/wiener/runners/${encodeURIComponent(name)}/check`, {}),
-    onSettled: () => void client.invalidateQueries({ queryKey: ["runners"] }),
+    mutationFn: (name: string) => toWiener<Checked>(spec.checkPath(name), {}),
+    onSettled: () => void client.invalidateQueries({ queryKey: listKey }),
   });
 
   /** Every stored record as it is sent back: a secret as `null`, which keeps what is stored. */
@@ -71,17 +130,16 @@ export function Runners({ entry, onWrite }: { entry: Entry; onWrite: (value: unk
     const others = stored.filter((r) => r.name !== replacing).map(plain);
     onWrite([...others, record]);
     setEditing(null);
-    void client.invalidateQueries({ queryKey: ["runners"] });
+    void client.invalidateQueries({ queryKey: listKey });
   };
   const remove = (name: string) => {
     onWrite(stored.filter((r) => r.name !== name).map(plain));
-    void client.invalidateQueries({ queryKey: ["runners"] });
+    void client.invalidateQueries({ queryKey: listKey });
   };
-  const runners = page.data?.runners ?? [];
-  const unusable = page.data?.unusable ?? [];
+  const { items, unusable } = spec.items(page.data);
 
   if (editing) {
-    return <RunnerForm fields={fields} initial={editing === "new" ? null : editing}
+    return <ItemForm spec={spec} fields={fields} initial={editing === "new" ? null : editing}
                        taken={stored.map((r) => String(r.name))}
                        onCancel={() => setEditing(null)}
                        onSave={(record) => save(record, editing === "new" ? undefined : String(editing.name))} />;
@@ -89,22 +147,20 @@ export function Runners({ entry, onWrite }: { entry: Entry; onWrite: (value: unk
   return (
     <div className="flex flex-col gap-3 w-full">
       <div className="flex items-start gap-4 flex-wrap">
-        <p className="m-0 flex-1 min-w-[240px] text-[13px] text-ink-3 leading-[1.5]">
-          This machine is always there. Add AWS Batch, Azure Batch or a cluster over SSH: results come back
-          here, and the files a run uses are copied for that run only.
-        </p>
+        <p className="m-0 flex-1 min-w-[240px] text-[13px] text-ink-3 leading-[1.5]">{spec.intro}</p>
         <button type="button" onClick={() => setEditing("new")}
                 className="h-[40px] px-4 rounded-button border-0 bg-action text-on-action shadow-raise text-[14px] font-semibold cursor-pointer">
-          Add a place to run
+          {spec.adding}
         </button>
       </div>
-      {page.error && <p role="alert" className="m-0 text-[13px] text-needs-you-ink">The run service did not answer, so the places to run cannot be shown.</p>}
-      <ul aria-label="Places to run" className="list-none m-0 p-0 flex flex-col gap-2">
-        {runners.map((r) => (
-          <PlaceCard key={r.name} runner={r} checking={check.isPending && check.variables === r.name}
-                     onCheck={r.kind === "local" ? undefined : () => check.mutate(r.name)}
-                     onEdit={r.kind === "local" ? undefined : () => setEditing(stored.find((s) => s.name === r.name) ?? null)}
-                     onRemove={r.kind === "local" ? undefined : () => remove(r.name)} />
+      {page.error && <p role="alert" className="m-0 text-[13px] text-needs-you-ink">The run service did not answer, so this list cannot be shown.</p>}
+      {!page.isPending && !items.length && !unusable.length && spec.empty && <p className="m-0 text-[13px] text-ink-3">{spec.empty}</p>}
+      <ul aria-label={spec.ariaList} className="list-none m-0 p-0 flex flex-col gap-2">
+        {items.map((r) => (
+          <PlaceCard key={r.name} item={r} kindLabel={spec.kindLabel} checking={check.isPending && check.variables === r.name}
+                     onCheck={r.local ? undefined : () => check.mutate(r.name)}
+                     onEdit={r.local ? undefined : () => setEditing(stored.find((s) => s.name === r.name) ?? null)}
+                     onRemove={r.local ? undefined : () => remove(r.name)} />
         ))}
         {unusable.map((u) => (
           <li key={u.name} aria-label={`${u.name}, cannot be used`}
@@ -125,12 +181,12 @@ export function Runners({ entry, onWrite }: { entry: Entry; onWrite: (value: unk
   );
 }
 
-function PlaceCard({ runner, checking, onCheck, onEdit, onRemove }: {
-  runner: RunnerView; checking: boolean; onCheck?: () => void; onEdit?: () => void; onRemove?: () => void;
+function PlaceCard({ item: runner, kindLabel, checking, onCheck, onEdit, onRemove }: {
+  item: Item; kindLabel: Record<string, string>; checking: boolean; onCheck?: () => void; onEdit?: () => void; onRemove?: () => void;
 }) {
   const problems = runner.problems ?? [];
   const [confirming, setConfirming] = useState(false);
-  const status = runner.kind === "local" ? { text: "Ready", bad: false }
+  const status = runner.local ? { text: "Ready", bad: false }
     : !runner.checked_at ? { text: "Not checked yet", bad: false, quiet: true }
     : problems.length ? { text: `${problems.length} ${problems.length === 1 ? "problem" : "problems"}`, bad: true }
     : { text: `Checked ${ago(runner.checked_at)}`, bad: false };
@@ -139,9 +195,9 @@ function PlaceCard({ runner, checking, onCheck, onEdit, onRemove }: {
         className={`flex flex-col gap-2 px-4 py-3 rounded-panel border bg-surface ${status.bad ? "border-needs-you-line" : "border-line-soft"}`}>
       <div className="flex items-center gap-4 flex-wrap">
         <span className="flex-1 min-w-[220px] flex flex-col gap-[3px]">
-          <span className="text-[14px] font-semibold text-ink">{runner.kind === "local" ? "This machine" : runner.label}
-            {runner.kind !== "local" && <span className="font-medium text-ink-3"> · {KIND_LABEL[runner.kind] ?? runner.kind}</span>}</span>
-          <span className="text-[12.5px] text-ink-3 break-words">{runner.summary}{runner.destination ? ` · copies to ${runner.destination}` : ""}</span>
+          <span className="text-[14px] font-semibold text-ink">{runner.local ? "This machine" : runner.label}
+            {!runner.local && <span className="font-medium text-ink-3"> · {kindLabel[runner.kind] ?? runner.kind}</span>}</span>
+          <span className="text-[12.5px] text-ink-3 break-words">{runner.summary}</span>
         </span>
         <span data-testid={`status-${runner.name}`}
               className={`flex items-center gap-[6px] text-[12.5px] font-semibold whitespace-nowrap ${status.bad ? "text-needs-you-ink" : "quiet" in status ? "text-ink-3" : "text-done-ink"}`}>
@@ -172,18 +228,18 @@ function PlaceCard({ runner, checking, onCheck, onEdit, onRemove }: {
   );
 }
 
-/** Adding or editing one place to run. A stored secret is shown as set and kept unless replaced. */
-function RunnerForm({ fields, initial, taken, onCancel, onSave }: {
-  fields: Field[]; initial: Stored | null; taken: string[];
+/** Adding or editing one item. A stored secret is shown as set and kept unless replaced. */
+function ItemForm({ spec, fields, initial, taken, onCancel, onSave }: {
+  spec: Spec; fields: Field[]; initial: Stored | null; taken: string[];
   onCancel: () => void; onSave: (record: Stored) => void;
 }) {
   const byName = Object.fromEntries(fields.map((f) => [nameOf(f), f]));
-  const [kind, setKind] = useState(String(initial?.kind ?? "awsbatch"));
+  const [kind, setKind] = useState(String(initial?.kind ?? spec.kinds[0].id));
   const [values, setValues] = useState<{ [field: string]: string }>(() => Object.fromEntries(
     fields.filter((f) => f.kind !== "secret").map((f) => [nameOf(f), String(initial?.[nameOf(f)] ?? f.default ?? "")])));
   const [secrets, setSecrets] = useState<{ [field: string]: string }>({});
   const [replacing, setReplacing] = useState<{ [field: string]: boolean }>({});
-  const shown = [...COMMON, ...(KINDS.find((k) => k.id === kind)?.fields ?? [])];
+  const shown = [...spec.common, ...(spec.kinds.find((k) => k.id === kind)?.fields ?? [])];
   const editingName = initial ? String(initial.name) : null;
   const nameTaken = values.name && values.name !== editingName && taken.includes(values.name);
 
@@ -197,7 +253,7 @@ function RunnerForm({ fields, initial, taken, onCancel, onSave }: {
     return [name, values[name] === "" ? null : values[name]];
   }));
   const check = useMutation({
-    mutationFn: () => toWiener<Checked>("/api/wiener/runners/check", { record: record() }),
+    mutationFn: () => toWiener<Checked>(spec.checkUnsavedPath, { record: record() }),
   });
 
   const control = (name: string) => {
@@ -209,7 +265,7 @@ function RunnerForm({ fields, initial, taken, onCancel, onSave }: {
     const help = <span id={`${id}-help`} className="text-[12px] text-ink-3">{helpOf(f)}</span>;
     if (f.kind === "secret" && stored?.set && !replacing[name]) {
       return (
-        <div key={name} className={`flex flex-col gap-[6px] ${MULTILINE.has(name) ? "sm:col-span-2" : ""}`}>
+        <div key={name} className={`flex flex-col gap-[6px] ${spec.multiline.has(name) ? "sm:col-span-2" : ""}`}>
           <span className="text-[13px] font-semibold text-ink-2">{f.label}</span>
           <span className="flex items-center gap-3 text-[13px] text-ink-2">{stored.last4 ? `Set, ending ${stored.last4}` : "Set"}
             <button type="button" className="border-0 bg-transparent p-0 text-now-ink font-semibold cursor-pointer"
@@ -226,7 +282,7 @@ function RunnerForm({ fields, initial, taken, onCancel, onSave }: {
         </div>
       );
     }
-    if (MULTILINE.has(name)) {
+    if (spec.multiline.has(name)) {
       const secret = f.kind === "secret";
       return (
         <div key={name} className="flex flex-col gap-[6px] sm:col-span-2">{label}
@@ -249,16 +305,16 @@ function RunnerForm({ fields, initial, taken, onCancel, onSave }: {
   };
 
   return (
-    <section aria-label={initial ? `Edit ${editingName}` : "Add a place to run"}
+    <section aria-label={initial ? `Edit ${editingName}` : spec.adding}
              className="w-full flex flex-col gap-5 p-5 rounded-panel border border-line bg-surface">
       <header className="flex flex-col gap-1">
-        <h3 className="m-0 text-[17px] font-semibold text-ink">{initial ? `Edit ${String(initial.label || editingName)}` : "Add a place to run"}</h3>
-        <p className="m-0 text-[13px] text-ink-2 leading-[1.5]">Results come back to this machine. The files a run uses are copied there for that run only, and deleted with it. Keys are stored sealed.</p>
+        <h3 className="m-0 text-[17px] font-semibold text-ink">{initial ? `Edit ${String(initial.label || editingName)}` : spec.adding}</h3>
+        <p className="m-0 text-[13px] text-ink-2 leading-[1.5]">{spec.intro} Keys are stored sealed.</p>
       </header>
       <fieldset className="m-0 p-0 border-0 flex flex-col gap-2">
         <legend className="mb-2 text-[13px] font-semibold text-ink-2">Kind</legend>
         <div className="grid gap-[10px] sm:grid-cols-3">
-          {KINDS.map((k) => (
+          {spec.kinds.map((k) => (
             <button key={k.id} type="button" aria-pressed={k.id === kind} onClick={() => { setKind(k.id); check.reset(); }}
                     className={`flex flex-col items-start gap-1 px-[14px] py-3 rounded-panel text-left cursor-pointer ${k.id === kind ? "border-2 border-action bg-now-soft" : "border border-line-2 bg-surface m-[1px]"}`}>
               <span className="text-[14px] font-semibold text-ink">{k.label}</span>
@@ -270,7 +326,7 @@ function RunnerForm({ fields, initial, taken, onCancel, onSave }: {
       <div className="grid gap-x-4 gap-y-[14px] sm:grid-cols-2">
         {shown.map(control)}
       </div>
-      {nameTaken && <p role="alert" className="m-0 text-[13px] text-needs-you-ink">Another place to run is already called {values.name}.</p>}
+      {nameTaken && <p role="alert" className="m-0 text-[13px] text-needs-you-ink">Another {spec.noun} is already called {values.name}.</p>}
       <section aria-label="Check" className="border-t border-line-soft pt-4 flex flex-col gap-[10px]">
         <div className="flex items-center gap-3 flex-wrap">
           <button type="button" onClick={() => check.mutate()} disabled={check.isPending || !values.name}
@@ -278,14 +334,14 @@ function RunnerForm({ fields, initial, taken, onCancel, onSave }: {
             {check.isPending ? "Checking…" : "Check before saving"}
           </button>
           <span className="text-[12.5px] text-ink-3">
-            {check.data ? "Checked just now. You can save with a problem; runs are not offered here until it is fixed."
+            {check.data ? `Checked just now. You can save with a problem; this ${spec.noun} is not offered until it is fixed.`
               : "Connects with these settings and checks what a run needs. Nothing is saved yet."}
           </span>
         </div>
         {check.data && (
           <ul aria-label="What the check found" className="list-none m-0 p-0 flex flex-col gap-[6px] text-[13.5px]">
             {check.data.ok
-              ? <li className="flex items-center gap-[10px]"><span aria-hidden className="w-2 h-2 rounded-full bg-done" />Everything a run needs is there.</li>
+              ? <li className="flex items-center gap-[10px]"><span aria-hidden className="w-2 h-2 rounded-full bg-done" />Everything it needs is there.</li>
               : check.data.problems.map((p) => (
                   <li key={p} className="flex items-center gap-[10px]"><span aria-hidden className="w-2 h-2 rounded-full bg-needs-you shrink-0" />{p}</li>
                 ))}
@@ -297,7 +353,7 @@ function RunnerForm({ fields, initial, taken, onCancel, onSave }: {
         <button type="button" onClick={onCancel} className="h-[40px] px-4 rounded-button border border-line-2 bg-surface text-[14px] text-ink-2 cursor-pointer">Cancel</button>
         <button type="button" disabled={!values.name || !!nameTaken} onClick={() => onSave(record())}
                 className="h-[40px] px-[18px] rounded-button border-0 bg-action text-on-action shadow-raise text-[14px] font-semibold cursor-pointer disabled:opacity-60">
-          Save this place to run
+          Save this {spec.noun}
         </button>
       </footer>
     </section>

@@ -8,9 +8,9 @@ from mendel_api.authoring.types import SampleFact
 from mendel_api.db import session_scope
 from mendel_api.models import AnalysisData
 from mendel_api.services import decisions, inspect, registry
-from mendel_api.services.data import roots, rule
+from mendel_api.services.data import rule
+from mendel_api.services.data.files import file_of
 from mendel_api.services.data.rule import Fix, Rule
-from mendel_api.services.data.scan import _head
 from mendel_api.services.data.types import DataSample
 from mendel_api.settings import settings
 
@@ -47,10 +47,10 @@ def _regroup(row: AnalysisData) -> None:
             else:
                 # Only a newly paired/split sample needs measuring. No directory traversal or
                 # reads of other samples; paths are rechecked before opening affected files.
-                safe = [roots.inside_roots(path, settings.data_roots) for path in chosen]
-                sizes = tuple(p.stat().st_size for p in safe)
+                safe = [file_of(path, settings.data_roots) for path in chosen]
+                sizes = tuple(p.size() for p in safe)
                 found = inspect.inspect_sample(
-                    [(p.name, _head(p, inspect.HEAD_BYTES)) for p in safe],
+                    [(p.name, p.head(inspect.HEAD_BYTES)) for p in safe],
                     registry.stack(),
                     None,
                     sizes=sizes,

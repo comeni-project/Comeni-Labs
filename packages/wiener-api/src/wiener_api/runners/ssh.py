@@ -134,6 +134,9 @@ class SshRunner(Runner):
         where = f"{self.config.user}@{self.config.host}"
         return f"{where} · {SCHEDULER_LABEL[self.config.scheduler]}"
 
+    def reads_source(self, source) -> str | None:
+        return f"{self.label} does not read cloud data yet: the cluster would need its keys"
+
     def reads_in_place(self, path: str) -> bool:
         return (self._shared(os.path.realpath(path)) or self._shared(path)) is not None
 

@@ -107,7 +107,8 @@ def test_what_a_run_would_copy_is_counted_before_it_is_launched(client, aws, tmp
         "reads": {"stage": [{"sample": "S", "files": [str(data / "a.fq.gz"),
                                                        str(data / "b.fq.gz")]}]},
         "again": str(data / "a.fq.gz"), "elsewhere": "/etc/passwd", "n": 3}}).json()
-    assert got == {"destination": "s3://lab-bucket/comeni/", "in_place": 0, "files": 2, "bytes": 15}
+    assert got == {"destination": "s3://lab-bucket/comeni/", "in_place": 0, "files": 2, "bytes": 15,
+                   "cannot": []}
     local = client.post("/api/wiener/runners/local/copies", json={"params": {
         "again": str(data / "a.fq.gz")}}).json()
     assert (local["in_place"], local["files"]) == (1, 0)

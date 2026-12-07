@@ -322,13 +322,24 @@ async def _rescan(draft_id: str, change) -> AnalysisDataView:
     return await run_in_threadpool(_current_view, draft_id)
 
 
+def _ticked(folder: str) -> str:
+    """A local folder checked against the data roots; a cloud folder (#516) as its URI, ending in
+    `/`. Mendel's API holds no keys, so a cloud folder is checked when the worker lists it
+    through Wiener, which refuses one outside every configured source."""
+    if folder.startswith(("s3://", "az://")):
+        rest = folder.split("://", 1)[1]
+        if not rest or ".." in rest.split("/") or any(c in folder for c in "\\\n\r\t"):
+            raise ValueError(coded("MI0221", f"{folder} is not a cloud folder Comeni can read"))
+        return folder.rstrip("/") + "/"
+    return str(roots.inside_folder(folder, settings.person_roots))
+
+
 @router.put("/{draft_id}/folders", operation_id="tickDataFolders",
             summary="Tick the folders an analysis reads, and scan them", responses=REFUSES)
 async def tick_folders(draft_id: str, body: Folders) -> AnalysisDataView:
     """Each folder is checked against the data roots, then the scan is queued: the page polls
     `readAnalysisData` while it runs."""
-    ticked = await run_in_threadpool(
-        lambda: sorted({str(roots.inside_folder(f, settings.person_roots)) for f in body.folders}))
+    ticked = await run_in_threadpool(lambda: sorted({_ticked(f) for f in body.folders}))
     return await _rescan(draft_id, lambda row: setattr(row, "folders", ticked))
 
 

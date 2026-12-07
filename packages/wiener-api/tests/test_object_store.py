@@ -100,3 +100,22 @@ def test_a_missing_container_is_a_store_error_naming_it_and_no_key(tmp_path):
     with pytest.raises(StoreError) as refused:
         gone.put(_file(tmp_path), "x")
     assert "no-such-container" in str(refused.value) and AZURITE_KEY not in str(refused.value)
+
+
+def test_a_folder_lists_its_own_files_with_size_and_version_and_its_sub_folders(store, tmp_path):
+    store.put(_file(tmp_path, "a.fq.gz", b"aaaa"), "data/run1/a.fq.gz")
+    store.put(_file(tmp_path, "b.fq.gz", b"bb"), "data/run1/b.fq.gz")
+    store.put(_file(tmp_path, "c.fq.gz", b"c"), "data/run1/lane2/c.fq.gz")
+    store.put(_file(tmp_path, "d.fq.gz", b"d"), "data/run10/d.fq.gz")
+    listed = store.list("data/run1")
+    assert [(f.name, f.size) for f in listed.files] == [("a.fq.gz", 4), ("b.fq.gz", 2)]
+    assert all(f.version for f in listed.files), "a version to key reuse on (#570)"
+    assert listed.folders == ["lane2"]
+    assert store.list("data").folders == ["run1", "run10"]
+    assert store.list("nothing-here").files == []
+
+
+def test_a_head_is_the_first_bytes_only(store, tmp_path):
+    store.put(_file(tmp_path, "a.fq.gz", b"0123456789"), "data/a.fq.gz")
+    assert store.head("data/a.fq.gz", 4) == b"0123"
+    assert store.head("data/a.fq.gz", 100) == b"0123456789"

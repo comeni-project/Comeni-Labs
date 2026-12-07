@@ -4056,3 +4056,31 @@ MW0105:
     A shell beside a run is host-level control (#525). For a run whose steps ran on a remote
     service it would be a shell on this machine dressed as one on the runner, so it is not offered
     (safety audit D6).
+MW0106:
+  emitted_by: wiener-api
+  concern: workflow
+  says: "this place cannot read the cloud data the run names"
+  fires_on: [run]
+  refuses: true
+  fix: |
+    Choose another place under Run on ▾: this machine reads S3 and Azure Blob with the source's
+    keys, AWS Batch reads S3 with its own key, and Azure Batch reads Blob in its own storage
+    account. A cluster over SSH does not read cloud data yet.
+  explanation: |
+    Cloud data is read where it is, never downloaded to make it readable. A place whose tasks
+    cannot reach the source with keys it holds is refused, naming why, rather than run to fail.
+MW0108:
+  emitted_by: wiener-api
+  concern: workflow
+  says: "these cloud samples cannot be read in place"
+  fires_on: [run]
+  refuses: true
+  fix: |
+    Name each sample's files as the pipeline pairs them (`S1_R1.fq.gz` and `S1_R2.fq.gz`), keep
+    them in one folder with no other matching file, or use a pipeline that takes a samplesheet,
+    which names each file where it is.
+  explanation: |
+    Some pipelines read samples from one folder by file name, so Comeni links each sample's files
+    into the run's folder under its sample's name. A cloud object cannot be renamed without being
+    copied, and cloud data is read in place (#516). So the files must already be named so, in one
+    folder that holds nothing else the pattern would also read.

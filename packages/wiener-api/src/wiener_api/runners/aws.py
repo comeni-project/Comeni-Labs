@@ -69,6 +69,10 @@ class AwsBatchRunner(BatchRunner):
     def summary(self) -> str:
         return f"{self.config.region} · queue {self.config.queue}"
 
+    def reads_source(self, source) -> str | None:
+        """S3 in place, with this runner's own key, which must be able to read the bucket."""
+        return None if source.kind == "s3" else f"{self.label} reads S3 data only"
+
     def environment(self) -> dict[str, str]:
         return {
             "AWS_ACCESS_KEY_ID": self.config.access_key_id,

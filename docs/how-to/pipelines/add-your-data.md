@@ -24,6 +24,9 @@ Files are paired by name (`_R1` and `_R2`, or `_1` and `_2`, any case, with Illu
 Any other file is a sample of its own, and a sample name met twice is numbered (`S1`, `S1#2`). A
 link that leads outside the data folder is skipped, never followed.
 
+Data already in an S3 bucket or an Azure Blob container is read where it is: see
+[Use data in cloud storage](cloud-data.md).
+
 ## Add conditions and batches
 
 **+ Add column** on the samples table adds a column you type into, one sample at a time. Use it

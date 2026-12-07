@@ -15,10 +15,11 @@ def test_running_is_reported_with_each_value(monkeypatch, session):
     assert rows["running.runtime"]["value"] == settings.container_profile
     assert rows["running.token"]["value"].startswith("open")
     assert rows["running.telemetry"]["value"] == "off"
-    # Reported from Wiener's own environment, so locked; the runners are the one thing a person
-    # adds here (#618).
-    assert all(shown["locked"] for key, shown in rows.items() if key != "running.runners")
-    assert not rows["running.runners"]["locked"]
+    # Reported from Wiener's own environment, so locked; the places to run (#618) and the cloud
+    # data sources (#516) are what a person adds here.
+    added = {"running.runners", "running.sources"}
+    assert all(shown["locked"] for key, shown in rows.items() if key not in added)
+    assert not any(rows[key]["locked"] for key in added)
 
 
 def test_the_token_is_never_served(monkeypatch, session):

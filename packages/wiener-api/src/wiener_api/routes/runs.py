@@ -341,14 +341,29 @@ async def submit(body: SubmitRequest) -> RunAccepted:
         # **A run reads only from the data folders** (#508): every path a value names resolves
         # inside them, or this run's own pipeline, never another run's. Unconfigured, there is
         # nothing to check against.
-        if settings.data_roots:
-            given = {k: v.model_dump() if isinstance(v, Staged) else v
-                     for k, v in body.params.items()}
+        given = {k: v.model_dump() if isinstance(v, Staged) else v
+                 for k, v in body.params.items()}
+        from wiener_api import sources as cloud
+
+        known = cloud.of_installation() if launcher.cloud_uris(given) else cloud.Sources({})
+        if settings.data_roots or launcher.cloud_uris(given):
             outside = launcher.paths_outside(
-                given, [*settings.data_roots, settings.artifact_root / body.artifact_id])
+                given, [*settings.data_roots, settings.artifact_root / body.artifact_id],
+                owned=lambda uri: known.owner(uri) is not None)
             if outside:
                 raise HTTPException(status_code=422, detail=coded(
                     "MW0103", f"{outside[0]} is outside the folders runs read from"))
+        # **Cloud data is read in place** (#516): by a place that can read it, never copied.
+        if launcher.staged_cloud(given):
+            _, why = launcher.cloud_patterns(given, known)
+            if why:
+                raise HTTPException(status_code=422, detail=coded(
+                    "MW0108", f"these cloud samples cannot be read in place: {why}"))
+        read = sorted({s.name: s for u in launcher.cloud_uris(given)
+                       if (s := known.owner(u))}.values(), key=lambda s: s.name)
+        cannot = chosen.cannot_read(read)
+        if cannot:
+            raise HTTPException(status_code=422, detail=coded("MW0106", cannot[0]))
         # `""` means "run without it" only for an input the pipeline takes as optional (#460).
         optional = optional_holes(body.artifact_id)
         empty = sorted(name for name, value in body.params.items()

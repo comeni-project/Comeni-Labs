@@ -38,6 +38,7 @@ export function RunOn({ runners, unusable, chosen, onChoose, onRun, disabled, se
   const box = useRef<HTMLDivElement>(null);
   const place = runners.find((r) => r.name === chosen);
   const label = !place || place.kind === "local" ? "this machine" : place.label;
+  const blocked = (useCopies(place, params).data?.cannot ?? []).length > 0;
   useEffect(() => {
     if (!open) return;
     const away = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
@@ -49,7 +50,7 @@ export function RunOn({ runners, unusable, chosen, onChoose, onRun, disabled, se
   return (
     <div ref={box} className="relative">
       <div className="flex h-[42px] rounded-button overflow-hidden shadow-raise">
-        <button type="button" onClick={onRun} disabled={disabled || sending}
+        <button type="button" onClick={onRun} disabled={disabled || sending || blocked}
                 className="px-[20px] border-0 bg-action text-on-action shadow-raise text-[14.5px] font-semibold cursor-pointer disabled:bg-line-soft disabled:text-ink-3 disabled:cursor-not-allowed">
           {sending ? "Starting…" : `Run on ${label}`}
         </button>
@@ -87,8 +88,9 @@ function PlaceOption({ runner, selected, params, onPick }: {
   runner: Runner; selected: boolean; params: Params; onPick: () => void;
 }) {
   const copies = useCopies(runner, params);
-  const status = statusOf(runner);
-  const ok = usable(runner);
+  const cannot = copies.data?.cannot ?? [];
+  const status = cannot.length ? { text: `Can't read this data: ${cannot[0]}`, tone: "bad" as const } : statusOf(runner);
+  const ok = usable(runner) && !cannot.length;
   return (
     <button type="button" role="option" aria-selected={selected} aria-disabled={!ok} disabled={!ok} onClick={onPick}
             className={`flex flex-col items-start gap-[3px] w-full px-3 py-[10px] rounded-control text-left border cursor-pointer disabled:cursor-not-allowed
@@ -123,7 +125,10 @@ export function WhatHappens({ runner, params, machine }: {
     : `Nextflow runs here; each step runs on ${KIND[runner.kind] ?? runner.kind} (${runner.summary}).`;
   const facts = local
     ? [machine ? `Every step runs here: ${machine.cpus} cores, ${Math.round(machine.memory_free_gb)} GB free now.` : "Every step runs here.",
-       "Files are read where they are.", "Results go to this run's folder."]
+       copies.data?.in_place
+         ? `Files are read where they are, cloud files with their source's keys, which only Nextflow is given.`
+         : "Files are read where they are.",
+       "Results go to this run's folder."]
     : [head,
        ...(copies.data?.in_place ? [`${copies.data.in_place} ${copies.data.in_place === 1 ? "file is" : "files are"} read in place.`] : []),
        "Results come back to this run's folder."];
@@ -133,7 +138,12 @@ export function WhatHappens({ runner, params, machine }: {
       <ul className="m-0 pl-[18px] flex flex-col gap-[6px] text-[13px] leading-[1.5] text-ink">
         {facts.map((f) => <li key={f}>{f}</li>)}
       </ul>
-      {!local && (
+      {(copies.data?.cannot ?? []).length > 0 && (
+        <p role="alert" className="m-0 px-3 py-[10px] rounded-control border border-needs-you-line bg-needs-you-soft text-[12.5px] text-ink leading-[1.5]">
+          This place can't read this analysis's cloud data: {copies.data!.cannot[0]}. Choose another place to run.
+        </p>
+      )}
+      {!local && !(copies.data?.cannot ?? []).length && (
         <p role="note" aria-label="What is copied" className="m-0 px-3 py-[10px] rounded-control border border-needs-you-line bg-needs-you-soft text-[12.5px] text-ink leading-[1.5]">
           {copies.data
             ? copies.data.files

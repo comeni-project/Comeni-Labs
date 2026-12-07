@@ -1,8 +1,10 @@
 """Amazon S3, as an `ObjectStore`: the only code in Wiener that calls S3."""
 
+from __future__ import annotations
+
 from pathlib import Path
 
-from wiener_api.runners.store import ObjectStore, StoreError
+from wiener_api.runners.store import Listed, Listing, ObjectStore, StoreError, _folder
 
 
 class S3Store(ObjectStore):
@@ -80,3 +82,25 @@ class S3Store(ObjectStore):
                     deleted += len(keys)
             return deleted
         return self._call("delete", run)
+
+    def list(self, prefix: str) -> Listing:
+        base = self._key(_folder(prefix)) if prefix.strip("/") else _folder(self.prefix)
+
+        def run() -> Listing:
+            files, folders = [], []
+            pages = self._client.get_paginator("list_objects_v2").paginate(
+                Bucket=self.bucket, Prefix=base, Delimiter="/")
+            for page in pages:
+                folders += [p["Prefix"][len(base):].rstrip("/")
+                            for p in page.get("CommonPrefixes", [])]
+                under = len(_folder(self.prefix))
+                files += [Listed(name=o["Key"][len(base):], key=o["Key"][under:],
+                                 size=o["Size"], version=o.get("ETag", "").strip('"'))
+                          for o in page.get("Contents", []) if o["Key"] != base]
+            return Listing(files=sorted(files, key=lambda f: f.name), folders=sorted(folders))
+        return self._call("list", run)
+
+    def head(self, key: str, size: int) -> bytes:
+        last = max(size, 1) - 1
+        return self._call("read", lambda: self._client.get_object(
+            Bucket=self.bucket, Key=self._key(key), Range=f"bytes=0-{last}")["Body"].read())

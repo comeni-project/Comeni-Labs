@@ -147,6 +147,8 @@ class Copies(BaseModel):
     """Files copied for the run."""
     bytes: int
     """The size of those copies."""
+    cannot: list[str] = []
+    """Why this place cannot read the cloud data the run names (#516); empty when it can."""
 
 
 @router.post("/{name}/copies", operation_id="previewRunnerCopies",
@@ -161,5 +163,17 @@ def preview_copies(name: str, body: CopiesIn) -> Copies:
     outside = set(launcher.paths_outside({"p": paths}, roots)) if roots else set()
     counted = [p for p in paths if p not in outside and os.path.isfile(p)]
     copied = [p for p in counted if not runner.reads_in_place(p)]
-    return Copies(destination=_destination(runner), in_place=len(counted) - len(copied),
-                  files=len(copied), bytes=sum(os.path.getsize(p) for p in copied))
+    # Cloud objects are read in place by a place that can read their source (#516).
+    cloud = launcher.cloud_uris({"p": paths})
+    cannot: list[str] = []
+    if cloud:
+        from wiener_api import sources
+
+        known = sources.of_installation()
+        read = sorted({s.name: s for u in cloud if (s := known.owner(u))}.values(),
+                      key=lambda s: s.name)
+        cannot = runner.cannot_read(read)
+    return Copies(destination=_destination(runner),
+                  in_place=len(counted) - len(copied) + len(cloud),
+                  files=len(copied), bytes=sum(os.path.getsize(p) for p in copied),
+                  cannot=cannot)

@@ -17,6 +17,7 @@ start with the [pipeline tutorial](../tutorials/first-pipeline.md).
 | Work with the builder | [The builder](pipelines/build.md) |
 | Review pipeline choices | [Reviewing decisions](pipelines/review.md) |
 | Submit a local run | [Running pipelines](pipelines/run.md) |
+| Use data in S3 or Azure Blob | [Use data in cloud storage](pipelines/cloud-data.md) |
 | Run steps on AWS Batch | [Run on AWS Batch](pipelines/run-on-aws-batch.md) |
 | Run steps on Azure Batch | [Run on Azure Batch](pipelines/run-on-azure-batch.md) |
 | Run on a cluster over SSH | [Run on a cluster over SSH](pipelines/run-on-a-cluster.md) |

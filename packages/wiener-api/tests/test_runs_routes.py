@@ -39,7 +39,9 @@ def test_an_archive_that_escapes_its_directory_is_refused(client):
 
 def test_submitting_a_run_returns_an_opaque_id_and_queues_work(client, a_bundle):
     artifact = client.post("/api/artifacts", files={"bundle": ("p.zip", a_bundle)}).json()
-    params = {"input": "s3://lab/sheet.csv", "fasta": "s3://refs/GRCh38.fa"}
+    # Local paths: a cloud URI is accepted only inside a configured source now (#516), and this
+    # test is about the id and the queue, not about where inputs come from.
+    params = {"input": "/lab/sheet.csv", "fasta": "/refs/GRCh38.fa"}
     response = client.post("/api/runs", json={"artifact_id": artifact["artifact_id"],
                                               "params": params, "executor": "local"})
     assert response.status_code == 202 and len(response.json()["run_id"]) == 32

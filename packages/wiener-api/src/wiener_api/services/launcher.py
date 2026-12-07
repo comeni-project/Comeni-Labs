@@ -237,16 +237,48 @@ def _paths(value: object) -> list[str]:
     return []
 
 
-def paths_outside(params: dict[str, object], roots: list[pathlib.Path]) -> list[str]:
+def cloud_uris(params: dict[str, object]) -> list[str]:
+    """Every cloud object a run's parameters name (`s3://`, `az://`), each once, sorted."""
+    return sorted({p for value in params.values() for p in _paths(value)
+                   if p.startswith(("s3://", "az://"))})
+
+
+def staged_cloud(params: dict[str, object]) -> dict[str, list[dict]]:
+    """Parameters whose staged samples are cloud objects (#516), by name."""
+    return {name: value["stage"] for name, value in params.items()
+            if isinstance(value, dict) and isinstance(value.get("stage"), list)
+            and any(isinstance(f, str) and f.startswith(("s3://", "az://"))
+                    for s in value["stage"] for f in s.get("files", []))}
+
+
+def cloud_patterns(params: dict[str, object], known) -> tuple[dict[str, object], str]:
+    """Each parameter of staged cloud samples as the pattern that reads them in place
+    (`sources.in_place_pattern`), or the first reason one cannot be."""
+    from wiener_api import sources
+
+    out = dict(params)
+    for name, samples in staged_cloud(params).items():
+        pattern, why = sources.in_place_pattern(samples, known)
+        if pattern is None:
+            return params, why
+        out[name] = pattern
+    return out, ""
+
+
+def paths_outside(params: dict[str, object], roots: list[pathlib.Path],
+                  owned=None) -> list[str]:
     """The paths in `params` a run may not read (#508): anything not resolving inside one of
     `roots`. **Only absolute paths are read at all**: a relative one would resolve against
     whichever folder Nextflow runs in, and a URL against a remote store, so both are refused; a
     `file://` URL is checked as the path it names. A link is followed before the check, so one
-    cannot lead out."""
+    cannot lead out. **A cloud object is read only from a configured source** (#516): `owned`
+    says whether a URI is in one; every other URL is refused."""
     resolved = [pathlib.Path(r).resolve() for r in roots]
     outside = []
     for value in params.values():
         for path in _paths(value):
+            if owned is not None and path.startswith(("s3://", "az://")) and owned(path):
+                continue
             local = path[len("file://"):] if path.startswith("file://") else path
             if "://" in local or not local.startswith("/") or local.startswith("~"):
                 outside.append(path)
@@ -332,13 +364,27 @@ def launch(run_id: str) -> bool:
             run.ended_at = datetime.now(UTC)
             return False
         (workdir / "site.config").write_text(site_config(run, runner))
+        # The cloud sources this run reads, for their keys in Nextflow's environment (#516).
+        read = _sources_read(params)
         if params:
+            # Staged cloud samples are read in place by a pattern over their folder (#516); the
+            # submit checked that one exists, so a failure now is a folder that changed since.
+            if staged_cloud(params):
+                from wiener_api import sources as cloud
+
+                params, why = cloud_patterns(params, cloud.of_installation())
+                if why:
+                    log.error(coded("MW0108", f"run {run_id}: {why}"))
+                    run.phase = RunPhase.FAILED
+                    run.ended_at = datetime.now(UTC)
+                    return False
             params = _materialise_tables(params, workdir, runner, run)
             stored.write_text(json.dumps(params, indent=2, sort_keys=True))
         argv = runner.wrap(command(run, workdir=str(workdir), has_params=bool(params),
                                    runner=runner), run, workdir)
 
-    spawned = _spawn(argv, cwd=workdir, env=runner.environment())
+    spawned = _spawn(argv, cwd=workdir, env={**runner.source_environment(read),
+                                             **runner.environment()})
 
     # **What was spawned, remembered — Plan 6 phase 1.** Until this line the `Popen` was
     # discarded where it was created, so nothing in Wiener could act on a running pipeline:
@@ -373,3 +419,15 @@ def clean_remote(run: "Run | RunRef") -> None:
         runner_for(run).clean(run)
     except (NoRunner, StoreError) as failed:
         log.warning("run %s: its remote copies were not deleted: %s", run.id, failed)
+
+
+def _sources_read(params: dict[str, object]) -> list:
+    """The configured sources a run's parameters read from, each once."""
+    uris = cloud_uris(params)
+    if not uris:
+        return []
+    from wiener_api import sources
+
+    known = sources.of_installation()
+    found = {s.name: s for uri in uris if (s := known.owner(uri)) is not None}
+    return [found[name] for name in sorted(found)]

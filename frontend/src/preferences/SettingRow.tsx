@@ -9,7 +9,7 @@ import { Collection } from "./Collection";
 import { ModelPicker } from "./ModelPicker";
 import { ModelConnections } from "./ModelConnections";
 import { Report } from "./Report";
-import { Runners } from "./Runners";
+import { Runners, Sources } from "./Runners";
 import { useQuery } from "@tanstack/react-query";
 import { get } from "../api/client";
 import type { Entry, Menu } from "./usePreferences";
@@ -191,6 +191,7 @@ function Control({
       return <Secret entry={entry} disabled={disabled} onWrite={onWrite} set={shown.set === true} last4={shown.last4 ?? null} />;
     case "collection":
       if (setting.key === "running.runners") return <Runners entry={entry} onWrite={onWrite} />;
+      if (setting.key === "running.sources") return <Sources entry={entry} onWrite={onWrite} />;
       return setting.key === "models.connections" && setting.fields.some((f) => f.key === "connection.provider")
         ? <ModelConnections entry={entry} menu={menu} /> : <Collection entry={entry} onWrite={onWrite} />;
     case "model":
