@@ -12,6 +12,6 @@ Branch `feat/516-cloud-data`, stacked on #644. Estimate: a day and a half.
       cloud files as read in place.
 - [x] 3. Mendel: the scan on `DataFile` (`LocalFile`, `CloudFile`), with no change for local
       folders; a Wiener client for the worker; ticking a cloud URI.
-- [ ] 4. Frontend: Cloud storage on the Data rail (browse, tick); a Cloud data editor in Settings;
+- [x] 4. Frontend: Cloud storage on the Data rail (browse, tick); a Cloud data editor in Settings;
       the run menu's reason for a place that cannot read a source.
 - [ ] 5. Docs (how-to), CHANGELOG, targeted tests, browser walk, full `make check`, PR.

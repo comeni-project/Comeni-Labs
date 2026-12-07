@@ -34,7 +34,8 @@ export function useCopies(runner: Runner | undefined, params: Params) {
   return useQuery({
     queryKey: ["runner-copies", runner?.name, params],
     queryFn: () => toWiener<Copies>(`/api/wiener/runners/${encodeURIComponent(runner!.name)}/copies`, { params }),
-    enabled: !!runner && runner.kind !== "local" && params !== null,
+    // This machine too when the run names cloud data (#516): whether it can read it, and how much.
+    enabled: !!runner && params !== null && (runner.kind !== "local" || JSON.stringify(params).includes("://")),
   });
 }
 

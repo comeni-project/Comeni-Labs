@@ -6,6 +6,7 @@ import { get } from "../../api/client";
 import type { components } from "../../api/schema";
 import { useTypeNames } from "../../build/living/useTypeNames";
 import { Panel } from "../../ui/Panel";
+import { CloudFolders } from "./CloudFolders";
 import { FileLocation } from "./FileLocation";
 
 type Listing = components["schemas"]["FolderListing"];
@@ -30,6 +31,11 @@ export function Start({ ticked, onTick, onCancel, usedFiles = [] }: {
   const flip = (folder: Folder) => {
     setFiles((f) => ({ ...f, [folder.path]: folder.files }));
     setChosen((c) => (c.includes(folder.path) ? c.filter((p) => p !== folder.path) : [...c, folder.path].sort()));
+  };
+  /** A cloud folder (#516), ticked by its URI beside the local ones. */
+  const flipCloud = (uri: string, count: number) => {
+    setFiles((f) => ({ ...f, [uri]: count }));
+    setChosen((c) => (c.includes(uri) ? c.filter((p) => p !== uri) : [...c, uri].sort()));
   };
   const total = chosen.reduce((n, p) => n + (files[p] ?? 0), 0);
   const only = (roots.data?.folders ?? []).length === 1;
@@ -64,9 +70,9 @@ export function Start({ ticked, onTick, onCancel, usedFiles = [] }: {
       </Panel>
       <div className="flex flex-col gap-[14px] min-w-0">
         <Readers />
+        <CloudFolders chosen={chosen} onFlip={flipCloud} />
         <Panel title="Elsewhere">
           <div className="flex flex-col gap-2 px-5 pb-4 text-[13px] text-ink-3">
-            <span className="flex justify-between">Cloud storage<span className="text-[12px]">later</span></span>
             <span className="flex justify-between">Public data by accession<span className="text-[12px]">later</span></span>
           </div>
         </Panel>

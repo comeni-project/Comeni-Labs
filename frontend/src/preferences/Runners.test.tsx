@@ -128,3 +128,11 @@ it("says how long ago a check was", () => {
   expect(ago("2026-12-07T11:57:00Z", now)).toBe("3 minutes ago");
   expect(ago("2026-12-07T09:00:00Z", now)).toBe("3 hours ago");
 });
+
+it("the same editor serves cloud data, with its own kinds and words", async () => {
+  const { SOURCES_SPEC } = await import("./Runners");
+  expect(SOURCES_SPEC.kinds.map((k) => k.id)).toEqual(["s3", "azure"]);
+  expect(SOURCES_SPEC.kinds.find((k) => k.id === "s3")!.fields).toContain("secret_access_key");
+  const { items } = SOURCES_SPEC.items({ sources: [{ name: "lab", label: "Lab", kind: "s3", uri: "s3://b/x/", problems: [] }], unusable: [] });
+  expect(items[0]).toMatchObject({ name: "lab", summary: "s3://b/x/" });
+});

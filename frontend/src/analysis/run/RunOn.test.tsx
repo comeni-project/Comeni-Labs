@@ -82,3 +82,15 @@ it("a remembered place that cannot be used now falls back to this machine", () =
   sheet();
   expect(screen.getByRole("button", { name: "Run on this machine" })).toBeTruthy();
 });
+
+it("a place that cannot read the analysis's cloud data is greyed out with why", async () => {
+  const { post } = await import("../../wiener/api/client");
+  vi.mocked(post).mockImplementation(async (url: string) => (url.includes("lab-hpc")
+    ? { destination: "h:/s", in_place: 1, files: 0, bytes: 0, cannot: ["Lab HPC does not read cloud data yet"] }
+    : { destination: "", in_place: 1, files: 0, bytes: 0, cannot: [] }) as never);
+  sheet();
+  fireEvent.click(screen.getByRole("button", { name: "Choose where it runs" }));
+  const hpc = await screen.findByRole("option", { name: /Lab HPC/ });
+  await vi.waitFor(() => expect(hpc).toBeDisabled());
+  expect(hpc).toHaveTextContent("Can't read this data: Lab HPC does not read cloud data yet");
+});
