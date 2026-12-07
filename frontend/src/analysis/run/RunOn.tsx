@@ -125,7 +125,10 @@ export function WhatHappens({ runner, params, machine }: {
     : `Nextflow runs here; each step runs on ${KIND[runner.kind] ?? runner.kind} (${runner.summary}).`;
   const facts = local
     ? [machine ? `Every step runs here: ${machine.cpus} cores, ${Math.round(machine.memory_free_gb)} GB free now.` : "Every step runs here.",
-       "Files are read where they are.", "Results go to this run's folder."]
+       copies.data?.in_place
+         ? `Files are read where they are, cloud files with their source's keys, which only Nextflow is given.`
+         : "Files are read where they are.",
+       "Results go to this run's folder."]
     : [head,
        ...(copies.data?.in_place ? [`${copies.data.in_place} ${copies.data.in_place === 1 ? "file is" : "files are"} read in place.`] : []),
        "Results come back to this run's folder."];

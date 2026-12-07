@@ -266,7 +266,7 @@ model {
   comeni.app.wiener_api.launcher -[uses]-> comeni.app.wiener_api.retention 'imports launcher, retention, stream'
   comeni.app.wiener_api.launcher -[uses]-> comeni.app.wiener_api.runners 'imports LocalRunner, Runner, runners and 1 more'
   comeni.app.wiener_api.launcher -[uses]-> comeni.app.wiener_api.settings 'imports settings'
-  comeni.app.wiener_api.launcher -[uses]-> comeni.app.wiener_api.sources 'imports sources'
+  comeni.app.wiener_api.launcher -[uses]-> comeni.app.wiener_api.sources 'imports cloud, sources'
   comeni.app.wiener_api.launcher -[uses]-> comeni.lib.comeni_core.diagnostics 'imports coded'
   comeni.app.wiener_api.launcher -[uses]-> comeni.lib.wiener_core.policy 'imports decide, IntentKind, Policy and 1 more'
   comeni.app.wiener_api.launcher -[uses]-> comeni.lib.wiener_core.state 'imports RunPhase'

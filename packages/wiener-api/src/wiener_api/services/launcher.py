@@ -243,12 +243,26 @@ def cloud_uris(params: dict[str, object]) -> list[str]:
                    if p.startswith(("s3://", "az://"))})
 
 
-def staged_cloud(params: dict[str, object]) -> list[str]:
-    """Cloud objects named as staged samples: renaming them would mean copying them (#516)."""
-    return sorted({f for value in params.values()
-                   if isinstance(value, dict) and isinstance(value.get("stage"), list)
-                   for s in value["stage"] for f in s.get("files", [])
-                   if isinstance(f, str) and f.startswith(("s3://", "az://"))})
+def staged_cloud(params: dict[str, object]) -> dict[str, list[dict]]:
+    """Parameters whose staged samples are cloud objects (#516), by name."""
+    return {name: value["stage"] for name, value in params.items()
+            if isinstance(value, dict) and isinstance(value.get("stage"), list)
+            and any(isinstance(f, str) and f.startswith(("s3://", "az://"))
+                    for s in value["stage"] for f in s.get("files", []))}
+
+
+def cloud_patterns(params: dict[str, object], known) -> tuple[dict[str, object], str]:
+    """Each parameter of staged cloud samples as the pattern that reads them in place
+    (`sources.in_place_pattern`), or the first reason one cannot be."""
+    from wiener_api import sources
+
+    out = dict(params)
+    for name, samples in staged_cloud(params).items():
+        pattern, why = sources.in_place_pattern(samples, known)
+        if pattern is None:
+            return params, why
+        out[name] = pattern
+    return out, ""
 
 
 def paths_outside(params: dict[str, object], roots: list[pathlib.Path],
@@ -353,6 +367,17 @@ def launch(run_id: str) -> bool:
         # The cloud sources this run reads, for their keys in Nextflow's environment (#516).
         read = _sources_read(params)
         if params:
+            # Staged cloud samples are read in place by a pattern over their folder (#516); the
+            # submit checked that one exists, so a failure now is a folder that changed since.
+            if staged_cloud(params):
+                from wiener_api import sources as cloud
+
+                params, why = cloud_patterns(params, cloud.of_installation())
+                if why:
+                    log.error(coded("MW0108", f"run {run_id}: {why}"))
+                    run.phase = RunPhase.FAILED
+                    run.ended_at = datetime.now(UTC)
+                    return False
             params = _materialise_tables(params, workdir, runner, run)
             stored.write_text(json.dumps(params, indent=2, sort_keys=True))
         argv = runner.wrap(command(run, workdir=str(workdir), has_params=bool(params),

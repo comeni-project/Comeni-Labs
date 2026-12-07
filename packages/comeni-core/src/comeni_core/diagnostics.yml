@@ -4072,13 +4072,15 @@ MW0106:
 MW0108:
   emitted_by: wiener-api
   concern: workflow
-  says: "cloud files cannot be staged as samples by renaming them"
+  says: "these cloud samples cannot be read in place"
   fires_on: [run]
   refuses: true
   fix: |
-    Use a pipeline that takes a samplesheet for these samples, or keep these samples in a local
-    data folder. A samplesheet names each file where it is, so cloud files are read in place.
+    Name each sample's files as the pipeline pairs them (`S1_R1.fq.gz` and `S1_R2.fq.gz`), keep
+    them in one folder with no other matching file, or use a pipeline that takes a samplesheet,
+    which names each file where it is.
   explanation: |
     Some pipelines read samples from one folder by file name, so Comeni links each sample's files
     into the run's folder under its sample's name. A cloud object cannot be renamed without being
-    copied, and cloud data is read in place (#516).
+    copied, and cloud data is read in place (#516). So the files must already be named so, in one
+    folder that holds nothing else the pattern would also read.

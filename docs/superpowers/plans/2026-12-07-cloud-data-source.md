@@ -14,4 +14,19 @@ Branch `feat/516-cloud-data`, stacked on #644. Estimate: a day and a half.
       folders; a Wiener client for the worker; ticking a cloud URI.
 - [x] 4. Frontend: Cloud storage on the Data rail (browse, tick); a Cloud data editor in Settings;
       the run menu's reason for a place that cannot read a source.
-- [ ] 5. Docs (how-to), CHANGELOG, targeted tests, browser walk, full `make check`, PR.
+- [x] 5. Docs (how-to), CHANGELOG, targeted tests, browser walk, full `make check`, PR.
+
+## Deviations
+
+- Staged samples are not refused outright: when a cloud folder's files are already named as
+  staging would name them, and nothing else there matches, the run reads them in place by that
+  pattern (`sources.in_place_pattern`). The browser walk found the example pipeline stages its
+  reads, so refusing would have made cloud data unusable with it. `MW0108` is the case where
+  they can't be.
+- The diagnostics are `MW0106` (a place that can't read the data) and `MW0108` (staged samples
+  that can't be read in place). Two sources with different keys on this machine also answer
+  `MW0106`, naming why.
+- Walked in a browser (2026-12-07) with an Azure source in Azurite, served by a walk-only wrapper
+  that points the Azure store at the emulator: a source saved and checked, browsed and ticked on
+  Data, three samples scanned through Wiener (C01–C03, paired, 150 bp), and the menu greying out
+  AWS Batch and SSH with their reasons.

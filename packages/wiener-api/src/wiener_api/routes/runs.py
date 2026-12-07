@@ -354,11 +354,11 @@ async def submit(body: SubmitRequest) -> RunAccepted:
                 raise HTTPException(status_code=422, detail=coded(
                     "MW0103", f"{outside[0]} is outside the folders runs read from"))
         # **Cloud data is read in place** (#516): by a place that can read it, never copied.
-        staged = launcher.staged_cloud(given)
-        if staged:
-            raise HTTPException(status_code=422, detail=coded(
-                "MW0108", "this pipeline reads its samples by renaming them into one folder, "
-                          "which cloud files cannot be without copying; it needs a samplesheet"))
+        if launcher.staged_cloud(given):
+            _, why = launcher.cloud_patterns(given, known)
+            if why:
+                raise HTTPException(status_code=422, detail=coded(
+                    "MW0108", f"these cloud samples cannot be read in place: {why}"))
         read = sorted({s.name: s for u in launcher.cloud_uris(given)
                        if (s := known.owner(u))}.values(), key=lambda s: s.name)
         cannot = chosen.cannot_read(read)

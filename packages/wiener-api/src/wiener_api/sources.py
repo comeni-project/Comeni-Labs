@@ -199,3 +199,52 @@ def of_installation() -> Sources:
     from wiener_api.services.installation import installation
 
     return configured(installation().get(catalogue.SOURCES))
+
+
+def _suffix(name: str) -> str:
+    return name[name.index("."):] if "." in name else ""
+
+
+def in_place_pattern(samples: list[dict], known: Sources) -> tuple[str | None, str]:
+    """Staged samples read in place from the cloud (#516), or why they cannot be.
+
+    Staging renames each sample's files into one folder (`S1_R1.fq.gz`) so Nextflow pairs them
+    by pattern. A cloud object cannot be renamed without being copied, but when the files are
+    **already named so**, all in one folder, and **nothing else there matches**, the same pattern
+    over that folder reads exactly them, in place. Answers `(pattern, "")` or `(None, why)`.
+    """
+    files = [f for s in samples for f in s.get("files", [])]
+    folders = {f.rsplit("/", 1)[0] + "/" for f in files}
+    if len(folders) != 1:
+        return None, "the samples' files are in more than one cloud folder"
+    folder = folders.pop()
+    names = {f.rsplit("/", 1)[1] for f in files}
+    suffixes = {_suffix(n) for n in names}
+    if len(suffixes) != 1:
+        return None, "the samples' files do not all end the same way"
+    suffix = suffixes.pop()
+    paired = any(len(s.get("files", [])) == 2 for s in samples)
+    for s in samples:
+        stem = str(s["sample"])
+        want = ([f"{stem}_R1{suffix}", f"{stem}_R2{suffix}"] if len(s["files"]) == 2
+                else [f"{stem}{suffix}"])
+        if [f.rsplit("/", 1)[1] for f in s["files"]] != want:
+            return None, (f"{stem}'s files are not named {' and '.join(want)}, so they would have "
+                          "to be renamed, which means copying them")
+    source = known.owner(folder)
+    if source is None:
+        return None, f"{folder} is in no cloud data source"
+    try:
+        listed = source.store.list(source.key_of(folder))
+    except StoreError as failed:
+        return None, str(failed)
+    import fnmatch
+
+    globs = [f"*_R1{suffix}", f"*_R2{suffix}"] if paired else [f"*{suffix}"]
+    matching = {f.name for f in listed.files if any(fnmatch.fnmatch(f.name, g) for g in globs)}
+    if matching != names:
+        extra = sorted(matching - names)
+        return None, (f"{folder} also holds {len(extra)} other matching file(s), such as "
+                      f"{extra[0] if extra else '?'}, which the run would read too")
+    pattern = f"{folder}*_R{{1,2}}{suffix}" if paired else f"{folder}*{suffix}"
+    return pattern, ""

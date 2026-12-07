@@ -45,6 +45,12 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
   `c3d9e1f7a604`); an unknown one is refused (`MW0104`), and no shell opens beside a remote run
   (`MW0105`). Routes: `GET /api/wiener/runners`, `…/{name}/check`, `…/{name}/copies`.
 - The launcher's place-specific parts moved behind `Runner`, with no change for local runs.
+- **Cloud data sources** (#516): `running.sources`, S3 or Azure Blob, with keys sealed in Wiener
+  (`DataSource`, `SOURCE_KINDS`). Read-only routes list sources, browse a folder and read an
+  object's head, capped at 4 MB. A run may name a cloud object only inside a source, and each
+  runner says whether it can read it in place and with what keys (`MW0106`). Staged samples are
+  read in place by a pattern over their folder when already named as they pair; otherwise the
+  run is refused (`MW0108`). `ObjectStore` gains `list` and `head`.
 - **Runs on Azure Batch** (#618): `AzureBatchRunner` with `AzureBlobStore`, through the same
   registry and template. Its auto pools and jobs are deleted when the run ends, both account keys
   reach Nextflow through its environment, and `azurebatch` is named in `site.config`, so the
@@ -61,6 +67,10 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
   Wiener seals with the same key as Mendel.
 - The vocabulary type gains `standard:`: public downloads pinned by sha256 and size, grouped into
   sets such as one release's genome and annotation (`Vocabulary.standards`, #514).
+
+- **Data reads a cloud folder** (#516) through Wiener, which holds the keys: the scan, re-pairing
+  fixes and bindings now see a `DataFile` (`LocalFile` unchanged, so nothing is measured again;
+  `CloudFile` keyed on the object's ETag). A cloud folder is ticked by its URI.
 
 ### mendel-compiler
 
@@ -84,6 +94,9 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
   rebuilt.
 - *Add a sample sheet* on Data, or drop a sheet onto the samples. A report says what joined and
   what could not be placed.
+- **Cloud storage** on Data: sources browsed and folders ticked beside local ones; **Cloud data**
+  in Settings, the same editor as Places to run; a place that can't read the analysis's cloud
+  data is greyed out on Run on … ▾ with the reason.
 - **Run on … ▾** on a new run: the run button names where the run goes, and its menu lists this
   machine and each place to run with what it does with the data and its last check; one that
   cannot be used stays listed with why. The choice is remembered per analysis. **What happens on

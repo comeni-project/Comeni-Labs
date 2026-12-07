@@ -277,3 +277,64 @@ def test_a_local_run_reading_a_source_gets_its_keys_in_the_environment_only(
     )
     for path in [p for p in workdir.rglob("*") if p.is_file()]:
         assert S3_KEY.encode() not in path.read_bytes(), path
+
+
+def test_staged_cloud_samples_named_as_staging_would_are_read_in_place_by_pattern():
+    built = _sources()
+    samples = [
+        {
+            "sample": "S1",
+            "files": ["s3://lab-data/runs/2026/S1_R1.fq.gz", "s3://lab-data/runs/2026/S1_R2.fq.gz"],
+        }
+    ]
+    assert sources.in_place_pattern(samples, built) == (
+        "s3://lab-data/runs/2026/*_R{1,2}.fq.gz",
+        "",
+    )
+    built.sources["lab-bucket"].store.objects["2026/S9_R1.fq.gz"] = b"x"
+    pattern, why = sources.in_place_pattern(samples, built)
+    assert pattern is None and "S9_R1.fq.gz" in why, "another matching file would be read too"
+    misnamed = [
+        {
+            "sample": "liver",
+            "files": ["s3://lab-data/runs/2026/S1_R1.fq.gz", "s3://lab-data/runs/2026/S1_R2.fq.gz"],
+        }
+    ]
+    pattern, why = sources.in_place_pattern(misnamed, built)
+    assert pattern is None and "liver_R1.fq.gz" in why
+
+
+def test_a_launched_run_reads_staged_cloud_samples_by_pattern_and_links_nothing(
+    a_run, session, offered, tmp_path, monkeypatch
+):
+    from wiener_api.settings import settings
+
+    monkeypatch.setattr(settings, "artifact_root", tmp_path / "artifacts")
+    monkeypatch.setattr(settings, "work_root", tmp_path / "work")
+    (settings.artifact_root / a_run.artifact_id / "modules").mkdir(parents=True)
+    launcher.write_params(
+        a_run.id,
+        {
+            "reads": {
+                "stage": [
+                    {
+                        "sample": "S1",
+                        "files": [
+                            "s3://lab-data/runs/2026/S1_R1.fq.gz",
+                            "s3://lab-data/runs/2026/S1_R2.fq.gz",
+                        ],
+                    }
+                ]
+            }
+        },
+    )
+    session.commit()
+    monkeypatch.setattr(
+        launcher, "_spawn", lambda argv, cwd, env=None: SimpleNamespace(pid=os.getpid())
+    )
+    assert launcher.launch(a_run.id)
+    import json
+
+    written = json.loads(launcher.params_path(a_run.id).read_text())
+    assert written["reads"] == "s3://lab-data/runs/2026/*_R{1,2}.fq.gz"
+    assert not (launcher.work_dir(a_run.id) / "reads").exists(), "nothing staged on this machine"

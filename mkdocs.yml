@@ -103,6 +103,7 @@ nav:
           - Build from another agent: how-to/pipelines/build-from-another-agent.md
           - Review decisions: how-to/pipelines/review.md
           - Run a pipeline: how-to/pipelines/run.md
+          - Use data in cloud storage: how-to/pipelines/cloud-data.md
           - Run on AWS Batch: how-to/pipelines/run-on-aws-batch.md
           - Run on Azure Batch: how-to/pipelines/run-on-azure-batch.md
           - Run on a cluster over SSH: how-to/pipelines/run-on-a-cluster.md
