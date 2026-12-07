@@ -39,7 +39,7 @@ export function References({ data, onAdd, onRemove }: {
   const set = data.references.length;
 
   return (
-    <div className="grid gap-[14px] items-start lg:grid-cols-[minmax(0,1fr)_340px]">
+    <div className="grid gap-[14px] items-start grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_340px]">
       <div className="flex flex-col gap-[14px] min-w-0">
         <p className="m-0 text-[13.5px] text-ink-2">
           {wanted.length

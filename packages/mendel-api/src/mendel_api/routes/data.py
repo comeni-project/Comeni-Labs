@@ -14,7 +14,7 @@ from mendel_api import identity, jobs
 from mendel_api.db import session_scope
 from mendel_api.models import AnalysisData, PipelineDraft
 from mendel_api.refusals import REFUSES
-from mendel_api.services.data import roots, rule
+from mendel_api.services.data import roots, rule, sheet
 from mendel_api.services.data.bindings import Bindings, bind
 from mendel_api.services.data.kinds import Reader
 from mendel_api.services.data.rule import Fix, Rule
@@ -451,6 +451,39 @@ def set_column(draft_id: str, body: Column) -> AnalysisDataView:
         given = dict(body.values) or dict((row.columns or {}).get(name, {}))
         row.columns = {**(row.columns or {}), name: given}
     return _change(draft_id, keep)
+
+
+class SheetIn(BaseModel):
+    """A sample sheet's text: the browser reads the file, so no path is sent."""
+
+    text: str
+
+
+class SheetJoined(BaseModel):
+    data: AnalysisDataView
+    report: sheet.SheetReport
+
+
+@router.post("/{draft_id}/sheet", operation_id="joinSampleSheet",
+             summary="Join a sample sheet's columns to the samples table", responses=REFUSES)
+def join_sheet(draft_id: str, body: SheetIn) -> SheetJoined:
+    """**One change, one rebuild** (#515): every column the sheet adds lands together, matched
+    to the samples by name, and the report names what could not be placed
+    (`services/data/sheet.py`)."""
+    report: list[sheet.SheetReport] = []
+
+    def keep(row):
+        measured = {f["measurement"] for s in (row.samples or []) for f in s["facts"]}
+        try:
+            joined = sheet.join(body.text, samples=[s["name"] for s in (row.samples or [])],
+                                measured=measured, columns=row.columns or {})
+        except sheet.NotASheet as refused:
+            raise HTTPException(status_code=422, detail=str(refused)) from None
+        except sheet.NoneMatched as refused:
+            raise ValueError(str(refused)) from None
+        row.columns = joined.columns
+        report.append(joined.report)
+    return SheetJoined(data=_change(draft_id, keep), report=report[0])
 
 
 @router.get("/{draft_id}/bindings", operation_id="readRunBindings",

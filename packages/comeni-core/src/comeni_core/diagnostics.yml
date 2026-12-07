@@ -3868,6 +3868,19 @@ MI0228:
     example when it was read from the start of a file, and the choices that read it are then
     flagged with both values. The AI may not: a model's assertion would replace a measurement of
     someone's data with no one having looked (#510).
+MI0229:
+  emitted_by: api
+  concern: workflow
+  says: "a sample sheet names no sample this analysis has"
+  fires_on: [authoring]
+  refuses: true
+  fix: |
+    Check that the sheet's first row is a header and that one column holds the sample names as
+    the Samples table shows them. A column headed `sample`, `sample_id`, `sample_name`, `name` or
+    `id` is read as the names; otherwise the first column is.
+  explanation: |
+    A sheet that matches no sample would join nothing and still look applied. It is refused, with
+    the column the names were read from, so a sheet keyed on another column is easy to spot.
 MI0300:
   emitted_by: api
   concern: settings

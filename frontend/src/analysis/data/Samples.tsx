@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
 import { DataTable, type Column } from "../../ui/DataTable";
 import { Panel } from "../../ui/Panel";
@@ -7,7 +7,7 @@ import { SourceTag } from "../../ui/SourceTag";
 import { useTypeNames } from "../../build/living/useTypeNames";
 import { useBuildCanvas } from "../run/useRuns";
 import { FileLocation } from "./FileLocation";
-import type { AnalysisData } from "./types";
+import type { AnalysisData, SheetReport } from "./types";
 import { plain } from "./values";
 
 type Sample = AnalysisData["samples"][number];
@@ -21,6 +21,8 @@ type SamplesProps = {
   undoFix: (index: number) => void;
   setCell: (column: string, sample: string, value: string) => void;
   addColumn: (name: string) => void;
+  /** Joins a sample sheet's columns (#515); resolves with what it joined. */
+  joinSheet?: (text: string) => Promise<SheetReport>;
   busy?: boolean;
 };
 
@@ -31,15 +33,75 @@ export function Samples(props: SamplesProps) {
   const ruleOpen = showRule || (data.rule.origin === "ai" && !data.rule.confirmed) || data.rule_result.unfit > 0;
   const kinds = [...new Set(data.samples.map((sample) => sample.type_id ?? null))]
     .sort((a, b) => (a ?? "").localeCompare(b ?? ""));
-  return <div className="flex flex-col gap-4">
+  const [report, setReport] = useState<SheetReport | null>(null);
+  const [over, setOver] = useState(false);
+  const { joinSheet } = props;
+  // A refusal is the page's error (`useAnalysisData`); nothing more to say here.
+  const join = joinSheet && data.samples.length
+    ? (file: File) => void file.text().then(joinSheet).then(setReport, () => setReport(null))
+    : undefined;
+  return <div data-testid="samples-drop" className={`flex flex-col gap-4 rounded-panel ${over ? "outline-2 outline-dashed outline-now" : ""}`}
+              onDragOver={join && ((e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setOver(true); } })}
+              onDragLeave={join && (() => setOver(false))}
+              onDrop={join && ((e) => {
+                e.preventDefault(); setOver(false);
+                const file = e.dataTransfer.files[0];
+                if (file) join(file);
+              })}>
     {ruleOpen && <ReadingRule data={data} setRule={setRule} confirmRule={confirmRule} />}
-    {kinds.map((kind) => <SampleTable key={kind ?? "other"} {...props} kind={kind}
+    {report && <Joined report={report} total={data.samples.length} onDismiss={() => setReport(null)} />}
+    {kinds.map((kind, index) => <SampleTable key={kind ?? "other"} {...props} kind={kind}
+      onSheet={index === 0 ? join : undefined}
       ruleOpen={ruleOpen} onShowRule={() => setShowRule(true)} />)}
   </div>;
 }
 
-function SampleTable({ data, undoFix, setCell, addColumn, busy = false, kind, ruleOpen, onShowRule }: SamplesProps & {
-  kind: string | null; ruleOpen: boolean; onShowRule: () => void;
+const few = (names: string[]) => names.length > 8 ? `${names.slice(0, 8).join(", ")} and ${names.length - 8} more` : names.join(", ");
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** What a sample sheet joined, and everything it could not place, until dismissed. */
+function Joined({ report, total, onDismiss }: { report: SheetReport; total: number; onDismiss: () => void }) {
+  const joined = report.joined ?? [];
+  const lines = [
+    report.missing?.length ? `${count(report.missing.length, "sample has", "samples have")} no row: ${few(report.missing)}.` : "",
+    report.unmatched?.length ? `${count(report.unmatched.length, "row matches", "rows match")} no sample: ${few(report.unmatched)}.` : "",
+    report.ambiguous?.length ? `${count(report.ambiguous.length, "row matches", "rows match")} two samples that differ only in case, so ${report.ambiguous.length === 1 ? "it was" : "they were"} not joined: ${few(report.ambiguous)}.` : "",
+    ...(report.skipped ?? []).map((s) => `Column ${s.column} was skipped: ${s.reason}.`),
+  ].filter(Boolean);
+  return (
+    <section role="status" aria-label="Sample sheet joined"
+             className="p-3 rounded-panel border border-line bg-surface text-[13px] text-ink-2 flex gap-3">
+      <div className="min-w-0 flex-1">
+        <p className="m-0 text-ink font-medium">
+          {joined.length
+            ? <>Joined {joined.join(", ")} for {report.matched} of {total} samples, matched by <span className="font-data">{report.sample_column}</span>.</>
+            : <>Matched {report.matched} of {total} samples by <span className="font-data">{report.sample_column}</span>, but no column was joined.</>}
+        </p>
+        {lines.length > 0 && <ul className="m-0 mt-2 pl-5">{lines.map((line) => <li key={line}>{line}</li>)}</ul>}
+      </div>
+      <button type="button" onClick={onDismiss}
+              className="self-start border-0 bg-transparent px-2 py-1 text-ink-2 cursor-pointer hover:text-ink rounded-control">
+        Dismiss
+      </button>
+    </section>
+  );
+}
+
+/** *Add a sample sheet*: the browser reads the file and sends its text, never a path. */
+function SheetButton({ onSheet, busy }: { onSheet: (file: File) => void; busy: boolean }) {
+  const input = useRef<HTMLInputElement>(null);
+  return <>
+    <button type="button" disabled={busy} onClick={() => input.current?.click()}
+            className="h-[32px] px-3 rounded-control border border-line-2 bg-surface text-[12.5px] text-now-ink cursor-pointer">
+      Add a sample sheet
+    </button>
+    <input ref={input} type="file" accept=".csv,.tsv,.txt" hidden aria-label="Sample sheet"
+           onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) onSheet(file); }} />
+  </>;
+}
+
+function SampleTable({ data, undoFix, setCell, addColumn, busy = false, kind, ruleOpen, onShowRule, onSheet }: SamplesProps & {
+  kind: string | null; ruleOpen: boolean; onShowRule: () => void; onSheet?: (file: File) => void;
 }) {
   const pipeline = useBuildCanvas(data.draft_id);
   const channels = pipeline.data?.canvas?.channels ?? [];
@@ -130,6 +192,7 @@ function SampleTable({ data, undoFix, setCell, addColumn, busy = false, kind, ru
                       className="h-[32px] px-3 rounded-control border border-line-2 bg-surface text-[12.5px] text-now-ink cursor-pointer">
                 + Add column
               </button>}
+          {onSheet && <SheetButton onSheet={onSheet} busy={busy} />}
         </span>
       }>
         <DataTable label={`${title} samples`} rows={rows} columns={columns} rowKey={(s) => s.name}
@@ -138,7 +201,8 @@ function SampleTable({ data, undoFix, setCell, addColumn, busy = false, kind, ru
           Pipeline use shows which samples enter the current pipeline; left-out samples are excluded.
           {" "}
           Columns follow the kind of data: paired reads get read 1 and read 2, assemblies one file. Add a column for a
-          condition or a batch, or for a fact nothing measured, such as strandedness.
+          condition or a batch, or for a fact nothing measured, such as strandedness, or drop a sample sheet here to
+          join its columns by sample name.
         </p>
       </Panel>
   );

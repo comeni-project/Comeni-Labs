@@ -22,6 +22,10 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
   choices stay the model's (`import_goal(keep_authors=True)`). If today's build matches the file,
   the file is kept verbatim and runs as saved; otherwise nothing is kept and the differences are
   returned.
+- **A sample sheet joins as columns** (#515): `POST /api/data/{id}/sheet` reads a CSV or TSV
+  sheet's text, matches its rows to the samples by name, ignoring case, and joins the other
+  columns in one change and one rebuild. It reports unmatched rows, samples with no row,
+  ambiguous names and skipped columns. A sheet that matches nothing is refused (`MI0229`).
 
 ### mendel-compiler
 
@@ -32,6 +36,10 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 - *Open a pipeline file* on Welcome and Home. Build shows, once, what moved when a file was
   rebuilt.
+- *Add a sample sheet* on Data, or drop a sheet onto the samples. A report says what joined and
+  what could not be placed.
+- The Data pages no longer overflow on a phone. Below the wide layout, their grid had no column
+  template, so the samples table widened the page.
 
 ## [0.0.1] - 2026-12-06
 
