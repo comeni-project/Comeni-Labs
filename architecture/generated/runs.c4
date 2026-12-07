@@ -35,6 +35,7 @@ model {
   comeni.wiener.api -[runs]-> comeni.app.wiener_api.runners
   comeni.wiener.api -[runs]-> comeni.app.wiener_api.runs
   comeni.wiener.api -[runs]-> comeni.app.wiener_api.settings
+  comeni.wiener.api -[runs]-> comeni.app.wiener_api.sources
   comeni.wiener.ingest -[runs]-> comeni.app.wiener_api.event_intake
   comeni.wiener.term -[runs]-> comeni.app.wiener_api.terminals
   comeni.wiener.worker -[runs]-> comeni.app.wiener_api.event_intake

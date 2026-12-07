@@ -236,6 +236,8 @@ decline to curate one.
 | `MI0501` | no model is set to propose rules |
 | `MW0104` | a run names a runner this installation does not have |
 | `MW0105` | a shell is opened only beside a run on this machine |
+| `MW0106` | this place cannot read the cloud data the run names |
+| `MW0108` | cloud files cannot be staged as samples by renaming them |
 
 ## Reaching a model
 

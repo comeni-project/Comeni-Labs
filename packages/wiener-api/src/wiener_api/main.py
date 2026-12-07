@@ -16,6 +16,7 @@ from wiener_api.routes.ingest import create_ingest_app
 from wiener_api.routes.runners import router as runners_router
 from wiener_api.routes.runs import router as runs_router
 from wiener_api.routes.settings import router as settings_router
+from wiener_api.routes.sources import router as sources_router
 from wiener_api.settings import settings
 
 log = logging.getLogger(__name__)
@@ -80,6 +81,7 @@ def create_app() -> FastAPI:
         return await call_next(request)
     app.include_router(runs_router)
     app.include_router(runners_router)
+    app.include_router(sources_router)
     # Running, as Wiener has it: Mendel's settings menu merges it (spec 2026-10-01 §7).
     app.include_router(settings_router)
 

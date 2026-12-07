@@ -158,6 +158,21 @@ class Runner(ABC):
         tells a person before anything is sent (audit D1, D7). A runner elsewhere copies."""
         return False
 
+    # ---- cloud data (#516) ---------------------------------------------------------------------
+
+    def reads_source(self, source) -> str | None:
+        """`None` when this place's tasks can read `source` in place; else why not, as a person
+        reads it. Nothing is downloaded to make a source readable."""
+        return f"{self.label} does not read cloud data"
+
+    def cannot_read(self, sources: list) -> list[str]:
+        """Why this place cannot read these sources together; empty when it can."""
+        return [why for s in sources if (why := self.reads_source(s))]
+
+    def source_environment(self, sources: list) -> dict[str, str]:
+        """Keys Nextflow needs to read these sources here, through its environment only."""
+        return {}
+
     # ---- afterwards ---------------------------------------------------------------------------
 
     def clean(self, run: Run) -> None:

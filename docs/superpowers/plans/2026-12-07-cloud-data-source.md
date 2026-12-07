@@ -5,7 +5,7 @@ Branch `feat/516-cloud-data`, stacked on #644. Estimate: a day and a half.
 
 - [x] 1. Wiener: `ObjectStore.list` and `head` on Memory, S3 and Azure; contract tests on moto and
       Azurite.
-- [ ] 2. Wiener: `DataSource` (S3, Azure), `SOURCE_KINDS`, `running.sources`, routes (list
+- [x] 2. Wiener: `DataSource` (S3, Azure), `SOURCE_KINDS`, `running.sources`, routes (list
       sources, browse a folder, read a head capped at 4 MB, check), `paths_outside` accepting
       owned URIs, `Runner.reads_source` and `source_environment`, a submit refused with `MW0106`,
       sources' keys only in Nextflow's environment (guard), and the copies preview counting

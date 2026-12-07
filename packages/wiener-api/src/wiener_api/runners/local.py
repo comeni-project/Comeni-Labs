@@ -50,6 +50,34 @@ class LocalRunner(Runner):
     def reads_in_place(self, path: str) -> bool:
         return True
 
+    def reads_source(self, source) -> str | None:
+        return None
+
+    def cannot_read(self, sources: list) -> list[str]:
+        """Nextflow takes one set of keys per cloud from its environment, so two sources of one
+        cloud with different keys cannot be read in one run here."""
+        why = []
+        for kind, key in (("s3", "access_key_id"), ("azure", "storage_account")):
+            same = {getattr(s.config, key) for s in sources if s.kind == kind}
+            if len(same) > 1:
+                names = ", ".join(sorted(s.label for s in sources if s.kind == kind))
+                why.append(f"one run here reads one set of {kind.upper()} keys; {names} use "
+                           "different ones")
+        return why
+
+    def source_environment(self, sources: list) -> dict[str, str]:
+        env: dict[str, str] = {}
+        for s in sources:
+            c = s.config
+            if s.kind == "s3":
+                env.update(AWS_ACCESS_KEY_ID=c.access_key_id,
+                           AWS_SECRET_ACCESS_KEY=c.secret_access_key.get_secret_value(),
+                           AWS_DEFAULT_REGION=c.region)
+            elif s.kind == "azure":
+                env.update(AZURE_STORAGE_ACCOUNT_NAME=c.storage_account,
+                           AZURE_STORAGE_ACCOUNT_KEY=c.storage_account_key.get_secret_value())
+        return env
+
     def place_file(self, run: Run, path: str, key: str) -> str:
         return path
 

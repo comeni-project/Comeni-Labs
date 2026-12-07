@@ -437,6 +437,98 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/wiener/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The cloud data sources Data can read */
+        get: operations["listSources"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/wiener/sources/{name}/browse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A folder of a cloud data source: its sub-folders and its files
+         * @description `uri` empty is the source's root. A URI outside the source is refused (404), as a path
+         *     outside the data roots is.
+         */
+        get: operations["browseSource"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/wiener/sources/{name}/head": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The first bytes of one object, for the scan to measure */
+        post: operations["readSourceHead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/wiener/sources/{name}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Whether a cloud data source can be listed and read now */
+        post: operations["checkSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/wiener/sources/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Whether a cloud data source would work, before it is saved
+         * @description As a saved one is checked; a secret left empty is the stored source's of that name.
+         */
+        post: operations["checkUnsavedSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/wiener/settings": {
         parameters: {
             query?: never;
@@ -704,6 +796,11 @@ export interface components {
             files: number;
             /** Bytes */
             bytes: number;
+            /**
+             * Cannot
+             * @default []
+             */
+            cannot: string[];
         };
         /** CopiesIn */
         CopiesIn: {
@@ -802,11 +899,6 @@ export interface components {
             /** Bytes Moved */
             bytes_moved?: number | null;
         };
-        /** Entry */
-        Entry: {
-            setting: components["schemas"]["Setting"];
-            shown: components["schemas"]["Shown"];
-        };
         /**
          * EnvItem
          * @description A locked collection record assembled from declared environment variables.
@@ -870,10 +962,29 @@ export interface components {
             /** Why */
             why: string;
         };
+        /**
+         * Folder
+         * @description A folder of a source: its sub-folders and its own files, each with its full URI.
+         */
+        Folder: {
+            /** Uri */
+            uri: string;
+            /** Folders */
+            folders: components["schemas"]["wiener_api__routes__sources__Entry"][];
+            /** Files */
+            files: components["schemas"]["wiener_api__routes__sources__Entry"][];
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** HeadIn */
+        HeadIn: {
+            /** Uri */
+            uri: string;
+            /** Size */
+            size: number;
         };
         JsonValue: unknown;
         /**
@@ -974,7 +1085,7 @@ export interface components {
              */
             served_by: "mendel" | "wiener";
             /** Entries */
-            entries: components["schemas"]["Entry"][];
+            entries: components["schemas"]["comeni_core__settings__installation__Entry"][];
         };
         /**
          * Needs
@@ -1481,6 +1592,38 @@ export interface components {
          * @enum {string}
          */
         Source: "default" | "installation" | "environment" | "reported";
+        /** SourceProblem */
+        SourceProblem: {
+            /** Name */
+            name: string;
+            /** Why */
+            why: string[];
+        };
+        /** SourceView */
+        SourceView: {
+            /** Name */
+            name: string;
+            /** Label */
+            label: string;
+            /** Kind */
+            kind: string;
+            /** Uri */
+            uri: string;
+            /** Checked At */
+            checked_at?: string | null;
+            /**
+             * Problems
+             * @default []
+             */
+            problems: string[];
+        };
+        /** SourcesPage */
+        SourcesPage: {
+            /** Sources */
+            sources: components["schemas"]["SourceView"][];
+            /** Unusable */
+            unusable: components["schemas"]["SourceProblem"][];
+        };
         /**
          * Staged
          * @description Samples whose files the launcher links into the run's own folder (#511).
@@ -1648,6 +1791,28 @@ export interface components {
          * @enum {string}
          */
         comeni_core__settings__declare__Kind: "choice" | "text" | "number" | "toggle" | "secret" | "readonly" | "model" | "collection";
+        /** Entry */
+        comeni_core__settings__installation__Entry: {
+            setting: components["schemas"]["Setting"];
+            shown: components["schemas"]["Shown"];
+        };
+        /** Entry */
+        wiener_api__routes__sources__Entry: {
+            /** Name */
+            name: string;
+            /** Uri */
+            uri: string;
+            /**
+             * Size
+             * @default 0
+             */
+            size: number;
+            /**
+             * Version
+             * @default
+             */
+            version: string;
+        };
         /**
          * Kind
          * @description How much a curve's shape can be trusted.
@@ -2297,6 +2462,158 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Copies"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listSources: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourcesPage"];
+                };
+            };
+        };
+    };
+    browseSource: {
+        parameters: {
+            query?: {
+                uri?: string;
+            };
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Folder"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    readSourceHead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HeadIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    checkSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Checked"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    checkUnsavedSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Unsaved"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Checked"];
                 };
             };
             /** @description Validation Error */

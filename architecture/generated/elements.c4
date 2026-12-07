@@ -1107,6 +1107,16 @@ model {
             modules 'wiener_api.runners, wiener_api.routes.runners'
           }
         }
+        sources = component 'Cloud data' {
+          description 'Buckets and containers a lab\'s data already sits in, read in place; lists folders and reads heads for Mendel\'s scan, never writes.'
+          technology 'Component · Python'
+          style {
+            color wiener
+          }
+          metadata {
+            modules 'wiener_api.sources, wiener_api.routes.sources'
+          }
+        }
         terminals = component 'Terminals' {
           description 'Nextflow\'s own output and shells in a run\'s folder, with host-level control behind the Wiener token.'
           technology 'Component · Python'

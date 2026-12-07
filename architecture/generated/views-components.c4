@@ -358,7 +358,7 @@ views {
     exclude * where tag is #crosscutting or tag is #test_support or tag is #migrations
     group 'Wiener API' {
       group 'What it starts' {
-        include comeni.app.wiener_api.runners, comeni.app.wiener_api.runs
+        include comeni.app.wiener_api.runners, comeni.app.wiener_api.runs, comeni.app.wiener_api.sources
       }
       include comeni.app.wiener_api.artifacts, comeni.app.wiener_api.event_intake, comeni.app.wiener_api.launcher, comeni.app.wiener_api.live_stream
     }
@@ -446,7 +446,7 @@ views {
       group 'What it starts' {
         include comeni.app.wiener_api.event_intake, comeni.app.wiener_api.launcher, comeni.app.wiener_api.live_stream, comeni.app.wiener_api.retention, comeni.lib.wiener_core.policy, comeni.lib.wiener_core.state
       }
-      include comeni.app.wiener_api.artifacts, comeni.app.wiener_api.runners, comeni.app.wiener_api.runs, comeni.lib.wiener_core.derived_views, comeni.lib.wiener_core.events
+      include comeni.app.wiener_api.artifacts, comeni.app.wiener_api.runners, comeni.app.wiener_api.runs, comeni.app.wiener_api.sources, comeni.lib.wiener_core.derived_views, comeni.lib.wiener_core.events
     }
     group 'Libraries it uses' {
       include comeni.lib.comeni_core

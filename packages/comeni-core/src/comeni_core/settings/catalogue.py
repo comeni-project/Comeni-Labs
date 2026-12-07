@@ -460,13 +460,43 @@ RUNNERS = Setting.collection(
                      help="SSH: that folder as the cluster sees it, e.g. /shared/lab."),
     ),
 )
+SOURCES = Setting.collection(
+    key="running.sources",
+    label="Cloud data",
+    help=(
+        "A bucket or container your data already sits in, read in place: Data lists its folders "
+        "and measures each file's first 4 MB, and a run reads the files where they are. Comeni "
+        "only reads it. Use a key that can read that bucket or container and nothing else."
+    ),
+    fields=(
+        Setting.text(key="source.name", label="Name",
+                     help="How Data names it: lowercase letters, digits and dashes."),
+        Setting.text(key="source.label", label="Label", help="What Data shows, e.g. Lab bucket."),
+        Setting.choice(key="source.kind", label="Kind", help="Which storage the data is in.",
+                       options=[("s3", "Amazon S3"), ("azure", "Azure Blob")], default="s3"),
+        Setting.text(key="source.region", label="Region", help="S3: the bucket's region."),
+        Setting.text(key="source.bucket", label="Bucket", help="S3: the bucket's name."),
+        Setting.text(key="source.access_key_id", label="Access key id",
+                     help="S3: a key that can list and read the bucket, and nothing else."),
+        Setting.secret(key="source.secret_access_key", label="Secret access key",
+                       help="S3: stored sealed; shown only as its last four characters."),
+        Setting.text(key="source.storage_account", label="Storage account",
+                     help="Azure: the storage account's name."),
+        Setting.secret(key="source.storage_account_key", label="Storage account key",
+                       help="Azure: stored sealed; shown only as its last four characters."),
+        Setting.text(key="source.container", label="Container",
+                     help="Azure: the blob container the data is in."),
+        Setting.text(key="source.prefix", label="Folder",
+                     help="Only this folder of the bucket or container is offered; empty for all."),
+    ),
+)
 RUNNING = Section(
     key="running",
     title="Running",
     lede="How runs execute, as Wiener reports it from its own settings.",
     order=7,
     served_by="wiener",
-    settings=(RUNNERS, CONTAINER_RUNTIME, LOST_AFTER, API_TOKEN, TELEMETRY),
+    settings=(RUNNERS, SOURCES, CONTAINER_RUNTIME, LOST_AFTER, API_TOKEN, TELEMETRY),
 )
 
 DEV_MODE = Setting.toggle(
