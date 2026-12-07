@@ -72,8 +72,8 @@ The input model is explained in [Inputs in the alpha](../../explanation/inputs-a
 
 ## Expected to change
 
-Running on AWS Batch or Azure Batch is set up in Settings: see [Run on AWS Batch](run-on-aws-batch.md)
-and [Run on Azure Batch](run-on-azure-batch.md). A remote host over SSH comes next. Inputs that
+Running elsewhere is set up in Settings: see [Run on AWS Batch](run-on-aws-batch.md),
+[Run on Azure Batch](run-on-azure-batch.md) and [Run on a cluster over SSH](run-on-a-cluster.md). Inputs that
 Data cannot answer yet (tables, lanes, relations between samples) are expected to come to Data.
 
 The stable concept is the boundary: Comeni decides and records the pipeline before local paths

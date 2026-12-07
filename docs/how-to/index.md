@@ -19,6 +19,7 @@ start with the [pipeline tutorial](../tutorials/first-pipeline.md).
 | Submit a local run | [Running pipelines](pipelines/run.md) |
 | Run steps on AWS Batch | [Run on AWS Batch](pipelines/run-on-aws-batch.md) |
 | Run steps on Azure Batch | [Run on Azure Batch](pipelines/run-on-azure-batch.md) |
+| Run on a cluster over SSH | [Run on a cluster over SSH](pipelines/run-on-a-cluster.md) |
 | Inspect progress and failures | [Watching runs](pipelines/watch.md) |
 
 ## Maintain registry data

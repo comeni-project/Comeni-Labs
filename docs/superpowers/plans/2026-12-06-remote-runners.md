@@ -59,3 +59,17 @@ lands as its own commit.
       the run passes only the container profile.
 - [x] How-to `run-on-azure-batch.md`; guard shown failing with a key planted in `site.config`.
 - [ ] Manual Azure walk by the operator, with a real subscription.
+
+## SSH (2026-12-07)
+
+Spec: [2026-12-07-ssh-runner-design.md](../specs/2026-12-07-ssh-runner-design.md).
+
+- [x] `Runner.wrap` and `Runner.ingest_url` hooks (defaults unchanged); the launcher uses them.
+- [x] `SshConfig` / `SshRunner`: read in place under the shared folder, `rsync` the rest; sample
+      links point at remote paths; the samplesheet and argv are named as the cluster sees them;
+      schedulers `slurm`, `pbspro`, `lsf`, `sge` and `local`.
+- [x] `ssh_session`: a per-run agent fed by stdin, mirror up, `ssh -tt -R` with
+      `ExitOnForwardFailure`, results home, and the agent always stopped. Tested against
+      stand-in binaries; guard shown failing with the key planted in `ssh-session.json`.
+- [x] How-to `run-on-a-cluster.md`.
+- [ ] Manual cluster walk by the operator.

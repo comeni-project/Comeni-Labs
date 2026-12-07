@@ -16,6 +16,7 @@ from wiener_api.runners.aws import AwsBatchConfig, AwsBatchRunner
 from wiener_api.runners.azure import AzureBatchConfig, AzureBatchRunner
 from wiener_api.runners.base import Problem, Runner
 from wiener_api.runners.local import LocalRunner
+from wiener_api.runners.ssh import SshConfig, SshRunner
 
 LOCAL = "local"
 
@@ -31,6 +32,7 @@ class Kind:
 KINDS: dict[str, Kind] = {
     "awsbatch": Kind(AwsBatchConfig, AwsBatchRunner),
     "azurebatch": Kind(AzureBatchConfig, AzureBatchRunner),
+    "ssh": Kind(SshConfig, SshRunner),
 }
 
 

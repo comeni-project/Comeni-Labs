@@ -70,6 +70,16 @@ class Runner(ABC):
         stays in the run's folder, and Run → Console can show it."""
         return ""
 
+    def ingest_url(self, run: Run, base: str) -> str:
+        """Where the head process posts its events. Here for every runner whose head runs here;
+        a runner whose head runs elsewhere answers with its tunnel's end."""
+        return base
+
+    def wrap(self, argv: list[str], run: Run, workdir: Path) -> list[str]:
+        """What to spawn in place of Nextflow's `argv`. Nextflow itself, unless the head runs
+        elsewhere: then the session that takes it there."""
+        return argv
+
     def environment(self) -> dict[str, str]:
         """Variables only the Nextflow process gets: where a runner's credentials go, so that
         none is written to a file (audit D3)."""

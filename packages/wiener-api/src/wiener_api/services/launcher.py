@@ -96,7 +96,7 @@ def site_config(run: Run, runner: Runner | None = None) -> str:
     the trace. **No secret is ever in this file** (audit D3): credentials reach Nextflow through
     its environment."""
     runner = runner or runner_for(run)
-    url = f"{settings.ingest_base_url}/events/{run.id}/{run.ingest_secret}"
+    url = f"{runner.ingest_url(run, settings.ingest_base_url)}/events/{run.id}/{run.ingest_secret}"
     return (
         runner.site_config(run) +
         "// Written by Wiener at launch. Site facts only — never the artifact.\n"
@@ -335,7 +335,8 @@ def launch(run_id: str) -> bool:
         if params:
             params = _materialise_tables(params, workdir, runner, run)
             stored.write_text(json.dumps(params, indent=2, sort_keys=True))
-        argv = command(run, workdir=str(workdir), has_params=bool(params), runner=runner)
+        argv = runner.wrap(command(run, workdir=str(workdir), has_params=bool(params),
+                                   runner=runner), run, workdir)
 
     spawned = _spawn(argv, cwd=workdir, env=runner.environment())
 

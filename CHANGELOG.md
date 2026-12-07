@@ -49,6 +49,11 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
   registry and template. Its auto pools and jobs are deleted when the run ends, both account keys
   reach Nextflow through its environment, and `azurebatch` is named in `site.config`, so the
   emitted pipeline and its recorded digests are unchanged. `Runner.profile` may be `None`.
+- **Runs on a cluster over SSH** (#618): `SshRunner` (Slurm, PBS Pro, LSF, Grid Engine, or the
+  host itself). Nextflow's head runs there; events come home through a per-run reverse tunnel to
+  the ingest app alone. Files under a shared folder are read in place and the rest `rsync`ed.
+  The key goes into a per-run `ssh-agent` by stdin and never touches disk, and the host key is
+  pinned. `Runner` gains `wrap` and `ingest_url` hooks, which default to what they were.
 
 ### comeni-core
 
