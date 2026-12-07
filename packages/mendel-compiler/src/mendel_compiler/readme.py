@@ -8,9 +8,9 @@ says the same.
 """
 
 from comeni_core.artifact.pipeline import Pipeline
-from comeni_core.plan.tiers import InputForm
 
-from mendel_compiler.emit import TEST_SAMPLESHEET, entry_params, test_profile_missing
+from mendel_compiler.emit import test_profile_missing
+from mendel_compiler.inputs import form_of
 
 DECISIONS = "decisions.html"
 """The decisions report beside this README in the bundle."""
@@ -53,8 +53,7 @@ def _test(pipeline: Pipeline) -> list[str]:
             "This pipeline has no runnable test: no public example data is declared for "
             + ", ".join(f"`{name}`" for name in missing) + ".",
         ]
-    sheet = (f" `{TEST_SAMPLESHEET}` lists them, one sample."
-             if pipeline.input_form is InputForm.SAMPLESHEET else "")
+    sheet = form_of(pipeline).readme_test_note()
     return [
         "A small public dataset, pinned to a commit, is downloaded when the test runs." + sheet,
         "It shows the pipeline runs end to end; it does not show the analysis is correct.",
@@ -66,6 +65,4 @@ def _test(pipeline: Pipeline) -> list[str]:
 
 
 def _your_inputs(pipeline: Pipeline) -> str:
-    if pipeline.input_form is InputForm.SAMPLESHEET:
-        return "--input <your-samplesheet.csv>"
-    return " ".join(f"--{name} <{name}>" for name in entry_params(pipeline))
+    return form_of(pipeline).readme_inputs(pipeline)
