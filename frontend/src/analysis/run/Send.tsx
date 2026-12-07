@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 
 import { get } from "../../api/client";
@@ -12,6 +13,7 @@ import type { AnalysisData } from "../data/types";
 import type { ProcessRow } from "./model";
 import { useAnalysisRuns, useBuildCanvas } from "./useRuns";
 import { useSend } from "./useSend";
+import { useRunners, Where } from "./Where";
 
 type Machine = components["schemas"]["Machine"];
 type State = "ok" | "warn" | "fail";
@@ -25,7 +27,9 @@ const GB = 2 ** 30;
 export function Send({ draftId, kept }: { draftId: string; kept: boolean }) {
   const { name } = useAnalysis();
   const navigate = useNavigate();
-  const sending = useSend(draftId, { name, keep: !kept });
+  const [where, setWhere] = useState("local");
+  const sending = useSend(draftId, { name, keep: !kept, runner: where });
+  const runners = useRunners();
   const base = `/a/${encodeURIComponent(draftId)}`;
   const typeName = useTypeNames();
   const canvas = useBuildCanvas(draftId);
@@ -133,7 +137,7 @@ export function Send({ draftId, kept }: { draftId: string; kept: boolean }) {
             <button type="button" onClick={go} disabled={!ready || sending.sending}
                     className="h-[42px] px-[22px] rounded-button border-0 bg-action text-on-action shadow-raise text-[14.5px] font-semibold cursor-pointer
                                disabled:bg-line-soft disabled:text-ink-3 disabled:shadow-none disabled:cursor-not-allowed">
-              {sending.sending ? "Starting…" : "Run on this machine"}
+              {sending.sending ? "Starting…" : `Run on ${runners.data?.runners?.find((r) => r.name === where && r.remote)?.label ?? "this machine"}`}
             </button>
           </span>
         </header>
@@ -245,25 +249,8 @@ export function Send({ draftId, kept }: { draftId: string; kept: boolean }) {
                 <span className="text-[12px] text-ink-3">Run comes on by itself once these are done.</span>
               </section>
             )}
-            <section aria-label="Where it runs" className="bg-surface border border-line rounded-panel px-[18px] py-[14px] flex flex-col gap-[10px]">
-              <h2 className="m-0 text-[15.5px] font-semibold text-ink">Where it runs</h2>
-              <label className="flex gap-[10px] px-3 py-[10px] rounded-control border border-now-line bg-now-soft cursor-pointer">
-                <input type="radio" name="where" defaultChecked className="mt-[2px] accent-[var(--now)]" />
-                <span className="flex flex-col gap-[3px]">
-                  <span className="text-[13.5px] font-semibold text-ink">This machine</span>
-                  <span className="text-[12px] text-ink-2">
-                    {m ? `${m.cpus} cores · ${Math.round(m.memory_gb)} GB memory · ${Math.round(m.memory_free_gb)} GB free now` : "Reading the machine…"}
-                  </span>
-                </span>
-              </label>
-              <label className="flex gap-[10px] px-3 py-[10px] rounded-control border border-line opacity-60 cursor-not-allowed">
-                <input type="radio" name="where" disabled className="mt-[2px]" />
-                <span className="flex flex-col gap-[3px]">
-                  <span className="text-[13.5px] font-semibold text-ink">A cluster</span>
-                  <span className="text-[12px] text-ink-2">Set one up in Settings</span>
-                </span>
-              </label>
-            </section>
+            <Where runners={runners.data?.runners ?? []} chosen={where} onChoose={setWhere}
+                   params={(sending.bindings?.params as Record<string, unknown> | undefined) ?? null} machine={m} />
             {previous && (
               <section aria-label="Last time" className="bg-surface border border-line rounded-panel px-[18px] py-[14px] flex flex-col gap-[6px]">
                 <h2 className="m-0 text-[15.5px] font-semibold text-ink">Last time</h2>

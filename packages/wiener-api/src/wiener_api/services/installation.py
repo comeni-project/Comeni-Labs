@@ -5,6 +5,7 @@ reason."""
 import os
 
 from comeni_core.settings import CATALOGUE, Installation
+from comeni_core.settings.codec import codec_from_env, key_problem
 
 from wiener_api import db, repository
 from wiener_api.settings import settings
@@ -36,5 +37,8 @@ def _reporters() -> dict:
 
 
 def installation() -> Installation:
-    return Installation(CATALOGUE, Store(), os.environ, server="wiener",
+    """With the same sealing as Mendel's (`COMENI_SETTINGS_KEY`): a runner's credentials are
+    stored sealed and opened only by the worker that launches (#618, safety audit D3)."""
+    return Installation(CATALOGUE, Store(), os.environ, codec_from_env(os.environ),
+                        server="wiener", secrets_need=key_problem(os.environ),
                         reporters=_reporters())

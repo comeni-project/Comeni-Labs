@@ -94,7 +94,7 @@ def test_the_params_reach_a_params_file_and_the_argv(client, a_bundle, session, 
     # The launcher records what it spawned (Plan 6 phase 1), so a stand-in for a process
     # has to look like one. `os.getpid()` because the pid is verified against `/proc`.
     monkeypatch.setattr(launcher, "_spawn",
-                        lambda argv, cwd: type("P", (), {"pid": os.getpid()})())
+                        lambda argv, cwd, env=None: type("P", (), {"pid": os.getpid()})())
     launcher.launch(run_id)
 
     workdir = launcher.work_dir(run_id)

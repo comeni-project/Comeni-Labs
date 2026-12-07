@@ -234,6 +234,8 @@ decline to curate one.
 | `MI0231` | this standard reference set is not downloaded and verified yet |
 | `MI0500` | a rule proposal cannot be approved as it stands |
 | `MI0501` | no model is set to propose rules |
+| `MW0104` | a run names a runner this installation does not have |
+| `MW0105` | a shell is opened only beside a run on this machine |
 
 ## Reaching a model
 

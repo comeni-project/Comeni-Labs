@@ -317,6 +317,8 @@ services:
       WIENER_INGEST_BASE_URL: http://wiener-ingest:8099
       WIENER_CONTAINER_PROFILE: docker
       WIENER_API_TOKEN: ${WIENER_API_TOKEN:-}
+      # Opens a runner's sealed credentials (#618): the same key Mendel seals with.
+      COMENI_SETTINGS_KEY: ${COMENI_SETTINGS_KEY:-}
       WIENER_DATA_ROOTS: '["${COMENI_DATA_ROOT:-${PWD}/.run/data}", "${COMENI_REFERENCE_ROOT:-${PWD}/.run/references}"]'
     volumes:
       # Let Nextflow launch task containers through the host Docker daemon.
@@ -374,6 +376,8 @@ services:
       WIENER_WORK_ROOT: ${PWD}/.run/wiener/work
       # Require a bearer token for run-management requests; unset disables authentication.
       WIENER_API_TOKEN: ${WIENER_API_TOKEN:-}
+      # Opens a runner's sealed credentials (#618): the same key Mendel seals with.
+      COMENI_SETTINGS_KEY: ${COMENI_SETTINGS_KEY:-}
       WIENER_DATA_ROOTS: '["${COMENI_DATA_ROOT:-${PWD}/.run/data}", "${COMENI_REFERENCE_ROOT:-${PWD}/.run/references}"]'
     # Share run artifacts and work paths with the worker and event receiver.
     volumes: ["${PWD}/.run/wiener:${PWD}/.run/wiener"]

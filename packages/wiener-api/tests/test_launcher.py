@@ -68,7 +68,7 @@ def test_launch_copies_the_artifact_and_starts_nextflow_there(a_run, session, tm
 
         pid = os.getpid()
 
-    def _stub(argv, cwd):
+    def _stub(argv, cwd, env=None):
         spawned.append((argv, str(cwd)))
         return _Fake()
 
@@ -167,7 +167,7 @@ def test_a_run_already_claimed_is_not_launched_again(a_run, session, tmp_path, m
     repository.run(session, a_run.lab_id, a_run.id).phase = phase
     session.commit()
     spawned = []
-    monkeypatch.setattr(launcher, "_spawn", lambda argv, cwd: spawned.append(argv))
+    monkeypatch.setattr(launcher, "_spawn", lambda argv, cwd, env=None: spawned.append(argv))
 
     assert launcher.launch(a_run.id) is False
     assert spawned == [], f"a {phase} run was launched again"

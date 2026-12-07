@@ -28,11 +28,14 @@ def delete_run(run_id: str) -> None:
         if RunPhase(run.phase) not in FINISHED:
             raise Refused(f"this run is {run.phase}: cancel it first, then delete it")
         artifact_id = run.artifact_id
+        ref = launcher.RunRef(run.id, run.runner)
         repository.delete_run(session, settings.lab_id, run_id)
         orphaned = not repository.artifact_in_use(session, settings.lab_id, artifact_id)
         if orphaned:
             repository.delete_artifact(session, settings.lab_id, artifact_id)
     shutil.rmtree(launcher.work_dir(run_id), ignore_errors=True)
+    # After the commit: a storage call never holds the run's lock (#618).
+    launcher.clean_remote(ref)
     stream.drop(run_id)
     if orphaned:
         shutil.rmtree(settings.artifact_root / artifact_id, ignore_errors=True)

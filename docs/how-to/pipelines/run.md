@@ -68,11 +68,12 @@ The input model is explained in [Inputs in the alpha](../../explanation/inputs-a
 | New run | the app answers each input from Data and runs the pre-flight checks |
 | Keep | the pipeline is written as an artifact, as Build shows it |
 | Lint gate | the app checks the artifact before it is sent |
-| Send | the local run service launches Nextflow from the artifact, on this machine |
+| Send | the run service launches Nextflow from the artifact here; its steps run here or on the runner chosen under **Where it runs** |
 
 ## Expected to change
 
-Running on a cluster is shown and not yet available; it will be set up in Settings. Inputs that
+Running on AWS Batch is set up in Settings: see [Run on AWS Batch](run-on-aws-batch.md). Azure
+Batch and a remote host over SSH come next. Inputs that
 Data cannot answer yet (tables, lanes, relations between samples) are expected to come to Data.
 
 The stable concept is the boundary: Comeni decides and records the pipeline before local paths

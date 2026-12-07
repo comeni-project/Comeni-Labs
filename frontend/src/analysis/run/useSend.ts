@@ -21,7 +21,7 @@ export const bindingsKey = (draftId: string) => ["bindings", draftId];
 
 /** `keep`: whether the pipeline must be kept first (never kept, or changed since). Keeping is
  *  the boundary that validates it and writes `pipeline.yml`; a run is always of a kept one. */
-export function useSend(draftId: string, { name = "", keep = false }: { name?: string; keep?: boolean } = {}) {
+export function useSend(draftId: string, { name = "", keep = false, runner = "local" }: { name?: string; keep?: boolean; runner?: string } = {}) {
   const client = useQueryClient();
   const at = encodeURIComponent(draftId);
   const kept = useQuery({
@@ -44,7 +44,7 @@ export function useSend(draftId: string, { name = "", keep = false }: { name?: s
       const stored = await upload<ArtifactStored>("/api/artifacts", "bundle", archive,
                                                   `pipeline-${draftId}.zip`, { ...(name ? { name } : {}), analysis: draftId });
       return await toWiener<RunAccepted>("/api/runs", {
-        artifact_id: stored.artifact_id, params: answered.params, executor: "local",
+        artifact_id: stored.artifact_id, params: answered.params, runner,
       });
     },
     onSuccess: () => {

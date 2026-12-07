@@ -7,7 +7,6 @@ without it fifteen resource fields never arrive and the dashboard is empty for a
 on screen would explain.
 """
 
-import csv
 import fcntl
 import json
 import logging
@@ -22,12 +21,15 @@ import termios
 import threading
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import NamedTuple
 
 from comeni_core.diagnostics import coded
 from wiener_core.state import RunPhase
 
 from wiener_api import db, repository
 from wiener_api.models import Run
+from wiener_api.runners.base import Runner
+from wiener_api.runners.local import LocalRunner
 from wiener_api.services.artifacts import declared_holes
 from wiener_api.settings import settings
 
@@ -65,37 +67,38 @@ def results_dir(run_id: str) -> Path:
     return work_dir(run_id) / "results"
 
 
-def _resource_limits() -> str:
-    """How big this machine is — **the definitive site fact**, and the reason the emitted
-    config may state what a process *asks for* without knowing what it can *have*.
-
-    `execution-boundary.md` §6: site facts live here and never in the artifact. nf-core's
-    convention asks `process_medium` for 36 GB, which is right on a cluster and unschedulable on
-    a laptop — Nextflow refuses rather than clamping, so without this the labels Mendel now
-    emits would stop every local run dead.
-
-    `resourceLimits` is Nextflow's own clamp and replaced the old `check_max` helper.
-    """
-    import os
-
-    cpus = os.cpu_count() or 1
-    try:
-        pages = os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")
-        gigabytes = max(1, int(pages / 1024**3))
-    except (ValueError, OSError):  # a platform without sysconf; be conservative rather than wrong
-        gigabytes = 4
-    return f"process.resourceLimits = [ cpus: {cpus}, memory: {gigabytes}.GB, time: 24.h ]\n"
-
-
 WEBLOG_PLUGIN = "nf-weblog@1.2.0"
 """Nextflow 26 reports run events only through this plugin (#471). The image installs the
 same version at build (`Dockerfile`), so a run never downloads it."""
 
 
-def site_config(run: Run) -> str:
+class NoRunner(LookupError):
+    """The run names a runner this installation no longer has (`MW0104`)."""
+
+
+def runner_for(run: Run) -> Runner:
+    """The run's runner, built now from Settings (#618), so a changed key reaches the next
+    launch. A runner removed since the run was submitted is refused, never replaced by another."""
+    from wiener_api import runners
+
+    name = getattr(run, "runner", None) or runners.LOCAL
+    if name == runners.LOCAL:
+        return LocalRunner()
+    found = runners.of_installation().runners.get(name)
+    if found is None:
+        raise NoRunner(coded("MW0104", f"run {run.id} names runner {name!r}, which this "
+                                       "installation does not have"))
+    return found
+
+
+def site_config(run: Run, runner: Runner | None = None) -> str:
+    """The runner's own site facts, then what every run needs: reporting to the ingest app and
+    the trace. **No secret is ever in this file** (audit D3): credentials reach Nextflow through
+    its environment."""
+    runner = runner or runner_for(run)
     url = f"{settings.ingest_base_url}/events/{run.id}/{run.ingest_secret}"
     return (
-        _resource_limits() +
+        runner.site_config(run) +
         "// Written by Wiener at launch. Site facts only — never the artifact.\n"
         f"plugins {{\n    id '{WEBLOG_PLUGIN}'\n}}\n"
         "weblog {\n"
@@ -109,7 +112,8 @@ def site_config(run: Run) -> str:
     )
 
 
-def command(run: Run, workdir: str, has_params: bool = False) -> list[str]:
+def command(run: Run, workdir: str, has_params: bool = False,
+            runner: Runner | None = None) -> list[str]:
     """The head process's argv.
 
     **Two profiles, never one.** The emitted config separates the executor from the container
@@ -121,11 +125,12 @@ def command(run: Run, workdir: str, has_params: bool = False) -> list[str]:
     mechanism for that, it survives values a shell would mangle, and it leaves a readable
     record of what this run was given beside the config that ran it.
     """
+    runner = runner or runner_for(run)
     argv = [
         "nextflow", "run", ".",
-        "-profile", f"{run.executor},{settings.container_profile}",
+        "-profile", f"{runner.profile},{settings.container_profile}",
         "-c", f"{workdir}/site.config",
-        "-w", f"{workdir}/work",
+        "-w", runner.work_uri(run, Path(workdir)),
         # **`--outdir` here and NOT in `site.config`, and it is not a preference.**
         # `publishDir`'s `enabled:` is an expression Nextflow evaluates while reading the
         # `process {` scope. A `-c` file is layered on top, and a `profiles {` block is read
@@ -185,7 +190,8 @@ def _tee(master: int, path: Path) -> None:
     os.close(master)
 
 
-def _spawn(argv: list[str], cwd: Path) -> subprocess.Popen[bytes]:
+def _spawn(argv: list[str], cwd: Path,
+           env: dict[str, str] | None = None) -> subprocess.Popen[bytes]:
     """The subprocess seam, so a test can stand in for Nextflow — the same reason
     `mendel_api.services.gates._run` exists: CI has no Nextflow and a rule only a developer
     machine can check is a rule nobody checks.
@@ -196,7 +202,8 @@ def _spawn(argv: list[str], cwd: Path) -> subprocess.Popen[bytes]:
     master, slave = pty.openpty()
     rows, cols = CONSOLE_SIZE
     fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
-    env = {**os.environ, "TERM": "xterm-256color", "COLUMNS": str(cols), "LINES": str(rows)}
+    env = {**os.environ, **(env or {}), "TERM": "xterm-256color", "COLUMNS": str(cols),
+           "LINES": str(rows)}
     spawned = subprocess.Popen(argv, cwd=cwd, stdin=slave, stdout=slave, stderr=slave, env=env,
                                start_new_session=True)
     os.close(slave)
@@ -206,28 +213,6 @@ def _spawn(argv: list[str], cwd: Path) -> subprocess.Popen[bytes]:
     # zombie until the worker exits. Cancelling signals it by pid, which this does not touch.
     threading.Thread(target=spawned.wait, daemon=True, name=f"reap-{Path(cwd).name}").start()
     return spawned
-
-
-def _suffix(path: str) -> str:
-    name = os.path.basename(path)
-    return name[name.index("."):] if "." in name else ""
-
-
-def _stage(name: str, samples: list[dict], workdir: pathlib.Path) -> str:
-    """Samples sent as `stage` (#511): each file linked into the run's own folder under its
-    sample's name, read 1 and read 2 as `_R1`/`_R2`, and the parameter pointed at a pattern over
-    that folder, so Nextflow reads exactly these files and nothing else in their folders."""
-    folder = workdir / name
-    folder.mkdir(parents=True, exist_ok=True)
-    paired = any(len(s["files"]) == 2 for s in samples)
-    for sample in samples:
-        stem = str(sample["sample"]).replace(os.sep, "_")
-        files = list(sample["files"])
-        names = ([f"{stem}_R{i}{_suffix(f)}" for i, f in enumerate(files, 1)] if len(files) == 2
-                 else [f"{stem}{_suffix(files[0])}"])
-        for link, target in zip(names, files, strict=True):
-            (folder / link).symlink_to(target)
-    return f"{folder}/*_R{{1,2}}.*" if paired else f"{folder}/*"
 
 
 def _looks_like_a_path(text: str) -> bool:
@@ -272,7 +257,8 @@ def paths_outside(params: dict[str, object], roots: list[pathlib.Path]) -> list[
     return outside
 
 
-def _materialise_tables(params: dict[str, object], workdir: pathlib.Path) -> dict[str, object]:
+def _materialise_tables(params: dict[str, object], workdir: pathlib.Path,
+                        runner: Runner | None = None, run: Run | None = None) -> dict[str, object]:
     """Turn a submitted samplesheet into a CSV in the workdir, and point the param at it.
 
     ═══ WHY WIENER WRITES IT AND MENDEL NEVER SEES IT ════════════════════════════════════════
@@ -291,25 +277,7 @@ def _materialise_tables(params: dict[str, object], workdir: pathlib.Path) -> dic
     a person who wants to point at their own samplesheet still can. The browser's table editor
     is a convenience over this, not a gate in front of it.
     """
-    written: dict[str, object] = {}
-    for name, value in params.items():
-        if isinstance(value, dict) and isinstance(value.get("stage"), list):
-            written[name] = _stage(name, value["stage"], workdir)
-            continue
-        rows = value if isinstance(value, list) else None
-        if not rows or not all(isinstance(row, dict) for row in rows):
-            written[name] = value
-            continue
-        # Every row's columns, in first-seen order: a short first row drops none (Checkpoint B).
-        columns = list(dict.fromkeys(column for row in rows for column in row))
-        path = workdir / f"{name}.csv"
-        # Quoted where a cell needs it, so a comma in a name or a path stays in its column.
-        with path.open("w", newline="") as sheet:
-            out = csv.writer(sheet, lineterminator="\n")
-            out.writerow(columns)
-            out.writerows([str(row.get(column, "")) for column in columns] for row in rows)
-        written[name] = str(path)
-    return written
+    return (runner or LocalRunner()).stage(run, params, workdir)
 
 
 def launch(run_id: str) -> bool:
@@ -356,13 +324,20 @@ def launch(run_id: str) -> bool:
             run.ended_at = datetime.now(UTC)
             return False
         shutil.copytree(settings.artifact_root / artifact.id, workdir, dirs_exist_ok=True)
-        (workdir / "site.config").write_text(site_config(run))
+        try:
+            runner = runner_for(run)
+        except NoRunner as gone:
+            log.error(str(gone))
+            run.phase = RunPhase.FAILED
+            run.ended_at = datetime.now(UTC)
+            return False
+        (workdir / "site.config").write_text(site_config(run, runner))
         if params:
-            params = _materialise_tables(params, workdir)
+            params = _materialise_tables(params, workdir, runner, run)
             stored.write_text(json.dumps(params, indent=2, sort_keys=True))
-        argv = command(run, workdir=str(workdir), has_params=bool(params))
+        argv = command(run, workdir=str(workdir), has_params=bool(params), runner=runner)
 
-    spawned = _spawn(argv, cwd=workdir)
+    spawned = _spawn(argv, cwd=workdir, env=runner.environment())
 
     # **What was spawned, remembered — Plan 6 phase 1.** Until this line the `Popen` was
     # discarded where it was created, so nothing in Wiener could act on a running pipeline:
@@ -378,3 +353,22 @@ def launch(run_id: str) -> bool:
             run.pid_started_at = process_started_at(spawned.pid)
             run.pid_host = socket.gethostname()
     return True
+
+
+class RunRef(NamedTuple):
+    """What cleaning needs of a run, kept past its session so no storage call holds a lock."""
+
+    id: str
+    runner: str
+
+
+def clean_remote(run: "Run | RunRef") -> None:
+    """Delete what a run left on its runner (audit D5). A runner that cannot be built or reached
+    is logged, never raised: the local folder is deleted either way, and the bucket's own
+    lifecycle rule is the backstop the how-to asks for."""
+    from wiener_api.runners.store import StoreError
+
+    try:
+        runner_for(run).clean(run)
+    except (NoRunner, StoreError) as failed:
+        log.warning("run %s: its remote copies were not deleted: %s", run.id, failed)

@@ -18,6 +18,9 @@ def test_every_operation_is_named_by_hand():
     assert got == {
         ("/api/artifacts", "post"): "uploadArtifact",
         ("/api/runs", "post"): "submitRun",
+        ("/api/wiener/runners", "get"): "listRunners",
+        ("/api/wiener/runners/{name}/check", "post"): "checkRunner",
+        ("/api/wiener/runners/{name}/copies", "post"): "previewRunnerCopies",
         ("/api/wiener/settings", "get"): "readWienerSettings",
         ("/api/wiener/settings/{key}", "put"): "writeWienerSetting",
         ("/api/wiener/retention/last", "get"): "readLastWienerRetentionSweep",

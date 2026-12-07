@@ -66,7 +66,8 @@ def test_launch_reads_the_parameters_from_the_run_s_directory(a_run, session, tm
     launcher.write_params(a_run.id, {"fasta": "/refs/g.fa"})
     spawned = []
     monkeypatch.setattr(launcher, "_spawn",
-                        lambda argv, cwd: spawned.append(argv) or type("P", (), {"pid": 1})())
+                        lambda argv, cwd, env=None:
+                        spawned.append(argv) or type("P", (), {"pid": 1})())
     monkeypatch.setattr(launcher, "process_started_at", lambda pid: None)
     assert launcher.launch(a_run.id)
     argv = spawned[0]
@@ -103,7 +104,8 @@ def _declaring(a_run, tmp_path, monkeypatch):
     (artifact / "nextflow.config").write_text("params {\n    input = null\n}\n")
     spawned = []
     monkeypatch.setattr(launcher, "_spawn",
-                        lambda argv, cwd: spawned.append(argv) or type("P", (), {"pid": 1})())
+                        lambda argv, cwd, env=None:
+                        spawned.append(argv) or type("P", (), {"pid": 1})())
     monkeypatch.setattr(launcher, "process_started_at", lambda pid: None)
     return spawned
 

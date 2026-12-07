@@ -1,0 +1,147 @@
+"""Where a run executes: one `Runner` per place (#618).
+
+**The launcher owns what is the same everywhere**: claiming the run, copying the artifact,
+reporting to the ingest app, `--outdir`, the terminal Nextflow draws into and the pid that
+cancels it. **A runner owns what differs by place**: the executor profile, where the work
+directory is, the site facts it adds to `site.config`, the credentials Nextflow needs, how the
+inputs reach the tasks, and what to delete afterwards. Nothing else in Wiener branches on a
+runner's kind.
+
+Staging is a template method. `stage` walks a run's parameters the same way for every runner,
+writes a samplesheet into the run's folder, and asks two hooks where each file goes:
+`place_sample` for a sample's file staged under a name of its own, `place_file` for any other.
+A runner on this machine links or keeps the path; a batch runner uploads the file. Only the
+files the parameters name are staged, never their folders (safety audit D1).
+"""
+
+import csv
+import os
+from abc import ABC, abstractmethod
+from dataclasses import dataclass
+from pathlib import Path
+from typing import ClassVar
+
+from wiener_api.models import Run
+
+
+@dataclass(frozen=True)
+class Problem:
+    """Something that stops this runner from launching, as a person reads it."""
+
+    what: str
+
+
+def _suffix(path: str) -> str:
+    name = os.path.basename(path)
+    return name[name.index("."):] if "." in name else ""
+
+
+class Runner(ABC):
+    """A place a run executes. Subclasses say what differs; the template does the rest."""
+
+    kind: ClassVar[str]
+    """The kind of place (`local`, `awsbatch`), which is also the executor profile's name."""
+    console_shell: ClassVar[bool] = False
+    """Whether Run → Console may open a shell beside the run (audit D6: only on this machine)."""
+
+    def __init__(self, name: str, label: str):
+        self.name = name
+        self.label = label
+
+    def __repr__(self) -> str:
+        return f"{type(self).__name__}({self.name!r})"
+
+    # ---- what the head process is told ------------------------------------------------------
+
+    @property
+    def profile(self) -> str:
+        """The executor profile the emitted `nextflow.config` declares for this place."""
+        return self.kind
+
+    @abstractmethod
+    def work_uri(self, run: Run, workdir: Path) -> str:
+        """Nextflow's work directory (`-w`) for this run."""
+
+    def site_config(self, run: Run) -> str:
+        """Lines for `site.config` that only this place knows. **Never a secret**: the file
+        stays in the run's folder, and Run → Console can show it."""
+        return ""
+
+    def environment(self) -> dict[str, str]:
+        """Variables only the Nextflow process gets: where a runner's credentials go, so that
+        none is written to a file (audit D3)."""
+        return {}
+
+    # ---- the inputs ---------------------------------------------------------------------------
+
+    @abstractmethod
+    def place_file(self, run: Run, path: str, key: str) -> str:
+        """Where the tasks read `path`, a file the parameters name. `key` is the name it may be
+        given under the run (`<param>/<file>`)."""
+
+    @abstractmethod
+    def place_sample(self, run: Run, path: str, key: str, workdir: Path) -> None:
+        """Put one sample's file at `key` under the run's sample folder, under its new name."""
+
+    @abstractmethod
+    def sample_folder(self, run: Run, name: str, workdir: Path) -> str:
+        """Where the files `place_sample` put for parameter `name` are read from."""
+
+    def stage(self, run: Run, params: dict[str, object], workdir: Path) -> dict[str, object]:
+        """Each parameter as the tasks read it: samples placed under their names, a samplesheet
+        written as a CSV in the run's folder with its file cells placed, a path placed. Anything
+        else passes through. The paths were checked against the data roots before this."""
+        written: dict[str, object] = {}
+        for name, value in params.items():
+            if isinstance(value, dict) and isinstance(value.get("stage"), list):
+                written[name] = self._stage_samples(run, name, value["stage"], workdir)
+            elif isinstance(value, list) and value and all(isinstance(r, dict) for r in value):
+                written[name] = self._samplesheet(run, name, value, workdir)
+            elif isinstance(value, str) and value.startswith("/"):
+                written[name] = self.place_file(run, value, f"{name}/{os.path.basename(value)}")
+            else:
+                written[name] = value
+        return written
+
+    def _stage_samples(self, run: Run, name: str, samples: list[dict], workdir: Path) -> str:
+        """Each sample's files under its own name, read 1 and read 2 as `_R1`/`_R2`, and the
+        parameter a pattern over that folder, so Nextflow reads exactly these files."""
+        paired = any(len(s["files"]) == 2 for s in samples)
+        for sample in samples:
+            stem = str(sample["sample"]).replace(os.sep, "_")
+            files = list(sample["files"])
+            names = ([f"{stem}_R{i}{_suffix(f)}" for i, f in enumerate(files, 1)]
+                     if len(files) == 2 else [f"{stem}{_suffix(files[0])}"])
+            for link, target in zip(names, files, strict=True):
+                self.place_sample(run, target, f"{name}/{link}", workdir)
+        folder = self.sample_folder(run, name, workdir)
+        return f"{folder}/*_R{{1,2}}.*" if paired else f"{folder}/*"
+
+    def _samplesheet(self, run: Run, name: str, rows: list[dict], workdir: Path) -> str:
+        """A samplesheet as a CSV in the run's own folder, never in a table (invariant 15): its
+        file cells placed, every row's columns in first-seen order so a short first row drops
+        none, and quoted where a cell needs it."""
+        columns = list(dict.fromkeys(column for row in rows for column in row))
+        placed = [{column: self._cell(run, name, row.get(column, "")) for column in columns}
+                  for row in rows]
+        path = workdir / f"{name}.csv"
+        with path.open("w", newline="") as sheet:
+            out = csv.writer(sheet, lineterminator="\n")
+            out.writerow(columns)
+            out.writerows([str(row[column]) for column in columns] for row in placed)
+        return str(path)
+
+    def _cell(self, run: Run, name: str, value: object) -> object:
+        if isinstance(value, str) and value.startswith("/"):
+            return self.place_file(run, value, f"{name}/{os.path.basename(value)}")
+        return value
+
+    # ---- afterwards ---------------------------------------------------------------------------
+
+    def clean(self, run: Run) -> None:
+        """Delete what this run left outside its own folder (audit D5). Nothing, here."""
+        return None
+
+    def check(self) -> list[Problem]:
+        """What stops this runner from launching now; empty when nothing does."""
+        return []

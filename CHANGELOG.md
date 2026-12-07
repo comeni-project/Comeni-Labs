@@ -34,8 +34,22 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
   verified (`MI0231`). The reference folder (`MENDEL_REFERENCE_ROOT`) is a data root for path
   checks, never a folder to tick.
 
+### wiener-api
+
+- **Runs on AWS Batch** (#618, #519). Each run is launched by a `Runner`: `LocalRunner` (this
+  machine, unchanged) or `AwsBatchRunner`, configured under Settings → Running → *Other places to
+  run* (`running.runners`, with the secret sealed). Nextflow's head stays here and only the steps
+  run in AWS. The inputs a run names are uploaded under `runs/<run>/inputs/` (`ObjectStore`,
+  `S3Store`), results come home, and the run's copies are deleted with its working files or the
+  run. Secrets reach Nextflow only through its environment. A run records its runner (migration
+  `c3d9e1f7a604`); an unknown one is refused (`MW0104`), and no shell opens beside a remote run
+  (`MW0105`). Routes: `GET /api/wiener/runners`, `…/{name}/check`, `…/{name}/copies`.
+- The launcher's place-specific parts moved behind `Runner`, with no change for local runs.
+
 ### comeni-core
 
+- The secret codec (`FernetCodec`, `codec_from_env`) moved to `comeni_core.settings.codec`, so
+  Wiener seals with the same key as Mendel.
 - The vocabulary type gains `standard:`: public downloads pinned by sha256 and size, grouped into
   sets such as one release's genome and annotation (`Vocabulary.standards`, #514).
 
@@ -49,6 +63,7 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 - `COMENI_REFERENCE_ROOT` (default `.run/references`) is mounted read-write in Mendel's worker
   and read-only in the API, the AI worker and Wiener's worker and terminal, and is added to
   both services' data roots.
+- Wiener's API and worker get `COMENI_SETTINGS_KEY`, which opens a runner's sealed credentials.
 - Production mounts the data folder in the API and Mendel's worker. Their volume overrides had
   left it out, so Data could not read a person's files there.
 
@@ -58,6 +73,8 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
   rebuilt.
 - *Add a sample sheet* on Data, or drop a sheet onto the samples. A report says what joined and
   what could not be placed.
+- *Where it runs* on a new run lists this machine and each configured runner. A remote one says
+  how many files, and how much data, will be copied where, before the run is sent.
 - *Standard references* on References: Download, progress, Retry with the reason, Use in this
   analysis, and *In use · checksums matched*.
 - The Data pages no longer overflow on a phone. Below the wide layout, their grid had no column

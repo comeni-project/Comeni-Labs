@@ -17,6 +17,7 @@ start with the [pipeline tutorial](../tutorials/first-pipeline.md).
 | Work with the builder | [The builder](pipelines/build.md) |
 | Review pipeline choices | [Reviewing decisions](pipelines/review.md) |
 | Submit a local run | [Running pipelines](pipelines/run.md) |
+| Run steps on AWS Batch | [Run on AWS Batch](pipelines/run-on-aws-batch.md) |
 | Inspect progress and failures | [Watching runs](pipelines/watch.md) |
 
 ## Maintain registry data

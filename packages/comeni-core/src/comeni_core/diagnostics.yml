@@ -4030,3 +4030,29 @@ MW0103:
     A run reads a person's files only from the installation's data folders. Every path a run's
     parameters name, in a value, a samplesheet's cells or the samples it stages, is resolved,
     following links, and must sit inside one of them or the run's own folders.
+MW0104:
+  emitted_by: wiener-api
+  concern: workflow
+  says: "a run names a runner this installation does not have"
+  fires_on: [run]
+  refuses: true
+  fix: |
+    Choose where it runs from the run sheet, which lists this installation's runners, or add the
+    runner in Settings → Running → Other places to run. A runner whose settings cannot be read is
+    listed there with why.
+  explanation: |
+    A runner is this machine (`local`) or one configured in Settings. A run never launches
+    somewhere half-configured: a name nothing builds is refused, at submit and again at launch.
+MW0105:
+  emitted_by: wiener-api
+  concern: workflow
+  says: "a shell is opened only beside a run on this machine"
+  fires_on: [run]
+  refuses: true
+  fix: |
+    Read the run's output on Run → Console, which every run has. The steps of a remote run ran on
+    the batch service; its own console shows them.
+  explanation: |
+    A shell beside a run is host-level control (#525). For a run whose steps ran on a remote
+    service it would be a shell on this machine dressed as one on the runner, so it is not offered
+    (safety audit D6).

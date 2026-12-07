@@ -15,7 +15,10 @@ def test_running_is_reported_with_each_value(monkeypatch, session):
     assert rows["running.runtime"]["value"] == settings.container_profile
     assert rows["running.token"]["value"].startswith("open")
     assert rows["running.telemetry"]["value"] == "off"
-    assert all(shown["locked"] for shown in rows.values())
+    # Reported from Wiener's own environment, so locked; the runners are the one thing a person
+    # adds here (#618).
+    assert all(shown["locked"] for key, shown in rows.items() if key != "running.runners")
+    assert not rows["running.runners"]["locked"]
 
 
 def test_the_token_is_never_served(monkeypatch, session):
