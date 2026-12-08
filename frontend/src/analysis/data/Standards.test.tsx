@@ -75,6 +75,6 @@ it("a ready set is used in this analysis, and reads In use once its files are th
 it("a set whose files are this analysis's references reads In use", async () => {
   const ready = set({ state: "ready" }, { files: FILES.map((f) => ({ ...f, path: `/refs/grch38/${f.name}` })) });
   shown({ enabled: true, available: true, sets: [ready] }, analysis({ references: FILES.map((f) => ({
-    path: `/refs/grch38/${f.name}`, name: f.name, type_id: f.type_id, origin: "you", facts: [] })) }));
+    path: `/refs/grch38/${f.name}`, name: f.name, type_id: f.type_id, origin: "you", facts: [], measured: true })) }));
   expect(await screen.findByText(/In use/)).toBeTruthy();
 });

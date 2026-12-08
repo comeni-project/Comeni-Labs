@@ -124,7 +124,7 @@ def test_each_sample_merges_its_own_parts(tmp_path):
     results = tmp_path / "results"
     done = subprocess.run(
         ["nextflow", "-q", "run", "main.nf", "-stub-run", "-profile", "stub_data,docker",
-         "--input", str(data / "*_R{1,2}.fq.gz"), "--fasta", str(data / "genome.fa"),
+         "--input", str(_sheet(out, data)), "--fasta", str(data / "genome.fa"),
          "--outdir", str(results)],
         cwd=out, capture_output=True, text=True, timeout=900)
     assert done.returncode == 0, done.stdout + done.stderr
@@ -135,3 +135,12 @@ def test_each_sample_merges_its_own_parts(tmp_path):
     published = sorted(p.name for p in (results / "search").iterdir())
     assert published == ["S_one.part0.tsv", "S_three.part0.tsv", "S_three.part1.tsv",
                          "S_three.part2.tsv"]
+
+
+def _sheet(out, data):
+    """Each fixture sample's pair as a sheet row (#650)."""
+    from support.sheet import write_sheet
+
+    pairs = {s: [data / f"{s}_R1.fq.gz", data / f"{s}_R2.fq.gz"]
+             for s in sorted({p.name.rsplit("_R", 1)[0] for p in data.glob("*_R1.fq.gz")})}
+    return write_sheet(out, pairs, data / "samples.csv")

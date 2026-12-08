@@ -419,7 +419,7 @@ model {
             color mendel
           }
           metadata {
-            modules 'mendel_compiler.emit, mendel_compiler.groovy_lookup, mendel_compiler.measure_module, mendel_compiler.staging, mendel_compiler.layout'
+            modules 'mendel_compiler.emit, mendel_compiler.groovy, mendel_compiler.sheet, mendel_compiler.inputs, mendel_compiler.groovy_lookup, mendel_compiler.measure_module, mendel_compiler.staging, mendel_compiler.layout'
           }
         }
         gates = component 'Gates' {

@@ -13,6 +13,9 @@ from support.paths import ROOT
 
 RNASEQ = Pipeline.model_validate(
     yaml_strict.load(ROOT / "tests/fixtures/pipeline-v10/pipeline.yml"))
+DIRECT = Pipeline.model_validate(
+    {**yaml_strict.load(ROOT / "tests/fixtures/pipeline-v10/pipeline.yml"), "input_form": "direct"})
+"""The same analysis as a saved `direct` file names it: new builds read a sheet (#650)."""
 
 
 def files(tmp_path, *names):
@@ -38,7 +41,7 @@ def test_a_direct_pipeline_stages_its_kept_samples_and_names_its_references(tmp_
     y1 = files(tmp_path, "Y1_R1.fq.gz", "Y1_R2.fq.gz")
     y2 = files(tmp_path, "Y2_R1.fq.gz", "Y2_R2.fq.gz")
     gtf, fasta = files(tmp_path, "genes.gtf", "genome.fasta")
-    got = bind(RNASEQ, [sample("Y1", y1), sample("Y2", y2)],
+    got = bind(DIRECT, [sample("Y1", y1), sample("Y2", y2)],
                [reference(gtf, "annotation.gtf"), reference(fasta, "genome.fasta")])
     assert got.missing == []
     assert got.params == {"input": {"stage": [{"sample": "Y1", "files": y1},
@@ -51,7 +54,7 @@ def test_left_out_sample_is_not_bound(tmp_path):
     y1 = files(tmp_path, "Y1_R1.fq", "Y1_R2.fq")
     y3 = files(tmp_path, "Y3_R1.fq", "Y3_R2.fq")
     gtf, fasta = files(tmp_path, "genes.gtf", "genome.fasta")
-    got = bind(RNASEQ, [sample("Y1", y1), sample("Y3", y3, left_out=True)],
+    got = bind(DIRECT, [sample("Y1", y1), sample("Y3", y3, left_out=True)],
                [reference(gtf, "annotation.gtf"), reference(fasta, "genome.fasta")])
     assert [s["sample"] for s in got.params["input"]["stage"]] == ["Y1"]
 
@@ -155,7 +158,7 @@ def test_a_direct_pairs_channel_refuses_single_end_samples(tmp_path):
     pe = files(tmp_path, "P_R1.fq", "P_R2.fq")
     se = files(tmp_path, "S.fq")
     gtf, fasta = files(tmp_path, "genes.gtf", "genome.fasta")
-    got = bind(RNASEQ, [sample("P", pe), sample("S", se)],
+    got = bind(DIRECT, [sample("P", pe), sample("S", se)],
                [reference(gtf, "annotation.gtf"), reference(fasta, "genome.fasta")])
     [refused] = got.missing
     assert refused.channel == "reads" and "S" in refused.why and got.params == {}
@@ -190,3 +193,18 @@ def test_two_references_of_one_kind_ask_which(tmp_path):
     got = bind(RNASEQ, [sample("Y1", y1)], refs)
     [which] = got.missing
     assert which.channel == "fasta" and "a.fasta" in which.why and "b.fasta" in which.why
+
+
+def test_a_sheets_pairs_channel_refuses_single_end_samples(tmp_path):
+    """A sheet's pair channel names both files of a row; a lone file would stop the run inside
+    Nextflow (`column reads_2 is required`). Say so when the run is sent, as a direct one does."""
+    pe = files(tmp_path, "P_R1.fq", "P_R2.fq")
+    se = files(tmp_path, "S.fq")
+    gtf, fasta = files(tmp_path, "genes.gtf", "genome.fasta")
+    assert RNASEQ.input_form is InputForm.SAMPLESHEET
+    got = bind(RNASEQ, [sample("P", pe, strandedness="reverse"),
+                        sample("S", se, strandedness="reverse")],
+               [reference(gtf, "annotation.gtf"), reference(fasta, "genome.fasta")])
+    assert got.missing, "a lone file in a pair channel was bound"
+    assert any(m.channel == "reads" and "S" in m.why for m in got.missing)
+    assert got.params == {}

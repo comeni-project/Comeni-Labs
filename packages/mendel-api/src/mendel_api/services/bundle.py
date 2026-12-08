@@ -27,15 +27,9 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from comeni_core.artifact.pipeline import Pipeline
-from comeni_core.plan.tiers import InputForm
 from mendel_compiler import pipeline_file, readme, report
-from mendel_compiler.emit import (
-    TEST_SAMPLESHEET,
-    emit,
-    emit_config,
-    test_profile_missing,
-    test_samplesheet,
-)
+from mendel_compiler.emit import emit, emit_config, test_profile_missing
+from mendel_compiler.inputs import form_of
 
 from mendel_api.settings import settings
 
@@ -92,8 +86,9 @@ def archive(artifact: str, pipeline: Pipeline,
         _write(zipped, readme.DECISIONS, report.render(pipeline))
         # Pinned public URLs, never anybody's samples: the file the `test` profile names, which
         # only the gate used to write, so a downloaded zip could not run its own test.
-        if pipeline.input_form is InputForm.SAMPLESHEET and not test_profile_missing(pipeline):
-            _write(zipped, TEST_SAMPLESHEET, test_samplesheet(pipeline))
+        if not test_profile_missing(pipeline):
+            for name, text in form_of(pipeline).test_files(pipeline).items():
+                _write(zipped, name, text)
         for name, source in modules:
             _write(zipped, name, source if isinstance(source, bytes) else source.read_bytes())
     return buffer.getvalue()

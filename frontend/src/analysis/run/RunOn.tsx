@@ -12,10 +12,22 @@ export { type Runner, useChosenRunner, useRunners } from "./runners";
 const KIND: { [kind: string]: string } = { awsbatch: "AWS Batch", azurebatch: "Azure Batch", ssh: "Cluster over SSH" };
 /** What the place does with the data, in one line, as the menu and the panel say it. */
 function doesLine(runner: Runner, copies?: Copies): string {
-  if (runner.kind === "local") return "Steps run here · nothing leaves this machine";
+  const fetched = copies?.downloads ? ` · downloads ${downloads(copies.downloads)}` : "";
+  if (runner.kind === "local") return `Steps run here · nothing leaves this machine${fetched}`;
   if (!copies) return "Counting what would be copied…";
   const copied = copies.files ? `copies ${copies.files} ${copies.files === 1 ? "file" : "files"} (${bytes(copies.bytes)})` : "copies nothing";
-  return copies.in_place ? `Reads ${copies.in_place} in place, ${copied}` : copied.charAt(0).toUpperCase() + copied.slice(1);
+  const line = copies.in_place ? `Reads ${copies.in_place} in place, ${copied}` : copied.charAt(0).toUpperCase() + copied.slice(1);
+  return line + fetched;
+}
+
+function downloads(n: number): string {
+  return `${n} cloud ${n === 1 ? "file" : "files"}`;
+}
+
+/** Where a place cannot read the bucket itself, Nextflow fetches each cloud file through a signed
+ *  link (#651) into the run's work folder; the link expires, and the copy goes with the run. */
+function downloadsFact(n: number): string {
+  return `${n} cloud ${n === 1 ? "file is" : "files are"} downloaded into this run's work folder through links that last 7 days, and deleted with the run.`;
 }
 
 function statusOf(runner: Runner): { text: string; tone: "ok" | "bad" | "quiet" } {
@@ -125,12 +137,12 @@ export function WhatHappens({ runner, params, machine }: {
     : `Nextflow runs here; each step runs on ${KIND[runner.kind] ?? runner.kind} (${runner.summary}).`;
   const facts = local
     ? [machine ? `Every step runs here: ${machine.cpus} cores, ${Math.round(machine.memory_free_gb)} GB free now.` : "Every step runs here.",
-       copies.data?.in_place
-         ? `Files are read where they are, cloud files with their source's keys, which only Nextflow is given.`
-         : "Files are read where they are.",
+       "Files on this machine are read where they are.",
+       ...(copies.data?.downloads ? [downloadsFact(copies.data.downloads)] : []),
        "Results go to this run's folder."]
     : [head,
        ...(copies.data?.in_place ? [`${copies.data.in_place} ${copies.data.in_place === 1 ? "file is" : "files are"} read in place.`] : []),
+       ...(copies.data?.downloads ? [downloadsFact(copies.data.downloads)] : []),
        "Results come back to this run's folder."];
   return (
     <section aria-label="What happens" className="bg-surface border border-line rounded-panel px-[18px] py-[14px] flex flex-col gap-[10px]">

@@ -978,19 +978,23 @@ MD0232:
 MD0229:
   emitted_by: core
   concern: pipeline-file
-  says: "a samplesheet with one column, or two channels reading one parameter"
+  says: "a samplesheet with no sample-scoped channel, or two channels reading one parameter"
   fires_on: [build, emit, upgrade, publish]
   refuses: true
   fix: |
-    `input_form` is derived from the pipeline: one sample-scoped channel is `direct`,
-    two or more is `samplesheet`. If you edited it by hand, set it to match; if this came
-    out of a build, it is a bug in the derivation and worth reporting with the goal.
+    `input_form` is derived from the pipeline: a build makes every pipeline with a
+    sample-scoped channel a `samplesheet` (#650). A saved `direct` pipeline still loads and
+    emits as it was. If you edited the field by hand, set it to match; if this came out of a
+    build, it is a bug in the derivation and worth reporting with the goal.
   explanation: |
     **`params.input` has two meanings and one artifact may claim only one.**
 
-    With a single sample-scoped channel it is a glob — `'reads/*_R{1,2}.fastq.gz'`. With
-    two or more it is the path to a CSV whose columns are those channels, because *reads
-    with their respective annotations* is a table and not two globs.
+    In a `direct` pipeline, which only a saved file may still name, it is a glob —
+    `'reads/*_R{1,2}.fastq.gz'`. In a `samplesheet` one it is the path to a CSV whose
+    columns are the sample-scoped channels, because *reads with their respective
+    annotations* is a table and not two globs, and because a cell holds any file Nextflow
+    reads, a signed link to a cloud object included (#650). A sheet needs at least one
+    sample-scoped channel to have a column.
 
     A glob and a CSV path are both a string, so **nothing downstream can tell them apart**.
     Wiener reads the artifact's nulls to ask a laboratory what to supply, and without this

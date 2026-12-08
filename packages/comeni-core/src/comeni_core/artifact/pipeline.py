@@ -770,15 +770,14 @@ class Pipeline(EgressPayload):
             raise ValueError(coded(
                 "MD0340", "an input whose rows may repeat a sample needs a samplesheet: only a "
                 "row says which lane it is — `mendel explain MD0340`."))
-        if wants_table and len(per_sample) < 2 and not self.sheet_facts and not lanes:
+        if wants_table and not per_sample and not self.sheet_facts and not lanes:
             raise ValueError(
                 coded(
                     "MD0229",
-                    f"this pipeline says its input is a samplesheet and has "
-                    f"{len(per_sample)} sample-scoped channel(s): "
-                    f"{', '.join(per_sample) or '(none)'}.\n"
-                    f"  A samplesheet's columns are its sample-scoped channels, so one of them "
-                    f"is a table with one column — which is a glob written the long way.",
+                    "this pipeline says its input is a samplesheet and has no sample-scoped "
+                    "channel.\n"
+                    "  A samplesheet's columns are its sample-scoped channels, so this one would "
+                    "be a table with no column.",
                 )
             )
         taken = {"sample", "id", *(c for ch in self.channels for c in ch.columns)}

@@ -111,3 +111,59 @@ def test_a_ticked_cloud_folder_is_scanned_like_a_local_one_and_reused(clean, cli
 def test_a_cloud_folder_that_climbs_is_refused_when_ticked(clean, client):
     refused = tick(client, draft(client), "s3://lab-data/runs/../secrets")
     assert refused.status_code == 422 and "MI0221" in refused.text
+
+
+GENOME = f"{ROOT}refs/genome.fasta"
+"""In a reference folder, as a local reference is offered (`scan.REFERENCE_FOLDERS`)."""
+
+
+@needs_db
+def test_the_agent_chooses_a_cloud_reference_and_it_is_measured_through_wiener(
+        clean, client, root, wiener, monkeypatch):
+    """#653: a reference may be a file in a ticked cloud folder; it is read like a sample is."""
+    from mendel_api.services.data import references
+
+    monkeypatch.setitem(OBJECTS, GENOME, (b">chrI\nACGTACGT\n", "etag-g"))
+    d = draft(client)
+    assert tick(client, d, f"{ROOT}2026", f"{ROOT}refs").status_code == 200
+    scanning.scan(d, who="ana")
+    [candidate] = [c for c in _candidates(d) if c.name == "genome.fasta"]
+    references.choose(d, candidate.id, "genome.fasta", "the only genome")
+    [made] = view(client, d)["references"]
+    assert made["path"] == GENOME and made["origin"] == "ai"
+    assert GENOME in wiener["heads"]
+
+
+@needs_db
+def test_a_cloud_reference_added_by_hand_is_measured_by_the_scan_not_the_api(
+        clean, client, root, wiener, monkeypatch):
+    """Mendel's API never calls Wiener: the reference is recorded, and the scan the route
+    starts measures it in the worker."""
+    monkeypatch.setitem(OBJECTS, GENOME, (b">chrI\nACGTACGT\n", "etag-g"))
+    d = draft(client)
+    added = client.post(f"/api/data/{d}/references",
+                        json={"path": GENOME, "type_id": "genome.fasta"})
+    assert added.status_code == 200, added.text
+    assert wiener["heads"] == [] and wiener["auth"] == set(), "the API called Wiener"
+    [pending] = view(client, d)["references"]
+    assert pending["path"] == GENOME and pending["measured"] is False
+    scanning.scan(d, who="ana")
+    [measured] = view(client, d)["references"]
+    assert measured["measured"] is True and GENOME in wiener["heads"]
+
+
+@needs_db
+def test_a_cloud_reference_that_climbs_is_refused(clean, client):
+    refused = client.post(f"/api/data/{draft(client)}/references",
+                          json={"path": "s3://lab-data/runs/../secrets/g.fa",
+                                "type_id": "genome.fasta"})
+    assert refused.status_code == 422 and "MI0221" in refused.text
+
+
+def _candidates(draft_id):
+    from mendel_api.db import session_scope
+    from mendel_api.models import AnalysisData
+    from mendel_api.services.data import references
+
+    with session_scope() as db:
+        return references.candidates(db.get(AnalysisData, draft_id))

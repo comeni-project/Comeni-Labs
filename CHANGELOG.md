@@ -15,6 +15,60 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 ## [Unreleased]
 
+### comeni-core
+
+- **Every new pipeline with a per-sample input reads a sample sheet** (#650), so each sample's
+  files are cells, which can hold a signed link to a cloud object. New builds of one-input
+  analyses therefore emit different Nextflow and get new digests. A saved `direct` file still
+  loads and emits byte for byte as before (`tests/golden/spine-direct/`). `MD0229` now refuses
+  only a sheet with no sample-scoped channel.
+
+### mendel-compiler
+
+- The input form is a strategy (#648): `inputs.SampleInput` with `DirectInput` and
+  `SheetInput`, chosen from `FORMS`. The emitter, gates, README and bundle ask it instead of
+  comparing `input_form`, which a guard refuses. The sample-sheet Groovy moved to `sheet.py` and
+  shared Groovy helpers to `groovy.py`. A sheet's `test` profile is judged by its sample
+  channels' examples, whatever their parameters are called.
+
+### wiener-api
+
+- **Cloud files reach Nextflow as signed links** (#651): `DataSource.signed_link` (an S3
+  presigned GET or a read-only blob SAS, for `LINK_TTL`, seven days) and
+  `Runner.cloud_input`, which a place whose steps read the bucket itself overrides (AWS Batch
+  for S3, Azure Batch for its own account). Staging signs each cloud cell and file at launch,
+  so no key reaches Nextflow or the run's folder, and one run may read sources with different
+  keys. Keys go to Nextflow's environment only for a saved direct pipeline's cloud pattern
+  (`Runner.reads_pattern`, renamed from `reads_source`). A launch first reads one byte of each
+  source, because a link signed with wrong keys would fail only inside Nextflow (`MW0106`).
+  S3 signs with signature v4.
+- **A cluster over SSH reads cloud data** (#652) through the same links: no cloud key is sent to
+  the cluster and nothing is `rsync`ed for a cloud file. A saved direct pipeline's cloud pattern
+  is refused there (`MW0106`, "rebuild it").
+
+### frontend
+
+- *What happens on …* and **Run on … ▾** say how each place reads cloud data (#654): cloud files
+  are downloaded into the run's work folder through links that last 7 days, or read from the
+  bucket by AWS or Azure Batch steps. The copies preview counts them (`Copies.downloads`), and a
+  runner says which it reads itself (`Runner.reads_bucket`).
+
+### Documentation
+
+- [Use data in cloud storage](docs/how-to/pipelines/cloud-data.md) and the three runner how-tos
+  drop 0.0.2's limits (no cloud data on a cluster, references from this machine only, one set of
+  keys per cloud) and say how each place reads cloud data, references from a cloud `refs/`
+  folder, and what a pipeline saved before 0.0.3 still needs.
+
+### mendel-api
+
+- **References from cloud storage** (#653): a reference may be a file in a ticked cloud folder.
+  The agent's choice reads it through Wiener as a sample is read (`files.file_of`). One added by
+  hand is recorded unmeasured (`Reference.measured`), because Mendel's API never calls Wiener,
+  and the scan the route starts measures it in the worker. Standard references stay local.
+- Sample binding is a strategy (#649): `StagedBinding` and `RowBinding`, from `BINDINGS`. A
+  sheet's pair channel refuses a one-file sample when the run is sent, as a direct one did.
+
 ## [0.0.2] - 2026-12-07
 
 ### mendel-api

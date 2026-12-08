@@ -87,7 +87,11 @@ class AzureBatchRunner(BatchRunner):
     def summary(self) -> str:
         return f"{self.config.location} · Batch account {self.config.batch_account}"
 
-    def reads_source(self, source) -> str | None:
+    def reads_bucket(self, source) -> bool:
+        """The steps read Blob data in this runner's own storage account themselves."""
+        return self.reads_pattern(source) is None
+
+    def reads_pattern(self, source) -> str | None:
         """Blob data in this runner's own storage account, whose key Nextflow already has."""
         if source.kind != "azure":
             return f"{self.label} reads Azure Blob data only"

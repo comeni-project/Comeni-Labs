@@ -106,15 +106,13 @@ def materialise_test_samplesheet(workdir: Path, pipeline) -> None:
     same split `materialise_stub_data` already makes, and for the same reason: the pipeline must
     stay free of data and of paths to data (invariant 15), so fixtures live in the harness.
 
-    A no-op for a direct pipeline, whose `params.input` is a glob the profile can state inline.
+    The input form says which files (`SampleInput.test_files`): none for a direct pipeline,
+    whose `params.input` is a glob the profile can state inline.
     """
-    from comeni_core.plan.tiers import InputForm
+    from mendel_compiler.inputs import form_of
 
-    from mendel_compiler.emit import TEST_SAMPLESHEET, test_samplesheet
-
-    if pipeline.input_form is not InputForm.SAMPLESHEET:
-        return
-    (workdir / TEST_SAMPLESHEET).write_text(test_samplesheet(pipeline))
+    for name, text in form_of(pipeline).test_files(pipeline).items():
+        (workdir / name).write_text(text)
 
 
 def materialise_gate_inputs(gate: Gate, workdir: Path, pipeline) -> None:
@@ -141,33 +139,16 @@ def materialise_stub_data(workdir: Path, params: list[str], pipeline=None) -> No
     pipeline must stay free of data and of paths to data — invariant 15 — so the
     validation harness is where fixtures belong.
     """
-    data = workdir / "stub-data"
-    data.mkdir(parents=True, exist_ok=True)
     from comeni_core.plan.tiers import InputForm
 
-    if pipeline is not None and pipeline.input_form is InputForm.SAMPLESHEET:
-        # A table's `input` is a CSV (#542): two rows of empty files, in the harness, never in
-        # the pipeline. Its per-sample channels have no params of their own.
-        from mendel_compiler.emit import STUB_SAMPLESHEET, stub_samplesheet
+    from mendel_compiler.inputs import FORMS, form_of
 
-        text, files = stub_samplesheet(pipeline, str(data.resolve()))
-        for name in files:
-            (data / name).write_bytes(b"")
-        (workdir / STUB_SAMPLESHEET).write_text(text)
-        params = [name for name in params if name != "input"]
+    data = workdir / "stub-data"
+    data.mkdir(parents=True, exist_ok=True)
+    # The form writes its own inputs (two pairs, or a two-row sheet); every other entry param
+    # gets an empty file. Without a pipeline, the inputs are a direct glob, as they always were.
+    form = form_of(pipeline) if pipeline is not None else FORMS[InputForm.DIRECT]
+    covered = form.write_stub_fixtures(workdir, data, pipeline, params)
     for name in params:
-        if name == "input":
-            # **Two pairs, not one, and that is the whole reason a live bug survived.**
-            #
-            # A Nextflow process with several *queue* inputs runs as many times as the shortest.
-            # Every entry channel was a queue, so a reference genome — one item — capped the run
-            # at one invocation and every sample after the first was silently dropped.
-            #
-            # With one pair, N = 1 and the shortest channel is every channel: the gate is green,
-            # the counts matrix is right, and the pipeline is wrong for real data. Two is the
-            # smallest fixture that can tell a value channel from a queue of one.
-            for sample in ("sampleA", "sampleB"):
-                for mate in ("R1", "R2"):
-                    (data / f"{sample}_{mate}.fastq.gz").write_bytes(b"")
-        else:
+        if name not in covered:
             (data / f"{name}.txt").write_text("")

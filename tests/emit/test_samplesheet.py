@@ -181,18 +181,18 @@ def test_the_refusal_actually_fires_and_names_the_id(tmp_path):
     assert "A" in fine.stdout and "B" in fine.stdout, "a clean table did not get through"
 
 
-def test_the_spine_is_still_a_glob(stack, tmp_path):
-    """**5.1's first bullet, and the regression that would matter most.** One sample-scoped
-    channel emits what it always emitted, and `tests/test_counts.py` — the only check
-    exercising the v1 criterion — runs that shape."""
+def test_the_spine_reads_a_samplesheet(stack, tmp_path):
+    """**One sample-scoped channel is a sheet too** (#650): a cell holds any file Nextflow
+    reads, a signed link included, which the folder pattern it used to be cannot. A saved
+    `direct` file still emits as it did (`test_emit.py`, `tests/golden/spine-direct/`)."""
     subprocess.run(
         ["uv", "run", "mendel", "build", "examples/rnaseq.yml",
          "--registry", "registry", "--out", str(tmp_path / "b")],
         check=True, cwd=ROOT, capture_output=True,
     )
     workflow = (tmp_path / "b" / "main.nf").read_text()
-    assert "splitCsv" not in workflow
-    assert "fromFilePairs" in workflow
+    assert "splitCsv" in workflow
+    assert "fromFilePairs" not in workflow
 
 
 # ── 5.5, the checkpoint ──────────────────────────────────────────────────────────────

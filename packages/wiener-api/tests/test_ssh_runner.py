@@ -219,3 +219,61 @@ def test_the_runner_says_what_it_reads_in_place():
     assert runner.reads_in_place("/mnt/lab/reads/S1_R1.fq.gz")
     assert not runner.reads_in_place("/refs/r64/genome.fa")
     assert runner.summary() == "ana@login.hpc.example.org · Slurm"
+
+
+def _cloud(monkeypatch):
+    """One S3 source standing in, its objects in memory (`test_sources` builds the same)."""
+    from wiener_api import sources
+    from wiener_api.runners.store import MemoryStore
+
+    built = sources.configured([{
+        "name": "lab-bucket", "kind": "s3", "region": "eu-west-1", "bucket": "lab-data",
+        "prefix": "runs", "access_key_id": "AKIAIOSFODNN7EXAMPLE",
+        "secret_access_key": SecretStr("S3SECRETS3SECRETS3SECRET")}])
+    store = MemoryStore("s3://lab-data/runs")
+    store.objects = {"2026/S1_R1.fq.gz": b"@r1\n", "2026/S1_R2.fq.gz": b"@r2\n"}
+    built.sources["lab-bucket"].store = store
+    monkeypatch.setattr(sources, "of_installation", lambda: built)
+    return built
+
+
+def test_a_cluster_reads_a_sheets_cloud_cells_through_links_and_copies_none(tmp_path,
+                                                                            monkeypatch):
+    """#652: the cells reach the cluster as signed links, so nothing is rsynced for them."""
+    built = _cloud(monkeypatch)
+    runner = _runner()
+    runner.stage(RUN, {"input": [{"sample": "S1",
+                                  "reads_1": "s3://lab-data/runs/2026/S1_R1.fq.gz",
+                                  "reads_2": "s3://lab-data/runs/2026/S1_R2.fq.gz"}]},
+                 tmp_path, built)
+    sheet = (tmp_path / "input.csv").read_text()
+    assert sheet.count("https://memory.invalid/") == 2 and "s3://" not in sheet
+    assert runner._copies == []
+
+
+def test_a_launched_cloud_run_on_a_cluster_sends_no_cloud_key(a_run, session, tmp_path,
+                                                              monkeypatch):
+    """Audit D3 on a cluster: the session's environment holds the SSH key alone; no cloud key
+    is in it, in the run's folder, or in what is copied."""
+    from wiener_api.services import launcher
+    from wiener_api.settings import settings
+
+    _cloud(monkeypatch)
+    monkeypatch.setattr(settings, "artifact_root", tmp_path / "artifacts")
+    monkeypatch.setattr(settings, "work_root", tmp_path / "work")
+    (settings.artifact_root / a_run.artifact_id / "modules").mkdir(parents=True)
+    launcher.write_params(a_run.id, {"input": [{
+        "sample": "S1", "reads_1": "s3://lab-data/runs/2026/S1_R1.fq.gz",
+        "reads_2": "s3://lab-data/runs/2026/S1_R2.fq.gz"}]})
+    session.commit()
+    runner = _runner()
+    monkeypatch.setattr(launcher, "runner_for", lambda run: runner)
+    seen = {}
+    monkeypatch.setattr(launcher, "_spawn", lambda argv, cwd, env=None: seen.update(
+        env=env) or SimpleNamespace(pid=os.getpid()))
+    assert launcher.launch(a_run.id)
+    assert set(seen["env"]) == {KEY_ENV}
+    workdir = launcher.work_dir(a_run.id)
+    assert json.loads((workdir / "ssh-inputs.json").read_text()) == []
+    for path in [p for p in workdir.rglob("*") if p.is_file()]:
+        assert b"S3SECRET" not in path.read_bytes(), path

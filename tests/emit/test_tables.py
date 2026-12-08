@@ -68,7 +68,8 @@ def test_without_tables_the_pipeline_is_as_before(tmp_path):
     goal = Goal.model_validate(GOAL)
     text = emit(orchestrate.build(goal, registry_roots=[ROOT / "registry", layer(tmp_path)]
                                   ).pipeline)
-    assert "splitCsv" not in text and "combine" not in text.split("PROFILE(")[1]
+    # The samples are a sheet (#650), so `splitCsv` is no sign of a table: no cross is.
+    assert "ch_cross_" not in text and "combine" not in text.split("PROFILE(")[1]
 
 
 def test_every_sample_meets_every_row(tmp_path):
@@ -153,7 +154,7 @@ def _run(tmp_path, rows, extra=None, missing=False):
     param = table.param
     done = subprocess.run(
         ["nextflow", "-q", "run", "main.nf", "-stub-run", "-profile", "stub_data,docker",
-         "--input", str(data / "*_R{1,2}.fq.gz"), f"--{param}", str(data / "dbs.csv"),
+         "--input", str(_sheet(out, data)), f"--{param}", str(data / "dbs.csv"),
          "--outdir", str(results)],
         cwd=out, capture_output=True, text=True, timeout=900)
     return done, results
@@ -330,3 +331,12 @@ def test_a_select_on_a_study_input_that_is_no_table_is_refused(tmp_path):
 def test_a_rows_fact_is_no_samplesheet_column(tmp_path):
     pipeline = _built(tmp_path, extra={"profile.contract.yml": SHORT_ONLY})
     assert pipeline.sheet_facts == []
+
+
+def _sheet(out, data):
+    """Each fixture sample's pair as a sheet row (#650)."""
+    from support.sheet import write_sheet
+
+    pairs = {s: [data / f"{s}_R1.fq.gz", data / f"{s}_R2.fq.gz"]
+             for s in sorted({p.name.rsplit("_R", 1)[0] for p in data.glob("*_R1.fq.gz")})}
+    return write_sheet(out, pairs, data / "samples.csv")

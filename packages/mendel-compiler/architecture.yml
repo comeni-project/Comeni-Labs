@@ -10,7 +10,7 @@ components:
   emit:
     title: Nextflow writer
     description: Writes main.nf, its config, the staged modules and the measuring steps, the same every time.
-    modules: [mendel_compiler.emit, mendel_compiler.groovy_lookup, mendel_compiler.measure_module, mendel_compiler.staging, mendel_compiler.layout]
+    modules: [mendel_compiler.emit, mendel_compiler.groovy, mendel_compiler.sheet, mendel_compiler.inputs, mendel_compiler.groovy_lookup, mendel_compiler.measure_module, mendel_compiler.staging, mendel_compiler.layout]
   gates:
     title: Gates
     description: Runs Nextflow's lint, preview, stub and test checks on the written pipeline.

@@ -672,12 +672,12 @@ def _run_sentences(contract: ModuleContract, node: IRNode) -> list[str]:
 
 
 def _form(channels: Sequence[Channel]) -> InputForm:
-    """Use a samplesheet for multiple sample-scoped channels, or an input whose rows may repeat
-    a sample (only a row can say which lane it is, #466); otherwise direct input."""
+    """A samplesheet for every pipeline with a sample-scoped channel (#650): a CSV cell holds any
+    file Nextflow reads, a signed link to a cloud object included, which a folder pattern
+    cannot. `DIRECT` is left for a pipeline with no per-sample input, and for saved files."""
     return (
         InputForm.SAMPLESHEET
-        if sum(1 for c in channels if c.grain is Grain.SAMPLE) > 1
-        or any(c.units for c in channels)
+        if any(c.grain is Grain.SAMPLE for c in channels) or any(c.units for c in channels)
         else InputForm.DIRECT
     )
 

@@ -41,8 +41,10 @@ def test_the_urls_are_pinned_to_the_commit(stack):
     pipeline = build_test_pipeline(test, stack)
     base = TESTDATA_BASE.format(commit="abc")
     assert "/abc/" in base
-    urls = [base + "a/b_1.fq.gz", base + "a/b_2.fq.gz"]
-    assert list(params_for(test, pipeline).values()) == [urls]
+    # One per-sample input is a sheet (#650): the pinned URLs are the test row's cells.
+    assert params_for(test, pipeline) == {"input": [{
+        "sample": "test", "tool_reads_1": base + "a/b_1.fq.gz",
+        "tool_reads_2": base + "a/b_2.fq.gz"}]}
 
 
 @pytest.mark.parametrize("make", [_fastqc, _star])

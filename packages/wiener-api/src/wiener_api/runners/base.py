@@ -23,6 +23,9 @@ from typing import ClassVar
 
 from wiener_api.models import Run
 
+CLOUD = ("s3://", "az://")
+"""The cloud objects a run may name, inside a configured source (#516)."""
+
 
 @dataclass(frozen=True)
 class Problem:
@@ -47,6 +50,7 @@ class Runner(ABC):
     def __init__(self, name: str, label: str):
         self.name = name
         self.label = label
+        self._sources = None
 
     def __repr__(self) -> str:
         return f"{type(self).__name__}({self.name!r})"
@@ -100,20 +104,24 @@ class Runner(ABC):
     def sample_folder(self, run: Run, name: str, workdir: Path) -> str:
         """Where the files `place_sample` put for parameter `name` are read from."""
 
-    def stage(self, run: Run, params: dict[str, object], workdir: Path) -> dict[str, object]:
+    def stage(self, run: Run, params: dict[str, object], workdir: Path,
+              sources=None) -> dict[str, object]:
         """Each parameter as the tasks read it: samples placed under their names, a samplesheet
-        written as a CSV in the run's folder with its file cells placed, a path placed. Anything
-        else passes through. The paths were checked against the data roots before this."""
+        written as a CSV in the run's folder with its file cells placed, a path placed, a cloud
+        object as `cloud_input` gives it (`sources` says whose it is), and a saved direct
+        pipeline's cloud pattern (`{"pattern": …}`) as it is. Anything else passes through. The
+        paths and URIs were checked before this."""
+        self._sources = sources
         written: dict[str, object] = {}
         for name, value in params.items():
             if isinstance(value, dict) and isinstance(value.get("stage"), list):
                 written[name] = self._stage_samples(run, name, value["stage"], workdir)
+            elif isinstance(value, dict) and isinstance(value.get("pattern"), str):
+                written[name] = value["pattern"]
             elif isinstance(value, list) and value and all(isinstance(r, dict) for r in value):
                 written[name] = self._samplesheet(run, name, value, workdir)
-            elif isinstance(value, str) and value.startswith("/"):
-                written[name] = self.place_file(run, value, f"{name}/{os.path.basename(value)}")
             else:
-                written[name] = value
+                written[name] = self._cell(run, name, value)
         return written
 
     def _stage_samples(self, run: Run, name: str, samples: list[dict], workdir: Path) -> str:
@@ -147,6 +155,11 @@ class Runner(ABC):
     def _cell(self, run: Run, name: str, value: object) -> object:
         if isinstance(value, str) and value.startswith("/"):
             return self.place_file(run, value, f"{name}/{os.path.basename(value)}")
+        if isinstance(value, str) and value.startswith(CLOUD):
+            source = self._sources.owner(value) if self._sources is not None else None
+            if source is None:
+                raise ValueError(f"{value} is in no cloud data source")
+            return self.cloud_input(source, value)
         return value
 
     def summary(self) -> str:
@@ -160,17 +173,29 @@ class Runner(ABC):
 
     # ---- cloud data (#516) ---------------------------------------------------------------------
 
-    def reads_source(self, source) -> str | None:
-        """`None` when this place's tasks can read `source` in place; else why not, as a person
-        reads it. Nothing is downloaded to make a source readable."""
-        return f"{self.label} does not read cloud data"
+    def reads_bucket(self, source) -> bool:
+        """Whether this place's steps read `source`'s bucket themselves, with keys they already
+        have. Otherwise Nextflow downloads each object into the run's work folder."""
+        return False
+
+    def cloud_input(self, source, uri: str) -> str:
+        """What Nextflow is given for one cloud object at this place (#651): the URI where the
+        steps read the bucket themselves; else a signed, read-only link that expires, so no key
+        leaves Wiener."""
+        return uri if self.reads_bucket(source) else source.signed_link(uri)
+
+    def reads_pattern(self, source) -> str | None:
+        """`None` when this place can read a saved direct pipeline's cloud **pattern** over
+        `source`; else why not. A pattern cannot be a link: it needs a place that lists the
+        bucket with keys. New pipelines read a sheet of links and never ask (#650)."""
+        return f"{self.label} cannot read a cloud pattern; rebuild the pipeline to read a sheet"
 
     def cannot_read(self, sources: list) -> list[str]:
-        """Why this place cannot read these sources together; empty when it can."""
-        return [why for s in sources if (why := self.reads_source(s))]
+        """Why this place cannot read these sources' patterns; empty when it can."""
+        return [why for s in sources if (why := self.reads_pattern(s))]
 
     def source_environment(self, sources: list) -> dict[str, str]:
-        """Keys Nextflow needs to read these sources here, through its environment only."""
+        """Keys Nextflow needs to read these sources' patterns here, in its environment only."""
         return {}
 
     # ---- afterwards ---------------------------------------------------------------------------

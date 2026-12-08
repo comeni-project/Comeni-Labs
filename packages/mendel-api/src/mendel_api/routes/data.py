@@ -477,22 +477,27 @@ class NamedFile(BaseModel):
 
 def _measured_reference(body: NamedFile) -> Reference:
     """The file checked against the data roots and its type against the vocabulary, and its head
-    measured: file reads and inspection subprocesses, so never on the event loop (#560)."""
-    from mendel_api.authoring.types import SampleFact
-    from mendel_api.services import inspect, registry
-    from mendel_api.services.data.scan import _head
+    measured: file reads and inspection subprocesses, so never on the event loop (#560).
 
+    A cloud object (#653) is checked by its URI and recorded unmeasured: this API holds no keys
+    and never calls Wiener, so the scan the route starts measures it in the worker."""
+    from mendel_api.services import registry
+    from mendel_api.services.data import files, references
+
+    if body.type_id not in registry.stack().vocabulary.types:
+        raise ValueError(coded("MI0224", f"{body.type_id} is not a declared type"))
+    if files.is_cloud(body.path):
+        rest = body.path.split("://", 1)[1]
+        if (not rest or rest.endswith("/") or ".." in rest.split("/")
+                or any(c in body.path for c in "\\\n\r\t")):
+            raise ValueError(coded("MI0221", f"{body.path} is not a file Comeni can read"))
+        return Reference(path=body.path, name=rest.rsplit("/", 1)[-1], type_id=body.type_id,
+                         measured=False)
     path = roots.inside_roots(body.path, settings.data_roots)
     if not path.is_file():
         raise ValueError(coded("MI0221", f"{body.path} is not a file Comeni can read"))
-    if body.type_id not in registry.stack().vocabulary.types:
-        raise ValueError(coded("MI0224", f"{body.type_id} is not a declared type"))
-    found = inspect.inspect_sample([(path.name, _head(path, inspect.HEAD_BYTES))],
-                                   registry.stack(), None, sizes=(path.stat().st_size,))
-    return Reference(path=str(path), name=path.name, type_id=body.type_id, facts=[
-        SampleFact(measurement=f.measurement, value=f.value, coverage=f.coverage,
-                   pieces=list(f.pieces))
-        for f in found.facts if f.undetermined is None])
+    return Reference(path=str(path), name=path.name, type_id=body.type_id,
+                     facts=references.measured_facts(files.LocalFile(path)))
 
 
 @router.post("/{draft_id}/references", operation_id="addReference",

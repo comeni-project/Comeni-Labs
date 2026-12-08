@@ -52,6 +52,7 @@ def _store():
 def _sources():
     built = sources.configured([S3, AZ])
     built.sources["lab-bucket"].store = _store()
+    built.sources["lab-blob"].store = MemoryStore("az://data")
     return built
 
 
@@ -70,7 +71,7 @@ def test_a_source_is_built_from_its_record_and_owns_only_its_folder():
 
 
 def test_each_place_says_which_sources_it_reads_and_why_not():
-    built = sources.configured([S3, AZ])
+    built = _sources()
     s3, az = built.sources["lab-bucket"], built.sources["lab-blob"]
     aws = AwsBatchRunner(
         AwsBatchConfig(
@@ -109,14 +110,20 @@ def test_each_place_says_which_sources_it_reads_and_why_not():
         )
     )
     local = LocalRunner()
-    assert local.cannot_read([s3, az]) == []
-    assert aws.cannot_read([s3]) == [] and "S3 data only" in aws.cannot_read([az])[0]
-    assert (
-        azure.cannot_read([az]) == [] and "own storage account" in other_azure.cannot_read([az])[0]
-    )
-    assert "does not read cloud data yet" in ssh.cannot_read([s3])[0]
-    second = sources.configured([{**S3, "name": "other", "access_key_id": "AKIAOTHEROTHEROTHER1"}])
-    assert "different ones" in local.cannot_read([s3, second.sources["other"]])[0]
+    # A named cloud file is a signed link everywhere a place cannot read the bucket itself.
+    for runner in (local, ssh, other_azure):
+        assert runner.cloud_input(s3, "s3://lab-data/runs/2026/S1_R1.fq.gz").startswith(
+            "https://memory.invalid/")
+    assert aws.cloud_input(s3, "s3://lab-data/runs/2026/S1_R1.fq.gz") == (
+        "s3://lab-data/runs/2026/S1_R1.fq.gz"), "AWS Batch reads S3 itself"
+    assert aws.cloud_input(az, "az://data/x.fq.gz").startswith("https://")
+    assert azure.cloud_input(az, "az://data/x.fq.gz") == "az://data/x.fq.gz"
+    # Only a saved direct pipeline's pattern needs a place that reads the bucket with keys.
+    assert local.reads_pattern(s3) is None and local.reads_pattern(az) is None
+    assert aws.reads_pattern(s3) is None and "S3 data only" in aws.reads_pattern(az)
+    assert azure.reads_pattern(az) is None
+    assert "own storage account" in other_azure.reads_pattern(az)
+    assert "rebuild it" in ssh.reads_pattern(s3)
     env = local.source_environment([s3, az])
     assert (
         env["AWS_SECRET_ACCESS_KEY"] == S3_KEY and env["AZURE_STORAGE_ACCOUNT_NAME"] == "labstore"
@@ -245,23 +252,30 @@ def test_a_run_reads_cloud_data_only_where_its_place_can_and_never_staged(
         ),
     }
     monkeypatch.setattr(runners, "of_installation", lambda: runners.configured([ssh_record]))
-    refused = client.post(
+    on_cluster = client.post(
         "/api/runs", json={"artifact_id": artifact, "params": {"input": sheet}, "runner": "hpc"}
     )
-    assert refused.status_code == 422 and "MW0106" in refused.text
+    assert on_cluster.status_code == 202, "a sheet's cloud cells reach a cluster as links (#652)"
+    pattern = {"stage": [{"sample": "S1", "files": ["s3://lab-data/runs/2026/S1_R1.fq.gz",
+                                                    "s3://lab-data/runs/2026/S1_R2.fq.gz"]}]}
+    refused = client.post(
+        "/api/runs", json={"artifact_id": artifact, "params": {"input": pattern}, "runner": "hpc"}
+    )
+    assert refused.status_code == 422 and "MW0106" in refused.text and "rebuild" in refused.text
 
 
-def test_a_local_run_reading_a_source_gets_its_keys_in_the_environment_only(
+def test_a_saved_direct_patterns_keys_reach_the_environment_only(
     a_run, session, offered, tmp_path, monkeypatch
 ):
+    """A saved direct pipeline's cloud pattern still needs the source's keys on this machine:
+    in Nextflow's environment, never in the run's folder (audit D3)."""
     from wiener_api.settings import settings
 
     monkeypatch.setattr(settings, "artifact_root", tmp_path / "artifacts")
     monkeypatch.setattr(settings, "work_root", tmp_path / "work")
     (settings.artifact_root / a_run.artifact_id / "modules").mkdir(parents=True)
-    launcher.write_params(
-        a_run.id, {"input": [{"sample": "S1", "fastq_1": "s3://lab-data/runs/2026/S1_R1.fq.gz"}]}
-    )
+    launcher.write_params(a_run.id, {"reads": {"stage": [{"sample": "S1", "files": [
+        "s3://lab-data/runs/2026/S1_R1.fq.gz", "s3://lab-data/runs/2026/S1_R2.fq.gz"]}]}})
     session.commit()
     seen = {}
     monkeypatch.setattr(
@@ -272,9 +286,6 @@ def test_a_local_run_reading_a_source_gets_its_keys_in_the_environment_only(
     assert launcher.launch(a_run.id)
     assert seen["env"]["AWS_SECRET_ACCESS_KEY"] == S3_KEY
     workdir = launcher.work_dir(a_run.id)
-    assert "s3://lab-data/runs/2026/S1_R1.fq.gz" in (workdir / "input.csv").read_text(), (
-        "read in place"
-    )
     for path in [p for p in workdir.rglob("*") if p.is_file()]:
         assert S3_KEY.encode() not in path.read_bytes(), path
 
@@ -338,3 +349,138 @@ def test_a_launched_run_reads_staged_cloud_samples_by_pattern_and_links_nothing(
     written = json.loads(launcher.params_path(a_run.id).read_text())
     assert written["reads"] == "s3://lab-data/runs/2026/*_R{1,2}.fq.gz"
     assert not (launcher.work_dir(a_run.id) / "reads").exists(), "nothing staged on this machine"
+
+
+def test_a_sources_signed_link_is_its_stores_and_only_for_its_own_objects():
+    built = _sources()
+    s3 = built.sources["lab-bucket"]
+    link = s3.signed_link("s3://lab-data/runs/2026/S1_R1.fq.gz")
+    assert link == s3.store.signed_url("2026/S1_R1.fq.gz", sources.LINK_TTL)
+    assert sources.LINK_TTL.total_seconds() == 7 * 24 * 3600
+    with pytest.raises(StoreError):
+        s3.signed_link("s3://someone-else/x.fq.gz")
+
+
+def test_staging_hands_each_cloud_cell_and_file_as_its_places_input(tmp_path):
+    """A sheet cell or a single file in the cloud becomes what the place reads; a local path
+    is placed as before; a saved direct pipeline's pattern passes untouched."""
+    built = _sources()
+    staged = LocalRunner().stage(None, {
+        "input": [{"sample": "S1", "reads_1": "s3://lab-data/runs/2026/S1_R1.fq.gz",
+                   "reads_2": "s3://lab-data/runs/2026/S1_R2.fq.gz"}],
+        "fasta": "s3://lab-data/runs/readme.txt",
+        "reads": {"pattern": "s3://lab-data/runs/2026/*_R{1,2}.fq.gz"},
+    }, tmp_path, built)
+    sheet = (tmp_path / "input.csv").read_text()
+    assert "https://memory.invalid/" in sheet and "s3://" not in sheet
+    assert staged["fasta"].startswith("https://memory.invalid/")
+    assert staged["reads"] == "s3://lab-data/runs/2026/*_R{1,2}.fq.gz"
+
+
+def test_a_launched_run_reads_cloud_cells_through_links_and_no_keys(
+    a_run, session, offered, tmp_path, monkeypatch
+):
+    """#651, audit D3: the sheet's cloud cells are signed links, and no key reaches Nextflow's
+    environment or the run's folder."""
+    from wiener_api.settings import settings
+
+    monkeypatch.setattr(settings, "artifact_root", tmp_path / "artifacts")
+    monkeypatch.setattr(settings, "work_root", tmp_path / "work")
+    (settings.artifact_root / a_run.artifact_id / "modules").mkdir(parents=True)
+    launcher.write_params(
+        a_run.id, {"input": [{"sample": "S1", "fastq_1": "s3://lab-data/runs/2026/S1_R1.fq.gz"}]}
+    )
+    session.commit()
+    seen = {}
+    monkeypatch.setattr(
+        launcher,
+        "_spawn",
+        lambda argv, cwd, env=None: seen.update(env=env) or SimpleNamespace(pid=os.getpid()),
+    )
+    assert launcher.launch(a_run.id)
+    assert "AWS_SECRET_ACCESS_KEY" not in seen["env"]
+    workdir = launcher.work_dir(a_run.id)
+    assert "https://memory.invalid/" in (workdir / "input.csv").read_text()
+    for path in [p for p in workdir.rglob("*") if p.is_file()]:
+        assert S3_KEY.encode() not in path.read_bytes(), path
+
+
+def test_a_run_whose_cloud_file_cannot_be_read_is_refused_naming_its_source(
+    a_run, session, offered, tmp_path, monkeypatch
+):
+    """Signing never fails on wrong keys, so the launch reads one byte of each source first."""
+    from wiener_api.models import RunPhase
+    from wiener_api.settings import settings
+
+    monkeypatch.setattr(settings, "artifact_root", tmp_path / "artifacts")
+    monkeypatch.setattr(settings, "work_root", tmp_path / "work")
+    (settings.artifact_root / a_run.artifact_id / "modules").mkdir(parents=True)
+    launcher.write_params(
+        a_run.id, {"input": [{"sample": "S1", "fastq_1": "s3://lab-data/runs/2026/gone.fq.gz"}]}
+    )
+    session.commit()
+    spawned = []
+    monkeypatch.setattr(launcher, "_spawn", lambda *a, **k: spawned.append(a))
+    assert launcher.launch(a_run.id) is False
+    assert spawned == []
+    session.expire_all()
+    assert session.get(type(a_run), a_run.id).phase == RunPhase.FAILED
+
+
+def test_the_copies_preview_says_which_cloud_files_a_place_downloads(client, offered):
+    """#654: on this machine Nextflow downloads each cloud file into the run's work folder; on
+    AWS Batch the steps read S3 themselves. The run page says which, before the run is sent."""
+    sheet = {"input": [{"sample": "S1", "fastq_1": "s3://lab-data/runs/2026/S1_R1.fq.gz"}]}
+    here = client.post("/api/wiener/runners/local/copies", json={"params": sheet}).json()
+    assert (here["downloads"], here["in_place"], here["files"]) == (1, 0, 0)
+
+
+def test_a_place_that_reads_the_bucket_itself_gets_the_uri_and_others_a_link():
+    built = _sources()
+    s3, az = built.sources["lab-bucket"], built.sources["lab-blob"]
+    local = LocalRunner()
+    assert local.reads_bucket(s3) is False and local.reads_bucket(az) is False
+    aws = AwsBatchRunner(AwsBatchConfig(name="a", region="eu-west-1", queue="q", bucket="lab-runs",
+                                        access_key_id="AKIAIOSFODNN7EXAMPLE",
+                                        secret_access_key="x"), store=MemoryStore())
+    assert aws.reads_bucket(s3) is True and aws.reads_bucket(az) is False
+
+
+def test_the_launchs_cloud_read_holds_no_database_lock(a_run, session, offered, tmp_path,
+                                                       monkeypatch):
+    """Final review: the one-byte read of each source is a network call, so it is made before the
+    run's row is locked, as `RunRef` keeps storage calls out of a lock."""
+    from contextlib import contextmanager
+
+    from wiener_api import db
+    from wiener_api.settings import settings
+
+    monkeypatch.setattr(settings, "artifact_root", tmp_path / "artifacts")
+    monkeypatch.setattr(settings, "work_root", tmp_path / "work")
+    (settings.artifact_root / a_run.artifact_id / "modules").mkdir(parents=True)
+    launcher.write_params(
+        a_run.id, {"input": [{"sample": "S1", "fastq_1": "s3://lab-data/runs/2026/S1_R1.fq.gz"}]}
+    )
+    session.commit()
+    open_scopes = []
+    real_scope = db.session_scope
+
+    @contextmanager
+    def tracked():
+        open_scopes.append(1)
+        try:
+            with real_scope() as inner:
+                yield inner
+        finally:
+            open_scopes.pop()
+
+    monkeypatch.setattr(db, "session_scope", tracked)
+    store = offered.sources["lab-bucket"].store
+    real_head = store.head
+    read_inside = []
+    monkeypatch.setattr(store, "head", lambda key, size: read_inside.append(bool(open_scopes))
+                        or real_head(key, size))
+    monkeypatch.setattr(launcher, "_spawn",
+                        lambda argv, cwd, env=None: SimpleNamespace(pid=os.getpid()))
+    assert launcher.launch(a_run.id)
+    assert read_inside == [False], "the source was read inside the locked transaction"

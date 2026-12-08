@@ -801,6 +801,11 @@ export interface components {
              * @default []
              */
             cannot: string[];
+            /**
+             * Downloads
+             * @default 0
+             */
+            downloads: number;
         };
         /** CopiesIn */
         CopiesIn: {

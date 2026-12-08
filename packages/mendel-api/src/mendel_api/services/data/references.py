@@ -10,10 +10,19 @@ from mendel_api.authoring.types import SampleFact
 from mendel_api.db import session_scope
 from mendel_api.models import AnalysisData
 from mendel_api.services import decisions, inspect, registry
-from mendel_api.services.data import kinds, roots
-from mendel_api.services.data.scan import REFERENCE_FOLDERS, _head
+from mendel_api.services.data import files, kinds
+from mendel_api.services.data.scan import REFERENCE_FOLDERS
 from mendel_api.services.data.types import Reference
 from mendel_api.settings import settings
+
+
+def measured_facts(file: files.DataFile) -> list[SampleFact]:
+    """A reference's facts, from its head, as a sample's are: a local file or a cloud object
+    read through Wiener (#653)."""
+    found = inspect.inspect_sample([(file.name, file.head(inspect.HEAD_BYTES))],
+                                   registry.stack(), None, sizes=(file.size(),))
+    return [SampleFact(measurement=f.measurement, value=f.value, coverage=f.coverage,
+                       pieces=list(f.pieces)) for f in found.facts if f.undetermined is None]
 
 
 def file_id(path: str) -> str:
@@ -70,19 +79,16 @@ def choose(draft_id: str, selected_id: str, type_id: str, because: str) -> str:
         if any(r["path"] == stored["path"] and r["type_id"] == type_id
                for r in row.references or []):
             return candidate.name
+        # Read just the chosen reference, never rescan the sample files: a local file inside
+        # the data roots, or a cloud object through Wiener (#653).
         try:
-            path = roots.inside_roots(stored["path"], settings.data_roots)
-        except ValueError:
+            chosen = files.file_of(stored["path"], settings.data_roots)
+            facts = measured_facts(chosen)
+        except (ValueError, OSError):
             raise ValueError(coded("MI0221", "the selected reference is no longer accessible; "
                                    "refresh Data")) from None
-        # Read just the chosen reference, never rescan the sample files.
-        found = inspect.inspect_sample([(path.name, _head(path, inspect.HEAD_BYTES))],
-                                       registry.stack(), None, sizes=(path.stat().st_size,))
-        made = Reference(path=str(path), name=path.name, type_id=type_id, origin="ai",
-                         reason=because, facts=[SampleFact(
-                             measurement=f.measurement, value=f.value, coverage=f.coverage,
-                             pieces=list(f.pieces)) for f in found.facts
-                             if f.undetermined is None])
+        made = Reference(path=chosen.uri, name=chosen.name, type_id=type_id, origin="ai",
+                         reason=because, facts=facts)
         previous = {r["path"] for r in row.references or []
                     if r["type_id"] == type_id or r["path"] == stored["path"]}
         kept = [r for r in row.references or []

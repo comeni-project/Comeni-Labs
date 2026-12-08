@@ -119,3 +119,41 @@ def test_a_head_is_the_first_bytes_only(store, tmp_path):
     store.put(_file(tmp_path, "a.fq.gz", b"0123456789"), "data/a.fq.gz")
     assert store.head("data/a.fq.gz", 4) == b"0123"
     assert store.head("data/a.fq.gz", 100) == b"0123456789"
+
+
+def test_a_signed_url_reads_exactly_its_object(store, tmp_path, request):
+    """#651: what Nextflow is given for a cloud file on this machine or a cluster. Read-only,
+    one object, and a key with a space and a `+` is encoded once and still read."""
+    from datetime import timedelta
+    from urllib.parse import quote
+
+    import requests
+
+    store.put(_file(tmp_path, body=b"@r1\nACGT\n"), "2026/a b+c.fq.gz")
+    url = store.signed_url("2026/a b+c.fq.gz", timedelta(minutes=5))
+    assert quote("a b+c.fq.gz") in url
+    if isinstance(store, MemoryStore):
+        assert url.startswith("https://memory.invalid/")
+        return
+    assert url.startswith(("https://", "http://127.0.0.1"))
+    assert requests.get(url, timeout=10).content == b"@r1\nACGT\n"
+
+
+def test_a_signed_url_lasts_only_its_time_to_live(store, tmp_path):
+    """Seven days for a run (`sources.LINK_TTL`); an expired link reads nothing."""
+    import time
+    from datetime import timedelta
+
+    import requests
+
+    store.put(_file(tmp_path), "x.fq.gz")
+    if isinstance(store, S3Store):
+        url = store.signed_url("x.fq.gz", timedelta(days=7))
+        assert "X-Amz-Expires=604800" in url
+        return
+    if isinstance(store, MemoryStore):
+        assert "expires=1" in store.signed_url("x.fq.gz", timedelta(seconds=1))
+        return
+    url = store.signed_url("x.fq.gz", timedelta(seconds=1))
+    time.sleep(2.5)
+    assert requests.get(url, timeout=10).status_code == 403
