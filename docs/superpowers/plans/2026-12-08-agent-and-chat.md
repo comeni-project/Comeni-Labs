@@ -100,9 +100,9 @@ one PR at the end. Estimate: slice 1 four to five days; slices 2–5 two to thre
   list[Event], ctx, sink: Sink, controls: Controls) -> TurnEnd`. Retries a transient provider
   failure up to 3 times (1 s, 2 s waits, each try recorded) as today's `_conversed`.
 
-- [ ] 1. Move `agent.py` to `agent/transport.py`, add `agent/__init__.py` re-exports; run
+- [x] 1. Move `agent.py` to `agent/transport.py`, add `agent/__init__.py` re-exports; run
       `uv run pytest packages/comeni-ai/tests -q` → all pass unchanged.
-- [ ] 2. Failing tests in `test_agent_loop.py` (with `MemorySink`, `ScriptedAgentTransport` and
+- [x] 2. Failing tests in `test_agent_loop.py` (with `MemorySink`, `ScriptedAgentTransport` and
       a two-tool `Toolset` built in the test):
       - `test_a_reply_without_tool_calls_ends_the_turn_answered` → events `[text, usage,
         turn_end(answered)]`.
@@ -120,17 +120,17 @@ one PR at the end. Estimate: slice 1 four to five days; slices 2–5 two to thre
       - `test_a_transient_failure_is_tried_again_and_each_try_recorded`;
         `test_a_provider_failure_ends_the_turn_failed_with_its_code` (`MA0007`).
       - `test_a_tool_that_raises_ends_the_turn_failed_MI0220`.
-- [ ] 3. Failing tests in `test_agent_history.py`:
+- [x] 3. Failing tests in `test_agent_history.py`:
       - `test_history_keeps_tool_calls_and_results_in_provider_shape`.
       - `test_old_tool_results_become_stubs_after_three_turns` (results of turn 1 stubbed when
         turns 2–5 exist; turns 3–5 whole).
       - `test_a_compaction_replaces_the_turns_it_covers`.
       - `test_history_is_the_same_for_the_same_events` (call twice, equal; dict keys sorted in
         tool arguments JSON).
-- [ ] 4. Implement `events.py`, `tools.py`, `sink.py`, `history.py`, `loop.py`, streaming in
+- [x] 4. Implement `events.py`, `tools.py`, `sink.py`, `history.py`, `loop.py`, streaming in
       `transport.py`; run the three test files → pass. Add a transport test
       `test_a_stream_that_fails_before_any_chunk_falls_back_to_one_call` with a fake `completion`.
-- [ ] 5. Commit: `feat(comeni-ai): an agent core with events, outcomes and streaming (#step2)`.
+- [x] 5. Commit: `feat(comeni-ai): an agent core with events, outcomes and streaming (#step2)`.
 
 ### Task 2: Mendel on the core
 
@@ -168,43 +168,43 @@ one PR at the end. Estimate: slice 1 four to five days; slices 2–5 two to thre
   RESTRICT, `seq` int, `turn_seq` int, `kind` string(16) checked against `EventKind`, `body`
   JSON, `at` timestamptz; unique `(session_id, seq)`.
 
-- [ ] 1. Failing `test_record.py`: `test_events_come_back_in_seq_order_after_a_cursor`;
+- [x] 1. Failing `test_record.py`: `test_events_come_back_in_seq_order_after_a_cursor`;
       `test_two_appends_never_share_a_seq` (concurrent appends in two threads);
       `test_the_sink_publishes_each_event_with_its_seq` (fake Redis).
-- [ ] 2. Failing `test_migrate_blocks.py`: a turn with `message`, `tool`, `ask`, `command`,
+- [x] 2. Failing `test_migrate_blocks.py`: a turn with `message`, `tool`, `ask`, `command`,
       `notice` blocks and a person turn converts to `said, text, tool_call, tool_result, card,
       card, turn_end` in order, ids preserved in bodies; an empty pending turn converts to
       nothing.
-- [ ] 3. Write the migration: create `agent_event`; convert every turn's blocks with the
+- [x] 3. Write the migration: create `agent_event`; convert every turn's blocks with the
       function the test calls (`mendel_api/migration_data/agent_events_v1.py`); drop `blocks`.
       Run `make test-db` then the two test files → pass.
-- [ ] 4. Tools: each module exports its `Tool` list with outcomes: `ask` → `asks`, card
+- [x] 4. Tools: each module exports its `Tool` list with outcomes: `ask` → `asks`, card
       `question`; `suggest_command` → `continues`, card `command`; everything else `continues`.
       Remove `reply` (tool and view kind `REPLIED`). Build `BUILDER.toolset` from the lists in a
       fixed order. MCP serves the same toolset plus `open_draft`; `test_mcp.py` passes.
-- [ ] 5. Prompt v8 in `prompt.md`: the answer is plain text when done; remove every mention of
+- [x] 5. Prompt v8 in `prompt.md`: the answer is plain text when done; remove every mention of
       `reply`. Keep everything else from v7. `PROMPT_ID`/`PROMPT_VERSION` = v8.
-- [ ] 6. Payload: `AgentTurn` gains the agent's tool calls and results — add
+- [x] 6. Payload: `AgentTurn` gains the agent's tool calls and results — add
       `ToolCallLine(name: Line, arguments: <union of tool input models>)` and
       `ToolResultLine(name, ok, view: <existing view union>, refusal)`; `AgentRequest.turns`
       becomes a list of `AgentTurn | ToolCallLine | ToolResultLine` in order, built by
       `history`'s inputs. Update `test_the_builder_agent_door_is_...` field lists and
       `test_only_the_agent_door_can_reach_a_sample` stays as is. Record the guard change in
       `tests/fixtures/guard-ledger.md` (the field-list test fails against the old payload first).
-- [ ] 7. Rewrite `loop.py`'s `run_turn` on the core; keep `run_turn(session_id, seq,
+- [x] 7. Rewrite `loop.py`'s `run_turn` on the core; keep `run_turn(session_id, seq,
       transport=None) -> str`, the advisory lock, `start_session`, `add_person_turn`,
       `cache_key`, no-model refusal `MI0106`. Labels (`_LABELS`, `_DOING`) and `_node_of` move to
       `builder.py` and go into `tool_call`/`tool_result` bodies as `label`, `doing`, `node`.
       `ai_invocation.input_digests["tool_specs"]` = `BUILDER.toolset.digest()`.
-- [ ] 8. Adapt `test_loop.py` to read events instead of blocks; every existing behaviour test
+- [x] 8. Adapt `test_loop.py` to read events instead of blocks; every existing behaviour test
       keeps its meaning except: `test_an_explicit_reply_ends_the_turn` and
       `test_reply_preserves_multiline_text_and_stops_the_tool_batch` are deleted (no reply tool);
       `test_a_long_conversation_sends_only_its_recent_turns` becomes
       `test_old_tool_results_are_sent_as_stubs`. Run `make test` for `tests/agent` → pass.
-- [ ] 9. `chat.py` and `view.py` read events: `working()` from turn states; `choices` and
+- [x] 9. `chat.py` and `view.py` read events: `working()` from turn states; `choices` and
       `unreviewed` unchanged (they read decisions). Session read returns
       `events: list[dict]` instead of turn blocks; turns keep `seq, role, state`.
-- [ ] 10. Commit: `feat(mendel): the builder runs on the agent core, recorded as events`.
+- [x] 10. Commit: `feat(mendel): the builder runs on the agent core, recorded as events`.
 
 ### Task 3: the stream
 
@@ -220,11 +220,11 @@ one PR at the end. Estimate: slice 1 four to five days; slices 2–5 two to thre
   with a comment every 15 s. `POST /api/authoring/{session_id}/stop` (`stopAgentTurn`) sets the
   stop key.
 
-- [ ] 1. Failing `test_stream.py` with fake Redis: `test_the_stream_sends_recorded_events_after_the_cursor`;
+- [x] 1. Failing `test_stream.py` with fake Redis: `test_the_stream_sends_recorded_events_after_the_cursor`;
       `test_a_published_event_already_sent_is_not_sent_twice`;
       `test_deltas_are_forwarded_as_delta_events`; `test_stop_sets_the_flag_the_loop_reads`.
-- [ ] 2. Implement; pass; `make client`.
-- [ ] 3. Commit: `feat(mendel): follow a conversation as server-sent events, and stop a turn`.
+- [x] 2. Implement; pass; `make client`.
+- [x] 3. Commit: `feat(mendel): follow a conversation as server-sent events, and stop a turn`.
 
 ### Task 4: the chat (`frontend/src/chat/`)
 
@@ -254,7 +254,7 @@ one PR at the end. Estimate: slice 1 four to five days; slices 2–5 two to thre
   (writes) → "set N values" / "chose N tools"; build (resolve, compile) → "built the pipeline";
   thoughts → "thought for Ns". Exact phrases fixed by `summary.test.ts`.
 
-- [ ] 1. Failing tests: `trail.test.ts` (`folds consecutive steps between texts`,
+- [x] 1. Failing tests: `trail.test.ts` (`folds consecutive steps between texts`,
       `a card breaks a run`, `a person message starts a new turn`); `summary.test.ts`
       (`counts distinct steps by family`, `a failed step is counted and named`,
       `reads "Worked" when only thinking under a second`); `useAgentStream.test.tsx`
@@ -262,17 +262,17 @@ one PR at the end. Estimate: slice 1 four to five days; slices 2–5 two to thre
       `falls back to polling on error`); `Chat.test.tsx` (`the reply grows as deltas arrive`,
       `an activity line opens to its steps`, `the footer says how long it worked`,
       `an AI choice inside a fold keeps its AI mark and step link`).
-- [ ] 2. Implement to the audit's look: person message full-width box on `--canvas` with
+- [x] 2. Implement to the audit's look: person message full-width box on `--canvas` with
       `--line`; agent text plain on `--paper`; activity line muted (`text-ink-3`) with a chevron,
       `--needs-you` when a step failed; footer "Worked for 1m 12s" muted with copy; motion per
       `tokens.css` (`--ease`, `--t`).
-- [ ] 3. Wire `ChatPanel` and `ConsolePage` to `Chat`; delete `AgentThread`/`ToolTrail`; run
+- [x] 3. Wire `ChatPanel` and `ConsolePage` to `Chat`; delete `AgentThread`/`ToolTrail`; run
       `npx vitest run && npx tsc -b` → pass.
-- [ ] 4. Commit: `feat(frontend): one chat that streams, with folded activity lines`.
+- [x] 4. Commit: `feat(frontend): one chat that streams, with folded activity lines`.
 
 ### Task 5: verify slice 1
 
-- [ ] 1. `make check` and `make guards` → pass; output tails recorded below.
+- [x] 1. `make check` and `make guards` → pass (4406 passed; guards 9 + 84 passed), 2026-12-08.
 - [ ] 2. Browser walk (rebuild `web`, restart `ai-worker`): a builder conversation streams, folds,
       reconnects after a reload mid-turn, and an old migrated chat opens. Screenshots beside the
       audit's description at desktop width.
@@ -319,4 +319,25 @@ input: muted *Review after*, `--needs-you`-tinted *Ask first*.
 
 ## Deviations
 
-(none yet)
+- Slice 1, task 1: event classes are `Said, Text, Thought, ToolCalled, ToolReturned, Card,
+  Compacted, Used, Ended` (not the plan's `ToolResult`/`Compaction`/`UsageEvent`), so the core's
+  `tools.ToolResult` keeps its name. The loop takes `admit`, `person` and `wait` hooks besides
+  those planned. `AgentDescription` lives in `comeni_ai/agent/describe.py`. Streaming moved into
+  `client._answer` because `tests/guards/test_no_live_model.py` forbids naming the live transport
+  in a test.
+- Slice 1, task 2: **the `builder_agent` payload did not grow.** The agent's own tool calls are
+  model output sent back to it (as within a turn before); results were already declared
+  (`AgentRequest.results`). `admit` builds `AgentRequest` from the record before every call, so
+  the door's typing still checks what crosses. `RepliedView` was removed with the `reply` tool.
+- Slice 1, task 2: **a result whose view can carry sample names is recorded as a stub**
+  (`builder.stored`, kinds found by their `Mark.SAMPLE` fields): the record would otherwise log
+  facts about a person's data. The live turn still reads it whole. Guard evidence in
+  `tests/fixtures/guard-ledger.md`.
+- Slice 1, task 2: `TurnState.WAITING` moved to slice 5 (it changes a CHECK constraint and
+  nothing in slice 1 uses it).
+- Slice 1, tasks 2 and 4: **the old `blocks` shape stays in the session read, projected from
+  events** (`record.blocks_of`). Besides the thread, the pipeline file, step cards, optional
+  inputs and the Console's automatic read-only commands read it; slice 2 moves them to events and
+  removes the projection.
+- Slice 1, task 4: events carry their `at` (for "Worked for"); `frontend/architecture.yml` gains
+  a `chat` component; tests get a quiet `EventSource` in `setupTests.ts`.

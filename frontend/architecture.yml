@@ -26,6 +26,11 @@ components:
     description: The conversation with the builder agent beside the pipeline canvas.
     paths: [frontend/src/build]
     part: mendel
+  chat:
+    title: Chat
+    description: The conversation with an agent, drawn as it happens - its words, its folded steps, its cards.
+    paths: [frontend/src/chat]
+    part: mendel
   registry:
     title: Registry
     description: Browsing the tools, types and rules Comeni can build with.

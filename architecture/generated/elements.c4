@@ -778,6 +778,16 @@ model {
             modules 'frontend/src/build'
           }
         }
+        chat = component 'Chat' {
+          description 'The conversation with an agent, drawn as it happens - its words, its folded steps, its cards.'
+          technology 'Component · TypeScript, React'
+          style {
+            color mendel
+          }
+          metadata {
+            modules 'frontend/src/chat'
+          }
+        }
         registry = component 'Registry' {
           description 'Browsing the tools, types and rules Comeni can build with.'
           technology 'Component · TypeScript, React'
