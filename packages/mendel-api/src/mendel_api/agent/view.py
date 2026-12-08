@@ -50,6 +50,14 @@ def tidy(session_id: str) -> None:
         row.blueprint = {**row.blueprint, "placed": placed}
 
 
+def turn_states(session_id: str) -> list[dict]:
+    """Each turn's role and state: enough to say whether the agent is answering."""
+    with session_scope() as db:
+        rows = db.execute(select(PipelineAuthoringTurn.role, PipelineAuthoringTurn.state)
+                          .where(PipelineAuthoringTurn.session_id == session_id)).all()
+    return [{"role": role, "state": state} for role, state in rows]
+
+
 def _person_blocks(seq: int, events: list[dict]) -> list[dict]:
     """What Run → Console showed beside the person's words, as the old screen's block."""
     seen = next((e.get("extra", {}).get("console") for e in events if e["kind"] == "said"), None)

@@ -805,6 +805,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/pipeline/authoring/{session_id}/events/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The conversation as it happens: recorded events after a cursor, then live ones */
+        get: operations["followAgentEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pipeline/authoring/{session_id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop the builder agent's turn at its next step */
+        post: operations["stopAgentTurn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/pipeline/authoring/{session_id}/turns/{seq}/retry": {
         parameters: {
             query?: never;
@@ -2631,6 +2665,11 @@ export interface components {
             /** Turns */
             turns: components["schemas"]["AuthoringTurnView"][];
             /**
+             * Events
+             * @default []
+             */
+            events: (components["schemas"]["SaidEvent"] | components["schemas"]["TextEvent"] | components["schemas"]["ThoughtEvent"] | components["schemas"]["ToolCallEvent"] | components["schemas"]["ToolResultEvent"] | components["schemas"]["CardEvent"] | components["schemas"]["CompactionEvent"] | components["schemas"]["UsageEvent"] | components["schemas"]["TurnEndEvent"])[];
+            /**
              * Working
              * @default false
              */
@@ -2844,6 +2883,24 @@ export interface components {
                 };
             };
         };
+        /** CardEvent */
+        CardEvent: {
+            /** Seq */
+            seq: number;
+            /** Turn */
+            turn: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "card";
+            /** Card */
+            card: string;
+            /** Body */
+            body?: {
+                [key: string]: unknown;
+            };
+        };
         /** CataloguePage */
         CataloguePage: {
             /** Rows */
@@ -3016,6 +3073,28 @@ export interface components {
             value?: components["schemas"]["JsonValue"];
             /** Because */
             because?: string | null;
+        };
+        /** CompactionEvent */
+        CompactionEvent: {
+            /** Seq */
+            seq: number;
+            /** Turn */
+            turn: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "compaction";
+            /** Summary */
+            summary: string;
+            /** First */
+            first: number;
+            /** Last */
+            last: number;
+            /** Before */
+            before?: number | null;
+            /** After */
+            after?: number | null;
         };
         /** CompareBy */
         CompareBy: {
@@ -5613,6 +5692,26 @@ export interface components {
             /** Rows */
             rows: components["schemas"]["RuleRow"][];
         };
+        /** SaidEvent */
+        SaidEvent: {
+            /** Seq */
+            seq: number;
+            /** Turn */
+            turn: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "said";
+            /** Text */
+            text: string;
+            /** Mentions */
+            mentions?: string[];
+            /** Extra */
+            extra?: {
+                [key: string]: unknown;
+            };
+        };
         /**
          * SampleFact
          * @description One fact measured on one uploaded sample (#466).
@@ -6155,6 +6254,36 @@ export interface components {
             /** Expects */
             expects: string[];
         };
+        /** TextEvent */
+        TextEvent: {
+            /** Seq */
+            seq: number;
+            /** Turn */
+            turn: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "text";
+            /** Text */
+            text: string;
+        };
+        /** ThoughtEvent */
+        ThoughtEvent: {
+            /** Seq */
+            seq: number;
+            /** Turn */
+            turn: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "thought";
+            /** Text */
+            text: string;
+            /** Ms */
+            ms?: number | null;
+        };
         /**
          * Tier
          * @enum {integer}
@@ -6184,6 +6313,30 @@ export interface components {
             value: string;
             /** Hint */
             hint?: string | null;
+        };
+        /** ToolCallEvent */
+        ToolCallEvent: {
+            /** Seq */
+            seq: number;
+            /** Turn */
+            turn: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "tool_call";
+            /** Call Id */
+            call_id: string;
+            /** Name */
+            name: string;
+            /** Arguments */
+            arguments?: {
+                [key: string]: unknown;
+            };
+            /** Note */
+            note?: {
+                [key: string]: unknown;
+            };
         };
         /** ToolChoice */
         ToolChoice: {
@@ -6230,6 +6383,60 @@ export interface components {
             running: boolean;
             /** Node */
             node?: string | null;
+        };
+        /** ToolResultEvent */
+        ToolResultEvent: {
+            /** Seq */
+            seq: number;
+            /** Turn */
+            turn: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "tool_result";
+            /** Call Id */
+            call_id: string;
+            /** Name */
+            name: string;
+            /** Ok */
+            ok: boolean;
+            /** View */
+            view?: {
+                [key: string]: unknown;
+            } | null;
+            /** Refusal */
+            refusal?: string | null;
+            /** Note */
+            note?: {
+                [key: string]: unknown;
+            };
+        };
+        /**
+         * TurnEnd
+         * @description Why a turn ended. `asked` and `waiting` wait on the person; the others are final.
+         * @enum {string}
+         */
+        TurnEnd: "answered" | "asked" | "waiting" | "stopped" | "limit" | "failed";
+        /** TurnEndEvent */
+        TurnEndEvent: {
+            /** Seq */
+            seq: number;
+            /** Turn */
+            turn: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "turn_end";
+            reason: components["schemas"]["TurnEnd"];
+            /** Code */
+            code?: string | null;
+            /**
+             * Text
+             * @default
+             */
+            text: string;
         };
         /**
          * TurnState
@@ -6426,6 +6633,26 @@ export interface components {
          * @enum {string}
          */
         Urgency: "waiting";
+        /** UsageEvent */
+        UsageEvent: {
+            /** Seq */
+            seq: number;
+            /** Turn */
+            turn: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "usage";
+            /** Input */
+            input?: number | null;
+            /** Output */
+            output?: number | null;
+            /** Cached */
+            cached?: number | null;
+            /** Window */
+            window?: number | null;
+        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -7877,6 +8104,69 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    followAgentEvents: {
+        parameters: {
+            query?: {
+                after?: number;
+                follow?: boolean;
+            };
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stopAgentTurn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

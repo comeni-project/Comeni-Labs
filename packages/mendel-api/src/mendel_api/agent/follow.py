@@ -1,0 +1,72 @@
+"""Following a conversation as server-sent events: catch up from the record, then go live.
+
+**Subscribe first, then catch up**, so nothing published between the two is missed; anything
+seen in both is sent once, by `seq`. Text pieces (`event: delta`) are live only: a page that
+reconnects gets the finished `text` from the record instead. `event: idle` says no turn is being
+answered, so the page can stop showing it is working; the stream stays open, with a comment line
+every `keepalive` seconds so proxies keep it.
+"""
+
+import asyncio
+import json
+from collections.abc import AsyncIterator
+
+from mendel_api.agent import chat, record, view
+from mendel_api.settings import settings
+
+
+def async_redis():
+    """The seam tests replace."""
+    from redis.asyncio import Redis
+
+    return Redis.from_url(settings.redis_url, decode_responses=True)
+
+
+def _event(flat: dict) -> str:
+    return f"id: {flat['seq']}\ndata: {json.dumps(flat)}\n\n"
+
+
+def _working(session_id: str) -> bool:
+    return chat.working(view.turn_states(session_id))
+
+
+async def following(session_id: str, after: int, redis=None, *, follow: bool = True,
+                    keepalive: float = 15.0) -> AsyncIterator[str]:
+    seen = after
+    listener = None
+    if follow:
+        listener = (redis or async_redis()).pubsub()
+        await listener.subscribe(record.channel(session_id))
+    try:
+        for flat in await asyncio.to_thread(record.events, session_id, seen):
+            seen = flat["seq"]
+            yield _event(flat)
+        busy = await asyncio.to_thread(_working, session_id)
+        if not busy:
+            yield "event: idle\ndata: {}\n\n"
+        if listener is None:
+            return
+        while True:
+            message = await listener.get_message(ignore_subscribe_messages=True,
+                                                 timeout=keepalive)
+            if message is None:
+                now = await asyncio.to_thread(_working, session_id)
+                if busy and not now:
+                    yield "event: idle\ndata: {}\n\n"
+                busy = now
+                yield ": still here\n\n"
+                continue
+            data = json.loads(message["data"])
+            if "delta" in data:
+                busy = True
+                yield f"event: delta\ndata: {json.dumps(data)}\n\n"
+            elif data.get("seq", -1) > seen:
+                seen = data["seq"]
+                busy = data.get("kind") != "turn_end"
+                yield _event(data)
+                if not busy:
+                    yield "event: idle\ndata: {}\n\n"
+    finally:
+        if listener is not None:
+            await listener.unsubscribe(record.channel(session_id))
+            await listener.aclose()

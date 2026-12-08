@@ -20,6 +20,7 @@ from comeni_core.declared.measurement import Measurement
 from comeni_core.plan.draft import DraftGraph, DraftProvenance
 from comeni_core.spell.marks import HumanParamValue
 from fastapi import APIRouter, HTTPException, status
+from fastapi.responses import StreamingResponse
 from mendel_authoring.decisions import ActorKind, InputDecision
 from mendel_authoring.payloads import DecisionChange
 from mendel_resolver.goal import Goal
@@ -27,7 +28,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
 from mendel_api import identity
-from mendel_api.agent import chat, direct, view
+from mendel_api.agent import chat, direct, record, view
+from mendel_api.agent import follow as agent_follow
 from mendel_api.agent.console import ConsoleContext
 from mendel_api.authoring.canvas import CanvasFrame
 from mendel_api.authoring.types import Block, Fact, Prose, TurnState
@@ -451,6 +453,28 @@ async def answer_question(session_id: str, question_id: str,
                           body: AnswerQuestion) -> AuthoringSaid:
     seq, queued = await chat.answer(session_id, question_id, body.value)
     return AuthoringSaid(seq=seq, queued=queued)
+
+
+@router.get(
+    "/{session_id}/events/stream",
+    operation_id="followAgentEvents",
+    summary="The conversation as it happens: recorded events after a cursor, then live ones",
+    response_class=StreamingResponse,
+)
+async def follow_events(session_id: str, after: int = -1, follow: bool = True) -> StreamingResponse:
+    return StreamingResponse(agent_follow.following(session_id, after, follow=follow),
+                             media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+@router.post(
+    "/{session_id}/stop",
+    operation_id="stopAgentTurn",
+    summary="Stop the builder agent's turn at its next step",
+    status_code=status.HTTP_202_ACCEPTED,
+)
+async def stop_turn(session_id: str) -> None:
+    await run_in_threadpool(record.request_stop, session_id)
 
 
 @router.post(
