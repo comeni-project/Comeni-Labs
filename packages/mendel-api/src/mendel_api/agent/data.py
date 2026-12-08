@@ -9,7 +9,7 @@ from comeni_core.egress.agent import DataCheckLine, DataView, TextView
 from comeni_core.spell.marks import Digest, TypeId
 from pydantic import BaseModel, Field
 
-from mendel_api.agent.tools import Nothing, Tool, ToolContext, register
+from mendel_api.agent.tools import Nothing, Tool, ToolContext
 from mendel_api.db import session_scope
 from mendel_api.models import AnalysisData
 from mendel_api.services.data import rule, scan
@@ -113,7 +113,7 @@ def apply_fix(ctx: ToolContext, a: ApplyFixArgs) -> TextView:
     return TextView(text=f"{said}; marked AI until kept")
 
 
-for _tool in (
+TOOLS = (
     Tool("read_data", "The person's samples, how files were read, what to check.", Nothing,
          read_data),
     Tool("add_reference", "Choose a reference from read_data's reference_files.",
@@ -122,5 +122,4 @@ for _tool in (
          writes=True),
     Tool("apply_fix", "Use a file as a sample's mate, or leave a sample out.", ApplyFixArgs,
          apply_fix, writes=True),
-):
-    register(_tool)
+)

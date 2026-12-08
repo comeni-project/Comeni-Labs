@@ -77,7 +77,7 @@ def test_a_pipeline_drawn_by_hand_records_no_ai_choices(clean):
 
 
 def _reply(message):
-    return AgentReply(calls=[ToolCall(id="final", name="reply", arguments={"message": message})])
+    return AgentReply(text=message)
 
 
 def test_the_agent_is_told_a_reviewed_step_is_reviewed(built):

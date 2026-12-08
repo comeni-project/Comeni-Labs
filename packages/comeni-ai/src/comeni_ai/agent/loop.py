@@ -139,21 +139,27 @@ class ComeniLoop:
             if not reply.calls:
                 return end(TurnEnd.ANSWERED)
             for made in reply.calls:
-                emit(ToolCalled(turn=turn, call_id=made.id, name=made.name,
-                                arguments=made.arguments,
-                                note=self.annotate(made.name, made.arguments, None)))
+                called = False
                 try:
+                    emit(ToolCalled(turn=turn, call_id=made.id, name=made.name,
+                                    arguments=made.arguments,
+                                    note=self.annotate(made.name, made.arguments, None)))
+                    called = True
                     result = call(self.toolset, ctx, made.name, made.arguments)
+                    note = self.annotate(made.name, made.arguments, result)
                 except Exception:  # noqa: BLE001 — a turn never stays pending on an engine error
+                    # **Failed, not left waiting** (#463 review): an error that is no coded
+                    # refusal (a lost connection, a bug) ends the turn so the page offers Retry.
+                    # The error goes to the log, never to the chat or the model.
                     log.exception("agent turn %s stopped in tool %s", turn, made.name)
-                    emit(ToolReturned(turn=turn, call_id=made.id, name=made.name, ok=False,
-                                      refusal="MI0220"))
+                    if called:
+                        emit(ToolReturned(turn=turn, call_id=made.id, name=made.name,
+                                          ok=False, refusal="MI0220"))
                     return end(TurnEnd.FAILED, "MI0220",
                                "Something went wrong while the agent worked. Try again.")
                 view = result.view.model_dump(mode="json") if result.view is not None else None
                 emit(ToolReturned(turn=turn, call_id=made.id, name=result.tool, ok=result.ok,
-                                  view=view, refusal=result.refusal,
-                                  note=self.annotate(made.name, made.arguments, result)))
+                                  view=view, refusal=result.refusal, note=note))
                 tool = self.toolset.get(made.name)
                 if tool is None or not result.ok:
                     continue

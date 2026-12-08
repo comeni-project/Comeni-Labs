@@ -101,6 +101,9 @@ def delete_draft(draft_id: str) -> Deleted:
             rows += db.execute(sa.text(f"DELETE FROM {table} WHERE draft_id = :d"),
                                {"d": draft_id}).rowcount
         if sessions:
+            # The conversation's record goes with it: events hold the person's words.
+            rows += db.execute(sa.text("DELETE FROM agent_event "
+                                       "WHERE session_id = ANY(:s)"), {"s": sessions}).rowcount
             rows += db.execute(sa.text("DELETE FROM pipeline_authoring_turn "
                                        "WHERE session_id = ANY(:s)"), {"s": sessions}).rowcount
             rows += db.execute(sa.delete(PipelineAuthoringSession)

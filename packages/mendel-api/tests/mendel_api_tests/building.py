@@ -14,7 +14,7 @@ HISAT2 = "nf-core/hisat2/align@2.2.2"
 def clean():
     """Every table a builder session and its draft touch, in one statement — `clean_invocations`'s
     reason, extended. Each foreign key here is `RESTRICT`."""
-    tables = ("ai_invocation, pipeline_authoring_turn, pipeline_authoring_session, "
+    tables = ("ai_invocation, agent_event, pipeline_authoring_turn, pipeline_authoring_session, "
               "pipeline_draft, gate_run")
     with session_scope() as session:
         session.execute(truncate(f"TRUNCATE TABLE {tables}"))

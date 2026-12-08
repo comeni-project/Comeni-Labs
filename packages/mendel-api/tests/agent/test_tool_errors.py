@@ -28,23 +28,23 @@ def raising(monkeypatch):
     def tool(error):
         def run(ctx, given):
             raise error
-        monkeypatch.setitem(tools.TOOLS, "probe", tools.Tool(
-            name="probe", description="", input=_Args, run=run))
+        return tools.Toolset([tools.Tool(name="probe", description="", input=_Args, run=run)],
+                             runner=tools.run_guarded)
     return tool
 
 
 def test_a_key_the_model_named_is_a_refusal(raising):
-    raising(KeyError("nf-core/nothing@1"))
-    result = tools.call(_context(), "probe", {"contract": "nf-core/nothing@1"})
+    probe = raising(KeyError("nf-core/nothing@1"))
+    result = tools.call(probe, _context(), "probe", {"contract": "nf-core/nothing@1"})
     assert not result.ok and "nf-core/nothing@1" in result.refusal
 
 
 def test_a_coded_key_error_is_a_refusal(raising):
-    raising(KeyError("MI0204: no such setting"))
-    assert not tools.call(_context(), "probe", {"contract": "x"}).ok
+    probe = raising(KeyError("MI0204: no such setting"))
+    assert not tools.call(probe, _context(), "probe", {"contract": "x"}).ok
 
 
 def test_a_key_the_model_never_named_is_the_engines_error(raising):
-    raising(KeyError("pieces"))
+    probe = raising(KeyError("pieces"))
     with pytest.raises(KeyError, match="pieces"):
-        tools.call(_context(), "probe", {"contract": "x"})
+        tools.call(probe, _context(), "probe", {"contract": "x"})

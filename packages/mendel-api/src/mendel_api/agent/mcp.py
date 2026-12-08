@@ -17,7 +17,8 @@ from mcp.server.transport_security import TransportSecuritySettings
 from pydantic import Field
 from starlette.responses import JSONResponse
 
-from mendel_api.agent.tools import TOOLS, Tool, ToolContext, call
+from mendel_api.agent.builder import BUILDER
+from mendel_api.agent.tools import Tool, ToolContext, call
 from mendel_api.services import decisions, drafts
 from mendel_api.settings import settings
 
@@ -64,7 +65,8 @@ def _served(tool: Tool):
         context = ToolContext(draft_id=draft_id, session_id=None, who=_who(ctx),
                               expected_revision=(revision if revision is not None
                                                  else decisions.revision(draft_id)))
-        result = call(context, tool.name, arguments).model_dump(mode="json", exclude_none=True)
+        result = call(BUILDER.toolset, context, tool.name, arguments).model_dump(
+            mode="json", exclude_none=True)
         return result | {"revision": decisions.revision(draft_id)}
 
     run.__signature__ = inspect.Signature(parameters, return_annotation=dict)
@@ -86,7 +88,7 @@ server.add_tool(open_draft, name="open_draft",
                             "Every other tool takes the draft_id it returns; a tool that "
                             "changes the pipeline also takes the revision you last read, which "
                             "every result returns.")
-for _tool in TOOLS.values():
+for _tool in BUILDER.toolset:
     server.add_tool(_served(_tool), name=_tool.name, description=_tool.description)
 
 

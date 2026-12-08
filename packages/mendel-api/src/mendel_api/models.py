@@ -12,6 +12,7 @@ from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Any
 
+from comeni_ai.agent.events import EventKind
 from comeni_core.artifact.gates import Gate
 from sqlalchemy import (
     Boolean,
@@ -426,8 +427,6 @@ class PipelineAuthoringTurn(Base):
     """`person` or `assistant`. The same distinction `AuthoringRole` draws at the door."""
     state: Mapped[str] = mapped_column(_one_of(TurnState, 16, "state"), index=True)
     """A `TurnState` value — `pending`, `answered` or `failed`."""
-    blocks: Mapped[list] = mapped_column(Json, default=list)
-    """The assistant's turn as a list of discriminated blocks. Empty while `pending`."""
     text: Mapped[str] = mapped_column(Text, default="")
     """The person's own words. Free text with a real author — which door carries it and what
     may be in it is
@@ -445,6 +444,37 @@ class PipelineAuthoringTurn(Base):
 
     __table_args__ = (
         Index("ix_pipeline_authoring_turn_order", "session_id", "seq", unique=True),
+    )
+
+
+class AgentEvent(Base):
+    """One event of an agent conversation, in a fixed order (step 2 of the agent rework).
+
+    **The record a conversation is.** The model's history is built from these rows
+    (`comeni_ai.agent.history`), the chat draws them, and a replay reads them back; the turn rows
+    above are only envelopes (state, revisions, the call that answered). Text a model is still
+    writing is not here: it streams over Redis and lands as one `text` event when complete.
+
+    `seq` is unique per session, so the order is explicit, as `PipelineAuthoringTurn.seq` is.
+    `body` is the event as `comeni_ai.agent.events` declares it, without its `kind` and `turn`,
+    which are columns.
+    """
+
+    __tablename__ = "agent_event"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    session_id: Mapped[str] = mapped_column(
+        String(32), ForeignKey("pipeline_authoring_session.id", ondelete="RESTRICT"), index=True
+    )
+    seq: Mapped[int] = mapped_column(Integer)
+    turn_seq: Mapped[int] = mapped_column(Integer)
+    """The turn the event belongs to: `PipelineAuthoringTurn.seq`."""
+    kind: Mapped[str] = mapped_column(_one_of(EventKind, 16, "kind"))
+    body: Mapped[dict] = mapped_column(Json, default=dict)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+    __table_args__ = (
+        Index("ix_agent_event_order", "session_id", "seq", unique=True),
     )
 
 

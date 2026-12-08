@@ -71,7 +71,8 @@ def test_retry_requeues_only_a_failed_turn(clean, queued, monkeypatch):
     assert client.post(f"{BASE}/{session['id']}/turns/1/retry").status_code == 409
 
     class Down:
-        def converse(self, access, messages, tools, *, tool_choice=None, cache_key=None):
+        def converse(self, access, messages, tools, *, tool_choice=None, cache_key=None,
+                     on_delta=None):
             raise TimeoutError("MA0003: no answer")
 
     seq = client.post(f"{BASE}/{session['id']}/messages", json={"text": "again"}).json()["seq"]
@@ -166,4 +167,4 @@ def test_the_scripted_flow_routes_are_gone(clean, queued):
 
 
 def _reply(message):
-    return AgentReply(calls=[ToolCall(id="final", name="reply", arguments={"message": message})])
+    return AgentReply(text=message)

@@ -10,7 +10,7 @@ from mendel_authoring.reviews import fingerprint
 from sqlalchemy import select
 
 from mendel_api import jobs
-from mendel_api.agent import loop
+from mendel_api.agent import loop, record
 from mendel_api.authoring.types import TurnRole, TurnState
 from mendel_api.db import session_scope
 from mendel_api.models import PipelineAuthoringSession, PipelineAuthoringTurn
@@ -47,14 +47,11 @@ async def say(session_id: str, text: str, console=None) -> tuple[int, bool]:
 
 
 def _asked(session_id: str, question_id: str) -> dict:
-    with session_scope() as db:
-        turns = db.scalars(select(PipelineAuthoringTurn)
-                           .where(PipelineAuthoringTurn.session_id == session_id)
-                           .order_by(PipelineAuthoringTurn.seq.desc())).all()
-    for turn in turns:
-        for block in turn.blocks:
-            if block.get("kind") == "ask" and block.get("question_id") == question_id:
-                return block
+    """The question card the agent put with id `question_id`: its body."""
+    for event in reversed(record.events(session_id)):
+        if event["kind"] == "card" and event["card"] == "question" \
+                and event["body"].get("id") == question_id:
+            return event["body"]
     raise KeyError(question_id)
 
 
@@ -80,7 +77,8 @@ def _waiting_for_data(draft_id: str) -> str | None:
                          .where(PipelineAuthoringTurn.session_id == session_id)
                          .order_by(PipelineAuthoringTurn.seq.desc()).limit(1))
     asked = last is not None and last.role == TurnRole.ASSISTANT.value and any(
-        b.get("kind") == "ask" and b.get("shape") == "data" for b in last.blocks or [])
+        e["kind"] == "card" and e["card"] == "question" and e["body"].get("shape") == "data"
+        for e in record.events(session_id) if e["turn"] == last.seq)
     return session_id if asked else None
 
 
@@ -168,8 +166,11 @@ async def retry(session_id: str, seq: int) -> bool:
             raise KeyError(seq)
         if turn.state != TurnState.FAILED.value:
             raise LookupError(coded("MI0203", "only a turn that failed is retried"))
-        turn.state, turn.blocks = TurnState.PENDING.value, []
+        turn.state = TurnState.PENDING.value
         db.get(PipelineAuthoringSession, session_id).row_version += 1
+    # What the failed try recorded goes, as its blocks did: the turn is asked again from its
+    # person's words.
+    record.delete_turn(session_id, seq)
     return await _queue(session_id, seq)
 
 

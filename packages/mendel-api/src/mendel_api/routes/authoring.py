@@ -12,8 +12,9 @@ declared code, written by the job.
 """
 
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
+from comeni_ai.agent import events
 from comeni_core.artifact.pipeline import AiProvenance
 from comeni_core.declared.measurement import Measurement
 from comeni_core.plan.draft import DraftGraph, DraftProvenance
@@ -172,6 +173,55 @@ class AiChoiceView(BaseModel):
     """The reason the AI gave for the choice."""
 
 
+class _Seq(BaseModel):
+    seq: int
+    """The event's place in the conversation: a page resumes after the last one it has."""
+
+
+class SaidEvent(events.Said, _Seq):
+    pass
+
+
+class TextEvent(events.Text, _Seq):
+    pass
+
+
+class ThoughtEvent(events.Thought, _Seq):
+    pass
+
+
+class ToolCallEvent(events.ToolCalled, _Seq):
+    pass
+
+
+class ToolResultEvent(events.ToolReturned, _Seq):
+    pass
+
+
+class CardEvent(events.Card, _Seq):
+    pass
+
+
+class CompactionEvent(events.Compacted, _Seq):
+    pass
+
+
+class UsageEvent(events.Used, _Seq):
+    pass
+
+
+class TurnEndEvent(events.Ended, _Seq):
+    pass
+
+
+AgentEventView = Annotated[
+    SaidEvent | TextEvent | ThoughtEvent | ToolCallEvent | ToolResultEvent | CardEvent
+    | CompactionEvent | UsageEvent | TurnEndEvent,
+    Field(discriminator="kind"),
+]
+"""One event of the conversation as the page reads it: the record's event and its `seq`."""
+
+
 class AuthoringSessionView(BaseModel):
     """Everything needed to restore the page, from one read."""
 
@@ -198,6 +248,8 @@ class AuthoringSessionView(BaseModel):
     model_configured: bool
     """Whether this installation has a model at all: the page says the builder needs one."""
     turns: list[AuthoringTurnView]
+    events: list[AgentEventView] = []
+    """The conversation's record, in order (step 2 of the agent rework)."""
     working: bool = False
     """Whether the builder agent is answering now."""
     ai_unreviewed: list[AiChoiceView] = []

@@ -57,6 +57,9 @@ def test_the_registry_is_not_in_the_database():
         "ai_invocation",
         "pipeline_authoring_session",
         "pipeline_authoring_turn",
+        # Step 2 of the agent rework: a conversation's record, which the turn rows' blocks were.
+        # Workflow state about one draft, deleted with it; never the registry, never a run.
+        "agent_event",
         # #511: an analysis's data — workflow state about a person's files, not the registry.
         "analysis_data",
         "installation_setting",
@@ -258,13 +261,17 @@ def test_an_authoring_row_carries_no_sample_no_path_and_no_credential():
             "seq",
             "role",
             "state",
-            "blocks",
             "text",
             "base_revision",
             "base_decision_revision",
             "ai_invocation_id",
             "at",
         },
+        # Step 2 of the agent rework: the conversation's events, which were the turn's `blocks`.
+        # `body` holds the person's words, the agent's text, tool calls and results; **a result
+        # whose view can carry sample names is kept without its view** (`builder.stored`), so no
+        # sample name, path or file content is logged here. A failure keeps its declared code.
+        "agent_event": {"id", "session_id", "seq", "turn_seq", "kind", "body", "at"},
     }
     tables = {t.__tablename__: t for t in vars(m).values() if hasattr(t, "__tablename__")}
     assert set(declared) <= set(tables), "the authoring tables moved"

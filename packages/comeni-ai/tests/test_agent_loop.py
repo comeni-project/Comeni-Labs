@@ -249,3 +249,20 @@ def test_a_stop_while_streaming_keeps_the_text_so_far():
     end = loop.run_turn(1, "system", [Said(turn=0, text="hi")], None, sink, StopsOnSecondChunk())
     assert end is TurnEnd.STOPPED
     assert [e for e in sink.events if e.kind == "text"] == [Text(turn=1, text="Hello there")]
+
+
+def test_a_note_that_raises_fails_the_turn_rather_than_leaving_it_pending():
+    first = AgentReply(calls=[ToolCall(id="c1", name="add", arguments={"a": 1, "b": 2})])
+    transport = ScriptedAgentTransport([first])
+
+    def annotate(name, arguments, result):
+        if result is not None:
+            raise RuntimeError("bad blueprint")
+        return {}
+
+    loop = ComeniLoop(transport, ACCESS, TOOLS, max_steps=4, max_tokens=1000, annotate=annotate)
+    end, sink = _run(loop)
+    assert end is TurnEnd.FAILED
+    assert sink.events[-1].code == "MI0220"
+    assert sink.events[-2] == ToolReturned(turn=1, call_id="c1", name="add", ok=False,
+                                           refusal="MI0220")

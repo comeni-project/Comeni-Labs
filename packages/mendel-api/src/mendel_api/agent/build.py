@@ -9,7 +9,7 @@ from mendel_authoring.decisions import ActorKind
 from mendel_authoring.diff import diff_of
 
 from mendel_api.agent.read import built, read_pipeline, what_is_needed
-from mendel_api.agent.tools import Nothing, Tool, ToolContext, register
+from mendel_api.agent.tools import Nothing, Tool, ToolContext
 from mendel_api.db import session_scope
 from mendel_api.models import PipelineDraft
 from mendel_api.services import decisions, draft_mutations, drafts
@@ -93,7 +93,7 @@ def compile_(ctx: ToolContext, _: Nothing) -> CompiledView:
                         config_lines=len(done.config.splitlines()))
 
 
-for _tool in (
+TOOLS = (
     Tool("resolve",
          "Build the pipeline from the decisions. Returns its steps, what changed, open values, "
          "fired rules and what is still needed. The canvas shows it.",
@@ -101,5 +101,4 @@ for _tool in (
          Nothing, resolve),
     Tool("compile", "Compile to Nextflow; says it compiled and lists the processes.",
          Nothing, compile_),
-):
-    register(_tool)
+)

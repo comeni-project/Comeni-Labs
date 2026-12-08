@@ -109,7 +109,7 @@ def test_no_request_body_accepts_a_filesystem_path():
 
 def test_no_mcp_tool_takes_a_filesystem_path():
     """The MCP mount's general form of the same claim: no tool input names a root or a path."""
-    from mendel_api.agent.tools import TOOLS
+    from mendel_api_tests.agent_tools import TOOLS
 
     assert TOOLS, "no tool is declared: the scan reads nothing"
     offenders = [f"{name}.{field}" for name, tool in TOOLS.items()

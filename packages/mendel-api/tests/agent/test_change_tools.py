@@ -2,8 +2,9 @@
 
 import pytest
 from comeni_core.plan.draft import DraftGraph
-from mendel_api.agent.tools import ToolContext, call
+from mendel_api.agent.tools import ToolContext
 from mendel_api.services import changes, decisions, drafts
+from mendel_api_tests.agent_tools import call
 from mendel_api_tests.building import clean as clean
 from mendel_api_tests.database import reachable
 from mendel_authoring.payloads import DecisionChange

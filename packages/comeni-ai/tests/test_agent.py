@@ -164,7 +164,7 @@ def _whole(text: str) -> dict:
 
 def test_a_stream_that_fails_before_any_chunk_falls_back_to_one_call(monkeypatch):
     import litellm
-    from comeni_ai.client import LiteLLMTransport
+    from comeni_ai.client import _answer, reply_of
 
     asked: list[bool] = []
 
@@ -176,10 +176,10 @@ def test_a_stream_that_fails_before_any_chunk_falls_back_to_one_call(monkeypatch
 
     monkeypatch.setattr(litellm, "completion", completion)
     pieces: list[str] = []
-    reply = LiteLLMTransport().converse(ACCESS, [{"role": "user", "content": "hi"}], [],
-                                        on_delta=pieces.append)
+    response, _ = _answer(ACCESS, {"model": "fake/test", "messages": []}, pieces.append,
+                          required=False, unsupported=set())
     assert asked == [True, False]
-    assert reply.text == "whole answer"
+    assert reply_of(ACCESS, response, started=0.0).text == "whole answer"
     assert pieces == ["whole answer"]
 
 
@@ -187,7 +187,7 @@ def test_a_stream_sends_each_piece_then_rebuilds_the_reply(monkeypatch):
     from types import SimpleNamespace
 
     import litellm
-    from comeni_ai.client import LiteLLMTransport
+    from comeni_ai.client import _answer, reply_of
 
     def chunk(text):
         return SimpleNamespace(choices=[SimpleNamespace(delta=SimpleNamespace(content=text))])
@@ -198,17 +198,17 @@ def test_a_stream_sends_each_piece_then_rebuilds_the_reply(monkeypatch):
     monkeypatch.setattr(litellm, "stream_chunk_builder", lambda chunks, messages=None:
                         _whole("".join(c.choices[0].delta.content for c in chunks)))
     pieces: list[str] = []
-    reply = LiteLLMTransport().converse(ACCESS, [{"role": "user", "content": "hi"}], [],
-                                        on_delta=pieces.append)
+    response, _ = _answer(ACCESS, {"model": "fake/test", "messages": []}, pieces.append,
+                          required=False, unsupported=set())
     assert pieces == ["Hel", "lo"]
-    assert reply.text == "Hello"
+    assert reply_of(ACCESS, response, started=0.0).text == "Hello"
 
 
-def test_what_on_delta_raises_is_raised_as_it_is(monkeypatch):
+def test_what_on_delta_raises_leaves_untouched_by_the_provider_mapping(monkeypatch):
     from types import SimpleNamespace
 
     import litellm
-    from comeni_ai.client import LiteLLMTransport
+    from comeni_ai.client import _answer, _Interrupted
 
     class Stop(Exception):
         pass
@@ -221,6 +221,7 @@ def test_what_on_delta_raises_is_raised_as_it_is(monkeypatch):
     def on_delta(text):
         raise Stop
 
-    with pytest.raises(Stop):
-        LiteLLMTransport().converse(ACCESS, [{"role": "user", "content": "hi"}], [],
-                                    on_delta=on_delta)
+    with pytest.raises(_Interrupted) as stopped:
+        _answer(ACCESS, {"model": "fake/test", "messages": []}, on_delta, required=False,
+                unsupported=set())
+    assert isinstance(stopped.value.original, Stop)

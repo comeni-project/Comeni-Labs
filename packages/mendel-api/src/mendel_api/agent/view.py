@@ -5,7 +5,7 @@ from comeni_core.plan.draft import DraftGraph, DraftProvenance
 from mendel_authoring.blueprint import Blueprint
 from sqlalchemy import func, select
 
-from mendel_api.agent import chat
+from mendel_api.agent import chat, record
 from mendel_api.authoring.canvas import OfferContext
 from mendel_api.authoring.types import TurnState
 from mendel_api.db import session_scope
@@ -50,6 +50,12 @@ def tidy(session_id: str) -> None:
         row.blueprint = {**row.blueprint, "placed": placed}
 
 
+def _person_blocks(seq: int, events: list[dict]) -> list[dict]:
+    """What Run → Console showed beside the person's words, as the old screen's block."""
+    seen = next((e.get("extra", {}).get("console") for e in events if e["kind"] == "said"), None)
+    return [{"id": f"console-{seq}", "kind": "console", **seen}] if seen else []
+
+
 def read(session_id: str) -> dict:
     with session_scope() as db:
         row = db.get(PipelineAuthoringSession, session_id)
@@ -83,9 +89,14 @@ def read(session_id: str) -> dict:
         except (KeyError, ValueError):
             canvas = None
         selected = decisions.read(row.draft_id)
+        flat = record.events(session_id)
+        by_turn: dict[int, list[dict]] = {}
+        for event in flat:
+            by_turn.setdefault(event["turn"], []).append(event)
         thread = [{"seq": t.seq, "role": t.role, "state": t.state, "text": t.text,
-                   "blocks": list(t.blocks or []), "base_revision": t.base_revision,
-                   "at": t.at.isoformat()} for t in turns]
+                   "blocks": _person_blocks(t.seq, by_turn.get(t.seq, []))
+                   if t.role == "person" else record.blocks_of(by_turn.get(t.seq, [])),
+                   "base_revision": t.base_revision, "at": t.at.isoformat()} for t in turns]
         return {
             "id": row.id,
             "draft_id": row.draft_id,
@@ -109,5 +120,6 @@ def read(session_id: str) -> dict:
                       "calls": int(spent[3]),
                       "in_flight": any(t.state == TurnState.PENDING.value for t in turns)},
             "turns": thread,
+            "events": flat,
             "working": chat.working(thread),
         }

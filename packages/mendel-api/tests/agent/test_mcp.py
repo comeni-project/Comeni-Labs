@@ -5,12 +5,12 @@ import asyncio
 import pytest
 from fastapi.testclient import TestClient
 from mendel_api.agent import mcp as served
-from mendel_api.agent.tools import TOOLS
 from mendel_api.db import session_scope
 from mendel_api.decision_models import PipelineProducerRevision
 from mendel_api.main import create_app
 from mendel_api.services import decisions
 from mendel_api.settings import settings
+from mendel_api_tests.agent_tools import TOOLS
 from mendel_api_tests.building import clean as clean
 from mendel_api_tests.database import reachable
 from sqlalchemy import select

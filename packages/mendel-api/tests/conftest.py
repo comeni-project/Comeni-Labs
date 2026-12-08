@@ -87,3 +87,14 @@ def settings_in_memory(request, monkeypatch):
     store = _MemoryStore()
     monkeypatch.setattr(installation, "_store", lambda: store)
     yield store
+
+
+@pytest.fixture(autouse=True)
+def fake_agent_redis(monkeypatch):
+    """The agent record publishes on Redis (best effort); tests publish to an in-memory one."""
+    from fakeredis import FakeRedis
+    from mendel_api.agent import record
+
+    fake = FakeRedis(decode_responses=True)
+    monkeypatch.setattr(record, "redis", lambda: fake)
+    return fake

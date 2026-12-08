@@ -390,10 +390,8 @@ class LiteLLMTransport:
 
         import litellm
 
-        from comeni_ai.tool_policy import complete
 
         started = time.monotonic()
-        raised: list[BaseException] = []
         try:
             parameters = dict(
                 model=access.model,
@@ -407,24 +405,11 @@ class LiteLLMTransport:
                    if access.reasoning_effort else {}),
                 **_continuing(access.model, cache_key),
             )
-            response, effective_choice = None, None
-            if on_delta is not None:
-                response, effective_choice = _streamed(
-                    access, parameters, on_delta, raised, required=tool_choice == "required",
-                    unsupported=self._auto_tool_endpoints)
-            if response is None and not raised:
-                response, effective_choice = complete(
-                    access, parameters, required=tool_choice == "required",
-                    unsupported=self._auto_tool_endpoints)
-                text = _reply_text(response) if on_delta is not None else ""
-                if text:
-                    try:
-                        on_delta(text)
-                    except BaseException as interrupted:  # noqa: BLE001 — the caller's, raised as it is
-                        raised.append(interrupted)
-                        raise _Interrupted from interrupted
-        except _Interrupted:
-            raise raised[0] from None
+            response, effective_choice = _answer(
+                access, parameters, on_delta, required=tool_choice == "required",
+                unsupported=self._auto_tool_endpoints)
+        except _Interrupted as stop:
+            raise stop.original from None
         except litellm.AuthenticationError as failure:
             raise ModelUnavailableError(
                 coded("MA0002", "the provider refused the credentials")
@@ -443,14 +428,16 @@ class LiteLLMTransport:
             refused = ModelUnavailableError(coded("MA0007", f"{access.model}: {failure}"))
             refused.transient = transient(failure)
             raise refused from failure
-        if raised:
-            raise raised[0]
         return reply_of(access, response, started).model_copy(
             update={"tool_choice": effective_choice})
 
 
 class _Interrupted(Exception):
-    """`on_delta` raised: the stream stops and its exception is raised as it is."""
+    """`on_delta` raised: the stream stops and `original` is raised as it is."""
+
+    def __init__(self, original: BaseException) -> None:
+        super().__init__(str(original))
+        self.original = original
 
 
 def _reply_text(response: object) -> str:
@@ -464,15 +451,25 @@ def _reply_text(response: object) -> str:
     return content or ""
 
 
-def _streamed(access, parameters: dict, on_delta, raised: list, *, required: bool,
-              unsupported: set) -> tuple[object, str | None]:
-    """Stream one call: each text piece to `on_delta`, then the pieces rebuilt into a response.
-    `(None, None)` when the stream failed before its first piece, so the caller asks again
-    without streaming. A failure after the first piece is the call's failure."""
+def _send(on_delta, text: str) -> None:
+    try:
+        on_delta(text)
+    except BaseException as original:  # noqa: BLE001 — the caller's, raised as it is
+        raise _Interrupted(original) from original
+
+
+def _answer(access, parameters: dict, on_delta, *, required: bool,
+            unsupported: set) -> tuple[object, str | None]:
+    """One call: streamed when `on_delta` is given, each text piece to it as it arrives and the
+    pieces rebuilt into one response; whole otherwise. A stream that fails before its first
+    piece is asked again whole, and that text goes to `on_delta` once. Whatever `on_delta`
+    raises leaves as `_Interrupted`, never as a provider error."""
     import litellm
 
     from comeni_ai.tool_policy import complete
 
+    if on_delta is None:
+        return complete(access, parameters, required=required, unsupported=unsupported)
     chunks: list = []
     try:
         stream, choice = complete(access, {**parameters, "stream": True,
@@ -483,17 +480,18 @@ def _streamed(access, parameters: dict, on_delta, raised: list, *, required: boo
             for part in getattr(chunk, "choices", None) or []:
                 text = getattr(getattr(part, "delta", None), "content", None)
                 if text:
-                    try:
-                        on_delta(text)
-                    except BaseException as interrupted:  # noqa: BLE001 — the caller's, raised as it is
-                        raised.append(interrupted)
-                        raise _Interrupted from interrupted
+                    _send(on_delta, text)
     except _Interrupted:
         raise
     except Exception:
-        if not chunks:
-            return None, None
-        raise
+        if chunks:
+            raise
+        response, choice = complete(access, parameters, required=required,
+                                    unsupported=unsupported)
+        text = _reply_text(response)
+        if text:
+            _send(on_delta, text)
+        return response, choice
     return litellm.stream_chunk_builder(chunks, messages=parameters.get("messages")), choice
 
 
