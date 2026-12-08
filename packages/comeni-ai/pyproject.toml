@@ -1,6 +1,6 @@
 [project]
 name = "comeni-ai"
-version = "0.0.2"
+version = "0.0.3"
 requires-python = ">=3.12"
 description = "Model access for Comeni Labs — one primitive, validated against a declared shape"
 license = "Apache-2.0"

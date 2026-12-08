@@ -1,6 +1,6 @@
 [project]
 name = "comeni-flow"
-version = "0.0.2"
+version = "0.0.3"
 requires-python = ">=3.12"
 description = "A declarative flow engine: stages, nodes and arrows that are the program, and their interpreter"
 license = "Apache-2.0"

@@ -1,6 +1,6 @@
 [project]
 name = "comeni-vendor"
-version = "0.0.2"
+version = "0.0.3"
 requires-python = ">=3.12"
 description = "Fetch a tool's source into a registry layer, and check it still matches its pin"
 license = "Apache-2.0"

@@ -5,7 +5,7 @@
 
 [project]
 name = "comeni-labs"
-version = "0.0.2"
+version = "0.0.3"
 requires-python = ">=3.12"
 description = "Deterministic bioinformatics pipeline construction — same goal in, same pipeline out, and nothing guessed silently"
 license = "Apache-2.0"
