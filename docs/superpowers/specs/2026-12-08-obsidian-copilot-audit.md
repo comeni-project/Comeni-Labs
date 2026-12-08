@@ -591,3 +591,20 @@ product-specific, and none serves building or forging a pipeline.
 4. **Compaction:** is summarising older turns, with the summary recorded and replayed, acceptable?
    Or should the agent see exactly the last turns, as now?
 
+
+## The operator's answers (2026-12-08)
+
+1. **Open to any agent, in theory.** Step 2 designs the backend contract so an outside agent
+   could plug in beside Comeni's loop, and builds only Comeni's loop on it. No outside backend is
+   built now.
+2. **Step 2's scope is the recommended list, plus the screen.** That means the restructure, one
+   chat component, the per-turn diff with undo, the context meter, compaction by summary, and `@`
+   and `/`. The screen work includes the context ring, replies that appear as the agent writes
+   them (streaming), and tool calls shown as folded activity lines and cards, as described in
+   "The screen, part by part".
+3. **Ask first or review after: Claude's call.** *Review after* stays the default, because it
+   is how Comeni's tier-4 review works and it never blocks. An *Ask first* mode is added: a tool
+   that changes the pipeline waits on a permission card showing the change. Plan proposals are
+   left to step 4, where the forge's import needs them.
+4. **Compaction by summary: yes.** Older turns are summarised once, and the summary is kept as a
+   recorded model reply, so a replay reproduces it.

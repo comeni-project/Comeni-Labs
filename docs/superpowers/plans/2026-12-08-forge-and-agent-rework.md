@@ -48,7 +48,7 @@ AGPL repository enter Comeni's repository; file paths and names in their repo ma
 
 ## Step 2: upgrade the agent and chat (gate)
 
-- [ ] Operator's picks from the map recorded in the audit.
+- [x] Operator's picks from the map recorded in the audit (2026-12-08).
 - [ ] Brainstorm → spec `docs/superpowers/specs/<date>-agent-upgrade-design.md` → plan → build.
 
 ## Step 3: audit the forge against update bots (gate)
