@@ -69,6 +69,9 @@ class Reference(BaseModel):
     origin: Literal["you", "ai"] = "you"
     reason: str | None = None
     facts: list[SampleFact] = []
+    measured: bool = True
+    """`False` for a cloud reference added by hand (#653): Mendel's API never calls Wiener, so
+    the scan the route starts measures it in the worker."""
 
 
 class RuleResult(BaseModel):

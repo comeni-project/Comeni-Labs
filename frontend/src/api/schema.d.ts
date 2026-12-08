@@ -5336,6 +5336,11 @@ export interface components {
              * @default []
              */
             facts: components["schemas"]["SampleFact"][];
+            /**
+             * Measured
+             * @default true
+             */
+            measured: boolean;
         };
         /**
          * Refusal

@@ -121,8 +121,35 @@ def scan(draft_id: str, *, who: str, revision: int | None = None) -> None:
             references = {r["path"] for r in row.references or []}
             measured = {s["key"]: s for s in row.samples or [] if s.get("key")}
         _run(draft_id, folders, revision, who, reading, fixes, references, measured)
+        _measure_pending_references(draft_id, revision)
     except _Stale:
         return
+
+
+def _measure_pending_references(draft_id: str, revision: int) -> None:
+    """Measure each reference recorded unmeasured (a cloud object added by hand, #653), here in
+    the worker, where Wiener may be asked. One that cannot be read stays unmeasured."""
+    from mendel_api.services.data import files
+    from mendel_api.services.data.references import measured_facts
+    from mendel_api.settings import settings
+
+    with session_scope() as db:
+        row = db.get(AnalysisData, draft_id)
+        stored = list(row.references or []) if row is not None else []
+    if not any(r.get("measured") is False for r in stored):
+        return
+    updated = []
+    for ref in stored:
+        if ref.get("measured") is False:
+            try:
+                facts = measured_facts(files.file_of(ref["path"], settings.data_roots))
+                ref = {**ref, "measured": True,
+                       "facts": [f.model_dump(mode="json") for f in facts]}
+            except (ValueError, OSError):
+                pass  # gone or unreadable now: left for the next scan to try
+        updated.append(ref)
+    _save(draft_id, revision, references=updated)
+    decisions.data_changed(draft_id)
 
 
 # Folders whose files are the study's references, not samples (walk 2026-11-16). Only names

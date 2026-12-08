@@ -48,6 +48,10 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 ### mendel-api
 
+- **References from cloud storage** (#653): a reference may be a file in a ticked cloud folder.
+  The agent's choice reads it through Wiener as a sample is read (`files.file_of`). One added by
+  hand is recorded unmeasured (`Reference.measured`), because Mendel's API never calls Wiener,
+  and the scan the route starts measures it in the worker. Standard references stay local.
 - Sample binding is a strategy (#649): `StagedBinding` and `RowBinding`, from `BINDINGS`. A
   sheet's pair channel refuses a one-file sample when the run is sent, as a direct one did.
 
