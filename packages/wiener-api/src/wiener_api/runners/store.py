@@ -9,7 +9,9 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
+from datetime import timedelta
 from pathlib import Path
+from urllib.parse import quote
 
 from wiener_api.runners.base import Problem
 
@@ -67,6 +69,11 @@ class ObjectStore(ABC):
     @abstractmethod
     def head(self, key: str, size: int) -> bytes:
         """The first `size` bytes of `key`, read and nothing more: what the scan measures."""
+
+    @abstractmethod
+    def signed_url(self, key: str, ttl: timedelta) -> str:
+        """An HTTPS link that reads `key` and nothing else, for `ttl`, with no key in it (#651).
+        Computed here, never checked against the cloud: a wrong key signs a link that fails."""
 
     def check(self) -> list[Problem]:
         """Write, read and delete one object, so Settings → Check proves this store works."""
@@ -129,3 +136,8 @@ class MemoryStore(ObjectStore):
         if key not in self.objects:
             raise StoreError(f"no object {key}")
         return self.objects[key][:size]
+
+    def signed_url(self, key: str, ttl: timedelta) -> str:
+        where = self.base.split("://", 1)[-1]
+        return (f"https://memory.invalid/{quote(where)}/{quote(key)}"
+                f"?expires={int(ttl.total_seconds())}")

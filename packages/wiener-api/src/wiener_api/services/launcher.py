@@ -261,8 +261,39 @@ def cloud_patterns(params: dict[str, object], known) -> tuple[dict[str, object],
         pattern, why = sources.in_place_pattern(samples, known)
         if pattern is None:
             return params, why
-        out[name] = pattern
+        # Marked, so staging hands it to Nextflow as it is rather than signing it as a file.
+        out[name] = {"pattern": pattern}
     return out, ""
+
+
+def pattern_sources(params: dict[str, object], known) -> list:
+    """The sources a saved direct pipeline's staged cloud samples are read from by pattern:
+    the only reading that needs a place with the keys (`Runner.reads_pattern`), each once."""
+    uris = cloud_uris({name: [f for s in samples for f in s.get("files", [])]
+                       for name, samples in staged_cloud(params).items()})
+    found = {s.name: s for uri in uris if (s := known.owner(uri)) is not None}
+    return [found[name] for name in sorted(found)]
+
+
+def unreadable(params: dict[str, object], known) -> str:
+    """Why one of the cloud objects this run names cannot be read now, or `""`.
+
+    A signed link is computed, never checked, so wrong keys would only show inside Nextflow
+    minutes later. One object of each source is read (one byte) before the run starts."""
+    from wiener_api.runners.store import StoreError
+
+    first: dict[str, str] = {}
+    for uri in cloud_uris(params):
+        source = known.owner(uri)
+        if source is not None:
+            first.setdefault(source.name, uri)
+    for name in sorted(first):
+        source = known.sources[name]
+        try:
+            source.store.head(source.key_of(first[name]), 1)
+        except StoreError as failed:
+            return f"{source.label} could not be read: {failed}"
+    return ""
 
 
 def paths_outside(params: dict[str, object], roots: list[pathlib.Path],
@@ -290,7 +321,8 @@ def paths_outside(params: dict[str, object], roots: list[pathlib.Path],
 
 
 def _materialise_tables(params: dict[str, object], workdir: pathlib.Path,
-                        runner: Runner | None = None, run: Run | None = None) -> dict[str, object]:
+                        runner: Runner | None = None, run: Run | None = None,
+                        known=None) -> dict[str, object]:
     """Turn a submitted samplesheet into a CSV in the workdir, and point the param at it.
 
     ═══ WHY WIENER WRITES IT AND MENDEL NEVER SEES IT ════════════════════════════════════════
@@ -309,7 +341,7 @@ def _materialise_tables(params: dict[str, object], workdir: pathlib.Path,
     a person who wants to point at their own samplesheet still can. The browser's table editor
     is a convenience over this, not a gate in front of it.
     """
-    return (runner or LocalRunner()).stage(run, params, workdir)
+    return (runner or LocalRunner()).stage(run, params, workdir, known)
 
 
 def launch(run_id: str) -> bool:
@@ -364,21 +396,32 @@ def launch(run_id: str) -> bool:
             run.ended_at = datetime.now(UTC)
             return False
         (workdir / "site.config").write_text(site_config(run, runner))
-        # The cloud sources this run reads, for their keys in Nextflow's environment (#516).
-        read = _sources_read(params)
+        # Cloud objects reach Nextflow as `Runner.cloud_input` gives them (#651); only a saved
+        # direct pipeline's pattern needs keys, in Nextflow's environment (#516).
+        known = None
+        read: list = []
+        if cloud_uris(params):
+            from wiener_api import sources as cloud
+
+            known = cloud.of_installation()
+            read = pattern_sources(params, known)
+            why = unreadable(params, known)
+            if why:
+                log.error(coded("MW0106", f"run {run_id}: {why}"))
+                run.phase = RunPhase.FAILED
+                run.ended_at = datetime.now(UTC)
+                return False
         if params:
             # Staged cloud samples are read in place by a pattern over their folder (#516); the
             # submit checked that one exists, so a failure now is a folder that changed since.
             if staged_cloud(params):
-                from wiener_api import sources as cloud
-
-                params, why = cloud_patterns(params, cloud.of_installation())
+                params, why = cloud_patterns(params, known)
                 if why:
                     log.error(coded("MW0108", f"run {run_id}: {why}"))
                     run.phase = RunPhase.FAILED
                     run.ended_at = datetime.now(UTC)
                     return False
-            params = _materialise_tables(params, workdir, runner, run)
+            params = _materialise_tables(params, workdir, runner, run, known)
             stored.write_text(json.dumps(params, indent=2, sort_keys=True))
         argv = runner.wrap(command(run, workdir=str(workdir), has_params=bool(params),
                                    runner=runner), run, workdir)
@@ -420,14 +463,3 @@ def clean_remote(run: "Run | RunRef") -> None:
     except (NoRunner, StoreError) as failed:
         log.warning("run %s: its remote copies were not deleted: %s", run.id, failed)
 
-
-def _sources_read(params: dict[str, object]) -> list:
-    """The configured sources a run's parameters read from, each once."""
-    uris = cloud_uris(params)
-    if not uris:
-        return []
-    from wiener_api import sources
-
-    known = sources.of_installation()
-    found = {s.name: s for uri in uris if (s := known.owner(uri)) is not None}
-    return [found[name] for name in sorted(found)]

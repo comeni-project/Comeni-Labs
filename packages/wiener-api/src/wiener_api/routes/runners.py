@@ -170,9 +170,7 @@ def preview_copies(name: str, body: CopiesIn) -> Copies:
         from wiener_api import sources
 
         known = sources.of_installation()
-        read = sorted({s.name: s for u in cloud if (s := known.owner(u))}.values(),
-                      key=lambda s: s.name)
-        cannot = runner.cannot_read(read)
+        cannot = runner.cannot_read(launcher.pattern_sources(body.params, known))
     return Copies(destination=_destination(runner),
                   in_place=len(counted) - len(copied) + len(cloud),
                   files=len(copied), bytes=sum(os.path.getsize(p) for p in copied),

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from wiener_api.runners.store import Listed, Listing, ObjectStore, StoreError, _folder
@@ -16,6 +17,7 @@ class AzureBlobStore(ObjectStore):
         self.account = account
         self.container = container
         self.prefix = prefix.strip("/")
+        self._account_key = account_key
         if client is None:
             from azure.storage.blob import BlobServiceClient
 
@@ -80,6 +82,17 @@ class AzureBlobStore(ObjectStore):
                                         size=item.size, version=str(item.etag).strip('"')))
             return Listing(files=sorted(files, key=lambda f: f.name), folders=sorted(folders))
         return self._call("list", run)
+
+    def signed_url(self, key: str, ttl: timedelta) -> str:
+        """A read-only SAS for this one blob, from the account key; computed, not checked."""
+        from azure.storage.blob import BlobSasPermissions, generate_blob_sas
+
+        name = self._key(key)
+        sas = generate_blob_sas(account_name=self.account, container_name=self.container,
+                                blob_name=name, account_key=self._account_key,
+                                permission=BlobSasPermissions(read=True),
+                                expiry=datetime.now(UTC) + ttl)
+        return f"{self._client.get_blob_client(name).url}?{sas}"
 
     def head(self, key: str, size: int) -> bytes:
         return self._call("read", lambda: self._client.download_blob(

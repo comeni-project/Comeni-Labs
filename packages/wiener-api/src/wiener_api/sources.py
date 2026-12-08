@@ -3,7 +3,8 @@
 **Wiener holds the keys** (operator, 2026-12-07): a source is configured in Settings → Running →
 *Cloud data*, sealed with the shared codec, and only Wiener reads it. Mendel's scan asks Wiener
 to list a folder and read each file's head; a run reads the objects in place, wherever its
-runner can (`Runner.reads_source`).
+runner can: a signed link (`Runner.cloud_input`, #651), or the URI where its steps read the
+bucket themselves.
 
 **Read-only.** No route here writes to a source. A head is capped at `HEAD_LIMIT`, the scan's own
 4 MB: measuring a file never reads more of it.
@@ -13,6 +14,7 @@ runner can (`Runner.reads_source`).
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
+from datetime import timedelta
 from typing import ClassVar, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, ValidationError, field_validator
@@ -22,6 +24,11 @@ from wiener_api.runners.store import ObjectStore, StoreError
 
 HEAD_LIMIT = 4 * 1024 * 1024
 """The most of one object a head read returns: the scan measures the first 4 MB of a file."""
+
+LINK_TTL = timedelta(days=7)
+"""How long a signed link lasts (#651): the most S3 allows for a link signed with a key. A run
+that reaches a file after that fails on it; Wiener signs at launch, so a queued run loses no
+time."""
 
 _NAME = r"^[a-z0-9][a-z0-9-]{0,39}$"
 _PREFIX = r"^[A-Za-z0-9!_.*'()/-]{0,200}$"
@@ -92,6 +99,11 @@ class DataSource(ABC):
 
     def uri_of(self, key: str) -> str:
         return self.uri_root + key.lstrip("/")
+
+    def signed_link(self, uri: str, ttl: timedelta = LINK_TTL) -> str:
+        """A read-only HTTPS link to this one object, for `ttl` (#651). Only the source holds the
+        keys, so only it signs; Nextflow gets the link and never the keys."""
+        return self.store.signed_url(self.key_of(uri), ttl)
 
     def check(self) -> list[Problem]:
         """The source can be listed with its keys; reading one object's first byte proves read."""

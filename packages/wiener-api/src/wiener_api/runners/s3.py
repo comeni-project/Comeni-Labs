@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from pathlib import Path
 
 from wiener_api.runners.store import Listed, Listing, ObjectStore, StoreError, _folder
@@ -21,7 +22,12 @@ class S3Store(ObjectStore):
             session = boto3.session.Session(
                 aws_access_key_id=access_key_id, aws_secret_access_key=secret_access_key,
                 region_name=region)
-            client = session.client("s3", endpoint_url=endpoint_url)
+            from botocore.config import Config
+
+            # Signature v4: the only one every region accepts, and the one whose signed links
+            # (#651) carry a relative expiry Amazon caps at seven days.
+            client = session.client("s3", endpoint_url=endpoint_url,
+                                    config=Config(signature_version="s3v4"))
         self._client = client
 
     def __repr__(self) -> str:
@@ -99,6 +105,11 @@ class S3Store(ObjectStore):
                           for o in page.get("Contents", []) if o["Key"] != base]
             return Listing(files=sorted(files, key=lambda f: f.name), folders=sorted(folders))
         return self._call("list", run)
+
+    def signed_url(self, key: str, ttl: timedelta) -> str:
+        return self._call("sign", lambda: self._client.generate_presigned_url(
+            "get_object", Params={"Bucket": self.bucket, "Key": self._key(key)},
+            ExpiresIn=int(ttl.total_seconds())))
 
     def head(self, key: str, size: int) -> bytes:
         last = max(size, 1) - 1

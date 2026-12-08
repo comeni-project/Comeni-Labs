@@ -134,8 +134,11 @@ class SshRunner(Runner):
         where = f"{self.config.user}@{self.config.host}"
         return f"{where} · {SCHEDULER_LABEL[self.config.scheduler]}"
 
-    def reads_source(self, source) -> str | None:
-        return f"{self.label} does not read cloud data yet: the cluster would need its keys"
+    def reads_pattern(self, source) -> str | None:
+        """Cloud files reach the cluster as signed links (#652); a pattern cannot be one, and no
+        key is sent to a cluster."""
+        return ("this saved pipeline reads samples by a pattern, which needs keys on the "
+                f"cluster; rebuild it so {self.label} reads them through links")
 
     def reads_in_place(self, path: str) -> bool:
         return (self._shared(os.path.realpath(path)) or self._shared(path)) is not None
@@ -159,10 +162,11 @@ class SshRunner(Runner):
         (workdir / name).mkdir(parents=True, exist_ok=True)
         return f"{self.remote_dir(run)}/{name}"
 
-    def stage(self, run: Run, params: dict[str, object], workdir: Path) -> dict[str, object]:
+    def stage(self, run: Run, params: dict[str, object], workdir: Path,
+              sources=None) -> dict[str, object]:
         """As every runner stages, then any path into the run's own folder (a samplesheet the
         template wrote) named as the cluster sees it."""
-        staged = super().stage(run, params, workdir)
+        staged = super().stage(run, params, workdir, sources)
         local, remote = str(workdir), self.remote_dir(run)
         return {name: (remote + value[len(local):] if isinstance(value, str)
                        and value.startswith(local) else value)

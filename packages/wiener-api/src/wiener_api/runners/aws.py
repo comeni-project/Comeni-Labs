@@ -69,9 +69,13 @@ class AwsBatchRunner(BatchRunner):
     def summary(self) -> str:
         return f"{self.config.region} · queue {self.config.queue}"
 
-    def reads_source(self, source) -> str | None:
-        """S3 in place, with this runner's own key, which must be able to read the bucket."""
+    def reads_pattern(self, source) -> str | None:
+        """S3, with this runner's own key, which must be able to read the bucket."""
         return None if source.kind == "s3" else f"{self.label} reads S3 data only"
+
+    def cloud_input(self, source, uri: str) -> str:
+        """The steps read S3 themselves, with this runner's key; anything else is a link."""
+        return uri if source.kind == "s3" else super().cloud_input(source, uri)
 
     def environment(self) -> dict[str, str]:
         return {

@@ -359,9 +359,7 @@ async def submit(body: SubmitRequest) -> RunAccepted:
             if why:
                 raise HTTPException(status_code=422, detail=coded(
                     "MW0108", f"these cloud samples cannot be read in place: {why}"))
-        read = sorted({s.name: s for u in launcher.cloud_uris(given)
-                       if (s := known.owner(u))}.values(), key=lambda s: s.name)
-        cannot = chosen.cannot_read(read)
+        cannot = chosen.cannot_read(launcher.pattern_sources(given, known))
         if cannot:
             raise HTTPException(status_code=422, detail=coded("MW0106", cannot[0]))
         # `""` means "run without it" only for an input the pipeline takes as optional (#460).

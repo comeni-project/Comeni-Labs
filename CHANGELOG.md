@@ -31,6 +31,18 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
   shared Groovy helpers to `groovy.py`. A sheet's `test` profile is judged by its sample
   channels' examples, whatever their parameters are called.
 
+### wiener-api
+
+- **Cloud files reach Nextflow as signed links** (#651): `DataSource.signed_link` (an S3
+  presigned GET or a read-only blob SAS, for `LINK_TTL`, seven days) and
+  `Runner.cloud_input`, which a place whose steps read the bucket itself overrides (AWS Batch
+  for S3, Azure Batch for its own account). Staging signs each cloud cell and file at launch,
+  so no key reaches Nextflow or the run's folder, and one run may read sources with different
+  keys. Keys go to Nextflow's environment only for a saved direct pipeline's cloud pattern
+  (`Runner.reads_pattern`, renamed from `reads_source`). A launch first reads one byte of each
+  source, because a link signed with wrong keys would fail only inside Nextflow (`MW0106`).
+  S3 signs with signature v4.
+
 ### mendel-api
 
 - Sample binding is a strategy (#649): `StagedBinding` and `RowBinding`, from `BINDINGS`. A

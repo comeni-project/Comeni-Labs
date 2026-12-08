@@ -50,20 +50,10 @@ class LocalRunner(Runner):
     def reads_in_place(self, path: str) -> bool:
         return True
 
-    def reads_source(self, source) -> str | None:
+    def reads_pattern(self, source) -> str | None:
+        """A saved direct pipeline's pattern is read with the source's keys in Nextflow's
+        environment (`source_environment`): one folder, so one source and one set of keys."""
         return None
-
-    def cannot_read(self, sources: list) -> list[str]:
-        """Nextflow takes one set of keys per cloud from its environment, so two sources of one
-        cloud with different keys cannot be read in one run here."""
-        why = []
-        for kind, key in (("s3", "access_key_id"), ("azure", "storage_account")):
-            same = {getattr(s.config, key) for s in sources if s.kind == kind}
-            if len(same) > 1:
-                names = ", ".join(sorted(s.label for s in sources if s.kind == kind))
-                why.append(f"one run here reads one set of {kind.upper()} keys; {names} use "
-                           "different ones")
-        return why
 
     def source_environment(self, sources: list) -> dict[str, str]:
         env: dict[str, str] = {}
