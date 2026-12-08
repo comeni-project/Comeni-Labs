@@ -24,9 +24,10 @@ from comeni_core.plan.ir import (
     PipelineIR,
     ResolvedValue,
 )
-from comeni_core.plan.tiers import Grain, Tier
+from comeni_core.plan.tiers import Tier
 from comeni_core.spell.routes import OMITTABLE
 from mendel_compiler import locate, measure_module
+from mendel_compiler.inputs import form_of
 from mendel_resolver.layers import Layers
 from mendel_resolver.measure_steps import MeasureStep, steps_for
 
@@ -157,21 +158,18 @@ def params_for(test: ToolTest, pipeline: Pipeline) -> dict[str, str | list[str] 
     base = TESTDATA_BASE.format(commit=test.data_commit)
     params: dict = {}
     row = {"sample": "test"}
+    form = form_of(pipeline)
     for channel in pipeline.channels:
         files = [base + path for path in urls.get(channel.name, [])]
         if not files:
             raise ValueError(coded("MF0515", f"nothing feeds {channel.name}"))
-        if channel.grain is Grain.SAMPLE and len(_per_sample(pipeline)) > 1:
+        if form.is_column(channel):
             row |= dict(zip(channel.columns, files, strict=False))
         else:
             params[channel.param] = files[0] if len(files) == 1 else files
     if len(row) > 1:
         params["input"] = [row]
     return params
-
-
-def _per_sample(pipeline: Pipeline) -> list[str]:
-    return [c.name for c in pipeline.channels if c.grain is Grain.SAMPLE]
 
 
 def module_files(pipeline: Pipeline, stack: Layers) -> Iterable[tuple[str, Path | bytes]]:

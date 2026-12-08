@@ -7,7 +7,7 @@ import pytest
 from comeni_core.artifact.pipeline import ExtArgs, Pipeline
 from comeni_core.goal.asked import Goal
 from comeni_core.plan.ir import IREdge, IRNode, PipelineIR, ResolvedValue, Tier
-from mendel_compiler.emit import emit
+from mendel_compiler.emit import emit, emit_config
 from mendel_resolver import layers
 
 ROOT = pathlib.Path(__file__).parent.parent.parent.parent
@@ -109,6 +109,19 @@ def test_carries_its_intended_purpose_statement():
 def test_matches_the_golden_file():
     golden = ROOT / "tests" / "golden" / "spine" / "main.nf"
     assert emit(_pipeline()) == golden.read_text()
+
+
+def test_a_saved_direct_pipeline_emits_exactly_what_it_did():
+    """**A saved `direct` pipeline is never re-emitted differently** (#650). New builds read a
+    sample sheet; a `pipeline.yml` written before names `direct`, and its `main.nf` and
+    `nextflow.config` are what that file was validated against. `tests/golden/spine-direct/` is
+    the spine golden as it stood before the change, byte for byte."""
+    from comeni_core.plan.tiers import InputForm
+
+    direct = _pipeline().model_copy(update={"input_form": InputForm.DIRECT})
+    golden = ROOT / "tests" / "golden" / "spine-direct"
+    assert emit(direct) == (golden / "main.nf").read_text()
+    assert emit_config(direct) == (golden / "nextflow.config").read_text()
 
 
 def test_the_config_matches_its_golden_file():

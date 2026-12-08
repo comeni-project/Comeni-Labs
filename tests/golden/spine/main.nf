@@ -10,8 +10,18 @@ include { TRIMGALORE } from './modules/nf-core/trimgalore/main'
 include { STAR_ALIGN } from './modules/nf-core/star/align/main'
 
 workflow {
+    ch_samplesheet = Channel.fromPath(params.input, checkIfExists: true).splitCsv(header: true).toList().map { rows ->
+        def seen = rows.collect { it.sample }
+        def twice = seen.countBy { it }.findAll { _k, v -> v > 1 }.keySet()
+        if (twice) {
+            error "samplesheet has duplicate sample ids: ${twice.join(', ')}. " +
+                "Each row is one sample; a sample split across lanes needs " +
+                "merging before this pipeline, which Mendel does not emit."
+        }
+        rows
+    }.flatMap { it }
     ch_gtf = (Channel.fromPath(params.gtf, checkIfExists: true).map { gtf -> [ [id: gtf.baseName], gtf ] }).first()
-    ch_reads = ( params.input instanceof List ? Channel.of([ [id: 'test'], params.input.collect { file(it, checkIfExists: true) } ]) : Channel.fromFilePairs(params.input, checkIfExists: true).map { id, reads -> [ [id: id], reads ] } )
+    ch_reads = ch_samplesheet.map { row -> [ [id: row.sample], [ file(row.reads_1 ?: error("samplesheet sample ${row.sample}, column reads_1 is required")), file(row.reads_2 ?: error("samplesheet sample ${row.sample}, column reads_2 is required")) ] ] }
     ch_star = (Channel.fromPath(params.star, checkIfExists: true).map { f -> [ [id: f.baseName], f ] }).first()
 
     TRIMGALORE(ch_reads)

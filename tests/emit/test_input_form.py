@@ -21,15 +21,31 @@ def spine(tmp_path_factory) -> Pipeline:
     return pipeline_file.load(out / "pipeline.yml")
 
 
-def test_the_spine_is_direct_and_must_stay_that_way(spine):
-    """**5.1's first bullet, and it is a regression guard.** One sample-scoped channel emits
-    what it always emitted: `fromFilePairs`, one queue, no samplesheet.
-
-    `tests/test_counts.py` is the only check exercising the v1 criterion and it runs this shape.
+def test_a_new_build_reads_a_samplesheet(spine):
+    """**Every new pipeline with a per-sample input reads a sample sheet** (#650). One
+    sample-scoped channel used to be a folder pattern (`fromFilePairs`), which no signed link can
+    fill; a CSV cell holds any file Nextflow reads. `DIRECT` stays a form a saved file may name,
+    and `packages/mendel-compiler/tests/test_emit.py`'s spine golden pins that it emits as before.
     """
+    from mendel_compiler.emit import emit
+
     per_sample = [c.name for c in spine.channels if c.grain is Grain.SAMPLE]
     assert per_sample == ["reads"], f"the spine's sample-scoped channels moved: {per_sample}"
-    assert spine.input_form is InputForm.DIRECT
+    assert spine.input_form is InputForm.SAMPLESHEET
+    workflow = emit(spine)
+    assert "splitCsv" in workflow
+    assert "fromFilePairs" not in workflow
+
+
+def test_a_single_end_sheet_reads_one_file_per_row(spine):
+    """A one-file sample (single-end reads) is one column: its row's file, and no second."""
+    from mendel_compiler.emit import emit
+
+    doc = yaml.safe_load(spine.model_dump_json())
+    reads = next(c for c in doc["channels"] if c["name"] == "reads")
+    reads["columns"] = reads["columns"][:1]
+    workflow = emit(Pipeline.model_validate(doc))
+    assert workflow.count("file(row.") == 1
 
 
 def test_it_is_derived_and_not_authored(spine):
@@ -43,11 +59,12 @@ def test_it_is_derived_and_not_authored(spine):
     assert Pipeline.model_validate(doc).input_form is InputForm.SAMPLESHEET
 
 
-def test_a_samplesheet_with_one_column_is_refused(spine):
-    """MD0229. A table with one column is a glob written the long way, and saying it is a
-    samplesheet would make Wiener ask for a CSV that has no reason to exist."""
+def test_a_samplesheet_with_no_sample_channel_is_refused(spine):
+    """MD0229. A sheet's columns are its per-sample channels; with none, Wiener would ask for a
+    CSV that has no reason to exist. One channel is a sheet now (#650)."""
     doc = yaml.safe_load(spine.model_dump_json())
-    doc["input_form"] = "samplesheet"
+    for channel in doc["channels"]:
+        channel["grain"] = "study"
     with pytest.raises(ValueError, match="MD0229"):
         Pipeline.model_validate(doc)
 

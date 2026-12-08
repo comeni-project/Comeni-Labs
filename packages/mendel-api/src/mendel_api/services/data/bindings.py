@@ -46,8 +46,9 @@ class SampleBinding(ABC):
     the form."""
 
     @abstractmethod
-    def bind_channel(self, channel, mine: list[dict], params: dict[str, Any],
-                     rows: dict[str, dict[str, str]], missing: list[Missing]) -> None:
+    def bind_channel(self, pipeline: Pipeline, channel, mine: list[dict],
+                     params: dict[str, Any], rows: dict[str, dict[str, str]],
+                     missing: list[Missing]) -> None:
         """Answer one per-sample channel with its samples, `mine`."""
 
     def finish(self, pipeline: Pipeline, kept: list[dict], rows: dict[str, dict[str, str]],
@@ -57,18 +58,24 @@ class SampleBinding(ABC):
         return None
 
 
+def _lone(channel, mine: list[dict], missing: list[Missing]) -> bool:
+    """A pair channel given a sample with one file: refused with its names, never dropped (a
+    pattern) or failed inside Nextflow (a sheet's required second column)."""
+    lone = [s["name"] for s in mine if len(s["files"]) != 2]
+    if len(channel.columns) != 2 or not lone:
+        return False
+    missing.append(Missing(channel=channel.name, type_id=channel.type_id,
+                           why=f"this pipeline reads pairs; {', '.join(lone[:3])} has one file"))
+    return True
+
+
 class StagedBinding(SampleBinding):
     """A direct pipeline: each channel's samples sent as `stage`, which Wiener links into the
     run's own folder under their names."""
 
-    def bind_channel(self, channel, mine, params, rows, missing) -> None:
-        if len(channel.columns) == 2 and any(len(s["files"]) != 2 for s in mine):
-            # `fromFilePairs` reads pairs only: a lone file would be dropped without a word.
-            lone = [s["name"] for s in mine if len(s["files"]) != 2]
-            missing.append(Missing(channel=channel.name, type_id=channel.type_id,
-                                   why=f"this pipeline reads pairs; {', '.join(lone[:3])} "
-                                       "has one file"))
-        else:
+    def bind_channel(self, pipeline, channel, mine, params, rows, missing) -> None:
+        # `fromFilePairs` reads pairs only: a lone file would be dropped without a word.
+        if not _lone(channel, mine, missing):
             params[channel.param] = {"stage": [{"sample": s["name"], "files": s["files"]}
                                                for s in mine]}
 
@@ -77,7 +84,12 @@ class RowBinding(SampleBinding):
     """A samplesheet pipeline: each sample is a row, its files in the channel's columns, and
     the sheet's facts filled from measurements or the person's columns."""
 
-    def bind_channel(self, channel, mine, params, rows, missing) -> None:
+    def bind_channel(self, pipeline, channel, mine, params, rows, missing) -> None:
+        # The second column may be blank only where a sheet fact reads the row (#466).
+        blank = len(channel.columns) == 2 and any(
+            f.from_row and f.column == channel.columns[1] for f in pipeline.sheet_facts)
+        if not blank and _lone(channel, mine, missing):
+            return
         for s in mine:
             row = rows.setdefault(s["name"], {SAMPLE: s["name"]})
             row.update(dict(zip(channel.columns, s["files"], strict=False)))
@@ -158,7 +170,7 @@ def bind(pipeline: Pipeline | None, samples: list[dict], references: list[dict],
                                        why=f"file not found: {', '.join(gone[:3])}"))
                 continue
             used_samples.update(s["name"] for s in mine)
-            form.bind_channel(channel, mine, params, rows, missing)
+            form.bind_channel(pipeline, channel, mine, params, rows, missing)
             continue
         of_kind = [r for r in references if r["type_id"] == channel.type_id]
         if len(of_kind) > 1:

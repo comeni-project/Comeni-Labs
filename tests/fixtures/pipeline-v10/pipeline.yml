@@ -875,4 +875,4 @@ emitted:
     digest: sha256:8108ef592302040e4d16fff8f5ba32bcdbdc8487fecfbdb7d2ac08b81f087dbe
   from_digest: sha256:295560fc2ebe31d6f284c375fcd455cdbebefcb80a5be13b1e3099cb23b4bb15
 gate: null
-input_form: direct
+input_form: samplesheet

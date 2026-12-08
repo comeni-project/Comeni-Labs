@@ -15,6 +15,27 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 ## [Unreleased]
 
+### comeni-core
+
+- **Every new pipeline with a per-sample input reads a sample sheet** (#650), so each sample's
+  files are cells, which can hold a signed link to a cloud object. New builds of one-input
+  analyses therefore emit different Nextflow and get new digests. A saved `direct` file still
+  loads and emits byte for byte as before (`tests/golden/spine-direct/`). `MD0229` now refuses
+  only a sheet with no sample-scoped channel.
+
+### mendel-compiler
+
+- The input form is a strategy (#648): `inputs.SampleInput` with `DirectInput` and
+  `SheetInput`, chosen from `FORMS`. The emitter, gates, README and bundle ask it instead of
+  comparing `input_form`, which a guard refuses. The sample-sheet Groovy moved to `sheet.py` and
+  shared Groovy helpers to `groovy.py`. A sheet's `test` profile is judged by its sample
+  channels' examples, whatever their parameters are called.
+
+### mendel-api
+
+- Sample binding is a strategy (#649): `StagedBinding` and `RowBinding`, from `BINDINGS`. A
+  sheet's pair channel refuses a one-file sample when the run is sent, as a direct one did.
+
 ## [0.0.2] - 2026-12-07
 
 ### mendel-api

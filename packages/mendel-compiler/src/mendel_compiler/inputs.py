@@ -65,6 +65,11 @@ class SampleInput(ABC):
         public example."""
         return None
 
+    def declares_test_data(self, name: str, pipeline: Pipeline) -> bool:
+        """Whether entry param `name` has a public example to run the `test` profile on: the
+        type of the channel reading it declares one."""
+        return any(channel.test_data for channel in pipeline.channels if name in channel.params)
+
     @abstractmethod
     def stub_param(self, name: str, pipeline: Pipeline) -> str | None:
         """The `stub_data` profile's value for `params.<name>`, or `None` for an empty
@@ -87,6 +92,10 @@ class SampleInput(ABC):
     def readme_test_note(self) -> str:
         """What the README adds about the test data, after its first sentence."""
         return ""
+
+    def is_column(self, channel) -> bool:
+        """Whether `channel` is read from a sheet's column rather than its own parameter."""
+        return False
 
 
 class DirectInput(SampleInput):
@@ -138,6 +147,14 @@ class SheetInput(SampleInput):
     def stub_param(self, name: str, pipeline: Pipeline) -> str | None:
         return f'"${{projectDir}}/{STUB_SAMPLESHEET}"' if name == "input" else None
 
+    def declares_test_data(self, name: str, pipeline: Pipeline) -> bool:
+        """`input` is the sheet, not a channel's own param: it has an example when every
+        per-sample column does (`test_samplesheet` reads each one's `test_data`)."""
+        if name != "input":
+            return super().declares_test_data(name, pipeline)
+        return all(channel.test_data for channel in pipeline.channels
+                   if channel.grain is Grain.SAMPLE and channel.table is None)
+
     def test_files(self, pipeline: Pipeline) -> dict[str, str]:
         return {TEST_SAMPLESHEET: test_samplesheet(pipeline)}
 
@@ -156,6 +173,9 @@ class SheetInput(SampleInput):
 
     def readme_test_note(self) -> str:
         return f" `{TEST_SAMPLESHEET}` lists them, one sample."
+
+    def is_column(self, channel) -> bool:
+        return channel.grain is Grain.SAMPLE and channel.table is None
 
 
 FORMS: dict[InputForm, SampleInput] = {

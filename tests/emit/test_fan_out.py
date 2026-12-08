@@ -60,8 +60,9 @@ def spine(tmp_path_factory):
 def test_the_fixture_really_has_two_samples(spine):
     """The guard-of-the-guard. Every assertion below is vacuous with one sample — which is
     exactly the state this test was written to end."""
-    pairs = sorted((spine / "stub-data").glob("*_R1.fastq.gz"))
-    assert len(pairs) == 2, f"expected two sample pairs, found {[p.name for p in pairs]}"
+    # The stub gate hands a sheet (#650): its rows are the samples.
+    rows = (spine / "stub-data" / "samplesheet.csv").read_text().splitlines()[1:]
+    assert len(rows) == 2, f"expected two sample rows, found {rows}"
 
 
 def test_a_per_sample_step_runs_on_every_sample(spine):
