@@ -42,6 +42,9 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
   (`Runner.reads_pattern`, renamed from `reads_source`). A launch first reads one byte of each
   source, because a link signed with wrong keys would fail only inside Nextflow (`MW0106`).
   S3 signs with signature v4.
+- **A cluster over SSH reads cloud data** (#652) through the same links: no cloud key is sent to
+  the cluster and nothing is `rsync`ed for a cloud file. A saved direct pipeline's cloud pattern
+  is refused there (`MW0106`, "rebuild it").
 
 ### mendel-api
 
