@@ -23,10 +23,14 @@ Copilot for Obsidian does, how it builds it, what Comeni has today, and whether 
    are the backend's. Copilot's value is the **screen around the agent**, plus its own tools,
    which it offers to whichever agent runs through a local MCP server (`session/copilotMcpServer.ts`).
    Much of its token efficiency is the backends', not something Copilot implements.
-2. **Comeni already has both halves.** It has its own loop (`mendel_api/agent/loop.py` on
-   `comeni_ai/agent.py`), and it serves the same tools to outside agents over MCP
-   (`mendel_api/agent/mcp.py`, behind `MENDEL_MCP_TOKEN`). That MCP path is why "a CLI agent
-   imports faster" is possible today. What Comeni lacks is mostly the screen.
+2. **Comeni's agent code is organized worse than Copilot's** (section h). Copilot is built to work
+   with any agent: a conversation layer that doesn't know which agent runs, one adapter per kind of
+   agent, a descriptor and a registry, typed events the screen reads, and features that plug in
+   their own state and cards without touching the core. Comeni's loop is a single builder-specific
+   procedure. It mixes provider message shapes, database writes, screen blocks and tool dispatch,
+   and special-cases tools by name. It cannot serve the forge or any other agent without being
+   copied. Comeni does serve its tools to outside agents over MCP (`mendel_api/agent/mcp.py`),
+   which is why "a CLI agent imports faster" works today.
 3. **Comeni has two agent experiences, not one.** The builder is a real tool-using agent with a
    chat (`frontend/src/build/living/`: `AgentThread`, `ToolTrail`, `AgentQuestion`, `Composer`).
    The forge is not. Its AI makes one validated drafting call per piece
@@ -55,18 +59,21 @@ Transports sit behind `AgentTransport` (`comeni_ai/agent.py`), and a scripted tr
 tests. The loop is Mendel's, not shared: the forge does not use it.
 
 **Verdict.**
-- **Adapt: one loop, two users** (M). Lift the loop's provider-neutral part into `comeni-ai` so the
-  builder and the forge run the same loop with different tools. It is the shape Wiener's runners already use
-  (`wiener_api/runners/__init__.py`, `KINDS`): a new agent is configuration and tools, not a branch.
-- **Adapt: an event stream the UI reads** (M). Copilot's session events are a good shape for what
-  Comeni's turn blocks already carry (tool line, message, question, notice). Name them once and let
-  both chats render from them.
-- **Skip for now: driving Claude Code, Codex or OpenCode inside Comeni** (L). It conflicts with
-  rules Comeni keeps. Model calls go through declared AI points with typed payloads. Self-hosting
-  must keep the same capability. Replays use recorded decisions. An outside agent's loop and
-  egress are not Comeni's to declare or record. MCP already lets a person use their own CLI agent,
-  and its writes are recorded as the model's, with the client named. Revisit if the operator
-  wants it.
+- **Adopt: Copilot's organization** (L, section h). A conversation layer that knows no agent, a
+  backend contract, one backend per kind, a descriptor per agent, typed events. Comeni's own loop
+  becomes one backend among others.
+- **Adapt: any agent as a backend** (L, after the restructure). With the contract in place, an
+  outside agent (Claude Code, Codex, OpenCode) is one more backend. Comeni's tools reach it over
+  the MCP server it already has, and its writes are recorded as the model's, with the client named.
+  Three of Comeni's rules need a decision:
+  - *Declared AI points:* an outside agent's own model calls are not Comeni's to declare or
+    record. Comeni records only what reaches its tools.
+  - *Replays:* they still use recorded decisions, because every change goes through the change
+    writer.
+  - *Self-hosting:* Comeni's own loop stays the default, so a lab without an outside agent keeps
+    the same capability.
+
+  See the questions at the end.
 
 ## b. Tools and permissions
 
@@ -217,6 +224,70 @@ local endpoint or the ChatGPT subscription (#457). Nothing is chosen per chat.
 - **Adapt: model and effort in the chat** (S). Show the purpose's model in the input and let the
   person change it for this conversation. The default stays in Settings.
 
+## h. How the agent code is organized
+
+**Copilot** (`agentMode/AGENTS.md`, `agentMode/session/types.ts`, `agentMode/backends/registry.ts`):
+- *A conversation layer that knows no agent.* The session holds messages, saved state and the
+  bridge to the screen, and depends on a backend contract only.
+- *A backend contract.* Start a session, send a prompt, cancel, set the mode or model, read the
+  context window. It also emits one stream of typed session events: text, reasoning, tool call
+  started and updated, plan, usage, compaction, task started and ended, turn ended. A
+  method a backend lacks raises a declared "unsupported" error rather than being checked by name.
+- *One adapter per kind of agent:* a subprocess speaking ACP, and an in-process SDK. Neither imports
+  the other.
+- *A descriptor per agent, one registry naming them all.* Adding an agent touches its own folder and
+  the registry line. A change needed anywhere else counts as a leak in the contract.
+- *Features plug in.* A tool that deserves its own card registers a card kind. A feature that keeps
+  state on a chat registers an extension and a card slot. Nothing is added to the session class
+  for one feature.
+- *Boundaries enforced by lint*, from one architecture file that names each folder's box and the
+  boxes it may import.
+
+**Comeni today** (`mendel_api/agent/`, about 2 100 lines; `comeni_ai/agent.py`, 89):
+- *Tools are the strong part.* Each tool is defined once (`tools.py`: name, description, typed
+  input, typed view, `writes`) and served both in-process and over MCP. A refusal comes back as a
+  result the model reads, not an exception.
+- *The loop is one procedure.* `_run_turn` (`loop.py`, about 100 lines) does every job at once:
+  - checks model access
+  - builds the system prompt
+  - writes provider-shaped messages (OpenAI `tool_calls` dicts)
+  - calls the model and records the invocation
+  - dispatches tools
+  - builds screen blocks
+  - writes them to the database after each step
+  - enforces limits
+- *Tools are special-cased by name.* `if made.name == "reply"`, `"ask"`, `"suggest_command"` decide
+  whether a turn ends and which card appears. A new tool with its own card means editing the loop.
+- *The loop is builder-only.* The prompt file, the actor name (`builder-agent`), the global
+  `TOOLS` registry filled by import side effects, and a `ToolContext` tied to a draft all belong
+  to the builder. No other agent can use it without a copy.
+- *History is rebuilt from screen blocks.* `conversation()` reads the turns' display blocks back
+  into model messages, keeping only messages and questions. Earlier turns' tool calls and results
+  are lost to the model, and the stored shape is the screen's shape.
+- *The forge is a second AI stack.* `services/forging_ai.py` (about 450 lines) has its own
+  prompts, calls and validation, and `frontend/src/forge/Assistant.tsx` is a second chat.
+- *The screen polls the database.* There are no typed events, so the page reads the turn's
+  blocks every 2 seconds.
+
+**Target shape (proposed; step 2's spec fixes it):**
+- *In `comeni-ai`, pure, with no database:*
+  - `Session`: the conversation as model messages, tool calls and results included. It is
+    stored as itself, not rebuilt from the screen.
+  - `Backend`, the contract, with `ComeniLoop` as the first backend: today's loop without Mendel
+    in it, provider-neutral.
+  - A typed `Event` stream.
+  - `History`, a strategy: the last turns, or a recorded summary.
+- *Each tool carries its own outcome:* whether it ends the turn, asks the person, or has a card
+  kind. The loop asks the tool and never checks names.
+- *An agent is a descriptor:* prompt, tool set, AI door, actor name, model purpose. The builder
+  and the forge are two descriptors. Wiener's runners already have this shape
+  (`wiener_api/runners/__init__.py`, `KINDS`).
+- *Sinks for events:* one writes the turn to the database (today's recording, `ai_invocation`
+  included). A later one streams to the page.
+- *One chat component* renders events, with card kinds registered per tool.
+- *Import boundaries* are added to the existing guards, so `comeni-ai` never imports Mendel and
+  the chat never imports a specific agent.
+
 ## Not taken
 
 Teammates (named custom agents with their own memory), the connector catalogue, Quick Ask inside
@@ -248,12 +319,13 @@ product-specific, and none serves building or forging a pipeline.
 
 ## Questions for the operator
 
-1. **The agent:** keep Comeni's own loop, shared by the builder and the forge (recommended),
-   or also drive Claude Code, Codex or OpenCode inside Comeni? The second clashes with declared AI
-   points, recorded replays and equal self-hosting, and MCP already covers bringing your own CLI
-   agent.
+1. **Open to any agent?** Should outside agents (Claude Code, Codex, OpenCode) be backends
+   beside Comeni's own loop, once the restructure in section h is done? If yes:
+   - Comeni's loop stays the default, so self-hosting keeps the same capability.
+   - An outside agent's own model calls are outside Comeni's records. Only what reaches Comeni's
+     tools is recorded, and those writes are recorded as the model's, with the client named.
 2. **Step 2's scope.** Recommended:
-   - one loop for both
+   - the restructure in section h
    - one chat component
    - the collapsed activity line
    - a diff per turn with undo
