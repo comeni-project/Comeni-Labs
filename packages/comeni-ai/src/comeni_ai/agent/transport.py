@@ -6,6 +6,7 @@ only carries the conversation. :class:`ScriptedAgentTransport` replays a fixed s
 which never call a live model.
 """
 
+from collections.abc import Callable
 from typing import Literal, Protocol, runtime_checkable
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -62,28 +63,41 @@ class AgentTransport(Protocol):
 
     def converse(self, access: ModelAccess, messages: list[dict],
                  tools: list[ToolSpec], *, tool_choice: Literal["required"] | None = None,
-                 cache_key: str | None = None) -> AgentReply:
+                 cache_key: str | None = None,
+                 on_delta: Callable[[str], None] | None = None) -> AgentReply:
         """`cache_key` names the conversation a call continues, the same for every call of
         one (#555): an opaque digest, never a person's words, so a provider's prompt cache can
-        find the prefix it already holds."""
+        find the prefix it already holds. `on_delta`, when given, receives the reply's text as it
+        is written; a transport that cannot stream sends it whole, once."""
         ...
 
 
 class ScriptedAgentTransport:
-    """Answer with fixed replies, in order, and keep each conversation it was sent."""
+    """Answer with fixed replies, in order, and keep each conversation it was sent. `deltas`
+    gives a reply's text in the pieces it streams as; by default a reply's text streams whole."""
 
-    def __init__(self, replies: list[AgentReply]) -> None:
+    def __init__(self, replies: list[AgentReply],
+                 deltas: list[list[str]] | None = None) -> None:
         self._replies = list(replies)
+        self._deltas = list(deltas or [])
         self.sent: list[list[dict]] = []
         self.tool_choices: list[Literal["required"] | None] = []
         self.keys: list[str | None] = []
 
     def converse(self, access: ModelAccess, messages: list[dict],
                  tools: list[ToolSpec], *, tool_choice: Literal["required"] | None = None,
-                 cache_key: str | None = None) -> AgentReply:
+                 cache_key: str | None = None,
+                 on_delta: Callable[[str], None] | None = None) -> AgentReply:
         self.sent.append([dict(m) for m in messages])
         self.tool_choices.append(tool_choice)
         self.keys.append(cache_key)
         if len(self.sent) > len(self._replies):
             raise AssertionError("the script ran out: the agent called the model again")
-        return self._replies[len(self.sent) - 1]
+        reply = self._replies[len(self.sent) - 1]
+        if on_delta is not None:
+            index = len(self.sent) - 1
+            pieces = self._deltas[index] if index < len(self._deltas) else [reply.text]
+            for piece in pieces:
+                if piece:
+                    on_delta(piece)
+        return reply

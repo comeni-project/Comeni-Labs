@@ -154,3 +154,73 @@ def test_a_failure_says_whether_trying_again_could_help():
     assert transient(Exception('{"error": {"type": "overloaded_error"}}'))
     assert not transient(Exception('{"error":{"type":"usage_limit_reached","resets_at":1}}'))
     assert not transient(Exception("401 invalid x-api-key"))
+
+
+def _whole(text: str) -> dict:
+    return {"model": "fake/test", "choices": [{"finish_reason": "stop",
+                                               "message": {"content": text}}],
+            "usage": {"prompt_tokens": 5, "completion_tokens": 1}}
+
+
+def test_a_stream_that_fails_before_any_chunk_falls_back_to_one_call(monkeypatch):
+    import litellm
+    from comeni_ai.client import LiteLLMTransport
+
+    asked: list[bool] = []
+
+    def completion(**parameters):
+        asked.append(bool(parameters.get("stream")))
+        if parameters.get("stream"):
+            raise RuntimeError("this lane cannot stream")
+        return _whole("whole answer")
+
+    monkeypatch.setattr(litellm, "completion", completion)
+    pieces: list[str] = []
+    reply = LiteLLMTransport().converse(ACCESS, [{"role": "user", "content": "hi"}], [],
+                                        on_delta=pieces.append)
+    assert asked == [True, False]
+    assert reply.text == "whole answer"
+    assert pieces == ["whole answer"]
+
+
+def test_a_stream_sends_each_piece_then_rebuilds_the_reply(monkeypatch):
+    from types import SimpleNamespace
+
+    import litellm
+    from comeni_ai.client import LiteLLMTransport
+
+    def chunk(text):
+        return SimpleNamespace(choices=[SimpleNamespace(delta=SimpleNamespace(content=text))])
+
+    monkeypatch.setattr(litellm, "completion",
+                        lambda **p: iter([chunk("Hel"), chunk("lo")]) if p.get("stream")
+                        else _whole("never"))
+    monkeypatch.setattr(litellm, "stream_chunk_builder", lambda chunks, messages=None:
+                        _whole("".join(c.choices[0].delta.content for c in chunks)))
+    pieces: list[str] = []
+    reply = LiteLLMTransport().converse(ACCESS, [{"role": "user", "content": "hi"}], [],
+                                        on_delta=pieces.append)
+    assert pieces == ["Hel", "lo"]
+    assert reply.text == "Hello"
+
+
+def test_what_on_delta_raises_is_raised_as_it_is(monkeypatch):
+    from types import SimpleNamespace
+
+    import litellm
+    from comeni_ai.client import LiteLLMTransport
+
+    class Stop(Exception):
+        pass
+
+    def chunk(text):
+        return SimpleNamespace(choices=[SimpleNamespace(delta=SimpleNamespace(content=text))])
+
+    monkeypatch.setattr(litellm, "completion", lambda **p: iter([chunk("a"), chunk("b")]))
+
+    def on_delta(text):
+        raise Stop
+
+    with pytest.raises(Stop):
+        LiteLLMTransport().converse(ACCESS, [{"role": "user", "content": "hi"}], [],
+                                    on_delta=on_delta)

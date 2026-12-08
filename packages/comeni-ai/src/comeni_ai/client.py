@@ -11,6 +11,7 @@ fixtures.
 
 import json
 import re
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Literal, Protocol, TypeVar, runtime_checkable
 
 from comeni_core.diagnostics import coded
@@ -375,10 +376,16 @@ class LiteLLMTransport:
 
     def converse(self, access: ModelAccess, messages: list[dict], tools: list, *,
                  tool_choice: "Literal['required'] | None" = None,
-                 cache_key: str | None = None) -> "AgentReply":
+                 cache_key: str | None = None,
+                 on_delta: "Callable[[str], None] | None" = None) -> "AgentReply":
         """A conversation with tools, through the provider's own tool calls (checked on the
         subscription route: `docs/notes/agent-tool-calling-check.md`). Failures map to the
-        same coded errors as :meth:`deliver`."""
+        same coded errors as :meth:`deliver`.
+
+        With `on_delta`, the reply streams: each piece of text goes to `on_delta` as it arrives,
+        and the pieces are rebuilt into one response for `reply_of`. A stream that fails before
+        its first piece is sent again without streaming, whole. Whatever `on_delta` raises (a
+        stop) is raised as it is, never mapped to a provider error."""
         import time
 
         import litellm
@@ -386,8 +393,9 @@ class LiteLLMTransport:
         from comeni_ai.tool_policy import complete
 
         started = time.monotonic()
+        raised: list[BaseException] = []
         try:
-            response, effective_choice = complete(access, dict(
+            parameters = dict(
                 model=access.model,
                 messages=_cacheable(access.model, messages),
                 tools=[tool.as_provider() for tool in tools] or None,
@@ -398,7 +406,25 @@ class LiteLLMTransport:
                 **({"reasoning_effort": access.reasoning_effort}
                    if access.reasoning_effort else {}),
                 **_continuing(access.model, cache_key),
-            ), required=tool_choice == "required", unsupported=self._auto_tool_endpoints)
+            )
+            response, effective_choice = None, None
+            if on_delta is not None:
+                response, effective_choice = _streamed(
+                    access, parameters, on_delta, raised, required=tool_choice == "required",
+                    unsupported=self._auto_tool_endpoints)
+            if response is None and not raised:
+                response, effective_choice = complete(
+                    access, parameters, required=tool_choice == "required",
+                    unsupported=self._auto_tool_endpoints)
+                text = _reply_text(response) if on_delta is not None else ""
+                if text:
+                    try:
+                        on_delta(text)
+                    except BaseException as interrupted:  # noqa: BLE001 — the caller's, raised as it is
+                        raised.append(interrupted)
+                        raise _Interrupted from interrupted
+        except _Interrupted:
+            raise raised[0] from None
         except litellm.AuthenticationError as failure:
             raise ModelUnavailableError(
                 coded("MA0002", "the provider refused the credentials")
@@ -417,8 +443,58 @@ class LiteLLMTransport:
             refused = ModelUnavailableError(coded("MA0007", f"{access.model}: {failure}"))
             refused.transient = transient(failure)
             raise refused from failure
+        if raised:
+            raise raised[0]
         return reply_of(access, response, started).model_copy(
             update={"tool_choice": effective_choice})
+
+
+class _Interrupted(Exception):
+    """`on_delta` raised: the stream stops and its exception is raised as it is."""
+
+
+def _reply_text(response: object) -> str:
+    choices = getattr(response, "choices", None) or (
+        response.get("choices") if isinstance(response, dict) else None) or []
+    if not choices:
+        return ""
+    message = choices[0].get("message") if isinstance(choices[0], dict) else choices[0].message
+    content = (message.get("content") if isinstance(message, dict)
+               else getattr(message, "content", ""))
+    return content or ""
+
+
+def _streamed(access, parameters: dict, on_delta, raised: list, *, required: bool,
+              unsupported: set) -> tuple[object, str | None]:
+    """Stream one call: each text piece to `on_delta`, then the pieces rebuilt into a response.
+    `(None, None)` when the stream failed before its first piece, so the caller asks again
+    without streaming. A failure after the first piece is the call's failure."""
+    import litellm
+
+    from comeni_ai.tool_policy import complete
+
+    chunks: list = []
+    try:
+        stream, choice = complete(access, {**parameters, "stream": True,
+                                           "stream_options": {"include_usage": True}},
+                                  required=required, unsupported=unsupported)
+        for chunk in stream:
+            chunks.append(chunk)
+            for part in getattr(chunk, "choices", None) or []:
+                text = getattr(getattr(part, "delta", None), "content", None)
+                if text:
+                    try:
+                        on_delta(text)
+                    except BaseException as interrupted:  # noqa: BLE001 — the caller's, raised as it is
+                        raised.append(interrupted)
+                        raise _Interrupted from interrupted
+    except _Interrupted:
+        raise
+    except Exception:
+        if not chunks:
+            return None, None
+        raise
+    return litellm.stream_chunk_builder(chunks, messages=parameters.get("messages")), choice
 
 
 def _continuing(model: str, cache_key: str | None) -> dict:
