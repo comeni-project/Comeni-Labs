@@ -444,3 +444,43 @@ def test_a_place_that_reads_the_bucket_itself_gets_the_uri_and_others_a_link():
                                         access_key_id="AKIAIOSFODNN7EXAMPLE",
                                         secret_access_key="x"), store=MemoryStore())
     assert aws.reads_bucket(s3) is True and aws.reads_bucket(az) is False
+
+
+def test_the_launchs_cloud_read_holds_no_database_lock(a_run, session, offered, tmp_path,
+                                                       monkeypatch):
+    """Final review: the one-byte read of each source is a network call, so it is made before the
+    run's row is locked, as `RunRef` keeps storage calls out of a lock."""
+    from contextlib import contextmanager
+
+    from wiener_api import db
+    from wiener_api.settings import settings
+
+    monkeypatch.setattr(settings, "artifact_root", tmp_path / "artifacts")
+    monkeypatch.setattr(settings, "work_root", tmp_path / "work")
+    (settings.artifact_root / a_run.artifact_id / "modules").mkdir(parents=True)
+    launcher.write_params(
+        a_run.id, {"input": [{"sample": "S1", "fastq_1": "s3://lab-data/runs/2026/S1_R1.fq.gz"}]}
+    )
+    session.commit()
+    open_scopes = []
+    real_scope = db.session_scope
+
+    @contextmanager
+    def tracked():
+        open_scopes.append(1)
+        try:
+            with real_scope() as inner:
+                yield inner
+        finally:
+            open_scopes.pop()
+
+    monkeypatch.setattr(db, "session_scope", tracked)
+    store = offered.sources["lab-bucket"].store
+    real_head = store.head
+    read_inside = []
+    monkeypatch.setattr(store, "head", lambda key, size: read_inside.append(bool(open_scopes))
+                        or real_head(key, size))
+    monkeypatch.setattr(launcher, "_spawn",
+                        lambda argv, cwd, env=None: SimpleNamespace(pid=os.getpid()))
+    assert launcher.launch(a_run.id)
+    assert read_inside == [False], "the source was read inside the locked transaction"

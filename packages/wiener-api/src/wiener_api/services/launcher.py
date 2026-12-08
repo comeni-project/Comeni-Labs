@@ -356,7 +356,19 @@ def launch(run_id: str) -> bool:
     Nextflow started in the same work directory. The row is locked, the phase read, and
     `launching` written in one transaction, so a redelivery waits on the lock and then finds the
     run claimed. A run claimed already is skipped, not failed: failing would make arq retry.
+
+    **The cloud is read before the row is locked**: one byte of each source the run names
+    (`unreadable`), a network call, held out of the transaction as `RunRef` keeps cleaning's.
     """
+    early = params_path(run_id)
+    named = json.loads(early.read_text()) if early.exists() else {}
+    known = None
+    unread = ""
+    if cloud_uris(named):
+        from wiener_api import sources as cloud
+
+        known = cloud.of_installation()
+        unread = unreadable(named, known)
     with db.session_scope() as session:
         run = repository.run(session, settings.lab_id, run_id, lock=True)
         if run is None:
@@ -398,19 +410,12 @@ def launch(run_id: str) -> bool:
         (workdir / "site.config").write_text(site_config(run, runner))
         # Cloud objects reach Nextflow as `Runner.cloud_input` gives them (#651); only a saved
         # direct pipeline's pattern needs keys, in Nextflow's environment (#516).
-        known = None
-        read: list = []
-        if cloud_uris(params):
-            from wiener_api import sources as cloud
-
-            known = cloud.of_installation()
-            read = pattern_sources(params, known)
-            why = unreadable(params, known)
-            if why:
-                log.error(coded("MW0106", f"run {run_id}: {why}"))
-                run.phase = RunPhase.FAILED
-                run.ended_at = datetime.now(UTC)
-                return False
+        read = pattern_sources(params, known) if known is not None else []
+        if unread:
+            log.error(coded("MW0106", f"run {run_id}: {unread}"))
+            run.phase = RunPhase.FAILED
+            run.ended_at = datetime.now(UTC)
+            return False
         if params:
             # Staged cloud samples are read in place by a pattern over their folder (#516); the
             # submit checked that one exists, so a failure now is a folder that changed since.

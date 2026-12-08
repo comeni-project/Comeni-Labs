@@ -90,21 +90,21 @@ def form_of(pipeline) -> SampleInput
 
 The two pairs `sampleA` and `sampleB` stay in `DirectInput.write_stub_fixtures`, comment kept.
 
-- [ ] Step 1: Write `test_inputs.py`:
+- [x] Step 1: Write `test_inputs.py`:
   - `FORMS` keys are exactly `set(InputForm)`;
   - `form_of(p).form is p.input_form`;
   - `DirectInput().test_files(p) == {}`;
   - `SheetInput().test_files(p)` has `TEST_SAMPLESHEET` as its key.
-- [ ] Step 2: Write the guard. It greps `packages/*/src` for `input_form is|input_form ==` and
+- [x] Step 2: Write the guard. It greps `packages/*/src` for `input_form is|input_form ==` and
   asserts the list is empty, with an allow-list of `comeni_core/artifact/pipeline.py` and,
   **until task 2**, `mendel_api/services/data/bindings.py`. It must fail now (emit, gates,
   readme, bundle): record that in `tests/fixtures/guard-ledger.md`.
-- [ ] Step 3: Run both tests and see them fail.
-- [ ] Step 4: Move the code into `groovy.py` and `sheet.py` verbatim, then write `inputs.py`.
+- [x] Step 3: Run both tests and see them fail.
+- [x] Step 4: Move the code into `groovy.py` and `sheet.py` verbatim, then write `inputs.py`.
   Rewire the callers.
-- [ ] Step 5: Run `uv run pytest tests/emit tests/golden tests/guards -q`. Every golden must
+- [x] Step 5: Run `uv run pytest tests/emit tests/golden tests/guards -q`. Every golden must
   pass **unchanged**.
-- [ ] Step 6: Commit `refactor(compiler): the input form as a strategy (#648)`.
+- [x] Step 6: Commit `refactor(compiler): the input form as a strategy (#648)`.
 
 ### Task 2: Mendel sample binding as a strategy (#649), with no behaviour change
 
@@ -123,11 +123,11 @@ BINDINGS: dict[InputForm, SampleBinding]   # DIRECT: StagedBinding, SAMPLESHEET:
 - `StagedBinding.bind_channel` holds today's lone-file refusal and the `{"stage": …}` branch.
 - `RowBinding` holds the row filling and the header block, lines 120–145.
 
-- [ ] Step 1: Run the existing bindings tests and confirm they pass before the change.
-- [ ] Step 2: Remove `bindings.py` from the guard's allow-list and see the guard fail on its two
+- [x] Step 1: Run the existing bindings tests and confirm they pass before the change.
+- [x] Step 2: Remove `bindings.py` from the guard's allow-list and see the guard fail on its two
   comparisons (ledger).
-- [ ] Step 3: Make the change, then run the bindings tests and the guard. Both pass.
-- [ ] Step 4: Commit `refactor(data): sample binding as a strategy (#649)`.
+- [x] Step 3: Make the change, then run the bindings tests and the guard. Both pass.
+- [x] Step 4: Commit `refactor(data): sample binding as a strategy (#649)`.
 
 ### Task 3: Every new pipeline reads a sample sheet (#650)
 
@@ -138,23 +138,23 @@ BINDINGS: dict[InputForm, SampleBinding]   # DIRECT: StagedBinding, SAMPLESHEET:
 - `tests/regressions/test_fan_out.py`.
 - `CHANGELOG.md`.
 
-- [ ] Step 1: The `DIRECT` freeze already exists: `packages/mendel-compiler/tests/test_emit.py`
+- [x] Step 1: The `DIRECT` freeze already exists: `packages/mendel-compiler/tests/test_emit.py`
   `test_matches_the_golden_file` and `test_the_config_matches_its_golden_file` build the spine
   `Pipeline` directly (default `input_form = DIRECT`) and compare against `tests/golden/spine/`.
   Confirm they pass, and that they still pass, unchanged, after step 3.
-- [ ] Step 2: Write the test `test_one_input_is_a_sheet`. Materialise a one-input analysis and
+- [x] Step 2: Write the test `test_one_input_is_a_sheet`. Materialise a one-input analysis and
   assert `input_form is InputForm.SAMPLESHEET` and `"splitCsv"` in `emit(p)`. Also write
   `test_single_end_sheet`: one file per row, so the emitted text has `file(row.` once for that
   channel. Both fail.
-- [ ] Step 3: Change `_form`. Goldens are hand-written files, with no update command: for each
+- [x] Step 3: Change `_form`. Goldens are hand-written files, with no update command: for each
   failing golden that comes from `materialise` (such as `tests/golden/example/main.nf`, read by
   `tests/artifact/test_starter.py`), write the new `emit` output over it. Read the diff and check
   that only the per-sample channel lines and the stub and test profile lines moved.
-- [ ] Step 4: Run `make check`, then `make verify`, which runs the stub gate through the sheet
+- [x] Step 4: Run `make check`, then `make verify`, which runs the stub gate through the sheet
   (`stub_samplesheet`, two rows).
-- [ ] Step 5: Add to CHANGELOG under Unreleased, comeni-core: "new builds of one-input analyses
+- [x] Step 5: Add to CHANGELOG under Unreleased, comeni-core: "new builds of one-input analyses
   read a sample sheet; their digests change; saved files are untouched".
-- [ ] Step 6: Commit `feat(compiler): every new pipeline reads a sample sheet (#650)`.
+- [x] Step 6: Commit `feat(compiler): every new pipeline reads a sample sheet (#650)`.
 
 ### Task 4: Signed links (#651)
 
@@ -189,7 +189,7 @@ class Runner:      def cloud_input(self, source: DataSource, uri: str) -> str   
   one-set-per-cloud check in `LocalRunner` is deleted: one pattern means one source.
 - `SshRunner.stage` overrides `stage`: it takes and passes on the new `sources` argument.
 
-- [ ] Step 1: Write the tests.
+- [x] Step 1: Write the tests.
   - Store contract on moto and Azurite: `httpx.get(store.signed_url(k, ttl)).content == body`.
   - A key with a space and a `+` reads.
   - A ttl of 1 s, then fetched after 2 s, returns 403.
@@ -200,14 +200,14 @@ class Runner:      def cloud_input(self, source: DataSource, uri: str) -> str   
   - Regression: a saved `DIRECT` cloud pattern on `LocalRunner` still gets
     `source_environment`.
   - Launch with an unsignable source is refused, naming it.
-- [ ] Step 2: Run the tests and see them fail.
-- [ ] Step 3: Implement:
+- [x] Step 2: Run the tests and see them fail.
+- [x] Step 3: Implement:
   - S3: `generate_presigned_url("get_object", ExpiresIn=…)`;
   - Azure: `generate_blob_sas(permission=BlobSasPermissions(read=True), expiry=…)`;
   - `MemoryStore`: `memory://<key>?ttl=`.
-- [ ] Step 4: Run `uv run pytest packages/wiener-api tests -q -k "store or source or runner or launcher"`.
+- [x] Step 4: Run `uv run pytest packages/wiener-api tests -q -k "store or source or runner or launcher"`.
   It passes.
-- [ ] Step 5: Commit `feat(wiener): cloud files reach Nextflow as signed links (#651)`.
+- [x] Step 5: Commit `feat(wiener): cloud files reach Nextflow as signed links (#651)`.
 
 ### Task 5: The cluster reads cloud data (#652)
 
@@ -215,12 +215,12 @@ class Runner:      def cloud_input(self, source: DataSource, uri: str) -> str   
 the text "this saved pipeline reads samples by a pattern, which
 needs keys; rebuild it". Test: `tests/.../test_ssh_runner.py`.
 
-- [ ] Step 1: Write the tests.
+- [x] Step 1: Write the tests.
   - A cloud sample sheet run's `ssh-inputs.json` lists no cloud file, and its CSV cells are
     `https://` links.
   - The session environment holds only `COMENI_SSH_KEY`.
   - A `DIRECT` cloud pattern is refused.
-- [ ] Step 2: Implement, run the tests, and commit
+- [x] Step 2: Implement, run the tests, and commit
   `feat(ssh): a cluster reads cloud data through signed links (#652)`.
 
 ### Task 6: References from cloud storage (#653)
@@ -232,11 +232,11 @@ needs keys; rebuild it". Test: `tests/.../test_ssh_runner.py`.
   with `facts=[]`, and measured by the rescan the route starts.
 - `services/data/scan.py`: the rescan measures references whose `facts` are empty.
 
-- [ ] Step 1: Write the tests with a stand-in `WienerSources`.
+- [x] Step 1: Write the tests with a stand-in `WienerSources`.
   - The agent chooses an `s3://` reference, and its facts are measured.
   - A by-hand add of an `s3://` reference leaves the API without a Wiener call; after the rescan
     job, its facts are present.
-- [ ] Step 2: Implement, run the tests, and commit `feat(data): references from cloud storage (#653)`.
+- [x] Step 2: Implement, run the tests, and commit `feat(data): references from cloud storage (#653)`.
 
 ### Task 7: Words (#654)
 
@@ -254,9 +254,30 @@ The new wording says three things:
 
 The how-tos drop the three 0.0.2 limits.
 
-- [ ] Step 1: Write the Vitest case: `WhatHappens` for `LocalRunner` with `in_place > 0`
+- [x] Step 1: Write the Vitest case: `WhatHappens` for `LocalRunner` with `in_place > 0`
   mentions "downloads" and "7 days". It fails.
-- [ ] Step 2: Change the text. Run `npx vitest run && npx tsc -b` and `make check`. Look at the
+- [x] Step 2: Change the text. Run `npx vitest run && npx tsc -b` and `make check`. Look at the
   run page in a browser at desktop and phone widths.
-- [ ] Step 3: Commit `docs(run): how each place reads cloud data (#654)`. Then open one PR to
+- [x] Step 3: Commit `docs(run): how each place reads cloud data (#654)`. Then open one PR to
   main, "Closes #648 … #655".
+
+## Done, and deviations (2026-12-08)
+
+Every task is complete; `make check`, `make guards` and the slow lane (Nextflow 26.10.2) pass.
+Deviations, each decided during execution:
+
+- **`MD0229`** refused a sheet with fewer than two per-sample channels; it now refuses only a sheet
+  with none (task 3).
+- **The `DIRECT` freeze** is `tests/golden/spine-direct/` (the spine golden from before task 3)
+  with a test forcing `DIRECT`, because `test_emit.py`'s spine golden materialises and so moved.
+- **Two more strategy methods**, found where the form was re-derived: `declares_test_data` (the
+  `test` profile looked up `input` as a channel param) and `is_column` (the forge's `params_for`
+  had its own copy of the form rule).
+- **A sheet's pair channel refuses one-file samples** when the run is sent, as a direct one did.
+- **`Runner.reads_bucket`** decides `cloud_input` in the base, and feeds the copies preview's
+  `downloads` count (task 7); `cannot_read` kept its name (now: sources read by pattern).
+- **S3 signs with signature v4.**
+- **The launch's one-byte read of each source happens before the run's row is locked** (final
+  review).
+- **Browser inspection of the run page wording** is deferred to the #645 walks (no reachable
+  bucket and the dev database is down on this machine).
