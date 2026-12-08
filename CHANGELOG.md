@@ -15,6 +15,8 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 ## [Unreleased]
 
+## [0.0.3] - 2026-12-08
+
 ### comeni-core
 
 - **Every new pipeline with a per-sample input reads a sample sheet** (#650), so each sample's
@@ -59,6 +61,15 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
   drop 0.0.2's limits (no cloud data on a cluster, references from this machine only, one set of
   keys per cloud) and say how each place reads cloud data, references from a cloud `refs/`
   folder, and what a pipeline saved before 0.0.3 still needs.
+
+### mendel-forge
+
+- A forge test asks the input form which channels are sheet columns (`SampleInput.is_column`)
+  instead of its own copy of the rule, so a one-input test sends a one-row sheet (#650).
+
+### Deployment
+
+- mendel-api and mendel-forge need `mendel-compiler>=0.0.3` (`mendel_compiler.inputs`).
 
 ### mendel-api
 

@@ -1,13 +1,13 @@
 [project]
 name = "mendel-api"
-version = "0.0.2"
+version = "0.0.3"
 requires-python = ">=3.12"
 description = "HTTP surface over the Mendel engine"
 dependencies = [
     "comeni-core>=0.0.2",
     "comeni-ai>=0.0.1",
     "mendel-resolver>=0.0.1",
-    "mendel-compiler>=0.0.2",
+    "mendel-compiler>=0.0.3",
     "mendel-authoring>=0.0.1",
     "comeni-flow>=0.0.1",
     "mendel-forge>=0.0.1",

@@ -1,6 +1,6 @@
 [project]
 name = "mendel-compiler"
-version = "0.0.2"
+version = "0.0.3"
 requires-python = ">=3.12"
 description = "Pipeline IR to Nextflow DSL2, validation gates, and the mendel CLI"
 license = "Apache-2.0"

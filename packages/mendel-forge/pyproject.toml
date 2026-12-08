@@ -1,6 +1,6 @@
 [project]
 name = "mendel-forge"
-version = "0.0.2"
+version = "0.0.3"
 requires-python = ">=3.12"
 description = "The forge: the catalogue of upstream modules, read against a registry"
 license = "Apache-2.0"
@@ -25,7 +25,7 @@ dependencies = [
   "comeni-core>=0.0.1",
   "comeni-flow>=0.0.1",
   "comeni-vendor>=0.0.1",
-  "mendel-compiler>=0.0.1",
+  "mendel-compiler>=0.0.3",
   "mendel-resolver>=0.0.1",
   "pydantic>=2.9",
   "pyyaml>=6.0",
