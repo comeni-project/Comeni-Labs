@@ -8,6 +8,9 @@ What happens to your data, in full:
 - **Copied for that run only.** The files the run reads are copied to the blob container and
   prefix you name, under `runs/<run>/inputs/`. Nothing else in their folders is copied. The run
   sheet lists how many files and how much data before you start.
+- **Cloud data in your own storage account is read there.** Data in a
+  [cloud data source](cloud-data.md) in the runner's storage account is read by the steps where
+  it is; other cloud data reaches them through signed links. Neither is copied.
 - **Each step runs in Azure,** on a pool Nextflow creates for the run. Working files go to
   `runs/<run>/work/` in the same container. The pool and its jobs are deleted when the run ends,
   so an idle pool does not keep costing.

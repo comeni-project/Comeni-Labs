@@ -425,3 +425,22 @@ def test_a_run_whose_cloud_file_cannot_be_read_is_refused_naming_its_source(
     assert spawned == []
     session.expire_all()
     assert session.get(type(a_run), a_run.id).phase == RunPhase.FAILED
+
+
+def test_the_copies_preview_says_which_cloud_files_a_place_downloads(client, offered):
+    """#654: on this machine Nextflow downloads each cloud file into the run's work folder; on
+    AWS Batch the steps read S3 themselves. The run page says which, before the run is sent."""
+    sheet = {"input": [{"sample": "S1", "fastq_1": "s3://lab-data/runs/2026/S1_R1.fq.gz"}]}
+    here = client.post("/api/wiener/runners/local/copies", json={"params": sheet}).json()
+    assert (here["downloads"], here["in_place"], here["files"]) == (1, 0, 0)
+
+
+def test_a_place_that_reads_the_bucket_itself_gets_the_uri_and_others_a_link():
+    built = _sources()
+    s3, az = built.sources["lab-bucket"], built.sources["lab-blob"]
+    local = LocalRunner()
+    assert local.reads_bucket(s3) is False and local.reads_bucket(az) is False
+    aws = AwsBatchRunner(AwsBatchConfig(name="a", region="eu-west-1", queue="q", bucket="lab-runs",
+                                        access_key_id="AKIAIOSFODNN7EXAMPLE",
+                                        secret_access_key="x"), store=MemoryStore())
+    assert aws.reads_bucket(s3) is True and aws.reads_bucket(az) is False

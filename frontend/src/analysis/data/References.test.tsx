@@ -38,7 +38,7 @@ function refs(data = analysis(), add = vi.fn(), remove = vi.fn()) {
 }
 
 const withGenome = () => analysis({ references: [{ path: "/d/ref/genome.fna", name: "genome.fna", type_id: "genome.fasta",
-                                                   origin: "you", facts: [] }] });
+                                                   origin: "you", facts: [], measured: true }] });
 
 it("one slot a study-wide input of the pipeline: set ones say their file, open ones offer files by kind (board 2026-11-16)", async () => {
   const { add, remove } = refs(withGenome());

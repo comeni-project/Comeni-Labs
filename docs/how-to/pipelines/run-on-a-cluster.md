@@ -14,6 +14,9 @@ What happens to your data, in full:
   or everything when no shared folder is set) is copied with `rsync` to the run's folder on the
   cluster, `<folder on the host>/runs/<run>/inputs/`. The run sheet lists how many files and how
   much data before you start.
+- **Cloud data reaches the cluster as signed links** ([Use data in cloud storage](cloud-data.md)):
+  Nextflow downloads each file into the run's work folder on the cluster. No cloud key is sent to
+  the cluster, and nothing is copied from here for it.
 - **Results come back here,** into the run's own folder, when the run ends.
 - **Deleted with the run.** When the run's working files are cleared (Settings → Data
   retention: runs), or the run is deleted, Comeni deletes `runs/<run>/` on the cluster.
@@ -83,5 +86,7 @@ jobs it submitted.
 ## Limits
 
 - One shared folder per runner.
+- A pipeline saved before 0.0.3 that reads cloud samples by file pattern is refused (`MW0106`):
+  a pattern needs keys, which a cluster never gets. Rebuild it to read a sample sheet.
 - If the connection drops, the run stops with it: Nextflow is cancelled on the cluster. Resuming
   a run is not offered yet.

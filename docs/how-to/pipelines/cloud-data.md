@@ -1,7 +1,7 @@
 # Use data in cloud storage
 
 If your sequencing data already sits in an Amazon S3 bucket or an Azure Blob container, Comeni can
-read it there: Data lists its folders and measures each file, and a run reads the files in place.
+read it there: Data lists its folders and measures each file, and any place to run can read it.
 Nothing is downloaded to keep.
 
 What happens to your data, in full:
@@ -10,10 +10,12 @@ What happens to your data, in full:
   anything in the bucket or container.
 - **Measuring reads the first 4 MB of each file**, the same as for a file on this machine, through
   the run service. Nothing more of a file is read to measure it.
-- **A run reads the files where they are.** It is not offered a place that can't (see below).
-- **The keys stay sealed**, with `COMENI_SETTINGS_KEY`, in the run service. Mendel, the builder and
-  any model never see them. A run on this machine gives them to Nextflow through its environment,
-  never through a file or a log.
+- **On AWS Batch and Azure Batch, the steps read the bucket itself** where the runner can (see
+  below). Elsewhere, on this machine or a cluster, **Nextflow downloads each file into the run's
+  work folder** for the run, and it is deleted with the run's working files.
+- **The keys stay sealed**, with `COMENI_SETTINGS_KEY`, in the run service. Mendel, the builder,
+  any model, Nextflow and a cluster never see them. A run gets one **signed link** per file
+  instead: it reads that one file, nothing else, and stops working after **7 days**.
 
 ## Add cloud data
 
@@ -32,25 +34,37 @@ browse to the folder that holds your samples, and tick it as you would a folder 
 
 ## Run it
 
-Each place to run says whether it can read the data, on **Run on … ▾**:
+Every place to run reads cloud data. **Run on … ▾** and *What happens on …* say how, before the
+run is sent:
 
 | Place | S3 | Azure Blob |
 |---|---|---|
-| This machine | yes, with the source's keys | yes, with the source's keys |
-| AWS Batch | yes, with the runner's own key, which must be able to read the bucket | no |
-| Azure Batch | no | yes, when it is the runner's own storage account |
-| A cluster over SSH | not yet | not yet |
+| This machine | downloaded for the run through signed links | downloaded for the run through signed links |
+| A cluster over SSH | downloaded for the run through signed links | downloaded for the run through signed links |
+| AWS Batch | read from the bucket by the steps, with the runner's own key, which must be able to read it | signed links |
+| Azure Batch | signed links | read from the container by the steps when it is the runner's own storage account; else signed links |
 
-A place that can't read the data is greyed out in the menu, with the reason.
+Each file is a link of its own, so one run may read sources with different keys. Before the run
+starts, Comeni reads one byte of each source it names: a source whose keys no longer work stops the
+run there, naming the source (`MW0106`), rather than minutes later inside Nextflow.
 
-Pipelines that read samples from a samplesheet name each file where it is. Pipelines that read
-samples from one folder by file name need the files **named as they pair**, such as
-`S1_R1.fq.gz` and `S1_R2.fq.gz`, in one folder with no other matching file: the run then reads
-them in place by that pattern. Otherwise the run is refused with the reason (`MW0108`), because
-renaming a cloud file would mean copying it.
+## References in cloud storage
+
+A genome or an annotation in a cloud folder can be a reference. Put it in a folder named
+`ref`, `refs`, `reference` or `references` and tick that folder: Data offers its files as
+references, as it does on this machine, and measures the one chosen. Standard references are
+downloaded to this machine.
+
+## Pipelines saved before 0.0.3
+
+A pipeline saved before 0.0.3 may read samples from one folder by file name rather than from a
+sample sheet. Such a pattern cannot be a link, so it needs the files **named as they pair**, such
+as `S1_R1.fq.gz` and `S1_R2.fq.gz`, in one folder with no other matching file (otherwise
+`MW0108`), and a place that lists the bucket with keys: this machine, which gives the source's
+keys to Nextflow through its environment, or a Batch runner that reads the bucket itself. A
+cluster refuses it (`MW0106`). Rebuilding the pipeline gives it a sample sheet, which every place
+reads through links.
 
 ## Limits
 
-- References (a genome, an annotation) come from this machine for now, standard ones included.
-- One set of keys per cloud in one run on this machine: two S3 sources with different keys can't
-  be read by the same run there.
+- A signed link lasts 7 days. A run that reaches a file after that fails on it.

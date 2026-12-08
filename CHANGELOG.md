@@ -46,6 +46,20 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
   the cluster and nothing is `rsync`ed for a cloud file. A saved direct pipeline's cloud pattern
   is refused there (`MW0106`, "rebuild it").
 
+### frontend
+
+- *What happens on …* and **Run on … ▾** say how each place reads cloud data (#654): cloud files
+  are downloaded into the run's work folder through links that last 7 days, or read from the
+  bucket by AWS or Azure Batch steps. The copies preview counts them (`Copies.downloads`), and a
+  runner says which it reads itself (`Runner.reads_bucket`).
+
+### Documentation
+
+- [Use data in cloud storage](docs/how-to/pipelines/cloud-data.md) and the three runner how-tos
+  drop 0.0.2's limits (no cloud data on a cluster, references from this machine only, one set of
+  keys per cloud) and say how each place reads cloud data, references from a cloud `refs/`
+  folder, and what a pipeline saved before 0.0.3 still needs.
+
 ### mendel-api
 
 - **References from cloud storage** (#653): a reference may be a file in a ticked cloud folder.

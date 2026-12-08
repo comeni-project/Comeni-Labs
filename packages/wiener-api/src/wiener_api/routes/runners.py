@@ -149,6 +149,9 @@ class Copies(BaseModel):
     """The size of those copies."""
     cannot: list[str] = []
     """Why this place cannot read the cloud data the run names (#516); empty when it can."""
+    downloads: int = 0
+    """Cloud files Nextflow downloads into the run's work folder, through signed links (#654):
+    those this place's steps do not read from the bucket themselves."""
 
 
 @router.post("/{name}/copies", operation_id="previewRunnerCopies",
@@ -163,15 +166,18 @@ def preview_copies(name: str, body: CopiesIn) -> Copies:
     outside = set(launcher.paths_outside({"p": paths}, roots)) if roots else set()
     counted = [p for p in paths if p not in outside and os.path.isfile(p)]
     copied = [p for p in counted if not runner.reads_in_place(p)]
-    # Cloud objects are read in place by a place that can read their source (#516).
+    # A cloud object is read from its bucket where the place's steps can, else downloaded into
+    # the run's work folder through a signed link (#651, #654).
     cloud = launcher.cloud_uris({"p": paths})
     cannot: list[str] = []
+    in_bucket = 0
     if cloud:
         from wiener_api import sources
 
         known = sources.of_installation()
         cannot = runner.cannot_read(launcher.pattern_sources(body.params, known))
+        in_bucket = sum(1 for u in cloud if (s := known.owner(u)) and runner.reads_bucket(s))
     return Copies(destination=_destination(runner),
-                  in_place=len(counted) - len(copied) + len(cloud),
+                  in_place=len(counted) - len(copied) + in_bucket,
                   files=len(copied), bytes=sum(os.path.getsize(p) for p in copied),
-                  cannot=cannot)
+                  cannot=cannot, downloads=len(cloud) - in_bucket)

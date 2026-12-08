@@ -94,3 +94,14 @@ it("a place that cannot read the analysis's cloud data is greyed out with why", 
   await vi.waitFor(() => expect(hpc).toBeDisabled());
   expect(hpc).toHaveTextContent("Can't read this data: Lab HPC does not read cloud data yet");
 });
+
+it("on this machine, cloud files are said to be downloaded for the run through week-long links", async () => {
+  const { post } = await import("../../wiener/api/client");
+  vi.mocked(post).mockImplementation(async () => ({ destination: "", in_place: 0, files: 0, bytes: 0, downloads: 2, cannot: [] }) as never);
+  render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <WhatHappens runner={LOCAL} params={{ input: [{ sample: "S1", reads_1: "s3://lab-data/S1_R1.fq.gz" }] }} />
+  </QueryClientProvider></MemoryRouter>);
+  const panel = screen.getByRole("region", { name: "What happens" });
+  expect(await within(panel).findByText(/2 cloud files are downloaded into this run's work folder/)).toBeTruthy();
+  expect(within(panel).getByText(/links that last 7 days/)).toBeTruthy();
+});

@@ -173,11 +173,16 @@ class Runner(ABC):
 
     # ---- cloud data (#516) ---------------------------------------------------------------------
 
+    def reads_bucket(self, source) -> bool:
+        """Whether this place's steps read `source`'s bucket themselves, with keys they already
+        have. Otherwise Nextflow downloads each object into the run's work folder."""
+        return False
+
     def cloud_input(self, source, uri: str) -> str:
-        """What Nextflow is given for one cloud object at this place (#651): a signed, read-only
-        link that expires, so no key leaves Wiener. A place whose tasks read the bucket itself
-        answers with the URI instead."""
-        return source.signed_link(uri)
+        """What Nextflow is given for one cloud object at this place (#651): the URI where the
+        steps read the bucket themselves; else a signed, read-only link that expires, so no key
+        leaves Wiener."""
+        return uri if self.reads_bucket(source) else source.signed_link(uri)
 
     def reads_pattern(self, source) -> str | None:
         """`None` when this place can read a saved direct pipeline's cloud **pattern** over

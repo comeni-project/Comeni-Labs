@@ -73,9 +73,9 @@ class AwsBatchRunner(BatchRunner):
         """S3, with this runner's own key, which must be able to read the bucket."""
         return None if source.kind == "s3" else f"{self.label} reads S3 data only"
 
-    def cloud_input(self, source, uri: str) -> str:
-        """The steps read S3 themselves, with this runner's key; anything else is a link."""
-        return uri if source.kind == "s3" else super().cloud_input(source, uri)
+    def reads_bucket(self, source) -> bool:
+        """The steps read S3 themselves, with this runner's key."""
+        return source.kind == "s3"
 
     def environment(self) -> dict[str, str]:
         return {
