@@ -2887,6 +2887,8 @@ export interface components {
         CardEvent: {
             /** Seq */
             seq: number;
+            /** At */
+            at?: string | null;
             /** Turn */
             turn: number;
             /**
@@ -3078,6 +3080,8 @@ export interface components {
         CompactionEvent: {
             /** Seq */
             seq: number;
+            /** At */
+            at?: string | null;
             /** Turn */
             turn: number;
             /**
@@ -5696,6 +5700,8 @@ export interface components {
         SaidEvent: {
             /** Seq */
             seq: number;
+            /** At */
+            at?: string | null;
             /** Turn */
             turn: number;
             /**
@@ -6258,6 +6264,8 @@ export interface components {
         TextEvent: {
             /** Seq */
             seq: number;
+            /** At */
+            at?: string | null;
             /** Turn */
             turn: number;
             /**
@@ -6272,6 +6280,8 @@ export interface components {
         ThoughtEvent: {
             /** Seq */
             seq: number;
+            /** At */
+            at?: string | null;
             /** Turn */
             turn: number;
             /**
@@ -6318,6 +6328,8 @@ export interface components {
         ToolCallEvent: {
             /** Seq */
             seq: number;
+            /** At */
+            at?: string | null;
             /** Turn */
             turn: number;
             /**
@@ -6388,6 +6400,8 @@ export interface components {
         ToolResultEvent: {
             /** Seq */
             seq: number;
+            /** At */
+            at?: string | null;
             /** Turn */
             turn: number;
             /**
@@ -6422,6 +6436,8 @@ export interface components {
         TurnEndEvent: {
             /** Seq */
             seq: number;
+            /** At */
+            at?: string | null;
             /** Turn */
             turn: number;
             /**
@@ -6637,6 +6653,8 @@ export interface components {
         UsageEvent: {
             /** Seq */
             seq: number;
+            /** At */
+            at?: string | null;
             /** Turn */
             turn: number;
             /**

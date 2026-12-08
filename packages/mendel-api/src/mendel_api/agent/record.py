@@ -43,13 +43,14 @@ def _stop_key(session_id: str) -> str:
 
 
 def _flat(row: AgentEvent) -> dict:
-    return {"seq": row.seq, "kind": row.kind, "turn": row.turn_seq, **(row.body or {})}
+    return {"seq": row.seq, "kind": row.kind, "turn": row.turn_seq, **(row.body or {}),
+            "at": row.at.isoformat()}
 
 
 class EventStore:
     """Appends events with the session's next `seq`, under the session row's lock."""
 
-    def append(self, session_id: str, event: Event) -> int:
+    def append(self, session_id: str, event: Event, at: datetime | None = None) -> int:
         body = event.model_dump(mode="json", exclude={"kind", "turn"})
         with session_scope() as db:
             session = db.get(PipelineAuthoringSession, session_id, with_for_update=True)
@@ -59,7 +60,7 @@ class EventStore:
                              .where(AgentEvent.session_id == session_id))
             seq = 0 if last is None else last + 1
             db.add(AgentEvent(session_id=session_id, seq=seq, turn_seq=event.turn,
-                              kind=event.kind.value, body=body, at=datetime.now(UTC)))
+                              kind=event.kind.value, body=body, at=at or datetime.now(UTC)))
         return seq
 
 
@@ -78,7 +79,8 @@ def typed(session_id: str, before_turn: int | None = None) -> list[Event]:
     for flat in events(session_id):
         if before_turn is not None and flat["turn"] >= before_turn:
             continue
-        out.append(EVENT.validate_python({k: v for k, v in flat.items() if k != "seq"}))
+        out.append(EVENT.validate_python({k: v for k, v in flat.items()
+                                          if k not in ("seq", "at")}))
     return out
 
 
@@ -106,9 +108,10 @@ class PostgresRedisSink:
         self.kept = kept
 
     def emit(self, event: Event) -> None:
-        event = self.kept(event)
-        seq = self.store.append(self.session_id, event)
-        _publish(self.session_id, {"seq": seq, **event.model_dump(mode="json")})
+        event, at = self.kept(event), datetime.now(UTC)
+        seq = self.store.append(self.session_id, event, at)
+        _publish(self.session_id, {"seq": seq, **event.model_dump(mode="json"),
+                                   "at": at.isoformat()})
 
     def delta(self, turn: int, text: str) -> None:
         _publish(self.session_id, {"delta": text, "turn": turn})

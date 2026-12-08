@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
 import { post } from "../../api/client";
-import { ShellContext } from "../../build/living/AgentThread";
+import { ShellContext } from "../../chat/parts";
 import { ChatPanel } from "../../build/living/ChatPanel";
 import { useAuthoringSession } from "../../build/living/useAuthoringSession";
 import { useAiConfigured } from "../../home/useAiConfigured";

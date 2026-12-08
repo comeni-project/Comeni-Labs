@@ -20,6 +20,41 @@ const tool = (seq: number, n: number, name: string, label: string, summary = "",
 const thought = (seq: number, n: number, text: string) =>
   ({ id: `say-${seq}-${n}`, kind: "message", text, narration: true });
 
+/** A turn's old blocks as the record's events, the way the migration converts them, so the demo
+ *  draws in the new chat. */
+function eventsOf(turns: AuthoringSession["turns"]): AuthoringSession["events"] {
+  const out: NonNullable<AuthoringSession["events"]> = [];
+  let seq = 0;
+  for (const t of turns) {
+    if (t.role === "person") {
+      out.push({ seq: seq++, at: t.at, kind: "said", turn: t.seq, text: t.text, mentions: [], extra: {} });
+      continue;
+    }
+    for (const b of t.blocks) {
+      if (b.kind === "message") out.push({ seq: seq++, at: t.at, kind: "text", turn: t.seq, text: b.text });
+      if (b.kind === "tool") {
+        const note = { label: b.label, doing: b.label, ...(b.node ? { node: b.node } : {}) };
+        out.push({ seq: seq++, at: t.at, kind: "tool_call", turn: t.seq, call_id: b.id, name: b.name,
+                   arguments: {}, note });
+        if (!b.running) {
+          out.push({ seq: seq++, at: t.at, kind: "tool_result", turn: t.seq, call_id: b.id, name: b.name,
+                     ok: b.ok, view: null, refusal: b.ok ? null : (b.summary || null), note });
+        }
+      }
+      if (b.kind === "ask") {
+        out.push({ seq: seq++, at: t.at, kind: "card", turn: t.seq, card: "question", body: {
+          kind: "asked", id: b.question_id, question: b.question, shape: b.shape, options: b.options,
+          unit: b.unit, type_id: b.type_id } });
+      }
+      if (b.kind === "notice") {
+        out.push({ seq: seq++, at: t.at, kind: "turn_end", turn: t.seq,
+                   reason: b.notice === "limit" ? "limit" : "failed", code: b.code ?? null, text: b.text });
+      }
+    }
+  }
+  return out;
+}
+
 export const FAKE_SESSION = {
   id: "fake",
   draft_id: "fake-draft",
@@ -92,6 +127,7 @@ export const FAKE_SESSION = {
   ai_unreviewed: [{ node: "star_align", what: "chose nf-core/star/align@2.7.11b",
                    because: "150 bp paired reads: STAR's splice-aware alignment is the usual choice" }],
 } as unknown as AuthoringSession;
+FAKE_SESSION.events = eventsOf(FAKE_SESSION.turns);
 
 const port = (name: string, type_id: string, side: "in" | "out", states: string[] = [], gathers = false) =>
   ({ name, type_id, side, met: true, states, gathers });

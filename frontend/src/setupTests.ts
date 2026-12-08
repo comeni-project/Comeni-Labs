@@ -10,3 +10,18 @@ if (typeof HTMLElement !== "undefined") {
     Object.defineProperty(HTMLElement.prototype, name, { configurable: true, get: () => value });
   }
 }
+
+/** **No test opens a real stream.** happy-dom's `EventSource` connects to localhost; a page that
+ *  follows a conversation would try it in every screen test. A test that is about the stream
+ *  stubs its own (`vi.stubGlobal("EventSource", …)`), which replaces this one. */
+class QuietSource {
+  onmessage = null;
+  onerror = null;
+  url: string;
+  constructor(url: string) {
+    this.url = url;
+  }
+  addEventListener(): void {}
+  close(): void {}
+}
+Object.defineProperty(globalThis, "EventSource", { configurable: true, writable: true, value: QuietSource });

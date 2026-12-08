@@ -1,7 +1,9 @@
 import { useEffect, useRef } from "react";
 
 import type { AuthoringSession } from "../../api/types";
-import { AgentThread } from "./AgentThread";
+import { Chat } from "../../chat/Chat";
+import type { AgentEvent } from "../../chat/events";
+import { useAgentStream } from "../../chat/useAgentStream";
 import type { AnswerValue } from "./AgentQuestion";
 import { Composer } from "./Composer";
 
@@ -29,8 +31,9 @@ export function ChatPanel({
   // **Follow the newest line, unless the person scrolled up to read.**
   const scroller = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
-  const last = session.turns.at(-1);
-  const size = `${session.turns.length}:${last?.blocks.length ?? 0}:${sending.length}`;
+  const { events, streaming } = useAgentStream(session.id, (session.events ?? []) as AgentEvent[]);
+  const growing = Object.values(streaming).reduce((n, t) => n + t.length, 0);
+  const size = `${session.turns.length}:${events.length}:${growing}:${sending.length}`;
   useEffect(() => {
     const el = scroller.current;
     if (el && pinned.current) el.scrollTop = el.scrollHeight;
@@ -54,8 +57,8 @@ export function ChatPanel({
             human genome; I want gene counts”.
           </p>
         ) : (
-          <AgentThread turns={session.turns} working={session.working} sending={sending}
-                       onAnswer={onAnswer} onRetry={onRetry} onStep={onStep} />
+          <Chat turns={session.turns} events={events} streaming={streaming} working={session.working}
+                sending={sending} onAnswer={onAnswer} onRetry={onRetry} onStep={onStep} />
         )}
       </div>
       <div className="px-[16px] pt-[8px] pb-[16px] border-t" style={{ borderColor: "var(--line)" }}>

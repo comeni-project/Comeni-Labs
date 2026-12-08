@@ -38,7 +38,10 @@ def test_events_come_back_in_seq_order_after_a_cursor(draft_id, fake_redis):
         assert store.append(session_id, Text(turn=1, text=text)) == n
     assert [e["text"] for e in record.events(session_id)] == ["a", "b", "c"]
     assert [e["seq"] for e in record.events(session_id, after=0)] == [1, 2]
-    assert record.events(session_id)[0] == {"seq": 0, "kind": "text", "turn": 1, "text": "a"}
+    first = record.events(session_id)[0]
+    assert {k: v for k, v in first.items() if k != "at"} == {
+        "seq": 0, "kind": "text", "turn": 1, "text": "a"}
+    assert first["at"]
 
 
 def test_two_appends_never_share_a_seq(draft_id, fake_redis):
@@ -67,8 +70,9 @@ def test_the_sink_publishes_each_event_with_its_seq_and_each_delta(draft_id, fak
     sink.delta(1, "Hel")
     sink.emit(Text(turn=1, text="Hello"))
     got = [json.loads(m["data"]) for m in iter(lambda: listener.get_message(timeout=1), None)]
-    assert got == [{"delta": "Hel", "turn": 1},
-                   {"seq": 0, "kind": "text", "turn": 1, "text": "Hello"}]
+    assert got[0] == {"delta": "Hel", "turn": 1}
+    assert {k: v for k, v in got[1].items() if k != "at"} == {
+        "seq": 0, "kind": "text", "turn": 1, "text": "Hello"}
 
 
 def test_a_redis_that_is_down_does_not_stop_the_record(draft_id, monkeypatch):

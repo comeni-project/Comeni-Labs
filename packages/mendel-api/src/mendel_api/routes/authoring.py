@@ -178,6 +178,8 @@ class AiChoiceView(BaseModel):
 class _Seq(BaseModel):
     seq: int
     """The event's place in the conversation: a page resumes after the last one it has."""
+    at: datetime | None = None
+    """When it was recorded."""
 
 
 class SaidEvent(events.Said, _Seq):
