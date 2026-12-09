@@ -1,8 +1,10 @@
 import { useRef } from "react";
+import { Link } from "react-router";
 
 import type { AuthoringTurn } from "../api/types";
 import { Secondary } from "../build/living/blocks/parts";
 import { ActivityLine } from "./ActivityLine";
+import { Card } from "./Card";
 import type { AgentEvent, TurnEndEvent } from "./events";
 import { CommandCard, Prose, Used } from "./parts";
 import { turnNodes, type Node } from "./trail";
@@ -105,7 +107,7 @@ function AgentTurn({ turn, events, streaming, started, onRetry, onStep }: {
           case "card":
             return <TurnCard key={node.key} kind={node.card.card} body={node.card.body} />;
           case "end":
-            return <Ending key={node.key} end={node.end} />;
+            return <Ending key={node.key} end={node.end} onRetry={() => onRetry(turn.seq)} />;
           default:
             return null;
         }
@@ -118,7 +120,7 @@ function AgentTurn({ turn, events, streaming, started, onRetry, onStep }: {
         </p>
       )}
       {!live && answered && <Used steps={touched} onStep={onStep} />}
-      {turn.state === "failed" && (
+      {turn.state === "failed" && !end && (
         <span className="self-start"><Secondary onClick={() => onRetry(turn.seq)}>Retry</Secondary></span>
       )}
       {!live && took && <span className="text-[11.5px] text-ink-3">Worked for {took}</span>}
@@ -126,14 +128,25 @@ function AgentTurn({ turn, events, streaming, started, onRetry, onStep }: {
   );
 }
 
-function Ending({ end }: { end: TurnEndEvent }) {
+/** Why a turn ended, when it is worth saying. **A failure is a card with one way forward**
+ *  (audit, "Status and failure"): no model goes to Settings; anything else is tried again. A
+ *  limit or a stop is said plainly; nothing failed. */
+function Ending({ end, onRetry }: { end: TurnEndEvent; onRetry: () => void }) {
   if (end.reason === "answered" || end.reason === "asked") return null;
-  const failed = end.reason === "failed";
+  if (end.reason !== "failed") {
+    return <p className="m-0 text-[12.5px] text-ink-2">{end.text || ENDED[end.reason]}</p>;
+  }
+  const noModel = end.code === "MI0106";
   return (
-    <p role={failed ? "alert" : undefined} className="m-0 text-[12.5px] text-ink-2">
-      {end.text || ENDED[end.reason] || "Something went wrong. Try again."}
-      {end.code && <span className="ml-2 font-data text-[10px] text-ink-3">{end.code}</span>}
-    </p>
+    <Card icon="failed" title="The agent stopped" actions={noModel ? (
+      <Link to="/settings" className="h-[28px] px-3 inline-flex items-center rounded-control bg-action text-on-action
+                                      shadow-raise text-[12px] font-semibold no-underline">Open Settings</Link>
+    ) : <Secondary onClick={onRetry}>Retry</Secondary>}>
+      <p role="alert" className="m-0 text-[12.5px] text-ink-2">
+        {end.text || "Something went wrong. Try again."}
+        {end.code && <span className="ml-2 font-data text-[10px] text-ink-3">{end.code}</span>}
+      </p>
+    </Card>
   );
 }
 

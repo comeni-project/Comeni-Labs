@@ -101,12 +101,21 @@ describe("the chat", () => {
     expect(screen.queryByRole("button", { name: "Yes" })).toBeNull();
   });
 
-  it("offers Retry on a failed turn, with what went wrong", () => {
+  it("draws a failed turn as a card with what went wrong and Retry", () => {
     const { onRetry } = draw([person(1, "x"), agent(2, "failed")],
       [said(1, "x"), ended(2, "failed", 0, "MA0007", "The AI did not answer. Try again.")]);
-    expect(screen.getByRole("alert")).toHaveTextContent("The AI did not answer");
-    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    const card = screen.getByRole("group", { name: "The agent stopped" });
+    expect(within(card).getByRole("alert")).toHaveTextContent("The AI did not answer");
+    fireEvent.click(within(card).getByRole("button", { name: "Retry" }));
     expect(onRetry).toHaveBeenCalledWith(2);
+  });
+
+  it("sends a turn that failed for want of a model to Settings, not to Retry", () => {
+    draw([person(1, "x"), agent(2, "failed")],
+      [said(1, "x"), ended(2, "failed", 0, "MI0106", "No model is configured, so the builder cannot answer.")]);
+    const card = screen.getByRole("group", { name: "The agent stopped" });
+    expect(within(card).getByRole("link", { name: "Open Settings" })).toHaveAttribute("href", "/settings");
+    expect(within(card).queryByRole("button", { name: "Retry" })).toBeNull();
   });
 
   it("says why a turn stopped at its limit", () => {
