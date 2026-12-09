@@ -53,8 +53,10 @@ AGPL repository enter Comeni's repository; file paths and names in their repo ma
 
 ## Step 3: audit the forge against update bots (gate)
 
-- [ ] Step 2's agent shape settled (merged or spec approved).
-- [ ] Audit Renovate, Dependabot, conda-forge's autotick bot and Bioconda's bot against today's
+- [x] Step 2's agent shape settled (spec approved, built; merge pending).
+- [x] Audit written 2026-12-09: `docs/superpowers/specs/2026-12-09-forge-update-bots-audit.md`.
+- [ ] Operator's picks recorded in the audit.
+- [x] Audit Renovate, Dependabot, conda-forge's autotick bot and Bioconda's bot against today's
       forge (`packages/mendel-forge/`, `frontend/src/forge/`): proposals, dashboards, version
       detection, tests before review, grouping, ignore rules. Same adopt / adapt / skip shape,
       filtered by "local first".
