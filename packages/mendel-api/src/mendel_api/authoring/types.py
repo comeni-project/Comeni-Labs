@@ -64,6 +64,8 @@ class Purpose(StrEnum):
     TIER4 = "tier4"
     AGENT = "agent"
     """The builder agent's loop (#463): every model call of an agent turn."""
+    COMPACTION = "compaction"
+    """The builder agent's conversation summarised (step 2, slice 4): older turns once."""
     GAP = "gap"
     ASK = "ask"
     READBACK = "readback"

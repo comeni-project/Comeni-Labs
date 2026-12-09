@@ -62,7 +62,7 @@ model {
   comeni.app.mendel_api.builder_agent -[uses]-> comeni.app.mendel_api.persistence 'imports AgentEvent, AiInvocation, AnalysisData and 5 more'
   comeni.app.mendel_api.builder_agent -[uses]-> comeni.app.mendel_api.registry 'imports authoring_canvas, authoring_decisions, changes and 4 more'
   comeni.app.mendel_api.builder_agent -[uses]-> comeni.app.mendel_api.settings 'imports access, model_access, settings'
-  comeni.app.mendel_api.builder_agent -[uses]-> comeni.lib.comeni_ai.agent_transport 'imports AgentDescription, AgentTransport, call and 14 more'
+  comeni.app.mendel_api.builder_agent -[uses]-> comeni.lib.comeni_ai.agent_transport 'imports AgentDescription, AgentTransport, call and 20 more'
   comeni.app.mendel_api.builder_agent -[uses]-> comeni.lib.comeni_ai.generation 'imports context_window, LiteLLMTransport'
   comeni.app.mendel_api.builder_agent -[uses]-> comeni.lib.comeni_core.artifact 'imports AiPoint, AiProvenance'
   comeni.app.mendel_api.builder_agent -[uses]-> comeni.lib.comeni_core.diagnostics 'imports coded'

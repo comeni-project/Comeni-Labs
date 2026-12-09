@@ -3939,6 +3939,19 @@ MI0233:
     turn changed it since, putting it back would undo that later change too, so nothing is taken
     back, not even the other changes of the same turn: a turn is taken back whole or not at all.
 
+MI0234:
+  emitted_by: api
+  concern: workflow
+  says: "the conversation could not be summarised: the model's summary was empty"
+  fires_on: [authoring]
+  refuses: true
+  fix: |
+    Try `/compact` again. The conversation is kept as it was; nothing was summarised away.
+  explanation: |
+    A long conversation is summarised so the agent keeps what matters within its model's
+    window, and the summary is kept in place of the turns it covers. An empty summary would
+    erase them, so it is refused and the conversation stays whole.
+
 MI0300:
   emitted_by: api
   concern: settings

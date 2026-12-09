@@ -12,7 +12,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from comeni_ai.agent.describe import AgentDescription
-from comeni_ai.agent.events import Event, Said, Text, ToolReturned
+from comeni_ai.agent.events import Compacted, Event, Said, Text, ToolReturned
 from comeni_ai.agent.tools import ToolResult, Toolset
 from comeni_core.egress.agent import (
     AgentRequest,
@@ -148,6 +148,12 @@ def request_of(events: Sequence[Event]) -> AgentRequest:
     each tool result with its typed view (a stub result has none)."""
     turns: list[AgentTurn] = []
     results: list[AgentToolResult] = []
+    # **A summary stands in for what it covers**, here as in what is sent (`history`).
+    summary = next((e for e in reversed(events) if isinstance(e, Compacted)), None)
+    if summary is not None:
+        turns.append(AgentTurn(speaker=Speaker.AGENT, content=summary.summary))
+        events = [e for e in events if not isinstance(e, Compacted)
+                  and not summary.first <= e.turn <= summary.last]
     for event in events:
         if isinstance(event, Said):
             seen = event.extra.get("console")

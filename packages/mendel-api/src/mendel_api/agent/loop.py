@@ -12,12 +12,14 @@ import hashlib
 import json
 import logging
 from datetime import UTC, datetime
+from pathlib import Path
 from secrets import token_hex
 
 import sqlalchemy as sa
 from comeni_ai.agent import AgentTransport
-from comeni_ai.agent.events import Card, Ended, Said, ToolReturned, TurnEnd
-from comeni_ai.agent.loop import ComeniLoop
+from comeni_ai.agent.events import Card, Compacted, Ended, Said, ToolReturned, TurnEnd, Used
+from comeni_ai.agent.history import messages as history
+from comeni_ai.agent.loop import ComeniLoop, code_of, said_of
 from comeni_ai.client import LiteLLMTransport, context_window
 from comeni_core.diagnostics import coded
 from comeni_core.egress.agent import AgentRequest
@@ -205,8 +207,10 @@ def fail(session_id: str, seq: int, text: str) -> None:
 class _Invocations:
     """One `ai_invocation` row per model call, as every builder call has; remembers the last."""
 
-    def __init__(self, session_id: str, access) -> None:
+    def __init__(self, session_id: str, access, purpose: str = "agent",
+                 prompt: tuple[str, str] = (PROMPT_ID, PROMPT_VERSION)) -> None:
         self.session_id, self.access, self.last = session_id, access, None
+        self.purpose, self.prompt = purpose, prompt
 
     def __call__(self, sent: list[dict], reply, failure: str | None) -> None:
         invocation = token_hex(16)
@@ -214,9 +218,9 @@ class _Invocations:
         usage = getattr(reply, "usage", None)
         with session_scope() as db:
             db.add(AiInvocation(
-                id=invocation, agent="builder", purpose="agent",
-                model=getattr(self.access, "model", "") or "", prompt_id=PROMPT_ID,
-                prompt_version=PROMPT_VERSION,
+                id=invocation, agent="builder", purpose=self.purpose,
+                model=getattr(self.access, "model", "") or "", prompt_id=self.prompt[0],
+                prompt_version=self.prompt[1],
                 prompt_digest=hashlib.sha256(text.encode()).hexdigest(), input_digests={
                     "tool_specs": BUILDER.toolset.digest(),
                     "tool_choice": hashlib.sha256(b"auto").hexdigest(),
@@ -275,9 +279,13 @@ def _run_turn(session_id: str, seq: int, transport: AgentTransport | None) -> st
         _set_state(session_id, seq, TurnState.FAILED, None)
         return TurnState.FAILED.value
     record.clear_stop(session_id)
+    transport = transport or transport_for(access)
+    if _said(session_id, seq) == COMPACT:
+        return _compact_on_request(session_id, seq, transport, access, sink)
+    _compact_if_full(session_id, seq, transport, access, sink)
     invocations = _Invocations(session_id, access)
     agent = ComeniLoop(
-        transport or transport_for(access), access, BUILDER.toolset,
+        transport, access, BUILDER.toolset,
         max_steps=settings.agent_max_steps, max_tokens=settings.agent_max_tokens,
         cache_key=cache_key(session_id), window=context_window(getattr(access, "model", "") or ""),
         record=invocations, annotate=annotator(session_id),
@@ -285,12 +293,99 @@ def _run_turn(session_id: str, seq: int, transport: AgentTransport | None) -> st
     ctx = ToolContext(draft_id=draft_id, session_id=session_id, who=WHO,
                       expected_revision=decisions.revision(draft_id))
     since, before = _sequence(draft_id), _file(session_id)
-    ended = agent.run_turn(seq, BUILDER.prompt(), record.typed(session_id, before_turn=seq), ctx,
+    ended = agent.run_turn(seq, BUILDER.prompt(), _history_for(session_id, seq), ctx,
                            sink, record.RedisControls(session_id))
     _say_what_changed(sink, seq, session_id, draft_id, since, before)
     state = TurnState.FAILED if ended is TurnEnd.FAILED else TurnState.ANSWERED
     _set_state(session_id, seq, state, invocations.last)
     return state.value
+
+
+COMPACT = "/compact"
+"""What the person types to have the conversation summarised now."""
+
+COMPACTION = Path(__file__).with_name("compaction.md")
+COMPACTION_PROMPT = ("builder.compaction.v1", "v1")
+FULL = 0.75
+"""How full the model's window may be, by the last call's input, before a turn compacts first."""
+
+
+def _said(session_id: str, seq: int) -> str:
+    """The person's words this turn answers."""
+    with session_scope() as db:
+        return db.scalar(select(PipelineAuthoringTurn.text).where(
+            PipelineAuthoringTurn.session_id == session_id,
+            PipelineAuthoringTurn.seq == seq - 1)) or ""
+
+
+def _summary(session_id: str, seq: int, covered: list, transport, access) -> str:
+    """One model call through the builder's own door: the covered turns, as history sends them,
+    and the summary prompt. Its reply is the summary; an empty one is refused (`MI0234`)."""
+    invocations = _Invocations(session_id, access, purpose="compaction", prompt=COMPACTION_PROMPT)
+    admit(covered)
+    sent = [*history(COMPACTION.read_text(), covered, person=person),
+            {"role": "user", "content": "Summarise the conversation above now, as instructed."}]
+    try:
+        reply = transport.converse(access, sent, [], cache_key=cache_key(session_id))
+    except Exception as failure:
+        invocations(sent, None, code_of(failure))
+        raise
+    invocations(sent, reply, None)
+    summary = " ".join((reply.text or "").split(" ")).strip()[:6000]
+    if not summary:
+        raise ValueError(coded("MI0234", "the model's summary was empty"))
+    return summary
+
+
+def _compact(session_id: str, seq: int, last: int, transport, access, sink) -> Compacted | None:
+    """Summarise every turn up to `last` and record the summary as the turn `seq`'s."""
+    events = record.typed(session_id, before_turn=last + 1)
+    if not any(isinstance(e, Said) for e in events):
+        return None
+    used = next((e for e in reversed(events) if isinstance(e, Used)), None)
+    summary = _summary(session_id, seq, events, transport, access)
+    compacted = Compacted(turn=seq, summary=summary, first=0, last=last,
+                          before=used.input if used else None, after=len(summary) // 4)
+    sink.emit(compacted)
+    return compacted
+
+
+def _compact_on_request(session_id: str, seq: int, transport, access, sink) -> str:
+    """`/compact`: the conversation summarised, its own words included, and no agent call."""
+    try:
+        done = _compact(session_id, seq, seq - 1, transport, access, sink)
+    except Exception as failure:  # noqa: BLE001 — a summary that fails ends the turn coded
+        sink.emit(Ended(turn=seq, reason=TurnEnd.FAILED, code=code_of(failure),
+                        text=said_of(failure) if code_of(failure).startswith("MA")
+                        else "The conversation could not be summarised. Try again."))
+        _set_state(session_id, seq, TurnState.FAILED, None)
+        return TurnState.FAILED.value
+    sink.emit(Ended(turn=seq, reason=TurnEnd.ANSWERED,
+                    text="" if done else "There is nothing to summarise yet."))
+    _set_state(session_id, seq, TurnState.ANSWERED, None)
+    return TurnState.ANSWERED.value
+
+
+def _compact_if_full(session_id: str, seq: int, transport, access, sink) -> None:
+    """Before a turn answers: if the last call filled more than `FULL` of the model's window,
+    summarise everything before the person's new words. A summary that fails is logged and the
+    turn answers from the whole conversation."""
+    used = next((e for e in reversed(record.typed(session_id, before_turn=seq))
+                 if isinstance(e, Used)), None)
+    if used is None or not used.window or not used.input or used.input < FULL * used.window:
+        return
+    try:
+        _compact(session_id, seq, seq - 2, transport, access, sink)
+    except Exception:  # noqa: BLE001 — the turn goes on without a summary
+        log.warning("could not compact %s before turn %s", session_id, seq, exc_info=True)
+
+
+def _history_for(session_id: str, seq: int) -> list:
+    """What turn `seq` answers from: every earlier turn, and a summary made at its own start."""
+    earlier = record.typed(session_id, before_turn=seq)
+    made_now = [e for e in record.typed(session_id, before_turn=seq + 1)
+                if isinstance(e, Compacted) and e.turn == seq]
+    return [*earlier, *made_now]
 
 
 def _sequence(draft_id: str) -> int:
