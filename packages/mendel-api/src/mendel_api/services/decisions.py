@@ -1182,7 +1182,7 @@ def restore(draft_id: str, revisions: list[str], since: int, *, who: str,
         for _family, subject, revision in found:
             if subject.current_id != revision.id:
                 raise LookupError(coded(
-                    "MI0233", f"{subject.subject_key} changed again since; it is not taken back"))
+                    "MI0233", "it was changed again since that turn, so nothing was taken back"))
         before_revision = draft.decision_revision
         for family, subject, revision in reversed(found):
             earlier = _shown(family, _before(db, family, subject.id, since))
