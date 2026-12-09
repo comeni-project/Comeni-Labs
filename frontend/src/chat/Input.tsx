@@ -5,13 +5,16 @@ import { ContextRing } from "./ContextRing";
 
 export type Mentionable = { id: string; label: string; hint: string };
 
+/** What `/` offers: commands the chat understands. */
+const COMMANDS = [{ name: "/compact", hint: "Summarise this chat to free up its context" }];
+
 /** **The input** (audit, "The input"): one box whose placeholder teaches its shortcut; above the
  *  text, what the person pointed at, as badges; along its bottom, `+` to point, the model the
  *  builder talks to (changed in Settings), and send, which is Stop while the agent works and the
  *  box is empty. The ring above says how full the context is. `@` and `+` open one menu of the
  *  pipeline's steps and settings; a choice is sent as its id. */
 export function Input({ value, onChange, onSend, onStop, working, disabled = false, model, usage, mentionable,
-  placeholder = "Ask anything · @ to point at a step · Enter to send" }: {
+  placeholder = "Ask anything · @ to point at a step · / for commands" }: {
   value: string;
   onChange: (text: string) => void;
   onSend: (text: string, mentions: string[]) => void;
@@ -32,6 +35,10 @@ export function Input({ value, onChange, onSend, onStop, working, disabled = fal
     .filter((m) => !pointed.some((p) => p.id === m.id))
     .filter((m) => `${m.label} ${m.id}`.toLowerCase().includes(query))
     .slice(0, 8);
+
+  // `/` at the start, typed part of a command and not all of it: the commands that match.
+  const commands = value.startsWith("/") && !/\s/.test(value)
+    ? COMMANDS.filter((c) => c.name.startsWith(value) && c.name !== value) : [];
 
   const point = (m: Mentionable) => {
     setPointed((had) => [...had, m]);
@@ -75,7 +82,8 @@ export function Input({ value, onChange, onSend, onStop, working, disabled = fal
                     if (e.key === "Escape") setMenu(null);
                     if (e.key === "Enter" && !e.shiftKey) {
                       e.preventDefault();
-                      if (offered.length > 0) point(offered[0]);
+                      if (commands.length > 0) onChange(commands[0].name);
+                      else if (offered.length > 0) point(offered[0]);
                       else send();
                     }
                   }}
@@ -108,6 +116,21 @@ export function Input({ value, onChange, onSend, onStop, working, disabled = fal
             </button>
           )}
         </div>
+        {commands.length > 0 && (
+          <ul role="listbox" aria-label="commands"
+              className="absolute left-[8px] right-[8px] bottom-full mb-[6px] m-0 p-[4px] list-none rounded-panel border border-line
+                         shadow-[var(--e2)] flex flex-col"
+              style={{ background: "var(--surface)" }}>
+            {commands.map((c) => (
+              <li key={c.name} role="option" aria-selected={false} aria-label={`${c.name} ${c.hint}`}
+                  onMouseDown={(e) => e.preventDefault()} onClick={() => onChange(c.name)}
+                  className="flex items-baseline gap-[8px] px-[8px] py-[5px] rounded-control cursor-pointer hover:bg-[var(--hover)]">
+                <span className="font-data text-[12px] text-ink">{c.name}</span>
+                <span className="text-[11px] text-ink-3">{c.hint}</span>
+              </li>
+            ))}
+          </ul>
+        )}
         {offered.length > 0 && (
           <ul role="listbox" aria-label="point at"
               className="absolute left-[8px] right-[8px] bottom-full mb-[6px] m-0 p-[4px] list-none rounded-panel border border-line

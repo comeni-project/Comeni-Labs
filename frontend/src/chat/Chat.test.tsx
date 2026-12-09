@@ -128,3 +128,12 @@ describe("the chat", () => {
     expect(screen.getByTestId("person-message")).toHaveTextContent("and trim first");
   });
 });
+
+describe("a compaction", () => {
+  it("is a quiet line saying the context was summarised, with tokens before and after", () => {
+    const compacted: AgentEvent = { seq: 90, at: null, kind: "compaction", turn: 4, summary: "x", first: 0, last: 3,
+      before: 160_000, after: 412 };
+    draw([person(3, "/compact"), agent(4, "answered")], [said(3, "/compact"), compacted, ended(4, "answered")]);
+    expect(screen.getByText("Context compacted · 160k → 412 tokens")).toBeVisible();
+  });
+});

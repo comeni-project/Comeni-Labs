@@ -5,6 +5,7 @@ import type { AuthoringTurn } from "../api/types";
 import { Secondary } from "../build/living/blocks/parts";
 import { ActivityLine } from "./ActivityLine";
 import { Card } from "./Card";
+import { tokens } from "./ContextRing";
 import { FilesChanged, type ChangedBody } from "./FilesChanged";
 import type { AgentEvent, TurnEndEvent } from "./events";
 import { CommandCard, Prose, Used } from "./parts";
@@ -112,6 +113,14 @@ function AgentTurn({ turn, events, streaming, started, onRetry, onStep, onRevoke
             return <TurnCard key={node.key} kind={node.card.card} body={node.card.body} onRevoke={onRevoke} />;
           case "end":
             return <Ending key={node.key} end={node.end} onRetry={() => onRetry(turn.seq)} />;
+          case "compaction":
+            return (
+              <p key={node.key} className="m-0 flex items-center gap-[6px] text-[12px] text-ink-3">
+                <span aria-hidden>⇣</span>
+                Context compacted{node.before !== null && node.after !== null
+                  ? ` · ${tokens(node.before)} → ${tokens(node.after)} tokens` : ""}
+              </p>
+            );
           default:
             return null;
         }
@@ -136,6 +145,7 @@ function AgentTurn({ turn, events, streaming, started, onRetry, onStep, onRevoke
  *  (audit, "Status and failure"): no model goes to Settings; anything else is tried again. A
  *  limit or a stop is said plainly; nothing failed. */
 function Ending({ end, onRetry }: { end: TurnEndEvent; onRetry: () => void }) {
+  if (end.reason === "answered" && end.text) return <p className="m-0 text-[12.5px] text-ink-2">{end.text}</p>;
   if (end.reason === "answered" || end.reason === "asked") return null;
   if (end.reason !== "failed") {
     return <p className="m-0 text-[12.5px] text-ink-2">{end.text || ENDED[end.reason]}</p>;

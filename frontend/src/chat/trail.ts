@@ -6,7 +6,8 @@ export type Node =
   | { type: "text"; key: string; text: string }
   | { type: "activity"; key: string; steps: Step[]; thinkingMs: number }
   | { type: "card"; key: string; card: CardEvent }
-  | { type: "end"; key: string; end: TurnEndEvent };
+  | { type: "end"; key: string; end: TurnEndEvent }
+  | { type: "compaction"; key: string; before: number | null; after: number | null };
 
 /** **A turn, as it reads** (audit, "A reply"): its text in order, and each run of steps between
  *  two pieces of text folded into one activity. A step whose tool put a card is drawn as that
@@ -47,6 +48,10 @@ export function turnNodes(events: AgentEvent[]): Node[] {
       case "card":
         close();
         nodes.push({ type: "card", key: `c${event.seq}`, card: event });
+        break;
+      case "compaction":
+        close();
+        nodes.push({ type: "compaction", key: `k${event.seq}`, before: event.before ?? null, after: event.after ?? null });
         break;
       case "turn_end":
         close();

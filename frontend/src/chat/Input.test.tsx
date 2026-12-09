@@ -78,3 +78,17 @@ describe("the context ring", () => {
     expect(screen.getByRole("img", { name: /context/ })).toHaveAttribute("title", "9k tokens");
   });
 });
+
+describe("commands", () => {
+  it("/ lists /compact, and choosing it puts it in the box to send", () => {
+    const onSend = vi.fn();
+    render(<Harness onSend={onSend} />);
+    const box = screen.getByTestId("composer");
+    fireEvent.change(box, { target: { value: "/" } });
+    const menu = screen.getByRole("listbox", { name: "commands" });
+    fireEvent.click(within(menu).getByRole("option", { name: /\/compact/ }));
+    expect(box).toHaveValue("/compact");
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(onSend).toHaveBeenCalledWith("/compact", []);
+  });
+});
