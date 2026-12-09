@@ -19,18 +19,59 @@ export function waitingQuestion(turns: AuthoringTurn[], events: AgentEvent[], wo
   };
 }
 
+type Held = { label: string; because?: string | null };
+export type Permission = { seq: number; changes: Held[] };
+
+/** The changes a turn holds for the person to allow or deny (*Ask first*), while it waits. */
+export function waitingPermission(turns: AuthoringTurn[], events: AgentEvent[]): Permission | null {
+  const turn = turns.findLast((t) => t.role === "assistant" && t.state === "waiting");
+  if (!turn) return null;
+  const card = events.findLast((e) => e.kind === "card" && e.turn === turn.seq && e.card === "permission");
+  if (!card || card.kind !== "card") return null;
+  const calls = ((card.body as Record<string, unknown>).calls as Held[] | undefined) ?? [];
+  return { seq: turn.seq, changes: calls.map((c) => ({ label: c.label, because: c.because })) };
+}
+
 /** **What waits for the person, pinned above the composer** (audit, "Cards that wait for the
  *  person"): it stays in view however far the thread scrolls, until it is answered. */
-export function ActionArea({ question, onAnswer }: {
+export function ActionArea({ question, permission = null, onAnswer, onPermit }: {
   question: Question | null;
+  permission?: Permission | null;
   onAnswer: (questionId: string, value: AnswerValue) => void;
+  onPermit?: (seq: number, allow: boolean) => void;
 }) {
-  if (!question) return null;
+  if (!question && !permission) return null;
   return (
-    <div aria-label="waiting for you" className="px-[16px] pt-[10px]">
-      <Card icon="question" title="Question for you">
-        <AgentQuestion question={question} onAnswer={onAnswer} bare />
-      </Card>
+    <div aria-label="waiting for you" className="px-[16px] pt-[10px] flex flex-col gap-[8px]">
+      {permission && (
+        <Card icon="question" title="Ask first: change the pipeline?" actions={<>
+          <button type="button" onClick={() => onPermit?.(permission.seq, false)}
+                  className="h-[28px] px-[10px] rounded-control border border-line-2 bg-surface text-[12px] font-semibold text-ink-2 cursor-pointer">
+            Deny
+          </button>
+          <button type="button" onClick={() => onPermit?.(permission.seq, true)}
+                  className="h-[28px] px-3 rounded-control border-0 bg-action text-on-action shadow-raise text-[12px] font-semibold cursor-pointer">
+            Allow
+          </button>
+        </>}>
+          <p className="m-0 text-[12.5px] text-ink-2">
+            The agent wants to make {permission.changes.length === 1 ? "this change" : `these ${permission.changes.length} changes`}:
+          </p>
+          <ul className="m-0 p-0 flex flex-col gap-[4px]">
+            {permission.changes.map((c, i) => (
+              <li key={i} className="list-none flex flex-col">
+                <span className="text-[12.5px] text-ink">{c.label}</span>
+                {c.because && <span className="text-[11.5px] text-ink-3">{c.because}</span>}
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+      {question && (
+        <Card icon="question" title="Question for you">
+          <AgentQuestion question={question} onAnswer={onAnswer} bare />
+        </Card>
+      )}
     </div>
   );
 }

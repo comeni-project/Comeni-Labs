@@ -84,6 +84,8 @@ export function LiveLiving({ sessionId }: { sessionId: string }) {
       onStop={living.stop}
       onWithdraw={living.withdraw}
       onRevoke={living.revoke}
+      onPermit={living.permit}
+      onMode={living.setMode}
       onAnswer={living.answer}
       onRetry={living.retry}
       onReviewed={living.review}

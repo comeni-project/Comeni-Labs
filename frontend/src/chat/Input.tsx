@@ -5,6 +5,11 @@ import { ContextRing } from "./ContextRing";
 
 export type Mentionable = { id: string; label: string; hint: string };
 
+const MODES = {
+  review_after: { label: "Review after", says: "The agent changes the pipeline; every choice it makes is marked for your review." },
+  ask_first: { label: "Ask first", says: "The agent asks before each change, and waits for you to allow it." },
+};
+
 /** What `/` offers: commands the chat understands. */
 const COMMANDS = [{ name: "/compact", hint: "Summarise this chat to free up its context" }];
 
@@ -14,6 +19,7 @@ const COMMANDS = [{ name: "/compact", hint: "Summarise this chat to free up its 
  *  box is empty. The ring above says how full the context is. `@` and `+` open one menu of the
  *  pipeline's steps and settings; a choice is sent as its id. */
 export function Input({ value, onChange, onSend, onStop, working, disabled = false, model, usage, mentionable,
+  mode, onMode,
   placeholder = "Ask anything · @ to point at a step · / for commands" }: {
   value: string;
   onChange: (text: string) => void;
@@ -24,8 +30,12 @@ export function Input({ value, onChange, onSend, onStop, working, disabled = fal
   model: string | null;
   usage: { input: number; window: number | null } | null;
   mentionable: Mentionable[];
+  /** Whether the agent asks before it changes the pipeline; no switch when not given. */
+  mode?: "review_after" | "ask_first";
+  onMode?: (mode: "review_after" | "ask_first") => void;
   placeholder?: string;
 }) {
+  const [picking, setPicking] = useState(false);
   const [pointed, setPointed] = useState<Mentionable[]>([]);
   const [menu, setMenu] = useState<string | null>(null);
   const at = value.lastIndexOf("@");
@@ -101,6 +111,28 @@ export function Input({ value, onChange, onSend, onStop, working, disabled = fal
                   className="text-[12px] text-ink-3 no-underline hover:text-ink truncate">{model}</Link>
           )}
           <span className="flex-1" />
+          {mode && onMode && (
+            <span className="relative">
+              <button type="button" aria-haspopup="menu" aria-expanded={picking} onClick={() => setPicking(!picking)}
+                      title="Whether the agent asks before it changes the pipeline"
+                      className={`bg-transparent border-0 p-0 text-[12px] cursor-pointer ${mode === "ask_first" ? "text-needs-you-ink" : "text-ink-3 hover:text-ink"}`}>
+                {MODES[mode].label} ▾
+              </button>
+              {picking && (
+                <ul role="menu" className="absolute right-0 bottom-full mb-[6px] m-0 p-[4px] list-none w-[260px] rounded-panel border border-line shadow-[var(--e2)] flex flex-col"
+                    style={{ background: "var(--surface)" }}>
+                  {(Object.keys(MODES) as (keyof typeof MODES)[]).map((key) => (
+                    <li key={key} role="menuitemradio" aria-checked={mode === key} aria-label={MODES[key].label}
+                        onClick={() => { onMode(key); setPicking(false); }}
+                        className="flex flex-col gap-[2px] px-[8px] py-[6px] rounded-control cursor-pointer hover:bg-[var(--hover)]">
+                      <span className="text-[12.5px] font-semibold text-ink">{mode === key ? "✓ " : ""}{MODES[key].label}</span>
+                      <span className="text-[11.5px] text-ink-3">{MODES[key].says}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </span>
+          )}
           {stopping ? (
             <button type="button" aria-label="Stop" onClick={onStop}
                     className="grid place-items-center w-[30px] h-[30px] p-0 rounded-full border-0 cursor-pointer

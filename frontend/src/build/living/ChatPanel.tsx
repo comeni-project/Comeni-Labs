@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 
 import type { AuthoringSession } from "../../api/types";
-import { ActionArea, waitingQuestion } from "../../chat/ActionArea";
+import { ActionArea, waitingPermission, waitingQuestion } from "../../chat/ActionArea";
 import { Chat } from "../../chat/Chat";
 import type { AgentEvent } from "../../chat/events";
 import { useAgentStream } from "../../chat/useAgentStream";
@@ -16,7 +16,8 @@ import { Queue, waiting } from "../../chat/Queue";
  *  **The rail's height is the layout's, never its content's** (`--rail-h` in `main.css`): the
  *  thread scrolls inside it, so a reply landing does not push the page or the canvas around. */
 export function ChatPanel({
-  session, sending, composer, onCompose, onSay, onStop, onWithdraw, onRevoke, onAnswer, onRetry, notices, onStep, embedded = false,
+  session, sending, composer, onCompose, onSay, onStop, onWithdraw, onRevoke, onPermit, onMode, onAnswer, onRetry, notices,
+  onStep, embedded = false,
 }: {
   session: AuthoringSession;
   sending: string[];
@@ -29,6 +30,10 @@ export function ChatPanel({
   onWithdraw?: (seq: number, text: string) => void;
   /** Take back changes a turn made. */
   onRevoke?: (revisions: string[], since: number) => void;
+  /** Allow or deny the changes a waiting turn holds (Ask first). */
+  onPermit?: (seq: number, allow: boolean) => void;
+  /** Whether the agent asks before it changes the pipeline. */
+  onMode?: (mode: "review_after" | "ask_first") => void;
   onAnswer: (questionId: string, value: AnswerValue) => void;
   onRetry: (seq: number) => void;
   notices: React.ReactNode;
@@ -78,12 +83,14 @@ export function ChatPanel({
                 sending={sending} onRetry={onRetry} onStep={onStep} onRevoke={onRevoke} />
         )}
       </div>
-      <ActionArea question={waitingQuestion(session.turns, events, session.working)} onAnswer={onAnswer} />
+      <ActionArea question={waitingQuestion(session.turns, events, session.working)}
+                  permission={waitingPermission(session.turns, events)} onAnswer={onAnswer} onPermit={onPermit} />
       <Queue messages={queued} onWithdraw={(seq, text) => onWithdraw?.(seq, text)} onSendNow={() => onStop?.()} />
       <div className="px-[16px] pt-[8px] pb-[16px] border-t" style={{ borderColor: "var(--line)" }}>
         <Input value={composer} onChange={onCompose} onSend={onSay} onStop={() => onStop?.()}
                working={session.working} disabled={session.retired} model={session.model ?? null}
                usage={lastUsage(events)} mentionable={mentionable(session)}
+               mode={onMode ? session.mode ?? "review_after" : undefined} onMode={onMode}
                placeholder={session.working
                  ? "Say more while it works · it reads this next" : "Ask anything · @ to point at a step · Enter to send"} />
       </div>

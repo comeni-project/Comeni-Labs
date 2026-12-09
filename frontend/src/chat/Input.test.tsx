@@ -92,3 +92,14 @@ describe("commands", () => {
     expect(onSend).toHaveBeenCalledWith("/compact", []);
   });
 });
+
+describe("the mode", () => {
+  it("shows Review after by default and switches to Ask first", () => {
+    const onMode = vi.fn();
+    render(<MemoryRouter><Input value="" onChange={vi.fn()} onSend={vi.fn()} onStop={vi.fn()} working={false}
+                                model={null} usage={null} mentionable={[]} mode="review_after" onMode={onMode} /></MemoryRouter>);
+    fireEvent.click(screen.getByRole("button", { name: /Review after/ }));
+    fireEvent.click(screen.getByRole("menuitemradio", { name: /Ask first/ }));
+    expect(onMode).toHaveBeenCalledWith("ask_first");
+  });
+});

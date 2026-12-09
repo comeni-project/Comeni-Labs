@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent } from "@testing-library/react";
 
 import type { AuthoringTurn } from "../api/types";
-import { ActionArea, waitingQuestion } from "./ActionArea";
+import { ActionArea, waitingPermission, waitingQuestion } from "./ActionArea";
 import { Card } from "./Card";
 import { call, card, ended, reset, result, said } from "./testEvents";
 
@@ -43,5 +43,31 @@ describe("the action area", () => {
     const events = [said(1, "x"), question(), ended(2, "asked"), said(3, "never mind")];
     expect(waitingQuestion([person(1), agent(2), person(3)], events, false)).toBeNull();
     expect(waitingQuestion([person(1), agent(2)], [said(1, "x"), question()], true)).toBeNull();
+  });
+});
+
+describe("a turn waiting for permission", () => {
+  const held = () => card(2, "permission", { calls: [
+    { call_id: "c", name: "choose_tool", arguments: {}, label: "Chose HISAT2 for alignment.bam", because: "little memory" },
+  ] });
+  const waitingTurn = (): AuthoringTurn => ({ seq: 2, role: "assistant", state: "waiting", text: "", base_revision: 0, at: AT });
+
+  it("is pinned with each change and its reason, and Allow or Deny answers it", () => {
+    const events = [said(1, "x"), call(2, "choose_tool", "c"), held(), ended(2, "answered")];
+    const waiting = waitingPermission([person(1), waitingTurn()], events);
+    expect(waiting?.seq).toBe(2);
+    const onPermit = vi.fn();
+    render(<MemoryRouter><ActionArea question={null} permission={waiting} onAnswer={vi.fn()} onPermit={onPermit} /></MemoryRouter>);
+    const pinned = screen.getByRole("group", { name: "Ask first: change the pipeline?" });
+    expect(pinned).toHaveTextContent("Chose HISAT2 for alignment.bam");
+    expect(pinned).toHaveTextContent("little memory");
+    fireEvent.click(within(pinned).getByRole("button", { name: "Allow" }));
+    expect(onPermit).toHaveBeenCalledWith(2, true);
+    fireEvent.click(within(pinned).getByRole("button", { name: "Deny" }));
+    expect(onPermit).toHaveBeenCalledWith(2, false);
+  });
+
+  it("is nothing once the turn is no longer waiting", () => {
+    expect(waitingPermission([person(1), agent(2)], [said(1, "x"), held()])).toBeNull();
   });
 });

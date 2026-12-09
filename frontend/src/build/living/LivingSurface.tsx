@@ -37,7 +37,7 @@ import { valuesOf } from "./values";
  * first in the document for a screen reader. The panel stacks; it never overlays the graph.
  */
 export function LivingSurface({
-  session, graph, preview, selected, onSelect, composer, onCompose, sending, onSay, onStop, onWithdraw, onRevoke, onAnswer, onRetry,
+  session, graph, preview, selected, onSelect, composer, onCompose, sending, onSay, onStop, onWithdraw, onRevoke, onPermit, onMode, onAnswer, onRetry,
   onReviewed, notice = null, onDismiss, onSetParam, onSwitchInput, onWhole, onEdit, onAddStep,
   onRename, onTidy, run = null,
 }: {
@@ -57,6 +57,10 @@ export function LivingSurface({
   onWithdraw?: (seq: number, text: string) => void;
   /** Take back changes a turn made. */
   onRevoke?: (revisions: string[], since: number) => void;
+  /** Allow or deny the changes a waiting turn holds (Ask first). */
+  onPermit?: (seq: number, allow: boolean) => void;
+  /** Whether the agent asks before it changes the pipeline. */
+  onMode?: (mode: "review_after" | "ask_first") => void;
   onAnswer: (questionId: string, value: AnswerValue) => void;
   onRetry: (seq: number) => void;
   onReviewed: (node: string) => void;
@@ -212,7 +216,8 @@ export function LivingSurface({
     </>
   );
 
-  const talk = { session, sending, composer, onCompose, onSay, onStop, onWithdraw, onRevoke, onAnswer, onRetry, notices: null };
+  const talk = { session, sending, composer, onCompose, onSay, onStop, onWithdraw, onRevoke, onPermit, onMode, onAnswer, onRetry,
+    notices: null };
   const chosen = carded ?? (present(selected) ? selected : null);
   const runnable = run !== null && !session.retired;
 

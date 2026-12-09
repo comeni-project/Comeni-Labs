@@ -186,6 +186,12 @@ export function useAuthoringSession(sessionId: string, options: { pollMs?: numbe
     say: (text: string, mentions?: string[]) => say.mutate({ text, mentions }),
     /** Stop the agent's turn at its next step. */
     stop: () => void post(`/pipeline/authoring/${sessionId}/stop`, {}).then(() => refresh(), refused),
+    /** Allow or deny the changes a waiting turn holds (Ask first). */
+    permit: (seq: number, allow: boolean) => void post(`/pipeline/authoring/${sessionId}/turns/${seq}/permission`,
+      { allow }).then(() => refresh(), refused),
+    /** Whether the agent asks before it changes the pipeline. */
+    setMode: (mode: "review_after" | "ask_first") => void post(`/pipeline/authoring/${sessionId}/mode`, { mode })
+      .then(() => refresh(), refused),
     /** Take back changes a turn made: put back as they stood before it, as the person's. */
     revoke: (revisions: string[], since: number) => void post(`/pipeline/authoring/${sessionId}/revoke`,
       { revisions, since }).then(() => refresh(), refused),

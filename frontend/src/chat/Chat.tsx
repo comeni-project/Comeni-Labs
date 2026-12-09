@@ -177,6 +177,10 @@ function TurnCard({ kind, body, onRevoke }: {
   if (kind === "question") {
     return <p className="m-0 text-[12.5px] text-ink-3">Asked: {String(body.question ?? "")}</p>;
   }
+  if (kind === "permission") {
+    const n = ((body.calls as unknown[] | undefined) ?? []).length;
+    return <p className="m-0 text-[12.5px] text-ink-3">Asked to make {n === 1 ? "a change" : `${n} changes`} (Ask first)</p>;
+  }
   if (kind === "command") {
     return <CommandCard command={String(body.command ?? "")} readOnly={Boolean(body.read_only)}
                         because={String(body.because ?? "")} />;
