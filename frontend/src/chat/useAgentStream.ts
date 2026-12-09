@@ -7,7 +7,17 @@ import { merged, type AgentEvent } from "./events";
  *  A turn's streamed text is dropped once its whole `text` event is here, from either side.
  *  When the stream drops, the browser reconnects on its own; meanwhile the page's own polling of
  *  the session keeps the record coming, so nothing waits on the stream. */
-export function useAgentStream(sessionId: string, recorded: AgentEvent[]) {
+export function useAgentStream(sessionId: string, recorded: AgentEvent[], options: {
+  /** The turns the page lists, from its read of the session. */
+  knownTurns?: number[];
+  /** A live event belongs to a turn the page does not list (another tab, the engine, the
+   *  Console spoke): read the session again. */
+  onUnknownTurn?: () => void;
+} = {}) {
+  const known = useRef<Set<number> | null>(null);
+  known.current = options.knownTurns ? new Set(options.knownTurns) : null;
+  const unknown = useRef(options.onUnknownTurn);
+  unknown.current = options.onUnknownTurn;
   const [live, setLive] = useState<AgentEvent[]>([]);
   const [pieces, setPieces] = useState<Record<number, string>>({});
   const [connected, setConnected] = useState(false);
@@ -22,6 +32,10 @@ export function useAgentStream(sessionId: string, recorded: AgentEvent[]) {
       setConnected(true);
       const event = JSON.parse(message.data) as AgentEvent;
       setLive((had) => (had.some((e) => e.seq === event.seq) ? had : [...had, event]));
+      if (known.current && !known.current.has(event.turn)) {
+        known.current.add(event.turn);
+        unknown.current?.();
+      }
     };
     source.addEventListener("delta", (message) => {
       setConnected(true);

@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 
 import type { AuthoringSession } from "../../api/types";
@@ -37,7 +38,11 @@ export function ChatPanel({
   // **Follow the newest line, unless the person scrolled up to read.**
   const scroller = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
-  const { events, streaming } = useAgentStream(session.id, (session.events ?? []) as AgentEvent[]);
+  const client = useQueryClient();
+  const { events, streaming } = useAgentStream(session.id, (session.events ?? []) as AgentEvent[], {
+    knownTurns: session.turns.map((t) => t.seq),
+    onUnknownTurn: () => void client.invalidateQueries({ queryKey: ["authoring", session.id] }),
+  });
   // Messages waiting their turn are drawn above the input, not in the thread.
   const queued = waiting(session.turns);
   const behind = new Set(queued.flatMap((t) => [t.seq, t.seq + 1]));

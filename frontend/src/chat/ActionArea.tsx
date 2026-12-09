@@ -29,7 +29,7 @@ export function ActionArea({ question, onAnswer }: {
   return (
     <div aria-label="waiting for you" className="px-[16px] pt-[10px]">
       <Card icon="question" title="Question for you">
-        <AgentQuestion question={question} onAnswer={onAnswer} />
+        <AgentQuestion question={question} onAnswer={onAnswer} bare />
       </Card>
     </div>
   );

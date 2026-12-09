@@ -18,16 +18,19 @@ export type AnswerValue = string | number | boolean;
 /** **A question the agent put to the person** (#463), drawn in the shape of answer it takes:
  *  options as buttons, a number with its unit, yes or no, a pointer to Data, or words. Answering sends
  *  the answer as the person's next turn; typing in the composer instead is always fine too. */
-export function AgentQuestion({ question, onAnswer, disabled = false }: {
+export function AgentQuestion({ question, onAnswer, disabled = false, bare = false }: {
   question: Question;
   onAnswer: (questionId: string, value: AnswerValue) => void;
   disabled?: boolean;
+  /** Drawn inside a card, which is its frame: no border of its own. */
+  bare?: boolean;
 }) {
   const answer = (value: AnswerValue) => onAnswer(question.id, value);
   const { draft } = useParams();
   return (
     <fieldset aria-label={question.question} disabled={disabled}
-              className="m-0 px-[14px] py-[12px] rounded-panel border flex flex-col gap-[10px] min-w-0"
+              className={bare ? "m-0 p-0 border-0 flex flex-col gap-[10px] min-w-0"
+                : "m-0 px-[14px] py-[12px] rounded-panel border flex flex-col gap-[10px] min-w-0"}
               style={{ borderColor: "var(--now-line)", background: "var(--surface)" }}>
       <legend className="sr-only">{question.question}</legend>
       <p aria-hidden className="m-0 text-[13.5px] font-semibold text-ink">{question.question}</p>

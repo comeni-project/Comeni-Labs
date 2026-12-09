@@ -84,3 +84,12 @@ it("works without a stream where the browser has none", () => {
   expect(result.current.events).toHaveLength(1);
   expect(result.current.connected).toBe(false);
 });
+
+it("tells the page when a live event belongs to a turn it does not list", () => {
+  const onUnknownTurn = vi.fn();
+  renderHook(() => useAgentStream("s1", [said(1, "hi")], { knownTurns: [1], onUnknownTurn }));
+  act(() => FakeSource.made[0].onmessage?.({ data: JSON.stringify(said(3, "and trim first")) }));
+  expect(onUnknownTurn).toHaveBeenCalledTimes(1);
+  act(() => FakeSource.made[0].onmessage?.({ data: JSON.stringify(text(1, "hello")) }));
+  expect(onUnknownTurn).toHaveBeenCalledTimes(1);
+});

@@ -1,4 +1,6 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 
@@ -6,6 +8,9 @@ import { ChatPanel } from "./ChatPanel";
 import { LivingNode } from "./LivingNode";
 import { StepCard } from "./StepCard";
 import { FAKE_SESSION, FAKE_STEPS } from "./fake";
+
+const withClient = (ui: ReactNode) => (
+  <QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>);
 
 describe("the build panel", () => {
   it("marks a step the AI chose until it is reviewed", () => {
@@ -26,8 +31,8 @@ describe("the build panel", () => {
   });
 
   it("keeps the chat height fixed: a new message does not resize the rail", () => {
-    render(<ChatPanel session={FAKE_SESSION} sending={[]} composer="" onCompose={vi.fn()} onSay={vi.fn()}
-                      onAnswer={vi.fn()} onRetry={vi.fn()} notices={null} />);
+    render(withClient(<MemoryRouter><ChatPanel session={FAKE_SESSION} sending={[]} composer="" onCompose={vi.fn()}
+                      onSay={vi.fn()} onAnswer={vi.fn()} onRetry={vi.fn()} notices={null} /></MemoryRouter>));
     const rail = screen.getByRole("region", { name: "build panel" });
     expect(rail.style.height).toBe("var(--rail-h)");
     expect(screen.getByTestId("thread-scroll").style.overflowY).toBe("auto");
@@ -37,8 +42,9 @@ describe("the build panel", () => {
     const turns = FAKE_SESSION.turns.slice(0, 2);
     const events = (FAKE_SESSION.events ?? []).filter((e) => e.turn <= 1);
     const onAnswer = vi.fn();
-    render(<MemoryRouter><ChatPanel session={{ ...FAKE_SESSION, turns, events, working: false }} sending={[]} composer=""
-                      onCompose={vi.fn()} onSay={vi.fn()} onAnswer={onAnswer} onRetry={vi.fn()} notices={null} /></MemoryRouter>);
+    render(withClient(<MemoryRouter><ChatPanel session={{ ...FAKE_SESSION, turns, events, working: false }} sending={[]}
+                      composer="" onCompose={vi.fn()} onSay={vi.fn()} onAnswer={onAnswer} onRetry={vi.fn()}
+                      notices={null} /></MemoryRouter>));
     const waiting = screen.getByLabelText("waiting for you");
     expect(screen.getByTestId("thread-scroll")).not.toContainElement(waiting);
     fireEvent.click(within(waiting).getByRole("button", { name: "reverse-stranded" }));
