@@ -409,3 +409,32 @@ input: muted *Review after*, `--needs-you`-tinted *Ask first*.
   back and the canvas rebuilds; a second Revoke is refused with `MI0233`. Fixed on the way: the
   subject's raw JSON key and "not set" for a rule's choice. `make check` (4423 passed) and
   `make guards` green.
+- Slice 4: `/compact` is a person turn whose answer summarises instead of calling the agent; a
+  turn whose last call filled more than 75% of the window summarises everything before the
+  person's new words first. The summary is one call through `builder_agent` with its own prompt
+  (`compaction.md`, `builder.compaction.v1`) and a new builder purpose, `compaction` (migration);
+  empty → `MI0234`; an automatic one that fails lets the turn answer from the whole history. The
+  door's payload (`request_of`) carries the summary in place of what it covers, as history does.
+  `agent_history_turns` is gone. The context ring drops to a compaction's size. Walked with a
+  scripted summary (2026-12-09); `make check` (4430 passed) and `make guards` green.
+- Slice 5: the mode is `pipeline_authoring_session.mode` (`AgentMode`, migration) set by
+  `POST …/mode`; a held turn is `TurnState.WAITING` (migration); allow or deny is
+  `POST …/turns/{seq}/permission` (`MI0235` for a turn not waiting) and resumes the same turn as a
+  new job with the same job id, so the sweep recognises it. **Allow is the primary button** (a
+  one-time permission, as Copilot does), Deny secondary. Walked 2026-12-09: the switch, the pinned
+  card with the agent's reason, and Allow applying the change; the real model then hit the usage
+  limit, as expected. `make check` (4440 passed + the regenerated architecture) and `make guards`
+  green.
+- **Not measured yet.** The v7/v8 measurement (operator's choice: once, after slice 4) is set up
+  in two worktrees (`main` and this branch) with their own databases, but the ChatGPT Plus
+  account's weekly usage limit is reached (resets about 2026-12-10, 14:16 UTC). Every attempt
+  failed before spending tokens.
+
+## Deferred minors
+
+- A change held in *Ask first* reads "Chose a tool" in the folded line before it was allowed.
+- When allowed changes are applied and the turn then fails before building, the canvas shows the
+  old pipeline until something rebuilds, and Retry re-runs the turn with the change kept.
+- Revoke stays offered on a card whose changes were already taken back; a second click is refused
+  with `MI0233`.
+- Facts the agent recorded are not listed on "Changed the pipeline" or revocable.

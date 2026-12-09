@@ -21,7 +21,7 @@ model {
   comeni.app.frontend.build -[uses]-> comeni.app.frontend.analysis 'imports AddStep, InputFrom, SidePanel and 2 more'
   comeni.app.frontend.build -[uses]-> comeni.app.frontend.api 'imports AuthoringCall, AuthoringEdited, AuthoringPreview and 27 more'
   comeni.app.frontend.build -[uses]-> comeni.app.frontend.app 'imports analysisAddress, RailControls'
-  comeni.app.frontend.build -[uses]-> comeni.app.frontend.chat 'imports ActionArea, AgentEvent, Chat and 6 more'
+  comeni.app.frontend.build -[uses]-> comeni.app.frontend.chat 'imports ActionArea, AgentEvent, Chat and 7 more'
   comeni.app.frontend.build -[uses]-> comeni.app.frontend.preferences 'imports useBrowserSetting'
   comeni.app.frontend.build -[uses]-> comeni.app.frontend.ui 'imports Failed, Loading, spelledStates'
   comeni.app.frontend.chat -[uses]-> comeni.app.frontend.api 'imports AuthoringTurn, components'
