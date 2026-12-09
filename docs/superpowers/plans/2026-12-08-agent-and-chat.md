@@ -394,3 +394,18 @@ input: muted *Review after*, `--needs-you`-tinted *Ask first*.
   question, the failure card, the queue and withdraw all as designed. **Found and fixed**: an
   idle page never saw turns added by someone else; a live event for an unlisted turn now makes
   it read the session again. `make check` (4416 passed) and `make guards` green.
+- Slice 3, on `feat/chat-cards` (not a separate branch; one PR at the end either way). **Revoke
+  goes through `changes.restore` → `decisions.restore`**, one generic function over the families
+  in `_FIELDS`: a subject is written back as it stood at the turn's starting decision sequence
+  (the card carries `since`), or withdrawn if it had nothing, as the person's; all or nothing,
+  `MI0233` if any changed again since. `DecisionChange` has per-kind fields that a revoke would
+  have had to reconstruct family by family. Facts the agent recorded (the `fact` family, written
+  through observations) are not listed or revocable in this slice.
+- Slice 3: `pipeline.yml` before and after come from **the session's blueprint**, not
+  `drafts.preview`, which reads "outdated" (empty) after a turn's own build in some states.
+- Slice 3, walk (2026-12-09, a scripted turn through the real loop on the example goal): the card
+  lists "Tool for alignment.bam", the rule's choice struck through, HISAT2 highlighted, the
+  agent's reason; Show the file marks 36 changes with the strip and stepper; Revoke puts STAR
+  back and the canvas rebuilds; a second Revoke is refused with `MI0233`. Fixed on the way: the
+  subject's raw JSON key and "not set" for a rule's choice. `make check` (4423 passed) and
+  `make guards` green.
