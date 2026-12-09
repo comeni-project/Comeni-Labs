@@ -186,6 +186,9 @@ export function useAuthoringSession(sessionId: string, options: { pollMs?: numbe
     say: (text: string, mentions?: string[]) => say.mutate({ text, mentions }),
     /** Stop the agent's turn at its next step. */
     stop: () => void post(`/pipeline/authoring/${sessionId}/stop`, {}).then(() => refresh(), refused),
+    /** Take back changes a turn made: put back as they stood before it, as the person's. */
+    revoke: (revisions: string[], since: number) => void post(`/pipeline/authoring/${sessionId}/revoke`,
+      { revisions, since }).then(() => refresh(), refused),
     /** Take back a message still waiting for its answer, into the box. */
     withdraw: (seq: number, text: string) => void remove(`/pipeline/authoring/${sessionId}/turns/${seq}`)
       .then(() => { compose(text); return refresh(); }, refused),

@@ -16,7 +16,7 @@ import { Queue, waiting } from "../../chat/Queue";
  *  **The rail's height is the layout's, never its content's** (`--rail-h` in `main.css`): the
  *  thread scrolls inside it, so a reply landing does not push the page or the canvas around. */
 export function ChatPanel({
-  session, sending, composer, onCompose, onSay, onStop, onWithdraw, onAnswer, onRetry, notices, onStep, embedded = false,
+  session, sending, composer, onCompose, onSay, onStop, onWithdraw, onRevoke, onAnswer, onRetry, notices, onStep, embedded = false,
 }: {
   session: AuthoringSession;
   sending: string[];
@@ -27,6 +27,8 @@ export function ChatPanel({
   onStop?: () => void;
   /** Take back a message still waiting for its answer. */
   onWithdraw?: (seq: number, text: string) => void;
+  /** Take back changes a turn made. */
+  onRevoke?: (revisions: string[], since: number) => void;
   onAnswer: (questionId: string, value: AnswerValue) => void;
   onRetry: (seq: number) => void;
   notices: React.ReactNode;
@@ -73,7 +75,7 @@ export function ChatPanel({
           </p>
         ) : (
           <Chat turns={shown} events={events} streaming={streaming}
-                sending={sending} onRetry={onRetry} onStep={onStep} />
+                sending={sending} onRetry={onRetry} onStep={onStep} onRevoke={onRevoke} />
         )}
       </div>
       <ActionArea question={waitingQuestion(session.turns, events, session.working)} onAnswer={onAnswer} />

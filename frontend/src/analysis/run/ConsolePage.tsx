@@ -263,7 +263,7 @@ function Talk({ sessionId, runId, cwd, base, shell }: {
       <ChatPanel embedded session={living.session} sending={living.sending} composer={living.composer}
                  onCompose={living.compose}
                  onSay={(text) => { asked.current = true; void context().then((seen) => living.sayWith(text, seen)); }}
-                 onStop={living.stop} onWithdraw={living.withdraw}
+                 onStop={living.stop} onWithdraw={living.withdraw} onRevoke={living.revoke}
                  onAnswer={living.answer} onRetry={living.retry} notices={null} />
     </div>
   );

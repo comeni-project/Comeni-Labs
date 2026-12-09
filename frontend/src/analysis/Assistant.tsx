@@ -90,7 +90,7 @@ function Talk({ sessionId }: { draftId: string; sessionId: string }) {
     <div className="flex flex-col flex-1 min-h-0">
       <div className="flex-1 min-h-0 flex flex-col">
         <ChatPanel embedded session={living.session} sending={living.sending} composer={living.composer}
-                   onCompose={living.compose} onSay={living.say} onStop={living.stop} onWithdraw={living.withdraw} onAnswer={living.answer} onRetry={living.retry}
+                   onCompose={living.compose} onSay={living.say} onStop={living.stop} onWithdraw={living.withdraw} onRevoke={living.revoke} onAnswer={living.answer} onRetry={living.retry}
                    notices={null} />
       </div>
       <p className="m-0 px-[14px] py-2 border-t border-line-soft text-[11.5px] text-ink-3">
