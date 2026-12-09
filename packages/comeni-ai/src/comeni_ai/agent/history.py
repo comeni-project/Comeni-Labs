@@ -22,6 +22,7 @@ from comeni_ai.agent.events import (
     Text,
     ToolCalled,
     ToolReturned,
+    TurnEnd,
     Used,
 )
 
@@ -90,7 +91,9 @@ def messages(system: str, events: Sequence[Event], *, keep_whole: int = 3,
             close_round()
             flush_text()
             out.append({"role": "user", "content": person(event)})
-        elif isinstance(event, Used | Ended):
+        elif isinstance(event, Used) or (isinstance(event, Ended)
+                                          and event.reason is not TurnEnd.WAITING):
+            # A turn that waits on the person is not over: its held calls' results follow.
             close_round()
     close_round()
     flush_text()

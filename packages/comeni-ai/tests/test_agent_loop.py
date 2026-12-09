@@ -266,3 +266,62 @@ def test_a_note_that_raises_fails_the_turn_rather_than_leaving_it_pending():
     assert sink.events[-1].code == "MI0220"
     assert sink.events[-2] == ToolReturned(turn=1, call_id="c1", name="add", ok=False,
                                            refusal="MI0220")
+
+
+WRITES = Toolset([
+    Tool("add", "Add two numbers.", Sum, _add),
+    Tool("write", "Change something.", Sum, _add, writes=True),
+])
+
+
+def test_ask_first_holds_the_writes_of_a_reply_and_runs_its_reads():
+    mixed = AgentReply(calls=[ToolCall(id="r", name="add", arguments={"a": 1, "b": 1}),
+                              ToolCall(id="w1", name="write", arguments={"a": 2, "b": 2}),
+                              ToolCall(id="w2", name="write", arguments={"a": 3, "b": 3})])
+    transport = ScriptedAgentTransport([mixed])
+    loop = ComeniLoop(transport, ACCESS, WRITES, max_steps=4, max_tokens=1000, ask_first=True)
+    end, sink = _run(loop)
+    assert end is TurnEnd.WAITING
+    results = [e for e in sink.events if isinstance(e, ToolReturned)]
+    assert [r.call_id for r in results] == ["r"], "the read ran; the writes wait"
+    card = next(e for e in sink.events if isinstance(e, Card))
+    assert card.card == "permission"
+    assert [c["call_id"] for c in card.body["calls"]] == ["w1", "w2"]
+    assert len(transport.sent) == 1
+
+
+def test_allowing_runs_the_held_writes_and_goes_on():
+    held = [Said(turn=0, text="go"),
+            ToolCalled(turn=1, call_id="w1", name="write", arguments={"a": 2, "b": 2}),
+            Card(turn=1, card="permission", body={"calls": [{"call_id": "w1"}]}),
+            Ended(turn=1, reason=TurnEnd.WAITING)]
+    transport = ScriptedAgentTransport([AgentReply(text="done")])
+    loop = ComeniLoop(transport, ACCESS, WRITES, max_steps=4, max_tokens=1000, ask_first=True)
+    sink = MemorySink()
+    end = loop.run_turn(1, "system", held, None, sink, Never(), resume=True)
+    assert end is TurnEnd.ANSWERED
+    assert sink.events[0] == ToolReturned(turn=1, call_id="w1", name="write", ok=True,
+                                          view={"kind": "total", "total": 4})
+    assert transport.sent[0][-2]["tool_calls"][0]["id"] == "w1"
+    assert transport.sent[0][-1]["tool_call_id"] == "w1"
+
+
+def test_denying_tells_the_model_the_person_declined():
+    held = [Said(turn=0, text="go"),
+            ToolCalled(turn=1, call_id="w1", name="write", arguments={"a": 2, "b": 2}),
+            Ended(turn=1, reason=TurnEnd.WAITING)]
+    transport = ScriptedAgentTransport([AgentReply(text="I will not change it.")])
+    loop = ComeniLoop(transport, ACCESS, WRITES, max_steps=4, max_tokens=1000, ask_first=True)
+    sink = MemorySink()
+    loop.run_turn(1, "system", held, None, sink, Never(), resume=False)
+    assert sink.events[0] == ToolReturned(turn=1, call_id="w1", name="write", ok=False,
+                                          refusal="the person declined this change")
+    assert "declined" in transport.sent[0][-1]["content"]
+
+
+def test_review_after_runs_writes_at_once():
+    writes = AgentReply(calls=[ToolCall(id="w", name="write", arguments={"a": 1, "b": 1})])
+    loop = ComeniLoop(ScriptedAgentTransport([writes, AgentReply(text="ok")]), ACCESS, WRITES,
+                      max_steps=4, max_tokens=1000)
+    end, sink = _run(loop)
+    assert end is TurnEnd.ANSWERED and not any(isinstance(e, Card) for e in sink.events)
