@@ -12,9 +12,25 @@ const FAMILY: Record<string, string> = {
   exclusion: "Left out", source: "Source", optional_input: "Optional input", whole: "Kept whole",
 };
 
+/** Families a rule decides when nobody has: their absence is the rule's choice, not nothing. */
+const RULED = new Set(["parameter", "producer", "source", "optional_input"]);
+
+/** A subject's key as a person reads it: a site's type and states, not its stored JSON. */
+function named(key: string): string {
+  try {
+    const site = JSON.parse(key) as { type_id?: string; states?: string[] };
+    if (site && typeof site.type_id === "string") {
+      return site.states?.length ? `${site.type_id} (${site.states.join(", ")})` : site.type_id;
+    }
+  } catch {
+    // A plain key reads as it is.
+  }
+  return key;
+}
+
 /** A decision's value in a few words: what its family is about. */
 function shown(family: string, fields: Fields): string {
-  if (fields === null) return "not set";
+  if (fields === null) return RULED.has(family) ? "the rule's choice" : "not set";
   const pick: Record<string, string> = {
     parameter: "value", producer: "contract", source: "producer", optional_input: "state",
   };
@@ -60,7 +76,7 @@ export function FilesChanged({ body, onRevoke }: {
           </>}>
       <ul className="m-0 p-0 flex flex-col gap-[8px]">
         {body.changes.map((change) => {
-          const label = `${FAMILY[change.family] ?? change.family} ${change.key}`;
+          const label = `${FAMILY[change.family] ?? change.family} ${named(change.key)}`;
           return (
             <li key={change.revision} aria-label={label} className="list-none flex flex-col gap-[2px]">
               <div className="flex flex-wrap items-center gap-[6px] text-[12.5px]">

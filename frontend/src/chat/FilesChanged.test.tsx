@@ -9,7 +9,7 @@ const BODY = {
   before: "steps:\n  - id: star_align\n    min_mqs: 10\n",
   after: "steps:\n  - id: hisat2_align\n    min_mqs: 20\n  - id: sort\n",
   changes: [
-    { family: "producer", key: "alignment.bam", before: { type_id: "alignment.bam", states: [], contract: "nf-core/star/align@2.7.11b" },
+    { family: "producer", key: '{"states":[],"type_id":"alignment.bam"}', before: { type_id: "alignment.bam", states: [], contract: "nf-core/star/align@2.7.11b" },
       after: { type_id: "alignment.bam", states: [], contract: "nf-core/hisat2/align@2.2.2" }, revision: "r1", because: "little memory" },
     { family: "parameter", key: "min_mqs", before: null, after: { name: "min_mqs", value: 20 }, revision: "r2", because: "stricter" },
   ],
@@ -27,7 +27,7 @@ describe("what a turn changed", () => {
     expect(within(tool).getByText("AI")).toBeVisible();
     expect(tool).toHaveTextContent("little memory");
     const setting = within(card).getByRole("listitem", { name: "Setting min_mqs" });
-    expect(within(setting).getByTestId("before")).toHaveTextContent("not set");
+    expect(within(setting).getByTestId("before")).toHaveTextContent("the rule's choice");
   });
 
   it("takes back one change, or the whole turn in reverse order", () => {
