@@ -5620,6 +5620,11 @@ export interface components {
             /** Text */
             text: string;
             console?: components["schemas"]["ConsoleContext"] | null;
+            /**
+             * Mentions
+             * @default []
+             */
+            mentions: string[];
         };
         /** Scan */
         Scan: {

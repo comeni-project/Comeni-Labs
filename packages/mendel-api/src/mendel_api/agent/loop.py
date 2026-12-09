@@ -95,7 +95,8 @@ def cache_key(session_id: str) -> str:
     return hashlib.sha256(f"comeni-builder:{session_id}".encode()).hexdigest()[:32]
 
 
-def add_person_turn(session_id: str, text: str, console=None) -> int:
+def add_person_turn(session_id: str, text: str, console=None, *,
+                    mentions: list[str] | None = None) -> int:
     """The person's words, recorded, and the agent's turn waiting to answer them: its `seq`."""
     with session_scope() as db:
         row = db.get(PipelineAuthoringSession, session_id, with_for_update=True)
@@ -116,7 +117,8 @@ def add_person_turn(session_id: str, text: str, console=None) -> int:
     if console is not None:
         seen = console.block(seq + 1)
         extra = {"console": {k: seen[k] for k in ("run", "console", "shell")}}
-    record.PostgresRedisSink(session_id).emit(Said(turn=seq + 1, text=text, extra=extra))
+    record.PostgresRedisSink(session_id).emit(Said(turn=seq + 1, text=text,
+                                                   mentions=list(mentions or []), extra=extra))
     return seq + 2
 
 

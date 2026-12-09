@@ -64,6 +64,10 @@ class SayToAuthoring(BaseModel):
     text: Prose = Field(min_length=1)
     console: ConsoleContext | None = None
     """What the person saw on Run → Console, carried by the page with their words (#511)."""
+    mentions: list[Annotated[str, Field(pattern=r"^[A-Za-z0-9_.-]{1,128}$")]] = Field(
+        default=[], max_length=20)
+    """What the person pointed at with @: a step's id, or `<step>.<setting>`. Ids only: never a
+    path, a sample or a file."""
 
 
 class AnswerQuestion(BaseModel):
@@ -439,7 +443,7 @@ def list_calls(session_id: str) -> list[AuthoringCallView]:
     responses=REFUSES,
 )
 async def say(session_id: str, body: SayToAuthoring) -> AuthoringSaid:
-    seq, queued = await chat.say(session_id, body.text, body.console)
+    seq, queued = await chat.say(session_id, body.text, body.console, body.mentions)
     return AuthoringSaid(seq=seq, queued=queued)
 
 

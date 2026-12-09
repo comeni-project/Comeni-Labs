@@ -41,8 +41,9 @@ async def start(prompt: str, who: str) -> tuple[str, bool]:
     return session_id, await _queue(session_id, seq)
 
 
-async def say(session_id: str, text: str, console=None) -> tuple[int, bool]:
-    seq = loop.add_person_turn(session_id, text, console)
+async def say(session_id: str, text: str, console=None,
+              mentions: list[str] | None = None) -> tuple[int, bool]:
+    seq = loop.add_person_turn(session_id, text, console, mentions=mentions or [])
     return seq, await _queue(session_id, seq)
 
 

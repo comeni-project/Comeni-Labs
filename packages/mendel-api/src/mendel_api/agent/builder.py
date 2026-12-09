@@ -124,13 +124,22 @@ def annotator(session_id: str):
     return annotate
 
 
-def person(said: Said) -> str:
-    """The person's words as the model reads them, with what Run → Console showed (#511)."""
-    seen = said.extra.get("console")
-    if not seen:
+def _words(said: Said) -> str:
+    """The person's words and what they pointed at with @, as the model reads them."""
+    if not said.mentions:
         return said.text
+    return f"{said.text}\n\n(Pointed at: {', '.join(said.mentions)})"
+
+
+def person(said: Said) -> str:
+    """The person's words as the model reads them, with what they pointed at and what Run →
+    Console showed (#511)."""
+    seen = said.extra.get("console")
+    words = _words(said)
+    if not seen:
+        return words
     shell = f"\n\nThe run's shell, last lines:\n{seen['shell']}" if seen.get("shell") else ""
-    return (f"{said.text}\n\n(On Run → Console, run {seen['run']}. What Nextflow printed, "
+    return (f"{words}\n\n(On Run → Console, run {seen['run']}. What Nextflow printed, "
             f"last lines:\n{seen['console']}{shell})")
 
 
@@ -142,7 +151,7 @@ def request_of(events: Sequence[Event]) -> AgentRequest:
     for event in events:
         if isinstance(event, Said):
             seen = event.extra.get("console")
-            turns.append(AgentTurn(speaker=Speaker.PERSON, content=event.text,
+            turns.append(AgentTurn(speaker=Speaker.PERSON, content=_words(event),
                                    console=ConsoleView.model_validate(seen) if seen else None))
         elif isinstance(event, Text):
             turns.append(AgentTurn(speaker=Speaker.AGENT, content=event.text))

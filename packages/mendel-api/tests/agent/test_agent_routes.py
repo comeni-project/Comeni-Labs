@@ -170,3 +170,28 @@ def test_the_scripted_flow_routes_are_gone(clean, queued):
 
 def _reply(message):
     return AgentReply(text=message)
+
+
+def test_mentions_reach_the_record_and_the_model(clean, queued, monkeypatch):
+    """Step 2, slice 2: what the person pointed at with @ travels as ids, beside their words."""
+    from mendel_api.agent import record
+
+    client = TestClient(create_app())
+    session = client.post(BASE, json={"prompt": "counts"}).json()["session"]
+    pointed = ["star_align", "star_align.threads"]
+    said = client.post(f"{BASE}/{session['id']}/messages",
+                       json={"text": "why this one?", "mentions": pointed})
+    assert said.status_code == 202, said.text
+    [event] = [e for e in record.events(session["id"])
+               if e["kind"] == "said" and e["text"] == "why this one?"]
+    assert event["mentions"] == ["star_align", "star_align.threads"]
+    sent = loop.conversation(session["id"], said.json()["seq"] + 1)
+    assert "(Pointed at: star_align, star_align.threads)" in sent.turns[-1].content
+
+
+def test_a_mention_that_is_not_an_id_is_refused(clean, queued):
+    client = TestClient(create_app())
+    session = client.post(BASE, json={"prompt": "counts"}).json()["session"]
+    refused = client.post(f"{BASE}/{session['id']}/messages",
+                          json={"text": "x", "mentions": ["/home/ana/reads.fq"]})
+    assert refused.status_code == 422
