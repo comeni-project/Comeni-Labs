@@ -61,3 +61,14 @@ describe("a change already taken back", () => {
     expect(screen.queryByRole("button", { name: "Revoke all" })).toBeNull();
   });
 });
+
+describe("a fact the agent recorded", () => {
+  it("reads as the fact and its value", () => {
+    render(<FilesChanged onRevoke={vi.fn()} body={{ ...BODY, changes: [
+      { family: "fact", key: "read_length", before: null, after: { observation_id: "o1", value: 151 }, revision: "r9", because: null },
+    ] }} />);
+    const fact = screen.getByRole("listitem", { name: "Fact read_length" });
+    expect(within(fact).getByTestId("after")).toHaveTextContent("151");
+    expect(within(fact).getByTestId("before")).toHaveTextContent("not set");
+  });
+});

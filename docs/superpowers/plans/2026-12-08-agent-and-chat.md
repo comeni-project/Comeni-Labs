@@ -430,11 +430,14 @@ input: muted *Review after*, `--needs-you`-tinted *Ask first*.
   account's weekly usage limit is reached (resets about 2026-12-10, 14:16 UTC). Every attempt
   failed before spending tokens.
 
-## Deferred minors
+## Deferred minors, fixed (2026-12-09)
 
-- A change held in *Ask first* reads "Chose a tool" in the folded line before it was allowed.
-- When allowed changes are applied and the turn then fails before building, the canvas shows the
-  old pipeline until something rebuilds, and Retry re-runs the turn with the change kept.
-- Revoke stays offered on a card whose changes were already taken back; a second click is refused
-  with `MI0233`.
-- Facts the agent recorded are not listed on "Changed the pipeline" or revocable.
+- A change held in *Ask first* read "Chose a tool" before it was allowed: it reads "waiting for
+  your OK on a change", and its step "waits for your OK".
+- A turn that changed the pipeline and then failed left the canvas stale: it rebuilds, as after a
+  person's change. Retry on a turn that already changed something goes on from its record instead
+  of starting again (a turn that changed nothing still starts again).
+- Revoke stayed offered on changes already taken back: the session read names the revocable
+  revisions (`revocable`), and the card says "changed since" for the others.
+- Facts the agent recorded are listed on "Changed the pipeline" with their observed value, and
+  revocable (`_REVOCABLE`, `_GONE` in `decisions.py`: a fact's field is its observation).

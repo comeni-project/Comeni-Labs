@@ -231,3 +231,16 @@ def test_the_session_says_which_changes_can_still_be_taken_back(clean, monkeypat
     client.post(f"/api/pipeline/authoring/{session_id}/revoke",
                 json={"revisions": [change["revision"]], "since": start})
     assert client.get(f"/api/pipeline/authoring/{session_id}").json()["revocable"] == []
+
+
+def test_a_fact_the_agent_recorded_is_listed_with_its_value_and_can_be_taken_back(clean):
+    draft = _draft()
+    before = [f for f in decisions.read(draft).facts if f.subject == "read_length"]
+    start = _seq(draft)
+    changes.apply(draft, DecisionChange(kind="measurement", subject="read_length", value=151,
+                                        actor="model"), who=AGENT)
+    [fact] = [c for c in decisions.changes_since(draft, start, who=AGENT) if c["family"] == "fact"]
+    assert fact["key"] == "read_length" and fact["after"]["value"] == 151
+    changes.restore(draft, [fact["revision"]], start, who="ana")
+    after = [f for f in decisions.read(draft).facts if f.subject == "read_length"]
+    assert [f.value for f in after] == [f.value for f in before], "as it stood before the turn"

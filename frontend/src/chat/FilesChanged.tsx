@@ -10,6 +10,7 @@ export type ChangedBody = { since: number; added: number; removed: number; befor
 const FAMILY: Record<string, string> = {
   parameter: "Setting", producer: "Tool for", want: "Wanted", input: "Input", role: "Role",
   exclusion: "Left out", source: "Source", optional_input: "Optional input", whole: "Kept whole",
+  fact: "Fact",
 };
 
 /** Families a rule decides when nobody has: their absence is the rule's choice, not nothing. */
@@ -32,7 +33,7 @@ function named(key: string): string {
 function shown(family: string, fields: Fields): string {
   if (fields === null) return RULED.has(family) ? "the rule's choice" : "not set";
   const pick: Record<string, string> = {
-    parameter: "value", producer: "contract", source: "producer", optional_input: "state",
+    parameter: "value", producer: "contract", source: "producer", optional_input: "state", fact: "value",
   };
   if (pick[family] !== undefined) return String(fields[pick[family]] ?? "not set");
   if (family === "role") return fields.absent ? "off" : "on";
