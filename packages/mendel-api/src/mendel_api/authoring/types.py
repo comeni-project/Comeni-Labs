@@ -45,6 +45,17 @@ class TurnState(StrEnum):
     PENDING = "pending"
     ANSWERED = "answered"
     FAILED = "failed"
+    WAITING = "waiting"
+    """The turn holds changes for the person to allow or deny (*Ask first*, step 2 slice 5)."""
+
+
+class AgentMode(StrEnum):
+    """How a conversation's agent changes the pipeline (step 2, slice 5)."""
+
+    REVIEW_AFTER = "review_after"
+    """It changes, and every AI choice is flagged for review: the default."""
+    ASK_FIRST = "ask_first"
+    """It asks before each change, on a card the person allows or denies."""
 
 
 class Purpose(StrEnum):

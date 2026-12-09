@@ -256,6 +256,8 @@ class AuthoringSessionView(BaseModel):
     """Whether this installation has a model at all: the page says the builder needs one."""
     model: str | None = None
     """The model the builder talks to, as Settings names it; shown in the chat's input."""
+    mode: Literal["review_after", "ask_first"] = "review_after"
+    """Whether the agent asks before it changes the pipeline (*Ask first*)."""
     turns: list[AuthoringTurnView]
     events: list[AgentEventView] = []
     """The conversation's record, in order (step 2 of the agent rework)."""
@@ -482,6 +484,48 @@ async def follow_events(session_id: str, after: int = -1, follow: bool = True) -
 )
 async def stop_turn(session_id: str) -> None:
     await run_in_threadpool(record.request_stop, session_id)
+
+
+class SetMode(BaseModel):
+    model_config = _FROZEN
+
+    mode: Literal["review_after", "ask_first"]
+
+
+class Permission(BaseModel):
+    """Allow or deny the changes a waiting turn holds."""
+
+    model_config = _FROZEN
+
+    allow: bool
+
+
+@router.post(
+    "/{session_id}/mode",
+    operation_id="setAgentMode",
+    summary="Whether the builder agent asks before it changes the pipeline",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=REFUSES,
+)
+async def set_mode(session_id: str, body: SetMode) -> None:
+    await run_in_threadpool(chat.set_mode, session_id, body.mode)
+
+
+@router.post(
+    "/{session_id}/turns/{seq}/permission",
+    operation_id="answerAgentPermission",
+    summary="Allow or deny the changes a waiting turn holds (Ask first)",
+    status_code=status.HTTP_202_ACCEPTED,
+    responses=REFUSES,
+)
+async def permission(session_id: str, seq: int, body: Permission) -> AuthoringSaid:
+    try:
+        queued = await chat.permit(session_id, seq, body.allow)
+    except KeyError:
+        raise
+    except LookupError as refused:
+        raise HTTPException(status_code=409, detail=str(refused.args[0])) from None
+    return AuthoringSaid(seq=seq, queued=queued)
 
 
 class RevokeChanges(BaseModel):

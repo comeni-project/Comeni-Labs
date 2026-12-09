@@ -107,6 +107,7 @@ def read(session_id: str) -> dict:
             "decision_revision": draft.decision_revision,
             "projection_current": draft.projection_current or draft.projection_revision is None,
             "retired": row.retired,
+            "mode": row.mode,
             "revision": draft.revision,
             "graph": graph_json,
             "canvas": canvas.model_dump(mode="json") if canvas is not None else None,

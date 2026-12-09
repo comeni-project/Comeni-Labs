@@ -19,7 +19,7 @@ import sqlalchemy as sa
 from comeni_ai.agent import AgentTransport
 from comeni_ai.agent.events import Card, Compacted, Ended, Said, ToolReturned, TurnEnd, Used
 from comeni_ai.agent.history import messages as history
-from comeni_ai.agent.loop import ComeniLoop, code_of, said_of
+from comeni_ai.agent.loop import DECLINED, ComeniLoop, code_of, said_of
 from comeni_ai.client import LiteLLMTransport, context_window
 from comeni_core.diagnostics import coded
 from comeni_core.egress.agent import AgentRequest
@@ -29,7 +29,7 @@ from sqlalchemy.exc import IntegrityError
 from mendel_api.agent import record
 from mendel_api.agent.builder import BUILDER, admit, annotator, person, request_of, stored
 from mendel_api.agent.tools import ToolContext
-from mendel_api.authoring.types import TurnRole, TurnState
+from mendel_api.authoring.types import AgentMode, TurnRole, TurnState
 from mendel_api.db import engine, session_scope
 from mendel_api.models import (
     AiInvocation,
@@ -238,7 +238,8 @@ class _Invocations:
         self.last = invocation
 
 
-def run_turn(session_id: str, seq: int, transport: AgentTransport | None = None) -> str:
+def run_turn(session_id: str, seq: int, transport: AgentTransport | None = None,
+             resume: bool | None = None) -> str:
     """Answer the pending turn `seq`. Returns the turn's final state.
 
     **One turn per session at a time** (#505). Each message queues a turn, and with more than
@@ -253,7 +254,7 @@ def run_turn(session_id: str, seq: int, transport: AgentTransport | None = None)
         try:
             if not _still_waiting(session_id, seq):
                 return "withdrawn"
-            return _run_turn(session_id, seq, transport)
+            return _run_turn(session_id, seq, transport, resume)
         finally:
             connection.execute(sa.text("SELECT pg_advisory_unlock(:k)"),
                                {"k": answer_key(session_id, seq)})
@@ -269,9 +270,11 @@ def _still_waiting(session_id: str, seq: int) -> bool:
             PipelineAuthoringTurn.seq == seq)) is not None
 
 
-def _run_turn(session_id: str, seq: int, transport: AgentTransport | None) -> str:
+def _run_turn(session_id: str, seq: int, transport: AgentTransport | None,
+              resume: bool | None = None) -> str:
     with session_scope() as session:
-        draft_id = session.get(PipelineAuthoringSession, session_id).draft_id
+        row = session.get(PipelineAuthoringSession, session_id)
+        draft_id, mode = row.draft_id, row.mode
     sink = record.PostgresRedisSink(session_id, kept=stored)
     access = model_access()
     if access is None:
@@ -280,23 +283,28 @@ def _run_turn(session_id: str, seq: int, transport: AgentTransport | None) -> st
         return TurnState.FAILED.value
     record.clear_stop(session_id)
     transport = transport or transport_for(access)
-    if _said(session_id, seq) == COMPACT:
+    if resume is None and _said(session_id, seq) == COMPACT:
         return _compact_on_request(session_id, seq, transport, access, sink)
-    _compact_if_full(session_id, seq, transport, access, sink)
+    if resume is None:
+        _compact_if_full(session_id, seq, transport, access, sink)
     invocations = _Invocations(session_id, access)
     agent = ComeniLoop(
         transport, access, BUILDER.toolset,
         max_steps=settings.agent_max_steps, max_tokens=settings.agent_max_tokens,
         cache_key=cache_key(session_id), window=context_window(getattr(access, "model", "") or ""),
         record=invocations, annotate=annotator(session_id),
-        admit=admit, person=person, wait=lambda seconds: _wait(seconds))
+        admit=admit, person=person, ask_first=mode == AgentMode.ASK_FIRST.value,
+        wait=lambda seconds: _wait(seconds))
     ctx = ToolContext(draft_id=draft_id, session_id=session_id, who=WHO,
                       expected_revision=decisions.revision(draft_id))
     since, before = _sequence(draft_id), _file(session_id)
-    ended = agent.run_turn(seq, BUILDER.prompt(), _history_for(session_id, seq), ctx,
-                           sink, record.RedisControls(session_id))
+    history = (record.typed(session_id, before_turn=seq + 1) if resume is not None
+               else _history_for(session_id, seq))
+    ended = agent.run_turn(seq, BUILDER.prompt(), history, ctx, sink,
+                           record.RedisControls(session_id), resume=resume)
     _say_what_changed(sink, seq, session_id, draft_id, since, before)
-    state = TurnState.FAILED if ended is TurnEnd.FAILED else TurnState.ANSWERED
+    state = {TurnEnd.FAILED: TurnState.FAILED,
+             TurnEnd.WAITING: TurnState.WAITING}.get(ended, TurnState.ANSWERED)
     _set_state(session_id, seq, state, invocations.last)
     return state.value
 
@@ -426,8 +434,30 @@ def _say_what_changed(sink, seq: int, session_id: str, draft_id: str, since: int
         "removed": sum(1 for line in lines if line.startswith("- "))}))
 
 
-async def run_builder_turn(ctx: dict, session_id: str, seq: int) -> str:
-    """The arq job: the turn runs off the event loop, its tools touching the database."""
-    state = await asyncio.to_thread(run_turn, session_id, seq)
+def decline_waiting(session_id: str) -> None:
+    """The person wrote while a turn held changes for them (*Ask first*): the held changes are
+    declined, recorded as such so the agent reads it, and that turn is over."""
+    with session_scope() as db:
+        waiting = db.scalars(select(PipelineAuthoringTurn).where(
+            PipelineAuthoringTurn.session_id == session_id,
+            PipelineAuthoringTurn.state == TurnState.WAITING.value)).all()
+        seqs = [t.seq for t in waiting]
+    for seq in seqs:
+        flat = [e for e in record.events(session_id) if e["turn"] == seq]
+        answered = {e["call_id"] for e in flat if e["kind"] == "tool_result"}
+        sink = record.PostgresRedisSink(session_id, kept=stored)
+        for e in flat:
+            if e["kind"] == "tool_call" and e["call_id"] not in answered:
+                sink.emit(ToolReturned(turn=seq, call_id=e["call_id"], name=e["name"], ok=False,
+                                       refusal=DECLINED, note=e.get("note") or {}))
+        sink.emit(Ended(turn=seq, reason=TurnEnd.ANSWERED,
+                        text="You wrote instead, so the changes it asked about were not made."))
+        _set_state(session_id, seq, TurnState.ANSWERED, None)
+
+
+async def run_builder_turn(ctx: dict, session_id: str, seq: int, resume: bool | None = None) -> str:
+    """The arq job: the turn runs off the event loop, its tools touching the database. `resume`
+    goes on from a turn that waited on the person: their changes allowed, or denied."""
+    state = await asyncio.to_thread(run_turn, session_id, seq, None, resume)
     return f"{session_id}:{seq}:{state}"
 

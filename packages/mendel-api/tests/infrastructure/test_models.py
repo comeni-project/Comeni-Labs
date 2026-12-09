@@ -244,6 +244,8 @@ def test_an_authoring_row_carries_no_sample_no_path_and_no_credential():
             # Part F: retired workflow status.
             "retired",
             "retirement_reason",
+            # Step 2, slice 5: whether the agent asks before it changes the pipeline.
+            "mode",
         },
         # #511: an analysis's data. **The level-0 exception to invariant 15, by the operator's
         # decision (11-12 for sample names, 11-15 for paths):** the folders a person ticked, every

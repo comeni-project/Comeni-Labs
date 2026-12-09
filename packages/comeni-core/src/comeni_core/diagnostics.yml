@@ -3952,6 +3952,18 @@ MI0234:
     window, and the summary is kept in place of the turns it covers. An empty summary would
     erase them, so it is refused and the conversation stays whole.
 
+MI0235:
+  emitted_by: api
+  concern: workflow
+  says: "this turn is not waiting for your permission"
+  fires_on: [authoring]
+  refuses: true
+  fix: |
+    Read the conversation again: the turn may already have been allowed, denied or answered.
+  explanation: |
+    In *Ask first*, a turn that wants to change the pipeline stops and waits for you to allow or
+    deny the changes. Only a turn that is waiting can be allowed or denied, once.
+
 MI0300:
   emitted_by: api
   concern: settings

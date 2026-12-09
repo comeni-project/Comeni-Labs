@@ -839,6 +839,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/pipeline/authoring/{session_id}/mode": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Whether the builder agent asks before it changes the pipeline */
+        post: operations["setAgentMode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pipeline/authoring/{session_id}/turns/{seq}/permission": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Allow or deny the changes a waiting turn holds (Ask first) */
+        post: operations["answerAgentPermission"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/pipeline/authoring/{session_id}/revoke": {
         parameters: {
             query?: never;
@@ -2623,6 +2657,12 @@ export interface components {
             model_configured: boolean;
             /** Model */
             model?: string | null;
+            /**
+             * Mode
+             * @default review_after
+             * @enum {string}
+             */
+            mode: "review_after" | "ask_first";
             /** Turns */
             turns: components["schemas"]["AuthoringTurnView"][];
             /**
@@ -4850,6 +4890,14 @@ export interface components {
             pattern: string | null;
         };
         /**
+         * Permission
+         * @description Allow or deny the changes a waiting turn holds.
+         */
+        Permission: {
+            /** Allow */
+            allow: boolean;
+        };
+        /**
          * Pinned
          * @description A value in `.env` beats every layer. The variable is named so a person knows where to go.
          */
@@ -5733,6 +5781,14 @@ export interface components {
              */
             left_out: boolean;
         };
+        /** SetMode */
+        SetMode: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "review_after" | "ask_first";
+        };
         /** Setting */
         Setting: {
             /** Key */
@@ -6357,7 +6413,7 @@ export interface components {
          *     representable; three members do not.
          * @enum {string}
          */
-        TurnState: "pending" | "answered" | "failed";
+        TurnState: "pending" | "answered" | "failed" | "waiting";
         /** TypeCard */
         TypeCard: {
             /** Id */
@@ -8079,6 +8135,93 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    setAgentMode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetMode"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The id in the path names nothing. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    answerAgentPermission: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+                seq: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Permission"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthoringSaid"];
+                };
+            };
+            /** @description The id in the path names nothing. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
                 };
             };
         };

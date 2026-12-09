@@ -32,6 +32,7 @@ from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column
 
 from mendel_api.authoring.types import (
+    AgentMode,
     Purpose,
     TurnRole,
     TurnState,
@@ -395,6 +396,10 @@ class PipelineAuthoringSession(Base):
     """ATTRIBUTION, not authentication, exactly as on `PipelineDraft` and `GateRun`."""
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    mode: Mapped[str] = mapped_column(_one_of(AgentMode, 16, "mode"),
+                                      default=AgentMode.REVIEW_AFTER.value,
+                                      server_default=AgentMode.REVIEW_AFTER.value)
+    """`AgentMode`: whether the agent asks before it changes the pipeline (step 2, slice 5)."""
 
 
 class PipelineAuthoringTurn(Base):

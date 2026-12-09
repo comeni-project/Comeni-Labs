@@ -11,7 +11,7 @@ from sqlalchemy import select
 
 from mendel_api import jobs
 from mendel_api.agent import loop, record
-from mendel_api.authoring.types import TurnRole, TurnState
+from mendel_api.authoring.types import AgentMode, TurnRole, TurnState
 from mendel_api.db import session_scope
 from mendel_api.models import PipelineAuthoringSession, PipelineAuthoringTurn
 from mendel_api.services import decisions, drafts
@@ -43,6 +43,8 @@ async def start(prompt: str, who: str) -> tuple[str, bool]:
 
 async def say(session_id: str, text: str, console=None,
               mentions: list[str] | None = None) -> tuple[int, bool]:
+    # *Ask first*: writing instead of answering a waiting card declines its changes.
+    loop.decline_waiting(session_id)
     seq = loop.add_person_turn(session_id, text, console, mentions=mentions or [])
     return seq, await _queue(session_id, seq)
 
@@ -156,6 +158,37 @@ async def data_scanned(draft_id: str) -> None:
         await say(session_id, f"{_DATA_SAID[1]} {reading}")
         return
     await say(session_id, f"{_DATA_SAID[0]} {reading}")
+
+
+async def permit(session_id: str, seq: int, allow: bool) -> bool:
+    """The person allows or denies the changes a waiting turn holds (*Ask first*): the turn goes
+    on as a new job. Refused for a turn that is not waiting (`MI0235`)."""
+    with session_scope() as db:
+        turn = db.scalar(select(PipelineAuthoringTurn).where(
+            PipelineAuthoringTurn.session_id == session_id, PipelineAuthoringTurn.seq == seq))
+        if turn is None or turn.role != TurnRole.ASSISTANT.value:
+            raise KeyError(seq)
+        if turn.state != TurnState.WAITING.value:
+            raise LookupError(coded("MI0235", "this turn is not waiting for permission"))
+        turn.state = TurnState.PENDING.value
+        db.get(PipelineAuthoringSession, session_id).row_version += 1
+    try:
+        return await jobs.enqueue("run_builder_turn", session_id, seq, allow,
+                                  job_id=f"builder:agent:{session_id}:{seq}", queue=jobs.AI_QUEUE)
+    except Exception:  # noqa: BLE001 — any queue failure ends the turn, coded
+        log.exception("builder turn %s:%s could not be queued", session_id, seq)
+        loop.fail(session_id, seq, "The builder could not go on with this. Try again.")
+        return False
+
+
+def set_mode(session_id: str, mode: str) -> None:
+    """Whether the agent asks before it changes the pipeline (*Ask first*) or not."""
+    with session_scope() as db:
+        row = db.get(PipelineAuthoringSession, session_id)
+        if row is None:
+            raise KeyError(session_id)
+        row.mode = AgentMode(mode).value
+        row.row_version += 1
 
 
 async def retry(session_id: str, seq: int) -> bool:

@@ -235,6 +235,7 @@ decline to curate one.
 | `MI0232` | this message cannot be withdrawn: the agent is already answering it |
 | `MI0233` | a change cannot be taken back: it was changed again since |
 | `MI0234` | the conversation could not be summarised: the model's summary was empty |
+| `MI0235` | this turn is not waiting for your permission |
 | `MI0500` | a rule proposal cannot be approved as it stands |
 | `MI0501` | no model is set to propose rules |
 | `MW0104` | a run names a runner this installation does not have |
