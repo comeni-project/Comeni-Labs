@@ -1,5 +1,7 @@
 import { createContext, Fragment, useContext, type ReactNode } from "react";
 
+import { Card } from "./Card";
+
 /** **The shell a suggested command goes to** (#511): Run → Console provides it, so the agent's
  *  *Suggested command* cards can be run or inserted there; anywhere else they show the command. */
 export const ShellContext = createContext<{ run: (command: string) => void; insert: (command: string) => void } | null>(null);
@@ -9,25 +11,24 @@ export const ShellContext = createContext<{ run: (command: string) => void; inse
 export function CommandCard({ command, readOnly, because }: { command: string; readOnly: boolean; because: string }) {
   const shell = useContext(ShellContext);
   return (
-    <div data-testid="suggested-command" className="flex flex-col gap-2 px-3 py-[10px] rounded-panel border border-ai-line bg-surface">
-      <span className="flex items-center gap-[6px]">
-        <span className="px-[5px] rounded-xs bg-ai-soft text-ai text-[10.5px] font-semibold leading-[16px]">AI</span>
-        <span className="text-[12.5px] font-semibold text-ink">{readOnly ? "Looked with" : "Suggested command"}</span>
-      </span>
-      <code className="block px-[10px] py-2 rounded-control bg-surface-2 font-data text-[11.5px] text-ink whitespace-pre-wrap break-all">{command}</code>
-      <span className="text-[12px] text-ink-2">{because}</span>
-      {shell && !readOnly && (
-        <span className="flex gap-[6px]">
-          <button type="button" onClick={() => shell.run(command)}
-                  className="h-[30px] px-3 rounded-control border-0 bg-action text-on-action shadow-raise text-[12px] font-semibold cursor-pointer">
-            Run in the shell
-          </button>
-          <button type="button" onClick={() => shell.insert(command)}
-                  className="h-[30px] px-[10px] rounded-control border border-line-2 bg-surface text-[12px] font-semibold text-ink-2 cursor-pointer">
-            Insert
-          </button>
-        </span>
-      )}
+    <div data-testid="suggested-command">
+      <Card icon="command" title={readOnly ? "Looked with" : "Suggested command"}
+            badge={<span className="px-[5px] rounded-xs bg-ai-soft text-ai text-[10.5px] font-semibold leading-[16px]">AI</span>}
+            actions={shell && !readOnly ? (
+              <>
+                <button type="button" onClick={() => shell.run(command)}
+                        className="h-[28px] px-[10px] rounded-control border border-line-2 bg-surface text-[12px] font-semibold text-ink-2 cursor-pointer">
+                  Run in the shell
+                </button>
+                <button type="button" onClick={() => shell.insert(command)}
+                        className="h-[28px] px-3 rounded-control border-0 bg-action text-on-action shadow-raise text-[12px] font-semibold cursor-pointer">
+                  Insert
+                </button>
+              </>
+            ) : undefined}>
+        <code className="block px-[10px] py-2 rounded-control bg-surface-2 font-data text-[11.5px] text-ink whitespace-pre-wrap break-all">{command}</code>
+        <span className="text-[12px] text-ink-2">{because}</span>
+      </Card>
     </div>
   );
 }

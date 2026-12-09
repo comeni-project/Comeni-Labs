@@ -14,10 +14,10 @@ const agent = (seq: number, state: AuthoringTurn["state"]): AuthoringTurn =>
   ({ seq, role: "assistant", state, text: "", base_revision: 0, at: AT });
 
 function draw(turns: AuthoringTurn[], events: AgentEvent[], extra: Partial<Parameters<typeof Chat>[0]> = {}) {
-  const props = { onAnswer: vi.fn(), onRetry: vi.fn(), onStep: vi.fn() };
+  const props = { onRetry: vi.fn(), onStep: vi.fn() };
   const view = render(
     <MemoryRouter>
-      <Chat turns={turns} events={events} streaming={{}} working={false} sending={[]} {...props} {...extra} />
+      <Chat turns={turns} events={events} streaming={{}} sending={[]} {...props} {...extra} />
     </MemoryRouter>);
   return { ...view, ...props };
 }
@@ -34,12 +34,12 @@ describe("the chat", () => {
 
   it("grows the reply as the model writes it", () => {
     const turns = [person(1, "hi"), agent(2, "pending")];
-    const { rerender } = draw(turns, [said(1, "hi")], { working: true, streaming: { 2: "Hel" } });
+    const { rerender } = draw(turns, [said(1, "hi")], { streaming: { 2: "Hel" } });
     expect(screen.getByText("Hel")).toBeVisible();
     rerender(
       <MemoryRouter>
-        <Chat turns={turns} events={[said(1, "hi")]} streaming={{ 2: "Hello there" }} working sending={[]}
-              onAnswer={vi.fn()} onRetry={vi.fn()} />
+        <Chat turns={turns} events={[said(1, "hi")]} streaming={{ 2: "Hello there" }} sending={[]}
+              onRetry={vi.fn()} />
       </MemoryRouter>);
     expect(screen.getByText("Hello there")).toBeVisible();
   });
@@ -47,15 +47,15 @@ describe("the chat", () => {
   it("shows each step while the turn runs, the running one live, then folds them into one line", () => {
     const running: AgentEvent[] = [said(1, "counts"), call(2, "read_goal", "a"), result(2, "read_goal", "a"),
       call(2, "resolve", "b")];
-    const { rerender } = draw([person(1, "counts"), agent(2, "pending")], running, { working: true });
+    const { rerender } = draw([person(1, "counts"), agent(2, "pending")], running);
     expect(screen.getByText("did read_goal")).toBeVisible();
     expect(screen.getByText(/doing resolve/)).toBeVisible();
 
     const done = [...running, result(2, "resolve", "b"), text(2, "Built."), ended(2, "answered", 72)];
     rerender(
       <MemoryRouter>
-        <Chat turns={[person(1, "counts"), agent(2, "answered")]} events={done} streaming={{}} working={false}
-              sending={[]} onAnswer={vi.fn()} onRetry={vi.fn()} />
+        <Chat turns={[person(1, "counts"), agent(2, "answered")]} events={done} streaming={{}}
+              sending={[]} onRetry={vi.fn()} />
       </MemoryRouter>);
     const line = screen.getByRole("button", { name: /Looked at the pipeline, built the pipeline/ });
     expect(screen.queryByText("did read_goal")).toBeNull();
@@ -65,7 +65,7 @@ describe("the chat", () => {
   });
 
   it("says Thinking while the model answers and nothing is running", () => {
-    draw([person(1, "hi"), agent(2, "pending")], [said(1, "hi")], { working: true });
+    draw([person(1, "hi"), agent(2, "pending")], [said(1, "hi")]);
     expect(screen.getByText(/Thinking/)).toBeVisible();
   });
 
@@ -92,13 +92,13 @@ describe("the chat", () => {
     expect(onStep).toHaveBeenCalledWith("star_align");
   });
 
-  it("draws the agent's question as a card, answerable only while it is the last word", () => {
+  it("draws the agent's question in the thread as what was asked", () => {
     const question = card(2, "question", { kind: "asked", id: "q1", question: "Paired?", shape: "yes_no",
       options: [], unit: "", type_id: null });
-    const { onAnswer } = draw([person(1, "x"), agent(2, "answered")],
+    draw([person(1, "x"), agent(2, "answered")],
       [said(1, "x"), call(2, "ask", "q"), result(2, "ask", "q"), question, ended(2, "asked")]);
-    fireEvent.click(screen.getByRole("button", { name: "Yes" }));
-    expect(onAnswer).toHaveBeenCalledWith("q1", true);
+    expect(screen.getByText("Asked: Paired?")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Yes" })).toBeNull();
   });
 
   it("offers Retry on a failed turn, with what went wrong", () => {

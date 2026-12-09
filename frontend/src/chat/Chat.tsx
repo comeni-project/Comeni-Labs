@@ -1,7 +1,6 @@
 import { useRef } from "react";
 
 import type { AuthoringTurn } from "../api/types";
-import { AgentQuestion, type AnswerValue, type Question } from "../build/living/AgentQuestion";
 import { Secondary } from "../build/living/blocks/parts";
 import { ActivityLine } from "./ActivityLine";
 import type { AgentEvent, TurnEndEvent } from "./events";
@@ -17,15 +16,13 @@ const ENDED: Record<string, string> = {
  *  part"): the person's words in a box; the agent's as plain text, growing while the model
  *  writes; each run of steps folded into one line; its cards; why a turn ended; how long it
  *  worked. Drawn from the conversation's events, never from a stage or a form. */
-export function Chat({ turns, events, streaming, working, sending, onAnswer, onRetry, onStep }: {
+export function Chat({ turns, events, streaming, sending, onRetry, onStep }: {
   turns: AuthoringTurn[];
   events: AgentEvent[];
   /** Each turn's text as the model is writing it. */
   streaming: Record<number, string>;
-  working: boolean;
   /** Messages sent and not yet in the record, drawn at once. */
   sending: string[];
-  onAnswer: (questionId: string, value: AnswerValue) => void;
   onRetry: (seq: number) => void;
   onStep?: (node: string) => void;
 }) {
@@ -34,9 +31,6 @@ export function Chat({ turns, events, streaming, working, sending, onAnswer, onR
   if (opened.current === null) opened.current = new Set(turns.map((t) => t.seq));
   const byTurn = new Map<number, AgentEvent[]>();
   for (const event of events) byTurn.set(event.turn, [...(byTurn.get(event.turn) ?? []), event]);
-  // **Only the newest question is answerable**: once the person says anything after it, the
-  // conversation has moved on, and the agent asks again if it still needs to know.
-  const lastPerson = turns.reduce((seq, t) => (t.role === "person" ? Math.max(seq, t.seq) : seq), -1);
   return (
     <ol role="log" aria-label="conversation" className="m-0 p-0 flex flex-col gap-4">
       {turns.map((turn) => (
@@ -47,8 +41,7 @@ export function Chat({ turns, events, streaming, working, sending, onAnswer, onR
                 (e) => e.kind === "said" && Boolean((e.extra as Record<string, unknown> | undefined)?.console))} />
             : <AgentTurn turn={turn} events={byTurn.get(turn.seq) ?? []} streaming={streaming[turn.seq]}
                          started={byTurn.get(turn.seq - 1)?.find((e) => e.kind === "said")?.at ?? null}
-                         answerable={turn.seq > lastPerson && !working}
-                         onAnswer={onAnswer} onRetry={onRetry} onStep={onStep} />}
+                         onRetry={onRetry} onStep={onStep} />}
         </li>
       ))}
       {sending.map((words, i) => (
@@ -80,13 +73,11 @@ function worked(from: string | null, end: TurnEndEvent | undefined): string | nu
   return minutes > 0 ? `${minutes}m ${seconds % 60}s` : `${seconds}s`;
 }
 
-function AgentTurn({ turn, events, streaming, started, answerable, onAnswer, onRetry, onStep }: {
+function AgentTurn({ turn, events, streaming, started, onRetry, onStep }: {
   turn: AuthoringTurn;
   events: AgentEvent[];
   streaming?: string;
   started: string | null;
-  answerable: boolean;
-  onAnswer: (questionId: string, value: AnswerValue) => void;
   onRetry: (seq: number) => void;
   onStep?: (node: string) => void;
 }) {
@@ -112,8 +103,7 @@ function AgentTurn({ turn, events, streaming, started, answerable, onAnswer, onR
             return <ActivityLine key={node.key} steps={node.steps} thinkingMs={node.thinkingMs}
                                  live={live && i === nodes.length - 1} onStep={onStep} />;
           case "card":
-            return <TurnCard key={node.key} kind={node.card.card} body={node.card.body} answerable={answerable}
-                             onAnswer={onAnswer} />;
+            return <TurnCard key={node.key} kind={node.card.card} body={node.card.body} />;
           case "end":
             return <Ending key={node.key} end={node.end} />;
           default:
@@ -147,22 +137,11 @@ function Ending({ end }: { end: TurnEndEvent }) {
   );
 }
 
-/** A card a tool put on the screen, by its kind. */
-function TurnCard({ kind, body, answerable, onAnswer }: {
-  kind: string;
-  body: Record<string, unknown>;
-  answerable: boolean;
-  onAnswer: (questionId: string, value: AnswerValue) => void;
-}) {
+/** A card a tool put on the screen, by its kind. A question reads as what was asked: the one
+ *  still waiting is pinned above the composer (`ActionArea`), not answered in the thread. */
+function TurnCard({ kind, body }: { kind: string; body: Record<string, unknown> }) {
   if (kind === "question") {
-    const question: Question = {
-      id: String(body.id ?? ""), question: String(body.question ?? ""),
-      shape: body.shape as Question["shape"], options: (body.options as string[] | undefined) ?? [],
-      unit: String(body.unit ?? ""), type_id: (body.type_id as string | null | undefined) ?? null,
-    };
-    return answerable
-      ? <AgentQuestion question={question} onAnswer={onAnswer} />
-      : <p className="m-0 text-[12.5px] text-ink-3">Asked: {question.question}</p>;
+    return <p className="m-0 text-[12.5px] text-ink-3">Asked: {String(body.question ?? "")}</p>;
   }
   if (kind === "command") {
     return <CommandCard command={String(body.command ?? "")} readOnly={Boolean(body.read_only)}

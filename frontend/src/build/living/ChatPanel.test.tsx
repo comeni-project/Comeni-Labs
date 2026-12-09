@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 
 import { ChatPanel } from "./ChatPanel";
@@ -30,5 +31,18 @@ describe("the build panel", () => {
     const rail = screen.getByRole("region", { name: "build panel" });
     expect(rail.style.height).toBe("var(--rail-h)");
     expect(screen.getByTestId("thread-scroll").style.overflowY).toBe("auto");
+  });
+
+  it("pins the question the agent waits on above the composer, outside the thread", () => {
+    const turns = FAKE_SESSION.turns.slice(0, 2);
+    const events = (FAKE_SESSION.events ?? []).filter((e) => e.turn <= 1);
+    const onAnswer = vi.fn();
+    render(<MemoryRouter><ChatPanel session={{ ...FAKE_SESSION, turns, events, working: false }} sending={[]} composer=""
+                      onCompose={vi.fn()} onSay={vi.fn()} onAnswer={onAnswer} onRetry={vi.fn()} notices={null} /></MemoryRouter>);
+    const waiting = screen.getByLabelText("waiting for you");
+    expect(screen.getByTestId("thread-scroll")).not.toContainElement(waiting);
+    fireEvent.click(within(waiting).getByRole("button", { name: "reverse-stranded" }));
+    expect(onAnswer).toHaveBeenCalledWith("q-strand", "reverse-stranded");
+    expect(within(screen.getByTestId("thread-scroll")).getByText("Asked: Are the reads stranded?")).toBeVisible();
   });
 });

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 
 import type { AuthoringSession } from "../../api/types";
+import { ActionArea, waitingQuestion } from "../../chat/ActionArea";
 import { Chat } from "../../chat/Chat";
 import type { AgentEvent } from "../../chat/events";
 import { useAgentStream } from "../../chat/useAgentStream";
@@ -57,10 +58,11 @@ export function ChatPanel({
             human genome; I want gene counts”.
           </p>
         ) : (
-          <Chat turns={session.turns} events={events} streaming={streaming} working={session.working}
-                sending={sending} onAnswer={onAnswer} onRetry={onRetry} onStep={onStep} />
+          <Chat turns={session.turns} events={events} streaming={streaming}
+                sending={sending} onRetry={onRetry} onStep={onStep} />
         )}
       </div>
+      <ActionArea question={waitingQuestion(session.turns, events, session.working)} onAnswer={onAnswer} />
       <div className="px-[16px] pt-[8px] pb-[16px] border-t" style={{ borderColor: "var(--line)" }}>
         <Composer value={composer} onChange={onCompose} onSend={onSay} disabled={session.retired}
                   placeholder={session.working
