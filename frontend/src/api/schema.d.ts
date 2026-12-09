@@ -2587,6 +2587,8 @@ export interface components {
             row_version: number;
             /** Model Configured */
             model_configured: boolean;
+            /** Model */
+            model?: string | null;
             /** Turns */
             turns: components["schemas"]["AuthoringTurnView"][];
             /**

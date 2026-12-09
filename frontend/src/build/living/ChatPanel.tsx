@@ -6,7 +6,7 @@ import { Chat } from "../../chat/Chat";
 import type { AgentEvent } from "../../chat/events";
 import { useAgentStream } from "../../chat/useAgentStream";
 import type { AnswerValue } from "./AgentQuestion";
-import { Composer } from "./Composer";
+import { Input, type Mentionable } from "../../chat/Input";
 
 /** **One conversation beside the canvas** (#463): the agent's thread, and the composer, never
  *  locked. A step's tools open beside the step on the canvas (#499), never over the thread.
@@ -14,13 +14,15 @@ import { Composer } from "./Composer";
  *  **The rail's height is the layout's, never its content's** (`--rail-h` in `main.css`): the
  *  thread scrolls inside it, so a reply landing does not push the page or the canvas around. */
 export function ChatPanel({
-  session, sending, composer, onCompose, onSay, onAnswer, onRetry, notices, onStep, embedded = false,
+  session, sending, composer, onCompose, onSay, onStop, onAnswer, onRetry, notices, onStep, embedded = false,
 }: {
   session: AuthoringSession;
   sending: string[];
   composer: string;
   onCompose: (text: string) => void;
-  onSay: (text: string) => void;
+  onSay: (text: string, mentions?: string[]) => void;
+  /** Stop the agent's turn at its next step. */
+  onStop?: () => void;
   onAnswer: (questionId: string, value: AnswerValue) => void;
   onRetry: (seq: number) => void;
   notices: React.ReactNode;
@@ -64,10 +66,26 @@ export function ChatPanel({
       </div>
       <ActionArea question={waitingQuestion(session.turns, events, session.working)} onAnswer={onAnswer} />
       <div className="px-[16px] pt-[8px] pb-[16px] border-t" style={{ borderColor: "var(--line)" }}>
-        <Composer value={composer} onChange={onCompose} onSend={onSay} disabled={session.retired}
-                  placeholder={session.working
-                    ? "Say more while it works — it reads this next" : "Ask, or say what to change"} />
+        <Input value={composer} onChange={onCompose} onSend={onSay} onStop={() => onStop?.()}
+               working={session.working} disabled={session.retired} model={session.model ?? null}
+               usage={lastUsage(events)} mentionable={mentionable(session)}
+               placeholder={session.working
+                 ? "Say more while it works · it reads this next" : "Ask anything · @ to point at a step · Enter to send"} />
       </div>
     </section>
   );
+}
+
+/** The last model call's tokens, and the model's window when known: what the context ring shows. */
+function lastUsage(events: AgentEvent[]): { input: number; window: number | null } | null {
+  const used = events.findLast((e) => e.kind === "usage");
+  return used && used.kind === "usage" && used.input ? { input: used.input, window: used.window ?? null } : null;
+}
+
+/** What `@` can point at: the pipeline's steps, and each step's settings. Ids only. */
+function mentionable(session: AuthoringSession): Mentionable[] {
+  return (session.canvas?.steps ?? []).flatMap((step) => [
+    { id: step.id, label: step.id.toUpperCase(), hint: "step" },
+    ...step.settings.map((s) => ({ id: `${step.id}.${s.name}`, label: s.name, hint: `${step.id.toUpperCase()} setting` })),
+  ]);
 }

@@ -114,8 +114,9 @@ export function useAuthoringSession(sessionId: string, options: { pollMs?: numbe
   });
 
   const say = useMutation({
-    mutationFn: ({ text, console }: { text: string; console?: ConsoleContext }) =>
-      post<AuthoringSaid>(`/pipeline/authoring/${sessionId}/messages`, console ? { text, console } : { text }),
+    mutationFn: ({ text, console, mentions }: { text: string; console?: ConsoleContext; mentions?: string[] }) =>
+      post<AuthoringSaid>(`/pipeline/authoring/${sessionId}/messages`,
+        { text, ...(console ? { console } : {}), ...(mentions?.length ? { mentions } : {}) }),
     onMutate: ({ text }) => {
       setSending((list) => [...list, text]);
       compose("");
@@ -182,7 +183,9 @@ export function useAuthoringSession(sessionId: string, options: { pollMs?: numbe
     sending,
     notice,
     dismiss: () => setNotice(null),
-    say: (text: string) => say.mutate({ text }),
+    say: (text: string, mentions?: string[]) => say.mutate({ text, mentions }),
+    /** Stop the agent's turn at its next step. */
+    stop: () => void post(`/pipeline/authoring/${sessionId}/stop`, {}).then(() => refresh(), refused),
     /** Words from Run → Console, with what the console showed (#511). */
     sayWith: (text: string, console: ConsoleContext) => say.mutate({ text, console }),
     answer: (questionId: string, value: AnswerValue) => answer.mutate({ questionId, value }),

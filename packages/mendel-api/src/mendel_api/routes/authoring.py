@@ -254,6 +254,8 @@ class AuthoringSessionView(BaseModel):
     row_version: int
     model_configured: bool
     """Whether this installation has a model at all: the page says the builder needs one."""
+    model: str | None = None
+    """The model the builder talks to, as Settings names it; shown in the chat's input."""
     turns: list[AuthoringTurnView]
     events: list[AgentEventView] = []
     """The conversation's record, in order (step 2 of the agent rework)."""
@@ -604,12 +606,14 @@ def _ai_for(provenance: DraftProvenance) -> AiProvenance:
 
 def _view(session_id: str) -> AuthoringSessionView:
     picture = view.read(session_id)
+    talking = model_access("builder", "agent")
     return AuthoringSessionView(
         **{k: v for k, v in picture.items() if k not in ("turns", "usage", "graph", "goal")},
         goal=Goal.model_validate(picture["goal"]) if picture["goal"] else None,
         usage=AuthoringUsage(**picture["usage"]),
         graph=DraftGraph.model_validate(picture["graph"] or {}),
-        model_configured=model_access("builder", "agent") is not None,
+        model_configured=talking is not None,
+        model=getattr(talking, "model", None) or None,
         turns=[AuthoringTurnView(**t) for t in picture["turns"]],
         ai_unreviewed=[AiChoiceView(**m) for m in chat.unreviewed(session_id)],
     )
