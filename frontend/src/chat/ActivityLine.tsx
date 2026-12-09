@@ -24,7 +24,15 @@ export function ActivityLine({ steps, thinkingMs, live, onStep }: {
   onStep?: (node: string) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const { text, failed } = summarize(steps, thinkingMs);
+  // A step with no result in a finished turn was held for the person (*Ask first*): it is not done.
+  const held = live ? [] : steps.filter((s) => s.result === undefined);
+  const done = live ? steps : steps.filter((s) => s.result !== undefined);
+  const summary = summarize(done, thinkingMs);
+  const waiting = held.length === 0 ? "" : `waiting for your OK on ${held.length === 1 ? "a change" : `${held.length} changes`}`;
+  const joined = done.length === 0 && thinkingMs < 1000 ? waiting
+    : [summary.text, waiting].filter(Boolean).join(", ");
+  const text = joined ? joined[0].toUpperCase() + joined.slice(1) : summary.text;
+  const { failed } = summary;
   const shown = live || open;
   return (
     <div className="flex flex-col gap-1 min-w-0" {...(live ? { role: "status", "aria-label": "working" } : {})}>
@@ -48,7 +56,12 @@ export function ActivityLine({ steps, thinkingMs, live, onStep }: {
             const choice = !NOT_A_CHOICE.has(step.call.name);
             return (
               <li key={step.call.call_id} className="list-none flex flex-wrap items-center gap-[6px] text-[12px] leading-[1.45]">
-                {running ? (
+                {running && !live ? (
+                  <>
+                    <span className="text-ink">{note(step, "label") ?? step.call.name}</span>
+                    <span className="text-ink-3">— waits for your OK</span>
+                  </>
+                ) : running ? (
                   <>
                     <span aria-hidden className="agent-pulse shrink-0 w-[6px] h-[6px] rounded-full"
                           style={{ background: "var(--now)" }} />

@@ -137,3 +137,15 @@ describe("a compaction", () => {
     expect(screen.getByText("Context compacted · 160k → 412 tokens")).toBeVisible();
   });
 });
+
+describe("a change held in Ask first", () => {
+  it("reads as waiting for your OK, not as done", () => {
+    const waitingTurn: AuthoringTurn = { seq: 2, role: "assistant", state: "waiting", text: "", base_revision: 0, at: AT };
+    draw([person(1, "x"), waitingTurn], [said(1, "x"), call(2, "read_goal", "r"), result(2, "read_goal", "r"),
+      call(2, "choose_tool", "c"), ended(2, "answered")]);
+    const line = screen.getByRole("button", { name: /Looked at the pipeline, waiting for your OK on a change/ });
+    expect(line).not.toHaveTextContent("Chose a tool");
+    fireEvent.click(line);
+    expect(screen.getByText(/did choose_tool/).closest("li")).toHaveTextContent("waits for your OK");
+  });
+});
