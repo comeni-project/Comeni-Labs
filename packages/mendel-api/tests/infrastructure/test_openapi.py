@@ -104,6 +104,7 @@ def test_every_operation_is_named_by_hand():
         ): "answerAgentQuestion",
         ("/api/pipeline/authoring/{session_id}/events/stream", "get"): "followAgentEvents",
         ("/api/pipeline/authoring/{session_id}/stop", "post"): "stopAgentTurn",
+        ("/api/pipeline/authoring/{session_id}/turns/{seq}", "delete"): "withdrawMessage",
         ("/api/pipeline/authoring/{session_id}/turns/{seq}/retry", "post"): "retryAgentTurn",
         ("/api/pipeline/authoring/{session_id}/reviewed", "post"): "reviewAiChoices",
         ("/api/pipeline/authoring/{session_id}/preview", "get"): "previewAuthoring",

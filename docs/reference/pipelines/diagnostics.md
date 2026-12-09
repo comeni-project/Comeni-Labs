@@ -232,6 +232,7 @@ decline to curate one.
 | `MI0229` | a sample sheet names no sample this analysis has |
 | `MI0230` | standard reference downloads are switched off on this installation |
 | `MI0231` | this standard reference set is not downloaded and verified yet |
+| `MI0232` | this message cannot be withdrawn: the agent is already answering it |
 | `MI0500` | a rule proposal cannot be approved as it stands |
 | `MI0501` | no model is set to propose rules |
 | `MW0104` | a run names a runner this installation does not have |
