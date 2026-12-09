@@ -119,5 +119,8 @@ def read(session_id: str) -> dict:
                       "in_flight": any(t.state == TurnState.PENDING.value for t in turns)},
             "turns": thread,
             "events": flat,
+            "revocable": decisions.still_current(row.draft_id, [
+                c["revision"] for e in flat if e["kind"] == "card" and e["card"] == "files_changed"
+                for c in e["body"].get("changes", [])]),
             "working": chat.working(thread),
         }

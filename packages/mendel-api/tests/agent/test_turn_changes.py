@@ -212,3 +212,22 @@ def test_retry_goes_on_from_a_failed_turn_that_changed_something(clean, monkeypa
     assert loop.run_turn(session_id, seq, transport=script, resume=False) == "answered"
     assert '"name": "choose_tool"' in json.dumps(script.sent[0]) or \
         any(m.get("tool_calls") for m in script.sent[0]), "the model reads what it already did"
+
+
+def test_the_session_says_which_changes_can_still_be_taken_back(clean, monkeypatch):
+    draft = _draft()
+    session_id = loop.start_session(draft, who="ana")
+    start = _seq(draft)
+    _set(draft, "min_mqs", 20, AGENT, "model")
+    [change] = decisions.changes_since(draft, start, who=AGENT)
+    from comeni_ai.agent.events import Card
+
+    record.PostgresRedisSink(session_id).emit(Card(
+        turn=1, card="files_changed", body={"since": start, "changes": [change]}))
+    client = TestClient(create_app())
+    assert client.get(f"/api/pipeline/authoring/{session_id}").json()["revocable"] == [
+        change["revision"]]
+    monkeypatch.setattr("mendel_api.agent.direct._rebuild", lambda *a: None)
+    client.post(f"/api/pipeline/authoring/{session_id}/revoke",
+                json={"revisions": [change["revision"]], "since": start})
+    assert client.get(f"/api/pipeline/authoring/{session_id}").json()["revocable"] == []

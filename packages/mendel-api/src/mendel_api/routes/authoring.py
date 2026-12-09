@@ -261,6 +261,9 @@ class AuthoringSessionView(BaseModel):
     turns: list[AuthoringTurnView]
     events: list[AgentEventView] = []
     """The conversation's record, in order (step 2 of the agent rework)."""
+    revocable: list[str] = []
+    """The revisions on the conversation's *changed the pipeline* cards that can still be taken
+    back: nobody changed them again since."""
     working: bool = False
     """Whether the builder agent is answering now."""
     ai_unreviewed: list[AiChoiceView] = []

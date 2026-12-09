@@ -49,3 +49,15 @@ describe("what a turn changed", () => {
     expect(within(file).getAllByTestId("change-mark").length).toBe(1);
   });
 });
+
+describe("a change already taken back", () => {
+  it("offers no Revoke, says it changed since, and Revoke all goes", () => {
+    render(<FilesChanged body={BODY} onRevoke={vi.fn()} revocable={["r1"]} />);
+    const setting = screen.getByRole("listitem", { name: "Setting min_mqs" });
+    expect(within(setting).queryByRole("button", { name: "Revoke" })).toBeNull();
+    expect(setting).toHaveTextContent("changed since");
+    expect(within(screen.getByRole("listitem", { name: "Tool for alignment.bam" }))
+      .getByRole("button", { name: "Revoke" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Revoke all" })).toBeNull();
+  });
+});

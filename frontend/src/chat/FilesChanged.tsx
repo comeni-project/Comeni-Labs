@@ -49,12 +49,16 @@ function shown(family: string, fields: Fields): string {
  *  old value struck through and its new one highlighted, its reason, and Revoke; the whole turn
  *  taken back at once; and `pipeline.yml` itself with every change marked. A revoke puts back
  *  what was there before the turn, recorded as the person's. */
-export function FilesChanged({ body, onRevoke }: {
+export function FilesChanged({ body, onRevoke, revocable }: {
   body: ChangedBody;
   onRevoke: (revisions: string[], since: number) => void;
+  /** The revisions that can still be taken back; every one when not given. */
+  revocable?: string[];
 }) {
   const [open, setOpen] = useState(false);
   const count = body.changes.length;
+  const can = (revision: string) => revocable === undefined || revocable.includes(revision);
+  const all = body.changes.every((c) => can(c.revision));
   return (
     <Card icon="changed" title="Changed the pipeline"
           badge={<span className="ml-auto font-data text-[11px]">
@@ -67,7 +71,7 @@ export function FilesChanged({ body, onRevoke }: {
                 {open ? "Hide the file" : "Show the file"}
               </button>
             )}
-            {count > 1 && (
+            {count > 1 && all && (
               <button type="button" onClick={() => onRevoke(body.changes.map((c) => c.revision), body.since)}
                       className="h-[28px] px-[10px] rounded-control border border-line-2 bg-surface text-[12px] font-semibold text-ink-2 cursor-pointer">
                 Revoke all
@@ -86,10 +90,12 @@ export function FilesChanged({ body, onRevoke }: {
                 <span aria-hidden className="text-ink-3">→</span>
                 <span data-testid="after" className="font-data text-[11.5px] px-[4px] rounded-xs bg-done-soft text-ink">{shown(change.family, change.after)}</span>
                 <span className="flex-1" />
-                <button type="button" onClick={() => onRevoke([change.revision], body.since)}
-                        className="bg-transparent border-0 p-0 text-[11.5px] text-ink-3 cursor-pointer hover:text-ink">
-                  Revoke
-                </button>
+                {can(change.revision) ? (
+                  <button type="button" onClick={() => onRevoke([change.revision], body.since)}
+                          className="bg-transparent border-0 p-0 text-[11.5px] text-ink-3 cursor-pointer hover:text-ink">
+                    Revoke
+                  </button>
+                ) : <span className="text-[11.5px] text-ink-3">changed since</span>}
               </div>
               {change.because && <span className="text-[11.5px] text-ink-2 pl-[30px]">{change.because}</span>}
             </li>

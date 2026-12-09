@@ -1196,3 +1196,17 @@ def restore(draft_id: str, revisions: list[str], since: int, *, who: str,
                 _write(db, draft, family, subject.subject_key, earlier, who=who,
                        actor_kind=actor_kind)
         return draft.decision_revision != before_revision
+
+
+def still_current(draft_id: str, revisions: list[str]) -> list[str]:
+    """Those of `revisions` still their subject's current revision: changes nobody has changed
+    again or taken back since, in the order given."""
+    if not revisions:
+        return []
+    wanted, current = set(revisions), set()
+    with session_scope() as db:
+        for family in _FIELDS:
+            subject_type, _ = _FAMILIES[family]
+            current |= set(db.scalars(select(subject_type.current_id).where(
+                subject_type.draft_id == draft_id, subject_type.current_id.in_(wanted))).all())
+    return [r for r in revisions if r in current]

@@ -2671,6 +2671,11 @@ export interface components {
              */
             events: (components["schemas"]["SaidEvent"] | components["schemas"]["TextEvent"] | components["schemas"]["ThoughtEvent"] | components["schemas"]["ToolCallEvent"] | components["schemas"]["ToolResultEvent"] | components["schemas"]["CardEvent"] | components["schemas"]["CompactionEvent"] | components["schemas"]["UsageEvent"] | components["schemas"]["TurnEndEvent"])[];
             /**
+             * Revocable
+             * @default []
+             */
+            revocable: string[];
+            /**
              * Working
              * @default false
              */

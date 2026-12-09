@@ -20,7 +20,7 @@ const ENDED: Record<string, string> = {
  *  part"): the person's words in a box; the agent's as plain text, growing while the model
  *  writes; each run of steps folded into one line; its cards; why a turn ended; how long it
  *  worked. Drawn from the conversation's events, never from a stage or a form. */
-export function Chat({ turns, events, streaming, sending, onRetry, onStep, onRevoke }: {
+export function Chat({ turns, events, streaming, sending, onRetry, onStep, onRevoke, revocable }: {
   turns: AuthoringTurn[];
   events: AgentEvent[];
   /** Each turn's text as the model is writing it. */
@@ -31,6 +31,8 @@ export function Chat({ turns, events, streaming, sending, onRetry, onStep, onRev
   onStep?: (node: string) => void;
   /** Take back changes a turn made. */
   onRevoke?: (revisions: string[], since: number) => void;
+  /** The changes that can still be taken back. */
+  revocable?: string[];
 }) {
   // **What was there when the page opened stays still**; a turn that arrives after fades in.
   const opened = useRef<Set<number> | null>(null);
@@ -47,7 +49,7 @@ export function Chat({ turns, events, streaming, sending, onRetry, onStep, onRev
                 (e) => e.kind === "said" && Boolean((e.extra as Record<string, unknown> | undefined)?.console))} />
             : <AgentTurn turn={turn} events={byTurn.get(turn.seq) ?? []} streaming={streaming[turn.seq]}
                          started={byTurn.get(turn.seq - 1)?.find((e) => e.kind === "said")?.at ?? null}
-                         onRetry={onRetry} onStep={onStep} onRevoke={onRevoke} />}
+                         onRetry={onRetry} onStep={onStep} onRevoke={onRevoke} revocable={revocable} />}
         </li>
       ))}
       {sending.map((words, i) => (
@@ -79,7 +81,7 @@ function worked(from: string | null, end: TurnEndEvent | undefined): string | nu
   return minutes > 0 ? `${minutes}m ${seconds % 60}s` : `${seconds}s`;
 }
 
-function AgentTurn({ turn, events, streaming, started, onRetry, onStep, onRevoke }: {
+function AgentTurn({ turn, events, streaming, started, onRetry, onStep, onRevoke, revocable }: {
   turn: AuthoringTurn;
   events: AgentEvent[];
   streaming?: string;
@@ -87,6 +89,7 @@ function AgentTurn({ turn, events, streaming, started, onRetry, onStep, onRevoke
   onRetry: (seq: number) => void;
   onStep?: (node: string) => void;
   onRevoke?: (revisions: string[], since: number) => void;
+  revocable?: string[];
 }) {
   const live = turn.state === "pending";
   const nodes = turnNodes(events);
@@ -110,7 +113,8 @@ function AgentTurn({ turn, events, streaming, started, onRetry, onStep, onRevoke
             return <ActivityLine key={node.key} steps={node.steps} thinkingMs={node.thinkingMs}
                                  live={live && i === nodes.length - 1} onStep={onStep} />;
           case "card":
-            return <TurnCard key={node.key} kind={node.card.card} body={node.card.body} onRevoke={onRevoke} />;
+            return <TurnCard key={node.key} kind={node.card.card} body={node.card.body} onRevoke={onRevoke}
+                             revocable={revocable} />;
           case "end":
             return <Ending key={node.key} end={node.end} onRetry={() => onRetry(turn.seq)} />;
           case "compaction":
@@ -166,13 +170,15 @@ function Ending({ end, onRetry }: { end: TurnEndEvent; onRetry: () => void }) {
 
 /** A card a tool put on the screen, by its kind. A question reads as what was asked: the one
  *  still waiting is pinned above the composer (`ActionArea`), not answered in the thread. */
-function TurnCard({ kind, body, onRevoke }: {
+function TurnCard({ kind, body, onRevoke, revocable }: {
   kind: string;
   body: Record<string, unknown>;
   onRevoke?: (revisions: string[], since: number) => void;
+  revocable?: string[];
 }) {
   if (kind === "files_changed") {
-    return <FilesChanged body={body as unknown as ChangedBody} onRevoke={(r, since) => onRevoke?.(r, since)} />;
+    return <FilesChanged body={body as unknown as ChangedBody} onRevoke={(r, since) => onRevoke?.(r, since)}
+                         revocable={revocable} />;
   }
   if (kind === "question") {
     return <p className="m-0 text-[12.5px] text-ink-3">Asked: {String(body.question ?? "")}</p>;

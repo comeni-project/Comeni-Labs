@@ -80,7 +80,8 @@ export function ChatPanel({
           </p>
         ) : (
           <Chat turns={shown} events={events} streaming={streaming}
-                sending={sending} onRetry={onRetry} onStep={onStep} onRevoke={onRevoke} />
+                sending={sending} onRetry={onRetry} onStep={onStep} onRevoke={onRevoke}
+                revocable={session.revocable ?? []} />
         )}
       </div>
       <ActionArea question={waitingQuestion(session.turns, events, session.working)}
