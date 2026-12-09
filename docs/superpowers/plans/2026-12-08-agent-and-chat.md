@@ -285,17 +285,50 @@ one PR at the end. Estimate: slice 1 four to five days; slices 2–5 two to thre
       input tokens per turn ≤ +25%, refusal rate not higher. If no model is available here, say
       so and leave the measurement for the operator's machine.
 
-## Slice 2: cards and the input (tasks written when slice 1 lands)
+## Slice 2: cards and the input
 
-Decided now: card anatomy component `chat/Card.tsx` (icon + title header, sentence body, right
-actions, safe action primary); action area pinned above the input for `question` and
-`permission` cards until answered; several questions as tabs; input `chat/Input.tsx` with `+`/`@`
-menu (steps, settings, samples, files; sent as ids in `said.mentions`), `/` menu (`/compact` +
-description commands), model shown read-only, mode slot (empty until slice 5), context ring
-(last `usage.input` / `usage.window`, warn at 85%, count only with no window), send ↔ stop
-(`POST stop`); waiting person turns drawn above the input with withdraw
-(`DELETE /api/authoring/{id}/turns/{seq}` while its job has not started; refused `MI02xx`
-otherwise) and send now (stop). Failure card with one action (Retry, Open Settings).
+Branch `feat/chat-cards`, stacked on `feat/agent-core`. Decided at slice 1's end: the input's
+model slot shows the purpose's model read-only; the ring reads the last `usage` event, whose
+`window` Mendel fills from LiteLLM's model information (unknown → count only); `/compact` joins
+the `/` menu in slice 4, when it works.
+
+- [ ] 1. **Events only.** The Console's automatic read-only commands read `command` cards
+      (`autoRuns(cards, handled, asked)`, ids `card-<seq>`); `AuthoringTurnView.blocks`, the
+      projection (`record.blocks_of`, moved to `mendel_api_tests` as a reading aid for the loop
+      tests), the old block types in `authoring/types.py` no longer read, and `fake.ts`'s
+      converter go; the fixture is written as events. Tests: `autoRuns.test.ts` on cards; the
+      Console test that a read-only command card runs once; `make client`.
+- [ ] 2. **Card anatomy and the action area.** `chat/Card.tsx` (icon and title header, a sentence,
+      actions on the right with the safe one primary); the question becomes a card; cards that
+      wait for the person (question, later permission) are drawn in an area pinned above the
+      composer until answered, not in the scroll; several waiting questions become tabs.
+      Tests: `Card.test.tsx` (anatomy, primary action), `Chat.test.tsx` ("a waiting question is
+      pinned above the input, not in the thread"; "two questions are tabs, and answering one
+      moves to the next").
+- [ ] 3. **Context window.** `ComeniLoop(window=…)` from `litellm.get_model_info(model)
+      ["max_input_tokens"]` (any failure → `None`), so `usage` events carry it. Test:
+      `test_usage_carries_the_models_window_when_known` and `…_none_when_unknown`.
+- [ ] 4. **The input.** `chat/Input.tsx` replaces `Composer`: placeholder "Ask anything · @ to
+      point at a step · / for commands"; bottom row `+`/`@`, the model (read-only, links to
+      Settings), send ↔ stop (`POST …/stop`); above it the ring (`chat/ContextRing.tsx`: last
+      `usage.input / usage.window`, warns at 85%, title "used / window (percent)", count only
+      without a window); `@` menu lists the pipeline's steps and settings and the analysis's
+      samples, inserts a mention badge, and the message carries `mentions: string[]` (ids) to
+      `say` → `Said.mentions`. Backend: `SayRequest.mentions`, `add_person_turn(mentions=…)`.
+      Tests: `Input.test.tsx` (badge inserted and sent as ids; stop shown while working with an
+      empty box; ring warns at 85%; count only without a window), `test_mentions_reach_said`.
+- [ ] 5. **The queue.** Pending person turns after the running one are drawn above the input as
+      waiting messages, each with withdraw; `DELETE /pipeline/authoring/{id}/turns/{seq}`
+      removes a person turn and its pending answer while the answer's job has not started
+      (refused `MI0228` otherwise); the job finds its turn gone and ends without a model call;
+      send now = stop. Tests: `test_withdraw_removes_a_waiting_message_and_its_answer`,
+      `test_withdraw_is_refused_once_the_answer_started`, `test_a_withdrawn_turns_job_calls_no_model`,
+      `Chat`/`Input` test for withdraw.
+- [ ] 6. **Failure with one way forward.** A failed turn's end is a card: `MI0106` → "Open
+      Settings" (link), a usage limit → its reset time and Retry, anything else → Retry.
+      Test in `Chat.test.tsx`.
+- [ ] 7. Verify: targeted tests, `make check`, `make guards`, browser walk (stand-in turns where
+      no model answers), plan ticked and deviations recorded.
 
 ## Slice 3: what a turn changed
 
