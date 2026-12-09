@@ -1,5 +1,7 @@
 """What a turn changed, and taking it back (step 2, slice 3)."""
 
+import json
+
 import pytest
 from comeni_ai.agent import AgentReply, ScriptedAgentTransport, ToolCall
 from comeni_core.plan.draft import DraftGraph
@@ -144,3 +146,69 @@ def test_the_revoke_route_takes_back_a_turns_changes_and_rebuilds(clean, monkeyp
     again = client.post(f"/api/pipeline/authoring/{session_id}/revoke",
                         json={"revisions": [change["revision"]], "since": start})
     assert again.status_code == 409 and "MI0233" in again.text
+
+
+class _FailsAfter:
+    """Answers with `first`, then fails the way an unreachable provider does."""
+
+    def __init__(self, first):
+        self.first, self.sent = first, []
+
+    def converse(self, access, messages, tools, *, tool_choice=None, cache_key=None,
+                 on_delta=None):
+        from comeni_ai.client import ModelUnavailableError
+        from comeni_core.diagnostics import coded
+
+        self.sent.append(messages)
+        if len(self.sent) == 1:
+            return self.first
+        raise ModelUnavailableError(coded("MA0007", "fake: unreachable"))
+
+
+def _built_then_failing_switch(monkeypatch):
+    draft = _draft()
+    monkeypatch.setattr(loop, "model_access", lambda: object())
+    session_id = loop.start_session(draft, who="ana")
+    first = loop.add_person_turn(session_id, "build it")
+    loop.run_turn(session_id, first, transport=ScriptedAgentTransport([
+        AgentReply(calls=[ToolCall(id="b0", name="resolve", arguments={})]),
+        AgentReply(text="Built.")]))
+    seq = loop.add_person_turn(session_id, "use HISAT2")
+    loop.run_turn(session_id, seq, transport=_FailsAfter(AgentReply(calls=[
+        ToolCall(id="c", name="choose_tool", arguments={
+            "type_id": "alignment.bam", "contract": HISAT2, "because": "little memory"})])))
+    return draft, session_id, seq
+
+
+def test_a_failed_turn_that_changed_the_pipeline_rebuilds_it(clean, monkeypatch):
+    from mendel_api.models import PipelineAuthoringSession
+
+    draft, session_id, seq = _built_then_failing_switch(monkeypatch)
+    with session_scope() as db:
+        built = db.get(PipelineAuthoringSession, session_id).blueprint
+    assert "hisat2" in json.dumps(built).lower(), "the canvas shows what the decisions say"
+
+
+def test_retry_goes_on_from_a_failed_turn_that_changed_something(clean, monkeypatch):
+    import asyncio
+
+    from mendel_api import jobs
+    from mendel_api.agent import chat
+
+    draft, session_id, seq = _built_then_failing_switch(monkeypatch)
+    queued = []
+
+    async def enqueue(name, *args, **kwargs):
+        queued.append(args)
+        return True
+
+    monkeypatch.setattr(jobs, "enqueue", enqueue)
+    asyncio.run(chat.retry(session_id, seq))
+    assert queued[-1] == (session_id, seq, False), "it goes on, holding nothing back"
+    kept = [e["name"] for e in record.events(session_id)
+            if e["kind"] == "tool_result" and e["turn"] == seq]
+    assert kept == ["choose_tool"], "what the turn did is kept"
+    script = ScriptedAgentTransport([AgentReply(text="Switched to HISAT2.")])
+    assert loop.run_turn(session_id, seq, transport=script, resume=False) == "answered"
+    assert '"name": "choose_tool"' in json.dumps(script.sent[0]) or \
+        any(m.get("tool_calls") for m in script.sent[0]), "the model reads what it already did"

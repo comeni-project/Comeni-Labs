@@ -172,13 +172,7 @@ async def permit(session_id: str, seq: int, allow: bool) -> bool:
             raise LookupError(coded("MI0235", "this turn is not waiting for permission"))
         turn.state = TurnState.PENDING.value
         db.get(PipelineAuthoringSession, session_id).row_version += 1
-    try:
-        return await jobs.enqueue("run_builder_turn", session_id, seq, allow,
-                                  job_id=f"builder:agent:{session_id}:{seq}", queue=jobs.AI_QUEUE)
-    except Exception:  # noqa: BLE001 — any queue failure ends the turn, coded
-        log.exception("builder turn %s:%s could not be queued", session_id, seq)
-        loop.fail(session_id, seq, "The builder could not go on with this. Try again.")
-        return False
+    return await _resume(session_id, seq, allow)
 
 
 def set_mode(session_id: str, mode: str) -> None:
@@ -202,10 +196,33 @@ async def retry(session_id: str, seq: int) -> bool:
             raise LookupError(coded("MI0203", "only a turn that failed is retried"))
         turn.state = TurnState.PENDING.value
         db.get(PipelineAuthoringSession, session_id).row_version += 1
-    # What the failed try recorded goes, as its blocks did: the turn is asked again from its
-    # person's words.
+    if _changed_something(session_id, seq):
+        # **A turn that already changed the pipeline goes on** from where it failed, its record
+        # kept: asking again from scratch would lose the account of a change that stays applied.
+        return await _resume(session_id, seq, False)
+    # One that changed nothing is asked again from its person's words.
     record.delete_turn(session_id, seq)
     return await _queue(session_id, seq)
+
+
+def _changed_something(session_id: str, seq: int) -> bool:
+    """Whether turn `seq` recorded a change that worked: a writing tool's successful result."""
+    from mendel_api.agent.builder import BUILDER
+
+    return any(e["kind"] == "tool_result" and e["turn"] == seq and e["ok"]
+               and (tool := BUILDER.toolset.get(e["name"])) is not None and tool.writes
+               for e in record.events(session_id))
+
+
+async def _resume(session_id: str, seq: int, allow: bool) -> bool:
+    """Queue turn `seq` to go on from its record: held changes allowed or denied first."""
+    try:
+        return await jobs.enqueue("run_builder_turn", session_id, seq, allow,
+                                  job_id=f"builder:agent:{session_id}:{seq}", queue=jobs.AI_QUEUE)
+    except Exception:  # noqa: BLE001 — any queue failure ends the turn, coded
+        log.exception("builder turn %s:%s could not be queued", session_id, seq)
+        loop.fail(session_id, seq, "The builder could not go on with this. Try again.")
+        return False
 
 
 GRACE_SECONDS = 60

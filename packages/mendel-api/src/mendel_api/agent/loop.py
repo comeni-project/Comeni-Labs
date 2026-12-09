@@ -302,6 +302,8 @@ def _run_turn(session_id: str, seq: int, transport: AgentTransport | None,
                else _history_for(session_id, seq))
     ended = agent.run_turn(seq, BUILDER.prompt(), history, ctx, sink,
                            record.RedisControls(session_id), resume=resume)
+    if ended is TurnEnd.FAILED and decisions.changes_since(draft_id, since, who=WHO):
+        _rebuild_after_failure(session_id, draft_id)
     _say_what_changed(sink, seq, session_id, draft_id, since, before)
     state = {TurnEnd.FAILED: TurnState.FAILED,
              TurnEnd.WAITING: TurnState.WAITING}.get(ended, TurnState.ANSWERED)
@@ -386,6 +388,18 @@ def _compact_if_full(session_id: str, seq: int, transport, access, sink) -> None
         _compact(session_id, seq, seq - 2, transport, access, sink)
     except Exception:  # noqa: BLE001 — the turn goes on without a summary
         log.warning("could not compact %s before turn %s", session_id, seq, exc_info=True)
+
+
+def _rebuild_after_failure(session_id: str, draft_id: str) -> None:
+    """A turn that changed the decisions and then failed built nothing after its change: the
+    pipeline is built again, as after a person's change, so the canvas never shows a pipeline the
+    decisions no longer describe. A build that fails is logged; the decisions stand."""
+    from mendel_api.agent.direct import _rebuild
+
+    try:
+        _rebuild(session_id, draft_id, WHO)
+    except Exception:  # noqa: BLE001 — the turn has already failed; this one is the log's
+        log.warning("could not rebuild %s after a failed turn", session_id, exc_info=True)
 
 
 def _history_for(session_id: str, seq: int) -> list:
