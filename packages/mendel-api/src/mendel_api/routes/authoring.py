@@ -36,7 +36,7 @@ from mendel_api.authoring.types import Fact, Prose, TurnState
 from mendel_api.db import session_scope
 from mendel_api.models import PipelineAuthoringSession, PipelineDraft
 from mendel_api.refusals import REFUSES
-from mendel_api.services import drafts, session
+from mendel_api.services import changes, drafts, session
 from mendel_api.settings import model_access
 
 router = APIRouter(prefix="/pipeline/authoring", tags=["authoring"])
@@ -482,6 +482,42 @@ async def follow_events(session_id: str, after: int = -1, follow: bool = True) -
 )
 async def stop_turn(session_id: str) -> None:
     await run_in_threadpool(record.request_stop, session_id)
+
+
+class RevokeChanges(BaseModel):
+    """Changes a turn made, to take back: their revisions, and the decision sequence the turn
+    started from (both on its `files_changed` card)."""
+
+    model_config = _FROZEN
+
+    revisions: list[str] = Field(min_length=1, max_length=100)
+    since: int = Field(ge=0)
+
+
+class Revoked(BaseModel):
+    model_config = _FROZEN
+
+    moved: bool
+
+
+@router.post(
+    "/{session_id}/revoke",
+    operation_id="revokeAgentChanges",
+    summary="Take back changes a turn made, as they stood before it",
+    responses=REFUSES,
+)
+def revoke(session_id: str, body: RevokeChanges) -> Revoked:
+    who = identity.default_author()
+    draft_id = direct._draft_of(session_id)
+    try:
+        moved = changes.restore(draft_id, body.revisions, body.since, who=who)
+    except KeyError:
+        raise
+    except LookupError as refused:
+        raise HTTPException(status_code=409, detail=str(refused.args[0])) from None
+    if moved:
+        direct._rebuild(session_id, draft_id, who)
+    return Revoked(moved=moved)
 
 
 @router.delete(

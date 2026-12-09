@@ -7,6 +7,7 @@ and the turn row's state. A failure fails the turn with its code; a turn never s
 """
 
 import asyncio
+import difflib
 import hashlib
 import json
 import logging
@@ -15,7 +16,7 @@ from secrets import token_hex
 
 import sqlalchemy as sa
 from comeni_ai.agent import AgentTransport
-from comeni_ai.agent.events import Ended, Said, ToolReturned, TurnEnd
+from comeni_ai.agent.events import Card, Ended, Said, ToolReturned, TurnEnd
 from comeni_ai.agent.loop import ComeniLoop
 from comeni_ai.client import LiteLLMTransport, context_window
 from comeni_core.diagnostics import coded
@@ -28,7 +29,12 @@ from mendel_api.agent.builder import BUILDER, admit, annotator, person, request_
 from mendel_api.agent.tools import ToolContext
 from mendel_api.authoring.types import TurnRole, TurnState
 from mendel_api.db import engine, session_scope
-from mendel_api.models import AiInvocation, PipelineAuthoringSession, PipelineAuthoringTurn
+from mendel_api.models import (
+    AiInvocation,
+    PipelineAuthoringSession,
+    PipelineAuthoringTurn,
+    PipelineDraft,
+)
 from mendel_api.services import decisions
 from mendel_api.settings import settings
 
@@ -278,11 +284,51 @@ def _run_turn(session_id: str, seq: int, transport: AgentTransport | None) -> st
         admit=admit, person=person, wait=lambda seconds: _wait(seconds))
     ctx = ToolContext(draft_id=draft_id, session_id=session_id, who=WHO,
                       expected_revision=decisions.revision(draft_id))
+    since, before = _sequence(draft_id), _file(session_id)
     ended = agent.run_turn(seq, BUILDER.prompt(), record.typed(session_id, before_turn=seq), ctx,
                            sink, record.RedisControls(session_id))
+    _say_what_changed(sink, seq, session_id, draft_id, since, before)
     state = TurnState.FAILED if ended is TurnEnd.FAILED else TurnState.ANSWERED
     _set_state(session_id, seq, state, invocations.last)
     return state.value
+
+
+def _sequence(draft_id: str) -> int:
+    with session_scope() as db:
+        return db.get(PipelineDraft, draft_id).decision_sequence
+
+
+def _file(session_id: str) -> str:
+    """`pipeline.yml` as the pipeline last built reads (the session's blueprint, which the canvas
+    draws); empty before anything was built or when it cannot be read."""
+    from mendel_authoring.blueprint import Blueprint
+    from mendel_compiler import pipeline_file
+
+    with session_scope() as db:
+        stored = db.get(PipelineAuthoringSession, session_id).blueprint
+    if not stored:
+        return ""
+    try:
+        return pipeline_file.dump(Blueprint.model_validate(stored).pipeline)
+    except Exception:  # noqa: BLE001 — a file that cannot be read is shown as nothing
+        log.warning("no pipeline.yml to show for %s", session_id, exc_info=True)
+        return ""
+
+
+def _say_what_changed(sink, seq: int, session_id: str, draft_id: str, since: int,
+                      before: str) -> None:
+    """**What the turn changed** (step 2, slice 3): the agent's changes to the decisions, each with
+    its state before and after, and `pipeline.yml` before and after, as one card. Nothing when it
+    changed nothing."""
+    changed = decisions.changes_since(draft_id, since, who=WHO)
+    if not changed:
+        return
+    after = _file(session_id)
+    lines = list(difflib.ndiff(before.splitlines(), after.splitlines()))
+    sink.emit(Card(turn=seq, card="files_changed", body={
+        "since": since, "changes": changed, "before": before, "after": after,
+        "added": sum(1 for line in lines if line.startswith("+ ")),
+        "removed": sum(1 for line in lines if line.startswith("- "))}))
 
 
 async def run_builder_turn(ctx: dict, session_id: str, seq: int) -> str:

@@ -1115,3 +1115,84 @@ def record_review(draft_id, blueprint, node, *, who, actor_kind=ActorKind.PERSON
             who=who,
             actor_kind=actor_kind,
         ).id
+
+
+def _shown(family: str, revision) -> dict | None:
+    """A revision's decision fields, as JSON; `None` for a withdrawn one."""
+    if revision is None:
+        return None
+    field, withdrawn = _WITHDRAWN[family]
+    if getattr(revision, field) == withdrawn:
+        return None
+    return {name: getattr(revision, name) for name in _FIELDS[family]}
+
+
+def _before(db, family: str, subject_id: str, since: int):
+    """A subject's revision as it stood at decision sequence `since`, or `None`."""
+    _, revision_type = _FAMILIES[family]
+    return db.scalar(select(revision_type)
+                     .where(revision_type.subject_id == subject_id, revision_type.seq <= since)
+                     .order_by(revision_type.seq.desc()).limit(1))
+
+
+def changes_since(draft_id: str, since: int, *, who: str) -> list[dict]:
+    """What `who` changed after decision sequence `since` (step 2, slice 3: what a turn
+    changed): one entry per subject, in the order first changed, with its state before and after
+    and the revision now current. The person's own changes in that time are not `who`'s."""
+    out: dict[tuple[str, str], dict] = {}
+    with session_scope() as db:
+        rows = []
+        for family in _FIELDS:
+            subject_type, revision_type = _FAMILIES[family]
+            rows += [(family, revision, key) for revision, key in db.execute(
+                select(revision_type, subject_type.subject_key)
+                .join(subject_type, revision_type.subject_id == subject_type.id)
+                .where(revision_type.draft_id == draft_id, revision_type.seq > since,
+                       revision_type.who == who)).all()]
+        for family, revision, key in sorted(rows, key=lambda r: r[1].seq):
+            entry = out.get((family, key))
+            if entry is None:
+                entry = out[(family, key)] = {
+                    "family": family, "key": key,
+                    "before": _shown(family, _before(db, family, revision.subject_id, since))}
+            entry |= {"after": _shown(family, revision), "revision": revision.id,
+                      "because": getattr(revision, "because", None)}
+    return list(out.values())
+
+
+def restore(draft_id: str, revisions: list[str], since: int, *, who: str,
+            actor_kind=ActorKind.PERSON) -> bool:
+    """Put each revision's subject back as it stood at decision sequence `since`: its earlier
+    state written again, or withdrawn when it had none, as `who`'s. **All or nothing**: if any of
+    them is no longer its subject's current revision (changed again since), nothing is written
+    (`MI0233`). Whether the decisions moved."""
+    with session_scope() as db:
+        draft = _draft(db, draft_id)
+        found = []
+        for revision_id in revisions:
+            for family in _FIELDS:
+                subject_type, revision_type = _FAMILIES[family]
+                revision = db.get(revision_type, revision_id)
+                if revision is not None and revision.draft_id == draft_id:
+                    subject = db.get(subject_type, revision.subject_id)
+                    found.append((family, subject, revision))
+                    break
+            else:
+                raise KeyError(revision_id)
+        for _family, subject, revision in found:
+            if subject.current_id != revision.id:
+                raise LookupError(coded(
+                    "MI0233", f"{subject.subject_key} changed again since; it is not taken back"))
+        before_revision = draft.decision_revision
+        for family, subject, revision in reversed(found):
+            earlier = _shown(family, _before(db, family, subject.id, since))
+            if earlier is None:
+                fields = {name: getattr(revision, name) for name in _FIELDS[family]}
+                field, withdrawn = _WITHDRAWN[family]
+                fields[field] = withdrawn
+                _write(db, draft, family, subject.subject_key, fields, who=who,
+                       actor_kind=actor_kind, action="retract")
+            else:
+                _write(db, draft, family, subject.subject_key, earlier, who=who,
+                       actor_kind=actor_kind)
+        return draft.decision_revision != before_revision

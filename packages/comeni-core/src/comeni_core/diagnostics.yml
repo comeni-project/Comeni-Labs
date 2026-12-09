@@ -3925,6 +3925,20 @@ MI0232:
     taking the message away would leave changes nobody asked for. Stop the turn at its next step
     instead.
 
+MI0233:
+  emitted_by: api
+  concern: workflow
+  says: "a change cannot be taken back: it was changed again since"
+  fires_on: [authoring]
+  refuses: true
+  fix: |
+    Change it directly to what you want, on the canvas or in the chat; Revoke only puts back a
+    change that is still as the agent left it.
+  explanation: |
+    Revoke puts a setting or choice back as it stood before the agent's turn. If you or a later
+    turn changed it since, putting it back would undo that later change too, so nothing is taken
+    back, not even the other changes of the same turn: a turn is taken back whole or not at all.
+
 MI0300:
   emitted_by: api
   concern: settings

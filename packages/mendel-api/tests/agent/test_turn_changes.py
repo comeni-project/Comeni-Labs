@@ -1,0 +1,146 @@
+"""What a turn changed, and taking it back (step 2, slice 3)."""
+
+import pytest
+from comeni_ai.agent import AgentReply, ScriptedAgentTransport, ToolCall
+from comeni_core.plan.draft import DraftGraph
+from fastapi.testclient import TestClient
+from mendel_api.agent import loop, record
+from mendel_api.db import session_scope
+from mendel_api.main import create_app
+from mendel_api.models import PipelineDraft
+from mendel_api.services import changes, decisions, drafts
+from mendel_api_tests.building import clean as clean
+from mendel_api_tests.database import reachable
+from mendel_authoring.payloads import DecisionChange
+from mendel_resolver.goal import Goal
+from support.example import example_mapping
+
+pytestmark = pytest.mark.skipif(not reachable(), reason="no database")
+
+AGENT = "builder-agent"
+HISAT2 = "nf-core/hisat2/align@2.2.2"
+
+
+def _draft() -> str:
+    draft = drafts.create(DraftGraph(), "changes", "ana")
+    decisions.import_goal(draft, Goal.model_validate(example_mapping()), who="ana")
+    return draft
+
+
+def _seq(draft: str) -> int:
+    with session_scope() as db:
+        return db.get(PipelineDraft, draft).decision_sequence
+
+
+def _value(draft: str, name: str):
+    found = [p for p in decisions.read(draft).parameters if p.name == name]
+    return (found[0].value, found[0].by) if found else (None, None)
+
+
+def _set(draft: str, name: str, value, who: str, actor: str = "person") -> None:
+    changes.apply(draft, DecisionChange(kind="parameter", subject=name, value=value, actor=actor,
+                                        because="test" if actor == "model" else None), who=who)
+
+
+def test_the_changes_since_a_sequence_are_the_agents_with_before_and_after(clean):
+    draft = _draft()
+    _set(draft, "min_mqs", 10, "ana")
+    start = _seq(draft)
+    _set(draft, "min_mqs", 20, AGENT, "model")
+    _set(draft, "sa_index_nbases", 3, AGENT, "model")
+    _set(draft, "memory", "8 GB", "ana")  # the person's own, during the turn: not the turn's
+    found = decisions.changes_since(draft, start, who=AGENT)
+    assert [(c["family"], c["key"], c["before"], c["after"]) for c in found] == [
+        ("parameter", "min_mqs", {"name": "min_mqs", "value": 10},
+         {"name": "min_mqs", "value": 20}),
+        ("parameter", "sa_index_nbases", None, {"name": "sa_index_nbases", "value": 3}),
+    ]
+    assert all(c["revision"] for c in found)
+
+
+def test_revoking_a_change_restores_what_was_there_as_the_persons(clean):
+    draft = _draft()
+    _set(draft, "min_mqs", 10, "ana")
+    start = _seq(draft)
+    _set(draft, "min_mqs", 20, AGENT, "model")
+    [change] = decisions.changes_since(draft, start, who=AGENT)
+    changes.restore(draft, [change["revision"]], start, who="ana")
+    assert _value(draft, "min_mqs") == (10, "person")
+
+
+def test_revoking_a_change_to_something_new_withdraws_it(clean):
+    draft = _draft()
+    start = _seq(draft)
+    _set(draft, "sa_index_nbases", 3, AGENT, "model")
+    [change] = decisions.changes_since(draft, start, who=AGENT)
+    changes.restore(draft, [change["revision"]], start, who="ana")
+    assert _value(draft, "sa_index_nbases")[0] is None
+
+
+def test_a_change_made_again_since_is_not_revoked_and_nothing_moves(clean):
+    draft = _draft()
+    start = _seq(draft)
+    _set(draft, "min_mqs", 20, AGENT, "model")
+    _set(draft, "sa_index_nbases", 3, AGENT, "model")
+    turn = decisions.changes_since(draft, start, who=AGENT)
+    _set(draft, "sa_index_nbases", 5, "ana")
+    with pytest.raises(LookupError, match="MI0233"):
+        changes.restore(draft, [c["revision"] for c in turn], start, who="ana")
+    assert _value(draft, "min_mqs")[0] == 20, "all or nothing: the first change stands too"
+
+
+def test_a_turn_that_changed_the_pipeline_ends_with_what_it_changed(clean, monkeypatch):
+    draft = _draft()
+    monkeypatch.setattr(loop, "model_access", lambda: object())
+    session_id = loop.start_session(draft, who="ana")
+    first = loop.add_person_turn(session_id, "build it")
+    loop.run_turn(session_id, first, transport=ScriptedAgentTransport([
+        AgentReply(calls=[ToolCall(id="b0", name="resolve", arguments={})]),
+        AgentReply(text="Built.")]))
+    seq = loop.add_person_turn(session_id, "use HISAT2, the machines are small")
+    script = ScriptedAgentTransport([
+        AgentReply(calls=[ToolCall(id="r", name="read_goal", arguments={})]),
+        AgentReply(calls=[ToolCall(id="c", name="choose_tool", arguments={
+            "type_id": "alignment.bam", "contract": HISAT2, "because": "little memory"})]),
+        AgentReply(calls=[ToolCall(id="b", name="resolve", arguments={})]),
+        AgentReply(text="Switched to HISAT2."),
+    ])
+    loop.run_turn(session_id, seq, transport=script)
+    cards = [e for e in record.events(session_id) if e["kind"] == "card"
+             and e["card"] == "files_changed"]
+    changed = cards[-1]
+    assert changed["turn"] == seq
+    body = changed["body"]
+    assert [(c["family"], c["after"]["contract"]) for c in body["changes"]] == [
+        ("producer", HISAT2)]
+    assert body["changes"][0]["because"] == "little memory"
+    assert body["before"] and body["after"] and body["after"] != body["before"]
+    assert "hisat2" in body["after"].lower() and body["added"] >= 1 and body["removed"] >= 1
+
+
+def test_a_turn_that_changed_nothing_says_nothing_about_it(clean, monkeypatch):
+    draft = _draft()
+    monkeypatch.setattr(loop, "model_access", lambda: object())
+    session_id = loop.start_session(draft, who="ana")
+    seq = loop.add_person_turn(session_id, "what is this?")
+    loop.run_turn(session_id, seq,
+                  transport=ScriptedAgentTransport([AgentReply(text="A pipeline.")]))
+    assert not [e for e in record.events(session_id) if e["kind"] == "card"]
+
+
+def test_the_revoke_route_takes_back_a_turns_changes_and_rebuilds(clean, monkeypatch):
+    draft = _draft()
+    session_id = loop.start_session(draft, who="ana")
+    start = _seq(draft)
+    _set(draft, "min_mqs", 20, AGENT, "model")
+    [change] = decisions.changes_since(draft, start, who=AGENT)
+    rebuilt = []
+    monkeypatch.setattr("mendel_api.agent.direct._rebuild", lambda *a: rebuilt.append(a))
+    client = TestClient(create_app())
+    answered = client.post(f"/api/pipeline/authoring/{session_id}/revoke",
+                           json={"revisions": [change["revision"]], "since": start})
+    assert answered.status_code == 200, answered.text
+    assert _value(draft, "min_mqs")[0] is None and rebuilt
+    again = client.post(f"/api/pipeline/authoring/{session_id}/revoke",
+                        json={"revisions": [change["revision"]], "since": start})
+    assert again.status_code == 409 and "MI0233" in again.text

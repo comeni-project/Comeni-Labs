@@ -839,6 +839,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/pipeline/authoring/{session_id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take back changes a turn made, as they stood before it */
+        post: operations["revokeAgentChanges"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/pipeline/authoring/{session_id}/turns/{seq}": {
         parameters: {
             query?: never;
@@ -5487,6 +5504,22 @@ export interface components {
             invocation?: string | null;
         };
         /**
+         * RevokeChanges
+         * @description Changes a turn made, to take back: their revisions, and the decision sequence the turn
+         *     started from (both on its `files_changed` card).
+         */
+        RevokeChanges: {
+            /** Revisions */
+            revisions: string[];
+            /** Since */
+            since: number;
+        };
+        /** Revoked */
+        Revoked: {
+            /** Moved */
+            moved: boolean;
+        };
+        /**
          * RoleAbsence
          * @description A role disabled by a person, excluding every contract that fills it.
          */
@@ -8046,6 +8079,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revokeAgentChanges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RevokeChanges"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Revoked"];
+                };
+            };
+            /** @description The id in the path names nothing. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
                 };
             };
         };
