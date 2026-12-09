@@ -18,6 +18,7 @@ from comeni_ai.agent import AgentTransport
 from comeni_ai.agent.events import Ended, Said, ToolReturned, TurnEnd
 from comeni_ai.agent.loop import ComeniLoop
 from comeni_ai.client import LiteLLMTransport, context_window
+from comeni_core.diagnostics import coded
 from comeni_core.egress.agent import AgentRequest
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -133,6 +134,44 @@ def turn_key(session_id: str) -> int:
                           "big") >> 1
 
 
+def answer_key(session_id: str, seq: int) -> int:
+    """The advisory-lock key one answer takes while it is being answered: withdrawing the message
+    it answers takes the same lock without waiting, so the two never overlap."""
+    return int.from_bytes(hashlib.sha256(f"agent_answer:{session_id}:{seq}".encode()).digest()[:8],
+                          "big") >> 1
+
+
+def withdraw(session_id: str, person_seq: int) -> None:
+    """Take back a message that waits for its answer: the person's turn, its pending answer and
+    their events go. Refused (`MI0232`) once the answer has begun, and for anything that is not a
+    waiting message of the person's; `KeyError` when there is no such turn."""
+    with session_scope() as db:
+        turns = {t.seq: t for t in db.scalars(select(PipelineAuthoringTurn).where(
+            PipelineAuthoringTurn.session_id == session_id,
+            PipelineAuthoringTurn.seq.in_([person_seq, person_seq + 1]))).all()}
+    said, answer = turns.get(person_seq), turns.get(person_seq + 1)
+    if said is None:
+        raise KeyError(person_seq)
+    if said.role != TurnRole.PERSON.value or answer is None \
+            or answer.state != TurnState.PENDING.value:
+        raise LookupError(coded("MI0232", "only a message still waiting for its answer is "
+                                          "withdrawn"))
+    with engine.connect() as connection:
+        key = {"k": answer_key(session_id, person_seq + 1)}
+        if not connection.execute(sa.text("SELECT pg_try_advisory_lock(:k)"), key).scalar():
+            raise LookupError(coded("MI0232", "the agent is already answering this message"))
+        try:
+            record.delete_turn(session_id, person_seq)
+            record.delete_turn(session_id, person_seq + 1)
+            with session_scope() as db:
+                db.execute(sa.delete(PipelineAuthoringTurn).where(
+                    PipelineAuthoringTurn.session_id == session_id,
+                    PipelineAuthoringTurn.seq.in_([person_seq, person_seq + 1])))
+                db.get(PipelineAuthoringSession, session_id).row_version += 1
+        finally:
+            connection.execute(sa.text("SELECT pg_advisory_unlock(:k)"), key)
+
+
 def _set_state(session_id: str, seq: int, state: TurnState, invocation: str | None) -> None:
     with session_scope() as db:
         turn = db.scalar(select(PipelineAuthoringTurn).where(
@@ -198,11 +237,26 @@ def run_turn(session_id: str, seq: int, transport: AgentTransport | None = None)
     earlier one's answer in its history; Postgres releases it if the worker dies."""
     with engine.connect() as connection:
         connection.execute(sa.text("SELECT pg_advisory_lock(:k)"), {"k": turn_key(session_id)})
+        # **This answer, begun**: from here the message it answers cannot be withdrawn.
+        connection.execute(sa.text("SELECT pg_advisory_lock(:k)"),
+                           {"k": answer_key(session_id, seq)})
         try:
+            if not _still_waiting(session_id, seq):
+                return "withdrawn"
             return _run_turn(session_id, seq, transport)
         finally:
             connection.execute(sa.text("SELECT pg_advisory_unlock(:k)"),
+                               {"k": answer_key(session_id, seq)})
+            connection.execute(sa.text("SELECT pg_advisory_unlock(:k)"),
                                {"k": turn_key(session_id)})
+
+
+def _still_waiting(session_id: str, seq: int) -> bool:
+    """Whether the turn this job answers is still there: the person may have withdrawn it."""
+    with session_scope() as db:
+        return db.scalar(select(PipelineAuthoringTurn.id).where(
+            PipelineAuthoringTurn.session_id == session_id,
+            PipelineAuthoringTurn.seq == seq)) is not None
 
 
 def _run_turn(session_id: str, seq: int, transport: AgentTransport | None) -> str:

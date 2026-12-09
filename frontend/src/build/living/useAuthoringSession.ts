@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { components } from "../../api/schema";
 import type { AnswerValue } from "./AgentQuestion";
 
-import { get, post, put, Refused } from "../../api/client";
+import { get, post, put, Refused, remove } from "../../api/client";
 
 /** What Run → Console carries with the person's words: the run, and its last lines. */
 export type ConsoleContext = { run: string; console: string; shell: string };
@@ -186,6 +186,9 @@ export function useAuthoringSession(sessionId: string, options: { pollMs?: numbe
     say: (text: string, mentions?: string[]) => say.mutate({ text, mentions }),
     /** Stop the agent's turn at its next step. */
     stop: () => void post(`/pipeline/authoring/${sessionId}/stop`, {}).then(() => refresh(), refused),
+    /** Take back a message still waiting for its answer, into the box. */
+    withdraw: (seq: number, text: string) => void remove(`/pipeline/authoring/${sessionId}/turns/${seq}`)
+      .then(() => { compose(text); return refresh(); }, refused),
     /** Words from Run → Console, with what the console showed (#511). */
     sayWith: (text: string, console: ConsoleContext) => say.mutate({ text, console }),
     answer: (questionId: string, value: AnswerValue) => answer.mutate({ questionId, value }),

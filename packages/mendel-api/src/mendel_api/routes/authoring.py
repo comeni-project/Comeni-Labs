@@ -28,7 +28,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
 from mendel_api import identity
-from mendel_api.agent import chat, direct, record, view
+from mendel_api.agent import chat, direct, loop, record, view
 from mendel_api.agent import follow as agent_follow
 from mendel_api.agent.console import ConsoleContext
 from mendel_api.authoring.canvas import CanvasFrame
@@ -482,6 +482,22 @@ async def follow_events(session_id: str, after: int = -1, follow: bool = True) -
 )
 async def stop_turn(session_id: str) -> None:
     await run_in_threadpool(record.request_stop, session_id)
+
+
+@router.delete(
+    "/{session_id}/turns/{seq}",
+    operation_id="withdrawMessage",
+    summary="Take back a message that is still waiting for its answer",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=REFUSES,
+)
+async def withdraw_message(session_id: str, seq: int) -> None:
+    try:
+        await run_in_threadpool(loop.withdraw, session_id, seq)
+    except KeyError:
+        raise
+    except LookupError as refused:
+        raise HTTPException(status_code=409, detail=str(refused.args[0])) from None
 
 
 @router.post(

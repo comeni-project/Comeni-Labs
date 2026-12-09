@@ -7,6 +7,7 @@ import type { AgentEvent } from "../../chat/events";
 import { useAgentStream } from "../../chat/useAgentStream";
 import type { AnswerValue } from "./AgentQuestion";
 import { Input, type Mentionable } from "../../chat/Input";
+import { Queue, waiting } from "../../chat/Queue";
 
 /** **One conversation beside the canvas** (#463): the agent's thread, and the composer, never
  *  locked. A step's tools open beside the step on the canvas (#499), never over the thread.
@@ -14,7 +15,7 @@ import { Input, type Mentionable } from "../../chat/Input";
  *  **The rail's height is the layout's, never its content's** (`--rail-h` in `main.css`): the
  *  thread scrolls inside it, so a reply landing does not push the page or the canvas around. */
 export function ChatPanel({
-  session, sending, composer, onCompose, onSay, onStop, onAnswer, onRetry, notices, onStep, embedded = false,
+  session, sending, composer, onCompose, onSay, onStop, onWithdraw, onAnswer, onRetry, notices, onStep, embedded = false,
 }: {
   session: AuthoringSession;
   sending: string[];
@@ -23,6 +24,8 @@ export function ChatPanel({
   onSay: (text: string, mentions?: string[]) => void;
   /** Stop the agent's turn at its next step. */
   onStop?: () => void;
+  /** Take back a message still waiting for its answer. */
+  onWithdraw?: (seq: number, text: string) => void;
   onAnswer: (questionId: string, value: AnswerValue) => void;
   onRetry: (seq: number) => void;
   notices: React.ReactNode;
@@ -35,6 +38,10 @@ export function ChatPanel({
   const scroller = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
   const { events, streaming } = useAgentStream(session.id, (session.events ?? []) as AgentEvent[]);
+  // Messages waiting their turn are drawn above the input, not in the thread.
+  const queued = waiting(session.turns);
+  const behind = new Set(queued.flatMap((t) => [t.seq, t.seq + 1]));
+  const shown = session.turns.filter((t) => !behind.has(t.seq));
   const growing = Object.values(streaming).reduce((n, t) => n + t.length, 0);
   const size = `${session.turns.length}:${events.length}:${growing}:${sending.length}`;
   useEffect(() => {
@@ -60,11 +67,12 @@ export function ChatPanel({
             human genome; I want gene counts”.
           </p>
         ) : (
-          <Chat turns={session.turns} events={events} streaming={streaming}
+          <Chat turns={shown} events={events} streaming={streaming}
                 sending={sending} onRetry={onRetry} onStep={onStep} />
         )}
       </div>
       <ActionArea question={waitingQuestion(session.turns, events, session.working)} onAnswer={onAnswer} />
+      <Queue messages={queued} onWithdraw={(seq, text) => onWithdraw?.(seq, text)} onSendNow={() => onStop?.()} />
       <div className="px-[16px] pt-[8px] pb-[16px] border-t" style={{ borderColor: "var(--line)" }}>
         <Input value={composer} onChange={onCompose} onSend={onSay} onStop={() => onStop?.()}
                working={session.working} disabled={session.retired} model={session.model ?? null}

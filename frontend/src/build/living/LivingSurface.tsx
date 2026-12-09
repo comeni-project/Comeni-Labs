@@ -37,7 +37,7 @@ import { valuesOf } from "./values";
  * first in the document for a screen reader. The panel stacks; it never overlays the graph.
  */
 export function LivingSurface({
-  session, graph, preview, selected, onSelect, composer, onCompose, sending, onSay, onStop, onAnswer, onRetry,
+  session, graph, preview, selected, onSelect, composer, onCompose, sending, onSay, onStop, onWithdraw, onAnswer, onRetry,
   onReviewed, notice = null, onDismiss, onSetParam, onSwitchInput, onWhole, onEdit, onAddStep,
   onRename, onTidy, run = null,
 }: {
@@ -53,6 +53,8 @@ export function LivingSurface({
   onSay: (text: string, mentions?: string[]) => void;
   /** Stop the agent's turn at its next step. */
   onStop?: () => void;
+  /** Take back a message still waiting for its answer. */
+  onWithdraw?: (seq: number, text: string) => void;
   onAnswer: (questionId: string, value: AnswerValue) => void;
   onRetry: (seq: number) => void;
   onReviewed: (node: string) => void;
@@ -208,7 +210,7 @@ export function LivingSurface({
     </>
   );
 
-  const talk = { session, sending, composer, onCompose, onSay, onStop, onAnswer, onRetry, notices: null };
+  const talk = { session, sending, composer, onCompose, onSay, onStop, onWithdraw, onAnswer, onRetry, notices: null };
   const chosen = carded ?? (present(selected) ? selected : null);
   const runnable = run !== null && !session.retired;
 

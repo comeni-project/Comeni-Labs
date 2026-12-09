@@ -195,3 +195,56 @@ def test_a_mention_that_is_not_an_id_is_refused(clean, queued):
     refused = client.post(f"{BASE}/{session['id']}/messages",
                           json={"text": "x", "mentions": ["/home/ana/reads.fq"]})
     assert refused.status_code == 422
+
+
+def _waiting(client) -> tuple[str, int]:
+    """A session whose first turn is answered and whose second message waits for its answer."""
+    session = client.post(BASE, json={"prompt": "counts"}).json()["session"]
+    said = client.post(f"{BASE}/{session['id']}/messages", json={"text": "and trim first"})
+    seq = said.json()["seq"]
+    return session["id"], seq
+
+
+def test_withdraw_removes_a_waiting_message_and_its_answer(clean, queued):
+    from mendel_api.agent import record
+
+    client = TestClient(create_app())
+    session_id, seq = _waiting(client)
+    gone = client.delete(f"{BASE}/{session_id}/turns/{seq - 1}")
+    assert gone.status_code == 204, gone.text
+    read = client.get(f"{BASE}/{session_id}").json()
+    assert [t["seq"] for t in read["turns"]] == [0, 1]
+    assert not [e for e in record.events(session_id) if e["turn"] in (seq - 1, seq)]
+
+
+def test_a_withdrawn_turns_job_calls_no_model(clean, queued, monkeypatch):
+    client = TestClient(create_app())
+    session_id, seq = _waiting(client)
+    assert client.delete(f"{BASE}/{session_id}/turns/{seq - 1}").status_code == 204
+    monkeypatch.setattr(loop, "model_access", lambda: object())
+    script = ScriptedAgentTransport([])
+    assert loop.run_turn(session_id, seq, transport=script) == "withdrawn"
+    assert script.sent == []
+
+
+def test_withdraw_is_refused_once_the_answer_started(clean, queued):
+    import sqlalchemy as sa
+    from mendel_api.db import engine
+
+    client = TestClient(create_app())
+    session_id, seq = _waiting(client)
+    with engine.connect() as answering:  # the answer's turn, begun
+        answering.execute(sa.text("SELECT pg_advisory_lock(:k)"),
+                          {"k": loop.answer_key(session_id, seq)})
+        refused = client.delete(f"{BASE}/{session_id}/turns/{seq - 1}")
+        answering.execute(sa.text("SELECT pg_advisory_unlock(:k)"),
+                          {"k": loop.answer_key(session_id, seq)})
+    assert refused.status_code == 409 and "MI0232" in refused.text
+
+
+def test_only_a_persons_waiting_message_is_withdrawn(clean, queued):
+    client = TestClient(create_app())
+    session_id, seq = _waiting(client)
+    assert client.delete(f"{BASE}/{session_id}/turns/{seq}").status_code == 409, \
+        "an answer is not a message the person sent"
+    assert client.delete(f"{BASE}/{session_id}/turns/99").status_code == 404

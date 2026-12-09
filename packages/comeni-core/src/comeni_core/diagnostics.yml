@@ -3910,6 +3910,21 @@ MI0231:
     A set is used only once every file is on this machine and its checksum matched the one the
     registry pins. A half-downloaded or mismatched genome would be aligned against without anyone
     knowing it was not the one named.
+MI0232:
+  emitted_by: api
+  concern: workflow
+  says: "this message cannot be withdrawn: the agent is already answering it"
+  fires_on: [authoring]
+  refuses: true
+  fix: |
+    Stop the agent's turn instead, then say what you meant; a message is withdrawn only while it
+    waits behind another.
+  explanation: |
+    Messages sent while the agent works wait their turn. One can be taken back until the agent
+    begins its answer; from then on the answer may already have read or changed the pipeline, so
+    taking the message away would leave changes nobody asked for. Stop the turn at its next step
+    instead.
+
 MI0300:
   emitted_by: api
   concern: settings
