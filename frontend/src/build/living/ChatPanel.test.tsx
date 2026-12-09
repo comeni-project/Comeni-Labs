@@ -4,7 +4,8 @@ import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 
-import { ChatPanel } from "./ChatPanel";
+import type { AgentEvent } from "../../chat/events";
+import { ChatPanel, lastUsage } from "./ChatPanel";
 import { LivingNode } from "./LivingNode";
 import { StepCard } from "./StepCard";
 import { FAKE_SESSION, FAKE_STEPS } from "./fake";
@@ -50,5 +51,13 @@ describe("the build panel", () => {
     fireEvent.click(within(waiting).getByRole("button", { name: "reverse-stranded" }));
     expect(onAnswer).toHaveBeenCalledWith("q-strand", "reverse-stranded");
     expect(within(screen.getByTestId("thread-scroll")).getByText("Asked: Are the reads stranded?")).toBeVisible();
+  });
+
+  it("reads the context from the last call, and from a compaction made since", () => {
+    const used: AgentEvent = { seq: 5, at: null, kind: "usage", turn: 2, input: 158_000, output: 40, cached: null, window: 200_000 };
+    expect(lastUsage([used])).toEqual({ input: 158_000, window: 200_000 });
+    const compacted: AgentEvent = { seq: 9, at: null, kind: "compaction", turn: 4, summary: "x", first: 0, last: 3,
+      before: 158_000, after: 33 };
+    expect(lastUsage([used, compacted])).toEqual({ input: 33, window: 200_000 });
   });
 });

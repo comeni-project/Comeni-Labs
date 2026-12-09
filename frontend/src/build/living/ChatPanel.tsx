@@ -91,10 +91,17 @@ export function ChatPanel({
   );
 }
 
-/** The last model call's tokens, and the model's window when known: what the context ring shows. */
-function lastUsage(events: AgentEvent[]): { input: number; window: number | null } | null {
+/** The last model call's tokens, and the model's window when known: what the context ring shows.
+ *  **A compaction since then is the new size**: the ring drops to it rather than keeping the
+ *  reading from before it. */
+export function lastUsage(events: AgentEvent[]): { input: number; window: number | null } | null {
   const used = events.findLast((e) => e.kind === "usage");
-  return used && used.kind === "usage" && used.input ? { input: used.input, window: used.window ?? null } : null;
+  if (!used || used.kind !== "usage" || !used.input) return null;
+  const compacted = events.findLast((e) => e.kind === "compaction");
+  if (compacted && compacted.kind === "compaction" && compacted.seq > used.seq && compacted.after != null) {
+    return { input: compacted.after, window: used.window ?? null };
+  }
+  return { input: used.input, window: used.window ?? null };
 }
 
 /** What `@` can point at: the pipeline's steps, and each step's settings. Ids only. */
