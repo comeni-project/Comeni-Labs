@@ -225,3 +225,24 @@ def test_what_on_delta_raises_leaves_untouched_by_the_provider_mapping(monkeypat
         _answer(ACCESS, {"model": "fake/test", "messages": []}, on_delta, required=False,
                 unsupported=set())
     assert isinstance(stopped.value.original, Stop)
+
+
+def test_a_models_window_is_read_from_litellm_when_known(monkeypatch):
+    import litellm
+    from comeni_ai.client import context_window
+
+    monkeypatch.setattr(litellm, "get_model_info", lambda model: {"max_input_tokens": 200_000})
+    assert context_window("anthropic/claude-sonnet-5-5") == 200_000
+
+
+def test_an_unknown_models_window_is_none(monkeypatch):
+    import litellm
+    from comeni_ai.client import context_window
+
+    def unknown(model):
+        raise Exception("This model isn't mapped yet")
+
+    monkeypatch.setattr(litellm, "get_model_info", unknown)
+    assert context_window("ollama/my-local-thing") is None
+    monkeypatch.setattr(litellm, "get_model_info", lambda model: {"max_input_tokens": None})
+    assert context_window("x") is None

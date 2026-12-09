@@ -624,3 +624,16 @@ def reply_of(access: ModelAccess, response: object, started: float) -> "AgentRep
         ),
         refusal=refusal,
     )
+
+
+def context_window(model: str) -> int | None:
+    """How many input tokens `model` takes, from LiteLLM's model information; `None` when it
+    does not know the model (a local endpoint, a new name). Never raises: the chat's context
+    ring then shows the count alone."""
+    import litellm
+
+    try:
+        window = litellm.get_model_info(model).get("max_input_tokens")
+    except Exception:  # noqa: BLE001 — an unmapped model is a normal answer here
+        return None
+    return int(window) if isinstance(window, int) and window > 0 else None

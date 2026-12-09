@@ -17,7 +17,7 @@ import sqlalchemy as sa
 from comeni_ai.agent import AgentTransport
 from comeni_ai.agent.events import Ended, Said, ToolReturned, TurnEnd
 from comeni_ai.agent.loop import ComeniLoop
-from comeni_ai.client import LiteLLMTransport
+from comeni_ai.client import LiteLLMTransport, context_window
 from comeni_core.egress.agent import AgentRequest
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -217,7 +217,8 @@ def _run_turn(session_id: str, seq: int, transport: AgentTransport | None) -> st
     agent = ComeniLoop(
         transport or transport_for(access), access, BUILDER.toolset,
         max_steps=settings.agent_max_steps, max_tokens=settings.agent_max_tokens,
-        cache_key=cache_key(session_id), record=invocations, annotate=annotator(session_id),
+        cache_key=cache_key(session_id), window=context_window(getattr(access, "model", "") or ""),
+        record=invocations, annotate=annotator(session_id),
         admit=admit, person=person, wait=lambda seconds: _wait(seconds))
     ctx = ToolContext(draft_id=draft_id, session_id=session_id, who=WHO,
                       expected_revision=decisions.revision(draft_id))

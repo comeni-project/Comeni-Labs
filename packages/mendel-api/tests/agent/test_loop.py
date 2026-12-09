@@ -438,3 +438,23 @@ def test_a_read_facts_result_reaches_the_database_without_its_view(clean, monkey
     assert result["view"] is None
     [sent] = [m for m in script.sent[1] if m["role"] == "tool"]
     assert '"view"' in sent["content"], "the live turn read it whole"
+
+
+def test_usage_carries_the_models_window_when_known(clean, monkeypatch):
+    from comeni_ai.client import Usage
+
+    monkeypatch.setattr(loop, "context_window", lambda model: 128_000)
+    usage = Usage(model="fake/test", duration_ms=1, input_tokens=900, output_tokens=12)
+    session_id, _, _ = _started(monkeypatch, [AgentReply(text="ok", usage=usage)])
+    [used] = [e for e in record.events(session_id) if e["kind"] == "usage"]
+    assert (used["input"], used["window"]) == (900, 128_000)
+
+
+def test_usage_has_no_window_when_the_model_is_unknown(clean, monkeypatch):
+    from comeni_ai.client import Usage
+
+    monkeypatch.setattr(loop, "context_window", lambda model: None)
+    usage = Usage(model="fake/test", duration_ms=1, input_tokens=900, output_tokens=12)
+    session_id, _, _ = _started(monkeypatch, [AgentReply(text="ok", usage=usage)])
+    [used] = [e for e in record.events(session_id) if e["kind"] == "usage"]
+    assert used["window"] is None
