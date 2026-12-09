@@ -273,9 +273,14 @@ one PR at the end. Estimate: slice 1 four to five days; slices 2–5 two to thre
 ### Task 5: verify slice 1
 
 - [x] 1. `make check` and `make guards` → pass (4406 passed; guards 9 + 84 passed), 2026-12-08.
-- [ ] 2. Browser walk (rebuild `web`, restart `ai-worker`): a builder conversation streams, folds,
-      reconnects after a reload mid-turn, and an old migrated chat opens. Screenshots beside the
-      audit's description at desktop width.
+- [x] 2. Browser walk, 2026-12-08, built app through nginx (`make dev`, desktop 1440×900): a
+      migrated chat (96 events) opens and folds ("Read 2 steps, set a value, built the
+      pipeline"); the page opens its stream (`events/stream?after=95`, 200); a failed turn shows
+      its code, Retry and "Worked for". **Streaming was walked with a stand-in turn played through
+      the real sink** (the ChatGPT subscription had reached its limit until 14:16 UTC): text grows
+      word by word, the running step shows live, the step folds when the turn ends; a reload
+      mid-reply resumes from the record and every text appears once. The throwaway analysis was
+      deleted with its events.
 - [ ] 3. Measure v7 vs v8 with `tools/measure_prompts.py` (needs a configured model): median
       input tokens per turn ≤ +25%, refusal rate not higher. If no model is available here, say
       so and leave the measurement for the operator's machine.
