@@ -9,9 +9,9 @@ import { call, card, ended, reset, result, said, text } from "./testEvents";
 
 const AT = "2026-12-08T10:00:00Z";
 const person = (seq: number, words: string): AuthoringTurn =>
-  ({ seq, role: "person", state: "answered", text: words, blocks: [], base_revision: 0, at: AT });
+  ({ seq, role: "person", state: "answered", text: words, base_revision: 0, at: AT });
 const agent = (seq: number, state: AuthoringTurn["state"]): AuthoringTurn =>
-  ({ seq, role: "assistant", state, text: "", blocks: [], base_revision: 0, at: AT });
+  ({ seq, role: "assistant", state, text: "", base_revision: 0, at: AT });
 
 function draw(turns: AuthoringTurn[], events: AgentEvent[], extra: Partial<Parameters<typeof Chat>[0]> = {}) {
   const props = { onAnswer: vi.fn(), onRetry: vi.fn(), onStep: vi.fn() };

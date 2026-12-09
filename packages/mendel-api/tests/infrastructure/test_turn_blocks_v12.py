@@ -2,7 +2,9 @@
 
 import importlib.util
 
-from mendel_api.authoring.types import parse_block
+from comeni_ai.agent.events import Event
+from mendel_api.migration_data.agent_events_v1 import events_of_turn
+from pydantic import TypeAdapter
 from support.paths import ROOT
 
 PATH = ROOT / "packages/mendel-api/migrations/versions/e5a9c3f1b742_the_scripted_walk_goes.py"
@@ -30,8 +32,9 @@ def test_the_walks_words_become_messages_and_its_cards_go():
     assert [(b["kind"], b["id"]) for b in new] == [
         ("message", "n1"), ("message", "r1"), ("message", "p1"), ("notice", "x1"),
         ("message", "m1")]
-    for block in new:
-        parse_block(block)
+    # What this migration writes is what the move to events reads (agent_events_v1).
+    for event in events_of_turn(role="assistant", seq=1, text="", blocks=new):
+        TypeAdapter(Event).validate_python(event)
 
 
 def test_a_turn_with_no_blocks_stays_empty():

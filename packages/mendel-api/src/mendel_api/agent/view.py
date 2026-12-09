@@ -58,12 +58,6 @@ def turn_states(session_id: str) -> list[dict]:
     return [{"role": role, "state": state} for role, state in rows]
 
 
-def _person_blocks(seq: int, events: list[dict]) -> list[dict]:
-    """What Run → Console showed beside the person's words, as the old screen's block."""
-    seen = next((e.get("extra", {}).get("console") for e in events if e["kind"] == "said"), None)
-    return [{"id": f"console-{seq}", "kind": "console", **seen}] if seen else []
-
-
 def read(session_id: str) -> dict:
     with session_scope() as db:
         row = db.get(PipelineAuthoringSession, session_id)
@@ -98,12 +92,7 @@ def read(session_id: str) -> dict:
             canvas = None
         selected = decisions.read(row.draft_id)
         flat = record.events(session_id)
-        by_turn: dict[int, list[dict]] = {}
-        for event in flat:
-            by_turn.setdefault(event["turn"], []).append(event)
         thread = [{"seq": t.seq, "role": t.role, "state": t.state, "text": t.text,
-                   "blocks": _person_blocks(t.seq, by_turn.get(t.seq, []))
-                   if t.role == "person" else record.blocks_of(by_turn.get(t.seq, [])),
                    "base_revision": t.base_revision, "at": t.at.isoformat()} for t in turns]
         return {
             "id": row.id,

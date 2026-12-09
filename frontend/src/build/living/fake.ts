@@ -20,9 +20,16 @@ const tool = (seq: number, n: number, name: string, label: string, summary = "",
 const thought = (seq: number, n: number, text: string) =>
   ({ id: `say-${seq}-${n}`, kind: "message", text, narration: true });
 
-/** A turn's old blocks as the record's events, the way the migration converts them, so the demo
- *  draws in the new chat. */
-function eventsOf(turns: AuthoringSession["turns"]): AuthoringSession["events"] {
+/** One turn of the demo's script: a turn as the session lists it, and what the agent did in it,
+ *  written as the old screen's lines because that reads best here. */
+type ScriptLine = { id: string; kind: string; text?: string; name?: string; label?: string; ok?: boolean;
+  summary?: string; running?: boolean; node?: string; question_id?: string; question?: string;
+  shape?: string; options?: string[]; unit?: string; type_id?: string | null; notice?: string;
+  code?: string };
+type ScriptTurn = AuthoringSession["turns"][number] & { blocks: ScriptLine[] };
+
+/** The script's lines as the record's events, so the demo draws in the chat. */
+function eventsOf(turns: ScriptTurn[]): AuthoringSession["events"] {
   const out: NonNullable<AuthoringSession["events"]> = [];
   let seq = 0;
   for (const t of turns) {
@@ -31,14 +38,14 @@ function eventsOf(turns: AuthoringSession["turns"]): AuthoringSession["events"] 
       continue;
     }
     for (const b of t.blocks) {
-      if (b.kind === "message") out.push({ seq: seq++, at: t.at, kind: "text", turn: t.seq, text: b.text });
+      if (b.kind === "message") out.push({ seq: seq++, at: t.at, kind: "text", turn: t.seq, text: b.text ?? "" });
       if (b.kind === "tool") {
         const note = { label: b.label, doing: b.label, ...(b.node ? { node: b.node } : {}) };
-        out.push({ seq: seq++, at: t.at, kind: "tool_call", turn: t.seq, call_id: b.id, name: b.name,
+        out.push({ seq: seq++, at: t.at, kind: "tool_call", turn: t.seq, call_id: b.id, name: b.name ?? "",
                    arguments: {}, note });
         if (!b.running) {
-          out.push({ seq: seq++, at: t.at, kind: "tool_result", turn: t.seq, call_id: b.id, name: b.name,
-                     ok: b.ok, view: null, refusal: b.ok ? null : (b.summary || null), note });
+          out.push({ seq: seq++, at: t.at, kind: "tool_result", turn: t.seq, call_id: b.id, name: b.name ?? "",
+                     ok: b.ok ?? true, view: null, refusal: b.ok === false ? (b.summary || null) : null, note });
         }
       }
       if (b.kind === "ask") {
@@ -48,12 +55,45 @@ function eventsOf(turns: AuthoringSession["turns"]): AuthoringSession["events"] 
       }
       if (b.kind === "notice") {
         out.push({ seq: seq++, at: t.at, kind: "turn_end", turn: t.seq,
-                   reason: b.notice === "limit" ? "limit" : "failed", code: b.code ?? null, text: b.text });
+                   reason: b.notice === "limit" ? "limit" : "failed", code: b.code ?? null, text: b.text ?? "" });
       }
     }
   }
   return out;
 }
+
+const SCRIPT = [
+  { seq: 0, role: "person", state: "answered", base_revision: 0, at: at(0), blocks: [],
+    text: "I have 12 paired RNA-seq samples, a genome and its annotation. I want gene counts." },
+  { seq: 1, role: "assistant", state: "answered", base_revision: 0, at: at(1), text: "",
+    blocks: [
+      thought(1, 0, "You want gene counts from paired reads and a genome. Let me record that first."),
+      tool(1, 0, "read_goal", "Read the goal", "nothing wanted yet"),
+      tool(1, 1, "want", "Wanted counts.matrix"),
+      tool(1, 2, "have", "Have fastq.reads, genome.fasta, annotation.gtf"),
+      thought(1, 1, "Your reads are paired and 150 bp, so I'll check which aligners suit spliced reads."),
+      tool(1, 3, "tools_for", "Looked at the aligners for fastq.reads", "STAR, HISAT2"),
+      tool(1, 4, "choose_tool", "Chose STAR for alignment"),
+      tool(1, 5, "resolve", "Built the pipeline", "4 steps"),
+      { id: "say-1-6", kind: "message", text: "I've set up a gene-counts pipeline: trim, build a STAR "
+        + "index, align, then sort.\n\nI picked STAR over HISAT2 because your reads are 150 bp and "
+        + "paired, where STAR's splice-aware alignment is the usual choice. It needs more memory — "
+        + "about 32 GB for a human genome. If that's a problem, say so and I'll switch to HISAT2." },
+      { id: "ask-1", kind: "ask", question_id: "q-strand", question: "Are the reads stranded?",
+        shape: "options", options: ["reverse-stranded", "forward-stranded", "unstranded", "I don't know"],
+        unit: "", type_id: null },
+    ] },
+  { seq: 2, role: "person", state: "answered", base_revision: 3, at: at(8), blocks: [],
+    text: "Are the reads stranded? reverse-stranded" },
+  { seq: 3, role: "assistant", state: "failed", base_revision: 3, at: at(9), text: "",
+    blocks: [{ id: "failed-3", kind: "notice", notice: "refusal", code: "MA0002",
+      text: "The AI did not answer in time." }] },
+  { seq: 4, role: "person", state: "answered", base_revision: 4, at: at(13), blocks: [],
+    text: "and what does the sorter do?" },
+  { seq: 5, role: "assistant", state: "pending", base_revision: 4, at: at(13), text: "",
+    blocks: [thought(5, 0, "I'll look at the sorter's step to explain what it does to your alignments."),
+      tool(5, 0, "read_step", "Reading the step samtools_sort", "", true, true)] },
+] as unknown as ScriptTurn[];
 
 export const FAKE_SESSION = {
   id: "fake",
@@ -91,43 +131,12 @@ export const FAKE_SESSION = {
     star_align: { x: 264, y: 125 },
     samtools_sort: { x: 488, y: 125 },
   },
-  turns: [
-    { seq: 0, role: "person", state: "answered", base_revision: 0, at: at(0), blocks: [],
-      text: "I have 12 paired RNA-seq samples, a genome and its annotation. I want gene counts." },
-    { seq: 1, role: "assistant", state: "answered", base_revision: 0, at: at(1), text: "",
-      blocks: [
-        thought(1, 0, "You want gene counts from paired reads and a genome. Let me record that first."),
-        tool(1, 0, "read_goal", "Read the goal", "nothing wanted yet"),
-        tool(1, 1, "want", "Wanted counts.matrix"),
-        tool(1, 2, "have", "Have fastq.reads, genome.fasta, annotation.gtf"),
-        thought(1, 1, "Your reads are paired and 150 bp, so I'll check which aligners suit spliced reads."),
-        tool(1, 3, "tools_for", "Looked at the aligners for fastq.reads", "STAR, HISAT2"),
-        tool(1, 4, "choose_tool", "Chose STAR for alignment"),
-        tool(1, 5, "resolve", "Built the pipeline", "4 steps"),
-        { id: "say-1-6", kind: "message", text: "I've set up a gene-counts pipeline: trim, build a STAR "
-          + "index, align, then sort.\n\nI picked STAR over HISAT2 because your reads are 150 bp and "
-          + "paired, where STAR's splice-aware alignment is the usual choice. It needs more memory — "
-          + "about 32 GB for a human genome. If that's a problem, say so and I'll switch to HISAT2." },
-        { id: "ask-1", kind: "ask", question_id: "q-strand", question: "Are the reads stranded?",
-          shape: "options", options: ["reverse-stranded", "forward-stranded", "unstranded", "I don't know"],
-          unit: "", type_id: null },
-      ] },
-    { seq: 2, role: "person", state: "answered", base_revision: 3, at: at(8), blocks: [],
-      text: "Are the reads stranded? reverse-stranded" },
-    { seq: 3, role: "assistant", state: "failed", base_revision: 3, at: at(9), text: "",
-      blocks: [{ id: "failed-3", kind: "notice", notice: "refusal", code: "MA0002",
-        text: "The AI did not answer in time." }] },
-    { seq: 4, role: "person", state: "answered", base_revision: 4, at: at(13), blocks: [],
-      text: "and what does the sorter do?" },
-    { seq: 5, role: "assistant", state: "pending", base_revision: 4, at: at(13), text: "",
-      blocks: [thought(5, 0, "I'll look at the sorter's step to explain what it does to your alignments."),
-        tool(5, 0, "read_step", "Reading the step samtools_sort", "", true, true)] },
-  ],
+  turns: SCRIPT.map(({ blocks: _lines, ...turn }) => turn),
+  events: eventsOf(SCRIPT),
   working: true,
   ai_unreviewed: [{ node: "star_align", what: "chose nf-core/star/align@2.7.11b",
                    because: "150 bp paired reads: STAR's splice-aware alignment is the usual choice" }],
 } as unknown as AuthoringSession;
-FAKE_SESSION.events = eventsOf(FAKE_SESSION.turns);
 
 const port = (name: string, type_id: string, side: "in" | "out", states: string[] = [], gathers = false) =>
   ({ name, type_id, side, met: true, states, gathers });

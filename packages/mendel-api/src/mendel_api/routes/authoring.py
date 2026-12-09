@@ -32,7 +32,7 @@ from mendel_api.agent import chat, direct, record, view
 from mendel_api.agent import follow as agent_follow
 from mendel_api.agent.console import ConsoleContext
 from mendel_api.authoring.canvas import CanvasFrame
-from mendel_api.authoring.types import Block, Fact, Prose, TurnState
+from mendel_api.authoring.types import Fact, Prose, TurnState
 from mendel_api.db import session_scope
 from mendel_api.models import PipelineAuthoringSession, PipelineDraft
 from mendel_api.refusals import REFUSES
@@ -122,7 +122,6 @@ class AuthoringTurnView(BaseModel):
     role: Literal["person", "assistant"]
     state: TurnState
     text: str
-    blocks: list[Block]
     base_revision: int
     at: datetime
 

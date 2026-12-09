@@ -11,6 +11,7 @@ from mendel_api.db import session_scope
 from mendel_api.models import AiInvocation, PipelineAuthoringTurn
 from mendel_api.services import drafts
 from mendel_api.settings import settings
+from mendel_api_tests.blocks import blocks_of
 from mendel_api_tests.building import clean as clean
 from mendel_api_tests.database import reachable
 from sqlalchemy import select
@@ -29,7 +30,7 @@ def _say(text) -> AgentReply:
 
 def _blocks(session_id, seq) -> list[dict]:
     """The turn as the old screen's blocks, projected from its events."""
-    return record.blocks_of([e for e in record.events(session_id) if e["turn"] == seq])
+    return blocks_of([e for e in record.events(session_id) if e["turn"] == seq])
 
 
 def _turn(session_id, seq) -> PipelineAuthoringTurn:

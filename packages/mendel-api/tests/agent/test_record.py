@@ -9,6 +9,7 @@ from comeni_core.plan.draft import DraftGraph
 from fakeredis import FakeRedis
 from mendel_api.agent import loop, record
 from mendel_api.services import drafts
+from mendel_api_tests.blocks import blocks_of
 from mendel_api_tests.building import clean as clean
 from mendel_api_tests.database import reachable
 
@@ -124,7 +125,7 @@ def test_blocks_are_projected_from_events_for_the_old_screen():
             "options": [], "unit": "", "type_id": None}},
         {"seq": 4, "kind": "turn_end", "turn": 3, "reason": "asked", "code": None, "text": ""},
     ]
-    assert record.blocks_of(events) == [
+    assert blocks_of(events) == [
         {"id": "say-3-0", "kind": "message", "text": "Reading.", "narration": True},
         {"id": "tool-3-1", "kind": "tool", "name": "read_step", "ok": True,
          "label": "Read the step s1", "node": "s1"},
@@ -137,7 +138,7 @@ def test_a_tool_still_running_projects_as_running():
     events = [{"seq": 0, "kind": "tool_call", "turn": 2, "call_id": "c", "name": "resolve",
                "arguments": {}, "note": {"label": "Built the pipeline",
                                          "doing": "Building the pipeline"}}]
-    assert record.blocks_of(events) == [
+    assert blocks_of(events) == [
         {"id": "tool-2-0", "kind": "tool", "name": "resolve", "ok": True, "running": True,
          "label": "Building the pipeline"}]
 
@@ -145,7 +146,7 @@ def test_a_tool_still_running_projects_as_running():
 def test_a_failed_turn_projects_its_notice():
     events = [{"seq": 0, "kind": "turn_end", "turn": 4, "reason": "failed", "code": "MA0007",
                "text": "The AI did not answer. Try again."}]
-    assert record.blocks_of(events) == [
+    assert blocks_of(events) == [
         {"id": "failed-4", "kind": "notice", "notice": "refusal",
          "text": "The AI did not answer. Try again.", "code": "MA0007"}]
 

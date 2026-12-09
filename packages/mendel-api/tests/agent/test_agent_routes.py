@@ -55,8 +55,8 @@ def test_answering_a_question_queues_the_next_turn(clean, queued, monkeypatch):
     _answer(monkeypatch, [AgentReply(calls=[ToolCall(id="c", name="ask", arguments={
         "question": "Paired?", "shape": "yes_no"})])], session["id"], 1)
     read = client.get(f"{BASE}/{session['id']}").json()
-    [asked] = [b for t in read["turns"] for b in t["blocks"] if b["kind"] == "ask"]
-    answered = client.post(f"{BASE}/{session['id']}/questions/{asked['question_id']}",
+    [asked] = [e["body"] for e in read["events"] if e["kind"] == "card" and e["card"] == "question"]
+    answered = client.post(f"{BASE}/{session['id']}/questions/{asked['id']}",
                            json={"value": "yes"})
     assert answered.status_code == 202, answered.text
     assert queued[-1][1] == (session["id"], 3)
@@ -124,7 +124,8 @@ def test_a_turn_that_cannot_be_queued_fails_and_can_be_retried(clean, queued, mo
     read = client.get(f"{BASE}/{session['id']}").json()
     last = read["turns"][-1]
     assert last["state"] == "failed" and read["working"] is False
-    assert [b["code"] for b in last["blocks"] if b["kind"] == "notice"] == ["MI0220"]
+    assert [e["code"] for e in read["events"]
+            if e["kind"] == "turn_end" and e["turn"] == last["seq"]] == ["MI0220"]
     monkeypatch.setattr(jobs, "enqueue", lambda *a, **k: _queued())
     retried = client.post(f"{BASE}/{session['id']}/turns/{last['seq']}/retry")
     assert retried.status_code == 202, retried.text
@@ -155,7 +156,8 @@ def test_a_turn_whose_worker_died_is_failed_when_the_page_reads_it(clean, queued
         turn.at = turn.at - timedelta(minutes=5)
     read = client.get(f"{BASE}/{session['id']}").json()
     assert read["working"] is False and read["turns"][-1]["state"] == "failed"
-    assert [b["code"] for b in read["turns"][-1]["blocks"]] == ["MI0220"]
+    assert [e["code"] for e in read["events"]
+            if e["kind"] == "turn_end" and e["turn"] == read["turns"][-1]["seq"]] == ["MI0220"]
 
 
 def test_the_scripted_flow_routes_are_gone(clean, queued):

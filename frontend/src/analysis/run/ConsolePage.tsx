@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
 import { post } from "../../api/client";
+import type { AgentEvent, CardEvent } from "../../chat/events";
 import { ShellContext } from "../../chat/parts";
 import { ChatPanel } from "../../build/living/ChatPanel";
 import { useAuthoringSession } from "../../build/living/useAuthoringSession";
@@ -202,11 +203,18 @@ const AUTO_RUNS = 3;
 /** **What the page runs for the assistant by itself** (Checkpoint D): read-only commands it has
  *  not run yet, at most `AUTO_RUNS`, and only in a reply to something the person said — never in
  *  a reply to the output it sent back itself, so one message from the person is one round. */
-export function autoRuns(blocks: { id: string; kind: string; read_only?: boolean | null; command?: string }[],
-                         handled: Set<string>, personAsked: boolean): { id: string; command: string }[] {
+export function autoRuns(cards: CardEvent[], handled: Set<string>, personAsked: boolean): { id: string; command: string }[] {
   if (!personAsked) return [];
-  return blocks.filter((b) => b.kind === "command" && b.read_only && !handled.has(b.id))
-    .slice(0, AUTO_RUNS) as { id: string; command: string }[];
+  return cards
+    .filter((c) => c.card === "command" && c.body.read_only === true && !handled.has(`card-${c.seq}`))
+    .slice(0, AUTO_RUNS)
+    .map((c) => ({ id: `card-${c.seq}`, command: String(c.body.command ?? "") }));
+}
+
+/** The command cards the agent put in a turn, or in every turn. */
+function commandCards(events: AgentEvent[], turn?: number): CardEvent[] {
+  return events.filter((e): e is CardEvent => e.kind === "card" && e.card === "command"
+    && (turn === undefined || e.turn === turn));
 }
 
 function Talk({ sessionId, runId, cwd, base, shell }: {
@@ -217,9 +225,10 @@ function Talk({ sessionId, runId, cwd, base, shell }: {
   // Set when the person sends a message; spent by the one round of runs that answers it.
   const asked = useRef(false);
   const turns = living.session?.turns ?? [];
+  const events = (living.session?.events ?? []) as AgentEvent[];
   if (handled.current === null && living.session) {
     // What was suggested before the page opened was handled then.
-    handled.current = new Set(turns.flatMap((t) => t.blocks.filter((b) => b.kind === "command").map((b) => b.id)));
+    handled.current = new Set(commandCards(events).map((c) => `card-${c.seq}`));
   }
   const context = async () => ({
     run: runId,
@@ -230,7 +239,7 @@ function Talk({ sessionId, runId, cwd, base, shell }: {
   const last = turns.at(-1);
   useEffect(() => {
     if (!last || last.role !== "assistant" || last.state !== "answered" || !handled.current) return;
-    const todo = autoRuns(last.blocks as Parameters<typeof autoRuns>[0], handled.current, asked.current);
+    const todo = autoRuns(commandCards(events, last.seq), handled.current, asked.current);
     if (todo.length === 0) return;
     asked.current = false;
     todo.forEach((b) => handled.current!.add(b.id));

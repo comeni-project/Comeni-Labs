@@ -1,14 +1,12 @@
 import { useRef } from "react";
 
 import type { AuthoringTurn } from "../api/types";
-import { AgentQuestion, type AnswerValue } from "../build/living/AgentQuestion";
+import { AgentQuestion, type AnswerValue, type Question } from "../build/living/AgentQuestion";
 import { Secondary } from "../build/living/blocks/parts";
 import { ActivityLine } from "./ActivityLine";
 import type { AgentEvent, TurnEndEvent } from "./events";
 import { CommandCard, Prose, Used } from "./parts";
 import { turnNodes, type Node } from "./trail";
-
-type Ask = Parameters<typeof AgentQuestion>[0]["question"];
 
 const ENDED: Record<string, string> = {
   limit: "I stopped here: this took more steps than one turn allows. Tell me to go on, or ask me something.",
@@ -157,11 +155,10 @@ function TurnCard({ kind, body, answerable, onAnswer }: {
   onAnswer: (questionId: string, value: AnswerValue) => void;
 }) {
   if (kind === "question") {
-    const question: Ask = {
-      id: `ask-${String(body.id)}`, kind: "ask", question_id: String(body.id ?? ""),
-      question: String(body.question ?? ""), shape: body.shape as Ask["shape"],
-      options: (body.options as string[] | undefined) ?? [], unit: String(body.unit ?? ""),
-      type_id: (body.type_id as string | null | undefined) ?? null,
+    const question: Question = {
+      id: String(body.id ?? ""), question: String(body.question ?? ""),
+      shape: body.shape as Question["shape"], options: (body.options as string[] | undefined) ?? [],
+      unit: String(body.unit ?? ""), type_id: (body.type_id as string | null | undefined) ?? null,
     };
     return answerable
       ? <AgentQuestion question={question} onAnswer={onAnswer} />

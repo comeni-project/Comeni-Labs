@@ -1,22 +1,29 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 
-import type { AuthoringBlock } from "../../api/types";
 import { analysisAddress } from "../../app/address";
 import { Primary, Secondary } from "./blocks/parts";
 
-type Ask = Extract<AuthoringBlock, { kind: "ask" }>;
+/** A question the agent asked: the body of its `question` card (the agent's `AskedView`). */
+export type Question = {
+  id: string;
+  question: string;
+  shape: "options" | "number" | "yes_no" | "data" | "text";
+  options: string[];
+  unit: string;
+  type_id?: string | null;
+};
 export type AnswerValue = string | number | boolean;
 
 /** **A question the agent put to the person** (#463), drawn in the shape of answer it takes:
  *  options as buttons, a number with its unit, yes or no, a pointer to Data, or words. Answering sends
  *  the answer as the person's next turn; typing in the composer instead is always fine too. */
 export function AgentQuestion({ question, onAnswer, disabled = false }: {
-  question: Ask;
+  question: Question;
   onAnswer: (questionId: string, value: AnswerValue) => void;
   disabled?: boolean;
 }) {
-  const answer = (value: AnswerValue) => onAnswer(question.question_id, value);
+  const answer = (value: AnswerValue) => onAnswer(question.id, value);
   const { draft } = useParams();
   return (
     <fieldset aria-label={question.question} disabled={disabled}

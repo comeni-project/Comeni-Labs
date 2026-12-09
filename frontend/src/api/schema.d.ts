@@ -2184,81 +2184,6 @@ export interface components {
             /** Publish Unavailable */
             publish_unavailable?: string | null;
         };
-        /**
-         * AgentAsk
-         * @description A question the agent put to the person, and how it is answered (#463).
-         */
-        AgentAsk: {
-            /** Id */
-            id: string;
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            kind: "ask";
-            /** Question Id */
-            question_id: string;
-            /** Question */
-            question: string;
-            /**
-             * Shape
-             * @enum {string}
-             */
-            shape: "options" | "number" | "yes_no" | "data" | "text";
-            /**
-             * Options
-             * @default []
-             */
-            options: string[];
-            /**
-             * Unit
-             * @default
-             */
-            unit: string;
-            /** Type Id */
-            type_id?: string | null;
-        };
-        /**
-         * AgentCommand
-         * @description A command the agent suggests for the run's shell (#511). A read-only one the Console runs on
-         *     the agent's behalf; any other only the person runs.
-         */
-        AgentCommand: {
-            /** Id */
-            id: string;
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            kind: "command";
-            /** Command */
-            command: string;
-            /** Read Only */
-            read_only: boolean;
-            /** Because */
-            because: string;
-        };
-        /**
-         * AgentMessage
-         * @description What the builder agent says, in its own words (#463). `narration` is what it said beside a
-         *     tool call, while working (#504): drawn with its trail, not as its answer.
-         */
-        AgentMessage: {
-            /** Id */
-            id: string;
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            kind: "message";
-            /** Text */
-            text: string;
-            /**
-             * Narration
-             * @default false
-             */
-            narration: boolean;
-        };
         /** AiChoiceView */
         AiChoiceView: {
             /** Node */
@@ -2698,8 +2623,6 @@ export interface components {
             state: components["schemas"]["TurnState"];
             /** Text */
             text: string;
-            /** Blocks */
-            blocks: (components["schemas"]["Notice"] | components["schemas"]["AgentMessage"] | components["schemas"]["ToolLine"] | components["schemas"]["AgentAsk"] | components["schemas"]["AgentCommand"] | components["schemas"]["PersonConsole"])[];
             /** Base Revision */
             base_revision: number;
             /**
@@ -4782,37 +4705,6 @@ export interface components {
             datasets: string[];
         };
         /**
-         * Notice
-         * @description A refusal, or the agent stopping at its limit.
-         *
-         *     `code` carries a diagnostic rather than a provider's sentence — `GateFailure`'s lesson, one
-         *     level up: machine-generated text is the likeliest leak precisely because nobody wrote it and
-         *     nobody reads it.
-         */
-        Notice: {
-            /** Id */
-            id: string;
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            kind: "notice";
-            notice: components["schemas"]["NoticeKind"];
-            /** Text */
-            text: string;
-            /** Code */
-            code?: string | null;
-        };
-        /**
-         * NoticeKind
-         * @description What a `notice` is about.
-         *
-         *     `REFUSAL` is where a provider's failure
-         *     surfaces, and it carries a code rather than a provider's message for `GateFailure`'s reason.
-         * @enum {string}
-         */
-        NoticeKind: "refusal" | "limit";
-        /**
          * OfferContext
          * @description What the frame was drawn against, so a stale frame is recognisable.
          */
@@ -4920,28 +4812,6 @@ export interface components {
         Pattern: {
             /** Pattern */
             pattern: string | null;
-        };
-        /**
-         * PersonConsole
-         * @description What the person saw on Run → Console when they wrote (#511), beside their words.
-         */
-        PersonConsole: {
-            /** Id */
-            id: string;
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            kind: "console";
-            /** Run */
-            run: string;
-            /** Console */
-            console: string;
-            /**
-             * Shell
-             * @default
-             */
-            shell: string;
         };
         /**
          * Pinned
@@ -6362,39 +6232,6 @@ export interface components {
             makes: string[];
             /** Feeds */
             feeds: string[];
-        };
-        /**
-         * ToolLine
-         * @description One tool the agent called: its name, a line a person reads, whether it worked, and the
-         *     refusal when it did not (#463). `running` while the tool has not returned (#504): its label
-         *     says what is happening now.
-         */
-        ToolLine: {
-            /** Id */
-            id: string;
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            kind: "tool";
-            /** Name */
-            name: string;
-            /** Label */
-            label: string;
-            /** Ok */
-            ok: boolean;
-            /**
-             * Summary
-             * @default
-             */
-            summary: string;
-            /**
-             * Running
-             * @default false
-             */
-            running: boolean;
-            /** Node */
-            node?: string | null;
         };
         /** ToolResultEvent */
         ToolResultEvent: {
