@@ -49,6 +49,12 @@ class TurnState(StrEnum):
     """The turn holds changes for the person to allow or deny (*Ask first*, step 2 slice 5)."""
 
 
+class AgentName(StrEnum):
+    """Which agent a conversation is with (forge plan, slice 0). The forge joins in slice 3."""
+
+    BUILDER = "builder"
+
+
 class AgentMode(StrEnum):
     """How a conversation's agent changes the pipeline (step 2, slice 5)."""
 

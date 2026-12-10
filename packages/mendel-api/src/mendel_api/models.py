@@ -33,6 +33,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from mendel_api.authoring.types import (
     AgentMode,
+    AgentName,
     Purpose,
     TurnRole,
     TurnState,
@@ -301,9 +302,9 @@ class AiInvocation(Base):
     response_cleared_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
-    session_id: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)
-    """The authoring session a builder call belongs to (#191). No foreign key: other agents'
-    rows have none, and a deleted session must not take its audit rows with it."""
+    conversation_id: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)
+    """The conversation a call belongs to (#191). No foreign key: a deleted conversation must not
+    take its audit rows with it."""
     reply_format: Mapped[str | None] = mapped_column(String(32), nullable=True)
     """How the reply's shape was asked for (#194): `in_prompt`, or the provider format the server
     enforced (`ollama`, …). Null on rows written before it was recorded."""
@@ -329,16 +330,37 @@ def _no_text_for_a_deleted_session(mapper, connection, target) -> None:
     two meet in one order: a deletion in progress is waited for, and one that waits on this
     insert clears it afterwards (`deletion.delete_draft` clears replies after the sessions go).
     """
-    if target.session_id is None or target.response is None:
+    if target.conversation_id is None or target.response is None:
         return
     alive = connection.execute(
-        text("SELECT 1 FROM pipeline_authoring_session WHERE id = :s FOR SHARE"),
-        {"s": target.session_id},
+        text("SELECT 1 FROM agent_conversation WHERE id = :s FOR SHARE"),
+        {"s": target.conversation_id},
     ).first()
     if alive is None:
         target.response = None
         target.response_cleared = ReplyCleared.DELETED.value
         target.response_cleared_at = datetime.now(UTC)
+
+
+class AgentConversation(Base):
+    """One conversation with an agent (forge plan, slice 0): it owns its turns (`AgentTurn`) and
+    events (`AgentEvent`), and its mode. What it is about is the subject's own row, which points
+    here: a build session today, a forge proposal later.
+
+    `row_version` moves with every event and turn change, so a page polling it notices new ones.
+    """
+
+    __tablename__ = "agent_conversation"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    agent: Mapped[str] = mapped_column(_one_of(AgentName, 16, "agent"), index=True)
+    mode: Mapped[str] = mapped_column(_one_of(AgentMode, 16, "mode"),
+                                      default=AgentMode.REVIEW_AFTER.value,
+                                      server_default=AgentMode.REVIEW_AFTER.value)
+    """`AgentMode`: whether the agent asks before it changes anything (step 2, slice 5)."""
+    row_version: Mapped[int] = mapped_column(Integer, default=1)
+    who: Mapped[str] = mapped_column(String(200))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 class PipelineAuthoringSession(Base):
@@ -396,13 +418,13 @@ class PipelineAuthoringSession(Base):
     """ATTRIBUTION, not authentication, exactly as on `PipelineDraft` and `GateRun`."""
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
-    mode: Mapped[str] = mapped_column(_one_of(AgentMode, 16, "mode"),
-                                      default=AgentMode.REVIEW_AFTER.value,
-                                      server_default=AgentMode.REVIEW_AFTER.value)
-    """`AgentMode`: whether the agent asks before it changes the pipeline (step 2, slice 5)."""
+    conversation_id: Mapped[str] = mapped_column(
+        String(32), ForeignKey("agent_conversation.id", ondelete="RESTRICT"), unique=True,
+        index=True)
+    """The conversation about this draft (`AgentConversation`): one per session."""
 
 
-class PipelineAuthoringTurn(Base):
+class AgentTurn(Base):
     """One turn of an authoring conversation, in a fixed order.
 
     **The thirteenth table.** `seq` is what makes the order explicit rather than emergent: two
@@ -420,14 +442,14 @@ class PipelineAuthoringTurn(Base):
     arrives after the draft moved can be recognised as stale rather than applied.
     """
 
-    __tablename__ = "pipeline_authoring_turn"
+    __tablename__ = "agent_turn"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    session_id: Mapped[str] = mapped_column(
-        String(32), ForeignKey("pipeline_authoring_session.id", ondelete="RESTRICT"), index=True
+    conversation_id: Mapped[str] = mapped_column(
+        String(32), ForeignKey("agent_conversation.id", ondelete="RESTRICT"), index=True
     )
     seq: Mapped[int] = mapped_column(Integer)
-    """Explicit order within the session. See the class docstring: `at` is not an ordering."""
+    """Explicit order within the conversation. See the class docstring: `at` is not an ordering."""
     role: Mapped[str] = mapped_column(_one_of(TurnRole, 16, "role"))
     """`person` or `assistant`. The same distinction `AuthoringRole` draws at the door."""
     state: Mapped[str] = mapped_column(_one_of(TurnState, 16, "state"), index=True)
@@ -448,7 +470,7 @@ class PipelineAuthoringTurn(Base):
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
 
     __table_args__ = (
-        Index("ix_pipeline_authoring_turn_order", "session_id", "seq", unique=True),
+        Index("ix_agent_turn_order", "conversation_id", "seq", unique=True),
     )
 
 
@@ -468,18 +490,18 @@ class AgentEvent(Base):
     __tablename__ = "agent_event"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    session_id: Mapped[str] = mapped_column(
-        String(32), ForeignKey("pipeline_authoring_session.id", ondelete="RESTRICT"), index=True
+    conversation_id: Mapped[str] = mapped_column(
+        String(32), ForeignKey("agent_conversation.id", ondelete="RESTRICT"), index=True
     )
     seq: Mapped[int] = mapped_column(Integer)
     turn_seq: Mapped[int] = mapped_column(Integer)
-    """The turn the event belongs to: `PipelineAuthoringTurn.seq`."""
+    """The turn the event belongs to: `AgentTurn.seq`."""
     kind: Mapped[str] = mapped_column(_one_of(EventKind, 16, "kind"))
     body: Mapped[dict] = mapped_column(Json, default=dict)
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
     __table_args__ = (
-        Index("ix_agent_event_order", "session_id", "seq", unique=True),
+        Index("ix_agent_event_order", "conversation_id", "seq", unique=True),
     )
 
 
