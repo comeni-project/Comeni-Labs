@@ -275,13 +275,6 @@ model {
       via 'mendel_api.services.catalogue:run_sync'
     }
   }
-  glance.forge.forging -[glance]-> glance.mendel.ai 'asks the model to draft and review a tool through' {
-    #ai_sees
-    style {
-      color amber
-      line solid
-    }
-  }
   glance.forge.forging -[glance]-> glance.forge.engine 'drafts, tests and publishes each tool with'
   glance.forge.engine -[glance]-> glance.forge.vendor 'fetches source and pins images with'
   glance.forge.forging -[glance]-> github 'proposes each tool as a pull request to' {

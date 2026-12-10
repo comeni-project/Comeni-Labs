@@ -7,7 +7,7 @@ this one exception would become a way to run one, with no decision taken.
 import yaml
 from support.paths import ROOT
 
-ALLOWED = {"packages/mendel-api/src/mendel_api/services/forge_tests.py",
+ALLOWED = {"packages/mendel-api/src/mendel_api/services/forge/testing.py",
            "packages/mendel-api/src/mendel_api/services/wiener_runner.py"}
 
 
@@ -21,7 +21,7 @@ def test_only_the_forge_test_job_holds_the_runner():
     assert importers <= ALLOWED
 
 
-PUBLISHER_ALLOWED = {"packages/mendel-api/src/mendel_api/services/forge_publish.py",
+PUBLISHER_ALLOWED = {"packages/mendel-api/src/mendel_api/services/forge/publishing.py",
                      "packages/mendel-api/src/mendel_api/services/github_publisher.py"}
 
 

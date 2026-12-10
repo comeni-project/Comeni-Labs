@@ -7,13 +7,11 @@ import pytest
 import yaml
 from comeni_core.declared.contract import ModuleContract, Provenance
 from comeni_core.declared.tooltest import TestDraft
-from comeni_flow.interpret import Refused
 from mendel_compiler import registry_lint
-from mendel_forge.forging.assemble import ModuleOrigin, prove, write_layer
-from mendel_forge.forging.model import Actor, Adaptation, Command, Move, Piece, Status
-from mendel_forge.forging.rules import apply, next_piece
-from mendel_forge.forging.validate import Known, check_items
-from mendel_forge.forging.values import items_of
+from mendel_forge.proposals.assemble import ModuleOrigin, prove, write_layer
+from mendel_forge.proposals.draft import Actor, Command, ContractDraft, Move, Refused, Status
+from mendel_forge.proposals.validate import Known, check_items
+from mendel_forge.proposals.values import items_of
 from mendel_resolver import layers
 from pydantic import ValidationError
 from support.paths import REGISTRY
@@ -27,17 +25,16 @@ MAIN = SimpleNamespace(process="X", inputs=[SimpleNamespace(names=("reads",))],
                        emits=("bam", "log"))
 
 
-def _do(state, move, actor, item, **kw):
-    return apply(state, Command(move=move, actor=actor, item=item, by="r", **kw))
+def _do(draft, move, actor, item, **kw):
+    return draft.apply(Command(move=move, actor=actor, item=item, by="r", **kw))
 
 
-def _all_but_tests() -> Adaptation:
-    state = _do(Adaptation(), Move.ANSWER, Actor.PERSON, "questions:role", value={"choice": "x"})
-    state = _do(state, Move.WRITE, Actor.PERSON, "contract:process", value={})
-    state = _do(state, Move.WRITE, Actor.PERSON, "contract:input:reads", value={})
+def _all_but_tests() -> ContractDraft:
+    draft = _do(ContractDraft(), Move.WRITE, Actor.PERSON, "contract:process", value={})
+    draft = _do(draft, Move.WRITE, Actor.PERSON, "contract:input:reads", value={})
     for key in ("parameters:none", "vocabulary:none", "rules:none"):
-        state = _do(state, Move.WRITE, Actor.PERSON, key, value={"because": "nothing"})
-    return state
+        draft = _do(draft, Move.WRITE, Actor.PERSON, key, value={"because": "nothing"})
+    return draft
 
 
 @pytest.mark.parametrize("path", ["../x", "a/../b", "https://a/b", "a b", "/x", "a//b", ""])
@@ -51,19 +48,9 @@ def test_a_model_cannot_supply_the_data_commit():
         TestDraft(**GOOD, data_commit="abc")
 
 
-def test_tests_come_after_rules_and_one_is_required():
-    state = _all_but_tests()
-    assert next_piece(state) is Piece.TESTS
+def test_a_tool_needs_a_test():
     with pytest.raises(Refused, match="MF0506"):
-        _do(state, Move.WRITE, Actor.PERSON, "tests:none", value={"because": "no"})
-    state = _do(state, Move.WRITE, Actor.PERSON, "tests:test:one", value=GOOD)
-    assert next_piece(state) is Piece.MEASURERS
-
-
-def test_a_removed_test_leaves_the_piece_unfinished():
-    state = _do(_all_but_tests(), Move.WRITE, Actor.PERSON, "tests:test:one", value=GOOD)
-    state = _do(state, Move.REMOVE, Actor.PERSON, "tests:test:one", expected=1)
-    assert next_piece(state) is Piece.TESTS
+        _do(_all_but_tests(), Move.WRITE, Actor.PERSON, "tests:none", value={"because": "no"})
 
 
 def test_a_changed_parameter_reopens_tests():

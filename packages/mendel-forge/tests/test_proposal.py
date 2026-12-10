@@ -145,3 +145,11 @@ def test_the_table_covers_every_method_and_state():
     assert {state for state, _ in MOVES} == {State.DRAFTING, State.REVIEWING, State.IN_REVIEW}
     assert all(MOVES.get((state, verb)) is None for state in (State.MERGED, State.CLOSED)
                for verb in VERBS)
+
+
+def test_a_pull_request_closed_without_merging_goes_back_to_review():
+    proposal, _ = _ready().published(7, by="ana")
+    proposal, events = proposal.unpublished("closed on GitHub")
+    assert (proposal.state, proposal.pull_request, proposal.failure) == (
+        State.REVIEWING, None, "closed on GitHub")
+    assert [e.kind for e in events] == ["unpublished"]

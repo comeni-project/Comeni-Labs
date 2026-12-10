@@ -942,13 +942,13 @@ model {
           }
         }
         forge = component 'Forge' {
-          description 'The nf-core catalogue, forging a module with the AI, testing it on Wiener, and publishing it to comeni-registry.'
+          description 'The nf-core catalogue, proposals to the registry (one per tool, drafted, tested on Wiener and published to comeni-registry), and registry releases.'
           technology 'Component · Python'
           style {
             color forge
           }
           metadata {
-            modules 'mendel_api.routes.forge, mendel_api.routes.tool_tests, mendel_api.services.forging, mendel_api.services.forging_ai, mendel_api.services.forge_checks, mendel_api.services.forge_constructors, mendel_api.services.forge_context, mendel_api.services.forge_publish, mendel_api.services.forge_releases, mendel_api.services.forge_review, mendel_api.services.forge_rule_preview, mendel_api.services.forge_tests, mendel_api.services.catalogue, mendel_api.services.github_publisher, mendel_api.services.wiener_runner, mendel_api.forge'
+            modules 'mendel_api.routes.forge, mendel_api.routes.forge_proposals, mendel_api.routes.tool_tests, mendel_api.services.forge, mendel_api.services.forge_releases, mendel_api.services.catalogue, mendel_api.services.github_publisher, mendel_api.services.wiener_runner'
           }
         }
         registry = component 'Registry' {

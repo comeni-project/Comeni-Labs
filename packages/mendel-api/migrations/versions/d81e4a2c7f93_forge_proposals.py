@@ -12,8 +12,8 @@ branch_labels = None
 depends_on = None
 
 STATES = ("drafting", "reviewing", "in_review", "merged", "closed")
-KINDS = ("opened", "drafted", "assembled", "assembly_failed", "tested", "published", "merged",
-         "rebased", "closed")
+KINDS = ("opened", "drafted", "assembled", "assembly_failed", "tested", "published",
+         "unpublished", "merged", "rebased", "closed")
 
 
 def _in(column: str, values: tuple[str, ...]) -> str:

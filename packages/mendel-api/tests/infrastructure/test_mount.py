@@ -89,7 +89,7 @@ def test_no_request_body_accepts_a_filesystem_path():
         # Not a path at all: a file's bare name, matched within a ticked folder (`rule.validate`).
         ("POST /api/data/{draft_id}/fixes (application/json)", "file"),
         # A module's path inside a catalogue source (nf-core/modules), not on this machine.
-        ("POST /api/forge/adaptations (application/json)", "path"),
+        ("POST /api/forge/proposals (application/json)", "path"),
         # Not a path on this machine: a registry test run's published results, `process/name`
         # as the run service lists them, matched against expected patterns and never opened.
         ("POST /api/tool-tests/check-outputs (application/json)", "files"),

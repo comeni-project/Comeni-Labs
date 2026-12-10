@@ -26,7 +26,7 @@ from mendel_api import db
 from mendel_api.models import (
     CatalogueModule,
     CatalogueSync,
-    ForgeAdaptation,
+    ForgeProposalModule,
     ForgePullRequest,
     SyncOutcome,
 )
@@ -323,8 +323,11 @@ def _publishing(held: dict[str, Held]) -> dict[str, State]:
     registry this installation loads carries that version."""
     with db.session_scope() as session:
         rows = session.execute(
-            sa.select(ForgeAdaptation.path, ForgeAdaptation.version, ForgePullRequest.state)
-            .join(ForgePullRequest, ForgePullRequest.adaptation == ForgeAdaptation.id)
+            sa.select(ForgeProposalModule.module, CatalogueModule.tool_version,
+                      ForgePullRequest.state)
+            .join(ForgePullRequest, ForgePullRequest.proposal == ForgeProposalModule.proposal)
+            .outerjoin(CatalogueModule, sa.and_(CatalogueModule.source == "nf-core",
+                                                CatalogueModule.path == ForgeProposalModule.module))
             .where(ForgePullRequest.state.in_(("open", "merged")))
             .order_by(ForgePullRequest.id)
         ).all()

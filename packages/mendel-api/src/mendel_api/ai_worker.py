@@ -15,7 +15,7 @@ from arq.worker import func
 
 from mendel_api.agent import conversation, loop  # noqa: F401 — loop registers the builder
 from mendel_api.jobs import AI_QUEUE
-from mendel_api.services import forge_review, forging_ai, proposals
+from mendel_api.services import proposals
 from mendel_api.settings import settings
 
 
@@ -32,12 +32,6 @@ class AIWorkerSettings:
         # `builder_agent` door, and runs the engine's tools in-process between model calls
         # (resolve, compile), each inside this job's timeout.
         func(conversation.run_agent_turn, keep_result=0),
-        # The forge's calls (MVP 3, #364) cross the `forge_drafting` door: public module files
-        # and registry ids, never lab data. **No kept result**: a kept one would hold the draft's
-        # job id, and refuse the next draft of that piece for as long as ARQ keeps it.
-        func(forging_ai.draft_forge_piece, keep_result=0),
-        func(forging_ai.answer_forge_message, keep_result=0),
-        func(forge_review.review_forge_piece, keep_result=0),
         # Rule proposals (#462) cross the `rule_proposal` door: past decisions and study facts,
         # never sample data. No kept result, so the next Propose is not refused by this one.
         func(proposals.propose_rules, keep_result=0),

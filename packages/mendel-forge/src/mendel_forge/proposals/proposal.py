@@ -76,8 +76,8 @@ class State(StrEnum):
 
 OPEN = frozenset({State.DRAFTING, State.REVIEWING, State.IN_REVIEW})
 
-VERBS = ("change", "drafted", "accept_unchanged", "assembled", "tested", "published", "merged",
-         "close", "rebase")
+VERBS = ("change", "drafted", "accept_unchanged", "assembled", "tested", "published",
+         "unpublished", "merged", "close", "rebase")
 
 MOVES: dict[tuple[State, str], State] = {
     **{(s, "change"): s for s in (State.DRAFTING, State.REVIEWING)},
@@ -88,6 +88,7 @@ MOVES: dict[tuple[State, str], State] = {
     **{(s, "assembled"): s for s in (State.DRAFTING, State.REVIEWING)},
     **{(s, "tested"): s for s in (State.DRAFTING, State.REVIEWING)},
     (State.REVIEWING, "published"): State.IN_REVIEW,
+    (State.IN_REVIEW, "unpublished"): State.REVIEWING,
     (State.IN_REVIEW, "merged"): State.MERGED,
     **{(s, "close"): State.CLOSED for s in OPEN},
     **{(s, "rebase"): s for s in (State.DRAFTING, State.REVIEWING)},
@@ -103,6 +104,7 @@ class EventKind(StrEnum):
     ASSEMBLY_FAILED = "assembly_failed"
     TESTED = "tested"
     PUBLISHED = "published"
+    UNPUBLISHED = "unpublished"
     MERGED = "merged"
     REBASED = "rebased"
     CLOSED = "closed"
@@ -239,6 +241,12 @@ class Proposal(_Frozen):
         return (self.model_copy(update={"state": state, "pull_request": number}),
                 [ProposalEvent(kind=EventKind.PUBLISHED, by=by, data={"number": number,
                                                                      "digest": self.assembly})])
+
+    def unpublished(self, why: str) -> tuple["Proposal", list[ProposalEvent]]:
+        """Its pull request was closed without merging: back to review, the reason recorded."""
+        return (self.model_copy(update={"state": self._to("unpublished"), "pull_request": None,
+                                        "failure": why}),
+                [ProposalEvent(kind=EventKind.UNPUBLISHED, data={"why": why})])
 
     def merged(self, *, by: str) -> tuple["Proposal", list[ProposalEvent]]:
         return (self.model_copy(update={"state": self._to("merged")}),

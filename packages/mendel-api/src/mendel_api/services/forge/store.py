@@ -17,7 +17,6 @@ from mendel_forge.proposals.proposal import (
     OPEN,
     Proposal,
     ProposalEvent,
-    State,
     TestOutcome,
     Update,
 )
@@ -43,7 +42,7 @@ class ProposalSummary(BaseModel):
     tool: str
     modules: list[str]
     reason: str
-    state: State
+    state: str
     waiting: int
     """Items still waiting for a person, across the proposal's modules."""
     tests: bool | None

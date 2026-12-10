@@ -22,12 +22,12 @@ from comeni_core.declared.contract import Provenance
 from comeni_core.diagnostics import coded
 from comeni_vendor.ops import PREFIX, REPOS, SOURCE_LICENCE
 from mendel_compiler.modulespec import ModuleSpec
-from mendel_forge.forging.assemble import ModuleOrigin, prove, write_layer
-from mendel_forge.forging.validate import check_items, known, unproven
-from mendel_forge.forging.values import items_of, validate_value, value_problems
+from mendel_forge.proposals.assemble import ModuleOrigin, prove, write_layer
 from mendel_forge.proposals.draft import Actor, Command, ContractDraft, Move, Piece, Refused
 from mendel_forge.proposals.policy import Open
 from mendel_forge.proposals.proposal import Import, Proposal, Recreate, Update
+from mendel_forge.proposals.validate import check_items, known, unproven
+from mendel_forge.proposals.values import items_of, validate_value, value_problems
 from mendel_forge.source import SHIPS_MODULE
 from pydantic import JsonValue, ValidationError
 

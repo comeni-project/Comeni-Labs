@@ -295,7 +295,7 @@ model {
   comeni.mendel.api -> comeni.forge_cache 'assembles a forged tool\'s draft layer in' {
     technology 'Files'
     metadata {
-      via 'mendel_api.services.forging:assemble'
+      via 'mendel_api.services.forge.proposals:assemble'
     }
   }
   comeni.mendel.api -> comeni.drafts 'writes pipeline.yml to, when a draft is kept' {
@@ -407,7 +407,7 @@ model {
   comeni.mendel.ai_worker -> providers 'sends prompts and gets typed answers from' {
     technology 'HTTP'
     metadata {
-      via 'mendel_api.agent.conversation:run_agent_turn, mendel_api.services.forging_ai:draft_piece, mendel_api.services.rules_ai:propose'
+      via 'mendel_api.agent.conversation:run_agent_turn, mendel_api.services.rules_ai:propose'
     }
   }
   comeni.mendel.ai_worker -> comeni.ollama 'or sends them to the local models' {
@@ -420,12 +420,6 @@ model {
     technology 'subprocess, stdin/stdout'
     metadata {
       via 'mendel_api.services.data.edits:change'
-    }
-  }
-  comeni.mendel.ai_worker -> comeni.forge_cache 'reads a module\'s source from, when the AI reviews a forged piece (read-only)' {
-    technology 'Files'
-    metadata {
-      via 'mendel_api.services.forge_review:review_piece'
     }
   }
   comeni.mendel.ai_worker -> data_folders 'reads the files a fix changes (read-only)' {

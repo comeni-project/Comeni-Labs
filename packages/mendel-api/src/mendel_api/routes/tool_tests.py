@@ -15,7 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from mendel_api.refusals import REFUSES
 from mendel_api.services import bundle, registry
-from mendel_api.services.forge_tests import green
+from mendel_api.services.forge.testing import green
 
 router = APIRouter(prefix="/tool-tests", tags=["registry"])
 

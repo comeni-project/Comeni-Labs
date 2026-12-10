@@ -22,7 +22,6 @@ model {
   comeni.lib.mendel_compiler -[imports]-> comeni.lib.dag_core
   comeni.lib.mendel_compiler -[imports]-> comeni.lib.mendel_resolver
   comeni.lib.mendel_forge -[imports]-> comeni.lib.comeni_core
-  comeni.lib.mendel_forge -[imports]-> comeni.lib.comeni_flow
   comeni.lib.mendel_forge -[imports]-> comeni.lib.comeni_vendor
   comeni.lib.mendel_forge -[imports]-> comeni.lib.mendel_compiler
   comeni.lib.mendel_forge -[imports]-> comeni.lib.mendel_resolver

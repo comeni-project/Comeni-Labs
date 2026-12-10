@@ -11,20 +11,20 @@ from fastapi import APIRouter, status
 from mendel_forge.history import ModuleDiff
 from mendel_forge.nfcore.history import NfCoreHistory
 from mendel_forge.proposals.draft import Actor, Command, Move
-from mendel_forge.proposals.proposal import Proposal, ProposalEvent, State
+from mendel_forge.proposals.proposal import Proposal, ProposalEvent
 from mendel_forge.source import SourceUnavailable
 from pydantic import BaseModel, JsonValue
 
 from mendel_api.identity import default_author
 from mendel_api.refusals import REFUSES
-from mendel_api.services.forge import proposals, store
+from mendel_api.services.forge import proposals, publishing, store, testing
 from mendel_api.services.forge.store import ProposalSummary
 from mendel_api.settings import settings
 
 router = APIRouter(prefix="/forge/proposals", tags=["forge"])
 
 
-class RevisionView(BaseModel):
+class ForgeRevisionView(BaseModel):
     n: int
     move: str
     actor: str
@@ -33,28 +33,28 @@ class RevisionView(BaseModel):
     by: str | None = None
 
 
-class ItemView(BaseModel):
+class ForgeItemView(BaseModel):
     key: str
     piece: str
     status: str
     value: JsonValue = None
     registry: JsonValue = None
     """The registry's current value, when it has one: what *unchanged* is measured against."""
-    revisions: list[RevisionView]
+    revisions: list[ForgeRevisionView]
 
 
-class ModuleView(BaseModel):
+class ForgeModuleView(BaseModel):
     module: str
-    items: list[ItemView]
+    items: list[ForgeItemView]
     waiting: int
 
 
-class ProposalView(BaseModel):
+class ForgeProposalView(BaseModel):
     id: str
     tool: str
     reason: dict
-    state: State
-    modules: list[ModuleView]
+    state: str
+    modules: list[ForgeModuleView]
     assembly: str | None
     tests: dict | None
     failure: str | None
@@ -64,18 +64,18 @@ class ProposalView(BaseModel):
     events: list[ProposalEvent]
 
 
-class ProposalList(BaseModel):
+class ForgeProposalList(BaseModel):
     proposals: list[ProposalSummary]
 
 
-class OpenProposal(BaseModel):
+class OpenForgeProposal(BaseModel):
     kind: Literal["import", "recreate"]
     path: str
     """The nf-core module's path: `star/align`."""
     source: str = "nf-core"
 
 
-class Decide(BaseModel):
+class DecideForgeItem(BaseModel):
     module: str
     item: str
     move: Literal["write", "approve", "change", "reject", "remove"]
@@ -84,23 +84,23 @@ class Decide(BaseModel):
     because: str | None = None
 
 
-class Close(BaseModel):
+class CloseForgeProposal(BaseModel):
     why: str
 
 
-def view(proposal: Proposal) -> ProposalView:
+def view(proposal: Proposal) -> ForgeProposalView:
     modules = []
     for path in proposal.modules:
         held = proposals.registry_values(path)
         draft = proposal.drafts[path]
-        modules.append(ModuleView(module=path, waiting=len(draft.unresolved()), items=[
-            ItemView(key=key, piece=item.piece, status=item.status, value=item.value,
+        modules.append(ForgeModuleView(module=path, waiting=len(draft.unresolved()), items=[
+            ForgeItemView(key=key, piece=item.piece, status=item.status, value=item.value,
                      registry=held.get(key),
-                     revisions=[RevisionView(n=r.n, move=r.move, actor=r.actor, value=r.value,
+                     revisions=[ForgeRevisionView(n=r.n, move=r.move, actor=r.actor, value=r.value,
                                              because=r.because, by=r.by)
                                 for r in item.revisions])
             for key, item in sorted(draft.items.items())]))
-    return ProposalView(
+    return ForgeProposalView(
         id=proposal.id, tool=proposal.tool, reason=proposal.reason.model_dump(mode="json"),
         state=proposal.state, modules=modules, assembly=proposal.assembly,
         tests=proposal.tests.model_dump(mode="json") if proposal.tests else None,
@@ -109,13 +109,13 @@ def view(proposal: Proposal) -> ProposalView:
 
 
 @router.get("", operation_id="listProposals", responses=REFUSES)
-def list_proposals() -> ProposalList:
-    return ProposalList(proposals=store.summaries())
+def list_proposals() -> ForgeProposalList:
+    return ForgeProposalList(proposals=store.summaries())
 
 
 @router.post("", operation_id="openProposal", status_code=status.HTTP_201_CREATED,
              responses=REFUSES)
-def open_proposal(body: OpenProposal) -> ProposalView:
+def open_proposal(body: OpenForgeProposal) -> ForgeProposalView:
     by = default_author()
     opened = (proposals.open_import(body.source, body.path, by) if body.kind == "import"
               else proposals.open_recreate(body.path, by))
@@ -123,7 +123,7 @@ def open_proposal(body: OpenProposal) -> ProposalView:
 
 
 @router.get("/{proposal_id}", operation_id="readProposal", responses=REFUSES)
-def read_proposal(proposal_id: str) -> ProposalView:
+def read_proposal(proposal_id: str) -> ForgeProposalView:
     return view(store.load(proposal_id))
 
 
@@ -143,7 +143,7 @@ def read_upstream(proposal_id: str) -> list[ModuleDiff]:
 
 
 @router.post("/{proposal_id}/items", operation_id="decideProposalItem", responses=REFUSES)
-def decide(proposal_id: str, body: Decide) -> ProposalView:
+def decide(proposal_id: str, body: DecideForgeItem) -> ForgeProposalView:
     command = Command(move=Move(body.move), actor=Actor.PERSON, item=body.item,
                       expected=body.expected, value=body.value, because=body.because,
                       by=default_author())
@@ -152,15 +152,40 @@ def decide(proposal_id: str, body: Decide) -> ProposalView:
 
 @router.post("/{proposal_id}/accept-unchanged", operation_id="acceptUnchanged",
              responses=REFUSES)
-def accept_unchanged(proposal_id: str) -> ProposalView:
+def accept_unchanged(proposal_id: str) -> ForgeProposalView:
     return view(proposals.accept_unchanged(proposal_id, default_author()))
 
 
 @router.post("/{proposal_id}/assemble", operation_id="assembleProposal", responses=REFUSES)
-def assemble(proposal_id: str) -> ProposalView:
+def assemble(proposal_id: str) -> ForgeProposalView:
     return view(proposals.assemble(proposal_id))
 
 
 @router.post("/{proposal_id}/close", operation_id="closeProposal", responses=REFUSES)
-def close(proposal_id: str, body: Close) -> ProposalView:
+def close(proposal_id: str, body: CloseForgeProposal) -> ForgeProposalView:
     return view(proposals.close(proposal_id, body.why, default_author()))
+
+
+@router.post("/{proposal_id}/test", operation_id="testProposal",
+             status_code=status.HTTP_202_ACCEPTED, responses=REFUSES)
+async def test_proposal(proposal_id: str) -> ForgeProposalView:
+    """Queue the current assembly's tests in Wiener."""
+    await testing.start(proposal_id)
+    return view(store.load(proposal_id))
+
+
+@router.post("/{proposal_id}/publish", operation_id="publishProposal",
+             status_code=status.HTTP_202_ACCEPTED, responses=REFUSES)
+async def publish_proposal(proposal_id: str) -> ForgeProposalView:
+    """Queue opening its pull request: refused unless every item is decided and the tests
+    passed on the current assembly, and while another forge pull request is open."""
+    await publishing.start(proposal_id)
+    return view(store.load(proposal_id))
+
+
+@router.post("/{proposal_id}/merge", operation_id="mergeProposal",
+             status_code=status.HTTP_202_ACCEPTED, responses=REFUSES)
+async def merge_proposal(proposal_id: str) -> ForgeProposalView:
+    """A person's click: refused unless the registry's checks are green."""
+    await publishing.approve(proposal_id, default_author())
+    return view(store.load(proposal_id))

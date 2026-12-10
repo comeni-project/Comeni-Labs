@@ -19,8 +19,9 @@ def client() -> TestClient:
     with session_scope() as db:
         # A module's state reads the forge's pull requests too: one an earlier test left merged
         # made a module `merged_not_released` here.
-        for table in ("forge_review", "forge_pull_request", "forge_test_run", "forge_step",
-                      "forge_message", "forge_revision", "forge_item", "forge_adaptation",
+        for table in ("forge_pull_request", "forge_test_run", "forge_proposal_event",
+                      "forge_proposal_revision", "forge_proposal_item", "forge_proposal_module",
+                      "forge_proposal",
                       "catalogue_module", "catalogue_sync"):
             db.execute(sa.text(f"DELETE FROM {table}"))
     catalogue.run_sync(FakeSource(ALL))
@@ -228,8 +229,9 @@ def test_pegi3s_is_a_second_source_listed_but_not_forgeable(client):
 
 def test_forging_a_pegi3s_tool_is_refused_with_its_reason(client):
     catalogue.run_sync(_Pegi3sFixture())
-    answer = client.post("/api/forge/adaptations", json={"source": "pegi3s", "path": "mafft"})
-    assert answer.status_code == 409, answer.text
+    answer = client.post("/api/forge/proposals",
+                         json={"kind": "import", "source": "pegi3s", "path": "mafft"})
+    assert answer.status_code == 422, answer.text
     assert "MF0533" in answer.text
 
 

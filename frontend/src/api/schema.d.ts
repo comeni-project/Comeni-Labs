@@ -1780,263 +1780,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/forge/adaptations": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Open adaptations */
-        get: operations["listAdaptations"];
-        put?: never;
-        /** Start forging a module from the catalogue */
-        post: operations["startAdaptation"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/forge/adaptations/{adaptation_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** An adaptation: its pieces, items, revisions and chat */
-        get: operations["readAdaptation"];
-        put?: never;
-        post?: never;
-        /** Abandon an adaptation; its record is kept */
-        delete: operations["abandonAdaptation"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/forge/adaptations/{adaptation_id}/constructors": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Fields and source channels for writing a forge item */
-        get: operations["readForgeConstructors"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/forge/adaptations/{adaptation_id}/rule-preview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Try a stored rule with hypothetical facts; changes nothing */
-        post: operations["previewForgeRule"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/forge/adaptations/{adaptation_id}/reviews": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Reviewer advice for current revisions */
-        get: operations["readForgeReviews"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/forge/adaptations/{adaptation_id}/context": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Evidence behind a question */
-        get: operations["readForgeContext"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/forge/adaptations/{adaptation_id}/commands": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** A person's decision on one item: answer, write, approve, change, reject, remove */
-        post: operations["commandAdaptation"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/forge/adaptations/{adaptation_id}/messages": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Say something to the AI about this tool, or about one item */
-        post: operations["messageAdaptation"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/forge/adaptations/{adaptation_id}/draft": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Ask the AI to draft the next piece */
-        post: operations["draftAdaptationPiece"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/forge/adaptations/{adaptation_id}/events": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** What the AI did, in order, after a point */
-        get: operations["readAdaptationEvents"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/forge/adaptations/{adaptation_id}/events/stream": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** What the AI does as it does it, as server-sent events */
-        get: operations["followAdaptationEvents"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/forge/adaptations/{adaptation_id}/assemble": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Write the draft layer and prove it loads and conforms */
-        post: operations["assembleAdaptation"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/forge/adaptations/{adaptation_id}/tests": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Run the assembled draft's tests as Wiener runs */
-        post: operations["runAdaptationTests"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/forge/adaptations/{adaptation_id}/publish": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Open a pull request on the registry with a proven draft */
-        post: operations["publishAdaptation"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/forge/adaptations/{adaptation_id}/approve": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Merge the adaptation's pull request; refused unless registry CI is green */
-        post: operations["approveAdaptation"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/forge/releases": {
         parameters: {
             query?: never;
@@ -2179,6 +1922,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/forge/proposals/{proposal_id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test Proposal
+         * @description Queue the current assembly's tests in Wiener.
+         */
+        post: operations["testProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/forge/proposals/{proposal_id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish Proposal
+         * @description Queue opening its pull request: refused unless every item is decided and the tests
+         *     passed on the current assembly, and while another forge pull request is open.
+         */
+        post: operations["publishProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/forge/proposals/{proposal_id}/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Merge Proposal
+         * @description A person's click: refused unless the registry's checks are green.
+         */
+        post: operations["mergeProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/rules/proposals": {
         parameters: {
             query?: never;
@@ -2281,101 +2085,10 @@ export interface components {
             values: string[];
         };
         /**
-         * Actor
-         * @enum {string}
-         */
-        Actor: "ai" | "person" | "registry";
-        /**
          * ActorKind
          * @enum {string}
          */
         ActorKind: "person" | "model" | "resolver" | "unknown";
-        /** AdaptationList */
-        AdaptationList: {
-            /** Adaptations */
-            adaptations: components["schemas"]["AdaptationSummary"][];
-        };
-        /** AdaptationSummary */
-        AdaptationSummary: {
-            /** Id */
-            id: string;
-            /** Path */
-            path: string;
-            /** Version */
-            version: string | null;
-            /** Phase */
-            phase: string;
-            /** Next Piece */
-            next_piece: string | null;
-            /** Approved */
-            approved: number;
-            /** Total */
-            total: number;
-            /** Waiting */
-            waiting: number;
-            /** Drafting */
-            drafting: boolean;
-            /** Started By */
-            started_by: string;
-            /**
-             * Started At
-             * Format: date-time
-             */
-            started_at: string;
-            /**
-             * Tests Failed
-             * @default 0
-             */
-            tests_failed: number;
-            /** Pull Request */
-            pull_request?: string | null;
-        };
-        /** AdaptationView */
-        AdaptationView: {
-            /** Id */
-            id: string;
-            /** Source */
-            source: string;
-            /** Path */
-            path: string;
-            /** Version */
-            version: string | null;
-            /** Base */
-            base: string;
-            /** Reforge */
-            reforge: string | null;
-            /** Phase */
-            phase: string;
-            /** Depends On */
-            depends_on: string[];
-            /** Started By */
-            started_by: string;
-            /**
-             * Started At
-             * Format: date-time
-             */
-            started_at: string;
-            /** Abandoned At */
-            abandoned_at: string | null;
-            /** Next Piece */
-            next_piece: string | null;
-            /** Ready */
-            ready: boolean;
-            /** Items */
-            items: components["schemas"]["mendel_api__services__forging__ItemView"][];
-            /** Messages */
-            messages: components["schemas"]["MessageView"][];
-            /**
-             * Tests
-             * @default []
-             */
-            tests: components["schemas"]["TestRunView"][];
-            /** Tests Unavailable */
-            tests_unavailable?: string | null;
-            pull_request?: components["schemas"]["PullRequestView"] | null;
-            /** Publish Unavailable */
-            publish_unavailable?: string | null;
-        };
         /** AiChoiceView */
         AiChoiceView: {
             /** Node */
@@ -2552,19 +2265,6 @@ export interface components {
              * @default []
              */
             sections: string[];
-        };
-        /** AssemblyView */
-        AssemblyView: {
-            /** Loaded */
-            loaded: boolean;
-            /** Conforms */
-            conforms: boolean;
-            /** Problems */
-            problems: components["schemas"]["Problem"][];
-            /** Blames */
-            blames: string | null;
-            /** Files */
-            files: string[];
         };
         /**
          * AtRunFactView
@@ -3185,8 +2885,8 @@ export interface components {
             /** Tools */
             tools: components["schemas"]["ToolChoice"][];
         };
-        /** Close */
-        Close: {
+        /** CloseForgeProposal */
+        CloseForgeProposal: {
             /** Why */
             why: string;
         };
@@ -3198,21 +2898,6 @@ export interface components {
             values: {
                 [key: string]: string;
             };
-        };
-        /**
-         * CommandBody
-         * @description A person's command. **There is no `actor` field**: the route sets it, so a body cannot
-         *     claim to be the AI or anyone else.
-         */
-        CommandBody: {
-            move: components["schemas"]["Move"];
-            /** Item */
-            item: string;
-            /** Expected */
-            expected?: number | null;
-            value?: components["schemas"]["JsonValue"];
-            /** Because */
-            because?: string | null;
         };
         /** CommitNote */
         CommitNote: {
@@ -3397,55 +3082,6 @@ export interface components {
             /** Whole */
             whole?: string[];
         };
-        /** Constructor */
-        Constructor: {
-            /** Family */
-            family: string;
-            /** Label */
-            label: string;
-            /** Named */
-            named: boolean;
-            /** Fields */
-            fields: {
-                [key: string]: components["schemas"]["JsonValue"];
-            };
-        };
-        /** Constructors */
-        Constructors: {
-            /** Kinds */
-            kinds: components["schemas"]["Constructor"][];
-            /**
-             * Inputs
-             * @default []
-             */
-            inputs: string[];
-            /**
-             * Outputs
-             * @default []
-             */
-            outputs: string[];
-        };
-        /** ContextChoice */
-        ContextChoice: {
-            /** Id */
-            id: string;
-            /** Name */
-            name?: string | null;
-            /** Explain */
-            explain?: string | null;
-            /** Grain */
-            grain?: string | null;
-            /**
-             * Tools
-             * @default []
-             */
-            tools: string[];
-            /**
-             * Proposed
-             * @default false
-             */
-            proposed: boolean;
-        };
         /** CorrectAuthoringFact */
         CorrectAuthoringFact: {
             /** Value */
@@ -3551,8 +3187,8 @@ export interface components {
             /** Folders */
             folders: number;
         };
-        /** Decide */
-        Decide: {
+        /** DecideForgeItem */
+        DecideForgeItem: {
             /** Module */
             module: string;
             /** Item */
@@ -3672,11 +3308,6 @@ export interface components {
             minimum?: number | null;
             /** Maximum */
             maximum?: number | null;
-        };
-        /** DraftBody */
-        DraftBody: {
-            /** Piece */
-            piece: string;
         };
         /**
          * DraftChannel
@@ -3862,12 +3493,6 @@ export interface components {
             expected_revision: number;
         };
         /**
-         * Effect
-         * @description Whether a decision changes step presence, implementation, or a parameter.
-         * @enum {string}
-         */
-        Effect: "presence" | "param" | "implementation";
-        /**
          * EmittedPipeline
          * @description The draft's Nextflow: what *Compile it* shows (one builder plan 5).
          */
@@ -3902,23 +3527,7 @@ export interface components {
          * EventKind
          * @enum {string}
          */
-        EventKind: "opened" | "drafted" | "assembled" | "assembly_failed" | "tested" | "published" | "merged" | "rebased" | "closed";
-        /** EventView */
-        EventView: {
-            /** Seq */
-            seq: number;
-            /** Kind */
-            kind: string;
-            /** Data */
-            data: {
-                [key: string]: unknown;
-            };
-            /**
-             * At
-             * Format: date-time
-             */
-            at: string;
-        };
+        EventKind: "opened" | "drafted" | "assembled" | "assembly_failed" | "tested" | "published" | "unpublished" | "merged" | "rebased" | "closed";
         /**
          * Evidence
          * @description How much input an inspector read to establish a measurement.
@@ -4103,36 +3712,6 @@ export interface components {
             /** Target */
             target?: string | null;
         };
-        /**
-         * Fired
-         * @description A matched row with its value, tier, justification, and layer evidence.
-         */
-        Fired: {
-            effect: components["schemas"]["Effect"];
-            /** Role */
-            role: string;
-            /** Name */
-            name?: string | null;
-            /** Value */
-            value?: number | boolean | string | null;
-            /** @default 3 */
-            tier: components["schemas"]["Tier"];
-            /**
-             * Because
-             * @default
-             */
-            because: string;
-            /**
-             * Cite
-             * @default
-             */
-            cite: string;
-            /**
-             * Axis Because
-             * @default
-             */
-            axis_because: string;
-        };
         /** Fit */
         Fit: {
             /** Path */
@@ -4233,6 +3812,76 @@ export interface components {
         Folders: {
             /** Folders */
             folders: string[];
+        };
+        /** ForgeItemView */
+        ForgeItemView: {
+            /** Key */
+            key: string;
+            /** Piece */
+            piece: string;
+            /** Status */
+            status: string;
+            value?: components["schemas"]["JsonValue"];
+            registry?: components["schemas"]["JsonValue"];
+            /** Revisions */
+            revisions: components["schemas"]["ForgeRevisionView"][];
+        };
+        /** ForgeModuleView */
+        ForgeModuleView: {
+            /** Module */
+            module: string;
+            /** Items */
+            items: components["schemas"]["ForgeItemView"][];
+            /** Waiting */
+            waiting: number;
+        };
+        /** ForgeProposalList */
+        ForgeProposalList: {
+            /** Proposals */
+            proposals: components["schemas"]["ProposalSummary"][];
+        };
+        /** ForgeProposalView */
+        ForgeProposalView: {
+            /** Id */
+            id: string;
+            /** Tool */
+            tool: string;
+            /** Reason */
+            reason: {
+                [key: string]: unknown;
+            };
+            /** State */
+            state: string;
+            /** Modules */
+            modules: components["schemas"]["ForgeModuleView"][];
+            /** Assembly */
+            assembly: string | null;
+            /** Tests */
+            tests: {
+                [key: string]: unknown;
+            } | null;
+            /** Failure */
+            failure: string | null;
+            /** Pull Request */
+            pull_request: number | null;
+            /** Ready */
+            ready: string[];
+            /** Events */
+            events: components["schemas"]["ProposalEvent"][];
+        };
+        /** ForgeRevisionView */
+        ForgeRevisionView: {
+            /** N */
+            n: number;
+            /** Move */
+            move: string;
+            /** Actor */
+            actor: string;
+            value?: components["schemas"]["JsonValue"];
+            /** Because */
+            because?: string | null;
+            /** By */
+            by?: string | null;
         };
         /** FormatLink */
         FormatLink: {
@@ -4691,51 +4340,6 @@ export interface components {
             /** Url */
             url: string;
         };
-        /** MessageBody */
-        MessageBody: {
-            /** Content */
-            content: string;
-            /** Item */
-            item?: string | null;
-        };
-        /** MessageView */
-        MessageView: {
-            /** Seq */
-            seq: number;
-            /** Role */
-            role: string;
-            /** Item */
-            item: string | null;
-            /** Content */
-            content: string;
-            /**
-             * Commands
-             * @default []
-             */
-            commands: {
-                [key: string]: unknown;
-            }[];
-            /**
-             * Details
-             * @default []
-             */
-            details: string[];
-            /**
-             * Resolved
-             * @default false
-             */
-            resolved: boolean;
-            /**
-             * Pending
-             * @default false
-             */
-            pending: boolean;
-            /**
-             * At
-             * Format: date-time
-             */
-            at: string;
-        };
         /**
          * MetaValue
          * @description Translate one declared value to the value expected in module metadata.
@@ -4882,7 +4486,7 @@ export interface components {
             topics: string[];
             /** Tool Version */
             tool_version: string | null;
-            state: components["schemas"]["mendel_forge__state__State"];
+            state: components["schemas"]["State"];
             /** Registry Version */
             registry_version: string | null;
             /** Contract Id */
@@ -4891,10 +4495,34 @@ export interface components {
             problems: components["schemas"]["Problem"][];
         };
         /**
-         * Move
-         * @enum {string}
+         * ModuleView
+         * @description A contract the left panel offers, for dragging onto the canvas.
+         *
+         *     **Every landed contract, not only the ones in this pipeline.** The first cut of the builder
+         *     listed the pipeline's own steps, which is a table of contents rather than a picker — you
+         *     cannot drag a module in from a list that only contains what is already there.
+         *
+         *     **There is no description, and the registry has nowhere to put one.** `ModuleContract` has no
+         *     `summary` field and `priority_because` is empty on all twelve shipped contracts, so the card
+         *     shows what a contract actually knows: its roles, what it needs, what it makes, and its
+         *     container. The prose the design's card shows would need a registry schema change — issue #78.
          */
-        Move: "draft" | "revise" | "add" | "propose_removal" | "answer" | "write" | "approve" | "change" | "reject" | "remove";
+        ModuleView: {
+            /** Contract Id */
+            contract_id: string;
+            /** Tool */
+            tool: string;
+            /** Process */
+            process: string;
+            /** Roles */
+            roles: string[];
+            /** Needs */
+            needs: string[];
+            /** Makes */
+            makes: string[];
+            /** Container */
+            container: string;
+        };
         /** NamedFile */
         NamedFile: {
             /** Path */
@@ -4944,8 +4572,8 @@ export interface components {
             /** Registry */
             registry: string;
         };
-        /** OpenProposal */
-        OpenProposal: {
+        /** OpenForgeProposal */
+        OpenForgeProposal: {
             /**
              * Kind
              * @enum {string}
@@ -5229,24 +4857,6 @@ export interface components {
             /** Run Name */
             run_name: string;
         };
-        /** Preview */
-        Preview: {
-            /** Revision */
-            revision: number;
-            /** Effects */
-            effects: components["schemas"]["Fired"][];
-        };
-        /** PreviewBody */
-        PreviewBody: {
-            /** Item */
-            item: string;
-            /** Expected */
-            expected: number;
-            /** Premises */
-            premises?: {
-                [key: string]: number | boolean | string | null;
-            };
-        };
         /**
          * Problem
          * @description Why part of a module could not be read. `code` is an `MF05xx` diagnostic.
@@ -5331,11 +4941,6 @@ export interface components {
             /** By */
             by?: string | null;
         };
-        /** ProposalList */
-        ProposalList: {
-            /** Proposals */
-            proposals: components["schemas"]["ProposalSummary"][];
-        };
         /**
          * ProposalSummary
          * @description One row of the dashboard.
@@ -5349,7 +4954,8 @@ export interface components {
             modules: string[];
             /** Reason */
             reason: string;
-            state: components["schemas"]["mendel_forge__proposals__proposal__State"];
+            /** State */
+            state: string;
             /** Waiting */
             waiting: number;
             /** Tests */
@@ -5362,10 +4968,42 @@ export interface components {
              */
             opened_at: string;
         };
+        /** ProposalView */
+        ProposalView: {
+            /** Id */
+            id: string;
+            /** Target Key */
+            target_key: string;
+            /** Target */
+            target: string;
+            /** Rows */
+            rows: {
+                [key: string]: components["schemas"]["JsonValue"];
+            }[];
+            /** Why */
+            why: string;
+            /** Model */
+            model: string;
+            /** Invocation */
+            invocation: string | null;
+            /** Evidence */
+            evidence: components["schemas"]["EvidenceView"][];
+            /** Check */
+            check: string[];
+            /** Replay */
+            replay: components["schemas"]["Replayed"][];
+            /** Stale */
+            stale: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
         /** ProposalsView */
         ProposalsView: {
             /** Proposals */
-            proposals: components["schemas"]["mendel_api__services__proposals__ProposalView"][];
+            proposals: components["schemas"]["ProposalView"][];
             /** Refused */
             refused: components["schemas"]["RefusedView"][];
             /** In Use */
@@ -5409,57 +5047,6 @@ export interface components {
             by_person: number;
             /** By Model */
             by_model: number;
-        };
-        /** PullRequestView */
-        PullRequestView: {
-            /** Number */
-            number: number;
-            /** Url */
-            url: string;
-            /** State */
-            state: string;
-            /** Checks */
-            checks: string;
-            /** Says */
-            says: string | null;
-            /** Merging */
-            merging: boolean;
-        };
-        /** QuestionContext */
-        QuestionContext: {
-            /** Lines */
-            lines: components["schemas"]["SourceLine"][];
-            /** Source Available */
-            source_available: boolean;
-            /** Upstream */
-            upstream?: string | null;
-            /** Choices */
-            choices: components["schemas"]["ContextChoice"][];
-            /** Decides */
-            decides: string;
-            /**
-             * Optional
-             * @default false
-             */
-            optional: boolean;
-            /** Arrival */
-            arrival?: string | null;
-            /** Channel */
-            channel?: string | null;
-            /**
-             * Findings
-             * @default []
-             */
-            findings: components["schemas"]["QuestionFinding"][];
-        };
-        /** QuestionFinding */
-        QuestionFinding: {
-            /** Code */
-            code: string;
-            /** Says */
-            says: string;
-            /** Option */
-            option?: string | null;
         };
         /**
          * ReadOnlyHere
@@ -5701,21 +5288,6 @@ export interface components {
         ReviewAiChoices: {
             /** Nodes */
             nodes: string[] | "all";
-        };
-        /** ReviewView */
-        ReviewView: {
-            /** Item */
-            item: string;
-            /** Revision */
-            revision: number;
-            /** Comment */
-            comment: string;
-            /** Quote */
-            quote: string | null;
-            /** File */
-            file: string | null;
-            /** Model */
-            model: string;
         };
         /**
          * RevokeChanges
@@ -6173,13 +5745,6 @@ export interface components {
          * @enum {string}
          */
         Source: "default" | "installation" | "environment" | "reported";
-        /** SourceLine */
-        SourceLine: {
-            /** Number */
-            number: number;
-            /** Text */
-            text: string;
-        };
         /**
          * SourcePin
          * @description A person's choice of producer for one consumer port.
@@ -6252,25 +5817,11 @@ export interface components {
             /** Sets */
             sets: components["schemas"]["StandardView"][];
         };
-        /** StartBody */
-        StartBody: {
-            /** Source */
-            source: string;
-            /** Path */
-            path: string;
-            /** Reforge */
-            reforge?: string | null;
-        };
         /**
          * State
          * @enum {string}
          */
-        "State-Input": "imported" | "update_available" | "not_imported" | "unknown" | "gone_upstream" | "in_review" | "merged_not_released";
-        /**
-         * Status
-         * @enum {string}
-         */
-        Status: "proposed" | "approved" | "rejected" | "removed" | "reopened";
+        State: "imported" | "update_available" | "not_imported" | "unknown" | "gone_upstream" | "in_review" | "merged_not_released";
         /**
          * StepView
          * @description One step, as a canvas needs it — **not the whole `Step`.**
@@ -6389,17 +5940,6 @@ export interface components {
             /** Fingerprint */
             fingerprint: string;
         };
-        /** TestRunView */
-        TestRunView: {
-            /** Name */
-            name: string;
-            /** State */
-            state: string;
-            /** Run Id */
-            run_id: string | null;
-            /** Says */
-            says: string | null;
-        };
         /** TestView */
         TestView: {
             /** Name */
@@ -6443,11 +5983,6 @@ export interface components {
             /** Ms */
             ms?: number | null;
         };
-        /**
-         * Tier
-         * @enum {integer}
-         */
-        Tier: 1 | 2 | 3 | 4;
         /**
          * TierCard
          * @description One tier, as an interface needs to say it.
@@ -6823,175 +6358,6 @@ export interface components {
          * @enum {string}
          */
         Where: "installation" | "browser";
-        /** ItemView */
-        mendel_api__routes__forge_proposals__ItemView: {
-            /** Key */
-            key: string;
-            /** Piece */
-            piece: string;
-            /** Status */
-            status: string;
-            value?: components["schemas"]["JsonValue"];
-            registry?: components["schemas"]["JsonValue"];
-            /** Revisions */
-            revisions: components["schemas"]["mendel_api__routes__forge_proposals__RevisionView"][];
-        };
-        /** ModuleView */
-        mendel_api__routes__forge_proposals__ModuleView: {
-            /** Module */
-            module: string;
-            /** Items */
-            items: components["schemas"]["mendel_api__routes__forge_proposals__ItemView"][];
-            /** Waiting */
-            waiting: number;
-        };
-        /** ProposalView */
-        mendel_api__routes__forge_proposals__ProposalView: {
-            /** Id */
-            id: string;
-            /** Tool */
-            tool: string;
-            /** Reason */
-            reason: {
-                [key: string]: unknown;
-            };
-            state: components["schemas"]["mendel_forge__proposals__proposal__State"];
-            /** Modules */
-            modules: components["schemas"]["mendel_api__routes__forge_proposals__ModuleView"][];
-            /** Assembly */
-            assembly: string | null;
-            /** Tests */
-            tests: {
-                [key: string]: unknown;
-            } | null;
-            /** Failure */
-            failure: string | null;
-            /** Pull Request */
-            pull_request: number | null;
-            /** Ready */
-            ready: string[];
-            /** Events */
-            events: components["schemas"]["ProposalEvent"][];
-        };
-        /** RevisionView */
-        mendel_api__routes__forge_proposals__RevisionView: {
-            /** N */
-            n: number;
-            /** Move */
-            move: string;
-            /** Actor */
-            actor: string;
-            value?: components["schemas"]["JsonValue"];
-            /** Because */
-            because?: string | null;
-            /** By */
-            by?: string | null;
-        };
-        /**
-         * ModuleView
-         * @description A contract the left panel offers, for dragging onto the canvas.
-         *
-         *     **Every landed contract, not only the ones in this pipeline.** The first cut of the builder
-         *     listed the pipeline's own steps, which is a table of contents rather than a picker — you
-         *     cannot drag a module in from a list that only contains what is already there.
-         *
-         *     **There is no description, and the registry has nowhere to put one.** `ModuleContract` has no
-         *     `summary` field and `priority_because` is empty on all twelve shipped contracts, so the card
-         *     shows what a contract actually knows: its roles, what it needs, what it makes, and its
-         *     container. The prose the design's card shows would need a registry schema change — issue #78.
-         */
-        mendel_api__services__build__ModuleView: {
-            /** Contract Id */
-            contract_id: string;
-            /** Tool */
-            tool: string;
-            /** Process */
-            process: string;
-            /** Roles */
-            roles: string[];
-            /** Needs */
-            needs: string[];
-            /** Makes */
-            makes: string[];
-            /** Container */
-            container: string;
-        };
-        /** ItemView */
-        mendel_api__services__forging__ItemView: {
-            /** Key */
-            key: string;
-            /** Piece */
-            piece: string;
-            status: components["schemas"]["Status"];
-            value?: components["schemas"]["JsonValue"];
-            /** Current N */
-            current_n: number;
-            /** Revisions */
-            revisions: components["schemas"]["mendel_api__services__forging__RevisionView"][];
-            /**
-             * Findings
-             * @default []
-             */
-            findings: components["schemas"]["QuestionFinding"][];
-            /** Sentence */
-            sentence?: string | null;
-        };
-        /** RevisionView */
-        mendel_api__services__forging__RevisionView: {
-            /** N */
-            n: number;
-            move: components["schemas"]["Move"];
-            actor: components["schemas"]["Actor"];
-            value?: components["schemas"]["JsonValue"];
-            /** Because */
-            because?: string | null;
-            /** By */
-            by?: string | null;
-            /** Invocation */
-            invocation?: string | null;
-        };
-        /** ProposalView */
-        mendel_api__services__proposals__ProposalView: {
-            /** Id */
-            id: string;
-            /** Target Key */
-            target_key: string;
-            /** Target */
-            target: string;
-            /** Rows */
-            rows: {
-                [key: string]: components["schemas"]["JsonValue"];
-            }[];
-            /** Why */
-            why: string;
-            /** Model */
-            model: string;
-            /** Invocation */
-            invocation: string | null;
-            /** Evidence */
-            evidence: components["schemas"]["EvidenceView"][];
-            /** Check */
-            check: string[];
-            /** Replay */
-            replay: components["schemas"]["Replayed"][];
-            /** Stale */
-            stale: boolean;
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-        };
-        /**
-         * State
-         * @enum {string}
-         */
-        mendel_forge__proposals__proposal__State: "drafting" | "reviewing" | "in_review" | "merged" | "closed";
-        /**
-         * State
-         * @enum {string}
-         */
-        mendel_forge__state__State: "imported" | "update_available" | "not_imported" | "unknown" | "gone_upstream" | "in_review" | "merged_not_released";
     };
     responses: never;
     parameters: never;
@@ -7342,7 +6708,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["mendel_api__services__build__ModuleView"][];
+                    "application/json": components["schemas"]["ModuleView"][];
                 };
             };
         };
@@ -10224,7 +9590,7 @@ export interface operations {
     readCatalogue: {
         parameters: {
             query?: {
-                state?: components["schemas"]["State-Input"][];
+                state?: components["schemas"]["State"][];
                 topic?: string[];
                 no_topic?: boolean;
                 suite?: string[];
@@ -10268,7 +9634,7 @@ export interface operations {
             query?: {
                 show_reads?: string[];
                 show_makes?: string[];
-                state?: components["schemas"]["State-Input"][];
+                state?: components["schemas"]["State"][];
                 topic?: string[];
                 no_topic?: boolean;
                 suite?: string[];
@@ -10410,668 +9776,6 @@ export interface operations {
             };
         };
     };
-    listAdaptations: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AdaptationList"];
-                };
-            };
-        };
-    };
-    startAdaptation: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["StartBody"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AdaptationView"];
-                };
-            };
-            /** @description The id in the path names nothing. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-        };
-    };
-    readAdaptation: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                adaptation_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AdaptationView"];
-                };
-            };
-            /** @description The id in the path names nothing. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-        };
-    };
-    abandonAdaptation: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                adaptation_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description The id in the path names nothing. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-        };
-    };
-    readForgeConstructors: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                adaptation_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Constructors"];
-                };
-            };
-            /** @description The id in the path names nothing. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-        };
-    };
-    previewForgeRule: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                adaptation_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PreviewBody"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Preview"];
-                };
-            };
-            /** @description The id in the path names nothing. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-        };
-    };
-    readForgeReviews: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                adaptation_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReviewView"][];
-                };
-            };
-            /** @description The id in the path names nothing. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-        };
-    };
-    readForgeContext: {
-        parameters: {
-            query: {
-                item: string;
-            };
-            header?: never;
-            path: {
-                adaptation_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["QuestionContext"];
-                };
-            };
-            /** @description The id in the path names nothing. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-        };
-    };
-    commandAdaptation: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                adaptation_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CommandBody"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AdaptationView"];
-                };
-            };
-            /** @description The id in the path names nothing. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-        };
-    };
-    messageAdaptation: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                adaptation_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MessageBody"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MessageView"];
-                };
-            };
-            /** @description The id in the path names nothing. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-        };
-    };
-    draftAdaptationPiece: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                adaptation_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DraftBody"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SyncQueued"];
-                };
-            };
-            /** @description The id in the path names nothing. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-        };
-    };
-    readAdaptationEvents: {
-        parameters: {
-            query?: {
-                after?: number;
-            };
-            header?: never;
-            path: {
-                adaptation_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EventView"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    followAdaptationEvents: {
-        parameters: {
-            query?: {
-                after?: number;
-            };
-            header?: never;
-            path: {
-                adaptation_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    assembleAdaptation: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                adaptation_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AssemblyView"];
-                };
-            };
-            /** @description The id in the path names nothing. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-        };
-    };
-    runAdaptationTests: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                adaptation_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AdaptationView"];
-                };
-            };
-            /** @description The id in the path names nothing. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-        };
-    };
-    publishAdaptation: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                adaptation_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AdaptationView"];
-                };
-            };
-            /** @description The id in the path names nothing. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-        };
-    };
-    approveAdaptation: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                adaptation_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AdaptationView"];
-                };
-            };
-            /** @description The id in the path names nothing. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-        };
-    };
     readReleases: {
         parameters: {
             query?: never;
@@ -11149,7 +9853,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ProposalList"];
+                    "application/json": components["schemas"]["ForgeProposalList"];
                 };
             };
             /** @description The id in the path names nothing. */
@@ -11181,7 +9885,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["OpenProposal"];
+                "application/json": components["schemas"]["OpenForgeProposal"];
             };
         };
         responses: {
@@ -11191,7 +9895,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["mendel_api__routes__forge_proposals__ProposalView"];
+                    "application/json": components["schemas"]["ForgeProposalView"];
                 };
             };
             /** @description The id in the path names nothing. */
@@ -11231,7 +9935,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["mendel_api__routes__forge_proposals__ProposalView"];
+                    "application/json": components["schemas"]["ForgeProposalView"];
                 };
             };
             /** @description The id in the path names nothing. */
@@ -11305,7 +10009,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Decide"];
+                "application/json": components["schemas"]["DecideForgeItem"];
             };
         };
         responses: {
@@ -11315,7 +10019,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["mendel_api__routes__forge_proposals__ProposalView"];
+                    "application/json": components["schemas"]["ForgeProposalView"];
                 };
             };
             /** @description The id in the path names nothing. */
@@ -11355,7 +10059,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["mendel_api__routes__forge_proposals__ProposalView"];
+                    "application/json": components["schemas"]["ForgeProposalView"];
                 };
             };
             /** @description The id in the path names nothing. */
@@ -11395,7 +10099,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["mendel_api__routes__forge_proposals__ProposalView"];
+                    "application/json": components["schemas"]["ForgeProposalView"];
                 };
             };
             /** @description The id in the path names nothing. */
@@ -11429,7 +10133,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Close"];
+                "application/json": components["schemas"]["CloseForgeProposal"];
             };
         };
         responses: {
@@ -11439,7 +10143,127 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["mendel_api__routes__forge_proposals__ProposalView"];
+                    "application/json": components["schemas"]["ForgeProposalView"];
+                };
+            };
+            /** @description The id in the path names nothing. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    testProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForgeProposalView"];
+                };
+            };
+            /** @description The id in the path names nothing. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    publishProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForgeProposalView"];
+                };
+            };
+            /** @description The id in the path names nothing. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    mergeProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForgeProposalView"];
                 };
             };
             /** @description The id in the path names nothing. */

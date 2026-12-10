@@ -21,9 +21,8 @@ from mendel_compiler.registry_lint import piece_problems
 from mendel_resolver.layers import Layers
 from pydantic import JsonValue
 
-from mendel_forge.forging.model import Adaptation, Piece, Status
-from mendel_forge.forging.values import Answer, MeasurerDraft
 from mendel_forge.model import Problem
+from mendel_forge.proposals.values import Answer, MeasurerDraft
 
 
 @dataclass(frozen=True)
@@ -60,14 +59,6 @@ def _own(items: dict[str, JsonValue], family: str) -> frozenset[str]:
     """Ids this adaptation proposes itself (`vocabulary:type:<id>` …)."""
     prefix = f"vocabulary:{family}:"
     return frozenset(k.removeprefix(prefix) for k in items if k.startswith(prefix))
-
-
-def validation_items(state: Adaptation) -> dict[str, JsonValue]:
-    """Current values for checking drafts; only approved answers can introduce names."""
-    return {key: item.value for key, item in state.items.items()
-            if item.status is not Status.REMOVED and not (
-                item.piece is Piece.QUESTIONS and isinstance(item.value, dict)
-                and "choice" in item.value and item.status is not Status.APPROVED)}
 
 
 def _introduced(items: dict[str, JsonValue]) -> tuple[dict[str, frozenset[str]], set[str]]:

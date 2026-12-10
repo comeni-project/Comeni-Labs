@@ -13,13 +13,13 @@ from arq.worker import func
 
 from mendel_api.services import (
     catalogue,
-    forge_publish,
     forge_releases,
-    forge_tests,
     registry_releases,
     retention,
 )
 from mendel_api.services import gates as gate_service
+from mendel_api.services.forge import publishing as forge_publish
+from mendel_api.services.forge import testing as forge_tests
 from mendel_api.settings import settings
 
 log = logging.getLogger(__name__)
@@ -100,9 +100,9 @@ async def sync_catalogue_job(ctx: dict) -> int:
     return done.id if done else 0  # 0: another sync held the source, and this one did nothing
 
 
-async def run_forge_tests(ctx: dict, adaptation_id: str) -> None:
-    """Submit an assembled draft's tests to Wiener; a bundle and a call each, off the loop."""
-    await asyncio.to_thread(forge_tests.submit_all, adaptation_id)
+async def run_forge_tests(ctx: dict, proposal_id: str) -> None:
+    """Submit a proposal's assembled tests to Wiener; a bundle and a call each, off the loop."""
+    await asyncio.to_thread(forge_tests.submit_all, proposal_id)
 
 
 async def poll_forge_tests(ctx: dict) -> int:
@@ -111,13 +111,13 @@ async def poll_forge_tests(ctx: dict) -> int:
     return await asyncio.to_thread(forge_tests.poll)
 
 
-async def publish_forge_tool(ctx: dict, adaptation_id: str) -> None:
-    """Open a proven draft's pull request: a checkout, the registry's checks and a push."""
-    await asyncio.to_thread(forge_publish.publish, adaptation_id)
+async def publish_forge_tool(ctx: dict, proposal_id: str) -> None:
+    """Open a proposal's pull request: a checkout, the registry's checks and a push."""
+    await asyncio.to_thread(forge_publish.publish, proposal_id)
 
 
-async def merge_forge_tool(ctx: dict, adaptation_id: str, by: str) -> None:
-    await asyncio.to_thread(forge_publish.merge, adaptation_id, by)
+async def merge_forge_tool(ctx: dict, proposal_id: str, by: str) -> None:
+    await asyncio.to_thread(forge_publish.merge, proposal_id, by)
 
 
 async def poll_forge_pull_requests(ctx: dict) -> int:

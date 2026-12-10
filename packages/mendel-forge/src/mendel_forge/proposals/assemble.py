@@ -20,9 +20,9 @@ from mendel_compiler.modulespec import ModuleSpec
 from mendel_resolver import layers
 from pydantic import BaseModel, ConfigDict, JsonValue
 
-from mendel_forge.forging.model import KEY, Piece
-from mendel_forge.forging.values import contract_of, validate_value
 from mendel_forge.model import Problem
+from mendel_forge.proposals.draft import KEY, Piece
+from mendel_forge.proposals.values import contract_of, validate_value
 
 
 class ModuleOrigin(BaseModel):

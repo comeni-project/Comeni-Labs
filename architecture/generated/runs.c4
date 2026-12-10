@@ -2,7 +2,6 @@
 
 model {
   comeni.mendel.ai_worker -[runs]-> comeni.app.mendel_api.builder_agent
-  comeni.mendel.ai_worker -[runs]-> comeni.app.mendel_api.forge
   comeni.mendel.ai_worker -[runs]-> comeni.app.mendel_api.jobs
   comeni.mendel.ai_worker -[runs]-> comeni.app.mendel_api.rules_learning
   comeni.mendel.api -[runs]-> comeni.app.mendel_api.app

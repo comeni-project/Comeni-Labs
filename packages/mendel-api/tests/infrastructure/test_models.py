@@ -102,7 +102,6 @@ def test_the_registry_is_not_in_the_database():
         "catalogue_module",
         # Forging (#364): adaptations of upstream modules, every revision of each item, and
         # the chat. No build reads them; a forged tool reaches builds only by pull request.
-        "forge_adaptation",
         # Forge plan, slice 2a: proposals, one per change to the registry, with their modules,
         # items, revisions and life. Like adaptations, no build reads them.
         "forge_proposal",
@@ -110,13 +109,8 @@ def test_the_registry_is_not_in_the_database():
         "forge_proposal_item",
         "forge_proposal_revision",
         "forge_proposal_event",
-        "forge_item",
-        "forge_revision",
-        "forge_message",
         # What the AI did, step by step, which the chat follows (#420).
-        "forge_step",
         # Advice about drafts; builds still read only published registry files.
-        "forge_review",
         "forge_test_run",
         "forge_pull_request",
         "forge_release",

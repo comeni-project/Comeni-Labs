@@ -5,8 +5,8 @@ import shutil
 import pytest
 import yaml
 from comeni_core.declared.contract import ModuleContract, Provenance
-from mendel_forge.forging.assemble import ModuleOrigin, contract_file, write_layer
-from mendel_forge.forging.values import items_of
+from mendel_forge.proposals.assemble import ModuleOrigin, contract_file, write_layer
+from mendel_forge.proposals.values import items_of
 from mendel_forge.publishing import (
     Decided,
     Record,
