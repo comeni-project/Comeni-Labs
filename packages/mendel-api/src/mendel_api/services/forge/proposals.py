@@ -1,0 +1,287 @@
+"""What can be done to a proposal: each use case loads it under its lock, calls one method of the
+domain's `Proposal`, and saves what changed (`store.update`). No rule lives here.
+
+**Modules come from nf-core**: it is the only source that ships a module to adapt (pegi3s lists
+images, `MF0533`), so a proposal's modules are nf-core paths (`star/align`).
+
+**The assembly digest leaves out who approved** (plan ruling, slice 2a). A proposal is assembled
+and tested on the AI's values before anyone decides; publishing stamps the contract's
+`provenance` with the approver. The digest a test run records is taken with `provenance`
+normalised, so a stamp is the only thing it may differ in.
+"""
+
+import hashlib
+import json
+import logging
+import uuid
+from datetime import UTC, datetime
+from pathlib import Path
+
+from comeni_core import yaml_strict
+from comeni_core.declared.contract import Provenance
+from comeni_core.diagnostics import coded
+from comeni_vendor.ops import PREFIX, REPOS, SOURCE_LICENCE
+from mendel_compiler.modulespec import ModuleSpec
+from mendel_forge.forging.assemble import ModuleOrigin, prove, write_layer
+from mendel_forge.forging.validate import check_items, known, unproven
+from mendel_forge.forging.values import items_of, validate_value, value_problems
+from mendel_forge.proposals.draft import Actor, Command, ContractDraft, Move, Piece, Refused
+from mendel_forge.proposals.policy import Open
+from mendel_forge.proposals.proposal import Import, Proposal, Recreate, Update
+from mendel_forge.source import SHIPS_MODULE
+from pydantic import JsonValue, ValidationError
+
+from mendel_api.services import catalogue, registry
+from mendel_api.services.forge import store
+from mendel_api.settings import active_registry, settings
+
+log = logging.getLogger(__name__)
+
+SOURCE = "nf-core"
+FROM_REGISTRY = "the registry's current contract"
+
+
+def module_folder(path: str) -> Path:
+    """The module's files in the catalogue's clone, at the last good sync's commit."""
+    return settings.forge_cache / "nf-core-modules" / PREFIX[SOURCE] / path
+
+
+def draft_dir(proposal_id: str) -> Path:
+    return settings.forge_cache / "proposals" / proposal_id
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+def _new_id() -> str:
+    return uuid.uuid4().hex
+
+
+def _tool_of(path: str) -> str:
+    return path.split("/", 1)[0]
+
+
+def _held_contract(path: str):
+    """The registry's contract for the nf-core module at `path`, or `None`."""
+    key = f"{SOURCE}/{path}"
+    return next((c for c in sorted(registry.stack().registry.all(), key=lambda c: c.id)
+                 if c.id.split("@", 1)[0] == key), None)
+
+
+def registry_values(path: str) -> dict[str, JsonValue]:
+    """The registry's current contract for the module, as draft items; empty when it has none."""
+    contract = _held_contract(path)
+    return dict(sorted(items_of(contract).items())) if contract else {}
+
+
+def _seeded(paths: tuple[str, ...]) -> dict[str, ContractDraft]:
+    """Each module's draft, starting from the registry's contract as the registry's proposals."""
+    drafts = {}
+    for path in paths:
+        draft = ContractDraft()
+        for key, value in registry_values(path).items():
+            draft = draft.apply(Command(move=Move.DRAFT, actor=Actor.REGISTRY, item=key,
+                                        value=value, because=FROM_REGISTRY))
+        drafts[path] = draft
+    return drafts
+
+
+def _opened(proposal: Proposal, events) -> Proposal:
+    store.save(None, proposal, events)
+    return proposal
+
+
+def open_import(source: str, path: str, by: str) -> Proposal:
+    """A module the registry does not hold yet, to draft from nothing."""
+    catalogue.read_module(source, path)  # KeyError → MF0503 at the route
+    if source not in SHIPS_MODULE:
+        raise Refused(coded("MF0533", f"{source} ships no Nextflow module to adapt"))
+    return _opened(*Proposal.open(_new_id(), _tool_of(path), (path,), Import(), by=by,
+                                  at=_now()))
+
+
+def open_recreate(path: str, by: str) -> Proposal:
+    """A module the registry holds, drafted again from its current contract."""
+    if _held_contract(path) is None:
+        raise KeyError(path)
+    return _opened(*Proposal.open(_new_id(), _tool_of(path), (path,), Recreate(), by=by,
+                                  at=_now(), drafts=_seeded((path,))))
+
+
+def open_update(found: Open, by: str = "forge") -> Proposal:
+    """What the update policy opened: every changed module of one tool, seeded from the
+    registry; the agent revises only what the upstream change affects."""
+    paths = tuple(c.module for c in found.change.changes)
+    return _opened(*Proposal.open(_new_id(), found.tool, paths, found.change, by=by, at=_now(),
+                                  drafts=_seeded(paths)))
+
+
+def _check_person_value(proposal: Proposal, module: str, command: Command) -> None:
+    """A value a person writes passes the same checks as the AI's: its shape, then the module."""
+    try:
+        validate_value(command.item, command.value)
+    except (ValidationError, KeyError) as error:
+        raise Refused(coded("MF0507", "; ".join(value_problems(command.item, error)))) \
+            from None
+    if command.item.endswith(":none"):
+        return
+    values = {**proposal.drafts[module].values(), command.item: command.value}
+    problems = check_items(values, known(registry.stack()), _spec(module))
+    if problems:
+        raise Refused(coded(problems[0].code, problems[0].says))
+
+
+def _spec(path: str) -> ModuleSpec:
+    return ModuleSpec.parse(module_folder(path) / "main.nf")
+
+
+def change(proposal_id: str, module: str, command: Command) -> Proposal:
+    """An item proposed (the AI's) or decided (a person's), in one module."""
+
+    def step(proposal: Proposal):
+        if command.actor is Actor.PERSON and command.move in {Move.WRITE, Move.CHANGE}:
+            _check_person_value(proposal, module, command)
+        return proposal.change(module, command)
+
+    return store.update(proposal_id, step)
+
+
+def drafted(proposal_id: str) -> Proposal:
+    return store.update(proposal_id, lambda p: p.drafted())
+
+
+def accept_unchanged(proposal_id: str, by: str) -> Proposal:
+    def step(proposal: Proposal):
+        return proposal.accept_unchanged({m: registry_values(m) for m in proposal.modules}, by=by)
+
+    return store.update(proposal_id, step)
+
+
+def close(proposal_id: str, why: str, by: str) -> Proposal:
+    return store.update(proposal_id, lambda p: p.close(why, by=by))
+
+
+def rebase(proposal_id: str, change: Update) -> Proposal:
+    """Upstream moved past an open update: each changed module's pieces re-open. Which pieces a
+    change touches is not known from a commit alone, so every piece of a changed module
+    re-opens, values kept; the agent then revises what the diff affects."""
+
+    def step(proposal: Proposal):
+        held = {c.module: c.upstream for c in getattr(proposal.reason, "changes", ())}
+        touched = {c.module: set(Piece) for c in change.changes
+                   if held.get(c.module) != c.upstream and c.module in proposal.drafts}
+        return proposal.rebase(change, touched)
+
+    return store.update(proposal_id, step)
+
+
+# --- Assembly ---------------------------------------------------------------------------------
+
+def assembly_digest(folder: Path) -> str:
+    """The draft layer's digest with each contract's `provenance` left out: sorted (path,
+    sha256) pairs, as `forge_tests.digest`, but a contract is hashed without its stamp."""
+    pairs = []
+    for path in sorted(p for p in folder.rglob("*") if p.is_file()):
+        data = path.read_bytes()
+        if path.name == "contract.yml":
+            loaded = yaml_strict.loads(data.decode())
+            loaded.pop("provenance", None)
+            data = json.dumps(loaded, sort_keys=True).encode()
+        pairs.append((str(path.relative_to(folder)), hashlib.sha256(data).hexdigest()))
+    return hashlib.sha256(repr(pairs).encode()).hexdigest()
+
+
+def _origin(path: str) -> ModuleOrigin:
+    good = catalogue.last_good_sync()
+    return ModuleOrigin(
+        source_dir=module_folder(path), module_id=f"{SOURCE}/{path}", repo=REPOS[SOURCE],
+        sha=good.commit if good and good.commit else "", licence=SOURCE_LICENCE[SOURCE],
+        path=f"{PREFIX[SOURCE]}/{path}", data_commit=catalogue.test_data_commit() or "")
+
+
+def _provenance(proposal: Proposal, stamped: bool) -> Provenance:
+    """Who drafted and who approved. Unstamped (assembling to test) it names nobody yet."""
+    deciders = sorted({r.by for d in proposal.drafts.values() for i in d.items.values()
+                       for r in i.revisions if r.actor is Actor.PERSON and r.by})
+    drafted_by = "ai" if any(r.actor is Actor.AI for d in proposal.drafts.values()
+                             for i in d.items.values() for r in i.revisions) else "hand"
+    return Provenance(source="forge", drafted_by=drafted_by,
+                      approved_by=", ".join(deciders) if stamped and deciders else "pending",
+                      approved_at=_now().date().isoformat() if stamped else "pending")
+
+
+def write(proposal: Proposal, out: Path, *, stamped: bool = False) -> list[Path]:
+    """Every module's draft written into one layer at `out`. `ValueError` (`MF0511`) when a
+    module's values cannot be written as they would load."""
+    written: list[Path] = []
+    base = active_registry()
+    for path in proposal.modules:
+        version = catalogue.read_module(SOURCE, path).row.tool_version
+        module_out = (out if len(proposal.modules) == 1
+                      else out.parent / f"{out.name}.{path.replace('/', '__')}")
+        written += write_layer(proposal.drafts[path].values(), f"{SOURCE}/{path}@{version}",
+                               _provenance(proposal, stamped), _origin(path), base=base,
+                               out=module_out)
+        if module_out != out:
+            _merge(module_out, out)
+    return written
+
+
+def _merge(part: Path, out: Path) -> None:
+    """One module's layer folded into the proposal's: each module's files are its own, and a
+    shared vocabulary file is the same content from every module that writes it."""
+    import shutil
+
+    for file in sorted(p for p in part.rglob("*") if p.is_file()):
+        target = out / file.relative_to(part)
+        if target.exists() and target.read_bytes() != file.read_bytes():
+            raise ValueError(coded("MF0511", f"two modules write {target.relative_to(out)} "
+                                             "differently"))
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(file, target)
+    shutil.rmtree(part)
+
+
+def _below(proposal: Proposal) -> list[Path]:
+    return [draft_dir(other) for other in proposal.depends_on if draft_dir(other).is_dir()]
+
+
+def assemble(proposal_id: str) -> Proposal:
+    """Write the draft layer from the current values and prove it over the registry (and the
+    drafts it depends on). Its digest, or its problems, are recorded on the proposal; a failure
+    the draft is to blame for re-opens that piece in every module, values kept."""
+    proposal = store.load(proposal_id)
+    out = draft_dir(proposal_id)
+    problems: list[str] = []
+    blames: Piece | None = None
+    for path in proposal.modules:
+        problems += [f"{path}: {p.says}" for p in unproven(proposal.drafts[path].values())]
+    if problems:
+        blames = Piece.MEASURERS
+    else:
+        try:
+            if out.exists():
+                import shutil
+
+                shutil.rmtree(out)
+            write(proposal, out)
+            proof = prove(active_registry(), _below(proposal), out)
+            if not (proof.loaded and proof.conforms):
+                problems = [f"{p.code}: {p.says}" for p in proof.problems]
+                blames = Piece(proof.blames.value) if proof.blames else None
+        except ValidationError as error:  # a contract the registry's model refuses
+            problems, blames = [str(error)], Piece.CONTRACT
+        except Exception as error:  # noqa: BLE001 — recorded on the proposal, not raised
+            log.warning("assembling %s failed: %r", proposal_id, error)
+            problems = [str(error) or repr(error)]
+    digest = None if problems else assembly_digest(out)
+
+    def step(current: Proposal):
+        after, events = current.assembled(digest, problems)
+        if blames is not None:
+            drafts = {m: d.reopen(blames, itself=True) for m, d in after.drafts.items()}
+            after = after.model_copy(update={"drafts": drafts})
+        return after, events
+
+    return store.update(proposal_id, step)
