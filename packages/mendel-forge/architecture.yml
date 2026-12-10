@@ -8,6 +8,10 @@ components:
     title: Forging
     description: A module's pieces and their revisions, who may change what, the forging flow, and the proven draft layer.
     modules: [mendel_forge.forging]
+  proposals:
+    title: Proposals
+    description: One change to the registry per tool, owning its draft contracts, tests and state; the update policy that decides which to open; and a module's upstream history.
+    modules: [mendel_forge.proposals, mendel_forge.history]
   catalogue:
     title: Catalogue sources
     description: Each nf-core module folder, and each pegi3s image from its metadata, read from a git clone, with its topics, formats and tool version.

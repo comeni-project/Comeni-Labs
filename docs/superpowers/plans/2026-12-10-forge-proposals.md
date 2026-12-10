@@ -398,7 +398,7 @@ Test command for the slice: `uv run pytest packages/mendel-forge/tests -q` (no d
     - `reopen(piece) -> ContractDraft`: decided items of every piece downstream of `piece` go
       `reopened`.
 
-- [ ] Step 1: Port the rules tests that still hold (the AI cannot approve; a person's write
+- [x] Step 1: Port the rules tests that still hold (the AI cannot approve; a person's write
   counts at once; reject restores an approved value; stale commands; key grammar; `tests:none`
   refused). Add:
   - `test_an_ai_proposal_may_create_any_piece_in_any_order`: drafting `measurers:measurer:x`
@@ -406,11 +406,11 @@ Test command for the slice: `uv run pytest packages/mendel-forge/tests -q` (no d
   - `test_changing_a_decided_port_reopens_decided_parameters_and_tests`: values kept, status
     `reopened`.
   - `test_values_skip_removed_items_and_unresolved_lists_what_waits`.
-- [ ] Step 2: Run them. Expected: they fail on the missing import.
-- [ ] Step 3: Implement `draft.py`, copying from `forging/model.py` and `forging/rules.py`
+- [x] Step 2: Run them. Expected: they fail on the missing import.
+- [x] Step 3: Implement `draft.py`, copying from `forging/model.py` and `forging/rules.py`
   minus the order gate and questions.
-- [ ] Step 4: Run them. Expected: PASS.
-- [ ] Step 5: Commit `feat(forge): a contract draft without the piece order`.
+- [x] Step 4: Run them. Expected: PASS.
+- [x] Step 5: Commit `feat(forge): a contract draft without the piece order`.
 
 ### Task 1.2: `Proposal`
 
@@ -461,7 +461,7 @@ Test command for the slice: `uv run pytest packages/mendel-forge/tests -q` (no d
   - `MOVES: dict[tuple[State, str], State]` is the whole table. Every method checks it first,
     and `test_the_table_covers_every_method_and_state` pins it.
 
-- [ ] Step 1: Write the tests:
+- [x] Step 1: Write the tests:
   - `test_a_proposal_opens_drafting_and_goes_to_review_when_drafted`
   - `test_a_change_clears_the_assembly_and_its_tests`
   - `test_tests_of_an_older_assembly_are_ignored`
@@ -472,10 +472,10 @@ Test command for the slice: `uv run pytest packages/mendel-forge/tests -q` (no d
   - `test_rebase_reopens_only_what_the_new_change_touched`
   - `test_a_closed_or_merged_proposal_takes_no_change` (`MF0535`)
   - `test_the_table_covers_every_method_and_state`
-- [ ] Step 2: Run them. Expected: they fail on the missing import.
-- [ ] Step 3: Implement it and declare the two codes.
-- [ ] Step 4: Run them, then `make docs`. Expected: PASS, docs fresh.
-- [ ] Step 5: Commit `feat(forge): a proposal owns its life`.
+- [x] Step 2: Run them. Expected: they fail on the missing import.
+- [x] Step 3: Implement it and declare the two codes.
+- [x] Step 4: Run them, then `make docs`. Expected: PASS, docs fresh.
+- [x] Step 5: Commit `feat(forge): a proposal owns its life`.
 
 ### Task 1.3: `decide`, the update policy
 
@@ -506,7 +506,7 @@ Test command for the slice: `uv run pytest packages/mendel-forge/tests -q` (no d
   - Otherwise it is an `Open`, oldest newest-change first, at most `limit` minus the number of
     open proposals.
 
-- [ ] Step 1: Write the tests (one each):
+- [x] Step 1: Write the tests (one each):
   - same commit means nothing
   - two samtools modules make one `Open`
   - a change younger than three days waits
@@ -516,10 +516,10 @@ Test command for the slice: `uv run pytest packages/mendel-forge/tests -q` (no d
   - the same inputs give the same list
 
   Add `test_held_carries_the_commit_and_the_tool` to `test_forge_state.py`.
-- [ ] Step 2: Run them. Expected: they fail.
-- [ ] Step 3: Implement it.
-- [ ] Step 4: Run them. Expected: PASS.
-- [ ] Step 5: Commit `feat(forge): the update policy, pure`.
+- [x] Step 2: Run them. Expected: they fail.
+- [x] Step 3: Implement it.
+- [x] Step 4: Run them. Expected: PASS.
+- [x] Step 5: Commit `feat(forge): the update policy, pure`.
 
 ### Task 1.4: `ModuleHistory`
 
@@ -539,16 +539,16 @@ Test command for the slice: `uv run pytest packages/mendel-forge/tests -q` (no d
     and `--no-renames` is used as `_last_changes` does. File paths in the result are relative
     to the module.
 
-- [ ] Step 1: Write tests over the `upstream` fixture pattern in `test_forge_nfcore_source.py`
+- [x] Step 1: Write tests over the `upstream` fixture pattern in `test_forge_nfcore_source.py`
   (a local repo, then a commit changing `star/align/main.nf`):
   - `test_files_at_reads_a_module_as_it_was`
   - `test_diff_names_the_files_and_commits_between`
   - `test_a_module_untouched_between_commits_has_an_empty_diff`
   - `test_no_history_says_it_has_none`
-- [ ] Step 2: Run them. Expected: they fail.
-- [ ] Step 3: Implement it.
-- [ ] Step 4: Run them. Expected: PASS.
-- [ ] Step 5: Commit `feat(forge): read a module's history`.
+- [x] Step 2: Run them. Expected: they fail.
+- [x] Step 3: Implement it.
+- [x] Step 4: Run them. Expected: PASS.
+- [x] Step 5: Commit `feat(forge): read a module's history`.
 
 Slice 1 ends with `make check` and `make guards`. There is no browser walk: nothing visible
 changes.
