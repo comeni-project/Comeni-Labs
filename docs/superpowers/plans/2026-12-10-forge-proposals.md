@@ -553,25 +553,120 @@ Test command for the slice: `uv run pytest packages/mendel-forge/tests -q` (no d
 Slice 1 ends with `make check` and `make guards`. There is no browser walk: nothing visible
 changes.
 
-## Slice 2: the cut-over: store, use cases and screen
+## Slice 2a: the backend cut-over (on `feat/forge-proposals`)
 
-Detailed before it starts. Its parts:
-- `ProposalStore` on Postgres, with the tables reshaped:
-  - `forge_adaptation` becomes `forge_proposal`, gaining reason, tool, state, assembly and
-    failure.
-  - `forge_item` and `forge_revision` gain `module`.
-  - `forge_step` becomes `forge_proposal_event`.
-  - Test runs and pull requests are keyed on the proposal.
-  - Reviews become events.
-- A migration converts the adaptations.
-- The use cases in `services/forge/`, and the new routes.
-- Deleting `forging/`, `services/forging.py`, `forging_ai.py`, `forge_review.py` and the old
-  routes and pages (AI drafting returns in slice 3).
-- Note: `forge_pull_request` allows one open pull request at a time (`ix_..._one_open`). Publishing
-  a second proposal waits for the first to merge (refused with a code saying so); keep that
-  rule.
+Slice 2 is split: 2a is the backend, 2b the screen. **To stay green task by task**, 2a builds
+the new store, use cases and routes on new tables beside the old ones. Its last task converts
+the adaptations, re-keys tests and pull requests, and deletes the old forge code together.
 
-### The screen
+**Ruling: the assembly digest leaves out who approved.** `write_layer` stamps the contract's
+`provenance` (`approved_by`, `approved_at`). A proposal is assembled and tested on the AI's
+values before anyone decides, so that stamp would change at publish and the tested files would
+no longer match. The digest a test run records is therefore taken with `provenance` normalised.
+Publishing re-assembles from the decided values, which are equal to what was tested, and
+stamps the approver. Cost if wrong: a test result could cover a layer that differs from the
+published one in more than its stamp. `test_the_digest_ignores_only_provenance` pins that it
+differs in nothing else.
+
+### Task 2a.1: Tables and `ProposalStore`
+
+**Files:**
+- `models.py`: add these tables, with a migration whose down_revision is the head:
+  - `ForgeProposal`, table `forge_proposal`: `id`, `tool`, `source`, `reason` (Json),
+    `state` (`_one_of(State)`), `assembly`, `tests` (Json), `failure`, `pull_request`,
+    `depends_on` (Json), `opened_by`, `opened_at`, `row_version`, `conversation_id` (nullable
+    FK to `agent_conversation`, used from slice 3)
+  - `ForgeProposalModule`: `proposal`, `module`, `position`
+  - `ForgeProposalItem`: `proposal`, `module`, `item`, `piece`, `status`, `current_n`
+  - `ForgeProposalRevision`: today's columns, plus `module`, unique on
+    `(proposal, module, item, n)`
+  - `ForgeProposalEvent`: `proposal`, `seq`, `kind` (`_one_of(EventKind)`), `data`, `by`,
+    `at`
+- `services/forge/store.py`:
+  - `load(id) -> Proposal`
+  - `save(before: Proposal | None, after: Proposal, events) -> None`: writes only the new
+    revisions and items whose status moved, like `forging._write`, and appends the events.
+  - `lock(session, id)`: `FOR UPDATE`
+  - `summaries() -> list[ProposalSummary]`
+  - `open_proposals() -> list[OpenProposal]`
+- Tests: `tests/forge/test_proposal_store.py`:
+  - a proposal round-trips through `save` and `load`, revisions and events included
+  - two saves against one revision cannot both land (the unique index, as
+    `forging`'s review I10)
+  - `summaries` lists a proposal with "3 waiting" counts
+- `test_models.py` argues the new tables.
+
+### Task 2a.2: The use cases
+
+**Files:** `services/forge/proposals.py`, `tests/forge/test_proposal_use_cases.py`.
+
+Each use case loads under the lock, calls one `Proposal` method, saves, and returns the view:
+- `open_import(source, path, by)`: refuses pegi3s with `MF0533`, as `forging.start` does.
+- `open_recreate(contract_id, by)` and `open_update(open: Open, by="forge")`: seed each
+  module's draft from the registry's contract (`items_of`) as `registry` proposals.
+- `change(id, module, command)`: a person's value passes `validate_value` and `check_items`
+  first (from `forging._check_person_value`, minus questions).
+- `drafted`, `accept_unchanged`, `close`, `rebase`.
+- `assemble(id)`:
+  - validates each module's values, writes one draft layer for every module under
+    `forge_cache/drafts/<id>`, and proves it over the registry and the drafts of
+    `depends_on`
+  - calls `Proposal.assembled` with the normalised digest, or the problems
+  - re-opens the blamed piece on a failure the draft is to blame for
+- `registry_values(contract_id) -> dict` for `accept_unchanged`.
+
+Tests:
+- an import opens with empty drafts
+- an update opens seeded from the registry with every item `proposed` as the registry's
+- a person's bad value is refused with its code
+- assembling on undecided values writes the layer and records the digest
+- a failed proof records `failure` and re-opens the blamed piece
+- `test_the_digest_ignores_only_provenance`
+
+### Task 2a.3: Routes
+
+**Files:** `routes/forge_proposals.py` (prefix `/forge/proposals`), `main.py`,
+`tests/forge/test_proposal_routes.py`, and `make client`.
+
+| Verb | Path | Does |
+|---|---|---|
+| `GET` | `` | summaries by state, for the dashboard |
+| `POST` | `` | `{source, path}` or `{recreate}` opens |
+| `GET` | `/{id}` | the proposal: modules, items with revisions, events, `ready()`, the upstream diff (`ModuleHistory`) for an update |
+| `POST` | `/{id}/items` | a person's decision (`module`, `command`) |
+| `POST` | `/{id}/accept-unchanged` | |
+| `POST` | `/{id}/assemble` | |
+| `POST` | `/{id}/close` | |
+
+Refusals map through `REFUSES`. Tests cover each route's happy path and one refusal.
+
+### Task 2a.4: The cut-over
+
+- Tests and publishing re-keyed to proposals: `forge_tests` and `forge_publish` take a proposal
+  id. A test run records the normalised digest and calls `Proposal.tested`. Publishing calls
+  `published` and stamps the approver. The pull request poll calls `merged`.
+- A migration converts each adaptation into a proposal:
+  - `reason=import`, or `recreate` when it has `reforge`; its one module is its path.
+  - Revisions and items are copied with `module`; `questions:` items are dropped.
+  - Phases map: `merged` → `merged`, `in_review` → `in_review`, abandoned → `closed`,
+    everything else → `reviewing`.
+  - Reviews and steps become events, and test runs and pull requests point at the proposal.
+  - Then the old tables are dropped.
+- Deleted:
+  - `services/forging.py`, `forging_ai.py`, `forge_review.py`, `forge_constructors.py`,
+    `forge_rule_preview.py`, `forge/replies.py`
+  - the adaptation routes, `mendel_forge/forging/model.py`, `rules.py` and `protocol.py`,
+    with their tests
+  - the AI worker's forge jobs (drafting returns in slice 3)
+- `validate`, `assemble`, `checks`, `values` and `context` move into `proposals/` and take a
+  `ContractDraft`. `forge_checks` and `forge_context` follow, for slice 3's tools.
+- The old frontend forge pages are left calling removed routes until 2b. **2a and 2b land
+  together**, so this is only on the branch; `npx tsc -b` may fail between them, and that is
+  ledgered.
+- `make check`, `make guards`, and the architecture model regenerated.
+
+## Slice 2b: the screen
+
 
 The dashboard (six tabs; *Ignored* and *Held* computed live) and the proposal page: the upstream
 diff, the contract diff with *Accept* / *Change* / *Accept all unchanged*, then tests and the pull
