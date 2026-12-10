@@ -5,7 +5,7 @@ import { Link, useLocation, useNavigate, useParams } from "react-router";
 import type { components } from "../api/schema";
 import { useTitle } from "../app/useTitle";
 import { Failed, Loading } from "../ui/States";
-import { useStartForge } from "../forge/useForgeActions";
+import { modulePath, useOpenProposal } from "../forge/api";
 import { ToolDiagram } from "./parts/ToolDiagram";
 import { RegistryTabs } from "./RegistryTabs";
 import { RegisteredTests } from "./RegisteredTests";
@@ -104,17 +104,17 @@ function Body({ tool, path }: { tool: ModulePage; path: string }) {
 }
 
 function Reforge({ tool }: { tool: ModulePage }) {
-  const start = useStartForge();
+  const start = useOpenProposal();
   const navigate = useNavigate();
   const path = tool.upstream?.path.replace(/^modules\/nf-core\//, "");
   if (!path) return <p className="m-0 text-[12px] text-ink-3">Not from nf-core, so it cannot be re-forged here.</p>;
   return (
     <>
       <button type="button" disabled={start.isPending}
-              onClick={() => start.mutate({ source: "nf-core", path, reforge: tool.id },
+              onClick={() => start.mutate({ kind: "recreate", path: modulePath(path) },
                                           { onSuccess: (view) => navigate(`/forge/${view.id}`) })}
               className="px-4 py-[9px] rounded-control border border-line-2 bg-surface font-medium">
-        Re-forge
+        Draft again
       </button>
       {start.isError && <Failed error={start.error} padded={false} />}
     </>

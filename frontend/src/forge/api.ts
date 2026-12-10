@@ -1,0 +1,82 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+
+import { get, post } from "../api/client";
+import type { components } from "../api/schema";
+
+type S = components["schemas"];
+export type Proposal = S["ForgeProposalView"];
+export type ProposalModule = S["ForgeModuleView"];
+export type ProposalItem = S["ForgeItemView"];
+export type Summary = S["ProposalSummary"];
+export type ModuleDiff = S["ModuleDiff"];
+
+/** The forge's proposals, newest first (the dashboard). */
+export function useProposals() {
+  return useQuery({
+    queryKey: ["proposals"],
+    queryFn: () => get<S["ForgeProposalList"]>("/forge/proposals"),
+    refetchInterval: 10_000,
+  });
+}
+
+export function useProposal(id: string) {
+  return useQuery({
+    queryKey: ["proposal", id],
+    queryFn: () => get<Proposal>(`/forge/proposals/${id}`),
+    refetchInterval: 5_000,
+  });
+}
+
+/** What changed upstream, module by module: empty for an import. */
+export function useUpstream(id: string) {
+  return useQuery({
+    queryKey: ["proposal", id, "upstream"],
+    queryFn: () => get<ModuleDiff[]>(`/forge/proposals/${id}/upstream`),
+    staleTime: 60_000,
+  });
+}
+
+export type Decision = {
+  module: string; item: string; move: "write" | "approve" | "change" | "reject" | "remove";
+  expected?: number; value?: unknown; because?: string;
+};
+
+/** A person's verbs on one proposal. Each answers with the proposal as it now is; a refused one
+ *  (`MF0506: … changed since you looked`) re-reads it, so the page catches up. */
+export function useProposalActions(id: string) {
+  const client = useQueryClient();
+  const settle = {
+    onSuccess: (view: Proposal) => {
+      client.setQueryData(["proposal", id], view);
+      void client.invalidateQueries({ queryKey: ["proposals"] });
+    },
+    onError: () => client.invalidateQueries({ queryKey: ["proposal", id] }),
+  };
+  const verb = (path: string) => () => post<Proposal>(`/forge/proposals/${id}/${path}`, {});
+  return {
+    decide: useMutation({ mutationFn: (d: Decision) => post<Proposal>(`/forge/proposals/${id}/items`, d), ...settle }),
+    acceptUnchanged: useMutation({ mutationFn: verb("accept-unchanged"), ...settle }),
+    assemble: useMutation({ mutationFn: verb("assemble"), ...settle }),
+    test: useMutation({ mutationFn: verb("test"), ...settle }),
+    publish: useMutation({ mutationFn: verb("publish"), ...settle }),
+    merge: useMutation({ mutationFn: verb("merge"), ...settle }),
+    close: useMutation({
+      mutationFn: (why: string) => post<Proposal>(`/forge/proposals/${id}/close`, { why }), ...settle,
+    }),
+  };
+}
+
+/** Opening a proposal: an nf-core module to import, or a registry tool to draft again. */
+export function useOpenProposal() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { kind: "import" | "recreate"; path: string; source?: string }) =>
+      post<Proposal>("/forge/proposals", input),
+    onSuccess: () => client.invalidateQueries({ queryKey: ["proposals"] }),
+  });
+}
+
+/** `star/align` from `modules/nf-core/star/align` or `nf-core/star/align`. */
+export function modulePath(path: string): string {
+  return path.replace(/^modules\/nf-core\//, "").replace(/^nf-core\//, "");
+}

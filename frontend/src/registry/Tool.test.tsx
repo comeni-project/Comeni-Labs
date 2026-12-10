@@ -83,9 +83,9 @@ it("update available shows both versions", async () => {
 
 it("re-forge is offered, and a tool with no tests says how to add them", async () => {
   at({ ok: true, body: PAGE });
-  const reforge = await screen.findByRole("button", { name: "Re-forge" });
+  const reforge = await screen.findByRole("button", { name: "Draft again" });
   expect((reforge as HTMLButtonElement).disabled).toBe(false);
-  expect(screen.getByText(/Re-forge the tool to add them/)).toBeTruthy();
+  expect(screen.getByText(/Draft the tool again in the Forge to add them/)).toBeTruthy();
 });
 
 it("a tool's tests are listed", async () => {

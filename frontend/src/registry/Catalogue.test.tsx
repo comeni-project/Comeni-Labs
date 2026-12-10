@@ -110,13 +110,14 @@ it("selecting a row fills the panel and links an imported tool", async () => {
   expect(link.getAttribute("href")).toBe("/registry/tools/nf-core/star/align@2.7.11b");
 });
 
-it("not imported offers Forge, which starts an adaptation", async () => {
+it("not imported offers Forge, which opens a proposal to import it", async () => {
   const fetch = at();
   fireEvent.click(await screen.findByRole("row", { name: /quast/ }));
   const panel = screen.getByRole("region", { name: "Selected module" });
   fireEvent.click(within(panel).getByRole("button", { name: "Forge this" }));
   await vi.waitFor(() => expect(fetch.mock.calls.some(([url, init]) =>
-    String(url).endsWith("/forge/adaptations") && init?.method === "POST")).toBe(true));
+    String(url).endsWith("/forge/proposals") && init?.method === "POST"
+    && JSON.parse(String(init.body)).kind === "import")).toBe(true));
 });
 
 it("the pull request states are filters like any other", async () => {
