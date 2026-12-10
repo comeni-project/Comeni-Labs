@@ -6,7 +6,7 @@ from support.paths import REGISTRY
 
 HELD = {"star/align": Held(module_id="nf-core/star/align",
                            contract_id="nf-core/star/align@2.7.11b", version="2.7.11b",
-                           upstream_path="star/align")}
+                           upstream_path="star/align", sha="a" * 40, tool="star")}
 
 
 def test_same_version_is_imported():
@@ -45,3 +45,11 @@ def test_the_shipped_registry_holds_star_align():
     assert shipped, "the shipped registry holds modules"
     assert shipped["star/align"].version == "2.7.11b"
     assert shipped["star/align"].contract_id == "nf-core/star/align@2.7.11b"
+
+
+def test_held_carries_the_commit_and_the_tool():
+    """Forge plan, slice 1: the update policy compares each module's held commit with upstream's,
+    and groups modules by tool."""
+    found = held(layers.load([REGISTRY]))
+    star = found["star/align"]
+    assert len(star.sha) == 40 and star.tool == "star"
