@@ -2055,6 +2055,130 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/forge/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Proposals */
+        get: operations["listProposals"];
+        put?: never;
+        /** Open Proposal */
+        post: operations["openProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/forge/proposals/{proposal_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Proposal */
+        get: operations["readProposal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/forge/proposals/{proposal_id}/upstream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Upstream
+         * @description What changed upstream, module by module, for an update; empty for an import or when the
+         *     clone cannot say (the proposal page then shows the module's files).
+         */
+        get: operations["readProposalUpstream"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/forge/proposals/{proposal_id}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decide */
+        post: operations["decideProposalItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/forge/proposals/{proposal_id}/accept-unchanged": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept Unchanged */
+        post: operations["acceptUnchanged"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/forge/proposals/{proposal_id}/assemble": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Assemble */
+        post: operations["assembleProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/forge/proposals/{proposal_id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close */
+        post: operations["closeProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/rules/proposals": {
         parameters: {
             query?: never;
@@ -2238,7 +2362,7 @@ export interface components {
             /** Ready */
             ready: boolean;
             /** Items */
-            items: components["schemas"]["ItemView"][];
+            items: components["schemas"]["mendel_api__services__forging__ItemView"][];
             /** Messages */
             messages: components["schemas"]["MessageView"][];
             /**
@@ -3061,6 +3185,11 @@ export interface components {
             /** Tools */
             tools: components["schemas"]["ToolChoice"][];
         };
+        /** Close */
+        Close: {
+            /** Why */
+            why: string;
+        };
         /** Column */
         Column: {
             /** Name */
@@ -3084,6 +3213,18 @@ export interface components {
             value?: components["schemas"]["JsonValue"];
             /** Because */
             because?: string | null;
+        };
+        /** CommitNote */
+        CommitNote: {
+            /** Sha */
+            sha: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Subject */
+            subject: string;
         };
         /** CompactionEvent */
         CompactionEvent: {
@@ -3409,6 +3550,23 @@ export interface components {
             scan: string;
             /** Folders */
             folders: number;
+        };
+        /** Decide */
+        Decide: {
+            /** Module */
+            module: string;
+            /** Item */
+            item: string;
+            /**
+             * Move
+             * @enum {string}
+             */
+            move: "write" | "approve" | "change" | "reject" | "remove";
+            /** Expected */
+            expected?: number | null;
+            value?: components["schemas"]["JsonValue"];
+            /** Because */
+            because?: string | null;
         };
         /**
          * DecisionChange
@@ -3740,6 +3898,11 @@ export interface components {
                 [key: string]: string;
             };
         };
+        /**
+         * EventKind
+         * @enum {string}
+         */
+        EventKind: "opened" | "drafted" | "assembled" | "assembly_failed" | "tested" | "published" | "merged" | "rebased" | "closed";
         /** EventView */
         EventView: {
             /** Seq */
@@ -3907,6 +4070,13 @@ export interface components {
          * @enum {string}
          */
         FactSource: "measured" | "model_read" | "person_said" | "open" | "varies";
+        /** FileChange */
+        FileChange: {
+            /** Path */
+            path: string;
+            /** Unified */
+            unified: string;
+        };
         /** FilesPage */
         FilesPage: {
             /** Files */
@@ -4310,26 +4480,6 @@ export interface components {
          * @enum {string}
          */
         InputState: "off" | "optional" | "required";
-        /** ItemView */
-        ItemView: {
-            /** Key */
-            key: string;
-            /** Piece */
-            piece: string;
-            status: components["schemas"]["Status"];
-            value?: components["schemas"]["JsonValue"];
-            /** Current N */
-            current_n: number;
-            /** Revisions */
-            revisions: components["schemas"]["RevisionView"][];
-            /**
-             * Findings
-             * @default []
-             */
-            findings: components["schemas"]["QuestionFinding"][];
-            /** Sentence */
-            sentence?: string | null;
-        };
         JsonValue: unknown;
         /** Kept */
         Kept: {
@@ -4611,6 +4761,25 @@ export interface components {
             module: components["schemas"]["UpstreamModule"];
             fits: components["schemas"]["Fits"];
         };
+        /** ModuleDiff */
+        ModuleDiff: {
+            /** Module */
+            module: string;
+            /** From Commit */
+            from_commit: string;
+            /** To Commit */
+            to_commit: string;
+            /**
+             * Files
+             * @default []
+             */
+            files: components["schemas"]["FileChange"][];
+            /**
+             * Commits
+             * @default []
+             */
+            commits: components["schemas"]["CommitNote"][];
+        };
         /** ModulePage */
         ModulePage: {
             /** Id */
@@ -4713,42 +4882,13 @@ export interface components {
             topics: string[];
             /** Tool Version */
             tool_version: string | null;
-            state: components["schemas"]["State"];
+            state: components["schemas"]["mendel_forge__state__State"];
             /** Registry Version */
             registry_version: string | null;
             /** Contract Id */
             contract_id: string | null;
             /** Problems */
             problems: components["schemas"]["Problem"][];
-        };
-        /**
-         * ModuleView
-         * @description A contract the left panel offers, for dragging onto the canvas.
-         *
-         *     **Every landed contract, not only the ones in this pipeline.** The first cut of the builder
-         *     listed the pipeline's own steps, which is a table of contents rather than a picker — you
-         *     cannot drag a module in from a list that only contains what is already there.
-         *
-         *     **There is no description, and the registry has nowhere to put one.** `ModuleContract` has no
-         *     `summary` field and `priority_because` is empty on all twelve shipped contracts, so the card
-         *     shows what a contract actually knows: its roles, what it needs, what it makes, and its
-         *     container. The prose the design's card shows would need a registry schema change — issue #78.
-         */
-        ModuleView: {
-            /** Contract Id */
-            contract_id: string;
-            /** Tool */
-            tool: string;
-            /** Process */
-            process: string;
-            /** Roles */
-            roles: string[];
-            /** Needs */
-            needs: string[];
-            /** Makes */
-            makes: string[];
-            /** Container */
-            container: string;
         };
         /**
          * Move
@@ -4803,6 +4943,21 @@ export interface components {
             session_version: number;
             /** Registry */
             registry: string;
+        };
+        /** OpenProposal */
+        OpenProposal: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "import" | "recreate";
+            /** Path */
+            path: string;
+            /**
+             * Source
+             * @default nf-core
+             */
+            source: string;
         };
         /**
          * OpenValue
@@ -5160,42 +5315,57 @@ export interface components {
              */
             because: string;
         };
-        /** ProposalView */
-        ProposalView: {
+        /**
+         * ProposalEvent
+         * @description Something that happened to the proposal itself; what happened to an item is its revision.
+         */
+        ProposalEvent: {
+            kind: components["schemas"]["EventKind"];
+            /**
+             * Data
+             * @default {}
+             */
+            data: {
+                [key: string]: components["schemas"]["JsonValue"];
+            };
+            /** By */
+            by?: string | null;
+        };
+        /** ProposalList */
+        ProposalList: {
+            /** Proposals */
+            proposals: components["schemas"]["ProposalSummary"][];
+        };
+        /**
+         * ProposalSummary
+         * @description One row of the dashboard.
+         */
+        ProposalSummary: {
             /** Id */
             id: string;
-            /** Target Key */
-            target_key: string;
-            /** Target */
-            target: string;
-            /** Rows */
-            rows: {
-                [key: string]: components["schemas"]["JsonValue"];
-            }[];
-            /** Why */
-            why: string;
-            /** Model */
-            model: string;
-            /** Invocation */
-            invocation: string | null;
-            /** Evidence */
-            evidence: components["schemas"]["EvidenceView"][];
-            /** Check */
-            check: string[];
-            /** Replay */
-            replay: components["schemas"]["Replayed"][];
-            /** Stale */
-            stale: boolean;
+            /** Tool */
+            tool: string;
+            /** Modules */
+            modules: string[];
+            /** Reason */
+            reason: string;
+            state: components["schemas"]["mendel_forge__proposals__proposal__State"];
+            /** Waiting */
+            waiting: number;
+            /** Tests */
+            tests: boolean | null;
+            /** Failure */
+            failure: string | null;
             /**
-             * Created At
+             * Opened At
              * Format: date-time
              */
-            created_at: string;
+            opened_at: string;
         };
         /** ProposalsView */
         ProposalsView: {
             /** Proposals */
-            proposals: components["schemas"]["ProposalView"][];
+            proposals: components["schemas"]["mendel_api__services__proposals__ProposalView"][];
             /** Refused */
             refused: components["schemas"]["RefusedView"][];
             /** In Use */
@@ -5546,20 +5716,6 @@ export interface components {
             file: string | null;
             /** Model */
             model: string;
-        };
-        /** RevisionView */
-        RevisionView: {
-            /** N */
-            n: number;
-            move: components["schemas"]["Move"];
-            actor: components["schemas"]["Actor"];
-            value?: components["schemas"]["JsonValue"];
-            /** Because */
-            because?: string | null;
-            /** By */
-            by?: string | null;
-            /** Invocation */
-            invocation?: string | null;
         };
         /**
          * RevokeChanges
@@ -6109,7 +6265,7 @@ export interface components {
          * State
          * @enum {string}
          */
-        State: "imported" | "update_available" | "not_imported" | "unknown" | "gone_upstream" | "in_review" | "merged_not_released";
+        "State-Input": "imported" | "update_available" | "not_imported" | "unknown" | "gone_upstream" | "in_review" | "merged_not_released";
         /**
          * Status
          * @enum {string}
@@ -6667,6 +6823,175 @@ export interface components {
          * @enum {string}
          */
         Where: "installation" | "browser";
+        /** ItemView */
+        mendel_api__routes__forge_proposals__ItemView: {
+            /** Key */
+            key: string;
+            /** Piece */
+            piece: string;
+            /** Status */
+            status: string;
+            value?: components["schemas"]["JsonValue"];
+            registry?: components["schemas"]["JsonValue"];
+            /** Revisions */
+            revisions: components["schemas"]["mendel_api__routes__forge_proposals__RevisionView"][];
+        };
+        /** ModuleView */
+        mendel_api__routes__forge_proposals__ModuleView: {
+            /** Module */
+            module: string;
+            /** Items */
+            items: components["schemas"]["mendel_api__routes__forge_proposals__ItemView"][];
+            /** Waiting */
+            waiting: number;
+        };
+        /** ProposalView */
+        mendel_api__routes__forge_proposals__ProposalView: {
+            /** Id */
+            id: string;
+            /** Tool */
+            tool: string;
+            /** Reason */
+            reason: {
+                [key: string]: unknown;
+            };
+            state: components["schemas"]["mendel_forge__proposals__proposal__State"];
+            /** Modules */
+            modules: components["schemas"]["mendel_api__routes__forge_proposals__ModuleView"][];
+            /** Assembly */
+            assembly: string | null;
+            /** Tests */
+            tests: {
+                [key: string]: unknown;
+            } | null;
+            /** Failure */
+            failure: string | null;
+            /** Pull Request */
+            pull_request: number | null;
+            /** Ready */
+            ready: string[];
+            /** Events */
+            events: components["schemas"]["ProposalEvent"][];
+        };
+        /** RevisionView */
+        mendel_api__routes__forge_proposals__RevisionView: {
+            /** N */
+            n: number;
+            /** Move */
+            move: string;
+            /** Actor */
+            actor: string;
+            value?: components["schemas"]["JsonValue"];
+            /** Because */
+            because?: string | null;
+            /** By */
+            by?: string | null;
+        };
+        /**
+         * ModuleView
+         * @description A contract the left panel offers, for dragging onto the canvas.
+         *
+         *     **Every landed contract, not only the ones in this pipeline.** The first cut of the builder
+         *     listed the pipeline's own steps, which is a table of contents rather than a picker — you
+         *     cannot drag a module in from a list that only contains what is already there.
+         *
+         *     **There is no description, and the registry has nowhere to put one.** `ModuleContract` has no
+         *     `summary` field and `priority_because` is empty on all twelve shipped contracts, so the card
+         *     shows what a contract actually knows: its roles, what it needs, what it makes, and its
+         *     container. The prose the design's card shows would need a registry schema change — issue #78.
+         */
+        mendel_api__services__build__ModuleView: {
+            /** Contract Id */
+            contract_id: string;
+            /** Tool */
+            tool: string;
+            /** Process */
+            process: string;
+            /** Roles */
+            roles: string[];
+            /** Needs */
+            needs: string[];
+            /** Makes */
+            makes: string[];
+            /** Container */
+            container: string;
+        };
+        /** ItemView */
+        mendel_api__services__forging__ItemView: {
+            /** Key */
+            key: string;
+            /** Piece */
+            piece: string;
+            status: components["schemas"]["Status"];
+            value?: components["schemas"]["JsonValue"];
+            /** Current N */
+            current_n: number;
+            /** Revisions */
+            revisions: components["schemas"]["mendel_api__services__forging__RevisionView"][];
+            /**
+             * Findings
+             * @default []
+             */
+            findings: components["schemas"]["QuestionFinding"][];
+            /** Sentence */
+            sentence?: string | null;
+        };
+        /** RevisionView */
+        mendel_api__services__forging__RevisionView: {
+            /** N */
+            n: number;
+            move: components["schemas"]["Move"];
+            actor: components["schemas"]["Actor"];
+            value?: components["schemas"]["JsonValue"];
+            /** Because */
+            because?: string | null;
+            /** By */
+            by?: string | null;
+            /** Invocation */
+            invocation?: string | null;
+        };
+        /** ProposalView */
+        mendel_api__services__proposals__ProposalView: {
+            /** Id */
+            id: string;
+            /** Target Key */
+            target_key: string;
+            /** Target */
+            target: string;
+            /** Rows */
+            rows: {
+                [key: string]: components["schemas"]["JsonValue"];
+            }[];
+            /** Why */
+            why: string;
+            /** Model */
+            model: string;
+            /** Invocation */
+            invocation: string | null;
+            /** Evidence */
+            evidence: components["schemas"]["EvidenceView"][];
+            /** Check */
+            check: string[];
+            /** Replay */
+            replay: components["schemas"]["Replayed"][];
+            /** Stale */
+            stale: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * State
+         * @enum {string}
+         */
+        mendel_forge__proposals__proposal__State: "drafting" | "reviewing" | "in_review" | "merged" | "closed";
+        /**
+         * State
+         * @enum {string}
+         */
+        mendel_forge__state__State: "imported" | "update_available" | "not_imported" | "unknown" | "gone_upstream" | "in_review" | "merged_not_released";
     };
     responses: never;
     parameters: never;
@@ -7017,7 +7342,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ModuleView"][];
+                    "application/json": components["schemas"]["mendel_api__services__build__ModuleView"][];
                 };
             };
         };
@@ -9899,7 +10224,7 @@ export interface operations {
     readCatalogue: {
         parameters: {
             query?: {
-                state?: components["schemas"]["State"][];
+                state?: components["schemas"]["State-Input"][];
                 topic?: string[];
                 no_topic?: boolean;
                 suite?: string[];
@@ -9943,7 +10268,7 @@ export interface operations {
             query?: {
                 show_reads?: string[];
                 show_makes?: string[];
-                state?: components["schemas"]["State"][];
+                state?: components["schemas"]["State-Input"][];
                 topic?: string[];
                 no_topic?: boolean;
                 suite?: string[];
@@ -10787,6 +11112,334 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReleasesPage"];
+                };
+            };
+            /** @description The id in the path names nothing. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    listProposals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProposalList"];
+                };
+            };
+            /** @description The id in the path names nothing. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    openProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpenProposal"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["mendel_api__routes__forge_proposals__ProposalView"];
+                };
+            };
+            /** @description The id in the path names nothing. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    readProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["mendel_api__routes__forge_proposals__ProposalView"];
+                };
+            };
+            /** @description The id in the path names nothing. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    readProposalUpstream: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModuleDiff"][];
+                };
+            };
+            /** @description The id in the path names nothing. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    decideProposalItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Decide"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["mendel_api__routes__forge_proposals__ProposalView"];
+                };
+            };
+            /** @description The id in the path names nothing. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    acceptUnchanged: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["mendel_api__routes__forge_proposals__ProposalView"];
+                };
+            };
+            /** @description The id in the path names nothing. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    assembleProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["mendel_api__routes__forge_proposals__ProposalView"];
+                };
+            };
+            /** @description The id in the path names nothing. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    closeProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Close"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["mendel_api__routes__forge_proposals__ProposalView"];
                 };
             };
             /** @description The id in the path names nothing. */

@@ -22,6 +22,7 @@ from mendel_api.routes import authoring as authoring_routes
 from mendel_api.routes import build as build_routes
 from mendel_api.routes import data as data_routes
 from mendel_api.routes import forge as forge_routes
+from mendel_api.routes import forge_proposals as forge_proposal_routes
 from mendel_api.routes import health as health_routes
 from mendel_api.routes import model_setup, tool_tests
 from mendel_api.routes import proposals as proposal_routes
@@ -134,6 +135,7 @@ def create_app() -> FastAPI:
     app.include_router(data_routes.router, prefix="/api")
     # The forge's catalogue (forge part 1, #362).
     app.include_router(forge_routes.router, prefix="/api")
+    app.include_router(forge_proposal_routes.router, prefix="/api")
     app.include_router(proposal_routes.router, prefix="/api")
     app.mount("/api/mcp", mcp_app)
     return app

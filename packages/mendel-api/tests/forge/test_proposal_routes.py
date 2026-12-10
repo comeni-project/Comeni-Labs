@@ -1,0 +1,79 @@
+"""Proposals over HTTP (forge plan, slice 2a): listed, opened, read, decided, assembled, closed."""
+
+import shutil
+
+import pytest
+import sqlalchemy as sa
+from fastapi.testclient import TestClient
+from mendel_api.db import session_scope
+from mendel_api.main import create_app
+from mendel_api.services import catalogue
+from mendel_api.settings import settings
+from mendel_api_tests.catalogue import FakeSource
+from mendel_api_tests.database import reachable
+from support.paths import REGISTRY
+
+pytestmark = pytest.mark.skipif(not reachable(), reason="no database")
+
+BASE = "/api/forge/proposals"
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch) -> TestClient:
+    with session_scope() as db:
+        for table in ("forge_proposal_event", "forge_proposal_revision", "forge_proposal_item",
+                      "forge_proposal_module", "forge_proposal", "catalogue_module",
+                      "catalogue_sync"):
+            db.execute(sa.text(f"DELETE FROM {table}"))
+    cache = tmp_path / "forge"
+    shutil.copytree(REGISTRY / "tools/nf-core/star/align/module",
+                    cache / "nf-core-modules/modules/nf-core/star/align")
+    monkeypatch.setattr(settings, "forge_cache", cache)
+    catalogue.run_sync(FakeSource(["star/align", "bwa/mem"]))
+    return TestClient(create_app())
+
+
+def test_a_recreate_opens_lists_and_reads_with_the_registrys_values(client):
+    opened = client.post(BASE, json={"kind": "recreate", "path": "star/align"})
+    assert opened.status_code == 201, opened.text
+    proposal = opened.json()
+    [module] = proposal["modules"]
+    assert module["module"] == "star/align" and module["waiting"] == len(module["items"]) > 0
+    item = module["items"][0]
+    assert item["value"] == item["registry"] and item["revisions"][0]["actor"] == "registry"
+    listed = client.get(BASE).json()["proposals"]
+    assert [p["id"] for p in listed] == [proposal["id"]]
+    assert client.get(f"{BASE}/{proposal['id']}").json()["id"] == proposal["id"]
+
+
+def test_accept_unchanged_then_a_decision_by_hand(client):
+    proposal = client.post(BASE, json={"kind": "recreate", "path": "star/align"}).json()
+    accepted = client.post(f"{BASE}/{proposal['id']}/accept-unchanged")
+    assert accepted.status_code == 200, accepted.text
+    assert accepted.json()["modules"][0]["waiting"] == 0
+    item = accepted.json()["modules"][0]["items"][0]
+    removed = client.post(f"{BASE}/{proposal['id']}/items", json={
+        "module": "star/align", "item": item["key"], "move": "remove",
+        "expected": item["revisions"][-1]["n"]})
+    assert removed.status_code == 200, removed.text
+
+
+def test_a_stale_decision_is_refused_with_its_code(client):
+    proposal = client.post(BASE, json={"kind": "recreate", "path": "star/align"}).json()
+    item = proposal["modules"][0]["items"][0]
+    answer = client.post(f"{BASE}/{proposal['id']}/items", json={
+        "module": "star/align", "item": item["key"], "move": "approve", "expected": 9})
+    assert answer.status_code == 422 and answer.json()["detail"].startswith("MF0506")
+
+
+def test_an_import_has_no_upstream_diff_and_closes(client):
+    proposal = client.post(BASE, json={"kind": "import", "path": "bwa/mem"}).json()
+    assert client.get(f"{BASE}/{proposal['id']}/upstream").json() == []
+    closed = client.post(f"{BASE}/{proposal['id']}/close", json={"why": "not now"})
+    assert closed.json()["state"] == "closed"
+    again = client.post(f"{BASE}/{proposal['id']}/close", json={"why": "twice"})
+    assert again.status_code == 422 and again.json()["detail"].startswith("MF0535")
+
+
+def test_an_unknown_proposal_is_404(client):
+    assert client.get(f"{BASE}/nope").status_code == 404
