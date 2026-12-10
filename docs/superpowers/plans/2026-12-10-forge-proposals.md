@@ -348,26 +348,230 @@ KINDS: dict[AgentName, AgentKind]           # filled by builder.py: {BUILDER: BU
 
 ---
 
-## Slice 1: the domain and store (on `feat/forge-proposals`, rebased)
+## Slice 1: the domain (on `feat/forge-proposals`)
 
-Detailed before it starts. Its tasks, in order:
+**Ruling (2026-12-10): slice 1 is the pure domain only; the store, migration, use cases and
+removal move to slice 2.** The old forge services (`services/forging.py`, `forging_ai.py`,
+`forge_*.py`) and pages all read the adaptation tables. Reshaping those tables in slice 1 would
+mean either adapters the design rules out or a red `make check` until slice 3. Slice 1 adds the
+new domain beside `forging/`, touching nothing that runs. Slice 2 then cuts over in one piece:
+tables, migration, use cases, routes, screen, and deleting the old code (AI drafting returns in
+slice 3 with the agent). Cost if wrong: `forging/model.py` and `proposals/draft.py` hold
+near-identical item types until slice 2 deletes the old one.
 
-1. `proposals/` package: `Proposal` with its transition table, `ContractDraft` per module with
-   the kept dependency graph (`DEPENDS`, `reopen`) and without the order gate (`_in_reach`,
-   `next_piece`), the reason and state vocabularies, and the life events. Validation, assembly,
-   checks and values are re-homed from `forging/`.
-2. `UpdatePolicy.decide`: grouping by tool, cooldown, limit, ignore and pin per tool, and
-   `Rebase` for a newer change. `state.Held` gains `sha` from `Upstream.sha`.
-3. `ModuleHistory` with the nf-core git implementation (`files_at`, `diff`) and pegi3s declaring
-   it has none.
-4. `ProposalStore` on Postgres. Tables `forge_proposal`, `forge_proposal_module`, `forge_item`,
-   `forge_revision` and `forge_proposal_event`; test runs and pull requests re-keyed. A migration
-   converts the adaptations (5 in the dev database), with `depends_on` kept and reviews turned
-   into events.
-5. Use cases in `services/forge/`. `forging.py` and `forge_*.py` are removed once nothing calls
-   them; `forging_ai.py` stays until slice 3.
+### File map
 
-## Slice 2: the screen
+| File | Responsibility |
+|---|---|
+| `mendel_forge/proposals/__init__.py` | Package docstring |
+| `mendel_forge/proposals/draft.py` | `ContractDraft`: one module's items with their append-only revisions; `apply`; the dependency graph and re-opening; no order gate, no questions piece |
+| `mendel_forge/proposals/proposal.py` | `Proposal`, `Reason`, `State`, `ProposalEvent`, the transition table |
+| `mendel_forge/proposals/policy.py` | `decide`: which updates to open or rebase |
+| `mendel_forge/history.py` | `ModuleHistory` protocol, `ModuleDiff`, `NoHistory` |
+| `mendel_forge/nfcore/history.py` | `NfCoreHistory`, git over the blobless clone |
+| `mendel_forge/state.py` | `Held` gains `sha` and `tool` |
+| `comeni_core/diagnostics.yml` | `MF0535`, `MF0536` |
+| `packages/mendel-forge/tests/test_proposal_*.py` | One file per module above |
+
+Test command for the slice: `uv run pytest packages/mendel-forge/tests -q` (no database).
+
+### Task 1.1: `ContractDraft`
+
+**Files:** create `proposals/__init__.py`, `proposals/draft.py`,
+`tests/test_proposal_draft.py`.
+
+**Interfaces:**
+- Produces (`proposals/draft.py`):
+  - `Piece(StrEnum)`: `contract, parameters, vocabulary, rules, tests, measurers` (no
+    `questions`).
+  - `Actor`, `Move`, `Status`, `Revision`, `Item`, `Command`, as in `forging/model.py`, without
+    `ANSWER`.
+  - `KEY`: today's grammar without `questions`.
+  - `DEPENDS`: today's, without `QUESTIONS`.
+  - `ContractDraft(items: dict[str, Item] = {})`, frozen, with:
+    - `apply(command) -> ContractDraft`: today's `rules.apply` without `_in_reach`. A
+      registry or AI proposal may create any item in any order; decisions stay a person's
+      (`MF0505`); a stale `expected` is refused (`MF0506`).
+    - `values() -> dict[str, JsonValue]`: the value of every item not `removed`.
+    - `unresolved() -> list[str]`: sorted keys whose status is neither `approved` nor
+      `removed`.
+    - `reopen(piece) -> ContractDraft`: decided items of every piece downstream of `piece` go
+      `reopened`.
+
+- [ ] Step 1: Port the rules tests that still hold (the AI cannot approve; a person's write
+  counts at once; reject restores an approved value; stale commands; key grammar; `tests:none`
+  refused). Add:
+  - `test_an_ai_proposal_may_create_any_piece_in_any_order`: drafting `measurers:measurer:x`
+    on an empty draft succeeds.
+  - `test_changing_a_decided_port_reopens_decided_parameters_and_tests`: values kept, status
+    `reopened`.
+  - `test_values_skip_removed_items_and_unresolved_lists_what_waits`.
+- [ ] Step 2: Run them. Expected: they fail on the missing import.
+- [ ] Step 3: Implement `draft.py`, copying from `forging/model.py` and `forging/rules.py`
+  minus the order gate and questions.
+- [ ] Step 4: Run them. Expected: PASS.
+- [ ] Step 5: Commit `feat(forge): a contract draft without the piece order`.
+
+### Task 1.2: `Proposal`
+
+**Files:** create `proposals/proposal.py` and `tests/test_proposal.py`; modify
+`comeni_core/diagnostics.yml` (`MF0535`, `MF0536`) and run `make docs` for the diagnostics page.
+
+**Interfaces:**
+- Consumes: 1.1's `ContractDraft`, `Command`, `Piece`.
+- Produces:
+  - `Import()`, `Recreate()` and `Update(changes: tuple[ModuleChange, ...])`, where
+    `ModuleChange(module, held, upstream)` holds commit shas. `Reason` is their union,
+    discriminated by `kind`.
+  - `State(StrEnum)`: `drafting, reviewing, in_review, merged, closed`.
+  - `ProposalEvent`: frozen, `kind` one of `opened, drafted, assembled, assembly_failed,
+    tested, published, merged, rebased, closed`, plus `data: dict`, `by: str | None`.
+  - `TestOutcome(digest, passed: bool, says: str | None)`.
+  - `Proposal` (frozen), with fields:
+    - `id`, `tool`, `modules: tuple[str, ...]`, `reason`, `state`
+    - `drafts: dict[str, ContractDraft]`
+    - `assembly: str | None` (the digest)
+    - `tests: TestOutcome | None`
+    - `failure: str | None`
+    - `pull_request: int | None`
+    - `depends_on: tuple[str, ...]`, `opened_by`, `opened_at`
+
+    Methods, each returning `(Proposal, list[ProposalEvent])`:
+    - `open(id, tool, modules, reason, by, at, drafts=None)` (classmethod): starts `drafting`
+      with an `opened` event.
+    - `change(module, command)`: applies the command to that module's draft. It clears
+      `assembly` and `tests`, and an `in_review` proposal goes back to `reviewing`. Refused
+      (`MF0535`) when `merged` or `closed`, or for a module the proposal does not hold.
+    - `drafted()`: `drafting` → `reviewing`.
+    - `accept_unchanged(registry: dict[str, dict[str, JsonValue]], by)`: a person's `approve`
+      on every `proposed` item whose value equals the registry's.
+    - `assembled(digest, problems: list[str])`: sets `assembly`, or records `failure` and
+      emits `assembly_failed`. A `drafting` proposal stays `drafting`.
+    - `tested(digest, passed, says)`: kept only when `digest == assembly`. A failure is
+      recorded in `failure`.
+    - `ready() -> list[str]`: what stops publishing. Each module's `unresolved()`, "not
+      assembled", or "tests have not passed for this assembly". Empty means it may publish.
+    - `published(number, by)`: refused with `MF0536` unless `ready()` is empty;
+      `reviewing` → `in_review`.
+    - `merged(by)`: `in_review` → `merged`.
+    - `close(why, by)`: any open state → `closed`.
+    - `rebase(change: Update, touched: dict[str, set[Piece]])`: replaces the reason and
+      re-opens each touched piece's decided items (and their dependents). It clears
+      `assembly` and `tests`; `in_review` → `reviewing`.
+  - `MOVES: dict[tuple[State, str], State]` is the whole table. Every method checks it first,
+    and `test_the_table_covers_every_method_and_state` pins it.
+
+- [ ] Step 1: Write the tests:
+  - `test_a_proposal_opens_drafting_and_goes_to_review_when_drafted`
+  - `test_a_change_clears_the_assembly_and_its_tests`
+  - `test_tests_of_an_older_assembly_are_ignored`
+  - `test_publishing_is_refused_until_every_item_is_decided_and_tests_passed` (`MF0536`,
+    listing what stops it)
+  - `test_a_change_after_publishing_goes_back_to_review`
+  - `test_accept_unchanged_is_the_persons_and_leaves_changed_items_waiting`
+  - `test_rebase_reopens_only_what_the_new_change_touched`
+  - `test_a_closed_or_merged_proposal_takes_no_change` (`MF0535`)
+  - `test_the_table_covers_every_method_and_state`
+- [ ] Step 2: Run them. Expected: they fail on the missing import.
+- [ ] Step 3: Implement it and declare the two codes.
+- [ ] Step 4: Run them, then `make docs`. Expected: PASS, docs fresh.
+- [ ] Step 5: Commit `feat(forge): a proposal owns its life`.
+
+### Task 1.3: `decide`, the update policy
+
+**Files:** create `proposals/policy.py` and `tests/test_proposal_policy.py`; modify
+`state.py` and its test.
+
+**Interfaces:**
+- Consumes: 1.2's `Update`, `ModuleChange`, `State`.
+- Produces:
+  - `state.Held` gains `sha: str` (from `stack.modules[key].upstream.sha`) and `tool: str`.
+  - `tool_of(path: str) -> str` is the path's first segment (`star/align` → `star`).
+  - `Upstream(path, commit, at: datetime)`.
+  - `Settings(cooldown: timedelta = 3 days, limit: int = 3, ignored: frozenset[str],
+    pinned: frozenset[str])`, keyed by tool. A pinned tool is held where it is: the
+    operator's "pin" means "do not move it".
+  - `OpenProposal(id, tool, state, changes: tuple[ModuleChange, ...])`.
+  - `Open(tool, change: Update)` and `Rebase(proposal_id, change: Update)`.
+  - `decide(held, upstream, settings, open_proposals, now) -> list[Open | Rebase]`. It is pure
+    and its output is sorted.
+
+  The rules:
+  - A held module is changed when its upstream commit differs from its `sha`.
+  - Changes are grouped by tool.
+  - A tool waits while its newest change is younger than the cooldown.
+  - An ignored or pinned tool is skipped.
+  - A tool with an open proposal (`drafting`, `reviewing` or `in_review`) whose changes differ
+    gets a `Rebase`; one that is unchanged gets nothing.
+  - Otherwise it is an `Open`, oldest newest-change first, at most `limit` minus the number of
+    open proposals.
+
+- [ ] Step 1: Write the tests (one each):
+  - same commit means nothing
+  - two samtools modules make one `Open`
+  - a change younger than three days waits
+  - ignored and pinned tools are skipped
+  - the limit counts open proposals and keeps the oldest
+  - an open proposal behind upstream gets a `Rebase`, and one up to date gets nothing
+  - the same inputs give the same list
+
+  Add `test_held_carries_the_commit_and_the_tool` to `test_forge_state.py`.
+- [ ] Step 2: Run them. Expected: they fail.
+- [ ] Step 3: Implement it.
+- [ ] Step 4: Run them. Expected: PASS.
+- [ ] Step 5: Commit `feat(forge): the update policy, pure`.
+
+### Task 1.4: `ModuleHistory`
+
+**Files:** create `history.py`, `nfcore/history.py` and `tests/test_proposal_history.py`.
+
+**Interfaces:**
+- Produces:
+  - `FileChange(path, unified: str)`, `CommitNote(sha, at: datetime, subject)`, and
+    `ModuleDiff(module, from_commit, to_commit, files: tuple[FileChange, ...],
+    commits: tuple[CommitNote, ...])`.
+  - `ModuleHistory(Protocol)`: `available: bool`; `files_at(module, commit) -> dict[str, str]`;
+    `diff(module, from_commit, to_commit) -> ModuleDiff`.
+  - `NoHistory`: `available = False`, and both methods raise `SourceUnavailable`. This is
+    pegi3s's.
+  - `NfCoreHistory(repo: Path)` runs `git ls-tree`/`git show` for `files_at`, and `git diff`
+    with `git log --format=%H%x00%cI%x00%s` for `diff`. Paths sit under `PREFIX["nf-core"]`,
+    and `--no-renames` is used as `_last_changes` does. File paths in the result are relative
+    to the module.
+
+- [ ] Step 1: Write tests over the `upstream` fixture pattern in `test_forge_nfcore_source.py`
+  (a local repo, then a commit changing `star/align/main.nf`):
+  - `test_files_at_reads_a_module_as_it_was`
+  - `test_diff_names_the_files_and_commits_between`
+  - `test_a_module_untouched_between_commits_has_an_empty_diff`
+  - `test_no_history_says_it_has_none`
+- [ ] Step 2: Run them. Expected: they fail.
+- [ ] Step 3: Implement it.
+- [ ] Step 4: Run them. Expected: PASS.
+- [ ] Step 5: Commit `feat(forge): read a module's history`.
+
+Slice 1 ends with `make check` and `make guards`. There is no browser walk: nothing visible
+changes.
+
+## Slice 2: the cut-over: store, use cases and screen
+
+Detailed before it starts. Its parts:
+- `ProposalStore` on Postgres, with the tables reshaped:
+  - `forge_adaptation` becomes `forge_proposal`, gaining reason, tool, state, assembly and
+    failure.
+  - `forge_item` and `forge_revision` gain `module`.
+  - `forge_step` becomes `forge_proposal_event`.
+  - Test runs and pull requests are keyed on the proposal.
+  - Reviews become events.
+- A migration converts the adaptations.
+- The use cases in `services/forge/`, and the new routes.
+- Deleting `forging/`, `services/forging.py`, `forging_ai.py`, `forge_review.py` and the old
+  routes and pages (AI drafting returns in slice 3).
+- Note: `forge_pull_request` allows one open pull request at a time (`ix_..._one_open`). Publishing
+  a second proposal waits for the first to merge (refused with a code saying so); keep that
+  rule.
+
+### The screen
 
 The dashboard (six tabs; *Ignored* and *Held* computed live) and the proposal page: the upstream
 diff, the contract diff with *Accept* / *Change* / *Accept all unchanged*, then tests and the pull
