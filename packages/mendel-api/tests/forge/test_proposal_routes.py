@@ -5,6 +5,7 @@ import shutil
 import pytest
 import sqlalchemy as sa
 from fastapi.testclient import TestClient
+from mendel_api import jobs
 from mendel_api.db import session_scope
 from mendel_api.main import create_app
 from mendel_api.services import catalogue
@@ -22,15 +23,25 @@ BASE = "/api/forge/proposals"
 def client(tmp_path, monkeypatch) -> TestClient:
     with session_scope() as db:
         for table in ("forge_proposal_event", "forge_proposal_revision", "forge_proposal_item",
-                      "forge_proposal_module", "forge_proposal", "catalogue_module",
-                      "catalogue_sync"):
+                      "forge_proposal_module", "forge_proposal", "agent_event", "agent_turn",
+                      "catalogue_module", "catalogue_sync"):
             db.execute(sa.text(f"DELETE FROM {table}"))
     cache = tmp_path / "forge"
     shutil.copytree(REGISTRY / "tools/nf-core/star/align/module",
                     cache / "nf-core-modules/modules/nf-core/star/align")
     monkeypatch.setattr(settings, "forge_cache", cache)
     catalogue.run_sync(FakeSource(["star/align", "bwa/mem"]))
+    queued.clear()
+
+    async def enqueue(name, *args, **kwargs):
+        queued.append((name, args))
+        return True
+
+    monkeypatch.setattr(jobs, "enqueue", enqueue)
     return TestClient(create_app())
+
+
+queued: list = []
 
 
 def test_a_recreate_opens_lists_and_reads_with_the_registrys_values(client):
@@ -77,3 +88,12 @@ def test_an_import_has_no_upstream_diff_and_closes(client):
 
 def test_an_unknown_proposal_is_404(client):
     assert client.get(f"{BASE}/nope").status_code == 404
+
+
+def test_opening_starts_the_forges_drafting_turn(client):
+    proposal = client.post(BASE, json={"kind": "import", "path": "bwa/mem"}).json()
+    talk = client.get(f"{BASE}/{proposal['id']}/conversation").json()
+    [said] = [e for e in talk["events"] if e["kind"] == "said"]
+    assert said["text"].startswith("Draft this import of bwa/mem")
+    assert queued and queued[-1][0] == "run_agent_turn"
+    assert queued[-1][1] == (talk["conversation_id"], said["turn"] + 1)

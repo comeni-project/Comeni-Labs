@@ -27,6 +27,10 @@ class InvocationPurpose(StrEnum):
     REPAIR = "repair"
     CHAT = "chat"
     REVIEW = "review"
+    AGENT = "agent"
+    """The forge's agent (forge plan, slice 3): a proposal's conversation."""
+    COMPACTION = "compaction"
+    """A forge conversation summarised, as the builder's are."""
 
 
 class InvocationState(StrEnum):

@@ -13,6 +13,8 @@ export function useAgentStream(sessionId: string, recorded: AgentEvent[], option
   /** A live event belongs to a turn the page does not list (another tab, the engine, the
    *  Console spoke): read the session again. */
   onUnknownTurn?: () => void;
+  /** Where the conversation is followed, when it is not a build session's (the forge's). */
+  streamPath?: string;
 } = {}) {
   const known = useRef<Set<number> | null>(null);
   known.current = options.knownTurns ? new Set(options.knownTurns) : null;
@@ -26,8 +28,8 @@ export function useAgentStream(sessionId: string, recorded: AgentEvent[], option
 
   useEffect(() => {
     if (typeof EventSource === "undefined") return undefined;
-    const source = new EventSource(
-      `/api/pipeline/authoring/${sessionId}/events/stream?after=${after.current}`);
+    const base = options.streamPath ?? `/api/pipeline/authoring/${sessionId}/events/stream`;
+    const source = new EventSource(`${base}?after=${after.current}`);
     source.onmessage = (message) => {
       setConnected(true);
       const event = JSON.parse(message.data) as AgentEvent;

@@ -92,6 +92,63 @@ for _tool in BUILDER.toolset:
     server.add_tool(_served(_tool), name=_tool.name, description=_tool.description)
 
 
+# --- The forge (forge plan, slice 3) ------------------------------------------------------------
+
+def _forge_served(tool: Tool):
+    """A forge tool for another agent: it names its proposal. Its writes are proposals recorded
+    as the AI's; a person still decides each, and no person's verb is served."""
+    from mendel_api.agent.forge import FORGE, ForgeContext
+
+    fields = tool.input.model_fields
+    parameters = [inspect.Parameter("proposal_id", inspect.Parameter.KEYWORD_ONLY,
+                                    annotation=str)]
+    parameters += [
+        inspect.Parameter(name, inspect.Parameter.KEYWORD_ONLY, annotation=field.annotation,
+                          default=(inspect.Parameter.empty if field.is_required()
+                                   else Field(default=field.get_default(call_default_factory=True),
+                                              description=field.description)))
+        for name, field in fields.items()]
+    parameters.append(inspect.Parameter("ctx", inspect.Parameter.KEYWORD_ONLY,
+                                        annotation=Context, default=None))
+
+    def run(*, proposal_id: str, ctx: Context | None = None, **arguments) -> dict:
+        context = ForgeContext(proposal_id=proposal_id, who=_who(ctx))
+        return call(FORGE.toolset, context, tool.name, arguments).model_dump(
+            mode="json", exclude_none=True)
+
+    run.__signature__ = inspect.Signature(parameters, return_annotation=dict)
+    run.__annotations__ = {p.name: p.annotation for p in parameters} | {"return": dict}
+    run.__name__ = f"forge_{tool.name}"
+    return run
+
+
+def open_proposal(path: str, kind: str = "import", ctx: Context | None = None) -> dict:
+    """Open a forge proposal for an nf-core module (`star/align`): `import` a module the registry
+    does not hold, or `recreate` one it does. Every forge tool takes the proposal_id it returns."""
+    from mendel_api.services.forge import proposals
+
+    who = _who(ctx)
+    opened = (proposals.open_recreate(path, who) if kind == "recreate"
+              else proposals.open_import("nf-core", path, who))
+    return {"proposal_id": opened.id, "tool": opened.tool, "modules": list(opened.modules)}
+
+
+def _serve_forge() -> None:
+    from mendel_api.agent.forge import FORGE
+
+    server.add_tool(open_proposal, name="open_proposal",
+                    description="Open a forge proposal for an nf-core module: import one the "
+                                "registry lacks, or recreate one it holds. Every forge_* tool "
+                                "takes the proposal_id it returns. A person reviews and "
+                                "publishes; you propose.")
+    for tool in FORGE.toolset:
+        server.add_tool(_forge_served(tool), name=f"forge_{tool.name}",
+                        description=tool.description)
+
+
+_serve_forge()
+
+
 def draft_of(result) -> str:
     """The draft id in `open_draft`'s result, however the SDK wraps it."""
     if hasattr(result, "content"):

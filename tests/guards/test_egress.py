@@ -5,7 +5,7 @@ whose contents say "these are all the ways data leaves this building" — which 
 the moment a person should be thinking, and this test is what makes them.
 
 **Five, on the pipeline path.** Four carry pipeline data along one prompt-taint path and door 6
-the start of a sample. **One on the forge's path**, `forge_drafting` (forge MVP 3, #364): public
+the start of a sample. **One on the forge's path**, `forge_agent` (forge plan, slice 3): public
 module files and registry ids in, drafted items out, and no lab data.
 
 A separate `FORGE_DOORS` was considered and rejected: two files creates a cheaper file, and the
@@ -501,10 +501,11 @@ def test_unregistered_payloads_in_separate_modules_are_also_walked(monkeypatch):
 
 
 def test_the_forge_door_carries_no_lab_data():
-    """Forging sends public tool files and registry ids (#364): no goal, sample or run."""
-    from comeni_core.egress.forge import ForgeRequest
+    """The forge's agent sends public module files, diffs and its own items (forge plan, slice
+    3): no goal, sample or run."""
+    from comeni_core.egress.forge import ForgeAgentRequest
 
-    assert egress.PAYLOADS["forge_drafting"] is ForgeRequest
+    assert egress.PAYLOADS["forge_agent"] is ForgeAgentRequest
     forge = [p for p in _payload_types() if p.__module__ == "comeni_core.egress.forge"]
     assert forge, "the forge door's models are walked"
     for payload in forge:

@@ -1,0 +1,78 @@
+"""The forge's agent drafts a proposal (forge plan, slice 3): its choices land as the AI's
+proposals with their reasons, the drafting turn ends with the proposal waiting on a person, and
+nothing it is given reaches past the `forge_agent` door."""
+
+import shutil
+
+import pytest
+import sqlalchemy as sa
+from comeni_ai.agent import AgentReply, ScriptedAgentTransport, ToolCall
+from fakeredis import FakeRedis
+from mendel_api.agent import conversation, forge, record
+from mendel_api.db import session_scope
+from mendel_api.services import catalogue
+from mendel_api.services.forge import drafting, proposals, store
+from mendel_api.settings import settings
+from mendel_api_tests.catalogue import FakeSource
+from mendel_api_tests.database import reachable
+from mendel_forge.proposals.draft import Actor, Status
+from mendel_forge.proposals.proposal import State
+from support.paths import REGISTRY
+
+pytestmark = pytest.mark.skipif(not reachable(), reason="no database")
+
+
+@pytest.fixture
+def opened(tmp_path, monkeypatch) -> str:
+    with session_scope() as db:
+        for table in ("forge_proposal_event", "forge_proposal_revision", "forge_proposal_item",
+                      "forge_proposal_module", "forge_proposal", "agent_event", "agent_turn",
+                      "catalogue_module", "catalogue_sync"):
+            db.execute(sa.text(f"DELETE FROM {table}"))
+    cache = tmp_path / "forge"
+    shutil.copytree(REGISTRY / "tools/nf-core/star/align/module",
+                    cache / "nf-core-modules/modules/nf-core/star/align")
+    monkeypatch.setattr(settings, "forge_cache", cache)
+    monkeypatch.setattr(conversation, "model_access", lambda kind: object())
+    monkeypatch.setattr(record, "redis", lambda: FakeRedis(decode_responses=True))
+    catalogue.run_sync(FakeSource(["star/align"]))
+    return proposals.open_import("nf-core", "star/align", "ana").id
+
+
+def test_a_drafting_turn_proposes_as_the_ai_and_leaves_it_for_a_person(opened):
+    talk, seq = drafting.start(opened)
+    script = ScriptedAgentTransport([
+        AgentReply(calls=[ToolCall(id="m", name="read_module",
+                                   arguments={"module": "star/align"})]),
+        AgentReply(calls=[ToolCall(id="p", name="propose_items", arguments={
+            "module": "star/align", "items": [
+                {"key": "rules:none", "value": {"because": "nothing new"},
+                 "because": "STAR needs no rule of its own"}]})]),
+        AgentReply(text="I proposed one item; the contract still needs you.")])
+    assert conversation.run_turn(talk, seq, transport=script) == "answered"
+    proposal = store.load(opened)
+    item = proposal.drafts["star/align"].items["rules:none"]
+    assert (item.status, item.current.actor, item.current.because) == (
+        Status.PROPOSED, Actor.AI, "STAR needs no rule of its own")
+    assert proposal.state is State.REVIEWING
+    results = [e for e in record.events(talk) if e["kind"] == "tool_result"]
+    assert [r["name"] for r in results] == ["read_module", "propose_items"]
+    assert all(r["ok"] for r in results)
+    files = results[0]["view"]["files"]
+    assert any(f["path"] == "main.nf" for f in files)
+
+
+def test_every_recorded_turn_passes_the_forge_door(opened):
+    talk, seq = drafting.start(opened)
+    conversation.run_turn(talk, seq, transport=ScriptedAgentTransport([
+        AgentReply(calls=[ToolCall(id="r", name="read_proposal", arguments={})]),
+        AgentReply(text="Read it.")]))
+    request = forge.request_of(record.typed(talk))
+    assert request.turns and request.results[0].view.kind == "proposal"
+
+
+def test_the_model_is_never_given_a_persons_verb():
+    names = {tool.name for tool in forge.FORGE.toolset}
+    assert names.isdisjoint({"accept", "approve", "change", "reject", "publish", "merge", "close"})
+    assert {t.name for t in forge.FORGE.toolset if t.writes} == {"propose_items", "assemble",
+                                                                "run_tests"}

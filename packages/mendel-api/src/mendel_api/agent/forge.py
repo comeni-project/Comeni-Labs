@@ -1,0 +1,325 @@
+"""The forge's agent (forge plan, slice 3): a proposal's conversation, on the same core and
+service as the builder's.
+
+**The agent drafts; a person decides.** Its writes are proposals (the AI's, each with its reason),
+an assembly and a test run. Accepting, changing, publishing, merging and closing are a person's
+verbs: no tool here does them, and none is served over MCP. The model reads untrusted upstream
+text (`main.nf`, commit messages), so nothing it is given can push to GitHub.
+
+Every view a tool returns is declared at the `forge_agent` door (`comeni_core.egress.forge`): public
+module files and diffs, the proposal's own items, the engine's checks. No lab data.
+"""
+
+import asyncio
+import contextlib
+import json
+from collections.abc import Sequence
+from dataclasses import dataclass
+from pathlib import Path
+
+from comeni_ai.agent.describe import AgentDescription
+from comeni_ai.agent.events import Compacted, Event, Said, Text, ToolReturned, TurnEnd
+from comeni_ai.agent.tools import Tool, Toolset
+from comeni_core.diagnostics import coded
+from comeni_core.egress.forge import (
+    AuthoringRole,
+    ChecksView,
+    DraftView,
+    ForgeAgentRequest,
+    ForgeFile,
+    ForgeFinding,
+    ForgeItemLine,
+    ForgeToolResult,
+    ForgeTurn,
+    ModuleDiffView,
+    ModuleFilesView,
+    ProposalStateView,
+)
+from mendel_compiler.modulespec import ModuleSpec
+from mendel_forge.nfcore.history import NfCoreHistory
+from mendel_forge.proposals.draft import Actor, Command, Move
+from mendel_forge.proposals.proposal import Proposal
+from mendel_forge.proposals.validate import check_items, known, unproven
+from mendel_forge.source import SourceUnavailable
+from pydantic import BaseModel, ConfigDict, Field, JsonValue
+from sqlalchemy import select
+
+from mendel_api.agent.kinds import AgentKind, Mark, register
+from mendel_api.authoring.types import AgentName
+from mendel_api.db import session_scope
+from mendel_api.models import ForgeProposal
+from mendel_api.services import registry
+from mendel_api.services.forge import proposals, store
+from mendel_api.settings import settings
+
+WHO = "forge-agent"
+
+
+@dataclass
+class ForgeContext:
+    proposal_id: str
+    who: str
+
+
+class _Input(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class Nothing(_Input):
+    pass
+
+
+class OneModule(_Input):
+    module: str = Field(description="The module's nf-core path, `star/align`. Omit for all.",
+                        default="")
+
+
+class AModule(_Input):
+    module: str = Field(description="The module's nf-core path, `star/align`.")
+
+
+class Drafted(_Input):
+    key: str = Field(description="The item key: `<piece>:<kind>[:<name>]`, e.g. "
+                                 "`contract:input:reads`.")
+    value: JsonValue = Field(description="The item's value, as its piece declares it.")
+    because: str = Field(description="Why: what in the module or the registry says so.")
+
+
+class ProposeItems(_Input):
+    module: str = Field(description="The module's nf-core path, `star/align`.")
+    items: list[Drafted] = Field(description="Every item to propose, in one call.")
+
+
+def _json(value: JsonValue) -> str:
+    return json.dumps(value, sort_keys=True, indent=1) if value is not None else ""
+
+
+def _state(proposal: Proposal) -> ProposalStateView:
+    return ProposalStateView(tool=proposal.tool, reason=proposal.reason.kind,
+                             state=proposal.state.value, modules=list(proposal.modules),
+                             ready=proposal.ready(), failure=proposal.failure or "")
+
+
+def _modules(proposal: Proposal, module: str) -> list[str]:
+    if not module:
+        return list(proposal.modules)
+    if module not in proposal.drafts:
+        raise ValueError(coded("MF0535", f"this proposal does not hold {module!r}"))
+    return [module]
+
+
+def read_proposal(ctx: ForgeContext, given: Nothing) -> ProposalStateView:
+    return _state(store.load(ctx.proposal_id))
+
+
+def read_draft(ctx: ForgeContext, given: OneModule) -> DraftView:
+    proposal = store.load(ctx.proposal_id)
+    lines = []
+    for path in _modules(proposal, given.module):
+        held = proposals.registry_values(path)
+        for key, item in sorted(proposal.drafts[path].items.items()):
+            proposer = next((r for r in reversed(item.revisions) if r.actor is not Actor.PERSON),
+                            item.current)
+            lines.append(ForgeItemLine(module=path, key=key, status=item.status.value,
+                                       value=_json(item.value), registry=_json(held.get(key)),
+                                       because=proposer.because or ""))
+    return DraftView(items=lines)
+
+
+def _files(path: str, commit: str | None) -> list[ForgeFile]:
+    if commit:
+        history = NfCoreHistory(settings.forge_cache / "nf-core-modules")
+        files = history.files_at(path, commit)
+    else:
+        folder = proposals.module_folder(path)
+        files = {p.relative_to(folder).as_posix(): p.read_text(errors="replace")
+                 for p in sorted(folder.rglob("*")) if p.is_file()}
+    return [ForgeFile(path=name, text=text) for name, text in sorted(files.items())]
+
+
+def read_module(ctx: ForgeContext, given: AModule) -> ModuleFilesView:
+    """The module's files as upstream has them now (an update's newer commit)."""
+    proposal = store.load(ctx.proposal_id)
+    _modules(proposal, given.module)
+    change = next((c for c in getattr(proposal.reason, "changes", ())
+                   if c.module == given.module), None)
+    try:
+        files = _files(given.module, change.upstream if change else None)
+    except SourceUnavailable:
+        files = _files(given.module, None)
+    return ModuleFilesView(module=given.module, files=files)
+
+
+def read_diff(ctx: ForgeContext, given: AModule) -> ModuleDiffView:
+    """What changed upstream in the module since the registry's commit: an update's only."""
+    proposal = store.load(ctx.proposal_id)
+    change = next((c for c in getattr(proposal.reason, "changes", ())
+                   if c.module == given.module), None)
+    if change is None:
+        raise ValueError(coded("MF0535", f"{given.module!r} is not an update of this proposal"))
+    diff = NfCoreHistory(settings.forge_cache / "nf-core-modules").diff(
+        change.module, change.held, change.upstream)
+    return ModuleDiffView(module=diff.module,
+                          commits=[f"{c.sha[:8]} {c.subject}" for c in diff.commits],
+                          files=[ForgeFile(path=f.path, text=f.unified) for f in diff.files])
+
+
+def read_checks(ctx: ForgeContext, given: OneModule) -> ChecksView:
+    """What the engine says about the draft's values now: the same checks a person's value
+    passes, and what assembly would refuse."""
+    proposal = store.load(ctx.proposal_id)
+    findings = []
+    seen = known(registry.stack())
+    for path in _modules(proposal, given.module):
+        values = proposal.drafts[path].values()
+        spec = ModuleSpec.parse(proposals.module_folder(path) / "main.nf")
+        findings += [ForgeFinding(item=path, code=p.code, says=p.says)
+                     for p in [*check_items(values, seen, spec), *unproven(values)]]
+    return ChecksView(findings=findings)
+
+
+def propose_items(ctx: ForgeContext, given: ProposeItems) -> DraftView:
+    """Every item proposed as the AI's, each with its reason: new ones drafted, existing ones
+    revised. A person decides each."""
+    proposal = store.load(ctx.proposal_id)
+    _modules(proposal, given.module)
+
+    def step(current: Proposal):
+        events = []
+        for item in given.items:
+            existing = current.drafts[given.module].items.get(item.key)
+            move = Move.REVISE if existing else Move.DRAFT
+            current, more = current.change(given.module, Command(
+                move=move, actor=Actor.AI, item=item.key, value=item.value,
+                because=item.because, expected=existing.current.n if existing else None))
+            events += more
+        return current, events
+
+    after = store.update(ctx.proposal_id, step)
+    touched = {i.key for i in given.items}
+    held = proposals.registry_values(given.module)
+    return DraftView(items=[
+        ForgeItemLine(module=given.module, key=key, status=item.status.value,
+                      value=_json(item.value), registry=_json(held.get(key)),
+                      because=item.current.because or "")
+        for key, item in sorted(after.drafts[given.module].items.items()) if key in touched])
+
+
+def assemble(ctx: ForgeContext, given: Nothing) -> ProposalStateView:
+    """Write the draft layer from the current values and prove it over the registry."""
+    return _state(proposals.assemble(ctx.proposal_id))
+
+
+def run_tests(ctx: ForgeContext, given: Nothing) -> ProposalStateView:
+    """Queue the current assembly's tests in Wiener; their result arrives on the proposal."""
+    from mendel_api.services.forge import testing
+
+    asyncio.run(testing.start(ctx.proposal_id))
+    return _state(store.load(ctx.proposal_id))
+
+
+TOOLS = [
+    Tool("read_proposal", "Where the proposal stands: its tool, reason, state, modules, and "
+                          "what still stops publishing.", Nothing, read_proposal),
+    Tool("read_draft", "The proposal's items, per module: each value, the registry's value, its "
+                       "status and its reason.", OneModule, read_draft),
+    Tool("read_module", "A module's files (main.nf, meta.yml, tests) as upstream has them now.",
+         AModule, read_module),
+    Tool("read_diff", "What changed upstream in a module since the registry's commit (an update "
+                      "only): commits and a unified diff per file.", AModule, read_diff),
+    Tool("read_checks", "What the engine says about the draft's values: unknown types, ports "
+                        "main.nf does not have, untested measurers.", OneModule, read_checks),
+    Tool("propose_items", "Propose items for one module, all in one call, each with its reason: "
+                          "a new item is drafted, an existing one revised. A person decides.",
+         ProposeItems, propose_items, writes=True),
+    Tool("assemble", "Write the draft layer from the current values and prove it loads over "
+                     "the registry and conforms to main.nf.", Nothing, assemble, writes=True),
+    Tool("run_tests", "Queue the assembly's tests in Wiener; the result arrives on the "
+                      "proposal.", Nothing, run_tests, writes=True),
+]
+
+FORGE = AgentDescription(
+    name="forge", who=WHO, door="forge_agent", purpose=("forge", "agent"),
+    prompt_path=Path(__file__).with_name("forge_prompt.md"), prompt_id="forge.agent.v1",
+    prompt_version="v1", toolset=Toolset(TOOLS))
+
+
+# --- At the door --------------------------------------------------------------------------------
+
+def request_of(events: Sequence[Event]) -> ForgeAgentRequest:
+    """The record as the door's declared payload."""
+    turns: list[ForgeTurn] = []
+    results: list[ForgeToolResult] = []
+    summary = next((e for e in reversed(events) if isinstance(e, Compacted)), None)
+    if summary is not None:
+        turns.append(ForgeTurn(role=AuthoringRole.MODEL, content=summary.summary))
+        events = [e for e in events if not isinstance(e, Compacted)
+                  and not summary.first <= e.turn <= summary.last]
+    for event in events:
+        if isinstance(event, Said):
+            turns.append(ForgeTurn(role=AuthoringRole.PERSON, content=event.text))
+        elif isinstance(event, Text):
+            turns.append(ForgeTurn(role=AuthoringRole.MODEL, content=event.text))
+        elif isinstance(event, ToolReturned):
+            results.append(ForgeToolResult.model_validate({
+                "tool": event.name, "ok": event.ok, "view": event.view,
+                "refusal": event.refusal}))
+    return ForgeAgentRequest(turns=turns, results=results)
+
+
+def admit(events: Sequence[Event]) -> None:
+    request_of(events)
+
+
+def person(said: Said) -> str:
+    return said.text
+
+
+# --- The subject --------------------------------------------------------------------------------
+
+def proposal_of(conversation_id: str) -> str:
+    with session_scope() as db:
+        found = db.scalar(select(ForgeProposal.id).where(
+            ForgeProposal.conversation_id == conversation_id))
+    if found is None:
+        raise KeyError(conversation_id)
+    return found
+
+
+class ProposalSubject:
+    def __init__(self, proposal_id: str) -> None:
+        self.proposal_id = proposal_id
+
+    def revision(self) -> int:
+        with session_scope() as db:
+            return db.get(ForgeProposal, self.proposal_id).row_version
+
+    def tool_context(self, who: str) -> ForgeContext:
+        return ForgeContext(proposal_id=self.proposal_id, who=who)
+
+    def annotate(self):
+        def note(name: str, arguments: dict, result) -> dict:
+            label = {"propose_items": f"Proposed {len(arguments.get('items') or [])} items",
+                     "read_diff": "Read the upstream change", "read_module": "Read the module",
+                     "read_draft": "Read the draft", "read_checks": "Checked the draft",
+                     "assemble": "Assembled", "run_tests": "Queued the tests",
+                     "read_proposal": "Read the proposal"}.get(name, name)
+            return {"label": label, "doing": label}
+        return note
+
+    def before_turn(self) -> Mark:
+        return Mark({"state": store.load(self.proposal_id).state.value})
+
+    def after_turn(self, sink, seq: int, mark: Mark, ended: TurnEnd) -> None:
+        """A drafting turn over, however it ended: the proposal waits on a person."""
+        if mark.data["state"] == "drafting" and ended is not TurnEnd.WAITING:
+            # It may have moved on meanwhile (closed by hand): nothing to mark then.
+            with contextlib.suppress(ValueError):
+                proposals.drafted(self.proposal_id)
+
+
+FORGE_KIND = register(AgentKind(
+    name=AgentName.FORGE, title="the forge", description=FORGE, kept=lambda event: event,
+    admit=admit, person=person, request_of=request_of,
+    subject=lambda conversation_id: ProposalSubject(proposal_of(conversation_id))))
+"""The forge, as the conversation service sees it."""

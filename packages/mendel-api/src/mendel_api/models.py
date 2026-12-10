@@ -727,6 +727,10 @@ class ForgeProposal(Base):
     opened_by: Mapped[str] = mapped_column(String(128))
     opened_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     row_version: Mapped[int] = mapped_column(Integer, default=1)
+    conversation_id: Mapped[str | None] = mapped_column(
+        String(32), ForeignKey("agent_conversation.id", ondelete="RESTRICT"), nullable=True,
+        unique=True, index=True)
+    """The conversation with the forge's agent about this proposal (forge plan, slice 3)."""
 
 
 class ForgeProposalModule(Base):

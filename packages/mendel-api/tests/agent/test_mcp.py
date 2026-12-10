@@ -51,9 +51,15 @@ def test_the_right_token_reaches_the_server(monkeypatch):
     assert _post("the-token").status_code == 200
 
 
-def test_mcp_lists_the_same_tools_as_the_agent():
+def test_mcp_lists_the_same_tools_as_the_agents():
+    """The builder's tools and the forge's (forge plan, slice 3), each with its entry tool; no
+    person's verb of the forge (accept, publish, merge, close) is served."""
+    from mendel_api.agent.forge import FORGE
+
     listed = {tool.name for tool in asyncio.run(served.server.list_tools())}
-    assert listed == set(TOOLS) | {"open_draft"}
+    forge = {f"forge_{t.name}" for t in FORGE.toolset}
+    assert listed == set(TOOLS) | {"open_draft"} | forge | {"open_proposal"}
+    assert not {n for n in listed if any(v in n for v in ("publish", "merge", "accept", "close"))}
 
 
 def test_an_mcp_write_is_recorded_as_the_clients(clean):

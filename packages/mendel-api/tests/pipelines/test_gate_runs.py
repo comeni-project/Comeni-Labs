@@ -31,7 +31,10 @@ def clean():
         session.execute(
             truncate(
                 "TRUNCATE TABLE gate_run, agent_turn, agent_event, "
-                "pipeline_authoring_session, agent_conversation, pipeline_draft"
+                "pipeline_authoring_session, agent_conversation, "
+                "forge_proposal_event, forge_proposal_revision, forge_proposal_item, "
+                "forge_proposal_module, forge_test_run, forge_pull_request, "
+                "forge_proposal, pipeline_draft"
             )
         )
         for draft_id in ("d1", "d2"):

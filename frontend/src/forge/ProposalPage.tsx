@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router";
 
 import { useTitle } from "../app/useTitle";
 import { Failed, Loading } from "../ui/States";
+import { ForgeChat } from "./ForgeChat";
 import {
   useProposal, useProposalActions, useUpstream,
   type ModuleDiff, type Proposal, type ProposalItem, type ProposalModule,
@@ -25,7 +26,7 @@ const shown = (value: unknown) => JSON.stringify(value, null, 2);
 
 /** `/forge/:id` · **A proposal**: what changed upstream, what that does to the contract (each
  *  AI choice marked with its reason, to accept or change), then its tests and pull request.
- *  The chat beside it arrives with the forge's agent (forge plan, slice 3). */
+ *  The forge's agent is in the chat beside it. */
 export function ProposalPage() {
   const { id = "" } = useParams();
   const proposal = useProposal(id);
@@ -35,7 +36,8 @@ export function ProposalPage() {
   const view = proposal.data;
   return (
     <div className="overflow-y-auto h-full">
-      <div className="page flex flex-col gap-[14px]">
+      <div className="page grid gap-[14px] items-start lg:grid-cols-[minmax(0,1fr)_420px]">
+      <div className="min-w-0 flex flex-col gap-[14px]">
         <header className="flex flex-col gap-1">
           <Link to="/forge" className="text-[12.5px] text-ink-3 no-underline">← Forge</Link>
           <h1 className="m-0 text-[22px] font-semibold">
@@ -47,6 +49,8 @@ export function ProposalPage() {
         <Contract view={view} />
         <Actions view={view} />
         <History view={view} />
+      </div>
+      <ForgeChat proposal={view} />
       </div>
     </div>
   );

@@ -116,7 +116,10 @@ def spawned_draft() -> str:
         session.execute(
             truncate(
                 "TRUNCATE TABLE agent_turn, agent_event, pipeline_authoring_session, "
-                "agent_conversation, pipeline_draft, gate_run"
+                "agent_conversation, "
+                "forge_proposal_event, forge_proposal_revision, forge_proposal_item, "
+                "forge_proposal_module, forge_test_run, forge_pull_request, "
+                "forge_proposal, pipeline_draft, gate_run"
             )
         )
     draft_id = secrets.token_hex(16)
@@ -266,7 +269,10 @@ def test_a_hand_drawn_draft_starts_with_no_sidecar():
         session.execute(
             truncate(
                 "TRUNCATE TABLE agent_turn, agent_event, pipeline_authoring_session, "
-                "agent_conversation, pipeline_draft, gate_run"
+                "agent_conversation, "
+                "forge_proposal_event, forge_proposal_revision, forge_proposal_item, "
+                "forge_proposal_module, forge_test_run, forge_pull_request, "
+                "forge_proposal, pipeline_draft, gate_run"
             )
         )
     draft_id = drafts.create(_graph(), "by hand", "tester")

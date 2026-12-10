@@ -50,9 +50,10 @@ class TurnState(StrEnum):
 
 
 class AgentName(StrEnum):
-    """Which agent a conversation is with (forge plan, slice 0). The forge joins in slice 3."""
+    """Which agent a conversation is with (forge plan, slice 0): the builder, or the forge."""
 
     BUILDER = "builder"
+    FORGE = "forge"
 
 
 class AgentMode(StrEnum):

@@ -15,7 +15,10 @@ def clean():
     """Every table a builder session and its draft touch, in one statement — `clean_invocations`'s
     reason, extended. Each foreign key here is `RESTRICT`."""
     tables = ("ai_invocation, agent_event, agent_turn, pipeline_authoring_session, "
-              "agent_conversation, pipeline_draft, gate_run")
+              "agent_conversation, "
+              "forge_proposal_event, forge_proposal_revision, forge_proposal_item, "
+              "forge_proposal_module, forge_test_run, forge_pull_request, "
+              "forge_proposal, pipeline_draft, gate_run")
     with session_scope() as session:
         session.execute(truncate(f"TRUNCATE TABLE {tables}"))
     yield

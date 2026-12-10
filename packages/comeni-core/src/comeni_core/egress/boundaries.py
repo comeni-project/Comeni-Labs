@@ -14,7 +14,7 @@ from pydantic import BaseModel
 
 from comeni_core.artifact.pipeline import Pipeline
 from comeni_core.egress.agent import AgentRequest
-from comeni_core.egress.forge import ForgeRequest
+from comeni_core.egress.forge import ForgeAgentRequest
 from comeni_core.egress.repair import RepairRequest
 from comeni_core.egress.rules import RuleProposalRequest
 
@@ -36,8 +36,9 @@ class Boundary(NamedTuple):
 BOUNDARIES: dict[str, Boundary] = {
     "compiler_repair": Boundary(RepairRequest, BoundaryFlow.PIPELINE),
     "publication": Boundary(Pipeline, BoundaryFlow.PIPELINE),
-    # Forge MVP 3 (#364): public module files and registry ids in, drafted items out.
-    "forge_drafting": Boundary(ForgeRequest, BoundaryFlow.FORGE),
+    # Forge plan, slice 3: the forge agent's conversation and what its tools return: public
+    # module files and diffs, the proposal's own items and the engine's checks. No lab data.
+    "forge_agent": Boundary(ForgeAgentRequest, BoundaryFlow.FORGE),
     # #463: the builder agent's conversation and what its tools return to its model. A result may
     # carry a sample's name; `tests/fixtures/guard-ledger.md` records why.
     "builder_agent": Boundary(AgentRequest, BoundaryFlow.PIPELINE),
