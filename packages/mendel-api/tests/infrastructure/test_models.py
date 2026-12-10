@@ -252,7 +252,7 @@ def test_an_authoring_row_carries_no_sample_no_path_and_no_credential():
         # Forge plan, slice 0: a conversation with an agent. Who, when, which agent, and whether
         # it asks before it changes anything: no content of its own.
         # `event_seq` is the last event number given out: a counter, no content.
-        "agent_conversation": {"id", "agent", "mode", "row_version", "event_seq", "who",
+        "agent_conversation": {"id", "agent", "mode", "row_version", "event_seq", "turn_seq", "who",
                                "created_at"},
         # #511: an analysis's data. **The level-0 exception to invariant 15, by the operator's
         # decision (11-12 for sample names, 11-15 for paths):** the folders a person ticked, every

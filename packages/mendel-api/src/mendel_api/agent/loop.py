@@ -11,14 +11,14 @@ from secrets import token_hex
 
 from comeni_ai.agent import AgentTransport
 from comeni_core.egress.agent import AgentRequest
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 
 from mendel_api.agent import conversation as service
 from mendel_api.agent.builder import BUILDER
 from mendel_api.authoring.types import AgentName
 from mendel_api.db import session_scope
-from mendel_api.models import AgentConversation, AgentTurn, PipelineAuthoringSession
+from mendel_api.models import AgentConversation, PipelineAuthoringSession
 from mendel_api.services import decisions
 
 WHO = BUILDER.who
@@ -84,10 +84,9 @@ def _draft_of(session_id: str) -> str:
 
 
 def _next_seq(conversation_id: str) -> int:
+    """The person's turn number the next message will take."""
     with session_scope() as db:
-        last = db.scalar(select(func.max(AgentTurn.seq))
-                         .where(AgentTurn.conversation_id == conversation_id))
-    return 0 if last is None else last + 1
+        return db.get(AgentConversation, conversation_id).turn_seq + 1
 
 
 def person_extra(seq: int, console) -> dict:

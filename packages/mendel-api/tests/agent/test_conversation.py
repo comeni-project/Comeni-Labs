@@ -201,3 +201,12 @@ def test_the_service_imports_nothing_of_the_builder():
                 continue
             found += [(name, n) for n in names if n.startswith(BUILDER_ONLY)]
     assert found == [], f"the conversation service imports the builder's code: {found}"
+
+
+def test_a_withdrawn_messages_turn_numbers_are_not_reused(notes):
+    """Final review, minor 5: a message sent right after a withdraw took the withdrawn one's turn
+    number, and so its job id; with the old job still running, the new one was refused as a
+    duplicate and waited for the sweep."""
+    withdrawn = conversation.add_person_turn(notes, "never mind")
+    conversation.withdraw(notes, withdrawn - 1)
+    assert conversation.add_person_turn(notes, "this instead") == withdrawn + 2

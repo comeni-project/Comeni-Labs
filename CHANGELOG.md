@@ -15,6 +15,36 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 ## [Unreleased]
 
+### comeni-ai
+
+- **An agent core** (`comeni_ai.agent`): a closed set of typed events (what was said, text,
+  tool calls and results, cards, compaction, usage, the turn's end), tools that carry what their
+  result does to the turn, history rebuilt from the record, and `ComeniLoop`. Replies stream
+  through LiteLLM, falling back to one whole call. *Ask first* holds a reply's changes for the
+  person; reads run at once.
+
+### mendel-api
+
+- **The builder runs on the agent core**, prompt `builder.agent.v8`: the answer is plain text,
+  so it streams, and the `reply` tool is gone. A conversation is recorded as `agent_event` rows,
+  followed live over server-sent events (`/events/stream`), and can be stopped, withdrawn,
+  retried, compacted (`/compact`, or on its own at 75% of the model's window), and switched to
+  *Ask first*. A turn that changed the pipeline ends with what it changed, each change revocable.
+- **A conversation is its own record** (`agent_conversation`, owning `agent_turn`, which was
+  `pipeline_authoring_turn`, and `agent_event`), run by one service for every agent kind
+  (`agent/conversation.py`, `agent/kinds.py`). The builder's draft is its first subject; the
+  forge is next. One AI job, `run_agent_turn`, replaces `run_builder_turn`. Existing
+  conversations keep their session's id. The migrations refuse to downgrade: restore a backup.
+- A tool result whose view can carry sample names is recorded without its view; the live turn
+  still sees it whole.
+
+### frontend
+
+- **A new chat** for the builder: replies stream; a run of steps folds into one line; question,
+  permission, failure and *changed the pipeline* cards (with the file's diff and Revoke); an input
+  with `@` for steps and settings, `/` commands, the model, the mode and a ring for how full the
+  context is; messages waiting to be sent, with Withdraw and Send now.
+
 ## [0.0.3] - 2026-12-08
 
 ### comeni-core

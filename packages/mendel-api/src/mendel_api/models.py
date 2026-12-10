@@ -362,6 +362,9 @@ class AgentConversation(Base):
     event_seq: Mapped[int] = mapped_column(Integer, default=-1, server_default="-1")
     """The last event `seq` given out. Never goes back, so a deleted turn's numbers are never
     reused for events a page or a follower has already passed."""
+    turn_seq: Mapped[int] = mapped_column(Integer, default=-1, server_default="-1")
+    """The last turn `seq` given out, likewise: a withdrawn message's numbers, and so its job id,
+    are never taken by the next one."""
     who: Mapped[str] = mapped_column(String(200))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 

@@ -257,9 +257,9 @@ class AuthoringSessionView(BaseModel):
     model: str | None = None
     """The model the builder talks to, as Settings names it; shown in the chat's input."""
     mode: Literal["review_after", "ask_first"] = "review_after"
+    """Whether the agent asks before it changes the pipeline (*Ask first*)."""
     conversation_version: int = 0
     """Moves with every turn and event of the session's conversation."""
-    """Whether the agent asks before it changes the pipeline (*Ask first*)."""
     turns: list[AuthoringTurnView]
     events: list[AgentEventView] = []
     """The conversation's record, in order (step 2 of the agent rework)."""

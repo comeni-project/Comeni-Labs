@@ -27,7 +27,7 @@ from comeni_ai.agent.loop import DECLINED, ComeniLoop, code_of, said_of
 from comeni_ai.client import LiteLLMTransport, context_window
 from comeni_core.diagnostics import coded
 from comeni_core.egress.agent import AgentRequest
-from sqlalchemy import func, select
+from sqlalchemy import select
 
 from mendel_api import jobs
 from mendel_api.agent import record
@@ -108,9 +108,8 @@ def add_person_turn(conversation_id: str, text: str, *, revision: int = 0,
         row = db.get(AgentConversation, conversation_id, with_for_update=True)
         if row is None:
             raise KeyError(conversation_id)
-        last = db.scalar(select(func.max(AgentTurn.seq))
-                         .where(AgentTurn.conversation_id == conversation_id))
-        seq = -1 if last is None else last
+        seq = row.turn_seq
+        row.turn_seq = seq + 2
         db.add(AgentTurn(conversation_id=conversation_id, seq=seq + 1, role=TurnRole.PERSON,
                          state=TurnState.ANSWERED, text=text, base_revision=revision, at=_now()))
         db.add(AgentTurn(conversation_id=conversation_id, seq=seq + 2, role=TurnRole.ASSISTANT,
@@ -151,6 +150,26 @@ def withdraw(conversation_id: str, person_seq: int) -> None:
     """Take back a message that waits for its answer: the person's turn, its pending answer and
     their events go. Refused (`MI0232`) once the answer has begun, and for anything that is not a
     waiting message of the person's; `KeyError` when there is no such turn."""
+    with engine.connect() as connection:
+        key = {"k": answer_key(conversation_id, person_seq + 1)}
+        if not connection.execute(sa.text("SELECT pg_try_advisory_lock(:k)"), key).scalar():
+            raise LookupError(coded("MI0232", "the agent is already answering this message"))
+        try:
+            # **Read under the lock** (final review, minor 4): an answer that finished between a
+            # read made before it and the lock would otherwise be deleted.
+            _check_withdrawable(conversation_id, person_seq)
+            record.delete_turn(conversation_id, person_seq)
+            record.delete_turn(conversation_id, person_seq + 1)
+            with session_scope() as db:
+                db.execute(sa.delete(AgentTurn).where(
+                    AgentTurn.conversation_id == conversation_id,
+                    AgentTurn.seq.in_([person_seq, person_seq + 1])))
+                _bump(db, conversation_id)
+        finally:
+            connection.execute(sa.text("SELECT pg_advisory_unlock(:k)"), key)
+
+
+def _check_withdrawable(conversation_id: str, person_seq: int) -> None:
     with session_scope() as db:
         turns = {t.seq: t for t in db.scalars(select(AgentTurn).where(
             AgentTurn.conversation_id == conversation_id,
@@ -162,20 +181,6 @@ def withdraw(conversation_id: str, person_seq: int) -> None:
             or answer.state != TurnState.PENDING.value:
         raise LookupError(coded("MI0232", "only a message still waiting for its answer is "
                                           "withdrawn"))
-    with engine.connect() as connection:
-        key = {"k": answer_key(conversation_id, person_seq + 1)}
-        if not connection.execute(sa.text("SELECT pg_try_advisory_lock(:k)"), key).scalar():
-            raise LookupError(coded("MI0232", "the agent is already answering this message"))
-        try:
-            record.delete_turn(conversation_id, person_seq)
-            record.delete_turn(conversation_id, person_seq + 1)
-            with session_scope() as db:
-                db.execute(sa.delete(AgentTurn).where(
-                    AgentTurn.conversation_id == conversation_id,
-                    AgentTurn.seq.in_([person_seq, person_seq + 1])))
-                _bump(db, conversation_id)
-        finally:
-            connection.execute(sa.text("SELECT pg_advisory_unlock(:k)"), key)
 
 
 def set_state(conversation_id: str, seq: int, state: TurnState, invocation: str | None) -> None:
