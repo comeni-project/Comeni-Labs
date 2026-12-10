@@ -359,6 +359,9 @@ class AgentConversation(Base):
                                       server_default=AgentMode.REVIEW_AFTER.value)
     """`AgentMode`: whether the agent asks before it changes anything (step 2, slice 5)."""
     row_version: Mapped[int] = mapped_column(Integer, default=1)
+    event_seq: Mapped[int] = mapped_column(Integer, default=-1, server_default="-1")
+    """The last event `seq` given out. Never goes back, so a deleted turn's numbers are never
+    reused for events a page or a follower has already passed."""
     who: Mapped[str] = mapped_column(String(200))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 

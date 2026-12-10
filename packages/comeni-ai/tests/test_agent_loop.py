@@ -271,7 +271,21 @@ def test_a_note_that_raises_fails_the_turn_rather_than_leaving_it_pending():
 WRITES = Toolset([
     Tool("add", "Add two numbers.", Sum, _add),
     Tool("write", "Change something.", Sum, _add, writes=True),
+    Tool("ask", "Ask the person.", Question, _ask, outcome=Outcome.ASKS, card="question"),
 ])
+
+
+def test_a_held_change_with_a_question_still_waits_with_every_call_answered_or_held():
+    """Final review, issue 2: a reply that holds a write and then asks ended `asked`, and the held
+    call never got a result, so every later turn sent a tool call with no answer."""
+    both = AgentReply(calls=[ToolCall(id="w", name="write", arguments={"a": 2, "b": 2}),
+                             ToolCall(id="q", name="ask", arguments={"question": "Paired?"})])
+    loop = ComeniLoop(ScriptedAgentTransport([both]), ACCESS, WRITES, max_steps=4,
+                      max_tokens=1000, ask_first=True)
+    end, sink = _run(loop)
+    assert end is TurnEnd.WAITING
+    card = [e for e in sink.events if isinstance(e, Card) and e.card == "permission"]
+    assert [c["call_id"] for c in card[0].body["calls"]] == ["w"]
 
 
 def test_ask_first_holds_the_writes_of_a_reply_and_runs_its_reads():

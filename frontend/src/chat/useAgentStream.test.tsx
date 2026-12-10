@@ -2,7 +2,7 @@ import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import type { AgentEvent } from "./events";
-import { reset, said, text } from "./testEvents";
+import { ended, reset, said, text } from "./testEvents";
 import { useAgentStream } from "./useAgentStream";
 
 class FakeSource {
@@ -49,7 +49,8 @@ it("adds live events once, by seq, to what was recorded", () => {
 });
 
 it("grows a turn's text as pieces arrive, and drops them when the whole text lands", () => {
-  const { result } = renderHook(() => useAgentStream("s1", [said(1, "hi")]));
+  const recorded = [said(1, "hi")];
+  const { result } = renderHook(() => useAgentStream("s1", recorded));
   act(() => FakeSource.made[0].emit("delta", { turn: 2, delta: "Hel" }));
   act(() => FakeSource.made[0].emit("delta", { turn: 2, delta: "lo" }));
   expect(result.current.streaming).toEqual({ 2: "Hello" });
@@ -92,4 +93,28 @@ it("tells the page when a live event belongs to a turn it does not list", () => 
   expect(onUnknownTurn).toHaveBeenCalledTimes(1);
   act(() => FakeSource.made[0].onmessage?.({ data: JSON.stringify(text(1, "hello")) }));
   expect(onUnknownTurn).toHaveBeenCalledTimes(1);
+});
+
+it("forgets live events the record no longer has, after a retry deleted them", () => {
+  // Final review, issue 1: Retry deletes the failed turn's events; the page kept the live copy
+  // of its failure, and the turn showed "failed" with Retry until a reload.
+  const first = [said(0, "hi")];
+  const { result, rerender } = renderHook(({ recorded }) => useAgentStream("s1", recorded),
+    { initialProps: { recorded: first } });
+  const failure = ended(1, "failed", 0, "MA0010");
+  act(() => FakeSource.made[0].onmessage?.({ data: JSON.stringify(failure) }));
+  expect(result.current.events.map((e) => e.kind)).toEqual(["said", "turn_end"]);
+  const retried = [...first, { ...text(1, "Hello"), seq: failure.seq + 1 }];
+  rerender({ recorded: retried });
+  expect(result.current.events.map((e) => e.kind)).toEqual(["said", "text"]);
+});
+
+it("lets the record win over a live event with the same seq", () => {
+  const hi = said(0, "hi");
+  const { result, rerender } = renderHook(({ recorded }) => useAgentStream("s1", recorded),
+    { initialProps: { recorded: [hi] } });
+  const stale = text(1, "old words");
+  act(() => FakeSource.made[0].onmessage?.({ data: JSON.stringify(stale) }));
+  rerender({ recorded: [hi, { ...stale, text: "new words" } as AgentEvent] });
+  expect(result.current.events.at(-1)).toMatchObject({ text: "new words" });
 });

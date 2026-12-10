@@ -142,3 +142,46 @@ def test_a_reply_for_a_live_session_keeps_its_text(authoring_case):
     _call(_conversation(authoring_case.session_id), "inv-live")
     with session_scope() as db:
         assert db.get(AiInvocation, "inv-live").response == "the sample says R1"
+
+
+def test_an_event_written_while_the_draft_is_deleted_does_not_fail_the_deletion(authoring_case):
+    """Final review, issue 3: an event committed between deleting the events and deleting the
+    conversation hit the conversation's foreign key, and the deletion failed. The conversation is
+    locked first, so a write in flight finishes and goes with it."""
+    import threading
+    import time
+
+    from mendel_api.db import engine
+
+    conversation_id = _conversation(authoring_case.session_id)
+    draft_id = _draft_of(authoring_case.session_id)
+    failures: list[BaseException] = []
+
+    def delete() -> None:
+        try:
+            deletion.delete_draft(draft_id)
+        except BaseException as error:  # noqa: BLE001 — reported by the assertion below
+            failures.append(error)
+
+    with engine.connect() as writing:
+        writing.execute(sa.text("SELECT 1 FROM agent_conversation WHERE id = :c FOR UPDATE"),
+                        {"c": conversation_id})
+        writing.execute(sa.text(
+            "INSERT INTO agent_event (conversation_id, seq, turn_seq, kind, body, at) "
+            "VALUES (:c, 9999, 99, 'text', '{}', now())"), {"c": conversation_id})
+        deleting = threading.Thread(target=delete)
+        deleting.start()
+        time.sleep(0.5)
+        writing.commit()
+    deleting.join(timeout=10)
+    assert failures == []
+    with session_scope() as db:
+        assert db.scalar(sa.text("SELECT count(*) FROM agent_event WHERE conversation_id = :c"),
+                         {"c": conversation_id}) == 0
+
+
+def test_an_event_for_a_conversation_already_deleted_is_dropped():
+    from comeni_ai.agent.events import Text
+    from mendel_api.agent import record
+
+    assert record.EventStore().append("no-such-conversation", Text(turn=1, text="late")) is None

@@ -47,7 +47,13 @@ export function useAgentStream(sessionId: string, recorded: AgentEvent[], option
     return () => source.close();
   }, [sessionId]);
 
-  const events = useMemo(() => merged(recorded, live), [recorded, live]);
+  // **The record is the truth up to its last event** (final review): a live event at or before
+  // it that the record lacks was deleted (a retried or withdrawn turn), and one it has is
+  // replaced by the record's copy. Only what the record has not reached yet comes from live.
+  const events = useMemo(() => {
+    const top = recorded.reduce((most, e) => Math.max(most, e.seq), -1);
+    return merged(live.filter((e) => e.seq > top), recorded);
+  }, [recorded, live]);
   // **Pieces of a turn whose next text has landed are that text**: drop them. The last text of
   // each turn is remembered, so pieces of a later model call in the same turn are kept until
   // their own text lands.

@@ -169,3 +169,14 @@ def test_a_failed_turn_projects_its_notice():
 
 def test_unused_names_stay_importable():
     assert Card and ToolCalled and ToolReturned
+
+
+def test_a_deleted_turns_numbers_are_never_handed_out_again(draft_id, fake_redis):
+    """Final review, issue 1: Retry deletes the failed turn's events, the newest ones, and the next
+    events took their numbers; a page and a follower already past them dropped the new ones."""
+    conversation_id = _conversation(draft_id)
+    store = record.EventStore()
+    store.append(conversation_id, Text(turn=0, text="said"))
+    failed = store.append(conversation_id, Text(turn=1, text="failed"))
+    record.delete_turn(conversation_id, 1)
+    assert store.append(conversation_id, Text(turn=1, text="again")) == failed + 1

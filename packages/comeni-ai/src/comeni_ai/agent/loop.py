@@ -177,6 +177,7 @@ class ComeniLoop:
             if not reply.calls:
                 return end(TurnEnd.ANSWERED)
             held: list[ToolCalled] = []
+            ending: TurnEnd | None = None
             for made in reply.calls:
                 tool = self.toolset.get(made.name)
                 try:
@@ -202,15 +203,21 @@ class ComeniLoop:
                 if tool.card is not None:
                     emit(Card(turn=turn, card=tool.card, body=view or {}))
                 if tool.outcome is Outcome.ASKS:
-                    return end(TurnEnd.ASKED)
+                    ending = TurnEnd.ASKED
+                    break
                 if tool.outcome is Outcome.ENDS_TURN:
-                    return end(TurnEnd.ANSWERED)
+                    ending = TurnEnd.ANSWERED
+                    break
+            # **A held change waits even when the reply also asked or ended** (final review): the
+            # turn ends `waiting`, so no recorded call is left without a result.
             if held:
                 emit(Card(turn=turn, card="permission", body={"calls": [
                     {"call_id": c.call_id, "name": c.name, "arguments": c.arguments,
                      "label": c.note.get("label", c.name),
                      "because": c.arguments.get("because")} for c in held]}))
                 return end(TurnEnd.WAITING)
+            if ending is not None:
+                return end(ending)
             if spent > self.max_tokens:
                 break
         return end(TurnEnd.LIMIT)

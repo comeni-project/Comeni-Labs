@@ -101,6 +101,10 @@ def delete_draft(draft_id: str) -> Deleted:
             rows += db.execute(sa.text(f"DELETE FROM {table} WHERE draft_id = :d"),
                                {"d": draft_id}).rowcount
         if conversations:
+            # **The conversations first, locked** (final review): an event being written holds its
+            # conversation's row, so it finishes before anything here is deleted, and goes too.
+            db.execute(sa.text("SELECT 1 FROM agent_conversation WHERE id = ANY(:c) FOR UPDATE"),
+                       {"c": conversations})
             rows += db.execute(sa.delete(PipelineAuthoringSession)
                                .where(PipelineAuthoringSession.draft_id == draft_id)).rowcount
             # The conversation goes with it: its events hold the person's words.

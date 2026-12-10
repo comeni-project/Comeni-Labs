@@ -15,7 +15,7 @@ from datetime import UTC, datetime
 
 from comeni_ai.agent.events import Event
 from pydantic import TypeAdapter
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, select
 
 from mendel_api.db import session_scope
 from mendel_api.models import AgentConversation, AgentEvent
@@ -50,15 +50,18 @@ def _flat(row: AgentEvent) -> dict:
 class EventStore:
     """Appends events with the conversation's next `seq`, under the conversation row's lock."""
 
-    def append(self, conversation_id: str, event: Event, at: datetime | None = None) -> int:
+    def append(self, conversation_id: str, event: Event, at: datetime | None = None) -> int | None:
+        """The event's `seq`; `None` when the conversation is gone (its draft was deleted while
+        a turn was still writing): the event is dropped with it."""
         body = event.model_dump(mode="json", exclude={"kind", "turn"})
         with session_scope() as db:
             conversation = db.get(AgentConversation, conversation_id, with_for_update=True)
+            if conversation is None:
+                return None
             # A page polling the conversation notices a new event by its version.
             conversation.row_version += 1
-            last = db.scalar(select(func.max(AgentEvent.seq))
-                             .where(AgentEvent.conversation_id == conversation_id))
-            seq = 0 if last is None else last + 1
+            seq = conversation.event_seq + 1
+            conversation.event_seq = seq
             db.add(AgentEvent(conversation_id=conversation_id, seq=seq, turn_seq=event.turn,
                               kind=event.kind.value, body=body, at=at or datetime.now(UTC)))
         return seq
@@ -112,6 +115,8 @@ class PostgresRedisSink:
     def emit(self, event: Event) -> None:
         event, at = self.kept(event), datetime.now(UTC)
         seq = self.store.append(self.conversation_id, event, at)
+        if seq is None:
+            return
         _publish(self.conversation_id, {"seq": seq, **event.model_dump(mode="json"),
                                    "at": at.isoformat()})
 
