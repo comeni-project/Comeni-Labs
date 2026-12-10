@@ -183,6 +183,7 @@ model {
   comeni.app.mendel_api.persistence -[uses]-> comeni.app.mendel_api.settings 'imports settings'
   comeni.app.mendel_api.persistence -[uses]-> comeni.lib.comeni_ai.agent_transport 'imports EventKind'
   comeni.app.mendel_api.persistence -[uses]-> comeni.lib.comeni_core.artifact 'imports Gate'
+  comeni.app.mendel_api.persistence -[uses]-> comeni.lib.mendel_forge.proposals 'imports EventKind, ProposalEventKind, ProposalState and 1 more'
   comeni.app.mendel_api.pipeline_build -[uses]-> comeni.app.mendel_api.builder_agent 'imports authoring_session, loop, session'
   comeni.app.mendel_api.pipeline_build -[uses]-> comeni.app.mendel_api.drafts 'imports candidates, compare, compare_service and 6 more'
   comeni.app.mendel_api.pipeline_build -[uses]-> comeni.app.mendel_api.errors 'imports identity, jobs, Refusal and 1 more'
