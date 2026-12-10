@@ -3565,6 +3565,34 @@ MF0534:
     pegi3s marks each image Usable, Not_recommended or Unusable. Anything but Usable is shown,
     not hidden, so the catalogue's counts match the source and the warning travels with the row.
 
+MF0535:
+  emitted_by: forge
+  concern: catalogue
+  says: "a proposal in this state cannot do that"
+  fires_on: [forging]
+  refuses: true
+  fix: |
+    The message names the proposal's state and what was asked. A merged or closed proposal
+    takes no more changes: open a new one. A module the proposal does not hold is another
+    tool's: open a proposal for it.
+  explanation: |
+    A proposal moves only through its own methods, each checked against one table of legal
+    moves, so nothing changes a proposal whose pull request has merged or that was closed.
+
+MF0536:
+  emitted_by: forge
+  concern: catalogue
+  says: "the proposal cannot be published yet"
+  fires_on: [forging]
+  refuses: true
+  fix: |
+    The message lists what stops it: items still waiting for you, no assembly of the current
+    values, or tests that have not passed for that assembly. Decide the items, assemble, and
+    let the tests pass, then publish.
+  explanation: |
+    A proposal is drafted and tested on the AI's values, but only a person's decisions are
+    published, and only with passing tests for exactly what is published.
+
 MI0001:
   emitted_by: api
   concern: gates
