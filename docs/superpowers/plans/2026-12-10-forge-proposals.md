@@ -98,7 +98,7 @@ TypeScript for later slices.
   - `AgentEvent.session_id` becomes `conversation_id`, with an FK to `agent_conversation`.
   - `AiInvocation.session_id` becomes `conversation_id`, still with no FK.
 
-- [ ] **Step 1: Write the failing migration test** (pattern:
+- [x] **Step 1: Write the failing migration test** (pattern:
   `tests/infrastructure/test_turn_blocks_v3.py`, fixture `migration_database`)
 
 ```python
@@ -115,9 +115,9 @@ def test_a_session_becomes_a_conversation_with_the_same_id(migration_database):
     assert session_mode("s1") == "ask_first" and turn_count_old_table() == 2
 ```
 
-- [ ] **Step 2: Run it to see it fail.** `PYTEST packages/mendel-api/tests/infrastructure/test_agent_conversation_migration.py`.
+- [x] **Step 2: Run it to see it fail.** `PYTEST packages/mendel-api/tests/infrastructure/test_agent_conversation_migration.py`.
   Expected: it fails with no `agent_conversation`.
-- [ ] **Step 3: Write the migration and models.** The upgrade:
+- [x] **Step 3: Write the migration and models.** The upgrade:
   1. Creates the table.
   2. Inserts one conversation per session, with `id = session.id`, `agent='builder'`, the
      session's `mode`, `who` and `created_at`, and `row_version` 1.
@@ -128,9 +128,9 @@ def test_a_session_becomes_a_conversation_with_the_same_id(migration_database):
 
   The downgrade reverses each step. Constraint names go through `op.f()` (the double-prefix
   lesson from step 2).
-- [ ] **Step 4: Rebuild the test databases and run the test.** Run `make test-db`, then the same
+- [x] **Step 4: Rebuild the test databases and run the test.** Run `make test-db`, then the same
   command. Expected: PASS.
-- [ ] **Step 5: Commit.** `git commit -m "feat(mendel): a conversation is its own record"`.
+- [x] **Step 5: Commit.** `git commit -m "feat(mendel): a conversation is its own record"`.
   Code that still uses the old names is fixed in 0.2–0.4, so this commit may leave other tests
   red. Note it in the ledger.
 
@@ -156,14 +156,14 @@ def test_a_session_becomes_a_conversation_with_the_same_id(migration_database):
 
   `append` locks and bumps `AgentConversation.row_version`, no longer the session's.
 
-- [ ] **Step 1: Update the two tests' fixtures** to create a conversation and pass its id. Add
+- [x] **Step 1: Update the two tests' fixtures** to create a conversation and pass its id. Add
   `test_appending_bumps_the_conversation_not_the_session`.
-- [ ] **Step 2: Run** `PYTEST packages/mendel-api/tests/agent/test_record.py`. Expected: the new
+- [x] **Step 2: Run** `PYTEST packages/mendel-api/tests/agent/test_record.py`. Expected: the new
   test fails.
-- [ ] **Step 3: Re-key `record.py` and `follow.py`.** `follow._working` reads `AgentTurn` by
+- [x] **Step 3: Re-key `record.py` and `follow.py`.** `follow._working` reads `AgentTurn` by
   conversation.
-- [ ] **Step 4: Run both test files.** Expected: PASS.
-- [ ] **Step 5: Commit.** `refactor(mendel): the record is keyed on the conversation`
+- [x] **Step 4: Run both test files.** Expected: PASS.
+- [x] **Step 5: Commit.** `refactor(mendel): the record is keyed on the conversation`
 
 ### Task 0.3: `AgentKind`, `Subject` and the generic turn
 
@@ -235,7 +235,7 @@ KINDS: dict[AgentName, AgentKind]           # filled by builder.py: {BUILDER: BU
 
   Each resolves `conversation_id` and calls `conversation.*`.
 
-- [ ] **Step 1: Write `test_conversation.py` with a stand-in kind.** The kind is `NOTES`: a
+- [x] **Step 1: Write `test_conversation.py` with a stand-in kind.** The kind is `NOTES`: a
   subject holding a dict in memory, one write tool `note(text)` and one read tool
   `read_notes()`. Its turns are scripted with `ScriptedAgentTransport`. Register it in `KINDS`
   for the test only, with `AgentName` monkeypatched or a test-only member. Tests:
@@ -250,21 +250,21 @@ KINDS: dict[AgentName, AgentKind]           # filled by builder.py: {BUILDER: BU
   - `test_compact_summarises_through_the_kinds_door`: `/compact` emits `Compacted`, and the
     invocation row has `agent` = the stand-in's name.
   - `test_a_failed_turn_ends_failed_with_MI0220`: a transport that raises ends `failed`, coded.
-- [ ] **Step 2: Add the boundary guard** `test_the_service_imports_nothing_of_the_builder`. It
+- [x] **Step 2: Add the boundary guard** `test_the_service_imports_nothing_of_the_builder`. It
   parses `agent/conversation.py` and `agent/kinds.py` with `ast` and asserts no import of
   `mendel_api.agent.builder`, `.draft`, `.chat`, `.direct` or `mendel_api.services.decisions`.
-- [ ] **Step 3: Run** `PYTEST packages/mendel-api/tests/agent/test_conversation.py`. Expected:
+- [x] **Step 3: Run** `PYTEST packages/mendel-api/tests/agent/test_conversation.py`. Expected:
   every test fails on imports.
-- [ ] **Step 4: Move the generic code from `loop.py` into `conversation.py`, and the builder
+- [x] **Step 4: Move the generic code from `loop.py` into `conversation.py`, and the builder
   parts into `draft.py` and `BUILDER_KIND`.** `_run_turn` asks the kind for its subject and
   hooks. It calls `before_turn` before `ComeniLoop.run_turn` and `after_turn` after it, in
   today's order. Refusals keep their codes.
-- [ ] **Step 5: Run the new file, then each existing agent test file one at a time:**
+- [x] **Step 5: Run the new file, then each existing agent test file one at a time:**
   `test_loop`, `test_ask_first`, `test_compaction`, `test_turn_changes`, `test_tool_errors`,
   `test_change_tools`, `test_record`, `test_stream`. Expected: all PASS, with only fixture
   changes where a test read `record.events(session_id)`; those now pass
   `loop.conversation_of(session_id)`.
-- [ ] **Step 6: Commit.** `refactor(mendel): one conversation service, with the builder as its first kind`
+- [x] **Step 6: Commit.** `refactor(mendel): one conversation service, with the builder as its first kind`
 
 ### Task 0.4: The chat verbs, routes and view
 
@@ -289,18 +289,18 @@ KINDS: dict[AgentName, AgentKind]           # filled by builder.py: {BUILDER: BU
   `row_version` (the session's) and gains `conversation_version`. `mode` is read from the
   conversation.
 
-- [ ] **Step 1: Add the route tests**
+- [x] **Step 1: Add the route tests**
   - `test_the_stream_follows_the_conversation_channel`: open `/events/stream` for a session and
     publish on `record.channel(conversation_id)`. The stream yields it.
   - `test_the_session_view_reports_the_conversations_mode_and_version`.
-- [ ] **Step 2: Run** `PYTEST packages/mendel-api/tests/agent/test_agent_routes.py`. Expected:
+- [x] **Step 2: Run** `PYTEST packages/mendel-api/tests/agent/test_agent_routes.py`. Expected:
   the new tests fail.
-- [ ] **Step 3: Move the verbs, then re-point the routes, view and worker.** The arq job name
+- [x] **Step 3: Move the verbs, then re-point the routes, view and worker.** The arq job name
   `run_builder_turn` stays; its arguments are still `(session_id, seq, resume)`.
-- [ ] **Step 4: Run `test_agent_routes`, `test_ask_first`, `test_console`, `test_mcp` and
+- [x] **Step 4: Run `test_agent_routes`, `test_ask_first`, `test_console`, `test_mcp` and
   `test_direct`, one at a time.** Expected: PASS. Then run `make client` and confirm only
   `conversation_version` was added to the generated types.
-- [ ] **Step 5: Commit.** `refactor(mendel): the chat's verbs run on the conversation`
+- [x] **Step 5: Commit.** `refactor(mendel): the chat's verbs run on the conversation`
 
 ### Task 0.5: Deletion, retention and the whole check
 
@@ -318,14 +318,14 @@ KINDS: dict[AgentName, AgentKind]           # filled by builder.py: {BUILDER: BU
     conversation, and clears the invocation text by `conversation_id`.
   - The insert listener checks `agent_conversation` with `FOR SHARE`.
 
-- [ ] **Step 1: Re-point the deletion tests** to assert that the conversation, its turns and its
+- [x] **Step 1: Re-point the deletion tests** to assert that the conversation, its turns and its
   events are gone, and that invocation text is cleared.
-- [ ] **Step 2: Run them.** Expected: they fail where code still names the session.
-- [ ] **Step 3: Update deletion, retention and the listener.**
-- [ ] **Step 4: Run the deletion tests, then `make check` and `make guards`.** Expected: both
+- [x] **Step 2: Run them.** Expected: they fail where code still names the session.
+- [x] **Step 3: Update deletion, retention and the listener.**
+- [x] **Step 4: Run the deletion tests, then `make check` and `make guards`.** Expected: both
   exit 0. Regenerate whatever `make check` reports stale (architecture model, diagnostics doc,
   openapi names).
-- [ ] **Step 5: Walk the builder in the browser.** Rebuild `api` and `web` on ports 8020/5433.
+- [x] **Step 5: Walk the builder in the browser.** Rebuild `api` and `web` on ports 8020/5433.
   Then:
   - open the yeast conversation (migrated) and confirm its history and mode
   - send a message with a stand-in turn and watch it stream
@@ -335,7 +335,7 @@ KINDS: dict[AgentName, AgentKind]           # filled by builder.py: {BUILDER: BU
   - delete a scratch draft
 
   Record the walk in this plan.
-- [ ] **Step 6: Commit.** `refactor(mendel): deletion and retention follow the conversation`
+- [x] **Step 6: Commit.** `refactor(mendel): deletion and retention follow the conversation`
 
 ### Then: finish step 2
 
@@ -391,3 +391,26 @@ forge route, job or MCP tool.
 ## Ledger
 
 Rulings, deviations and walks are recorded here as the work goes.
+
+### Slice 0 walk (2026-12-10, dev stack on 8020/5433, headless Chrome at 1440×900)
+
+The dev database was backed up (`.run/backups/mendel-before-agent-conversation-2026-12-10.dump`)
+and migrated to `a7c0e5f3b912`: 7 conversations, 44 turns. The workers were restarted; the AI
+worker lists `run_agent_turn`.
+
+- **The migrated yeast conversation** opens with its whole history, the review-after mode, and
+  "172.4k tokens · 28 calls" (its model calls still found by the kept id).
+- **A new conversation** (its id differs from its session's) waits under *Ask first* with the
+  card pinned. Allow, clicked in the page, queued `run_agent_turn` in the AI worker. The held
+  change ran, the next model call failed with the operator's usage limit (`MA0010`, resets
+  14:16 UTC), and the builder's subject still posted *Changed the pipeline* with Revoke and
+  rebuilt the canvas (HISAT2). Retry is offered.
+- **A queued message** shows under "Sends when the agent finishes" with Withdraw and Send now;
+  withdrawn through the route (204).
+- **A streamed turn** (stand-in, played through the real sink on the conversation's channel)
+  streams; a reload mid-turn picks the stream up again (the words before the reload arrive with
+  the finished text, as designed), and it folds to "Read a step" with "Worked for 19s".
+- **Deleting a draft** removed its conversation, turns and events; its 4 model calls stayed, with
+  their text cleared.
+
+Screenshots: `scratchpad/s0-*.png` (this session's scratchpad).

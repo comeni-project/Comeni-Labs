@@ -115,8 +115,8 @@ def spawned_draft() -> str:
     with session_scope() as session:
         session.execute(
             truncate(
-                "TRUNCATE TABLE pipeline_authoring_turn, "
-                "agent_event, pipeline_authoring_session, pipeline_draft, gate_run"
+                "TRUNCATE TABLE agent_turn, agent_event, pipeline_authoring_session, "
+                "agent_conversation, pipeline_draft, gate_run"
             )
         )
     draft_id = secrets.token_hex(16)
@@ -265,8 +265,8 @@ def test_a_hand_drawn_draft_starts_with_no_sidecar():
     with session_scope() as session:
         session.execute(
             truncate(
-                "TRUNCATE TABLE pipeline_authoring_turn, "
-                "agent_event, pipeline_authoring_session, pipeline_draft, gate_run"
+                "TRUNCATE TABLE agent_turn, agent_event, pipeline_authoring_session, "
+                "agent_conversation, pipeline_draft, gate_run"
             )
         )
     draft_id = drafts.create(_graph(), "by hand", "tester")

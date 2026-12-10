@@ -18,7 +18,7 @@ from pydantic import TypeAdapter
 from sqlalchemy import delete, func, select
 
 from mendel_api.db import session_scope
-from mendel_api.models import AgentEvent, PipelineAuthoringSession
+from mendel_api.models import AgentConversation, AgentEvent
 from mendel_api.settings import settings
 
 log = logging.getLogger(__name__)
@@ -34,12 +34,12 @@ def redis():
     return Redis.from_url(settings.redis_url, decode_responses=True)
 
 
-def channel(session_id: str) -> str:
-    return f"agent:{session_id}"
+def channel(conversation_id: str) -> str:
+    return f"agent:{conversation_id}"
 
 
-def _stop_key(session_id: str) -> str:
-    return f"agent:stop:{session_id}"
+def _stop_key(conversation_id: str) -> str:
+    return f"agent:stop:{conversation_id}"
 
 
 def _flat(row: AgentEvent) -> dict:
@@ -48,35 +48,37 @@ def _flat(row: AgentEvent) -> dict:
 
 
 class EventStore:
-    """Appends events with the session's next `seq`, under the session row's lock."""
+    """Appends events with the conversation's next `seq`, under the conversation row's lock."""
 
-    def append(self, session_id: str, event: Event, at: datetime | None = None) -> int:
+    def append(self, conversation_id: str, event: Event, at: datetime | None = None) -> int:
         body = event.model_dump(mode="json", exclude={"kind", "turn"})
         with session_scope() as db:
-            session = db.get(PipelineAuthoringSession, session_id, with_for_update=True)
-            # The page's poll notices a new event by the session's version, as it did a block.
-            session.row_version += 1
+            conversation = db.get(AgentConversation, conversation_id, with_for_update=True)
+            # A page polling the conversation notices a new event by its version.
+            conversation.row_version += 1
             last = db.scalar(select(func.max(AgentEvent.seq))
-                             .where(AgentEvent.session_id == session_id))
+                             .where(AgentEvent.conversation_id == conversation_id))
             seq = 0 if last is None else last + 1
-            db.add(AgentEvent(session_id=session_id, seq=seq, turn_seq=event.turn,
+            db.add(AgentEvent(conversation_id=conversation_id, seq=seq, turn_seq=event.turn,
                               kind=event.kind.value, body=body, at=at or datetime.now(UTC)))
         return seq
 
 
-def events(session_id: str, after: int = -1) -> list[dict]:
-    """The session's events after `after`, flat: `seq`, `kind`, `turn` and the body's fields."""
+def events(conversation_id: str, after: int = -1) -> list[dict]:
+    """The conversation's events after `after`, flat: `seq`, `kind`, `turn` and the body's
+    fields."""
     with session_scope() as db:
         rows = db.scalars(select(AgentEvent)
-                          .where(AgentEvent.session_id == session_id, AgentEvent.seq > after)
+                          .where(AgentEvent.conversation_id == conversation_id,
+                                 AgentEvent.seq > after)
                           .order_by(AgentEvent.seq)).all()
         return [_flat(r) for r in rows]
 
 
-def typed(session_id: str, before_turn: int | None = None) -> list[Event]:
-    """The session's events as the core's types, those of turns before `before_turn`."""
+def typed(conversation_id: str, before_turn: int | None = None) -> list[Event]:
+    """The conversation's events as the core's types, those of turns before `before_turn`."""
     out = []
-    for flat in events(session_id):
+    for flat in events(conversation_id):
         if before_turn is not None and flat["turn"] >= before_turn:
             continue
         out.append(EVENT.validate_python({k: v for k, v in flat.items()
@@ -84,56 +86,56 @@ def typed(session_id: str, before_turn: int | None = None) -> list[Event]:
     return out
 
 
-def delete_turn(session_id: str, turn: int) -> None:
+def delete_turn(conversation_id: str, turn: int) -> None:
     """Forget what a failed turn recorded, before it is tried again."""
     with session_scope() as db:
-        db.execute(delete(AgentEvent).where(AgentEvent.session_id == session_id,
+        db.execute(delete(AgentEvent).where(AgentEvent.conversation_id == conversation_id,
                                             AgentEvent.turn_seq == turn))
 
 
-def _publish(session_id: str, message: dict) -> None:
+def _publish(conversation_id: str, message: dict) -> None:
     try:
-        redis().publish(channel(session_id), json.dumps(message))
+        redis().publish(channel(conversation_id), json.dumps(message))
     except Exception:  # noqa: BLE001 — the record stands; a page catches up from Postgres
-        log.warning("could not publish on %s", channel(session_id), exc_info=True)
+        log.warning("could not publish on %s", channel(conversation_id), exc_info=True)
 
 
 class PostgresRedisSink:
     """Records each event, as `kept` says the record keeps it, then publishes it."""
 
-    def __init__(self, session_id: str, store: EventStore | None = None,
+    def __init__(self, conversation_id: str, store: EventStore | None = None,
                  kept=lambda event: event) -> None:
-        self.session_id = session_id
+        self.conversation_id = conversation_id
         self.store = store or EventStore()
         self.kept = kept
 
     def emit(self, event: Event) -> None:
         event, at = self.kept(event), datetime.now(UTC)
-        seq = self.store.append(self.session_id, event, at)
-        _publish(self.session_id, {"seq": seq, **event.model_dump(mode="json"),
+        seq = self.store.append(self.conversation_id, event, at)
+        _publish(self.conversation_id, {"seq": seq, **event.model_dump(mode="json"),
                                    "at": at.isoformat()})
 
     def delta(self, turn: int, text: str) -> None:
-        _publish(self.session_id, {"delta": text, "turn": turn})
+        _publish(self.conversation_id, {"delta": text, "turn": turn})
 
 
 class RedisControls:
-    def __init__(self, session_id: str) -> None:
-        self.session_id = session_id
+    def __init__(self, conversation_id: str) -> None:
+        self.conversation_id = conversation_id
 
     def stopped(self) -> bool:
         try:
-            return bool(redis().exists(_stop_key(self.session_id)))
+            return bool(redis().exists(_stop_key(self.conversation_id)))
         except Exception:  # noqa: BLE001 — with Redis down nobody could have asked to stop
             return False
 
 
-def request_stop(session_id: str) -> None:
-    redis().set(_stop_key(session_id), "1", ex=STOP_SECONDS)
+def request_stop(conversation_id: str) -> None:
+    redis().set(_stop_key(conversation_id), "1", ex=STOP_SECONDS)
 
 
-def clear_stop(session_id: str) -> None:
+def clear_stop(conversation_id: str) -> None:
     try:
-        redis().delete(_stop_key(session_id))
+        redis().delete(_stop_key(conversation_id))
     except Exception:  # noqa: BLE001
-        log.warning("could not clear the stop for %s", session_id, exc_info=True)
+        log.warning("could not clear the stop for %s", conversation_id, exc_info=True)

@@ -2663,6 +2663,11 @@ export interface components {
              * @enum {string}
              */
             mode: "review_after" | "ask_first";
+            /**
+             * Conversation Version
+             * @default 0
+             */
+            conversation_version: number;
             /** Turns */
             turns: components["schemas"]["AuthoringTurnView"][];
             /**

@@ -26,7 +26,9 @@ from comeni_core.spell.marks import Mark
 from pydantic import BaseModel
 
 from mendel_api.agent import ask, build, change, console, data, read
+from mendel_api.agent.kinds import AgentKind, register
 from mendel_api.agent.tools import run_guarded
+from mendel_api.authoring.types import AgentName
 from mendel_api.db import session_scope
 from mendel_api.models import PipelineAuthoringSession
 
@@ -202,3 +204,15 @@ def stored(event: Event) -> Event:
             and event.view.get("kind") in SAMPLE_KINDS:
         return event.model_copy(update={"view": None})
     return event
+
+
+def _subject(conversation_id: str):
+    from mendel_api.agent.draft import DraftSubject
+
+    return DraftSubject.of(conversation_id, BUILDER.who)
+
+
+BUILDER_KIND = register(AgentKind(
+    name=AgentName.BUILDER, title="the builder", description=BUILDER, kept=stored, admit=admit,
+    person=person, request_of=request_of, subject=_subject))
+"""The builder, as the conversation service sees it (forge plan, slice 0)."""

@@ -11,7 +11,8 @@ import asyncio
 import json
 from collections.abc import AsyncIterator
 
-from mendel_api.agent import chat, record, view
+from mendel_api.agent import conversation as service
+from mendel_api.agent import record
 from mendel_api.settings import settings
 
 
@@ -26,22 +27,22 @@ def _event(flat: dict) -> str:
     return f"id: {flat['seq']}\ndata: {json.dumps(flat)}\n\n"
 
 
-def _working(session_id: str) -> bool:
-    return chat.working(view.turn_states(session_id))
+def _working(conversation_id: str) -> bool:
+    return service.working(service.turn_states(conversation_id))
 
 
-async def following(session_id: str, after: int, redis=None, *, follow: bool = True,
+async def following(conversation_id: str, after: int, redis=None, *, follow: bool = True,
                     keepalive: float = 15.0) -> AsyncIterator[str]:
     seen = after
     listener = None
     if follow:
         listener = (redis or async_redis()).pubsub()
-        await listener.subscribe(record.channel(session_id))
+        await listener.subscribe(record.channel(conversation_id))
     try:
-        for flat in await asyncio.to_thread(record.events, session_id, seen):
+        for flat in await asyncio.to_thread(record.events, conversation_id, seen):
             seen = flat["seq"]
             yield _event(flat)
-        busy = await asyncio.to_thread(_working, session_id)
+        busy = await asyncio.to_thread(_working, conversation_id)
         if not busy:
             yield "event: idle\ndata: {}\n\n"
         if listener is None:
@@ -50,7 +51,7 @@ async def following(session_id: str, after: int, redis=None, *, follow: bool = T
             message = await listener.get_message(ignore_subscribe_messages=True,
                                                  timeout=keepalive)
             if message is None:
-                now = await asyncio.to_thread(_working, session_id)
+                now = await asyncio.to_thread(_working, conversation_id)
                 if busy and not now:
                     yield "event: idle\ndata: {}\n\n"
                 busy = now
@@ -68,5 +69,5 @@ async def following(session_id: str, after: int, redis=None, *, follow: bool = T
                     yield "event: idle\ndata: {}\n\n"
     finally:
         if listener is not None:
-            await listener.unsubscribe(record.channel(session_id))
+            await listener.unsubscribe(record.channel(conversation_id))
             await listener.aclose()

@@ -89,8 +89,8 @@ def delete_draft(draft_id: str) -> Deleted:
         if live:
             raise ValueError(coded("MI0401", "a gate is running on this draft; let it finish, "
                                              "then delete the draft"))
-        sessions = list(db.scalars(sa.select(PipelineAuthoringSession.id)
-                                   .where(PipelineAuthoringSession.draft_id == draft_id)))
+        conversations = list(db.scalars(sa.select(PipelineAuthoringSession.conversation_id)
+                                        .where(PipelineAuthoringSession.draft_id == draft_id)))
         _hand_inherited_evidence_on(db, draft_id)
         rows = 0
         for subject in _SUBJECTS:
@@ -100,18 +100,19 @@ def delete_draft(draft_id: str) -> Deleted:
         for table in _AFTER:
             rows += db.execute(sa.text(f"DELETE FROM {table} WHERE draft_id = :d"),
                                {"d": draft_id}).rowcount
-        if sessions:
-            # The conversation's record goes with it: events hold the person's words.
-            rows += db.execute(sa.text("DELETE FROM agent_event "
-                                       "WHERE session_id = ANY(:s)"), {"s": sessions}).rowcount
-            rows += db.execute(sa.text("DELETE FROM pipeline_authoring_turn "
-                                       "WHERE session_id = ANY(:s)"), {"s": sessions}).rowcount
+        if conversations:
             rows += db.execute(sa.delete(PipelineAuthoringSession)
                                .where(PipelineAuthoringSession.draft_id == draft_id)).rowcount
-        # **After the sessions go, never before** (review finding 2): a reply being written now
-        # either waits on them and finds them gone, or is committed before this reads it.
-        cleared = (clear_replies(db, AiInvocation.session_id.in_(sessions), "deleted")
-                   if sessions else 0)
+            # The conversation goes with it: its events hold the person's words.
+            for table in ("agent_event", "agent_turn"):
+                rows += db.execute(sa.text(f"DELETE FROM {table} WHERE conversation_id = ANY(:c)"),
+                                   {"c": conversations}).rowcount
+            rows += db.execute(sa.text("DELETE FROM agent_conversation WHERE id = ANY(:c)"),
+                               {"c": conversations}).rowcount
+        # **After the conversations go, never before** (review finding 2): a reply being written
+        # now either waits on them and finds them gone, or is committed before this reads it.
+        cleared = (clear_replies(db, AiInvocation.conversation_id.in_(conversations), "deleted")
+                   if conversations else 0)
         rows += db.execute(sa.delete(GateRun).where(GateRun.draft_id == draft_id)).rowcount
         db.delete(draft)
         rows += 1

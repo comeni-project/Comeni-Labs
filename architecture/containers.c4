@@ -407,13 +407,13 @@ model {
   comeni.mendel.ai_worker -> providers 'sends prompts and gets typed answers from' {
     technology 'HTTP'
     metadata {
-      via 'mendel_api.agent.loop:run_builder_turn, mendel_api.services.forging_ai:draft_piece, mendel_api.services.rules_ai:propose'
+      via 'mendel_api.agent.conversation:run_agent_turn, mendel_api.services.forging_ai:draft_piece, mendel_api.services.rules_ai:propose'
     }
   }
   comeni.mendel.ai_worker -> comeni.ollama 'or sends them to the local models' {
     technology 'HTTP'
     metadata {
-      via 'mendel_api.agent.loop:run_builder_turn'
+      via 'mendel_api.agent.conversation:run_agent_turn'
     }
   }
   comeni.mendel.ai_worker -> comeni.mendel.inspect_child 'remeasures a sample when the agent applies a fix, in' {

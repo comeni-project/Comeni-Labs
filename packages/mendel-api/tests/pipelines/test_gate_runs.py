@@ -30,8 +30,8 @@ def clean():
     with session_scope() as session:
         session.execute(
             truncate(
-                "TRUNCATE TABLE gate_run, pipeline_authoring_turn, "
-                "agent_event, pipeline_authoring_session, pipeline_draft"
+                "TRUNCATE TABLE gate_run, agent_turn, agent_event, "
+                "pipeline_authoring_session, agent_conversation, pipeline_draft"
             )
         )
         for draft_id in ("d1", "d2"):

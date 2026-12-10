@@ -28,31 +28,47 @@ def draft_id(clean):
     return drafts.create(DraftGraph(), "record", "ana")
 
 
-def _session(draft: str) -> str:
-    return loop.start_session(draft, who="test")
+def _conversation(draft: str) -> str:
+    return loop.conversation_of(loop.start_session(draft, who="test"))
 
 
 def test_events_come_back_in_seq_order_after_a_cursor(draft_id, fake_redis):
-    session_id = _session(draft_id)
+    conversation_id = _conversation(draft_id)
     store = record.EventStore()
     for n, text in enumerate(["a", "b", "c"]):
-        assert store.append(session_id, Text(turn=1, text=text)) == n
-    assert [e["text"] for e in record.events(session_id)] == ["a", "b", "c"]
-    assert [e["seq"] for e in record.events(session_id, after=0)] == [1, 2]
-    first = record.events(session_id)[0]
+        assert store.append(conversation_id, Text(turn=1, text=text)) == n
+    assert [e["text"] for e in record.events(conversation_id)] == ["a", "b", "c"]
+    assert [e["seq"] for e in record.events(conversation_id, after=0)] == [1, 2]
+    first = record.events(conversation_id)[0]
     assert {k: v for k, v in first.items() if k != "at"} == {
         "seq": 0, "kind": "text", "turn": 1, "text": "a"}
     assert first["at"]
 
 
+def test_appending_bumps_the_conversation_not_the_session(draft_id, fake_redis):
+    from mendel_api.db import session_scope
+    from mendel_api.models import AgentConversation, PipelineAuthoringSession
+
+    session_id = loop.start_session(draft_id, who="test")
+    conversation_id = loop.conversation_of(session_id)
+    with session_scope() as db:
+        before = (db.get(AgentConversation, conversation_id).row_version,
+                  db.get(PipelineAuthoringSession, session_id).row_version)
+    record.EventStore().append(conversation_id, Text(turn=1, text="a"))
+    with session_scope() as db:
+        after = (db.get(AgentConversation, conversation_id).row_version,
+                 db.get(PipelineAuthoringSession, session_id).row_version)
+    assert after == (before[0] + 1, before[1])
+
+
 def test_two_appends_never_share_a_seq(draft_id, fake_redis):
-    session_id = _session(draft_id)
+    conversation_id = _conversation(draft_id)
     store = record.EventStore()
     seqs: list[int] = []
 
     def append(n: int) -> None:
         for i in range(5):
-            seqs.append(store.append(session_id, Text(turn=1, text=f"{n}-{i}")))
+            seqs.append(store.append(conversation_id, Text(turn=1, text=f"{n}-{i}")))
 
     threads = [threading.Thread(target=append, args=(n,)) for n in range(4)]
     for t in threads:
@@ -63,11 +79,11 @@ def test_two_appends_never_share_a_seq(draft_id, fake_redis):
 
 
 def test_the_sink_publishes_each_event_with_its_seq_and_each_delta(draft_id, fake_redis):
-    session_id = _session(draft_id)
+    conversation_id = _conversation(draft_id)
     listener = fake_redis.pubsub()
-    listener.subscribe(record.channel(session_id))
+    listener.subscribe(record.channel(conversation_id))
     listener.get_message(timeout=1)
-    sink = record.PostgresRedisSink(session_id)
+    sink = record.PostgresRedisSink(conversation_id)
     sink.delta(1, "Hel")
     sink.emit(Text(turn=1, text="Hello"))
     got = [json.loads(m["data"]) for m in iter(lambda: listener.get_message(timeout=1), None)]
@@ -77,38 +93,38 @@ def test_the_sink_publishes_each_event_with_its_seq_and_each_delta(draft_id, fak
 
 
 def test_a_redis_that_is_down_does_not_stop_the_record(draft_id, monkeypatch):
-    session_id = _session(draft_id)
+    conversation_id = _conversation(draft_id)
 
     class Down:
         def publish(self, *a):
             raise ConnectionError("redis is down")
 
     monkeypatch.setattr(record, "redis", lambda: Down())
-    sink = record.PostgresRedisSink(session_id)
+    sink = record.PostgresRedisSink(conversation_id)
     sink.delta(1, "x")
     sink.emit(Text(turn=1, text="kept"))
-    assert [e["text"] for e in record.events(session_id)] == ["kept"]
+    assert [e["text"] for e in record.events(conversation_id)] == ["kept"]
 
 
 def test_a_stop_is_read_once_then_cleared_at_the_next_turn(draft_id, fake_redis):
-    session_id = _session(draft_id)
-    controls = record.RedisControls(session_id)
+    conversation_id = _conversation(draft_id)
+    controls = record.RedisControls(conversation_id)
     assert controls.stopped() is False
-    record.request_stop(session_id)
+    record.request_stop(conversation_id)
     assert controls.stopped() is True
-    record.clear_stop(session_id)
+    record.clear_stop(conversation_id)
     assert controls.stopped() is False
 
 
 def test_typed_events_read_back_as_the_cores_events(draft_id, fake_redis):
-    session_id = _session(draft_id)
+    conversation_id = _conversation(draft_id)
     store = record.EventStore()
     written = [Said(turn=0, text="hi"), Text(turn=1, text="hello"),
                Ended(turn=1, reason=TurnEnd.ANSWERED)]
     for event in written:
-        store.append(session_id, event)
-    assert record.typed(session_id) == written
-    assert record.typed(session_id, before_turn=1) == written[:1]
+        store.append(conversation_id, event)
+    assert record.typed(conversation_id) == written
+    assert record.typed(conversation_id, before_turn=1) == written[:1]
 
 
 def test_blocks_are_projected_from_events_for_the_old_screen():

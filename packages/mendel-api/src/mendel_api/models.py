@@ -482,7 +482,7 @@ class AgentEvent(Base):
     above are only envelopes (state, revisions, the call that answered). Text a model is still
     writing is not here: it streams over Redis and lands as one `text` event when complete.
 
-    `seq` is unique per session, so the order is explicit, as `PipelineAuthoringTurn.seq` is.
+    `seq` is unique per conversation, so the order is explicit, as `AgentTurn.seq` is.
     `body` is the event as `comeni_ai.agent.events` declares it, without its `kind` and `turn`,
     which are columns.
     """

@@ -18,7 +18,7 @@ def clean_invocations():
     from mendel_api.db import session_scope
 
     tables = (
-        "ai_invocation, pipeline_authoring_turn"
+        "ai_invocation, agent_turn"
     )
     with session_scope() as session:
         session.execute(truncate(f"TRUNCATE TABLE {tables}"))

@@ -9,7 +9,7 @@ from comeni_ai.agent.events import Used
 from comeni_ai.client import ModelUnavailableError, Usage
 from comeni_core.diagnostics import coded
 from comeni_core.plan.draft import DraftGraph
-from mendel_api.agent import loop, record
+from mendel_api.agent import conversation, loop, record
 from mendel_api.db import session_scope
 from mendel_api.models import AiInvocation
 from mendel_api.services import drafts
@@ -21,7 +21,7 @@ pytestmark = pytest.mark.skipif(not reachable(), reason="no database")
 
 
 def _talked(monkeypatch, turns=("first thing", "second thing")) -> str:
-    monkeypatch.setattr(loop, "model_access", lambda: object())
+    monkeypatch.setattr(conversation, "model_access", lambda _kind: object())
     session_id = loop.start_session(drafts.create(DraftGraph(), "compact", "ana"), who="ana")
     for words in turns:
         seq = loop.add_person_turn(session_id, words)
@@ -31,7 +31,7 @@ def _talked(monkeypatch, turns=("first thing", "second thing")) -> str:
 
 
 def _compactions(session_id):
-    return [e for e in record.events(session_id) if e["kind"] == "compaction"]
+    return [e for e in record.events(loop.conversation_of(session_id)) if e["kind"] == "compaction"]
 
 
 def test_compact_summarises_the_conversation_and_calls_no_agent(clean, monkeypatch):
@@ -47,7 +47,7 @@ def test_compact_summarises_the_conversation_and_calls_no_agent(clean, monkeypat
     assert (compaction["first"], compaction["last"]) == (0, seq - 1)
     with session_scope() as db:
         purposes = db.scalars(select(AiInvocation.purpose).where(
-            AiInvocation.session_id == session_id)).all()
+            AiInvocation.conversation_id == loop.conversation_of(session_id))).all()
     assert purposes.count("compaction") == 1
 
 
@@ -70,7 +70,7 @@ def test_the_next_turn_reads_the_summary_in_place_of_what_it_covers(clean, monke
 
 def test_a_full_context_is_compacted_before_the_turn_answers(clean, monkeypatch):
     session_id = _talked(monkeypatch)
-    record.PostgresRedisSink(session_id).emit(
+    record.PostgresRedisSink(loop.conversation_of(session_id)).emit(
         Used(turn=3, input=160_000, output=10, cached=None, window=200_000))
     seq = loop.add_person_turn(session_id, "go on")
     script = ScriptedAgentTransport([AgentReply(text="Summary so far."),
@@ -86,7 +86,7 @@ def test_a_full_context_is_compacted_before_the_turn_answers(clean, monkeypatch)
 
 def test_a_context_with_room_is_not_compacted(clean, monkeypatch):
     session_id = _talked(monkeypatch)
-    record.PostgresRedisSink(session_id).emit(
+    record.PostgresRedisSink(loop.conversation_of(session_id)).emit(
         Used(turn=3, input=40_000, output=10, cached=None, window=200_000))
     seq = loop.add_person_turn(session_id, "go on")
     script = ScriptedAgentTransport([AgentReply(text="Going on.")])
@@ -111,13 +111,14 @@ def test_an_empty_summary_is_refused(clean, monkeypatch):
     seq = loop.add_person_turn(session_id, "/compact")
     assert loop.run_turn(session_id, seq, transport=ScriptedAgentTransport(
         [AgentReply(text="   ")])) == "failed"
-    [ended] = [e for e in record.events(session_id) if e["kind"] == "turn_end" and e["turn"] == seq]
+    [ended] = [e for e in record.events(loop.conversation_of(session_id))
+               if e["kind"] == "turn_end" and e["turn"] == seq]
     assert ended["code"] == "MI0234"
 
 
 def test_an_automatic_compaction_that_fails_lets_the_turn_answer(clean, monkeypatch):
     session_id = _talked(monkeypatch)
-    record.PostgresRedisSink(session_id).emit(
+    record.PostgresRedisSink(loop.conversation_of(session_id)).emit(
         Used(turn=3, input=180_000, output=10, cached=None, window=200_000))
     seq = loop.add_person_turn(session_id, "go on")
     usage = Usage(model="fake/test", duration_ms=1, input_tokens=1, output_tokens=1)

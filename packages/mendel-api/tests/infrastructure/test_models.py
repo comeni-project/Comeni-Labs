@@ -56,7 +56,9 @@ def test_the_registry_is_not_in_the_database():
         "gate_run",
         "ai_invocation",
         "pipeline_authoring_session",
-        "pipeline_authoring_turn",
+        # Forge plan, slice 0: a conversation with an agent, owning its turns and events.
+        "agent_conversation",
+        "agent_turn",
         # Step 2 of the agent rework: a conversation's record, which the turn rows' blocks were.
         # Workflow state about one draft, deleted with it; never the registry, never a run.
         "agent_event",
@@ -244,9 +246,12 @@ def test_an_authoring_row_carries_no_sample_no_path_and_no_credential():
             # Part F: retired workflow status.
             "retired",
             "retirement_reason",
-            # Step 2, slice 5: whether the agent asks before it changes the pipeline.
-            "mode",
+            # Forge plan, slice 0: the conversation about this draft (its mode moved there).
+            "conversation_id",
         },
+        # Forge plan, slice 0: a conversation with an agent. Who, when, which agent, and whether
+        # it asks before it changes anything: no content of its own.
+        "agent_conversation": {"id", "agent", "mode", "row_version", "who", "created_at"},
         # #511: an analysis's data. **The level-0 exception to invariant 15, by the operator's
         # decision (11-12 for sample names, 11-15 for paths):** the folders a person ticked, every
         # file in them by path, the samples they pair into by name and what was measured on each,
@@ -257,9 +262,9 @@ def test_an_authoring_row_carries_no_sample_no_path_and_no_credential():
             "references", "columns", "revision",
             "updated_at",
         },
-        "pipeline_authoring_turn": {
+        "agent_turn": {
             "id",
-            "session_id",
+            "conversation_id",
             "seq",
             "role",
             "state",
@@ -273,7 +278,7 @@ def test_an_authoring_row_carries_no_sample_no_path_and_no_credential():
         # `body` holds the person's words, the agent's text, tool calls and results; **a result
         # whose view can carry sample names is kept without its view** (`builder.stored`), so no
         # sample name, path or file content is logged here. A failure keeps its declared code.
-        "agent_event": {"id", "session_id", "seq", "turn_seq", "kind", "body", "at"},
+        "agent_event": {"id", "conversation_id", "seq", "turn_seq", "kind", "body", "at"},
     }
     tables = {t.__tablename__: t for t in vars(m).values() if hasattr(t, "__tablename__")}
     assert set(declared) <= set(tables), "the authoring tables moved"

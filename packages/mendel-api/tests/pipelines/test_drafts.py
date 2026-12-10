@@ -226,14 +226,17 @@ def test_a_pipeline_built_in_a_conversation_names_it_and_a_drawn_one_does_not(cl
     The row names the conversation, so it can open there; a pipeline drawn by hand names none."""
     from datetime import UTC, datetime
 
+    from mendel_api.agent import conversation
+    from mendel_api.authoring.types import AgentName
     from mendel_api.db import session_scope
     from mendel_api.models import PipelineAuthoringSession
 
     talked = client.post("/api/pipeline/drafts", json={"graph": SPINE}).json()["id"]
     drawn = client.post("/api/pipeline/drafts", json={"graph": SPINE}).json()["id"]
+    talk = conversation.start(AgentName.BUILDER, "ana")
     with session_scope() as db:
         db.add(PipelineAuthoringSession(
-            id="listing-" + talked[:24], draft_id=talked, who="ana",
+            id="listing-" + talked[:24], draft_id=talked, conversation_id=talk, who="ana",
             created_at=datetime.now(UTC), updated_at=datetime.now(UTC)))
 
     assert _row(client, talked)["session"] == "listing-" + talked[:24]

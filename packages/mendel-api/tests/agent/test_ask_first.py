@@ -5,7 +5,7 @@ from comeni_ai.agent import AgentReply, ScriptedAgentTransport, ToolCall
 from comeni_core.plan.draft import DraftGraph
 from fastapi.testclient import TestClient
 from mendel_api import jobs
-from mendel_api.agent import chat, loop, record
+from mendel_api.agent import chat, conversation, loop, record
 from mendel_api.main import create_app
 from mendel_api.services import decisions, drafts
 from mendel_api_tests.building import clean as clean
@@ -32,7 +32,7 @@ def queued(monkeypatch):
 
 
 def _asking_session(monkeypatch) -> tuple[str, str]:
-    monkeypatch.setattr(loop, "model_access", lambda: object())
+    monkeypatch.setattr(conversation, "model_access", lambda _kind: object())
     draft = drafts.create(DraftGraph(), "ask first", "ana")
     decisions.import_goal(draft, Goal.model_validate(example_mapping()), who="ana")
     session_id = loop.start_session(draft, who="ana")
@@ -57,11 +57,12 @@ def test_a_change_waits_on_a_card_and_nothing_is_written(clean, monkeypatch):
     script = ScriptedAgentTransport([_choose()])
     assert loop.run_turn(session_id, seq, transport=script) == "waiting"
     assert _producers(draft) == []
-    [card] = [e for e in record.events(session_id) if e["kind"] == "card"]
+    [card] = [e for e in record.events(loop.conversation_of(session_id)) if e["kind"] == "card"]
     assert card["card"] == "permission"
     [held] = card["body"]["calls"]
     assert (held["name"], held["because"]) == ("choose_tool", "little memory")
-    results = [e["name"] for e in record.events(session_id) if e["kind"] == "tool_result"]
+    results = [e["name"] for e in record.events(loop.conversation_of(session_id))
+               if e["kind"] == "tool_result"]
     assert results == ["read_goal"], "the read ran"
 
 
@@ -72,7 +73,7 @@ def test_allowing_writes_the_change_and_the_turn_goes_on(clean, monkeypatch, que
     client = TestClient(create_app())
     allowed = client.post(f"{BASE}/{session_id}/turns/{seq}/permission", json={"allow": True})
     assert allowed.status_code == 202, allowed.text
-    assert queued[-1] == ("run_builder_turn", (session_id, seq, True))
+    assert queued[-1] == ("run_agent_turn", (loop.conversation_of(session_id), seq, True))
     assert loop.run_turn(session_id, seq, transport=ScriptedAgentTransport(
         [AgentReply(text="Switched to HISAT2.")]), resume=True) == "answered"
     assert _producers(draft) == [(HISAT2, "model")], "allowed, and still the AI's choice"
@@ -97,7 +98,7 @@ def test_writing_instead_declines_and_the_message_is_answered(clean, monkeypatch
     seq = loop.add_person_turn(session_id, "use HISAT2")
     loop.run_turn(session_id, seq, transport=ScriptedAgentTransport([_choose()]))
     later, _ = asyncio.run(chat.say(session_id, "actually, keep STAR"))
-    declined = [e for e in record.events(session_id)
+    declined = [e for e in record.events(loop.conversation_of(session_id))
                 if e["kind"] == "tool_result" and e["turn"] == seq and not e["ok"]]
     assert [e["name"] for e in declined] == ["choose_tool"]
     read = TestClient(create_app()).get(f"{BASE}/{session_id}").json()

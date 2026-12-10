@@ -267,16 +267,16 @@ def _asks_for_data(d: str) -> str:
     from comeni_ai.agent.events import Card, Ended, TurnEnd
     from mendel_api.agent import loop, record
     from mendel_api.authoring.types import TurnState
-    from mendel_api.models import PipelineAuthoringTurn
+    from mendel_api.models import AgentTurn
     from sqlalchemy import select
 
     session = loop.start_session(d, who="ana")
     seq = loop.add_person_turn(session, "count genes")
     with session_scope() as db:
-        turn = db.scalar(select(PipelineAuthoringTurn).where(
-            PipelineAuthoringTurn.session_id == session, PipelineAuthoringTurn.seq == seq))
+        turn = db.scalar(select(AgentTurn).where(
+            AgentTurn.conversation_id == loop.conversation_of(session), AgentTurn.seq == seq))
         turn.state = TurnState.ANSWERED.value
-    sink = record.PostgresRedisSink(session)
+    sink = record.PostgresRedisSink(loop.conversation_of(session))
     sink.emit(Card(turn=seq, card="question", body={
         "kind": "asked", "id": "q1", "shape": "data", "question": "Which reads?",
         "options": [], "unit": ""}))
@@ -451,7 +451,7 @@ def test_the_agent_hears_data_change_until_it_has_built(clean, client, root, mon
 
     from mendel_api.agent import chat, loop
     from mendel_api.authoring.types import TurnState
-    from mendel_api.models import PipelineAuthoringTurn
+    from mendel_api.models import AgentTurn
     from sqlalchemy import select
 
     said = []
@@ -460,8 +460,8 @@ def test_the_agent_hears_data_change_until_it_has_built(clean, client, root, mon
         said.append(text)
         seq = loop.add_person_turn(session_id, text)
         with session_scope() as db:  # the agent answers, and builds nothing
-            for turn in db.scalars(select(PipelineAuthoringTurn).where(
-                    PipelineAuthoringTurn.session_id == session_id)):
+            for turn in db.scalars(select(AgentTurn).where(
+                    AgentTurn.conversation_id == loop.conversation_of(session_id))):
                 turn.state = TurnState.ANSWERED.value
         return seq, True
 

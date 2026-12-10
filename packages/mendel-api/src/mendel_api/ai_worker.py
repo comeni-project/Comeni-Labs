@@ -13,7 +13,7 @@ limit.
 from arq.connections import RedisSettings
 from arq.worker import func
 
-from mendel_api.agent import loop
+from mendel_api.agent import conversation, loop  # noqa: F401 — loop registers the builder
 from mendel_api.jobs import AI_QUEUE
 from mendel_api.services import forge_review, forging_ai, proposals
 from mendel_api.settings import settings
@@ -31,7 +31,7 @@ class AIWorkerSettings:
         # The builder agent (#463): one turn per person's message. It crosses the
         # `builder_agent` door, and runs the engine's tools in-process between model calls
         # (resolve, compile), each inside this job's timeout.
-        func(loop.run_builder_turn, keep_result=0),
+        func(conversation.run_agent_turn, keep_result=0),
         # The forge's calls (MVP 3, #364) cross the `forge_drafting` door: public module files
         # and registry ids, never lab data. **No kept result**: a kept one would hold the draft's
         # job id, and refuse the next draft of that piece for as long as ARQ keeps it.

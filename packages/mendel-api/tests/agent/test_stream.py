@@ -48,7 +48,7 @@ async def _take(generator, n: int) -> list[str]:
 
 
 def test_the_stream_sends_recorded_events_after_the_cursor(clean):
-    session_id = _session()
+    session_id = loop.conversation_of(_session())
     sink = record.PostgresRedisSink(session_id)
     for text in ("a", "b", "c"):
         sink.emit(Text(turn=1, text=text))
@@ -61,7 +61,7 @@ def test_the_stream_sends_recorded_events_after_the_cursor(clean):
 
 
 def test_live_events_and_deltas_follow_and_nothing_is_sent_twice(clean):
-    session_id = _session()
+    session_id = loop.conversation_of(_session())
     server = FakeServer()
     redis = FakeAsyncRedis(server=server, decode_responses=True)
     sync = __import__("fakeredis").FakeRedis(server=server, decode_responses=True)
@@ -97,12 +97,12 @@ def test_stop_sets_the_flag_the_loop_reads(clean):
     client = TestClient(create_app())
     answered = client.post(f"/api/pipeline/authoring/{session_id}/stop")
     assert answered.status_code == 202, answered.text
-    assert record.RedisControls(session_id).stopped() is True
+    assert record.RedisControls(loop.conversation_of(session_id)).stopped() is True
 
 
 def test_the_stream_route_answers_with_server_sent_events(clean):
     session_id = _session()
-    record.PostgresRedisSink(session_id).emit(Text(turn=1, text="hi"))
+    record.PostgresRedisSink(loop.conversation_of(session_id)).emit(Text(turn=1, text="hi"))
     client = TestClient(create_app())
     with client.stream("GET", f"/api/pipeline/authoring/{session_id}/events/stream",
                        params={"after": -1, "follow": False}) as answered:

@@ -257,6 +257,8 @@ class AuthoringSessionView(BaseModel):
     model: str | None = None
     """The model the builder talks to, as Settings names it; shown in the chat's input."""
     mode: Literal["review_after", "ask_first"] = "review_after"
+    conversation_version: int = 0
+    """Moves with every turn and event of the session's conversation."""
     """Whether the agent asks before it changes the pipeline (*Ask first*)."""
     turns: list[AuthoringTurnView]
     events: list[AgentEventView] = []
@@ -474,7 +476,8 @@ async def answer_question(session_id: str, question_id: str,
     response_class=StreamingResponse,
 )
 async def follow_events(session_id: str, after: int = -1, follow: bool = True) -> StreamingResponse:
-    return StreamingResponse(agent_follow.following(session_id, after, follow=follow),
+    conversation_id = await run_in_threadpool(loop.conversation_of, session_id)
+    return StreamingResponse(agent_follow.following(conversation_id, after, follow=follow),
                              media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
@@ -486,7 +489,8 @@ async def follow_events(session_id: str, after: int = -1, follow: bool = True) -
     status_code=status.HTTP_202_ACCEPTED,
 )
 async def stop_turn(session_id: str) -> None:
-    await run_in_threadpool(record.request_stop, session_id)
+    conversation_id = await run_in_threadpool(loop.conversation_of, session_id)
+    await run_in_threadpool(record.request_stop, conversation_id)
 
 
 class SetMode(BaseModel):

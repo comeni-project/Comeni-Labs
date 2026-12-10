@@ -6,9 +6,9 @@ from comeni_ai.agent import AgentReply, ScriptedAgentTransport, ToolCall
 from comeni_ai.client import ModelUnavailableError
 from comeni_core.diagnostics import coded
 from comeni_core.plan.draft import DraftGraph
-from mendel_api.agent import builder, loop, record
+from mendel_api.agent import builder, conversation, loop, record
 from mendel_api.db import session_scope
-from mendel_api.models import AiInvocation, PipelineAuthoringTurn
+from mendel_api.models import AgentTurn, AiInvocation
 from mendel_api.services import drafts
 from mendel_api.settings import settings
 from mendel_api_tests.blocks import blocks_of
@@ -30,17 +30,18 @@ def _say(text) -> AgentReply:
 
 def _blocks(session_id, seq) -> list[dict]:
     """The turn as the old screen's blocks, projected from its events."""
-    return blocks_of([e for e in record.events(session_id) if e["turn"] == seq])
+    return blocks_of([e for e in record.events(loop.conversation_of(session_id))
+                      if e["turn"] == seq])
 
 
-def _turn(session_id, seq) -> PipelineAuthoringTurn:
+def _turn(session_id, seq) -> AgentTurn:
     with session_scope() as db:
-        return db.scalar(select(PipelineAuthoringTurn).where(
-            PipelineAuthoringTurn.session_id == session_id, PipelineAuthoringTurn.seq == seq))
+        return db.scalar(select(AgentTurn).where(
+            AgentTurn.conversation_id == loop.conversation_of(session_id), AgentTurn.seq == seq))
 
 
 def _started(monkeypatch, replies, text="gene counts from my RNA-seq reads"):
-    monkeypatch.setattr(loop, "model_access", lambda: object())
+    monkeypatch.setattr(conversation, "model_access", lambda _kind: object())
     script = ScriptedAgentTransport(replies)
     session_id = loop.start_session(drafts.create(DraftGraph(), "agent", "ana"), who="ana")
     seq = loop.add_person_turn(session_id, text)
@@ -57,7 +58,8 @@ def test_a_turn_calls_tools_then_replies(clean, monkeypatch):
         ("tool", "read_goal", True), ("message", None, None)]
     assert blocks[-1]["text"] == "Here is what I built"
     with session_scope() as db:
-        calls = db.scalars(select(AiInvocation).where(AiInvocation.session_id == session_id)).all()
+        calls = db.scalars(select(AiInvocation).where(
+            AiInvocation.conversation_id == loop.conversation_of(session_id))).all()
     assert [(c.agent, c.purpose, c.state) for c in calls] == [("builder", "agent", "succeeded")] * 2
 
 
@@ -71,9 +73,9 @@ def test_the_agent_narrates_and_the_running_tool_shows_while_it_runs(clean, monk
 
     def watching(toolset, ctx, name, arguments):
         with session_scope() as db:
-            turn = db.scalars(select(PipelineAuthoringTurn).where(
-                PipelineAuthoringTurn.session_id == ctx.session_id)
-                .order_by(PipelineAuthoringTurn.seq.desc())).first()
+            turn = db.scalars(select(AgentTurn).where(
+                AgentTurn.conversation_id == loop.conversation_of(ctx.session_id))
+                .order_by(AgentTurn.seq.desc())).first()
             if name == "read_goal":
                 seen.append(_blocks(ctx.session_id, turn.seq))
         return real(toolset, ctx, name, arguments)
@@ -126,7 +128,7 @@ def test_a_tool_line_names_the_step_it_touched(clean, monkeypatch):
     from mendel_resolver.goal import Goal
     from support.example import example_mapping
 
-    monkeypatch.setattr(loop, "model_access", lambda: object())
+    monkeypatch.setattr(conversation, "model_access", lambda _kind: object())
     session_id = loop.start_session(drafts.create(DraftGraph(), "agent", "ana"), who="ana")
     with session_scope() as db:
         from mendel_api.models import PipelineAuthoringSession
@@ -198,7 +200,7 @@ def test_a_provider_failure_fails_the_turn_with_its_code(clean, monkeypatch):
                      on_delta=None):
             raise ModelUnavailableError(coded("MA0007", "fake/test: unreachable"))
 
-    monkeypatch.setattr(loop, "model_access", lambda: object())
+    monkeypatch.setattr(conversation, "model_access", lambda _kind: object())
     session_id = loop.start_session(drafts.create(DraftGraph(), "agent", "ana"), who="ana")
     seq = loop.add_person_turn(session_id, "hello")
     loop.run_turn(session_id, seq, transport=Down())
@@ -216,7 +218,7 @@ def test_a_reached_usage_limit_says_so_rather_than_did_not_answer(clean, monkeyp
             raise ModelUnavailableError(coded(
                 "MA0010", "the model's usage limit is reached; it resets at 22:28 UTC"))
 
-    monkeypatch.setattr(loop, "model_access", lambda: object())
+    monkeypatch.setattr(conversation, "model_access", lambda _kind: object())
     session_id = loop.start_session(drafts.create(DraftGraph(), "agent", "ana"), who="ana")
     seq = loop.add_person_turn(session_id, "hello")
     loop.run_turn(session_id, seq, transport=Limited())
@@ -237,7 +239,7 @@ def test_asking_ends_the_turn_with_the_question(clean, monkeypatch):
 
 
 def test_no_model_configured_says_so_and_calls_nothing(clean, monkeypatch):
-    monkeypatch.setattr(loop, "model_access", lambda: None)
+    monkeypatch.setattr(conversation, "model_access", lambda _kind: None)
     script = ScriptedAgentTransport([_say("never sent")])
     session_id = loop.start_session(drafts.create(DraftGraph(), "agent", "ana"), who="ana")
     seq = loop.add_person_turn(session_id, "gene counts")
@@ -268,7 +270,8 @@ def test_each_model_call_records_protocol_v4_and_its_tool_definitions(clean, mon
     with session_scope() as db:
         import json
         recorded = db.scalars(select(AiInvocation).where(
-            AiInvocation.session_id == session_id).order_by(AiInvocation.started_at)).all()
+            AiInvocation.conversation_id == loop.conversation_of(session_id))
+            .order_by(AiInvocation.started_at)).all()
     assert len(recorded) == 2
     assert all(i.prompt_id == "builder.agent.v8" and i.prompt_version == "v8" for i in recorded)
     assert all({"tool_specs", "tool_choice"} <= set(i.input_digests) for i in recorded)
@@ -294,7 +297,7 @@ def test_a_sessions_turns_run_one_at_a_time(clean, monkeypatch):
     import sqlalchemy as sa
     from mendel_api.db import engine
 
-    monkeypatch.setattr(loop, "model_access", lambda: object())
+    monkeypatch.setattr(conversation, "model_access", lambda _kind: object())
     session_id = loop.start_session(drafts.create(DraftGraph(), "agent", "ana"), who="ana")
     seq = loop.add_person_turn(session_id, "gene counts")
     done = threading.Event()
@@ -353,8 +356,8 @@ def test_a_passing_provider_failure_is_tried_again_and_each_try_recorded(clean, 
     turn again re-spent every earlier round's tokens. The call is tried again, a bounded number
     of times with a growing wait, and every try is its own `ai_invocation` row."""
     waits = []
-    monkeypatch.setattr(loop, "_wait", waits.append)
-    monkeypatch.setattr(loop, "model_access", lambda: object())
+    monkeypatch.setattr(conversation, "_wait", waits.append)
+    monkeypatch.setattr(conversation, "model_access", lambda _kind: object())
 
     class Flaky:
         def __init__(self):
@@ -376,20 +379,21 @@ def test_a_passing_provider_failure_is_tried_again_and_each_try_recorded(clean, 
     assert _turn(session_id, seq).state == "answered"
     assert flaky.calls == 3 and len(waits) == 2 and waits[1] > waits[0]
     with session_scope() as db:
-        rows = db.scalars(select(AiInvocation).where(AiInvocation.session_id == session_id)).all()
+        rows = db.scalars(select(AiInvocation).where(
+            AiInvocation.conversation_id == loop.conversation_of(session_id))).all()
     assert sorted(r.failure_code or "" for r in rows) == ["", "MA0007", "MA0007"]
 
 
 def test_a_reached_usage_limit_is_not_tried_again(clean, monkeypatch):
     waits = []
-    monkeypatch.setattr(loop, "_wait", waits.append)
+    monkeypatch.setattr(conversation, "_wait", waits.append)
 
     class Limited:
         def converse(self, access, messages, tools, *, tool_choice=None, cache_key=None,
                      on_delta=None):
             raise ModelUnavailableError(coded("MA0010", "the model's usage limit is reached"))
 
-    monkeypatch.setattr(loop, "model_access", lambda: object())
+    monkeypatch.setattr(conversation, "model_access", lambda _kind: object())
     session_id = loop.start_session(drafts.create(DraftGraph(), "agent", "ana"), who="ana")
     seq = loop.add_person_turn(session_id, "gene counts")
     loop.run_turn(session_id, seq, transport=Limited())
@@ -433,7 +437,8 @@ def test_a_result_that_can_carry_sample_names_is_recorded_without_its_view():
 
 def test_a_read_facts_result_reaches_the_database_without_its_view(clean, monkeypatch):
     session_id, seq, script = _started(monkeypatch, [_call("read_facts"), _say("ok")])
-    [result] = [e for e in record.events(session_id) if e["kind"] == "tool_result"]
+    [result] = [e for e in record.events(loop.conversation_of(session_id))
+                if e["kind"] == "tool_result"]
     assert result["name"] == "read_facts" and result["ok"] is True
     assert result["view"] is None
     [sent] = [m for m in script.sent[1] if m["role"] == "tool"]
@@ -443,18 +448,18 @@ def test_a_read_facts_result_reaches_the_database_without_its_view(clean, monkey
 def test_usage_carries_the_models_window_when_known(clean, monkeypatch):
     from comeni_ai.client import Usage
 
-    monkeypatch.setattr(loop, "context_window", lambda model: 128_000)
+    monkeypatch.setattr(conversation, "context_window", lambda model: 128_000)
     usage = Usage(model="fake/test", duration_ms=1, input_tokens=900, output_tokens=12)
     session_id, _, _ = _started(monkeypatch, [AgentReply(text="ok", usage=usage)])
-    [used] = [e for e in record.events(session_id) if e["kind"] == "usage"]
+    [used] = [e for e in record.events(loop.conversation_of(session_id)) if e["kind"] == "usage"]
     assert (used["input"], used["window"]) == (900, 128_000)
 
 
 def test_usage_has_no_window_when_the_model_is_unknown(clean, monkeypatch):
     from comeni_ai.client import Usage
 
-    monkeypatch.setattr(loop, "context_window", lambda model: None)
+    monkeypatch.setattr(conversation, "context_window", lambda model: None)
     usage = Usage(model="fake/test", duration_ms=1, input_tokens=900, output_tokens=12)
     session_id, _, _ = _started(monkeypatch, [AgentReply(text="ok", usage=usage)])
-    [used] = [e for e in record.events(session_id) if e["kind"] == "usage"]
+    [used] = [e for e in record.events(loop.conversation_of(session_id)) if e["kind"] == "usage"]
     assert used["window"] is None

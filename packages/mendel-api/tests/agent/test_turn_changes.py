@@ -6,7 +6,7 @@ import pytest
 from comeni_ai.agent import AgentReply, ScriptedAgentTransport, ToolCall
 from comeni_core.plan.draft import DraftGraph
 from fastapi.testclient import TestClient
-from mendel_api.agent import loop, record
+from mendel_api.agent import conversation, loop, record
 from mendel_api.db import session_scope
 from mendel_api.main import create_app
 from mendel_api.models import PipelineDraft
@@ -93,7 +93,7 @@ def test_a_change_made_again_since_is_not_revoked_and_nothing_moves(clean):
 
 def test_a_turn_that_changed_the_pipeline_ends_with_what_it_changed(clean, monkeypatch):
     draft = _draft()
-    monkeypatch.setattr(loop, "model_access", lambda: object())
+    monkeypatch.setattr(conversation, "model_access", lambda _kind: object())
     session_id = loop.start_session(draft, who="ana")
     first = loop.add_person_turn(session_id, "build it")
     loop.run_turn(session_id, first, transport=ScriptedAgentTransport([
@@ -108,7 +108,7 @@ def test_a_turn_that_changed_the_pipeline_ends_with_what_it_changed(clean, monke
         AgentReply(text="Switched to HISAT2."),
     ])
     loop.run_turn(session_id, seq, transport=script)
-    cards = [e for e in record.events(session_id) if e["kind"] == "card"
+    cards = [e for e in record.events(loop.conversation_of(session_id)) if e["kind"] == "card"
              and e["card"] == "files_changed"]
     changed = cards[-1]
     assert changed["turn"] == seq
@@ -122,12 +122,12 @@ def test_a_turn_that_changed_the_pipeline_ends_with_what_it_changed(clean, monke
 
 def test_a_turn_that_changed_nothing_says_nothing_about_it(clean, monkeypatch):
     draft = _draft()
-    monkeypatch.setattr(loop, "model_access", lambda: object())
+    monkeypatch.setattr(conversation, "model_access", lambda _kind: object())
     session_id = loop.start_session(draft, who="ana")
     seq = loop.add_person_turn(session_id, "what is this?")
     loop.run_turn(session_id, seq,
                   transport=ScriptedAgentTransport([AgentReply(text="A pipeline.")]))
-    assert not [e for e in record.events(session_id) if e["kind"] == "card"]
+    assert not [e for e in record.events(loop.conversation_of(session_id)) if e["kind"] == "card"]
 
 
 def test_the_revoke_route_takes_back_a_turns_changes_and_rebuilds(clean, monkeypatch):
@@ -167,7 +167,7 @@ class _FailsAfter:
 
 def _built_then_failing_switch(monkeypatch):
     draft = _draft()
-    monkeypatch.setattr(loop, "model_access", lambda: object())
+    monkeypatch.setattr(conversation, "model_access", lambda _kind: object())
     session_id = loop.start_session(draft, who="ana")
     first = loop.add_person_turn(session_id, "build it")
     loop.run_turn(session_id, first, transport=ScriptedAgentTransport([
@@ -204,8 +204,9 @@ def test_retry_goes_on_from_a_failed_turn_that_changed_something(clean, monkeypa
 
     monkeypatch.setattr(jobs, "enqueue", enqueue)
     asyncio.run(chat.retry(session_id, seq))
-    assert queued[-1] == (session_id, seq, False), "it goes on, holding nothing back"
-    kept = [e["name"] for e in record.events(session_id)
+    assert queued[-1] == (loop.conversation_of(session_id), seq, False), \
+        "it goes on, holding nothing back"
+    kept = [e["name"] for e in record.events(loop.conversation_of(session_id))
             if e["kind"] == "tool_result" and e["turn"] == seq]
     assert kept == ["choose_tool"], "what the turn did is kept"
     script = ScriptedAgentTransport([AgentReply(text="Switched to HISAT2.")])
@@ -222,7 +223,7 @@ def test_the_session_says_which_changes_can_still_be_taken_back(clean, monkeypat
     [change] = decisions.changes_since(draft, start, who=AGENT)
     from comeni_ai.agent.events import Card
 
-    record.PostgresRedisSink(session_id).emit(Card(
+    record.PostgresRedisSink(loop.conversation_of(session_id)).emit(Card(
         turn=1, card="files_changed", body={"since": start, "changes": [change]}))
     client = TestClient(create_app())
     assert client.get(f"/api/pipeline/authoring/{session_id}").json()["revocable"] == [
