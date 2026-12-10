@@ -95,20 +95,33 @@ what works.
 
 **`Proposal`**, the root object:
 
-- `id`, `tool`, `modules` (each a source and path; one or more), `reason`, `state`, `draft`,
-  `tests`, `pull_request`, `depends_on` (other open proposals whose drafts its assembly reads, as
+- `id`, `tool`, `modules` (each a source and path; one or more), `reason`, `state`, `drafts`
+  (one `ContractDraft` per module, since each module has its own contract and registry files;
+  item keys are per module), `tests`, `pull_request`, `depends_on` (other open proposals whose drafts its assembly reads, as
   `forge_adaptation.depends_on` does today), `opened_by`, `opened_at`.
 - `reason` is closed: `Import`, `Update(held_commit, upstream_commit)` or `Recreate` (from scratch,
-  ignoring the registry's current contract).
+  ignoring the registry's current contract). An update starts from the registry's contract,
+  seeded as the registry's proposals; the agent revises only the items the upstream change
+  affects.
 - `state` is closed: `drafting` (the agent is working: proposing, assembling, testing),
-  `reviewing` (waiting on a person), `in_review` (pull request open), `merged`, `closed`
-  (abandoned or superseded) and `failed` (a step failed and says why). Tests are not a state:
-  they run while drafting and again after a change, and their latest result is part of the
-  proposal. An invalid move raises a typed refusal carrying a diagnostic code.
+  `reviewing` (waiting on a person), `in_review` (pull request open), `merged` and `closed`.
+  The legal moves are a plain table inside `Proposal` (state × method), tested as a whole.
+  **Failure is not a state:** a failed assemble or test run is recorded on the proposal with its
+  reason, and the proposal goes to `reviewing`, where the person retries or asks in the chat.
+  Tests are not a state either: their latest result is part of the proposal. An invalid move
+  raises a typed refusal carrying a diagnostic code.
 - **What needs what:** `assemble` and `test` need every item to *have* a value and validation to
   pass; they run on the AI's proposed values, so an update arrives drafted *and* tested (the
-  operator's answer). `publish` needs every item *decided* by a person and the latest tests
-  passed.
+  operator's answer). `publish` needs every item *decided* by a person and passing tests **for
+  the current assembly**: a test run records the digest of the draft it ran (as `ForgeTestRun`
+  does today), so any change makes it stale. A person's change in `reviewing` re-assembles and
+  re-tests by itself.
+- **Dependent items re-open.** Pieces stay as item *kinds* with today's declared dependency graph
+  (`forging/rules.py`'s `DEPENDS`): changing a contract port re-opens the decided parameters,
+  rules, tests and measurers that depend on it. Only the fixed *order* goes.
+- **A newer upstream change moves the same proposal forward** (`rebase(upstream_commit)`), as
+  Renovate rebases its pull request: items the new change touches re-open, every other decision
+  stands. A proposal in `in_review` goes back to `reviewing`.
 - **A change after the pull request is open** moves the proposal back to `reviewing`; the next
   `publish` re-assembles, re-tests and pushes to the same branch. `merged` is set by the person's
   `merge` verb, or by the pull request poll seeing it merged on GitHub (today's `poll()`).
@@ -118,11 +131,12 @@ what works.
   - `accept_unchanged(by)`: a person accepts every item still equal to the registry's value.
   - `assemble() -> Assembly`: validation, then the draft layer's files. Refused while an item is
     unresolved or validation fails; a failure names the item it blames.
-  - `test(runner)`, `record_results(...)`, `publish(publisher, by)`, `close(why, by)`.
-  - `supersede(by_newer)`: when a newer upstream change arrives for an open update.
-- Each method returns the events it caused (`ItemProposed`, `ItemDecided`, `Assembled`,
-  `TestsFinished`, `PullRequestOpened`, `Closed` and so on), a closed set the store appends to
-  the proposal's history.
+  - `test(runner)`, `record_results(...)`, `publish(publisher, by)`, `close(why, by)`,
+    `rebase(upstream_commit)`.
+- **Three records, one job each.** Item revisions hold what was proposed and decided per item.
+  Proposal events hold only the proposal's life (`Opened`, `Assembled`, `Tested`, `Published`,
+  `Rebased`, `Closed`, …), a closed set the methods return and the store appends. The
+  conversation's events refer to these and never copy them.
 
 **`ContractDraft`**, a value object: the items, each with its append-only revisions (who, move,
 value, reason). Today's `Actor` (`ai`, `person`, `registry`) and `Move` vocabularies carry over.
@@ -132,7 +146,7 @@ is what checks the whole. The `questions` piece goes too; questions are asked in
 **`UpdatePolicy`**, a pure function:
 
 ```
-decide(held, upstream, settings, open_proposals, now) -> list[Open | Supersede]
+decide(held, upstream, settings, open_proposals, now) -> list[Open | Rebase]
 ```
 
 - `held`: what the registry has (module, upstream commit, tool version), from `state.held`.
@@ -142,8 +156,9 @@ decide(held, upstream, settings, open_proposals, now) -> list[Open | Supersede]
   answer). A change younger than the cooldown waits. A pinned module is proposed only up to its
   pin; an ignored one never.
 - Groups changed modules by tool: one `Open` per tool, counting once against the limit. A newer
-  change to a tool with an open update supersedes it unless that proposal is `in_review`, in which
-  case the newer change waits.
+  change to a tool with an open update returns `Rebase` for it. Ignore and pin are per tool.
+- `held` needs each module's commit, which the registry records (`Upstream.sha`) and
+  `state.Held` doesn't carry yet.
 - Opens at most `limit - in_progress` updates, oldest change first, sorted so the same inputs give
   the same list.
 
@@ -153,11 +168,11 @@ placement. **Removed:** `forging/protocol.py` and the `comeni-flow` declaration 
 
 ### The interfaces (`mendel_forge`)
 
-- **`CatalogueSource`** (exists, `source.py`) gains two methods, implemented for nf-core and
-  pegi3s: `files_at(module, commit) -> ModuleFiles` and
-  `diff(module, from_commit, to_commit) -> ModuleDiff` (unified diff per file, the commit list
-  with messages, the tool version at each end). nf-core's clone is already blobless with full
-  history; pegi3s gets what its source allows and says so when it can't diff.
+- **`ModuleHistory`** (new, beside `CatalogueSource`): `files_at(module, commit) -> ModuleFiles`
+  and `diff(module, from_commit, to_commit) -> ModuleDiff` (unified diff per file, the commit list
+  with messages, the tool version at each end). nf-core implements it with git (its clone is
+  already blobless with full history). A source without history, such as pegi3s, declares so,
+  and its proposals show files without a diff.
 - **`TestRunner`** stays. **`RegistryPublisher`** stays and gains
   `update_pull_request(number, change)`, which pushes a new commit to the proposal's branch.
 - **`ProposalStore`** (new): `load(id) -> Proposal`, `save(proposal, events)`,
@@ -177,22 +192,26 @@ placement. **Removed:** `forging/protocol.py` and the `comeni-flow` declaration 
   revision and `depends_on`. Abandoned ones become `closed`. `forge_review` rows (the old AI
   review comments) become history events on their proposal, and the table goes.
 - **Settings** gain `forge_cooldown_days` (3), `forge_limit` (3) and `forge_ignored` /
-  `forge_pinned` (installation-only, as the operator chose), edited on the Settings page.
+  `forge_pinned` (per tool, installation-only, as the operator chose), edited on the Settings
+  page.
 
 ### The forge agent
 
 - `mendel_api/agent/forge.py`: an `AgentDescription` like `BUILDER`, with prompt `forge.agent.v1`,
   the `forge_agent` door, a new model purpose `forge`, and a conversation per proposal.
-- **A conversation is its own record.** Step 2's `agent_event` and turn rows point at
-  `pipeline_authoring_session` today. A new `agent_conversation` table owns them instead; a build
-  session and a proposal each hold one conversation id. The record, stream, stop key and
-  withdraw lock key on the conversation. Step 2 is unmerged, so this lands in slice 3 before
-  either reaches main, with the builder's chat walked again.
+- **A conversation is its own record, run by one generic service.** See slice 0: the forge
+  implements the conversation's `Subject` interface for a proposal.
 - **Tools**, each a thin call to a use case. Writes are marked so *Ask first* applies:
   - reads: `read_upstream(at)`, `read_diff`, `read_contract` (the registry's current one),
-    `read_draft`, `read_tests`, `read_checks` (validation results)
-  - writes: `propose_item`, `assemble`, `run_tests`, `open_pull_request`
-  - person-only, never given to the model: `accept`, `change`, `reject`, `close`, `merge`
+    `read_draft`, `read_tests`, `read_checks` (validation results), returning compact views
+  - writes: `propose_items` (a batch, so a piece is one step, not one step per item),
+    `assemble`, `run_tests`
+  - person-only, never given to the model or served over MCP: `accept`, `change`, `reject`,
+    `publish`, `close`, `merge`. The model reads untrusted upstream text, so it never pushes
+    to GitHub.
+- **Token budget.** The opening message carries the upstream diff (or the module's files), so the
+  first turn doesn't spend steps reading it. The plan sets a budget for one import and one update
+  of a known module, checked against recorded turns.
 - **Drafting is a turn the system starts.** Opening a proposal starts an agent turn with a fixed
   opening message ("Draft this import" or "Draft this update from X to Y"). It drafts everything,
   assembles, runs the tests, and ends with a summary of what needs you.
@@ -214,7 +233,8 @@ placement. **Removed:** `forging/protocol.py` and the `comeni-flow` declaration 
 ### Turning the forge on
 
 - `COMENI_FORGE=on` in `.env`, or `make dev FORGE=on`, read once at startup. The default is off.
-- **Off:** the forge's routers, cron jobs, MCP tools and the `forge_agent` door aren't registered;
+- **Off:** the forge's routers, cron jobs and MCP tools aren't registered (the `forge_agent`
+  door stays declared, since the egress guards list doors statically; nothing calls it);
   the frontend hides the Forge tab (the session view says whether the forge is on). The forge's
   tables remain, so switching it on again finds everything.
 - `docker-compose.yml` keeps the forge's cache mount (it costs nothing). The GitHub token and
@@ -243,15 +263,31 @@ placement. **Removed:** `forging/protocol.py` and the `comeni-flow` declaration 
 
 ## The slices
 
-1. **Domain and store.** `Proposal`, `ContractDraft`, `UpdatePolicy`, the new source methods,
-   `ProposalStore`, the tables and migration, the use cases, and today's routes and pages pointed
-   at proposals so nothing breaks. `forging_ai.py` stays until slice 3.
+0. **The conversation service (finishes step 2, before its PR).** Step 2's Mendel-side runner
+   (`agent/loop.py` and `agent/chat.py`, about 800 lines) does queueing, withdraw, retry,
+   compaction, *Ask first* and resume, keyed on build sessions and mixed with builder-only work.
+   Split it into:
+   - an `agent_conversation` record that owns `agent_event` and the turn rows; a build session
+     (and later a proposal) holds a conversation id; the stream, stop key and withdraw lock key
+     on the conversation
+   - a generic conversation service for everything above
+   - a `Subject` interface each agent's subject implements: snapshot and changes since a turn
+     (the "what changed" card), restore (revoke), rebuild after a failed turn, and what `@` can
+     mention. The builder's draft is the first implementation.
+
+   The builder's chat is walked again in the browser. About 3–4 days; the operator chose to do it
+   now so step 2 lands in the shape the forge needs.
+1. **Domain and store.** `Proposal`, `ContractDraft`, `UpdatePolicy`, `ModuleHistory`,
+   `ProposalStore`, the tables and migration, and the use cases. The old forge pages may break on
+   the branch between slices; everything lands as one PR, so no adapters are built for pages slice
+   2 deletes.
 2. **The screen.** The dashboard and the proposal page with the upstream and contract diffs and
    *Accept* / *Change*. The old forge pages go.
-3. **The agent.** The forge description, tools, door, prompt, the drafting turn and MCP;
-   `forging_ai.py`, the protocol and the old chat go.
+3. **The agent.** The forge description, its `Subject`, tools, door, prompt, the drafting turn,
+   the token budget and MCP; `forging_ai.py`, the protocol and the old chat go.
 4. **The background and the switch.** The policy cron, the settings, ignore and pin, and
-   `COMENI_FORGE`.
+   `COMENI_FORGE`, with a test that a stack started with the forge off has none of its routes,
+   jobs or MCP tools.
 
 Each slice ends with its tests, `make check`, `make guards` and a browser walk. A slice that needs
 a real model walks with stand-in turns until the operator's limit allows a live one.
@@ -272,6 +308,24 @@ A fresh reviewer read this design as its builder. Its questions, and how each wa
 6. *Unchanged items:* folded and accepted by one person's click, not by the system (my call:
    keeps "only a person decides").
 7. *Dependencies and old reviews:* `depends_on` kept; old reviews become history events (my call).
+
+## Audit (2026-12-10)
+
+After approval, the operator asked for an audit of long-term upkeep, correctness and design. It
+was checked against the code, and the design above now includes each fix:
+
+- **Correctness:** one draft per module under a tool's proposal; dependent items re-open (the
+  dependency graph stays, only the order goes); tests belong to one assembly's digest; a newer
+  upstream change rebases the same proposal instead of discarding the person's review; failure
+  is recorded, not a dead-end state; `Held` gains the module's commit.
+- **Safety:** publishing is person-only, since the model reads untrusted upstream text.
+  Automatic drafting runs upstream containers through Wiener without a click; the operator
+  accepted that, with the 3-day cooldown as the safeguard.
+- **Upkeep:** step 2's runner is split into a generic conversation service plus a `Subject`
+  interface (slice 0, before step 2's PR, the operator's choice); each history record has one job;
+  batch tools, a pre-loaded opening message and update-only-what-changed keep tokens down, with
+  a budget as a test; no throwaway adapters between slices; the door stays declared when the
+  forge is off; module history is its own interface; the proposal's states are a table inside it.
 
 ## Left to the builder
 
