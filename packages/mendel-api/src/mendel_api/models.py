@@ -14,6 +14,8 @@ from typing import Any
 
 from comeni_ai.agent.events import EventKind
 from comeni_core.artifact.gates import Gate
+from mendel_forge.proposals.proposal import EventKind as ProposalEventKind
+from mendel_forge.proposals.proposal import State as ProposalState
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
@@ -822,6 +824,96 @@ class ForgeMessage(Base):
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
     __table_args__ = (Index("ix_forge_message_once", "adaptation", "seq", unique=True),)
+
+
+class ForgeProposal(Base):
+    """One change to the registry, grouped by tool (forge plan, slice 2a): the root of a
+    `mendel_forge.proposals.Proposal`. Its modules, items, revisions and life are the four tables
+    after it; nothing here is overwritten but the proposal's own state.
+
+    **Kept when closed**: its revisions are the record of who proposed and who decided what."""
+
+    __tablename__ = "forge_proposal"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    tool: Mapped[str] = mapped_column(String(255), index=True)
+    reason: Mapped[dict] = mapped_column(Json)
+    """`Import`, `Recreate` or `Update`, as the domain dumps it."""
+    state: Mapped[str] = mapped_column(_one_of(ProposalState, 16, "state"), index=True)
+    assembly: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    tests: Mapped[dict | None] = mapped_column(Json, nullable=True)
+    failure: Mapped[str | None] = mapped_column(Text, nullable=True)
+    pull_request: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    depends_on: Mapped[list] = mapped_column(Json, default=list)
+    opened_by: Mapped[str] = mapped_column(String(128))
+    opened_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    row_version: Mapped[int] = mapped_column(Integer, default=1)
+
+
+class ForgeProposalModule(Base):
+    __tablename__ = "forge_proposal_module"
+
+    proposal: Mapped[str] = mapped_column(
+        String(32), ForeignKey("forge_proposal.id", ondelete="RESTRICT"), primary_key=True)
+    module: Mapped[str] = mapped_column(String(255), primary_key=True)
+    position: Mapped[int] = mapped_column(Integer)
+
+
+class ForgeProposalItem(Base):
+    """Where an item stands; its history is `forge_proposal_revision`."""
+
+    __tablename__ = "forge_proposal_item"
+
+    proposal: Mapped[str] = mapped_column(
+        String(32), ForeignKey("forge_proposal.id", ondelete="RESTRICT"), primary_key=True)
+    module: Mapped[str] = mapped_column(String(255), primary_key=True)
+    item: Mapped[str] = mapped_column(String(255), primary_key=True)
+    piece: Mapped[str] = mapped_column(String(16))
+    status: Mapped[str] = mapped_column(String(16))
+    current_n: Mapped[int] = mapped_column(Integer)
+
+
+class ForgeProposalRevision(Base):
+    """One revision of one item, append-only. **Unique per (proposal, module, item, n)**: two
+    decisions made against the same revision cannot both land."""
+
+    __tablename__ = "forge_proposal_revision"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    proposal: Mapped[str] = mapped_column(
+        String(32), ForeignKey("forge_proposal.id", ondelete="RESTRICT"), index=True)
+    module: Mapped[str] = mapped_column(String(255))
+    item: Mapped[str] = mapped_column(String(255))
+    n: Mapped[int] = mapped_column(Integer)
+    piece: Mapped[str] = mapped_column(String(16))
+    move: Mapped[str] = mapped_column(String(24))
+    actor: Mapped[str] = mapped_column(String(16))
+    value: Mapped[Any] = mapped_column(Json, nullable=True)
+    because: Mapped[str | None] = mapped_column(Text, nullable=True)
+    invocation: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    by: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+    __table_args__ = (Index("ix_forge_proposal_revision_once", "proposal", "module", "item", "n",
+                            unique=True),)
+
+
+class ForgeProposalEvent(Base):
+    """What happened to the proposal itself, in order: what happened to an item is its
+    revision."""
+
+    __tablename__ = "forge_proposal_event"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    proposal: Mapped[str] = mapped_column(
+        String(32), ForeignKey("forge_proposal.id", ondelete="RESTRICT"), index=True)
+    seq: Mapped[int] = mapped_column(Integer)
+    kind: Mapped[str] = mapped_column(_one_of(ProposalEventKind, 16, "kind"))
+    data: Mapped[dict] = mapped_column(Json, default=dict)
+    by: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+    __table_args__ = (Index("ix_forge_proposal_event_order", "proposal", "seq", unique=True),)
 
 
 class RuleProposal(Base):
