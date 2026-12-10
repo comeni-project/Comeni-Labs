@@ -295,6 +295,13 @@ Each line: the behaviour, what Comeni does, and the verdict with a reason and a 
 4. **Ignore and pin:** for the installation only (Settings), or written into the lab's registry
    layer so a team shares them?
 
+### The operator's answers (2026-12-10)
+
+1. Updates are drafted and tested automatically, within the limit.
+2. Any upstream change to a held module counts, even with the same tool version.
+3. A 3-day cooldown and 3 proposals in progress to start, both in Settings.
+4. Ignore and pin are stored for this installation only.
+
 Sources: [Renovate: Dependency Dashboard](https://docs.renovatebot.com/key-concepts/dashboard/),
 [Renovate: Merge Confidence](https://docs.renovatebot.com/merge-confidence/),
 [Renovate: automerge](https://docs.renovatebot.com/key-concepts/automerge/),
