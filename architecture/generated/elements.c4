@@ -492,16 +492,6 @@ model {
         metadata {
           package 'mendel-forge'
         }
-        forging = component 'Forging' {
-          description 'A module\'s pieces and their revisions, who may change what, the forging flow, and the proven draft layer.'
-          technology 'Component · Python'
-          style {
-            color forge
-          }
-          metadata {
-            modules 'mendel_forge.forging'
-          }
-        }
         proposals = component 'Proposals' {
           description 'One change to the registry per tool, owning its draft contracts, tests and state; the update policy that decides which to open; and a module\'s upstream history.'
           technology 'Component · Python'

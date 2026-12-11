@@ -35,9 +35,9 @@ def test_uses_is_sorted_and_stable():
 
 
 def test_an_import_of_a_package_root_reaches_the_defining_component():
-    """`from comeni_ai import Client` is a re-export of comeni_ai.client: the forge's model calls
-    must show as using validated generation, not vanish (final review, finding 1)."""
-    assert ("comeni.app.mendel_api.forge", "comeni.lib.comeni_ai.generation") in FOUND
+    """`from comeni_ai import Client` is a re-export of comeni_ai.client: a model call must show
+    as using validated generation, not vanish (final review, finding 1). The forge's calls moved
+    to its agent (forge plan, slice 3); rule learning still imports the root."""
     assert ("comeni.app.mendel_api.rules_learning", "comeni.lib.comeni_ai.generation") in FOUND
     assert ("comeni.app.wiener_api.runs", "comeni.lib.dag_core.layout") in FOUND
 

@@ -22,7 +22,7 @@ BASE = "/api/forge/proposals"
 @pytest.fixture
 def client(tmp_path, monkeypatch) -> TestClient:
     with session_scope() as db:
-        for table in ("forge_proposal_event", "forge_proposal_revision", "forge_proposal_item",
+        for table in ("forge_pull_request", "forge_test_run", "forge_proposal_event", "forge_proposal_revision", "forge_proposal_item",
                       "forge_proposal_module", "forge_proposal", "agent_event", "agent_turn",
                       "catalogue_module", "catalogue_sync"):
             db.execute(sa.text(f"DELETE FROM {table}"))

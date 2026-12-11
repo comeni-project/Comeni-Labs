@@ -4,10 +4,6 @@ part: forge
 title: mendel-forge
 description: Reads nf-core's modules into a catalogue, compares each with the registry, and forges a module into registry files.
 components:
-  forging:
-    title: Forging
-    description: A module's pieces and their revisions, who may change what, the forging flow, and the proven draft layer.
-    modules: [mendel_forge.forging]
   proposals:
     title: Proposals
     description: One change to the registry per tool, owning its draft contracts, tests and state; the update policy that decides which to open; and a module's upstream history.

@@ -58,12 +58,6 @@ def test_every_run_is_drawn():
             assert f"{container} -[runs]-> {component}" in text
 
 
-def test_the_forging_flow_sits_under_its_component():
-    text = OUT["generated/flows.c4"]
-    assert "extend comeni.lib.mendel_forge.forging {" in text
-    assert "forging_protocol = flow" in text
-
-
 THIN = {
     "comeni.mendel.inspect_child": "library_comeni_inspect",
     "comeni.tools.measure_step": "library_comeni_inspect",
