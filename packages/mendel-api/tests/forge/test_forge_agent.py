@@ -77,3 +77,21 @@ def test_the_model_is_never_given_a_persons_verb():
     assert names.isdisjoint({"accept", "approve", "change", "reject", "publish", "merge", "close"})
     assert {t.name for t in forge.FORGE.toolset if t.writes} == {"propose_items", "assemble",
                                                                 "run_tests"}
+
+
+def test_queuing_tests_from_a_tool_uses_its_own_connection(opened, monkeypatch):
+    """Final review, issue 3: the tool ran `asyncio.run` on the async enqueue, whose cached pool
+    belongs to another event loop; later queueing failed quietly. It queues with a blocking call
+    on its own connection instead."""
+    from mendel_api import jobs
+    from mendel_api.services.forge import testing
+
+    queued = []
+    monkeypatch.setattr(settings, "wiener_url", "http://wiener:8001")
+    monkeypatch.setattr(jobs, "enqueue_blocking",
+                        lambda name, *args, **kw: queued.append((name, args)) or True)
+    proposals.assemble(opened)
+    store.update(opened, lambda p: p.assembled("d1", []))
+    forge.run_tests(forge.ForgeContext(proposal_id=opened, who="forge-agent"), forge.Nothing())
+    assert queued == [("run_forge_tests", (opened,))]
+    assert testing  # imported for the module under test

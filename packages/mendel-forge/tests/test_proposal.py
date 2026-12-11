@@ -160,3 +160,24 @@ def test_only_an_update_is_rebased():
     newer = Update(changes=(ModuleChange(module="fastp", held="a" * 40, upstream="c" * 40),))
     with pytest.raises(Refused, match="MF0535"):
         _opened().rebase(newer, {"fastp": {Piece.TESTS}})
+
+
+def test_a_persons_decision_ends_drafting():
+    """Final review, issue 2: with no model, a lost job or an MCP client that never says it is
+    done, a proposal stayed `drafting` and could never be published. A person's decision means
+    a person is reviewing it."""
+    proposal, _ = _opened().change("fastp", Command(move=Move.DRAFT, actor=AI,
+                                                    item="contract:input:reads", value={}))
+    assert proposal.state is State.DRAFTING, "the AI's own proposals keep it drafting"
+    proposal = _approve(proposal, "contract:input:reads")
+    assert proposal.state is State.REVIEWING
+    unchanged, _ = _opened().accept_unchanged({}, by="ana")
+    assert unchanged.state is State.REVIEWING
+
+
+def test_a_proposal_in_review_is_not_closed_behind_its_open_pull_request():
+    """Final review, issue 4: closing it left the pull request open, which blocked every other
+    publish and could still be merged on GitHub. Close or merge the pull request first."""
+    proposal, _ = _ready().published(7, by="ana")
+    with pytest.raises(Refused, match="MF0535"):
+        proposal.close("no longer needed", by="ana")

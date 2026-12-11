@@ -247,7 +247,30 @@ def _below(proposal: Proposal) -> list[Path]:
     return [draft_dir(other) for other in proposal.depends_on if draft_dir(other).is_dir()]
 
 
+def _assembly_key(proposal_id: str) -> int:
+    import hashlib
+
+    return int.from_bytes(hashlib.sha256(f"forge_assembly:{proposal_id}".encode()).digest()[:8],
+                          "big") >> 1
+
+
 def assemble(proposal_id: str) -> Proposal:
+    """One assembly of a proposal at a time (final review): two would write the same folder."""
+    import sqlalchemy as sa
+
+    from mendel_api.db import engine
+
+    with engine.connect() as connection:
+        key = {"k": _assembly_key(proposal_id)}
+        if not connection.execute(sa.text("SELECT pg_try_advisory_lock(:k)"), key).scalar():
+            raise Refused(coded("MF0506", "it is being assembled already: wait for that one"))
+        try:
+            return _assemble(proposal_id)
+        finally:
+            connection.execute(sa.text("SELECT pg_advisory_unlock(:k)"), key)
+
+
+def _assemble(proposal_id: str) -> Proposal:
     """Write the draft layer from the current values and prove it over the registry (and the
     drafts it depends on). Its digest, or its problems, are recorded on the proposal; a failure
     the draft is to blame for re-opens that piece in every module, values kept."""
@@ -278,6 +301,10 @@ def assemble(proposal_id: str) -> Proposal:
     digest = None if problems else assembly_digest(out)
 
     def step(current: Proposal):
+        if current.drafts != proposal.drafts:
+            # A value changed while this assembled (final review): its layer is of the old ones.
+            return current.assembled(None, ["the values changed while it was assembling: "
+                                            "assemble again"])
         after, events = current.assembled(digest, problems)
         if blames is not None:
             drafts = {m: d.reopen(blames, itself=True) for m, d in after.drafts.items()}

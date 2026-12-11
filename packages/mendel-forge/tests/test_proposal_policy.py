@@ -70,7 +70,8 @@ def test_the_limit_counts_open_proposals_and_keeps_the_oldest():
     held = [_held("fastp"), _held("star/align"), _held("bwa/mem")]
     up = [_up("fastp", at=OLD), _up("star/align", at=OLD - timedelta(days=5)),
           _up("bwa/mem", at=OLD - timedelta(days=1))]
-    busy = [OpenProposal(id="p9", tool="multiqc", state=State.REVIEWING, changes=())]
+    busy = [OpenProposal(id="p9", tool="multiqc", state=State.REVIEWING,
+                         changes=(ModuleChange(module="multiqc", held=A, upstream=B),))]
     found = decide(held, up, Settings(limit=2), busy, NOW)
     assert [f.tool for f in found] == ["star"]
 
@@ -106,3 +107,14 @@ def test_an_open_import_or_redraft_blocks_an_update_and_is_never_rebased():
     proposal for the tool just keeps a second one from opening."""
     importing = OpenProposal(id="p1", tool="fastp", state=State.REVIEWING, changes=())
     assert decide([_held("fastp")], [_up("fastp")], Settings(), [importing], NOW) == []
+
+
+def test_open_imports_do_not_use_up_the_limit():
+    """Final review, issue 6: the migrated open proposals (imports, re-drafts) counted against the
+    limit, so no update could open. Only updates count; any open proposal still keeps its own tool
+    from a second one."""
+    imports = [OpenProposal(id=f"i{n}", tool=tool, state=State.REVIEWING, changes=())
+               for n, tool in enumerate(("agat", "fastqc", "star"))]
+    found = decide([_held("fastp"), _held("star/align")], [_up("fastp"), _up("star/align")],
+                   Settings(limit=1), imports, NOW)
+    assert [f.tool for f in found] == ["fastp"]

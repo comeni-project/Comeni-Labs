@@ -12,7 +12,7 @@ from comeni_vendor.ops import PREFIX
 
 from mendel_forge.history import CommitNote, FileChange, ModuleDiff
 from mendel_forge.nfcore.source import NAME, _owner
-from mendel_forge.source import git
+from mendel_forge.source import SourceUnavailable, git
 
 
 class NfCoreHistory:
@@ -62,3 +62,18 @@ class NfCoreHistory:
                 if module is not None:
                     found.setdefault(module, (sha, datetime.fromisoformat(date)))
         return found
+
+    def changed_since(self, module: str, held: str) -> tuple[str, datetime] | None:
+        """The newest commit after `held` that touched the module, with its date; `None` when
+        nothing touched it since, or when the clone does not know `held`. **The registry pins a
+        repository commit**, often newer than the module's own last change (final review), so
+        "changed" is "touched since the pin", never "its newest commit differs from the pin"."""
+        try:
+            line = git(self.repo, "log", "--no-renames", "-1", "--format=%H %cI",
+                       f"{held}..HEAD", "--", self._folder(module) + "/")
+        except SourceUnavailable:
+            return None
+        if not line:
+            return None
+        sha, date = line.split(" ", 1)
+        return sha, datetime.fromisoformat(date)

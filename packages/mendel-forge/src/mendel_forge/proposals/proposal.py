@@ -76,13 +76,17 @@ class State(StrEnum):
 
 OPEN = frozenset({State.DRAFTING, State.REVIEWING, State.IN_REVIEW})
 
-VERBS = ("change", "drafted", "accept_unchanged", "assembled", "tested", "published",
+VERBS = ("change", "decide", "drafted", "accept_unchanged", "assembled", "tested", "published",
          "unpublished", "merged", "close", "rebase")
 
 MOVES: dict[tuple[State, str], State] = {
-    **{(s, "change"): s for s in (State.DRAFTING, State.REVIEWING)},
+    (State.DRAFTING, "change"): State.DRAFTING,
+    (State.DRAFTING, "decide"): State.REVIEWING,
+    (State.REVIEWING, "change"): State.REVIEWING,
+    (State.REVIEWING, "decide"): State.REVIEWING,
+    (State.IN_REVIEW, "decide"): State.REVIEWING,
     (State.IN_REVIEW, "change"): State.REVIEWING,
-    **{(s, "accept_unchanged"): s for s in (State.DRAFTING, State.REVIEWING)},
+    **{(s, "accept_unchanged"): State.REVIEWING for s in (State.DRAFTING, State.REVIEWING)},
     (State.IN_REVIEW, "accept_unchanged"): State.REVIEWING,
     (State.DRAFTING, "drafted"): State.REVIEWING,
     **{(s, "assembled"): s for s in (State.DRAFTING, State.REVIEWING)},
@@ -90,7 +94,8 @@ MOVES: dict[tuple[State, str], State] = {
     (State.REVIEWING, "published"): State.IN_REVIEW,
     (State.IN_REVIEW, "unpublished"): State.REVIEWING,
     (State.IN_REVIEW, "merged"): State.MERGED,
-    **{(s, "close"): State.CLOSED for s in OPEN},
+    # Not from `in_review` (final review): its pull request is open; close or merge it first.
+    **{(s, "close"): State.CLOSED for s in (State.DRAFTING, State.REVIEWING)},
     **{(s, "rebase"): s for s in (State.DRAFTING, State.REVIEWING)},
     (State.IN_REVIEW, "rebase"): State.REVIEWING,
 }
@@ -169,8 +174,10 @@ class Proposal(_Frozen):
                                        **update})
 
     def change(self, module: str, command: Command) -> tuple["Proposal", list[ProposalEvent]]:
-        """An item proposed (the AI's, the registry's) or decided (a person's), in one module."""
-        state = self._to("change")
+        """An item proposed (the AI's, the registry's) or decided (a person's), in one module. **A
+        person's decision ends drafting** (final review): whoever decides is reviewing it, so a
+        proposal whose drafting turn never finished is not stuck."""
+        state = self._to("decide" if command.actor is Actor.PERSON else "change")
         if module not in self.drafts:
             raise Refused(coded("MF0535", f"this proposal does not hold {module!r}"))
         draft = self.drafts[module].apply(command)

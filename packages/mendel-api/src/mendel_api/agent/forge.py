@@ -10,7 +10,6 @@ Every view a tool returns is declared at the `forge_agent` door (`comeni_core.eg
 module files and diffs, the proposal's own items, the engine's checks. No lab data.
 """
 
-import asyncio
 import contextlib
 import json
 from collections.abc import Sequence
@@ -214,7 +213,7 @@ def run_tests(ctx: ForgeContext, given: Nothing) -> ProposalStateView:
     """Queue the current assembly's tests in Wiener; their result arrives on the proposal."""
     from mendel_api.services.forge import testing
 
-    asyncio.run(testing.start(ctx.proposal_id))
+    testing.start_blocking(ctx.proposal_id)
     return _state(store.load(ctx.proposal_id))
 
 

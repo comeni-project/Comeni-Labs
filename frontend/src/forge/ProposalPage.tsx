@@ -233,9 +233,10 @@ function Actions({ view }: { view: Proposal }) {
           <button type="button" className={loud} disabled={view.ready.length > 0 || view.state !== "reviewing" || actions.publish.isPending} onClick={() => actions.publish.mutate()}>Publish</button>
           {view.state === "in_review" && <button type="button" className={loud} disabled={actions.merge.isPending} onClick={() => actions.merge.mutate()}>Merge</button>}
           <span className="flex-1" />
+          {view.state !== "in_review" && <>
           <input aria-label="Why close it" value={why} onChange={(e) => setWhy(e.target.value)} placeholder="Why close it?"
                  className="h-[30px] px-2 rounded-control border border-line-2 text-[12.5px]" />
-          <button type="button" className={quiet} disabled={!why.trim() || actions.close.isPending} onClick={() => actions.close.mutate(why.trim())}>Close</button>
+          <button type="button" className={quiet} disabled={!why.trim() || actions.close.isPending} onClick={() => actions.close.mutate(why.trim())}>Close</button></>}
         </div>
       )}
       {failed && <Failed error={failed.error} />}

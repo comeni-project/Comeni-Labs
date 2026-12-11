@@ -104,6 +104,10 @@ def stamped_dir(proposal_id: str):
 
 def _publish(proposal_id: str) -> None:
     proposal = store.load(proposal_id)
+    if proposal.state not in (State.REVIEWING, State.IN_REVIEW):
+        # Closed or merged since it was queued (final review): nothing is pushed.
+        log.info("publishing %s skipped: it is %s", proposal_id, proposal.state)
+        return
     stops = proposal.ready()
     if stops:
         raise ValueError(coded("MF0536", "it cannot be published yet: " + "; ".join(stops)))

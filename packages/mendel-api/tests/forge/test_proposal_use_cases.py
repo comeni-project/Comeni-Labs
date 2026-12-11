@@ -115,3 +115,19 @@ def test_the_digest_ignores_only_provenance(tmp_path):
     contract = stamped_dir / "tools/nf-core/star/align/contract.yml"
     contract.write_text(contract.read_text().replace("star", "STAR", 1))
     assert proposals.assembly_digest(stamped_dir) != proposal.assembly
+
+
+def test_an_assembly_of_values_that_changed_meanwhile_is_not_recorded(monkeypatch):
+    """Final review, issue 5: assembly read the values, wrote the layer, then recorded its digest
+    on whatever the proposal had become; a change in between left a stale assembly standing."""
+    proposal_id = _drafted_recreate()
+    real = proposals.write
+
+    def write_then_change(proposal, out, *, stamped=False):
+        written = real(proposal, out, stamped=stamped)
+        proposals.change(proposal_id, "star/align", _ai("rules:rule:late", {"x": 1}))
+        return written
+
+    monkeypatch.setattr(proposals, "write", write_then_change)
+    assembled = proposals.assemble(proposal_id)
+    assert assembled.assembly is None and "changed while" in assembled.failure

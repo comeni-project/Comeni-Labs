@@ -208,3 +208,15 @@ async def test_a_pull_request_closed_on_github_sends_it_back_to_review(fakes):
     publishing.poll()
     proposal = store.load(proposal_id)
     assert proposal.state is State.REVIEWING and "closed without merging" in proposal.failure
+
+
+def test_a_proposal_closed_after_publishing_was_queued_opens_nothing(fakes):
+    _, github = fakes
+    proposal_id = _assembled()
+    store.update(proposal_id, lambda p: p.drafted())
+    _decide_all(proposal_id)
+    proposals.assemble(proposal_id)
+    _tested(proposal_id)
+    proposals.close(proposal_id, "changed my mind", "ana")
+    publishing.publish(proposal_id)
+    assert github.opened == [] and store.load(proposal_id).state is State.CLOSED

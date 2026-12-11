@@ -55,6 +55,21 @@ async def start(proposal_id: str) -> None:
         raise Refused(coded("MF0506", "the tests could not be queued: try again"))
 
 
+def start_blocking(proposal_id: str) -> None:
+    """`start`, from synchronous code (the forge agent's tool): queued on its own connection."""
+    if not settings.wiener_url:
+        raise Refused(NO_WIENER)
+    if store.load(proposal_id).assembly is None:
+        raise Refused(coded("MF0506", "assemble the proposal first: tests run on an assembly"))
+    try:
+        queued = jobs.enqueue_blocking("run_forge_tests", proposal_id,
+                                       job_id=f"forge-tests:{proposal_id}")
+    except Exception:  # noqa: BLE001 — said as a refusal the agent can act on
+        queued = False
+    if not queued:
+        raise Refused(coded("MF0506", "the tests could not be queued: try again"))
+
+
 def _contract_ids(proposal_id: str) -> list[str]:
     proposal = store.load(proposal_id)
     return [f"{proposals.SOURCE}/{path}@{_version(path)}" for path in proposal.modules]

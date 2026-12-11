@@ -81,3 +81,19 @@ def test_heads_name_each_modules_newest_commit(repo):
     heads = NfCoreHistory(path).heads({"fastqc", "star/align"})
     assert heads["star/align"][0] == second and heads["fastqc"][0] == first
     assert heads["star/align"][1].month == 2
+
+
+def test_a_module_untouched_since_a_newer_pin_has_no_change(repo):
+    """Final review, issue 1: the registry pins a repository commit, often newer than the module's
+    own last change. Untouched since the pin is no change, whatever its newest commit is."""
+    path, first, second = repo
+    history = NfCoreHistory(path)
+    assert history.changed_since("fastqc", second) is None, "fastqc's last touch is before the pin"
+    assert history.changed_since("star/align", second) is None
+    sha, at = history.changed_since("star/align", first)
+    assert sha == second and at.month == 2
+
+
+def test_a_pin_the_clone_does_not_know_is_no_change(repo):
+    path, _, _ = repo
+    assert NfCoreHistory(path).changed_since("fastqc", "0" * 40) is None

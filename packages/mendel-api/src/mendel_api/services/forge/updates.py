@@ -13,7 +13,6 @@ from datetime import UTC, datetime, timedelta
 from comeni_core.settings import catalogue as c
 from mendel_forge.nfcore.history import NfCoreHistory
 from mendel_forge.proposals.policy import Open, Rebase, Settings, Upstream, decide
-from mendel_forge.source import SourceUnavailable
 from mendel_forge.state import held as held_modules
 
 from mendel_api.services import registry
@@ -40,12 +39,13 @@ def decided(now: datetime | None = None) -> list[Open | Rebase]:
     """What the policy says now, without acting on it: also what *Held* shows."""
     held = list(held_modules(registry.stack()).values())
     history = NfCoreHistory(settings.forge_cache / "nf-core-modules")
-    try:
-        heads = history.heads({h.upstream_path for h in held})
-    except SourceUnavailable as error:
-        log.warning("no upstream history to check updates against: %s", error)
-        return []
-    upstream = [Upstream(path=path, commit=sha, at=at) for path, (sha, at) in sorted(heads.items())]
+    # Only what upstream touched since the registry's pin (final review, issue 1): the pin is a
+    # repository commit, so a module's newest commit differing from it means nothing by itself.
+    upstream = []
+    for module in sorted(held, key=lambda h: h.upstream_path):
+        found = history.changed_since(module.upstream_path, module.sha)
+        if found is not None:
+            upstream.append(Upstream(path=module.upstream_path, commit=found[0], at=found[1]))
     return decide(held, upstream, policy_settings(), store.open_proposals(),
                   now or datetime.now(UTC))
 

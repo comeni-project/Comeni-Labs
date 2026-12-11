@@ -11,7 +11,7 @@ the same list.
 - An ignored or pinned tool is skipped: a pin holds the tool where it is.
 - A tool with an open update is moved forward (`Rebase`) when upstream moved past it; any
   other open proposal of the tool (an import, a re-draft) only keeps it from being opened twice.
-- At most `limit` proposals are open at once, oldest change first.
+- At most `limit` updates are open at once, oldest change first.
 """
 
 from collections import defaultdict
@@ -73,7 +73,11 @@ def decide(held: list[Held], upstream: list[Upstream], settings: Settings,
             continue
         changed[module.tool].append((ModuleChange(module=module.upstream_path, held=module.sha,
                                                   upstream=found.commit), found.at))
-    live = {p.tool: p for p in open_proposals if p.state in OPEN}
+    busy = {p.tool for p in open_proposals if p.state in OPEN}
+    # Only updates move forward and count against the limit (final review, issue 6): an open
+    # import or re-draft of a tool keeps a second proposal from opening for it, nothing more.
+    live = {p.tool: p for p in sorted(open_proposals, key=lambda p: p.id)
+            if p.state in OPEN and p.changes}
     rebases: list[Rebase] = []
     candidates: list[tuple[datetime, str, Update]] = []
     for tool, found in sorted(changed.items()):
@@ -84,10 +88,10 @@ def decide(held: list[Held], upstream: list[Upstream], settings: Settings,
             continue
         change = Update(changes=tuple(sorted((c for c, _ in found), key=lambda c: c.module)))
         if tool in live:
-            # Only an update moves forward; an open import or re-draft of the tool (no changes)
-            # just keeps a second proposal from opening (found on the walk, 2026-12-11).
-            if live[tool].changes and live[tool].changes != change.changes:
+            if live[tool].changes != change.changes:
                 rebases.append(Rebase(proposal_id=live[tool].id, change=change))
+            continue
+        if tool in busy:
             continue
         candidates.append((newest, tool, change))
     room = max(settings.limit - len(live), 0)
