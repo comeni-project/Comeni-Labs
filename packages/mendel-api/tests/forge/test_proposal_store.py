@@ -19,7 +19,8 @@ AT = datetime(2026, 12, 10, tzinfo=UTC)
 @pytest.fixture(autouse=True)
 def empty():
     with session_scope() as db:
-        for table in ("forge_pull_request", "forge_test_run", "forge_proposal_event", "forge_proposal_revision", "forge_proposal_item",
+        for table in ("forge_pull_request", "forge_test_run",
+                      "forge_proposal_event", "forge_proposal_revision", "forge_proposal_item",
                       "forge_proposal_module", "forge_proposal"):
             db.execute(sa.text(f"DELETE FROM {table}"))
 

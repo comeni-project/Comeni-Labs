@@ -26,7 +26,8 @@ STAR_TEST = {"inputs": {"reads": ["genomics/a.fq"], "index": ["genomics/star"],
 @pytest.fixture(autouse=True)
 def forge(tmp_path, monkeypatch):
     with session_scope() as db:
-        for table in ("forge_pull_request", "forge_test_run", "forge_proposal_event", "forge_proposal_revision", "forge_proposal_item",
+        for table in ("forge_pull_request", "forge_test_run",
+                      "forge_proposal_event", "forge_proposal_revision", "forge_proposal_item",
                       "forge_proposal_module", "forge_proposal", "catalogue_module",
                       "catalogue_sync"):
             db.execute(sa.text(f"DELETE FROM {table}"))
