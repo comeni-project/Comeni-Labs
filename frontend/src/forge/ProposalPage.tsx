@@ -21,8 +21,17 @@ const STATE: Record<string, string> = {
 };
 const WHO: Record<string, string> = { ai: "AI", registry: "registry", person: "you" };
 
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-const shown = (value: unknown) => JSON.stringify(value, null, 2);
+/** Equal as values, whatever order their keys were written in. */
+function canonical(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(canonical);
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.entries(value as Record<string, unknown>)
+      .sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => [k, canonical(v)]));
+  }
+  return value;
+}
+const same = (a: unknown, b: unknown) => JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
+const shown = (value: unknown) => JSON.stringify(canonical(value), null, 2);
 
 /** `/forge/:id` · **A proposal**: what changed upstream, what that does to the contract (each
  *  AI choice marked with its reason, to accept or change), then its tests and pull request.
@@ -43,7 +52,7 @@ export function ProposalPage() {
           <h1 className="m-0 text-[22px] font-semibold">
             {view.tool} <span className="text-ink-3 font-normal text-[15px]">· {reasonOf(view)} · {STATE[view.state] ?? view.state}</span>
           </h1>
-          {view.failure && <p role="alert" className="m-0 text-[13px] text-needs-you-ink">{view.failure}</p>}
+          {view.failure && <p role="alert" className="m-0 text-[13px] text-needs-you-ink break-words">{view.failure}</p>}
         </header>
         {view.reason.kind === "update" && <Upstream id={id} />}
         <Contract view={view} />
@@ -85,7 +94,7 @@ function ModuleChange({ diff }: { diff: ModuleDiff }) {
       {diff.files?.map((f) => (
         <details key={f.path} open={(diff.files?.length ?? 0) <= 2}>
           <summary className="cursor-pointer text-[13px] font-data">{f.path}</summary>
-          <pre className="m-0 mt-2 p-3 rounded-control bg-surface-2 text-[12px] overflow-x-auto">
+          <pre className="m-0 mt-2 p-3 rounded-control bg-surface-2 text-[12px] whitespace-pre-wrap break-words">
             {f.unified.split("\n").map((line, n) => (
               <div key={n} className={line.startsWith("+") && !line.startsWith("+++") ? "text-done-ink"
                 : line.startsWith("-") && !line.startsWith("---") ? "text-needs-you-ink" : "text-ink-2"}>{line || " "}</div>
@@ -160,10 +169,10 @@ function Item({ id, module, item, open }: { id: string; module: string; item: Pr
       </div>
       {proposer?.because && <p className="m-0 text-[12.5px] text-ink-2">{proposer.because}</p>}
       {changed && (
-        <pre aria-label="The registry's value" className="m-0 p-2 rounded-control bg-surface-2 text-[12px] line-through text-ink-3 overflow-x-auto">{shown(item.registry)}</pre>
+        <pre aria-label="The registry's value" className="m-0 p-2 rounded-control bg-surface-2 text-[12px] line-through text-ink-3 whitespace-pre-wrap break-words">{shown(item.registry)}</pre>
       )}
       {editing === null
-        ? <pre className="m-0 p-2 rounded-control bg-surface-2 text-[12px] overflow-x-auto">{shown(item.value)}</pre>
+        ? <pre className="m-0 p-2 rounded-control bg-surface-2 text-[12px] whitespace-pre-wrap break-words">{shown(item.value)}</pre>
         : <textarea aria-label={`New value of ${item.key}`} value={editing} onChange={(e) => setEditing(e.target.value)}
                     rows={Math.min(14, editing.split("\n").length + 1)} className="font-data text-[12px] p-2 rounded-control border border-line-2" />}
       {open && (
