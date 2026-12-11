@@ -131,7 +131,7 @@ model {
   comeni.app.mendel_api.forge -[uses]-> comeni.app.mendel_api.drafts 'imports AgentName, PipelineWant, PipelineWantRevision'
   comeni.app.mendel_api.forge -[uses]-> comeni.app.mendel_api.errors 'imports default_author, Refusal, REFUSES'
   comeni.app.mendel_api.forge -[uses]-> comeni.app.mendel_api.jobs 'imports db, jobs'
-  comeni.app.mendel_api.forge -[uses]-> comeni.app.mendel_api.persistence 'imports AgentConversation, AgentTurn, CatalogueModule and 13 more'
+  comeni.app.mendel_api.forge -[uses]-> comeni.app.mendel_api.persistence 'imports AgentConversation, AgentTurn, CatalogueModule and 14 more'
   comeni.app.mendel_api.forge -[uses]-> comeni.app.mendel_api.pipeline_build 'imports bundle, catalogue, registry'
   comeni.app.mendel_api.forge -[uses]-> comeni.app.mendel_api.registry 'imports bundle, catalogue, registry and 2 more'
   comeni.app.mendel_api.forge -[uses]-> comeni.app.mendel_api.settings 'imports active_registry, installation, publishing_token_set and 1 more'
