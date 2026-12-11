@@ -11,6 +11,7 @@ import inspect
 import json
 import secrets
 
+from comeni_core.diagnostics import coded
 from comeni_core.plan.draft import DraftGraph
 from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.transport_security import TransportSecuritySettings
@@ -94,6 +95,13 @@ for _tool in BUILDER.toolset:
 
 # --- The forge (forge plan, slice 3) ------------------------------------------------------------
 
+def _forge_on() -> None:
+    """While the forge is off, its tools refuse (forge plan, slice 4)."""
+    if not settings.forge:
+        raise ValueError(coded("MF0537", "the forge is switched off: start Comeni with "
+                                         "COMENI_FORGE=on"))
+
+
 def _forge_served(tool: Tool):
     """A forge tool for another agent: it names its proposal. Its writes are proposals recorded
     as the AI's; a person still decides each, and no person's verb is served."""
@@ -112,6 +120,7 @@ def _forge_served(tool: Tool):
                                         annotation=Context, default=None))
 
     def run(*, proposal_id: str, ctx: Context | None = None, **arguments) -> dict:
+        _forge_on()
         context = ForgeContext(proposal_id=proposal_id, who=_who(ctx))
         return call(FORGE.toolset, context, tool.name, arguments).model_dump(
             mode="json", exclude_none=True)
@@ -127,6 +136,7 @@ def open_proposal(path: str, kind: str = "import", ctx: Context | None = None) -
     does not hold, or `recreate` one it does. Every forge tool takes the proposal_id it returns."""
     from mendel_api.services.forge import proposals
 
+    _forge_on()
     who = _who(ctx)
     opened = (proposals.open_recreate(path, who) if kind == "recreate"
               else proposals.open_import("nf-core", path, who))

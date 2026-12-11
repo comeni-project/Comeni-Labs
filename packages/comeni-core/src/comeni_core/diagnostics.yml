@@ -3593,6 +3593,19 @@ MF0536:
     A proposal is drafted and tested on the AI's values, but only a person's decisions are
     published, and only with passing tests for exactly what is published.
 
+MF0537:
+  emitted_by: forge
+  concern: catalogue
+  says: "the forge is switched off"
+  fires_on: [forging]
+  refuses: true
+  fix: |
+    Start Comeni with the forge on: set COMENI_FORGE=on in .env, or run `make dev FORGE=on`.
+    Its proposals and settings are kept while it is off.
+  explanation: |
+    The forge is off unless it is switched on when Comeni starts: while it is off nothing of it
+    runs, nothing reaches nf-core, and its routes and tools refuse rather than act.
+
 MI0001:
   emitted_by: api
   concern: gates

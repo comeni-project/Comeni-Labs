@@ -125,6 +125,14 @@ async def poll_forge_pull_requests(ctx: dict) -> int:
     return await asyncio.to_thread(forge_publish.poll)
 
 
+async def check_forge_updates(ctx: dict) -> int:
+    """The forge's update check, while it is switched on: what upstream changed, as proposals."""
+    from mendel_api.agent import forge  # noqa: F401 — registers the forge's kind
+    from mendel_api.services.forge import updates
+
+    return len(await updates.check())
+
+
 async def cut_forge_release(ctx: dict, version: str) -> None:
     await asyncio.to_thread(forge_releases.cut, version)
 
@@ -167,6 +175,7 @@ class WorkerSettings:
         func(publish_forge_tool, timeout=900, max_tries=1, keep_result=0),
         func(merge_forge_tool, timeout=120, max_tries=1, keep_result=0),
         poll_forge_pull_requests,
+        func(check_forge_updates, timeout=900, max_tries=1, keep_result=0),
         func(cut_forge_release, timeout=120, max_tries=1, keep_result=0),
         func(follow_registry_releases, timeout=900, max_tries=1),
     ]
@@ -179,12 +188,16 @@ class WorkerSettings:
         cron(sweep_lost_gates, minute={0, 15, 30, 45}, run_at_startup=True),
         # Part H: once a day, what is past its retention limit.
         cron(retention.retention_sweep, hour=4, minute=0),
-        # Forge part 1: the nf-core catalogue, once a day.
-        cron(sync_catalogue_job, hour=3, minute=0),
-        # Forge MVP 4: tests running in Wiener.
-        cron(poll_forge_tests, second={0, 30}),
-        # Forge MVP 5: CI on an open pull request, every minute.
-        cron(poll_forge_pull_requests, second=0),
+        *([
+            # Forge part 1: the nf-core catalogue, once a day (a person can still sync it).
+            cron(sync_catalogue_job, hour=3, minute=0),
+            # Forge MVP 4: tests running in Wiener.
+            cron(poll_forge_tests, second={0, 30}),
+            # Forge MVP 5: CI on an open pull request, every minute.
+            cron(poll_forge_pull_requests, second=0),
+            # Forge plan, slice 4: what upstream changed, at startup and after the nightly sync.
+            cron(check_forge_updates, hour=3, minute=30, run_at_startup=True),
+        ] if settings.forge else []),
         # Forge MVP 6: an installation following `latest` moves within the hour.
         cron(follow_registry_releases, minute=7, run_at_startup=True),
     ]

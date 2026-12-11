@@ -8,7 +8,7 @@ import os
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from pydantic import SecretStr, model_validator
+from pydantic import AliasChoices, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 if TYPE_CHECKING:  # a settings module every route imports must not pull in a transport
@@ -61,6 +61,12 @@ class Settings(BaseSettings):
     """Where standard references are downloaded, once per machine (`MENDEL_REFERENCE_ROOT`, #514).
     Writable by the worker that downloads; it is also one of the data roots, so a downloaded file
     is read and run like any other. `None` offers no download."""
+    forge: bool = Field(default=False,
+                        validation_alias=AliasChoices("COMENI_FORGE", "MENDEL_FORGE"))
+    """**The forge is off unless switched on** (forge plan, slice 4): `COMENI_FORGE=on`, or
+    `make dev FORGE=on`, read once at startup. Off, its proposal routes, its MCP tools and its
+    background work are not registered, and the page hides the Forge. The catalogue stays, read
+    from what was last synced, and its tables keep everything for when it is switched on."""
     forge_cache: Path = Path("./.run/forge")
     """Where the forge keeps its clone of each catalogue source between syncs, so a restart does
     not re-clone nf-core/modules. Only the worker that syncs reads it. `MENDEL_FORGE_CACHE`."""

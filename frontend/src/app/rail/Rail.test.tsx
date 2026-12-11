@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState, type ReactNode } from "react";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -10,9 +10,10 @@ import { RailControls, RailProvider, RailSlot } from "./RailContext";
 
 vi.mock("../../api/client", () => ({
   get: vi.fn(async (path: string) =>
-    path.startsWith("/pipeline/drafts/")
-      ? { id: "d1", name: "Liver RNA-seq counts" }
-      : { drafts: [{ id: "d1", name: "Liver RNA-seq counts" }] }),
+    path === "/health/forge" ? { on: true }
+      : path.startsWith("/pipeline/drafts/")
+        ? { id: "d1", name: "Liver RNA-seq counts" }
+        : { drafts: [{ id: "d1", name: "Liver RNA-seq counts" }] }),
 }));
 
 function at(path: string, page: ReactNode = null) {
@@ -34,10 +35,11 @@ const rail = () => screen.getByRole("navigation", { name: "Comeni" });
 afterEach(() => localStorage.clear());
 
 describe("the rail", () => {
-  it("places are always Home, Forge, Registry", () => {
+  it("places are Home, Forge, Registry, the Forge only when it is switched on", async () => {
     at("/");
     const places = within(rail()).getByRole("list", { name: "Places" });
-    expect(within(places).getAllByRole("link").map((a) => a.textContent)).toEqual(["Home", "Forge", "Registry"]);
+    await waitFor(() => expect(within(places).getAllByRole("link").map((a) => a.textContent))
+      .toEqual(["Home", "Forge", "Registry"]));
   });
 
   it('the slot shows "Open an analysis…" when no analysis is open', () => {

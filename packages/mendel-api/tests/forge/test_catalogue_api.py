@@ -227,7 +227,10 @@ def test_pegi3s_is_a_second_source_listed_but_not_forgeable(client):
     assert mafft["tool_version"] == "7.526" and mafft["formats_in"] == ["fasta"]
 
 
-def test_forging_a_pegi3s_tool_is_refused_with_its_reason(client):
+def test_forging_a_pegi3s_tool_is_refused_with_its_reason(client, monkeypatch):
+    from mendel_api.settings import settings
+
+    monkeypatch.setattr(settings, "forge", True)
     catalogue.run_sync(_Pegi3sFixture())
     answer = client.post("/api/forge/proposals",
                          json={"kind": "import", "source": "pegi3s", "path": "mafft"})

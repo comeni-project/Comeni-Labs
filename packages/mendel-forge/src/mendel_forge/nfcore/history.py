@@ -11,7 +11,7 @@ from pathlib import Path
 from comeni_vendor.ops import PREFIX
 
 from mendel_forge.history import CommitNote, FileChange, ModuleDiff
-from mendel_forge.nfcore.source import NAME
+from mendel_forge.nfcore.source import NAME, _owner
 from mendel_forge.source import git
 
 
@@ -46,3 +46,19 @@ class NfCoreHistory:
             for sha, at, subject in (line.split("\0", 2) for line in log.splitlines() if line))
         return ModuleDiff(module=module, from_commit=from_commit, to_commit=to_commit,
                           files=files, commits=commits)
+
+    def heads(self, paths: set[str]) -> dict[str, tuple[str, datetime]]:
+        """Each module's newest commit and its date, from one pass over history, newest first
+        (as `_last_changes`, with the commit too): what the update policy compares."""
+        log = git(self.repo, "log", "--no-renames", "--format=%x00%H %cI", "--name-only", "--",
+                  PREFIX[NAME])
+        prefix = PREFIX[NAME] + "/"
+        found: dict[str, tuple[str, datetime]] = {}
+        for record in log.split("\0")[1:]:
+            head, *files = record.strip().splitlines()
+            sha, date = head.split(" ", 1)
+            for file in files:
+                module = _owner(file.removeprefix(prefix), paths)
+                if module is not None:
+                    found.setdefault(module, (sha, datetime.fromisoformat(date)))
+        return found

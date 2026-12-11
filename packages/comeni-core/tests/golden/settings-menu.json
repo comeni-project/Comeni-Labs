@@ -1184,6 +1184,131 @@
       ]
     },
     {
+      "key": "forge",
+      "title": "Forge",
+      "lede": "How the forge proposes updates when upstream changes. Off unless COMENI_FORGE=on.",
+      "order": 10,
+      "served_by": "mendel",
+      "entries": [
+        {
+          "setting": {
+            "key": "forge.cooldown_days",
+            "label": "Wait before proposing an update",
+            "help": "Days an upstream change must settle before the forge proposes it, so a burst of nf-core commits becomes one proposal. Only while the forge is switched on (COMENI_FORGE=on).",
+            "kind": "number",
+            "default": 3,
+            "env": "COMENI_FORGE_COOLDOWN_DAYS",
+            "options": [],
+            "minimum": 0.0,
+            "maximum": 60.0,
+            "unavailable": null,
+            "where": "installation",
+            "fields": [],
+            "item_name": "name",
+            "from_env": null,
+            "actions": [],
+            "inherit_default": true,
+            "of": null
+          },
+          "shown": {
+            "value": 3,
+            "source": "default",
+            "locked": false,
+            "reason": null,
+            "set": null,
+            "last4": null
+          }
+        },
+        {
+          "setting": {
+            "key": "forge.limit",
+            "label": "Proposals at once",
+            "help": "How many proposals may be open at a time. The forge drafts and tests each one, which spends model calls and runs tests on this machine; it opens no more than this.",
+            "kind": "number",
+            "default": 3,
+            "env": "COMENI_FORGE_LIMIT",
+            "options": [],
+            "minimum": 1.0,
+            "maximum": 20.0,
+            "unavailable": null,
+            "where": "installation",
+            "fields": [],
+            "item_name": "name",
+            "from_env": null,
+            "actions": [],
+            "inherit_default": true,
+            "of": null
+          },
+          "shown": {
+            "value": 3,
+            "source": "default",
+            "locked": false,
+            "reason": null,
+            "set": null,
+            "last4": null
+          }
+        },
+        {
+          "setting": {
+            "key": "forge.ignored",
+            "label": "Never propose updates for",
+            "help": "Tools the forge leaves alone, by name, separated by commas: samtools, fastp.",
+            "kind": "text",
+            "default": "",
+            "env": "COMENI_FORGE_IGNORED",
+            "options": [],
+            "minimum": null,
+            "maximum": null,
+            "unavailable": null,
+            "where": "installation",
+            "fields": [],
+            "item_name": "name",
+            "from_env": null,
+            "actions": [],
+            "inherit_default": true,
+            "of": null
+          },
+          "shown": {
+            "value": "",
+            "source": "default",
+            "locked": false,
+            "reason": null,
+            "set": null,
+            "last4": null
+          }
+        },
+        {
+          "setting": {
+            "key": "forge.pinned",
+            "label": "Hold where they are",
+            "help": "Tools kept at the version the registry has, by name, separated by commas. The forge proposes nothing for them until they are taken off this list.",
+            "kind": "text",
+            "default": "",
+            "env": "COMENI_FORGE_PINNED",
+            "options": [],
+            "minimum": null,
+            "maximum": null,
+            "unavailable": null,
+            "where": "installation",
+            "fields": [],
+            "item_name": "name",
+            "from_env": null,
+            "actions": [],
+            "inherit_default": true,
+            "of": null
+          },
+          "shown": {
+            "value": "",
+            "source": "default",
+            "locked": false,
+            "reason": null,
+            "set": null,
+            "last4": null
+          }
+        }
+      ]
+    },
+    {
       "key": "dev",
       "title": "Developer",
       "lede": "For the people fixing the registry: what the build would otherwise route around.",

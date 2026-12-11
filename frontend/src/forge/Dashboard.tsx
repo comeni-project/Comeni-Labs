@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { useTitle } from "../app/useTitle";
 import { Failed, Loading } from "../ui/States";
 import { useProposals, type Summary } from "./api";
+import { useForgeOn } from "./useForgeOn";
 
 const panel = "bg-surface border border-line rounded-panel";
 
@@ -30,7 +31,9 @@ const REASON: Record<string, string> = { import: "import", recreate: "drafted ag
 export function Dashboard() {
   useTitle("Forge");
   const list = useProposals();
+  const on = useForgeOn();
   const [tab, setTab] = useState("needs");
+  if (on.data && !on.data.on) return <ForgeOff />;
   if (list.isPending) return <Loading what="the forge" />;
   if (list.isError || !list.data) return <Failed error={list.error} />;
   const all = list.data.proposals;
@@ -89,5 +92,22 @@ function Row({ summary }: { summary: Summary }) {
         )}
       </Link>
     </li>
+  );
+}
+
+/** The forge is off unless it was switched on when Comeni started. */
+function ForgeOff() {
+  return (
+    <div className="page">
+      <section aria-label="The forge is off" className={`${panel} px-5 py-4 flex flex-col gap-2 max-w-[640px]`}>
+        <h1 className="m-0 text-[18px] font-semibold">The forge is off</h1>
+        <p className="m-0 text-[13.5px] text-ink-2">
+          It drafts tools from nf-core and keeps the ones you have up to date, which spends model
+          calls and runs tests on this machine, so it only runs when you switch it on: start Comeni
+          with <code>make dev FORGE=on</code>, or set <code>COMENI_FORGE=on</code> in <code>.env</code>.
+          Its proposals are kept while it is off.
+        </p>
+      </section>
+    </div>
   );
 }

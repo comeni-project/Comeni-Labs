@@ -72,6 +72,16 @@ def test_every_operation_is_named_by_hand():
         ("/api/forge/proposals/{proposal_id}/test", "post"): "testProposal",
         ("/api/forge/proposals/{proposal_id}/publish", "post"): "publishProposal",
         ("/api/forge/proposals/{proposal_id}/merge", "post"): "mergeProposal",
+        # The forge's agent (forge plan, slice 3) and its switch (slice 4).
+        ("/api/forge/proposals/{proposal_id}/conversation", "get"): "readForgeConversation",
+        ("/api/forge/proposals/{proposal_id}/events/stream", "get"): "followForgeEvents",
+        ("/api/forge/proposals/{proposal_id}/messages", "post"): "sayToForge",
+        ("/api/forge/proposals/{proposal_id}/stop", "post"): "stopForgeTurn",
+        ("/api/forge/proposals/{proposal_id}/turns/{seq}/permission", "post"): "permitForgeTurn",
+        ("/api/forge/proposals/{proposal_id}/mode", "post"): "setForgeMode",
+        ("/api/forge/proposals/{proposal_id}/turns/{seq}/retry", "post"): "retryForgeTurn",
+        ("/api/forge/proposals/{proposal_id}/turns/{seq}", "delete"): "withdrawForgeMessage",
+        ("/api/health/forge", "get"): "forgeSwitch",
         ("/api/forge/releases", "get"): "readReleases",
         ("/api/forge/releases", "post"): "cutRelease",
         # **The build path, reachable at last.** `resolve_verbs.run` was argparse-shaped until

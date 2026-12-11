@@ -7,7 +7,8 @@ merges: those stay with the pull request's verbs.
 
 from typing import Literal
 
-from fastapi import APIRouter, status
+from comeni_core.diagnostics import coded
+from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import StreamingResponse
 from mendel_forge.history import ModuleDiff
 from mendel_forge.nfcore.history import NfCoreHistory
@@ -25,7 +26,16 @@ from mendel_api.services.forge import drafting, proposals, publishing, store, te
 from mendel_api.services.forge.store import ProposalSummary
 from mendel_api.settings import settings
 
-router = APIRouter(prefix="/forge/proposals", tags=["forge"])
+
+def forge_on() -> None:
+    """**Off unless switched on** (forge plan, slice 4): every route refuses, coded, while the
+    forge is off, so nothing of it runs and the API's shape stays the same either way."""
+    if not settings.forge:
+        raise HTTPException(status_code=409, detail=coded(
+            "MF0537", "the forge is switched off: start Comeni with COMENI_FORGE=on"))
+
+
+router = APIRouter(prefix="/forge/proposals", tags=["forge"], dependencies=[Depends(forge_on)])
 
 
 class ForgeRevisionView(BaseModel):

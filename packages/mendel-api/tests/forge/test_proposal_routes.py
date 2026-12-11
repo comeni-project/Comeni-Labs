@@ -38,6 +38,7 @@ def client(tmp_path, monkeypatch) -> TestClient:
         return True
 
     monkeypatch.setattr(jobs, "enqueue", enqueue)
+    monkeypatch.setattr(settings, "forge", True)
     return TestClient(create_app())
 
 
@@ -97,3 +98,11 @@ def test_opening_starts_the_forges_drafting_turn(client):
     assert said["text"].startswith("Draft this import of bwa/mem")
     assert queued and queued[-1][0] == "run_agent_turn"
     assert queued[-1][1] == (talk["conversation_id"], said["turn"] + 1)
+
+
+def test_a_stack_started_with_the_forge_off_refuses_it(client, monkeypatch):
+    """Forge plan, slice 4: off unless switched on. Its routes stay in the API's shape and
+    refuse, coded, so nothing of it runs."""
+    monkeypatch.setattr(settings, "forge", False)
+    for answer in (client.get(BASE), client.post(BASE, json={"kind": "import", "path": "bwa/mem"})):
+        assert answer.status_code == 409 and answer.json()["detail"].startswith("MF0537")

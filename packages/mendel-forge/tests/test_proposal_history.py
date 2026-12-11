@@ -74,3 +74,10 @@ def test_no_history_says_it_has_none():
     assert history.available is False
     with pytest.raises(SourceUnavailable):
         history.diff("tool", "a", "b")
+
+
+def test_heads_name_each_modules_newest_commit(repo):
+    path, first, second = repo
+    heads = NfCoreHistory(path).heads({"fastqc", "star/align"})
+    assert heads["star/align"][0] == second and heads["fastqc"][0] == first
+    assert heads["star/align"][1].month == 2

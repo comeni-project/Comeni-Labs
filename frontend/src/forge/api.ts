@@ -80,3 +80,4 @@ export function useOpenProposal() {
 export function modulePath(path: string): string {
   return path.replace(/^modules\/nf-core\//, "").replace(/^nf-core\//, "");
 }
+
