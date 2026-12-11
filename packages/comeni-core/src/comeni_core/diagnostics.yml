@@ -3582,6 +3582,19 @@ MF0537:
     The forge is off unless it is switched on when Comeni starts: while it is off nothing of it
     runs, nothing reaches nf-core, and its routes and tools refuse rather than act.
 
+MF0538:
+  emitted_by: forge
+  concern: catalogue
+  says: "no such kind of piece, or not yet"
+  fires_on: [forging]
+  refuses: true
+  fix: |
+    Name a piece as `<kind>:<id>`, with a kind the forge has: tool, codec, format,
+    code_measurer or tool_measurer. A kind the forge does not draft yet is refused until it does.
+  explanation: |
+    Every registry piece the forge drafts is of one kind, each behind one interface; a piece is
+    named by its kind and id, so a misspelt or unbuilt kind is refused rather than guessed.
+
 MI0001:
   emitted_by: api
   concern: gates
