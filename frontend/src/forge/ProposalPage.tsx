@@ -45,7 +45,8 @@ export function ProposalPage() {
   const view = proposal.data;
   return (
     <div className="overflow-y-auto h-full">
-      <div className="page grid gap-[14px] items-start lg:grid-cols-[minmax(0,1fr)_420px]">
+      <div className="page">
+      <div className="grid gap-[14px] items-start lg:grid-cols-[minmax(0,1fr)_420px]">
       <div className="min-w-0 flex flex-col gap-[14px]">
         <header className="flex flex-col gap-1">
           <Link to="/forge" className="text-[12.5px] text-ink-3 no-underline">← Forge</Link>
@@ -60,6 +61,7 @@ export function ProposalPage() {
         <History view={view} />
       </div>
       <ForgeChat proposal={view} />
+      </div>
       </div>
     </div>
   );
