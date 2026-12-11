@@ -38,8 +38,39 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 - A tool result whose view can carry sample names is recorded without its view; the live turn
   still sees it whole.
 
+### mendel-forge
+
+- **The forge as proposals**: one `Proposal` per change to the registry, grouped by tool, owning
+  a draft contract per module, its assembly, its tests and its pull request; only its own methods
+  move it, each checked against one table. The fixed piece order is gone (dependent items still
+  re-open). A pure update policy (`decide`) opens updates for any upstream change after a cooldown,
+  at most a limit at a time, skipping ignored and pinned tools, and moves an open update forward
+  instead of opening a second. Module history (`ModuleHistory`) reads a module's files and diff
+  from the nf-core clone. The forging step protocol is removed.
+
+### mendel-api (forge)
+
+- **Proposals replace adaptations**: a migration converts each adaptation (its items and revisions
+  kept; the forge chat, step log and AI review comments dropped). `/forge/proposals` lists, opens,
+  decides, assembles, tests, publishes, merges and closes; tests and pull requests are keyed on
+  proposals, and the assembly digest leaves out who approved, so what is published is what was
+  tested.
+- **The forge's agent** on the conversation service: it drafts a proposal when it opens (reading
+  the module, the upstream diff and the engine's checks; proposing items in batches; assembling and
+  queuing tests) and answers in the chat beside it. Door `forge_agent` (public module files and
+  diffs, the proposal's own items, the engine's checks: no lab data) replaces `forge_drafting`. A
+  person's verbs are never its tools, and MCP serves `open_proposal` and `forge_*` tools.
+- **Off unless switched on**: `COMENI_FORGE=on` (`make dev FORGE=on`). Off, its routes and tools
+  refuse (`MF0537`) and none of its background work runs. On, a daily update check (and one at
+  startup) opens updates. Settings → Forge: wait before proposing (3 days), proposals at once (3),
+  tools never proposed, tools held.
+
 ### frontend
 
+- **The forge's screen**: a dashboard of proposals by state, and a proposal page with what changed
+  upstream, the contract (each AI or registry choice marked with its reason; Accept, Change,
+  Reject; unchanged items folded), tests and the pull request, its history, and the forge's chat
+  beside it. The old forging pages are removed; the rail shows the Forge only when it is on.
 - **A new chat** for the builder: replies stream; a run of steps folds into one line; question,
   permission, failure and *changed the pipeline* cards (with the file's diff and Revoke); an input
   with `@` for steps and settings, `/` commands, the model, the mode and a ring for how full the

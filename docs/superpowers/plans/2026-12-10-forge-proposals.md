@@ -689,6 +689,26 @@ forge route, job or MCP tool.
 
 ## Ledger
 
+### Slices 2a–4 (2026-12-10/11)
+
+Built as planned, with these changes recorded in `.superpowers/sdd/2026-12-10-forge-proposals/progress.md`:
+- The adaptation chat, its step log and AI review comments are dropped at the migration; revisions are kept.
+- A pull request closed without merging has its own move (`unpublished`).
+- With the forge off, its routes and MCP tools refuse (`MF0537`) instead of being unregistered,
+  and none of its background work, the nightly catalogue sync included, is scheduled.
+- Found on the walk and fixed:
+  - the update policy rebased an open import into an update; only updates move forward now
+  - values that differed only in key order read as changed
+  - the chat sat under the proposal
+
+Walk (dev stack, forge on, 1440×900 and 1280×800):
+- your 5 adaptations converted into proposals
+- the dashboard lists them under *Needs you*
+- the star re-draft shows its contract against registry v0.8.0, with the old values struck through
+- Assemble ran and recorded a real refusal (`MD0308`, a rule of v0.8.0 the old draft breaks)
+- the chat sits beside the proposal
+- Settings → Forge shows its four settings
+
 Rulings, deviations and walks are recorded here as the work goes.
 
 ### Slice 0 walk (2026-12-10, dev stack on 8020/5433, headless Chrome at 1440×900)
