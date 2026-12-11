@@ -4,6 +4,7 @@ one table, and each says what happened."""
 from datetime import UTC, datetime
 
 import pytest
+from mendel_forge.pieces import KindName, PieceRef
 from mendel_forge.proposals.draft import Actor, Command, ContractDraft, Move, Piece, Refused, Status
 from mendel_forge.proposals.proposal import (
     MOVES,
@@ -17,20 +18,21 @@ from mendel_forge.proposals.proposal import (
 
 AT = datetime(2026, 12, 10, tzinfo=UTC)
 AI, PERSON, REGISTRY = Actor.AI, Actor.PERSON, Actor.REGISTRY
+FASTP = PieceRef(kind=KindName.TOOL, id="fastp")
 
 
 def _opened(**kw) -> Proposal:
-    proposal, events = Proposal.open("p1", "fastp", ("fastp",), Import(), by="ana", at=AT, **kw)
+    proposal, events = Proposal.open("p1", "fastp", (FASTP,), Import(), by="ana", at=AT, **kw)
     assert [e.kind for e in events] == ["opened"]
     return proposal
 
 
 def _drafted() -> Proposal:
     proposal = _opened()
-    proposal, _ = proposal.change("fastp", Command(move=Move.DRAFT, actor=AI,
+    proposal, _ = proposal.change(FASTP, Command(move=Move.DRAFT, actor=AI,
                                                    item="contract:input:reads",
                                                    value={"name": "reads"}))
-    proposal, _ = proposal.change("fastp", Command(move=Move.DRAFT, actor=AI,
+    proposal, _ = proposal.change(FASTP, Command(move=Move.DRAFT, actor=AI,
                                                    item="tests:test:small",
                                                    value={"name": "small"}))
     proposal, _ = proposal.drafted()
@@ -38,7 +40,7 @@ def _drafted() -> Proposal:
 
 
 def _approve(proposal: Proposal, item: str, expected: int = 1) -> Proposal:
-    proposal, _ = proposal.change("fastp", Command(move=Move.APPROVE, actor=PERSON, item=item,
+    proposal, _ = proposal.change(FASTP, Command(move=Move.APPROVE, actor=PERSON, item=item,
                                                    expected=expected, by="ana"))
     return proposal
 
@@ -52,7 +54,7 @@ def _ready() -> Proposal:
 
 def test_a_proposal_opens_drafting_and_goes_to_review_when_drafted():
     proposal = _opened()
-    assert proposal.state is State.DRAFTING and proposal.drafts == {"fastp": ContractDraft()}
+    assert proposal.state is State.DRAFTING and proposal.drafts == {"tool:fastp": ContractDraft()}
     assert _drafted().state is State.REVIEWING
     with pytest.raises(Refused, match="MF0535"):
         _drafted().drafted()
@@ -61,7 +63,7 @@ def test_a_proposal_opens_drafting_and_goes_to_review_when_drafted():
 def test_a_change_clears_the_assembly_and_its_tests():
     proposal = _ready()
     assert proposal.assembly == "d1" and proposal.tests.passed
-    proposal, _ = proposal.change("fastp", Command(
+    proposal, _ = proposal.change(FASTP, Command(
         move=Move.CHANGE, actor=PERSON, item="contract:input:reads", expected=2,
         value={"name": "reads", "optional": True}, by="ana"))
     assert proposal.assembly is None and proposal.tests is None
@@ -84,8 +86,8 @@ def test_a_failed_assembly_is_recorded_not_a_state():
 
 def test_publishing_is_refused_until_every_item_is_decided_and_tests_passed():
     proposal, _ = _drafted().assembled("d1", [])
-    assert proposal.ready() == ["fastp: contract:input:reads waits for you",
-                                "fastp: tests:test:small waits for you",
+    assert proposal.ready() == ["tool:fastp: contract:input:reads waits for you",
+                                "tool:fastp: tests:test:small waits for you",
                                 "the tests have not passed for this assembly"]
     with pytest.raises(Refused, match="MF0536"):
         proposal.published(7, by="ana")
@@ -96,7 +98,7 @@ def test_publishing_is_refused_until_every_item_is_decided_and_tests_passed():
 
 def test_a_change_after_publishing_goes_back_to_review():
     proposal, _ = _ready().published(7, by="ana")
-    proposal, _ = proposal.change("fastp", Command(
+    proposal, _ = proposal.change(FASTP, Command(
         move=Move.CHANGE, actor=PERSON, item="tests:test:small", expected=2,
         value={"name": "smaller"}, by="ana"))
     assert proposal.state is State.REVIEWING and proposal.pull_request == 7
@@ -105,20 +107,21 @@ def test_a_change_after_publishing_goes_back_to_review():
 def test_accept_unchanged_is_the_persons_and_leaves_changed_items_waiting():
     proposal = _drafted()
     proposal, _ = proposal.accept_unchanged(
-        {"fastp": {"contract:input:reads": {"name": "reads"}, "tests:test:small": {"name": "x"}}},
+        {"tool:fastp": {"contract:input:reads": {"name": "reads"},
+                        "tests:test:small": {"name": "x"}}},
         by="ana")
-    reads = proposal.drafts["fastp"].items["contract:input:reads"]
+    reads = proposal.drafts["tool:fastp"].items["contract:input:reads"]
     assert reads.status is Status.APPROVED and reads.current.by == "ana"
     assert reads.current.actor is PERSON
-    assert proposal.drafts["fastp"].items["tests:test:small"].status is Status.PROPOSED
+    assert proposal.drafts["tool:fastp"].items["tests:test:small"].status is Status.PROPOSED
 
 
 def test_rebase_reopens_only_what_the_new_change_touched():
     first = Update(changes=(ModuleChange(module="fastp", held="a" * 40, upstream="b" * 40),))
     proposal = _ready().model_copy(update={"reason": first})
     newer = Update(changes=(ModuleChange(module="fastp", held="a" * 40, upstream="c" * 40),))
-    proposal, events = proposal.rebase(newer, {"fastp": {Piece.TESTS}})
-    items = proposal.drafts["fastp"].items
+    proposal, events = proposal.rebase(newer, {"tool:fastp": {Piece.TESTS}})
+    items = proposal.drafts["tool:fastp"].items
     assert items["tests:test:small"].status is Status.REOPENED
     assert items["contract:input:reads"].status is Status.APPROVED
     assert proposal.reason == newer and proposal.assembly is None
@@ -128,7 +131,7 @@ def test_rebase_reopens_only_what_the_new_change_touched():
 def test_a_closed_or_merged_proposal_takes_no_change():
     closed, _ = _drafted().close("superseded by hand", by="ana")
     with pytest.raises(Refused, match="MF0535"):
-        closed.change("fastp", Command(move=Move.DRAFT, actor=AI, item="rules:rule:x",
+        closed.change(FASTP, Command(move=Move.DRAFT, actor=AI, item="rules:rule:x",
                                        value={}))
     merged, _ = _ready().published(7, by="ana")[0].merged(by="ana")
     with pytest.raises(Refused, match="MF0535"):
@@ -137,8 +140,8 @@ def test_a_closed_or_merged_proposal_takes_no_change():
 
 def test_a_module_the_proposal_does_not_hold_is_refused():
     with pytest.raises(Refused, match="MF0535"):
-        _opened().change("star/align", Command(move=Move.DRAFT, actor=AI,
-                                               item="contract:input:x", value={}))
+        _opened().change(PieceRef(kind=KindName.TOOL, id="star/align"),
+                         Command(move=Move.DRAFT, actor=AI, item="contract:input:x", value={}))
 
 
 def test_the_table_covers_every_method_and_state():
@@ -166,7 +169,7 @@ def test_a_persons_decision_ends_drafting():
     """Final review, issue 2: with no model, a lost job or an MCP client that never says it is
     done, a proposal stayed `drafting` and could never be published. A person's decision means
     a person is reviewing it."""
-    proposal, _ = _opened().change("fastp", Command(move=Move.DRAFT, actor=AI,
+    proposal, _ = _opened().change(FASTP, Command(move=Move.DRAFT, actor=AI,
                                                     item="contract:input:reads", value={}))
     assert proposal.state is State.DRAFTING, "the AI's own proposals keep it drafting"
     proposal = _approve(proposal, "contract:input:reads")

@@ -31,7 +31,7 @@ def _decided_port() -> ContractDraft:
 def test_an_ai_proposal_may_create_any_piece_in_any_order():
     draft = _do(ContractDraft(), Move.DRAFT, AI, "measurers:measurer:x", value={"id": "x"})
     assert draft.items["measurers:measurer:x"].status is Status.PROPOSED
-    assert draft.items["measurers:measurer:x"].piece is Piece.MEASURERS
+    assert draft.items["measurers:measurer:x"].piece == Piece.MEASURERS
 
 
 def test_the_ai_cannot_decide():
@@ -89,3 +89,13 @@ def test_values_skip_removed_items_and_unresolved_lists_what_waits():
     assert set(draft.values()) == {"contract:input:reads", "parameters:param:threads",
                                    "contract:output:bam"}
     assert draft.unresolved() == ["contract:output:bam"]
+
+
+def test_a_draft_takes_its_key_grammar_from_its_kind():
+    """A tool draft names tool items; another kind's key is refused, not guessed."""
+    with pytest.raises(Refused, match="MF0506"):
+        ContractDraft().apply(Command(move=Move.DRAFT, actor=Actor.AI, item="format:id",
+                                      value="bed"))
+    with pytest.raises(Refused, match="MF0538"):
+        ContractDraft(kind="format").apply(Command(move=Move.DRAFT, actor=Actor.AI,
+                                                   item="format:id", value="bed"))

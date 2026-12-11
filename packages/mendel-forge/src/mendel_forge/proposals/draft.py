@@ -87,8 +87,14 @@ KEY = re.compile(
 outside this grammar (a `/`, a `..`, a space) is ever accepted."""
 
 
-def piece_of(key: str) -> Piece:
-    return Piece(key.split(":", 1)[0])
+def piece_of(key: str) -> str:
+    return key.split(":", 1)[0]
+
+
+def _grammar(kind: str):
+    """The key grammar of `kind` (imported here: `pieces` builds on this module)."""
+    from mendel_forge.pieces.kinds import kind_of
+    return kind_of(kind).grammar
 
 
 class _Frozen(BaseModel):
@@ -108,7 +114,7 @@ class Revision(_Frozen):
 
 class Item(_Frozen):
     key: str
-    piece: Piece
+    piece: str
     revisions: tuple[Revision, ...]
     status: Status
 
@@ -153,12 +159,14 @@ class Command(_Frozen):
 
 
 class ContractDraft(_Frozen):
+    kind: str = "tool"
+    """The kind of piece it drafts, whose grammar names its items and what re-opens what."""
     items: dict[str, Item] = {}
 
     def apply(self, command: Command) -> "ContractDraft":
         """The draft after `command`, or `Refused`. Never changes `self`."""
         move, actor = command.move, command.actor
-        if not KEY.match(command.item):
+        if not _grammar(self.kind).key.match(command.item):
             raise Refused(coded("MF0506", f"{command.item!r} is not an item key: "
                                 "<piece>:<kind>[:<name>]; a kind is lowercase letters and '_' "
                                 "only, a name may also hold digits, '.' and '-'"))
@@ -202,16 +210,17 @@ class ContractDraft(_Frozen):
         """What still waits for a person."""
         return sorted(key for key, item in self.items.items() if item.status not in SETTLED)
 
-    def reopen(self, piece: Piece, *, itself: bool = False) -> "ContractDraft":
+    def reopen(self, piece: str, *, itself: bool = False) -> "ContractDraft":
         """Decided items of every piece downstream of `piece` (and `piece`'s own, with
         `itself`) go re-opened; values kept."""
-        downstream: set[Piece] = {piece} if itself else set()
-        frontier = set(DEPENDS[piece])
+        depends = _grammar(self.kind).depends
+        downstream: set[str] = {piece} if itself else set()
+        frontier = set(depends.get(piece, ()))
         while frontier:
             nxt = frontier.pop()
             if nxt not in downstream:
                 downstream.add(nxt)
-                frontier |= DEPENDS[nxt]
+                frontier |= depends.get(nxt, frozenset())
         items = {key: item.model_copy(update={"status": Status.REOPENED})
                  if item.piece in downstream and item.status is Status.APPROVED else item
                  for key, item in self.items.items()}

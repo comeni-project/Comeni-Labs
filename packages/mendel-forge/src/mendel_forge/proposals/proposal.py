@@ -1,7 +1,7 @@
 """A proposal: one change to the registry, grouped by tool, and everything that happens to it.
 
 **Only its own methods move it**, each checked first against `MOVES` (state × verb → state), and
-each returns the proposal after it with the events it caused. The draft contracts (one per module)
+each returns the proposal after it with the events it caused. The draft contracts (one per piece)
 keep each item's history; the events keep only the proposal's life, so nothing is recorded twice.
 
 - **Values, then decisions.** Assembling and testing need every item to have a value, and run on
@@ -22,12 +22,12 @@ from typing import Annotated, Literal
 from comeni_core.diagnostics import coded
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
 
+from mendel_forge.pieces.kinds import PieceRef
 from mendel_forge.proposals.draft import (
     Actor,
     Command,
     ContractDraft,
     Move,
-    Piece,
     Refused,
     Status,
 )
@@ -133,8 +133,9 @@ class TestOutcome(_Frozen):
 
 class Proposal(_Frozen):
     id: str
-    tool: str
-    modules: tuple[str, ...]
+    subject: str
+    """What it is about: the tool for a tool proposal, the piece's id otherwise."""
+    pieces: tuple[PieceRef, ...]
     reason: Reason
     state: State
     drafts: dict[str, ContractDraft]
@@ -150,17 +151,19 @@ class Proposal(_Frozen):
     opened_at: datetime
 
     @classmethod
-    def open(cls, id: str, tool: str, modules: tuple[str, ...], reason: Reason, *, by: str,
+    def open(cls, id: str, subject: str, pieces: tuple[PieceRef, ...], reason: Reason, *, by: str,
              at: datetime, drafts: dict[str, ContractDraft] | None = None,
              depends_on: tuple[str, ...] = ()) -> tuple["Proposal", list[ProposalEvent]]:
-        if not modules:
-            raise Refused(coded("MF0535", "a proposal holds at least one module"))
-        proposal = cls(id=id, tool=tool, modules=tuple(modules), reason=reason,
+        if not pieces:
+            raise Refused(coded("MF0535", "a proposal holds at least one piece"))
+        proposal = cls(id=id, subject=subject, pieces=tuple(pieces), reason=reason,
                        state=State.DRAFTING,
-                       drafts={m: (drafts or {}).get(m, ContractDraft()) for m in modules},
+                       drafts={str(p): (drafts or {}).get(str(p), ContractDraft(kind=p.kind.value))
+                               for p in pieces},
                        depends_on=tuple(depends_on), opened_by=by, opened_at=at)
         return proposal, [ProposalEvent(kind=EventKind.OPENED, by=by,
-                                        data={"reason": reason.kind, "modules": list(modules)})]
+                                        data={"reason": reason.kind,
+                                              "pieces": [str(p) for p in pieces]})]
 
     def _to(self, verb: str) -> State:
         after = MOVES.get((self.state, verb))
@@ -173,15 +176,17 @@ class Proposal(_Frozen):
         return self.model_copy(update={"assembly": None, "tests": None, "failure": None,
                                        **update})
 
-    def change(self, module: str, command: Command) -> tuple["Proposal", list[ProposalEvent]]:
-        """An item proposed (the AI's, the registry's) or decided (a person's), in one module. **A
+    def change(self, piece: PieceRef | str,
+               command: Command) -> tuple["Proposal", list[ProposalEvent]]:
+        """An item proposed (the AI's, the registry's) or decided (a person's), in one piece. **A
         person's decision ends drafting** (final review): whoever decides is reviewing it, so a
         proposal whose drafting turn never finished is not stuck."""
         state = self._to("decide" if command.actor is Actor.PERSON else "change")
-        if module not in self.drafts:
-            raise Refused(coded("MF0535", f"this proposal does not hold {module!r}"))
-        draft = self.drafts[module].apply(command)
-        return self._stale(state=state, drafts={**self.drafts, module: draft}), []
+        key = str(piece)
+        if key not in self.drafts:
+            raise Refused(coded("MF0535", f"this proposal does not hold {key!r}"))
+        draft = self.drafts[key].apply(command)
+        return self._stale(state=state, drafts={**self.drafts, key: draft}), []
 
     def drafted(self) -> tuple["Proposal", list[ProposalEvent]]:
         """The agent's drafting turn is over: the proposal waits on a person."""
@@ -194,13 +199,13 @@ class Proposal(_Frozen):
         approved by `by`. Anything that differs keeps waiting."""
         state = self._to("accept_unchanged")
         drafts = dict(self.drafts)
-        for module, draft in sorted(self.drafts.items()):
-            held = registry.get(module, {})
+        for piece, draft in sorted(self.drafts.items()):
+            held = registry.get(piece, {})
             for key, item in sorted(draft.items.items()):
                 if item.status is Status.PROPOSED and key in held and item.value == held[key]:
                     draft = draft.apply(Command(move=Move.APPROVE, actor=Actor.PERSON, item=key,
                                                 expected=item.current.n, by=by))
-            drafts[module] = draft
+            drafts[piece] = draft
         if drafts == self.drafts:
             return self.model_copy(update={"state": state}), []
         return self._stale(state=state, drafts=drafts), []
@@ -232,8 +237,8 @@ class Proposal(_Frozen):
 
     def ready(self) -> list[str]:
         """What stops publishing; empty when nothing does."""
-        stops = [f"{module}: {key} waits for you"
-                 for module in self.modules for key in self.drafts[module].unresolved()]
+        stops = [f"{piece}: {key} waits for you"
+                 for piece in map(str, self.pieces) for key in self.drafts[piece].unresolved()]
         if self.assembly is None:
             stops.append("it is not assembled")
         if self.tests is None or not self.tests.passed or self.tests.digest != self.assembly:
@@ -264,7 +269,7 @@ class Proposal(_Frozen):
                 [ProposalEvent(kind=EventKind.CLOSED, by=by, data={"why": why})])
 
     def rebase(self, change: Update,
-               touched: dict[str, set[Piece]]) -> tuple["Proposal", list[ProposalEvent]]:
+               touched: dict[str, set[str]]) -> tuple["Proposal", list[ProposalEvent]]:
         """Upstream moved again: the reason follows it, and the decided items of each touched
         piece (and what depends on them) re-open."""
         state = self._to("rebase")
@@ -272,11 +277,11 @@ class Proposal(_Frozen):
             raise Refused(coded("MF0535", f"only an update moves to a newer upstream change; "
                                           f"this is a {self.reason.kind}"))
         drafts = dict(self.drafts)
-        for module, pieces in sorted(touched.items()):
-            if module not in drafts:
-                raise Refused(coded("MF0535", f"this proposal does not hold {module!r}"))
-            for piece in sorted(pieces):
-                drafts[module] = drafts[module].reopen(piece, itself=True)
+        for key, parts in sorted(touched.items()):
+            if key not in drafts:
+                raise Refused(coded("MF0535", f"this proposal does not hold {key!r}"))
+            for part in sorted(parts):
+                drafts[key] = drafts[key].reopen(part, itself=True)
         return (self._stale(state=state, drafts=drafts, reason=change),
                 [ProposalEvent(kind=EventKind.REBASED, data={
                     "changes": [c.model_dump(mode="json") for c in change.changes]})])
