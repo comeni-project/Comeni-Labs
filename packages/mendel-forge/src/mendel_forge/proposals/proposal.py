@@ -261,6 +261,9 @@ class Proposal(_Frozen):
         """Upstream moved again: the reason follows it, and the decided items of each touched
         piece (and what depends on them) re-open."""
         state = self._to("rebase")
+        if not isinstance(self.reason, Update):
+            raise Refused(coded("MF0535", f"only an update moves to a newer upstream change; "
+                                          f"this is a {self.reason.kind}"))
         drafts = dict(self.drafts)
         for module, pieces in sorted(touched.items()):
             if module not in drafts:

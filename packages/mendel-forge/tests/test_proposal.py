@@ -114,7 +114,8 @@ def test_accept_unchanged_is_the_persons_and_leaves_changed_items_waiting():
 
 
 def test_rebase_reopens_only_what_the_new_change_touched():
-    proposal = _ready()
+    first = Update(changes=(ModuleChange(module="fastp", held="a" * 40, upstream="b" * 40),))
+    proposal = _ready().model_copy(update={"reason": first})
     newer = Update(changes=(ModuleChange(module="fastp", held="a" * 40, upstream="c" * 40),))
     proposal, events = proposal.rebase(newer, {"fastp": {Piece.TESTS}})
     items = proposal.drafts["fastp"].items
@@ -153,3 +154,9 @@ def test_a_pull_request_closed_without_merging_goes_back_to_review():
     assert (proposal.state, proposal.pull_request, proposal.failure) == (
         State.REVIEWING, None, "closed on GitHub")
     assert [e.kind for e in events] == ["unpublished"]
+
+
+def test_only_an_update_is_rebased():
+    newer = Update(changes=(ModuleChange(module="fastp", held="a" * 40, upstream="c" * 40),))
+    with pytest.raises(Refused, match="MF0535"):
+        _opened().rebase(newer, {"fastp": {Piece.TESTS}})

@@ -98,3 +98,11 @@ def test_the_same_inputs_give_the_same_list():
     first = decide(held, up, Settings(limit=9), [], NOW)
     assert first == decide(list(reversed(held)), list(reversed(up)), Settings(limit=9), [], NOW)
     assert [f.tool for f in first] == ["bwa", "fastp", "star"]
+
+
+def test_an_open_import_or_redraft_blocks_an_update_and_is_never_rebased():
+    """Found on the walk (2026-12-11): an open import of fastqc carries no changes, and the policy
+    rebased it into an update, replacing its reason. Only an update moves forward; any other open
+    proposal for the tool just keeps a second one from opening."""
+    importing = OpenProposal(id="p1", tool="fastp", state=State.REVIEWING, changes=())
+    assert decide([_held("fastp")], [_up("fastp")], Settings(), [importing], NOW) == []

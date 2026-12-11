@@ -9,8 +9,8 @@ the same list.
 - Changes are grouped by tool, and a tool waits until its newest change is older than the
   cooldown, so a burst of upstream commits settles into one proposal.
 - An ignored or pinned tool is skipped: a pin holds the tool where it is.
-- A tool with an open proposal is moved forward (`Rebase`) when upstream moved past it, never
-  opened twice.
+- A tool with an open update is moved forward (`Rebase`) when upstream moved past it; any
+  other open proposal of the tool (an import, a re-draft) only keeps it from being opened twice.
 - At most `limit` proposals are open at once, oldest change first.
 """
 
@@ -84,7 +84,9 @@ def decide(held: list[Held], upstream: list[Upstream], settings: Settings,
             continue
         change = Update(changes=tuple(sorted((c for c, _ in found), key=lambda c: c.module)))
         if tool in live:
-            if live[tool].changes != change.changes:
+            # Only an update moves forward; an open import or re-draft of the tool (no changes)
+            # just keeps a second proposal from opening (found on the walk, 2026-12-11).
+            if live[tool].changes and live[tool].changes != change.changes:
                 rebases.append(Rebase(proposal_id=live[tool].id, change=change))
             continue
         candidates.append((newest, tool, change))
