@@ -1,0 +1,210 @@
+"""A proposal's tests and its pull request (forge plan, slice 2a): green counts only for the
+assembly it ran on, nothing undecided or untested is published, and what happens on GitHub
+moves the proposal. A fake Wiener and a fake GitHub."""
+
+import shutil
+
+import pytest
+import sqlalchemy as sa
+from mendel_api.db import session_scope
+from mendel_api.services import catalogue
+from mendel_api.services.forge import proposals, publishing, store, testing
+from mendel_api.settings import settings
+from mendel_api_tests.catalogue import FakeSource
+from mendel_api_tests.database import reachable
+from mendel_forge.proposals.draft import Actor, Command, Move, Refused
+from mendel_forge.proposals.proposal import State
+from mendel_forge.publishing import PullRequest, PullRequestState
+from mendel_forge.runner import RunnerUnavailable
+from support.paths import REGISTRY
+
+pytestmark = pytest.mark.skipif(not reachable(), reason="no database")
+
+TEST = {"inputs": {"reads": ["genomics/a.fq"], "index": ["genomics/star"],
+                   "gtf": ["genomics/a.gtf"]},
+        "params": {"seq_platform": "ILLUMINA"},
+        "expect": [{"port": "bam", "pattern": "*.bam"}]}
+
+
+class FakeRunner:
+    def __init__(self):
+        self.phase, self.files, self.submitted = "succeeded", ["star_align/s.bam"], []
+        self.refuse_submit = False
+
+    def submit(self, bundle, name, params):
+        if self.refuse_submit:
+            raise RunnerUnavailable("Wiener refused POST /api/runs: 401")
+        self.submitted.append(params)
+        return f"run{len(self.submitted)}"
+
+    def state(self, run_id):
+        return self.phase
+
+    def results(self, run_id):
+        return self.files
+
+    def measured(self, run_id):
+        return []
+
+
+class FakePublisher:
+    def __init__(self, root):
+        self.root, self.opened, self.merged, self.closed = root, [], [], []
+        self.now = PullRequestState(state="open", head="abc", checks="pending", says="queued")
+
+    def checkout(self):
+        shutil.rmtree(self.root, ignore_errors=True)
+        shutil.copytree(REGISTRY, self.root, ignore=shutil.ignore_patterns(".git"))
+        return self.root
+
+    def open_pull_request(self, change):
+        self.opened.append(change)
+        n = len(self.opened)
+        return PullRequest(number=n, url=f"https://github.com/x/y/pull/{n}", branch=change.branch)
+
+    def state(self, number):
+        return self.now
+
+    def merge(self, number, head):
+        self.merged.append((number, head))
+
+    def close(self, number):
+        self.closed.append(number)
+
+
+@pytest.fixture
+def fakes(tmp_path, monkeypatch):
+    with session_scope() as db:
+        for table in ("forge_pull_request", "forge_test_run", "forge_proposal_event",
+                      "forge_proposal_revision", "forge_proposal_item", "forge_proposal_module",
+                      "forge_proposal", "catalogue_module", "catalogue_sync"):
+            db.execute(sa.text(f"DELETE FROM {table}"))
+    root = tmp_path / "forge"
+    shutil.copytree(REGISTRY / "tools/nf-core/star/align/module",
+                    root / "nf-core-modules/modules/nf-core/star/align")
+    monkeypatch.setattr(settings, "forge_cache", root)
+    monkeypatch.setattr(settings, "wiener_url", "http://wiener:8001")
+    monkeypatch.setenv("COMENI_FORGE_GITHUB_TOKEN_SET", "set")
+    catalogue.run_sync(FakeSource(["star/align"]))
+    runner, github = FakeRunner(), FakePublisher(tmp_path / "checkout")
+    monkeypatch.setattr(testing, "runner", lambda: runner)
+    monkeypatch.setattr(publishing, "publisher", lambda: github)
+
+    async def queued(*args, **kwargs):
+        return True
+
+    monkeypatch.setattr(testing.jobs, "enqueue", queued)
+    monkeypatch.setattr(publishing.jobs, "enqueue", queued)
+    return runner, github
+
+
+def _assembled() -> str:
+    """star/align drafted again, everything the AI's or the registry's, nothing decided."""
+    proposal = proposals.open_recreate("star/align", "ana")
+    for key, value in (("vocabulary:none", {"because": "nothing new"}),
+                       ("rules:none", {"because": "nothing new"}), ("tests:test:small", TEST),
+                       ("measurers:none", {"because": "nothing to measure"})):
+        if key not in proposal.drafts["star/align"].items:
+            proposals.change(proposal.id, "star/align", Command(
+                move=Move.DRAFT, actor=Actor.AI, item=key, value=value, because="drafted"))
+    assembled = proposals.assemble(proposal.id)
+    assert assembled.assembly, assembled.failure
+    return proposal.id
+
+
+def _decide_all(proposal_id: str) -> None:
+    proposal = store.load(proposal_id)
+    for key, item in proposal.drafts["star/align"].items.items():
+        if item.status.value in ("proposed", "reopened"):
+            proposals.change(proposal_id, "star/align", Command(
+                move=Move.APPROVE, actor=Actor.PERSON, item=key, expected=item.current.n,
+                by="ana"))
+
+
+def _tested(proposal_id: str) -> None:
+    testing.submit_all(proposal_id)
+    testing.poll()
+
+
+def test_each_test_runs_against_the_assembly_and_green_reaches_the_proposal(fakes):
+    runner, _ = fakes
+    proposal_id = _assembled()
+    _tested(proposal_id)
+    proposal = store.load(proposal_id)
+    assert runner.submitted and proposal.tests.passed and proposal.tests.digest == proposal.assembly
+    [run] = testing.latest(proposal_id)
+    assert run.digest == proposal.assembly and run.name.endswith(":small")
+
+
+def test_a_run_that_publishes_nothing_expected_fails_with_its_reason(fakes):
+    runner, _ = fakes
+    runner.files = ["star_align/s.log"]
+    proposal_id = _assembled()
+    _tested(proposal_id)
+    proposal = store.load(proposal_id)
+    assert proposal.tests.passed is False and "nothing published matches" in proposal.failure
+
+
+def test_a_change_after_the_tests_makes_them_stale(fakes):
+    proposal_id = _assembled()
+    _tested(proposal_id)
+    _decide_all(proposal_id)
+    assert store.load(proposal_id).tests is None, "a decision changes no value, but it saves"
+    proposals.assemble(proposal_id)
+    _tested(proposal_id)
+    assert store.load(proposal_id).ready() == []
+
+
+def test_a_test_that_cannot_start_fails_at_once(fakes):
+    runner, _ = fakes
+    runner.refuse_submit = True
+    proposal_id = _assembled()
+    testing.submit_all(proposal_id)
+    proposal = store.load(proposal_id)
+    assert proposal.tests.passed is False and "401" in proposal.failure
+
+
+@pytest.mark.asyncio
+async def test_publishing_is_refused_while_anything_waits_for_a_person(fakes):
+    proposal_id = _assembled()
+    _tested(proposal_id)
+    store.update(proposal_id, lambda p: p.drafted())
+    with pytest.raises(Refused, match="MF0536"):
+        await publishing.start(proposal_id)
+
+
+@pytest.mark.asyncio
+async def test_a_ready_proposal_opens_its_pull_request_stamped_and_merges(fakes):
+    _, github = fakes
+    proposal_id = _assembled()
+    store.update(proposal_id, lambda p: p.drafted())
+    _decide_all(proposal_id)
+    proposals.assemble(proposal_id)
+    _tested(proposal_id)
+    await publishing.start(proposal_id)
+    publishing.publish(proposal_id)
+    proposal = store.load(proposal_id)
+    assert proposal.state is State.IN_REVIEW and proposal.pull_request == 1, proposal.failure
+    contract = (publishing.stamped_dir(proposal_id) / "tools/nf-core/star/align/contract.yml")
+    assert "approved_by: ana" in contract.read_text()
+    assert "contract:process" in github.opened[0].body
+    github.now = PullRequestState(state="open", head="abc", checks="green")
+    publishing.poll()
+    await publishing.approve(proposal_id, "ana")
+    publishing.merge(proposal_id, "ana")
+    assert github.merged == [(1, "abc")] and store.load(proposal_id).state is State.MERGED
+
+
+@pytest.mark.asyncio
+async def test_a_pull_request_closed_on_github_sends_it_back_to_review(fakes):
+    _, github = fakes
+    proposal_id = _assembled()
+    store.update(proposal_id, lambda p: p.drafted())
+    _decide_all(proposal_id)
+    proposals.assemble(proposal_id)
+    _tested(proposal_id)
+    publishing.publish(proposal_id)
+    github.now = PullRequestState(state="closed", head="abc", checks="pending")
+    publishing.poll()
+    proposal = store.load(proposal_id)
+    assert proposal.state is State.REVIEWING and "closed without merging" in proposal.failure

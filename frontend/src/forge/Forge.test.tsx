@@ -1,0 +1,88 @@
+import { QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import { afterEach, expect, it, vi } from "vitest";
+
+import { makeClient } from "../app/queryClient";
+import { routes } from "../app/router";
+
+const SUMMARY = (id: string, state: string, waiting = 0) => ({
+  id, tool: id === "p1" ? "samtools" : "fastp", modules: ["samtools/sort", "samtools/index"],
+  reason: "update", state, waiting, tests: state === "reviewing" ? true : null, failure: null,
+  opened_at: "2026-12-10T10:00:00Z" });
+
+const ITEM = (key: string, status: string, value: unknown, registry: unknown, actor = "ai") => ({
+  key, piece: key.split(":")[0], status, value, registry,
+  revisions: [{ n: 1, move: "draft", actor, value, because: actor === "ai" ? "main.nf takes it" : null, by: null }] });
+
+const PROPOSAL = {
+  id: "p1", tool: "samtools", reason: { kind: "import" }, state: "reviewing",
+  modules: [{ module: "samtools/sort", waiting: 1, items: [
+    ITEM("contract:input:bam", "proposed", { name: "bam" }, null),
+    ITEM("contract:process", "approved", { nf_process: "SAMTOOLS_SORT" }, { nf_process: "SAMTOOLS_SORT" }, "registry"),
+  ] }],
+  assembly: "abc123", tests: { digest: "abc123", passed: true, says: null }, failure: null,
+  pull_request: null, ready: ["samtools/sort: contract:input:bam waits for you"], events: [{ kind: "opened", data: {}, by: "ana" }],
+};
+
+const CONVERSATION = { conversation_id: "c1", mode: "review_after", working: false, version: 1, turns: [], events: [] };
+
+function at(path: string, forgeOn = true) {
+  const calls: { url: string; method: string; body: unknown }[] = [];
+  vi.stubGlobal("EventSource", class { onmessage = null; onerror = null; addEventListener() {} close() {} });
+  vi.stubGlobal("fetch", vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+    const u = String(url);
+    calls.push({ url: u, method: init?.method ?? "GET", body: init?.body ? JSON.parse(String(init.body)) : null });
+    const body = u.endsWith("/health/forge") ? { on: forgeOn }
+      : u.endsWith("/forge/proposals") ? { proposals: [SUMMARY("p1", "reviewing", 3), SUMMARY("p2", "drafting")] }
+        : u.includes("/conversation") ? CONVERSATION
+          : u.includes("/upstream") ? [] : PROPOSAL;
+    return Promise.resolve({ ok: true, status: 200, json: async () => body });
+  }));
+  render(
+    <QueryClientProvider client={makeClient()}>
+      <RouterProvider router={createMemoryRouter(routes, { initialEntries: [path] })} />
+    </QueryClientProvider>,
+  );
+  return calls;
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+it("the dashboard puts what needs you first, by tab", async () => {
+  at("/forge");
+  const needs = await screen.findByRole("region", { name: "Needs you" });
+  const row = within(needs).getByRole("link", { name: /samtools/ });
+  expect(row.getAttribute("href")).toBe("/forge/p1");
+  expect(within(needs).getByText("3 choices wait")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: /Working/ }));
+  expect(within(await screen.findByRole("region", { name: "Working" })).getByRole("link", { name: /fastp/ })).toBeTruthy();
+});
+
+it("says how to switch the forge on when it is off", async () => {
+  at("/forge", false);
+  expect(await screen.findByRole("region", { name: "The forge is off" })).toBeTruthy();
+  expect(screen.getByText("make dev FORGE=on")).toBeTruthy();
+});
+
+it("a proposal marks the AI's choice with its reason, and Accept decides that revision", async () => {
+  const calls = at("/forge/p1");
+  const contract = await screen.findByRole("region", { name: "The contract" });
+  expect(within(contract).getByText("main.nf takes it")).toBeTruthy();
+  expect(within(contract).getByText("1 unchanged from the registry")).toBeTruthy();
+  fireEvent.click(within(contract).getByRole("button", { name: "Accept" }));
+  await vi.waitFor(() => expect(calls.find((c) => c.url.endsWith("/forge/proposals/p1/items"))?.body)
+    .toEqual({ module: "samtools/sort", item: "contract:input:bam", move: "approve", expected: 1 }));
+});
+
+it("publishing waits while a choice waits, and says why", async () => {
+  at("/forge/p1");
+  const actions = await screen.findByRole("region", { name: "Tests and pull request" });
+  expect((within(actions).getByRole("button", { name: "Publish" }) as HTMLButtonElement).disabled).toBe(true);
+  expect(within(actions).getByText("samtools/sort: contract:input:bam waits for you")).toBeTruthy();
+});
+
+it("the forge's chat sits beside the proposal", async () => {
+  at("/forge/p1");
+  expect(await screen.findByRole("region", { name: "The forge's chat" })).toBeTruthy();
+});
