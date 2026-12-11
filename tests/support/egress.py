@@ -29,8 +29,8 @@ this set rather than against the whole list."""
 
 FORGE_DOORS: set[str] = {"forge_agent", "rule_proposal"}
 """Registry authoring: public tool documentation in, reviewed registry data out, and no `Goal`
-anywhere in it. The forge's agent (forge plan, slice 3) has the first door; #462 the second, people's past
-answers and their study facts in, a rule row out."""
+anywhere in it. The forge's agent (forge plan, slice 3) has the first door; #462 the second,
+people's past answers and their study facts in, a rule row out."""
 
 
 DOORS = PIPELINE_DOORS | FORGE_DOORS

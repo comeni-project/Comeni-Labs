@@ -331,3 +331,4 @@ decline to curate one.
 | `MF0534` | the source marks this tool's image as not usable |
 | `MF0535` | a proposal in this state cannot do that |
 | `MF0536` | the proposal cannot be published yet |
+| `MF0537` | the forge is switched off |
