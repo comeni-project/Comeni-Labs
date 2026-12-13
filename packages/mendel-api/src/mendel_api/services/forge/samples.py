@@ -61,6 +61,32 @@ def _record(row: ForgeProposalSample) -> SampleView:
     return view
 
 
+MAX_PUBLIC = 16 * 2**20
+"""The most a public sample may be: a fixture is a small file a test reads whole."""
+
+
+def fetch(url: str) -> bytes:
+    """A public file's bytes from its `https:` URL (nf-core's test-datasets, say). `Refused`
+    (`MF0542`) for another scheme, a failed fetch or a file past `MAX_PUBLIC`."""
+    import httpx
+
+    if not url.startswith("https://"):
+        raise Refused(coded("MF0542", "a public sample is fetched from an https:// address"))
+    try:
+        with httpx.Client(timeout=30, follow_redirects=True) as client, \
+                client.stream("GET", url) as answer:
+            answer.raise_for_status()
+            data = b""
+            for chunk in answer.iter_bytes():
+                data += chunk
+                if len(data) > MAX_PUBLIC:
+                    raise Refused(coded("MF0542", "that file is larger than a sample may be "
+                                                  "(16 MB)"))
+    except httpx.HTTPError as error:
+        raise Refused(coded("MF0542", f"it could not be fetched: {error}")) from None
+    return data
+
+
 def add_public(proposal_id: str, name: str, data: bytes, by: str) -> SampleView:
     """A public file, kept by its fingerprint; it becomes a fixture case named for it."""
     _measuring(proposal_id)

@@ -192,15 +192,19 @@ def _bed(client) -> str:
     return opened.json()["id"]
 
 
-def test_a_public_sample_is_kept_and_listed(client):
-    import base64
+def test_a_public_sample_is_fetched_kept_and_listed(client, monkeypatch):
+    from mendel_api.services.forge import samples
 
+    fetched = []
+    monkeypatch.setattr(samples, "fetch", lambda url: fetched.append(url) or b"chr1\t0\t10\n")
     proposal_id = _bed(client)
     added = client.post(f"{BASE}/{proposal_id}/samples", json={
-        "name": "a.bed", "data_base64": base64.b64encode(b"chr1\t0\t10\n").decode()})
+        "url": "https://raw.githubusercontent.com/nf-core/test-datasets/x/a.bed"})
     assert added.status_code == 201, added.text
     [sample] = client.get(f"{BASE}/{proposal_id}/samples").json()
     assert (sample["origin"], sample["name"], sample["case"]) == ("public", "a.bed", "a")
+    assert fetched and client.post(f"{BASE}/{proposal_id}/samples", json={
+        "url": "http://plain.example/a.bed"}).status_code == 422
 
 
 def test_a_persons_file_is_read_in_place_and_listed_by_fingerprint(client, tmp_path, monkeypatch):

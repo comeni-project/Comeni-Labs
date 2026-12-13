@@ -117,13 +117,7 @@ function Samples({ id }: { id: string }) {
   const listed = useSamples(id, true);
   const actions = useSampleActions(id);
   const [path, setPath] = useState("");
-  const addPublic = (file: File) => {
-    void file.arrayBuffer().then((buffer) => {
-      let binary = "";
-      for (const byte of new Uint8Array(buffer)) binary += String.fromCharCode(byte);
-      actions.add.mutate({ name: file.name, data_base64: btoa(binary) });
-    });
-  };
+  const [url, setUrl] = useState("");
   const failed = [actions.add, actions.record].find((a) => a.isError);
   return (
     <section aria-label="Samples" className={panel}>
@@ -140,10 +134,11 @@ function Samples({ id }: { id: string }) {
         {listed.data?.length === 0 && <li className="text-ink-2">No sample yet: the piece is proven on real files.</li>}
       </ul>
       <div className="px-5 pb-4 flex flex-col gap-2 text-[13px]">
-        <label className="flex items-center gap-2">
-          <span>Add a public file</span>
-          <input type="file" onChange={(e) => { const f = e.target.files?.[0]; if (f) addPublic(f); }} />
-        </label>
+        <div className="flex items-center gap-2 flex-wrap">
+          <input aria-label="A public file's address" className="border border-line-2 rounded-control px-2 py-1 font-data text-[12.5px] min-w-[280px]"
+                 placeholder="https://raw.githubusercontent.com/nf-core/test-datasets/…" value={url} onChange={(e) => setUrl(e.target.value)} />
+          <button type="button" className={quiet} disabled={!url} onClick={() => actions.add.mutate({ url })}>Add a public file</button>
+        </div>
         <div className="flex items-center gap-2 flex-wrap">
           <input aria-label="Your file's path" className="border border-line-2 rounded-control px-2 py-1 font-data text-[12.5px] min-w-[280px]"
                  placeholder="/data/run1/sample.tsv" value={path} onChange={(e) => setPath(e.target.value)} />

@@ -2016,7 +2016,8 @@ export interface paths {
         put?: never;
         /**
          * Add Sample
-         * @description A public file kept by its fingerprint, or a file of your own read where it lies.
+         * @description A public file fetched from its address and kept by its fingerprint, or a file of your own
+         *     read where it lies.
          */
         post: operations["addForgeSample"];
         delete?: never;
@@ -2289,10 +2290,8 @@ export interface components {
         ActorKind: "person" | "model" | "resolver" | "unknown";
         /** AddForgeSample */
         AddForgeSample: {
-            /** Name */
-            name?: string | null;
-            /** Data Base64 */
-            data_base64?: string | null;
+            /** Url */
+            url?: string | null;
             /** Path */
             path?: string | null;
             /**

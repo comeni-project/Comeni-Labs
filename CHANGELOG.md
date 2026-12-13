@@ -64,8 +64,8 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
   proven on its golden examples without Wiener, and published as its folder, its patch version
   bumped when its files changed. Opened from its spec (the scaffold, its slots proposed), from the
   registry (`recreate`), or from a folder (`comeni-forge propose`).
-- **Samples for a measuring piece** (#524): a public file is kept by its fingerprint and becomes a
-  fixture; **a file of your own is read where it lies, never copied**, recorded by its fingerprint,
+- **Samples for a measuring piece** (#524): a public file is fetched from its `https://` address
+  (nothing is uploaded), kept by its fingerprint, and becomes a fixture; **a file of your own is read where it lies, never copied**, recorded by its fingerprint,
   and proven on in place but never published. Recording gives a public case its expected report
   from a run, for a person to read. Code no person approved is never run on the server.
 

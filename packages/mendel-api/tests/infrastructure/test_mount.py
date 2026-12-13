@@ -90,6 +90,10 @@ def test_no_request_body_accepts_a_filesystem_path():
         ("POST /api/data/{draft_id}/fixes (application/json)", "file"),
         # A module's path inside a catalogue source (nf-core/modules), not on this machine.
         ("POST /api/forge/proposals (application/json)", "path"),
+        # #524, slice 4: a file of a person's own, chosen by them to draft a measuring piece
+        # from, resolved and checked against the data roots (`MF0542`) and read where it lies,
+        # never copied (the operator's decision, 2026-12-13; guard ledger).
+        ("POST /api/forge/proposals/{proposal_id}/samples (application/json)", "path"),
         # Not a path on this machine: a registry test run's published results, `process/name`
         # as the run service lists them, matched against expected patterns and never opened.
         ("POST /api/tool-tests/check-outputs (application/json)", "files"),

@@ -228,9 +228,9 @@ async def merge_proposal(proposal_id: str) -> ForgeProposalView:
 # --- The conversation with the forge's agent --------------------------------------------------
 
 class AddForgeSample(BaseModel):
-    name: str | None = None
-    """A public file's name, with `data_base64`."""
-    data_base64: str | None = None
+    url: str | None = None
+    """A public file's https address (nf-core's test-datasets, say): fetched and kept by its
+    fingerprint, it becomes a fixture. Nothing is uploaded."""
     path: str | None = None
     """A file of your own, where it lies under a data folder, with `own`."""
     own: bool = False
@@ -245,17 +245,17 @@ def list_samples(proposal_id: str) -> list[samples.SampleView]:
 @router.post("/{proposal_id}/samples", operation_id="addForgeSample",
              status_code=status.HTTP_201_CREATED, responses=REFUSES)
 def add_sample(proposal_id: str, body: AddForgeSample) -> samples.SampleView:
-    """A public file kept by its fingerprint, or a file of your own read where it lies."""
+    """A public file fetched from its address and kept by its fingerprint, or a file of your own
+    read where it lies."""
     by = default_author()
     if body.own:
         if not body.path:
             raise Refused(coded("MF0542", "name your file by its path"))
         return samples.mark_own(proposal_id, body.path, by)
-    if not body.name or body.data_base64 is None:
-        raise Refused(coded("MF0542", "a public sample needs its name and its data"))
-    import base64
-
-    return samples.add_public(proposal_id, body.name, base64.b64decode(body.data_base64), by)
+    if not body.url or not body.url.startswith("https://"):
+        raise Refused(coded("MF0542", "a public sample is named by its https:// address"))
+    name = body.url.rsplit("/", 1)[-1].split("?", 1)[0] or "sample"
+    return samples.add_public(proposal_id, name, samples.fetch(body.url), by)
 
 
 @router.post("/{proposal_id}/record", operation_id="recordForgeExpected", responses=REFUSES)

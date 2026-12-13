@@ -79,7 +79,7 @@ export function useSamples(id: string, enabled: boolean) {
   });
 }
 
-/** Adding a sample (a public file's bytes, or a path to your own, read where it lies), and
+/** Adding a sample (a public file by its address, or a path to your own, read where it lies), and
  *  recording the expected reports its public cases lack. */
 export function useSampleActions(id: string) {
   const client = useQueryClient();
@@ -89,7 +89,7 @@ export function useSampleActions(id: string) {
   };
   return {
     add: useMutation({
-      mutationFn: (body: { name: string; data_base64: string } | { path: string; own: true }) =>
+      mutationFn: (body: { url: string } | { path: string; own: true }) =>
         post<ForgeSample>(`/forge/proposals/${id}/samples`, body),
       onSuccess: refresh,
     }),
