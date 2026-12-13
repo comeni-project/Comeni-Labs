@@ -41,7 +41,8 @@ services:
       - ./.run/registries:/app/registries:ro
       - ./workspace:/app/workspace
       - ./.run/drafts:/app/drafts
-      - ./.run/forge:/app/forge
+      - ./.run/forge:/app/forge:ro
+      - ./.run/forge/proposals:/app/forge/proposals
       - ./.run/chatgpt:/app/chatgpt
       - ${COMENI_DATA_ROOT:-${PWD}/.run/data}:${COMENI_DATA_ROOT:-${PWD}/.run/data}:ro
       - ${COMENI_REFERENCE_ROOT:-${PWD}/.run/references}:${COMENI_REFERENCE_ROOT:-${PWD}/.run/references}:ro

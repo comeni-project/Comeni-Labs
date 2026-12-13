@@ -19,7 +19,7 @@ from comeni_core import yaml_strict
 from comeni_core.diagnostics import coded
 from mendel_forge.pieces import KindName, MeasuringKind, PieceRef, kind_of
 from mendel_forge.pieces.checks import check
-from mendel_forge.proposals.draft import Command, Piece, Refused
+from mendel_forge.proposals.draft import Command, Piece, Refused, Status
 from mendel_forge.proposals.proposal import Proposal
 from mendel_forge.publishing import fragment
 from mendel_forge.workshop.prove import prove
@@ -141,10 +141,27 @@ class MeasuringWork:
         proposal = store.load(proposal_id)
         out = proposals.draft_dir(proposal_id)
         digest = proposals.assembly_digest(out)
+        unread = self.unreviewed(proposal)
+        if unread:
+            says = ("a person must approve its code before it runs: " + ", ".join(unread))
+            store.update(proposal_id, lambda p: p.tested(digest, passed=False, says=says))
+            return
         problems = [p for ref in self.refs(proposal)
                     for p in prove(ref, out / self._place(ref), active_registry())]
         says = "; ".join(p.says for p in problems) or None
         store.update(proposal_id, lambda p: p.tested(digest, passed=not problems, says=says))
+
+    def unreviewed(self, proposal: Proposal) -> list[str]:
+        """Code items no person has approved and the registry does not already hold: **never run
+        on the server**. The registry's own code was reviewed when it merged."""
+        found = []
+        for ref in self.refs(proposal):
+            held = proposals.held_values(ref)
+            for key, item in sorted(proposal.drafts[str(ref)].items.items()):
+                if key.startswith("code:") and item.status is not Status.APPROVED \
+                        and item.value != held.get(key):
+                    found.append(f"{ref} {key}")
+        return found
 
     def publish(self, proposal: Proposal, out: Path, checkout: Path,
                 verb: str) -> list[tuple[str, str]]:
@@ -153,6 +170,10 @@ class MeasuringWork:
             kind: MeasuringKind = kind_of(ref.kind)
             source, target = out / self._place(ref), checkout / self._place(ref)
             before = _snapshot(target) if target.is_dir() else None
+            based = active_registry() / self._place(ref)
+            if before is not None and before != (_snapshot(based) if based.is_dir() else None):
+                raise ValueError(coded("MF0517", f"the registry changed {ref} since it was "
+                                                 "drafted: draft it again from the registry"))
             shutil.rmtree(target, ignore_errors=True)
             shutil.copytree(source, target, ignore=shutil.ignore_patterns("__pycache__"))
             declaration = target / f"{kind.declares}.yml"
@@ -167,6 +188,10 @@ class MeasuringWork:
                     major, minor, patch = found.groups()
                     version = f"{major}.{minor}.{int(patch) + 1}"
                     declaration.write_text(_VERSION.sub(f"version: {version}", text, count=1))
+                elif held is not None and tuple(map(int, found.groups())) < tuple(
+                        map(int, held.groups())):
+                    raise ValueError(coded("MF0517", f"{ref} would go back from "
+                                                     f"{'.'.join(held.groups())} to {version}"))
             fragment(checkout, f"measurers/{kind.folder}/{ref.id}", version,
                      f"{verb}, forged in Comeni.")
             placed.append((str(ref), version))

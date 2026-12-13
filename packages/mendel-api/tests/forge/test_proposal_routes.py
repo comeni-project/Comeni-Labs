@@ -158,3 +158,25 @@ def test_a_piece_opens_from_its_files_written_by_the_person(client):
     found = {i["key"]: i for i in opened.json()["pieces"][0]["items"]}
     assert {i["status"] for i in found.values()} == {"approved"}
     assert found["code:bed.py"]["revisions"][0]["actor"] == "person"
+
+
+@pytest.mark.parametrize("body", [
+    {"kind": "recreate", "piece": "format", "id": "../../x"},
+    {"kind": "import", "piece": "format", "id": "../x", "items": {"code:x.py": "pass\n"}},
+    {"kind": "import", "piece": "codec", "id": "a/b", "spec": {"version": "0.1.0",
+                                                               "extensions": [".z"]}}])
+def test_a_piece_id_that_leaves_its_folder_is_refused(client, body):
+    """Final review (slice 3): an id is a folder name, never a path."""
+    refused = client.post(BASE, json=body)
+    assert refused.status_code == 422 and "MF0538" in refused.text
+
+
+def test_an_mcp_clients_spec_is_proposed_as_the_ais_not_decided(client):
+    """Final review (slice 3): a declaration from MCP waits for a person, as the AI's."""
+    from mendel_api.agent import mcp
+    from mendel_api.services.forge import store
+
+    opened = mcp.open_proposal(kind="import", piece="format", id="bed",
+                               spec={k: v for k, v in BED.items() if k != "id"})
+    item = store.load(opened["proposal_id"]).drafts["format:bed"].items["declaration"]
+    assert (item.status.value, item.current.actor.value) == ("proposed", "ai")

@@ -285,3 +285,45 @@ async def test_publishing_places_the_folder_with_its_version_bumped(fakes):
                                if line.startswith("version:")).split()[1].split(".")
     assert f"version: {major}.{minor}.{int(patch) + 1}" in (placed / "format.yml").read_text()
     assert "format:fasta" in github.opened[0].title
+
+
+def test_an_ai_drafted_code_is_not_run_until_a_person_approves_it(fakes):
+    """Final review (slice 3): unreviewed code is never run on the server."""
+    proposal_id = _fasta()
+    item = store.load(proposal_id).drafts[FASTA].items["code:fasta.py"]
+    proposals.change(proposal_id, FASTA, Command(
+        move=Move.REVISE, actor=Actor.AI, item="code:fasta.py", value=item.value + "\n# ai\n",
+        because="a revision", expected=item.current.n))
+    assert proposals.assemble(proposal_id).assembly
+    _tested(proposal_id)
+    proposal = store.load(proposal_id)
+    assert not proposal.tests.passed and "approve" in proposal.tests.says
+
+
+@pytest.mark.asyncio
+async def test_publishing_refuses_when_the_registry_changed_the_piece_since(fakes, monkeypatch):
+    """Final review (slice 3): a newer piece on main is never silently overwritten."""
+    _, github = fakes
+    proposal_id = _fasta()
+    _change_code(proposal_id, lambda code: code + "\n# read by the forge\n")
+    proposal = store.load(proposal_id)
+    for key, item in proposal.drafts[FASTA].items.items():
+        if item.status.value in ("proposed", "reopened"):
+            proposals.change(proposal_id, FASTA, Command(
+                move=Move.APPROVE, actor=Actor.PERSON, item=key, expected=item.current.n,
+                by="ana"))
+    proposals.assemble(proposal_id)
+    _tested(proposal_id)
+    fresh = github.checkout
+
+    def moved_on():
+        root = fresh()
+        held = root / "measurers/formats/fasta/piece/fasta.py"
+        held.write_text(held.read_text() + "\n# changed on main\n")
+        return root
+
+    monkeypatch.setattr(github, "checkout", moved_on)
+    publishing.publish(proposal_id)
+    proposal = store.load(proposal_id)
+    assert proposal.state is State.REVIEWING and "changed" in (proposal.failure or "")
+    assert github.opened == []

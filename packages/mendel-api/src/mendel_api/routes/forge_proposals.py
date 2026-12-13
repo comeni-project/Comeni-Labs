@@ -149,7 +149,7 @@ async def open_proposal(body: OpenForgeProposal) -> ForgeProposalView:
     by = default_author()
     opened = await run_in_threadpool(
         lambda: proposals.open_any(body.kind, body.piece, by, path=body.path, source=body.source,
-                                   id=body.id,
+                                   id=body.id, as_person=True,
                                    spec=body.spec, items=body.items))
     await drafting.draft(opened.id)
     return await run_in_threadpool(view, store.load(opened.id))

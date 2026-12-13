@@ -72,3 +72,16 @@ def test_the_gzip_codec_proves_on_a_gz_sample(tmp_path):
     (sample / "f.fq.gz").write_bytes(fq.read_bytes())
     assert [p.code for p in prove(PieceRef(kind="codec", id="gzip"), folder, REGISTRY)] \
         == ["MF0540"]
+
+
+def test_the_proof_does_not_see_the_servers_environment(tmp_path, monkeypatch):
+    """Final review (slice 3): a piece that reaches past the allowlist (`gzip.os`) still sees no
+    secret of the process that proves it."""
+    monkeypatch.setenv("FORGE_SECRET", "token")
+    folder = _copy(tmp_path, "formats", "fasta")
+    code = folder / "piece" / "fasta.py"
+    signature = "def confirms(first: bytes) -> bool:"
+    code.write_text("import gzip\n" + code.read_text().replace(
+        signature, f"{signature}\n    if gzip.os.environ.get('FORGE_SECRET'):\n"
+                   "        raise ValueError('it saw the secret')"))
+    assert prove(PieceRef(kind="format", id="fasta"), folder, REGISTRY) == []

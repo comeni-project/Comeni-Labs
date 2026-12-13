@@ -11,8 +11,10 @@ compared with what the piece says it gives. Every failure is `MF0540`, naming th
 
 import io
 import json
+import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 from comeni_core import yaml_strict
@@ -20,6 +22,10 @@ from comeni_inspect import harness, wire
 
 from mendel_forge.pieces.checks import Problem, _problem
 from mendel_forge.pieces.kinds import KindName, PieceRef
+
+KEPT = ("PATH", "PYTHONPATH", "VIRTUAL_ENV", "LANG", "LC_ALL")
+"""All of the environment the proof sees: none of the server's secrets (its tokens, its database
+URL) reach a piece's code, which a person may not have read yet."""
 
 MEMORY = 512 * 2**20
 TIMEOUT = 30
@@ -47,10 +53,12 @@ def _run(request: wire.Request, payloads: list[bytes]) -> dict:
     """The report the sandboxed runner gives, as JSON data."""
     stream = io.BytesIO()
     wire.write_request(stream, request, payloads)
+    env = {k: os.environ[k] for k in KEPT if k in os.environ}
     try:
-        done = subprocess.run([sys.executable, "-m", "comeni_inspect.run", "--memory-bytes",
-                               str(MEMORY)], input=stream.getvalue(), capture_output=True,
-                              timeout=TIMEOUT, check=False)
+        with tempfile.TemporaryDirectory() as empty:
+            done = subprocess.run([sys.executable, "-m", "comeni_inspect.run", "--memory-bytes",
+                                   str(MEMORY)], input=stream.getvalue(), capture_output=True,
+                                  timeout=TIMEOUT, check=False, env=env, cwd=empty)
     except subprocess.TimeoutExpired:
         return {"unreadable": f"it ran past {TIMEOUT} s"}
     try:
@@ -185,6 +193,7 @@ def record_missing(ref: PieceRef, folder: Path,
     it is a golden example: the paths written, and the samples the piece refused."""
     if ref.kind is not KindName.FORMAT:
         return [], []
+    folder, registry = folder.resolve(), registry.resolve()  # the proof runs from elsewhere
     written: list[str] = []
     refused: list[Problem] = []
     for case in _cases(folder):
@@ -210,6 +219,7 @@ PROVERS = {KindName.FORMAT: _format, KindName.CODE_MEASURER: _code_measurer,
 def prove(ref: PieceRef, folder: Path, registry: Path) -> list[Problem]:
     """Every golden example of the piece at `folder` that does not hold, against `registry`'s
     other pieces; empty when they all do."""
+    folder, registry = folder.resolve(), registry.resolve()  # the proof runs from elsewhere
     prover = PROVERS.get(ref.kind)
     if prover is None:
         return [_problem(str(folder), f"a {ref.kind.value} is not proven here yet", code="MF0540")]

@@ -5,6 +5,7 @@ The code is numbered slots, `# TODO(n):`, that raise until written: the only pla
 the agent writes. Everything else is generated from the spec, so a piece's files never disagree
 with what it declares."""
 
+import re
 from pathlib import PurePosixPath
 from typing import ClassVar
 
@@ -27,6 +28,11 @@ class MeasuringKind:
     grammar: ClassVar[Grammar]
 
     def place(self, ref: PieceRef) -> PurePosixPath:
+        """Its folder in the registry. `Refused` (`MF0538`) for an id that is not a folder name
+        (`[a-z0-9_]`, at most 64): an id never names a path elsewhere."""
+        if not _ID.fullmatch(ref.id):
+            raise Refused(coded("MF0538", f"{ref.id!r} is not a {self.name.value}'s id: lowercase "
+                                          "letters, digits and '_', at most 64"))
         return PurePosixPath("measurers") / self.folder / ref.id
 
     def signature(self, values: dict[str, JsonValue]) -> Signature:
@@ -112,6 +118,9 @@ class MeasuringKind:
                     "expected": f"piece/fixtures/{name}/expected.json"}[piece]
             out[path] = str(value).encode()
         return out
+
+
+_ID = re.compile(r"[a-z0-9_]{1,64}")
 
 
 def slot(n: int, what: str) -> str:

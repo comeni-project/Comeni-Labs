@@ -204,8 +204,10 @@ services:
       - ./examples:/app/examples:ro
       - ./workspace:/app/workspace
       - ./.run/drafts:/app/drafts
-      # The forge's folder: its agent reads a module's files and assembles draft layers here.
-      - ./.run/forge:/app/forge
+      # The forge's folder: its agent reads a module's files (read-only) and assembles draft
+      # layers in proposals/ (writable): the nf-core clone stays as fetched.
+      - ./.run/forge:/app/forge:ro
+      - ./.run/forge/proposals:/app/forge/proposals
       - ./.run/chatgpt:/app/chatgpt
       # Agent Data tools open references at the same paths the API saved in its inventory.
       - ${COMENI_DATA_ROOT:-${PWD}/.run/data}:${COMENI_DATA_ROOT:-${PWD}/.run/data}:ro

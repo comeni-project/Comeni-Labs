@@ -172,18 +172,22 @@ SCAFFOLDED = "generated from the declaration: write its TODO slots"
 
 
 def open_new_piece(ref: PieceRef, by: str, *, spec: dict | None = None,
-                   items: dict[str, str] | None = None) -> Proposal:
+                   items: dict[str, str] | None = None, as_person: bool = False) -> Proposal:
     """A measuring piece the registry does not hold, from its spec (the scaffold's files, the
     declaration the person's and the rest proposed) or from its files (`items`, all written by
-    the person: `comeni-forge propose`). `Refused` (`MF0506`) when the registry holds it."""
+    the person: `comeni-forge propose`). Only `as_person` writes as a person: from anyone else
+    (an MCP client) the declaration and files are proposed as the AI's, for a person to decide.
+    `Refused` (`MF0506`) when the registry holds it."""
     kind = _measuring(ref)
     if piece_values(ref):
         raise Refused(coded("MF0506", f"the registry holds {ref}: draft it again instead"))
     draft = ContractDraft(kind=ref.kind.value)
     if items is not None:
         for key, value in sorted(items.items()):
-            draft = draft.apply(Command(move=Move.WRITE, actor=Actor.PERSON, item=key,
-                                        value=value, by=by))
+            draft = draft.apply(
+                Command(move=Move.WRITE, actor=Actor.PERSON, item=key, value=value, by=by)
+                if as_person else Command(move=Move.DRAFT, actor=Actor.AI, item=key,
+                                          value=value, because=f"opened by {by}"))
     else:
         try:
             model = kind.spec_model.model_validate(
@@ -194,7 +198,11 @@ def open_new_piece(ref: PieceRef, by: str, *, spec: dict | None = None,
         files = {str(PurePosixPath(p).relative_to(root)): c
                  for p, c in kind.scaffold(model).items()}
         for key, value in sorted(kind.items(files).items()):
-            person = key == "declaration"
+            person = key == "declaration" and as_person
+            if key == "declaration" and not as_person:
+                draft = draft.apply(Command(move=Move.DRAFT, actor=Actor.AI, item=key,
+                                            value=value, because=f"the spec {by} gave"))
+                continue
             draft = draft.apply(Command(
                 move=Move.WRITE if person else Move.DRAFT,
                 actor=Actor.PERSON if person else Actor.REGISTRY, item=key, value=value,
@@ -205,7 +213,7 @@ def open_new_piece(ref: PieceRef, by: str, *, spec: dict | None = None,
 
 def open_any(reason: str, piece: str, by: str, *, path: str | None = None,
              source: str = "nf-core", id: str | None = None, spec: dict | None = None,
-             items: dict[str, str] | None = None) -> Proposal:
+             items: dict[str, str] | None = None, as_person: bool = False) -> Proposal:
     """**One way in**, for the route and MCP alike: a tool by its nf-core `path`, any other kind
     by its `id` (and its `spec` or `items` when new). `Refused` (`MF0538`) for a kind the forge
     does not draft."""
@@ -218,9 +226,10 @@ def open_any(reason: str, piece: str, by: str, *, path: str | None = None,
     if not id:
         raise Refused(coded("MF0506", f"a {piece} is opened by its id"))
     ref = PieceRef(kind=kind.name, id=id)
+    kind.place(ref)  # an id that is not a folder name is refused before anything reads it
     if reason == "recreate":
         return open_recreate_piece(ref, by)
-    return open_new_piece(ref, by, spec=spec, items=items)
+    return open_new_piece(ref, by, spec=spec, items=items, as_person=as_person)
 
 
 def open_update(found: Open, by: str = "forge") -> Proposal:
