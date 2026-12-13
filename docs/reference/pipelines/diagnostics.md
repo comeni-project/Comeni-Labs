@@ -334,3 +334,4 @@ decline to curate one.
 | `MF0539` | a piece does not keep the registry's rules |
 | `MF0540` | a piece's golden example does not hold |
 | `MF0541` | the forge will not write there |
+| `MF0542` | the forge cannot use that sample |

@@ -64,6 +64,10 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
   proven on its golden examples without Wiener, and published as its folder, its patch version
   bumped when its files changed. Opened from its spec (the scaffold, its slots proposed), from the
   registry (`recreate`), or from a folder (`comeni-forge propose`).
+- **Samples for a measuring piece** (#524): a public file is kept by its fingerprint and becomes a
+  fixture; **a file of your own is read where it lies, never copied**, recorded by its fingerprint,
+  and proven on in place but never published. Recording gives a public case its expected report
+  from a run, for a person to read. Code no person approved is never run on the server.
 
 ### mendel-api (forge)
 
@@ -71,6 +75,9 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
   piece's registry path (`measurers/formats/fasta`), code reaches it as text, and its prompt
   (`forge.agent.v2`) says how a codec, format and code measurer are written and proven. MCP gains
   `piece_kinds`, and `open_proposal` opens any kind. The page shows code as text.
+- **The `forge_sample` door**: the start of a sample (the first 8 KB or 200 lines), by its
+  fingerprint and never its name, reaches the forge's model only through it, once its agent reads
+  one (`read_sample`); `forge_agent` refuses it. The proposal page lists, adds and records samples.
 
 - **Proposals replace adaptations**: a migration converts each adaptation (its items and revisions
   kept; the forge chat, step log and AI review comments dropped). `/forge/proposals` lists, opens,

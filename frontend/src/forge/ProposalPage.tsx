@@ -5,7 +5,7 @@ import { useTitle } from "../app/useTitle";
 import { Failed, Loading } from "../ui/States";
 import { ForgeChat } from "./ForgeChat";
 import {
-  useProposal, useProposalActions, useUpstream,
+  useProposal, useProposalActions, useSampleActions, useSamples, useUpstream,
   type ModuleDiff, type Proposal, type ProposalItem, type ProposalPiece, refOf,
 } from "./api";
 
@@ -59,6 +59,7 @@ export function ProposalPage() {
         </header>
         {view.reason.kind === "update" && <Upstream id={id} />}
         <Contract view={view} />
+        {view.pieces.some((p) => p.kind !== "tool") && <Samples id={id} />}
         <Actions view={view} />
         <History view={view} />
       </div>
@@ -107,6 +108,52 @@ function ModuleChange({ diff }: { diff: ModuleDiff }) {
         </details>
       ))}
     </div>
+  );
+}
+
+/** A measuring piece's real files. A public one becomes a fixture of the piece; one of your own
+ *  is read where it lies, never copied, and only its start goes to the model. */
+function Samples({ id }: { id: string }) {
+  const listed = useSamples(id, true);
+  const actions = useSampleActions(id);
+  const [path, setPath] = useState("");
+  const addPublic = (file: File) => {
+    void file.arrayBuffer().then((buffer) => {
+      let binary = "";
+      for (const byte of new Uint8Array(buffer)) binary += String.fromCharCode(byte);
+      actions.add.mutate({ name: file.name, data_base64: btoa(binary) });
+    });
+  };
+  const failed = [actions.add, actions.record].find((a) => a.isError);
+  return (
+    <section aria-label="Samples" className={panel}>
+      <h2 className={heading}>Samples</h2>
+      <ul className="m-0 px-5 py-3 list-none flex flex-col gap-1 text-[13px]">
+        {(listed.data ?? []).map((s) => (
+          <li key={s.digest} className="flex gap-2">
+            {s.origin === "public"
+              ? <span className="font-data">{s.name}</span>
+              : <span className="font-data">your file {s.digest.slice(0, 12)}</span>}
+            <span className="text-ink-3">{s.origin === "public" ? "public, kept as a fixture" : "yours, read where it lies"}</span>
+          </li>
+        ))}
+        {listed.data?.length === 0 && <li className="text-ink-2">No sample yet: the piece is proven on real files.</li>}
+      </ul>
+      <div className="px-5 pb-4 flex flex-col gap-2 text-[13px]">
+        <label className="flex items-center gap-2">
+          <span>Add a public file</span>
+          <input type="file" onChange={(e) => { const f = e.target.files?.[0]; if (f) addPublic(f); }} />
+        </label>
+        <div className="flex items-center gap-2 flex-wrap">
+          <input aria-label="Your file's path" className="border border-line-2 rounded-control px-2 py-1 font-data text-[12.5px] min-w-[280px]"
+                 placeholder="/data/run1/sample.tsv" value={path} onChange={(e) => setPath(e.target.value)} />
+          <button type="button" className={quiet} disabled={!path} onClick={() => actions.add.mutate({ path, own: true })}>Use my file</button>
+        </div>
+        <p className="m-0 text-[12px] text-ink-3">Your own file is read where it lies and never copied. Its start goes to the model (the first 8 KB or 200 lines), under its fingerprint, never its name.</p>
+        <div><button type="button" className={quiet} onClick={() => actions.record.mutate()}>Record expected reports</button></div>
+        {failed && <Failed error={failed.error} padded={false} />}
+      </div>
+    </section>
   );
 }
 

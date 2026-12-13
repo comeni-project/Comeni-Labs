@@ -99,7 +99,8 @@ comeni-forge propose bed --to http://localhost:8000
 
 `propose` opens a forge proposal from the piece's folder, its files as its items, each written by
 you. Review, assemble, test and publish it in the forge, with the forge switched on. The piece's
-fixture samples are not sent.
+fixture samples are not sent: add them on the proposal's page, where a public file becomes a
+fixture and a file of your own is read where it lies, never copied, and never published.
 
 ## Other commands and output
 

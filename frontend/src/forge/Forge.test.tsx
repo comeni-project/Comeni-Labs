@@ -25,6 +25,11 @@ const PROPOSAL = {
   pull_request: null, ready: ["samtools/sort: contract:input:bam waits for you"], events: [{ kind: "opened", data: {}, by: "ana" }],
 };
 
+const SAMPLES = [
+  { digest: "d".repeat(64), origin: "public", name: "a.tsv", case: "a", marked_by: "ana", marked_at: "2026-12-13T10:00:00Z" },
+  { digest: "e".repeat(64), origin: "person", name: null, case: null, marked_by: "ana", marked_at: "2026-12-13T10:01:00Z" },
+];
+
 const CONVERSATION = { conversation_id: "c1", mode: "review_after", working: false, version: 1, turns: [], events: [] };
 
 function at(path: string, forgeOn = true, proposal: unknown = PROPOSAL) {
@@ -36,7 +41,9 @@ function at(path: string, forgeOn = true, proposal: unknown = PROPOSAL) {
     const body = u.endsWith("/health/forge") ? { on: forgeOn }
       : u.endsWith("/forge/proposals") ? { proposals: [SUMMARY("p1", "reviewing", 3), SUMMARY("p2", "drafting")] }
         : u.includes("/conversation") ? CONVERSATION
-          : u.includes("/upstream") ? [] : proposal;
+          : u.includes("/upstream") ? []
+            : u.endsWith("/samples") && (init?.method ?? "GET") === "GET" ? SAMPLES
+              : u.endsWith("/samples") ? SAMPLES[1] : proposal;
     return Promise.resolve({ ok: true, status: 200, json: async () => body });
   }));
   render(
@@ -103,4 +110,26 @@ it("a measuring piece's code reads and is changed as text, its kind beside its i
   await vi.waitFor(() => expect(calls.find((c) => c.url.endsWith("/forge/proposals/p1/items"))?.body)
     .toEqual({ ref: "format:bed", item: "code:bed.py", move: "change", expected: 1,
                value: "def confirms(first):\n    return False\n" }));
+});
+
+it("a measuring piece's samples: a public one by name, your own by fingerprint, read where it lies", async () => {
+  const calls = at("/forge/p1", true, { ...PROPOSAL, subject: "seqtab",
+    pieces: [{ kind: "format", id: "seqtab", waiting: 0, items: [] }] });
+  const region = await screen.findByRole("region", { name: "Samples" });
+  expect(await within(region).findByText("a.tsv")).toBeTruthy();
+  expect(within(region).getByText(/your file eeeeeeeeeeee/)).toBeTruthy();
+  expect(within(region).getByText(/its start goes to the model/i)).toBeTruthy();
+  fireEvent.change(within(region).getByRole("textbox", { name: "Your file's path" }),
+    { target: { value: "/data/run1/s.tsv" } });
+  fireEvent.click(within(region).getByRole("button", { name: "Use my file" }));
+  await vi.waitFor(() => expect(calls.find((c) => c.url.endsWith("/samples") && c.method === "POST")?.body)
+    .toEqual({ path: "/data/run1/s.tsv", own: true }));
+  fireEvent.click(within(region).getByRole("button", { name: "Record expected reports" }));
+  await vi.waitFor(() => expect(calls.some((c) => c.url.endsWith("/record") && c.method === "POST")).toBe(true));
+});
+
+it("a tool's proposal has no samples section", async () => {
+  at("/forge/p1");
+  await screen.findByRole("region", { name: "The contract" });
+  expect(screen.queryByRole("region", { name: "Samples" })).toBeNull();
 });

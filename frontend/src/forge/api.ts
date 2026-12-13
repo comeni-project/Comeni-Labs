@@ -12,6 +12,7 @@ export const refOf = (piece: { kind: string; id: string }) => `${piece.kind}:${p
 export type ProposalItem = S["ForgeItemView"];
 export type Summary = S["ProposalSummary"];
 export type ModuleDiff = S["ModuleDiff"];
+export type ForgeSample = S["SampleView"];
 
 /** The forge's proposals, newest first (the dashboard). */
 export function useProposals() {
@@ -65,6 +66,36 @@ export function useProposalActions(id: string) {
     merge: useMutation({ mutationFn: verb("merge"), ...settle }),
     close: useMutation({
       mutationFn: (why: string) => post<Proposal>(`/forge/proposals/${id}/close`, { why }), ...settle,
+    }),
+  };
+}
+
+/** A measuring piece's samples: a public file by name, a person's own by fingerprint only. */
+export function useSamples(id: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ["proposal", id, "samples"],
+    queryFn: () => get<ForgeSample[]>(`/forge/proposals/${id}/samples`),
+    enabled,
+  });
+}
+
+/** Adding a sample (a public file's bytes, or a path to your own, read where it lies), and
+ *  recording the expected reports its public cases lack. */
+export function useSampleActions(id: string) {
+  const client = useQueryClient();
+  const refresh = () => {
+    void client.invalidateQueries({ queryKey: ["proposal", id, "samples"] });
+    void client.invalidateQueries({ queryKey: ["proposal", id] });
+  };
+  return {
+    add: useMutation({
+      mutationFn: (body: { name: string; data_base64: string } | { path: string; own: true }) =>
+        post<ForgeSample>(`/forge/proposals/${id}/samples`, body),
+      onSuccess: refresh,
+    }),
+    record: useMutation({
+      mutationFn: () => post<Proposal>(`/forge/proposals/${id}/record`, {}),
+      onSuccess: (view: Proposal) => { client.setQueryData(["proposal", id], view); },
     }),
   };
 }
