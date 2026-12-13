@@ -153,6 +153,23 @@ def _codec(ref: PieceRef, folder: Path, registry: Path) -> list[Problem]:
     return problems
 
 
+def record_missing(ref: PieceRef, folder: Path, registry: Path) -> list[str]:
+    """A format's fixture cases with no `expected.json` get one, from a run: never one that is
+    there. What it writes is a person's to read before it is a golden example; the paths
+    written."""
+    if ref.kind is not KindName.FORMAT:
+        return []
+    written = []
+    for case in _cases(folder):
+        expected = case / "expected.json"
+        if expected.exists():
+            continue
+        request, payloads = harness.request_for(registry, folder, harness.files_of(case), None)
+        expected.write_text(wire.Report.model_validate(_run(request, payloads)).to_json() + "\n")
+        written.append(str(expected.relative_to(folder)))
+    return written
+
+
 PROVERS = {KindName.FORMAT: _format, KindName.CODE_MEASURER: _code_measurer,
            KindName.CODEC: _codec}
 

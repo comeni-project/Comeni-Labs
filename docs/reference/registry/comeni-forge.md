@@ -54,7 +54,7 @@ through a symbolic link, is refused (`MF0541`).
 ## `comeni-forge verify`
 
 ```bash
-comeni-forge verify bed --registry path/to/registry [--strict]
+comeni-forge verify bed --registry path/to/registry [--strict] [--record]
 ```
 
 `verify` checks the piece the way the registry's lint does (`MF0539`):
@@ -75,6 +75,10 @@ memory-capped process (`MF0540`):
   format's fixture case, as in `- {format: fasta, case: multiline, value: 30}`.
 - **A codec**'s samples must start with its magic, and must open into a file a registry format
   reads.
+
+A new format's fixture case has no `expected.json` yet. `--record` writes one from a run, for each
+case that lacks one, and lists it as something to read: it becomes the golden example only once
+you have checked it says what the file holds. A report that is there is never overwritten.
 
 ## `comeni-forge chains`
 

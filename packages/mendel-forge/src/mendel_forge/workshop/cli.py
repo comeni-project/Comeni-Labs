@@ -62,6 +62,9 @@ def _parser() -> argparse.ArgumentParser:
         if name == "verify":
             sub.add_argument("--strict", action="store_true",
                              help="a slot not yet written is a problem too")
+            sub.add_argument("--record", action="store_true",
+                             help="give a format's fixture case with no expected.json one, from "
+                                  "a run, to read")
     return parser
 
 
@@ -87,7 +90,8 @@ def main(argv: list[str] | None = None) -> int:
                 [f"wrote {made.ref}:", *made.paths, "", "to write:", *made.todos]))
             return 0
         if args.command == "verify":
-            result = service.verify(args.folder, args.registry, strict=args.strict)
+            result = service.verify(args.folder, args.registry, strict=args.strict,
+                                    record=args.record)
             _say(args, result.model_dump(), "\n".join(
                 [*(f"{p.code} {p.where}: {p.says}\n  fix: {p.fix}" for p in result.problems),
                  *(f"todo {t}" for t in result.todos),

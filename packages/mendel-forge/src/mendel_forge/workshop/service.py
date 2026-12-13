@@ -18,7 +18,7 @@ from mendel_forge.pieces.files import Files, Sample
 from mendel_forge.pieces.kinds import KINDS, KindName, PieceRef, Records, kind_of
 from mendel_forge.pieces.scaffold import MeasuringKind
 from mendel_forge.proposals.draft import Refused
-from mendel_forge.workshop.prove import prove
+from mendel_forge.workshop.prove import prove, record_missing
 from mendel_forge.workshop.writer import write
 
 
@@ -110,10 +110,15 @@ def _read(folder: Path) -> tuple[PieceRef, Files]:
     return ref, files
 
 
-def verify(folder: Path, registry: Path, *, strict: bool = False) -> VerifyResult:
-    """The static checks; then, with none failing and no slot left, its golden examples."""
+def verify(folder: Path, registry: Path, *, strict: bool = False,
+           record: bool = False) -> VerifyResult:
+    """The static checks; then, with none failing and no slot left, its golden examples. With
+    `record`, a format's fixture case with no `expected.json` gets one from a run, to be read."""
     ref, files = _read(folder)
     todos = _todos(files)
+    if record and not todos and not check(ref, files, strict=False):
+        todos += [f"read {path}: recorded from a run; check it says what the file holds"
+                  for path in record_missing(ref, folder, registry)]
     problems = check(ref, files, strict=strict)
     proven = False
     if not check(ref, files, strict=False) and not todos:

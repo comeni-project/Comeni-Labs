@@ -76,3 +76,19 @@ def test_a_proven_piece_verifies_clean(capsys):
     folder = REGISTRY / "measurers" / "formats" / "fasta"
     code, out = _run(capsys, "verify", str(folder), "--strict", "--registry", str(REGISTRY))
     assert code == 0 and out["problems"] == [] and out["proven"] is True
+
+
+def test_record_writes_a_missing_expected_report_once_and_asks_to_read_it(capsys, tmp_path):
+    import shutil
+    folder = tmp_path / "fasta"
+    shutil.copytree(REGISTRY / "measurers" / "formats" / "fasta", folder,
+                    ignore=shutil.ignore_patterns("__pycache__"))
+    expected = folder / "piece" / "fixtures" / "multiline" / "expected.json"
+    held = expected.read_text()
+    expected.unlink()
+    code, out = _run(capsys, "verify", str(folder), "--record", "--registry", str(REGISTRY))
+    assert code == 0 and expected.read_text() == held
+    assert any("multiline/expected.json" in t for t in out["todos"])
+    expected.write_text('{"facts": {}}\n')
+    code, out = _run(capsys, "verify", str(folder), "--record", "--registry", str(REGISTRY))
+    assert code == 1 and expected.read_text() == '{"facts": {}}\n'
