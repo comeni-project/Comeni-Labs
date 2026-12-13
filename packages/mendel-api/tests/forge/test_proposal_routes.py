@@ -110,9 +110,51 @@ def test_a_stack_started_with_the_forge_off_refuses_it(client, monkeypatch):
         assert answer.status_code == 409 and answer.json()["detail"].startswith("MF0537")
 
 
-@pytest.mark.parametrize("piece", ["tool_measurer", "format"])
+@pytest.mark.parametrize("piece", ["tool_measurer", "nonsense"])
 def test_opening_an_unregistered_kind_is_refused(client, piece):
-    """A kind the forge does not draft yet, or does not draft as a proposal yet (a format until
-    slice 3), is refused with its code: never a server error, never a tool import instead."""
+    """A kind the forge does not draft yet is refused with its code: never a server error, never
+    a tool import instead."""
     refused = client.post(BASE, json={"kind": "import", "path": "star/align", "piece": piece})
     assert refused.status_code == 422 and "MF0538" in refused.text
+
+
+BED = {"id": "bed", "version": "0.1.0", "reads": ["regions.bed"], "extensions": [".bed"],
+       "record": "contig"}
+
+
+def test_a_format_opens_from_its_spec_with_its_slots_waiting(client):
+    opened = client.post(BASE, json={"kind": "import", "piece": "format", "id": "bed",
+                                     "spec": BED})
+    assert opened.status_code == 201, opened.text
+    [piece] = opened.json()["pieces"]
+    assert (piece["kind"], piece["id"]) == ("format", "bed")
+    items = {i["key"]: i for i in piece["items"]}
+    assert items["declaration"]["status"] == "approved"
+    code = items["code:bed.py"]
+    assert code["status"] == "proposed" and "TODO(1)" in code["value"]
+
+
+def test_a_registry_format_opens_again_from_its_files(client):
+    opened = client.post(BASE, json={"kind": "recreate", "piece": "format", "id": "fasta"})
+    assert opened.status_code == 201, opened.text
+    items = {i["key"]: i for i in opened.json()["pieces"][0]["items"]}
+    assert items["code:fasta.py"]["value"] == items["code:fasta.py"]["registry"]
+
+
+def test_a_new_piece_the_registry_holds_is_refused(client):
+    spec = {**BED, "id": "fasta", "reads": ["fasta.contigs"], "extensions": [".fa"]}
+    refused = client.post(BASE, json={"kind": "import", "piece": "format", "id": "fasta",
+                                      "spec": spec})
+    assert refused.status_code == 422 and "MF0506" in refused.text
+
+
+def test_a_piece_opens_from_its_files_written_by_the_person(client):
+    items = {"declaration": "declares: format\nid: bed\nversion: 0.1.0\nreads: [regions.bed]\n"
+                            "extensions: [.bed]\nrecord: contig\nentry: piece/bed.py\n",
+             "code:bed.py": "def confirms(first):\n    return True\n"}
+    opened = client.post(BASE, json={"kind": "import", "piece": "format", "id": "bed",
+                                     "items": items})
+    assert opened.status_code == 201, opened.text
+    found = {i["key"]: i for i in opened.json()["pieces"][0]["items"]}
+    assert {i["status"] for i in found.values()} == {"approved"}
+    assert found["code:bed.py"]["revisions"][0]["actor"] == "person"

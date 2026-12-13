@@ -185,3 +185,14 @@ def chains(folder: Path, registry: Path) -> list[str]:
         if feeds or fed or opens:
             linked.append(str(other))
     return sorted(linked)
+
+
+def proposal_body(folder: Path) -> dict:
+    """What `comeni-forge propose` sends: the piece's files as items, every one the person's.
+    Its fixture samples stay behind: samples reach a proposal another way."""
+    ref, files = _read(folder)
+    kind: MeasuringKind = kind_of(ref.kind)
+    root = f"{kind.place(ref)}/"
+    relative = {p.removeprefix(root): c for p, c in files.items()}
+    return {"kind": "import", "piece": ref.kind.value, "id": ref.id,
+            "items": kind.items(relative)}

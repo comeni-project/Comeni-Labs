@@ -91,6 +91,16 @@ comeni-forge chains bed --registry path/to/registry
 - a code measurer reads the formats of its shape
 - a codec opens files for every format
 
+## `comeni-forge propose`
+
+```bash
+comeni-forge propose bed --to http://localhost:8000
+```
+
+`propose` opens a forge proposal from the piece's folder, its files as its items, each written by
+you. Review, assemble, test and publish it in the forge, with the forge switched on. The piece's
+fixture samples are not sent.
+
 ## Other commands and output
 
 `comeni-forge kinds` lists the kinds and their spec fields. Every command takes `--json`.

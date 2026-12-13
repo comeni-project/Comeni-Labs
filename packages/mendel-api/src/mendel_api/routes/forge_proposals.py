@@ -12,8 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import StreamingResponse
 from mendel_forge.history import ModuleDiff
 from mendel_forge.nfcore.history import NfCoreHistory
-from mendel_forge.pieces import KindName, kind_of
-from mendel_forge.proposals.draft import Actor, Command, Move, Refused
+from mendel_forge.proposals.draft import Actor, Command, Move
 from mendel_forge.proposals.proposal import Proposal, ProposalEvent
 from mendel_forge.source import SourceUnavailable
 from pydantic import BaseModel, JsonValue
@@ -88,11 +87,17 @@ class ForgeProposalList(BaseModel):
 
 class OpenForgeProposal(BaseModel):
     kind: Literal["import", "recreate"]
-    path: str
-    """The nf-core module's path: `star/align`."""
-    source: str = "nf-core"
     piece: str = "tool"
-    """The kind of piece; one the forge does not draft yet is refused (`MF0538`)."""
+    """The kind of piece; one the forge does not draft is refused (`MF0538`)."""
+    path: str | None = None
+    """A tool's nf-core module path: `star/align`."""
+    source: str = "nf-core"
+    id: str | None = None
+    """Any other kind's id: `bed`."""
+    spec: dict | None = None
+    """A new measuring piece's declared fields; the forge scaffolds the rest."""
+    items: dict[str, str] | None = None
+    """A new measuring piece's files as items, all the person's (`comeni-forge propose`)."""
 
 
 class DecideForgeItem(BaseModel):
@@ -141,13 +146,11 @@ def list_proposals() -> ForgeProposalList:
 async def open_proposal(body: OpenForgeProposal) -> ForgeProposalView:
     """Open it, and start the forge's drafting turn: the agent drafts everything, assembles and
     queues the tests, and the proposal then waits on a person."""
-    if kind_of(body.piece).name is not KindName.TOOL:
-        raise Refused(coded("MF0538", f"the forge opens proposals of tools only, not yet of "
-                                      f"{body.piece}s"))
     by = default_author()
     opened = await run_in_threadpool(
-        proposals.open_import if body.kind == "import" else
-        (lambda source, path, who: proposals.open_recreate(path, who)), body.source, body.path, by)
+        lambda: proposals.open_any(body.kind, body.piece, by, path=body.path, source=body.source,
+                                   id=body.id,
+                                   spec=body.spec, items=body.items))
     await drafting.draft(opened.id)
     return await run_in_threadpool(view, store.load(opened.id))
 

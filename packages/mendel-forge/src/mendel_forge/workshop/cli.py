@@ -62,6 +62,10 @@ def _parser() -> argparse.ArgumentParser:
     new.add_argument("--diff", action="store_true",
                      help="when the folder holds files, show what would change; writes nothing")
     new.add_argument("--json", action="store_true")
+    propose = commands.add_parser("propose", help="open a forge proposal from a piece's folder")
+    propose.add_argument("folder", type=Path)
+    propose.add_argument("--to", required=True, help="Comeni's address: http://localhost:8000")
+    propose.add_argument("--json", action="store_true")
     for name, text in (("verify", "check a piece, then prove it on its golden examples"),
                        ("chains", "the registry's pieces it connects to")):
         sub = commands.add_parser(name, help=text)
@@ -75,6 +79,20 @@ def _parser() -> argparse.ArgumentParser:
                              help="give a format's fixture case with no expected.json one, from "
                                   "a run, to read")
     return parser
+
+
+def _post(url: str, body: dict) -> dict:
+    """POST `body` as JSON; the answer, or `OSError` with Comeni's words."""
+    import urllib.error
+    import urllib.request
+
+    request = urllib.request.Request(url, data=json.dumps(body).encode(), method="POST",
+                                     headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(request, timeout=60) as answer:  # noqa: S310 — a URL given
+            return json.loads(answer.read())
+    except urllib.error.HTTPError as error:
+        raise OSError(error.read().decode(errors="replace")[:500]) from None
 
 
 def _say(args, data, text: str) -> None:
@@ -103,6 +121,11 @@ def main(argv: list[str] | None = None) -> int:
                                base=Path.cwd(), diff=args.diff)
             _say(args, made.model_dump(), made.diff or "\n".join(
                 [f"wrote {made.ref}:", *made.paths, "", "to write:", *made.todos]))
+            return 0
+        if args.command == "propose":
+            opened = _post(f"{args.to.rstrip('/')}/api/forge/proposals",
+                           service.proposal_body(args.folder))
+            _say(args, opened, f"opened {opened.get('id')}: review it in the forge")
             return 0
         if args.command == "verify":
             result = service.verify(args.folder, args.registry, strict=args.strict,

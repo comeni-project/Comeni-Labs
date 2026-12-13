@@ -185,3 +185,16 @@ def test_new_has_no_person_sample_flag_yet(capsys, here):
     code = cli.main([*BED, "--person-sample", "--json"])
     assert code == 2
     assert not (here / "bed").exists()
+
+
+def test_propose_sends_the_pieces_files_as_items(capsys, here, monkeypatch):
+    _run(capsys, *BED, "--dest", "bed")
+    sent = []
+    monkeypatch.setattr(cli, "_post", lambda url, body: sent.append((url, body)) or {
+        "id": "p1", "pieces": [{"kind": "format", "id": "bed"}]})
+    code, out = _run(capsys, "propose", "bed", "--to", "http://localhost:8000")
+    assert code == 0 and out["id"] == "p1"
+    [(url, body)] = sent
+    assert url == "http://localhost:8000/api/forge/proposals"
+    assert body["piece"] == "format" and body["id"] == "bed" and body["kind"] == "import"
+    assert "declaration" in body["items"] and "code:bed.py" in body["items"]

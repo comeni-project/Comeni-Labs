@@ -131,17 +131,27 @@ def _forge_served(tool: Tool):
     return run
 
 
-def open_proposal(path: str, kind: str = "import", ctx: Context | None = None) -> dict:
-    """Open a forge proposal for an nf-core module (`star/align`): `import` a module the registry
-    does not hold, or `recreate` one it does. Every forge tool takes the proposal_id it returns."""
+def open_proposal(path: str = "", kind: str = "import", piece: str = "tool", id: str = "",
+                  spec: dict | None = None, ctx: Context | None = None) -> dict:
+    """Open a forge proposal. A tool by its nf-core `path` (`star/align`); a codec, format or
+    code_measurer by its `id`, with its `spec` (declared fields) when new. `import` something the
+    registry does not hold, or `recreate` one it does. Every forge tool takes the proposal_id it
+    returns."""
     from mendel_api.services.forge import proposals
 
     _forge_on()
-    who = _who(ctx)
-    opened = (proposals.open_recreate(path, who) if kind == "recreate"
-              else proposals.open_import("nf-core", path, who))
+    opened = proposals.open_any(kind, piece, _who(ctx), path=path or None, id=id or None,
+                                spec=spec)
     return {"proposal_id": opened.id, "subject": opened.subject,
             "pieces": [str(p) for p in opened.pieces]}
+
+
+def piece_kinds() -> list[dict]:
+    """The kinds of registry piece the forge drafts, and each kind's declared fields."""
+    from mendel_forge.workshop import service
+
+    _forge_on()
+    return [k.model_dump() for k in service.kinds()]
 
 
 def _serve_forge() -> None:
@@ -152,6 +162,9 @@ def _serve_forge() -> None:
                                 "registry lacks, or recreate one it holds. Every forge_* tool "
                                 "takes the proposal_id it returns. A person reviews and "
                                 "publishes; you propose.")
+    server.add_tool(piece_kinds, name="piece_kinds",
+                    description="The kinds of registry piece the forge drafts (tool, codec, "
+                                "format, code_measurer) and each one's declared fields.")
     for tool in FORGE.toolset:
         server.add_tool(_forge_served(tool), name=f"forge_{tool.name}",
                         description=tool.description)

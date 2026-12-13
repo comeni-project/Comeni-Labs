@@ -58,7 +58,7 @@ def test_mcp_lists_the_same_tools_as_the_agents():
 
     listed = {tool.name for tool in asyncio.run(served.server.list_tools())}
     forge = {f"forge_{t.name}" for t in FORGE.toolset}
-    assert listed == set(TOOLS) | {"open_draft"} | forge | {"open_proposal"}
+    assert listed == set(TOOLS) | {"open_draft"} | forge | {"open_proposal", "piece_kinds"}
     assert not {n for n in listed if any(v in n for v in ("publish", "merge", "accept", "close"))}
 
 

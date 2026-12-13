@@ -16,7 +16,7 @@ import json
 import logging
 import uuid
 from datetime import UTC, datetime
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from comeni_core import yaml_strict
 from comeni_core.declared.contract import Provenance
@@ -166,6 +166,61 @@ def open_recreate_piece(ref: PieceRef, by: str) -> Proposal:
                                     value=value, because=FROM_REGISTRY))
     return _opened(*Proposal.open(_new_id(), ref.id, (ref,), Recreate(), by=by, at=_now(),
                                   drafts={str(ref): draft}))
+
+
+SCAFFOLDED = "generated from the declaration: write its TODO slots"
+
+
+def open_new_piece(ref: PieceRef, by: str, *, spec: dict | None = None,
+                   items: dict[str, str] | None = None) -> Proposal:
+    """A measuring piece the registry does not hold, from its spec (the scaffold's files, the
+    declaration the person's and the rest proposed) or from its files (`items`, all written by
+    the person: `comeni-forge propose`). `Refused` (`MF0506`) when the registry holds it."""
+    kind = _measuring(ref)
+    if piece_values(ref):
+        raise Refused(coded("MF0506", f"the registry holds {ref}: draft it again instead"))
+    draft = ContractDraft(kind=ref.kind.value)
+    if items is not None:
+        for key, value in sorted(items.items()):
+            draft = draft.apply(Command(move=Move.WRITE, actor=Actor.PERSON, item=key,
+                                        value=value, by=by))
+    else:
+        try:
+            model = kind.spec_model.model_validate(
+                {"entry": f"piece/{ref.id}.py", **(spec or {}), "id": ref.id})
+        except (ValidationError, ValueError) as error:
+            raise Refused(coded("MF0539", f"the spec does not load: {error}")) from None
+        root = str(kind.place(ref))
+        files = {str(PurePosixPath(p).relative_to(root)): c
+                 for p, c in kind.scaffold(model).items()}
+        for key, value in sorted(kind.items(files).items()):
+            person = key == "declaration"
+            draft = draft.apply(Command(
+                move=Move.WRITE if person else Move.DRAFT,
+                actor=Actor.PERSON if person else Actor.REGISTRY, item=key, value=value,
+                because=None if person else SCAFFOLDED, by=by if person else None))
+    return _opened(*Proposal.open(_new_id(), ref.id, (ref,), Import(), by=by, at=_now(),
+                                  drafts={str(ref): draft}))
+
+
+def open_any(reason: str, piece: str, by: str, *, path: str | None = None,
+             source: str = "nf-core", id: str | None = None, spec: dict | None = None,
+             items: dict[str, str] | None = None) -> Proposal:
+    """**One way in**, for the route and MCP alike: a tool by its nf-core `path`, any other kind
+    by its `id` (and its `spec` or `items` when new). `Refused` (`MF0538`) for a kind the forge
+    does not draft."""
+    kind = kind_of(piece)
+    if kind.name is KindName.TOOL:
+        if not path:
+            raise Refused(coded("MF0506", "a tool is opened by its nf-core path: star/align"))
+        return open_recreate(path, by) if reason == "recreate" else open_import(source, path,
+                                                                               by)
+    if not id:
+        raise Refused(coded("MF0506", f"a {piece} is opened by its id"))
+    ref = PieceRef(kind=kind.name, id=id)
+    if reason == "recreate":
+        return open_recreate_piece(ref, by)
+    return open_new_piece(ref, by, spec=spec, items=items)
 
 
 def open_update(found: Open, by: str = "forge") -> Proposal:

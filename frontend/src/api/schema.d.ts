@@ -4785,18 +4785,28 @@ export interface components {
              * @enum {string}
              */
             kind: "import" | "recreate";
-            /** Path */
-            path: string;
-            /**
-             * Source
-             * @default nf-core
-             */
-            source: string;
             /**
              * Piece
              * @default tool
              */
             piece: string;
+            /** Path */
+            path?: string | null;
+            /**
+             * Source
+             * @default nf-core
+             */
+            source: string;
+            /** Id */
+            id?: string | null;
+            /** Spec */
+            spec?: {
+                [key: string]: unknown;
+            } | null;
+            /** Items */
+            items?: {
+                [key: string]: string;
+            } | null;
         };
         /**
          * OpenValue
