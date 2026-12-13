@@ -258,6 +258,12 @@ def add_sample(proposal_id: str, body: AddForgeSample) -> samples.SampleView:
     return samples.add_public(proposal_id, body.name, base64.b64decode(body.data_base64), by)
 
 
+@router.post("/{proposal_id}/record", operation_id="recordForgeExpected", responses=REFUSES)
+def record_expected(proposal_id: str) -> ForgeProposalView:
+    """Each public sample with no expected report gets one from a run, proposed for you to read."""
+    return view(proposals.record(proposal_id))
+
+
 class ForgeConversationView(BaseModel):
     """The proposal's conversation, as the chat beside it draws it."""
 

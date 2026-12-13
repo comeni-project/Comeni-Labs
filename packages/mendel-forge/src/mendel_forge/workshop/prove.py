@@ -212,6 +212,30 @@ def record_missing(ref: PieceRef, folder: Path,
     return written, refused
 
 
+def prove_on(ref: PieceRef, folder: Path, registry: Path, label: str,
+             data: bytes) -> list[Problem]:
+    """A file that is not a fixture (a person's own, read where it lies, named only by `label`):
+    a format must read it, a codec open it into a format the registry reads. Nothing is kept."""
+    folder, registry = folder.resolve(), registry.resolve()
+    declared = _declaration(folder)
+    name = f"sample{declared['extensions'][0]}" if declared.get("extensions") else "sample"
+    if ref.kind is KindName.FORMAT:
+        request, payloads = harness.request_for(registry, folder, [(name, data)], [])
+    elif ref.kind is KindName.CODEC:
+        fmt = next((f for f in _formats(registry)), None)
+        if fmt is None:
+            return []
+        request, payloads = harness.request_for(registry, fmt, [(name, data)], [])
+        request = request.model_copy(update={"codec": _ref(folder)})
+    else:
+        return []
+    report = _run(request, payloads)
+    if report.get("unreadable"):
+        return [_problem(str(folder), f"{label}: {report['unreadable'].replace(name, 'it')}",
+                         code="MF0540")]
+    return []
+
+
 PROVERS = {KindName.FORMAT: _format, KindName.CODE_MEASURER: _code_measurer,
            KindName.CODEC: _codec}
 

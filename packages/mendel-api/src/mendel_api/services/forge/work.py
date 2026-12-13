@@ -19,10 +19,10 @@ from comeni_core import yaml_strict
 from comeni_core.diagnostics import coded
 from mendel_forge.pieces import KindName, MeasuringKind, PieceRef, kind_of
 from mendel_forge.pieces.checks import check
-from mendel_forge.proposals.draft import Command, Piece, Refused, Status
+from mendel_forge.proposals.draft import Actor, Command, Move, Piece, Refused, Status
 from mendel_forge.proposals.proposal import Proposal
 from mendel_forge.publishing import fragment
-from mendel_forge.workshop.prove import prove
+from mendel_forge.workshop.prove import prove, prove_on
 
 from mendel_api.services.forge import proposals, store
 from mendel_api.settings import active_registry
@@ -123,6 +123,13 @@ class MeasuringWork:
             for relative, content in kind.files(proposal.drafts[str(ref)].values()).items():
                 (target / relative).parent.mkdir(parents=True, exist_ok=True)
                 (target / relative).write_bytes(content)
+            from mendel_api.services.forge import samples
+
+            for row in samples.rows(proposal.id):
+                if row.origin == "public":  # a person's own file is never written
+                    fixture = target / "piece" / "fixtures" / row.case / row.name
+                    fixture.parent.mkdir(parents=True, exist_ok=True)
+                    fixture.write_bytes(samples.read(row))
 
     def assemble(self, proposal: Proposal, out: Path) -> tuple[list[str], Piece | None]:
         self.write(proposal, out, stamped=False)
@@ -146,8 +153,22 @@ class MeasuringWork:
             says = ("a person must approve its code before it runs: " + ", ".join(unread))
             store.update(proposal_id, lambda p: p.tested(digest, passed=False, says=says))
             return
+        from mendel_api.services.forge import samples
+
         problems = [p for ref in self.refs(proposal)
                     for p in prove(ref, out / self._place(ref), active_registry())]
+        for row in samples.rows(proposal_id):
+            if row.origin != "person":
+                continue
+            label = f"your file {row.digest[:12]}"
+            try:
+                data = samples.read(row)
+            except (Refused, ValueError, OSError) as error:
+                problems.append(_said(f"{label}: {error}"))
+                continue
+            problems += [p for ref in self.refs(proposal)
+                         for p in prove_on(ref, out / self._place(ref), active_registry(), label,
+                                           data)]
         says = "; ".join(p.says for p in problems) or None
         store.update(proposal_id, lambda p: p.tested(digest, passed=not problems, says=says))
 
@@ -196,6 +217,42 @@ class MeasuringWork:
                      f"{verb}, forged in Comeni.")
             placed.append((str(ref), version))
         return placed
+
+
+def _said(says: str):
+    from mendel_forge.pieces.checks import _problem
+
+    return _problem("", says, code="MF0540")
+
+
+def record(proposal_id: str) -> Proposal:
+    """Each public case with no expected report gets one, from a run of the assembled piece:
+    proposed as the registry's, for a person to read. Unreviewed code is never run."""
+    from mendel_forge.workshop.prove import record_missing
+
+    proposal = store.load(proposal_id)
+    if proposal.assembly is None:
+        raise Refused(coded("MF0506", "assemble it first: a report is recorded from the "
+                                      "assembled piece"))
+    unread = MEASURING.unreviewed(proposal)
+    if unread:
+        raise Refused(coded("MF0506", "a person must approve its code before it runs: "
+                                      + ", ".join(unread)))
+    out = proposals.draft_dir(proposal_id)
+    for ref in MEASURING.refs(proposal):
+        folder = out / MeasuringWork._place(ref)
+        written, refused = record_missing(ref, folder, active_registry())
+        if refused:
+            raise Refused(coded("MF0540", "; ".join(p.says for p in refused)))
+        for path in written:
+            case = Path(path).parent.name
+            proposals.change(proposal_id, str(ref), Command(
+                move=Move.DRAFT, actor=Actor.REGISTRY, item=f"expected:{case}",
+                value=(folder / path).read_text(), because=RECORDED))
+    return store.load(proposal_id)
+
+
+RECORDED = "recorded from a run: check it says what the file holds"
 
 
 TOOL = ToolWork()

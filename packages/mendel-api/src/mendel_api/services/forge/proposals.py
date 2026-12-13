@@ -232,6 +232,13 @@ def open_any(reason: str, piece: str, by: str, *, path: str | None = None,
     return open_new_piece(ref, by, spec=spec, items=items, as_person=as_person)
 
 
+def record(proposal_id: str) -> Proposal:
+    """A measuring piece's public cases with no expected report get one, to be read."""
+    from mendel_api.services.forge.work import record as recorded
+
+    return recorded(proposal_id)
+
+
 def open_update(found: Open, by: str = "forge") -> Proposal:
     """What the update policy opened: every changed module of one tool, seeded from the
     registry; the agent revises only what the upstream change affects."""

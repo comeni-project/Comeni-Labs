@@ -3,6 +3,7 @@ assembly it ran on, nothing undecided or untested is published, and what happens
 moves the proposal. A fake Wiener and a fake GitHub."""
 
 import shutil
+from pathlib import Path
 
 import pytest
 import sqlalchemy as sa
@@ -328,3 +329,73 @@ async def test_publishing_refuses_when_the_registry_changed_the_piece_since(fake
     proposal = store.load(proposal_id)
     assert proposal.state is State.REVIEWING and "changed" in (proposal.failure or "")
     assert github.opened == []
+
+
+# --- Samples (forge plan for #524, slice 4) ----------------------------------------------------
+
+SEQTAB = (Path(__file__).parent / "fixtures" / "seqtab_piece.txt").read_text()
+"""The tab-separated contig reader from slice 2's walk, written by a person."""
+
+
+def _seqtab() -> str:
+    """A new tab-separated contig format, its code written by a person."""
+    from mendel_forge.pieces import PieceRef
+
+    proposal = proposals.open_new_piece(PieceRef(kind="format", id="seqtab"), "ana", spec={
+        "version": "0.1.0", "reads": ["assembly.seqtab"], "extensions": [".tsv"],
+        "record": "contig"}, as_person=True)
+    item = proposal.drafts["format:seqtab"].items["code:seqtab.py"]
+    proposals.change(proposal.id, "format:seqtab", Command(
+        move=Move.CHANGE, actor=Actor.PERSON, item="code:seqtab.py", value=SEQTAB,
+        expected=item.current.n, by="ana"))
+    return proposal.id
+
+
+def _approve_all(proposal_id: str, ref: str) -> None:
+    for key, item in store.load(proposal_id).drafts[ref].items.items():
+        if item.status.value in ("proposed", "reopened"):
+            proposals.change(proposal_id, ref, Command(
+                move=Move.APPROVE, actor=Actor.PERSON, item=key, expected=item.current.n,
+                by="ana"))
+
+
+def test_a_public_sample_is_recorded_approved_and_proven(fakes):
+    from mendel_api.services.forge import samples
+
+    proposal_id = _seqtab()
+    samples.add_public(proposal_id, "a.tsv", b"c1\tACGTACGTAC\nc2\tGGGCCCAAATTT\nc3\tACGT\n", "ana")
+    assembled = proposals.assemble(proposal_id)
+    assert assembled.assembly, assembled.failure
+    folder = proposals.draft_dir(proposal_id) / "measurers/formats/seqtab/piece/fixtures/a"
+    assert (folder / "a.tsv").is_file()
+    _tested(proposal_id)
+    assert "no expected.json" in store.load(proposal_id).tests.says
+    recorded = proposals.record(proposal_id)
+    expected = recorded.drafts["format:seqtab"].items["expected:a"]
+    assert expected.status.value == "proposed" and '"n50"' in expected.value
+    _approve_all(proposal_id, "format:seqtab")
+    proposals.assemble(proposal_id)
+    _tested(proposal_id)
+    proposal = store.load(proposal_id)
+    assert proposal.tests.passed, proposal.tests.says
+
+
+def test_a_persons_file_the_format_refuses_fails_by_its_fingerprint(fakes, tmp_path, monkeypatch):
+    from mendel_api.services.forge import samples
+
+    data = tmp_path / "data"
+    data.mkdir()
+    (data / "patient_17.tsv").write_bytes(b"this is not a contig table at all\n")
+    monkeypatch.setattr(settings, "data_roots", [data])
+    proposal_id = _seqtab()
+    samples.add_public(proposal_id, "a.tsv", b"c1\tACGT\n", "ana")
+    own = samples.mark_own(proposal_id, str(data / "patient_17.tsv"), "ana")
+    proposals.assemble(proposal_id)
+    proposals.record(proposal_id)
+    _approve_all(proposal_id, "format:seqtab")
+    proposals.assemble(proposal_id)
+    assert not any("patient" in p.name for p in proposals.draft_dir(proposal_id).rglob("*"))
+    _tested(proposal_id)
+    proposal = store.load(proposal_id)
+    assert not proposal.tests.passed
+    assert own.digest[:12] in proposal.tests.says and "patient" not in proposal.tests.says

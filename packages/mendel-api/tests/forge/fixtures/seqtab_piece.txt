@@ -1,0 +1,27 @@
+"""seqtab: one contig per line, its name, a tab, then its sequence."""
+
+import re
+from collections.abc import Iterator
+from typing import BinaryIO
+
+from comeni_inspect.records import Malformed, SequenceRecord
+
+_LINE = re.compile(rb"[^\t\s>@]+\t[A-Za-z*-]+")
+
+
+def confirms(first: bytes) -> bool:
+    """The first whole line is `name<TAB>sequence`; a cut last line is not held against it."""
+    *lines, _ = first.replace(b"\r\n", b"\n").split(b"\n")
+    lines = [line for line in lines if line]
+    return bool(lines) and bool(_LINE.fullmatch(lines[0]))
+
+
+def records(stream: BinaryIO) -> Iterator[SequenceRecord]:
+    for number, raw in enumerate(stream, 1):
+        line = raw.rstrip(b"\r\n")
+        if not line:
+            continue
+        if not _LINE.fullmatch(line):
+            raise Malformed(f"record {number}: not a name, a tab and a sequence")
+        name, sequence = line.split(b"\t", 1)
+        yield SequenceRecord(name=name.decode(errors="replace"), sequence=sequence, quality=None)
