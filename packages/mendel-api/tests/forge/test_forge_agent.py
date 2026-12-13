@@ -163,13 +163,19 @@ def test_the_agent_reads_a_persons_sample_through_the_forge_sample_door(opened, 
         AgentReply(text="Read it.")])) == "answered"
     unknown = next(e for e in record.events(talk) if e["kind"] == "tool_result")
     assert not unknown["ok"] and own.digest[:12] in unknown["refusal"]
-    request = forge.request_of(record.typed(talk))
+    stored = [e for e in record.events(talk) if e["kind"] == "tool_result" and e["ok"]]
+    assert stored and all(e["view"] is None for e in stored), "a file's start is never logged"
+    events = record.typed(talk)
+    head = forge.read_sample(forge.ForgeContext(proposal_id=bed, who="ana"),
+                             forge.ASample(digest=own.digest)).model_dump(mode="json")
+    live = [e.model_copy(update={"view": head}) if getattr(e, "name", "") == "read_sample"
+            and getattr(e, "ok", False) else e for e in events]
+    request = forge.request_of(live)
     assert isinstance(request, ForgeSampleRequest)
     [view] = [r.view for r in request.results if r.view and r.view.kind == "sample"]
     assert view.head == "c1\tACGT\nc2\tGG\n" and view.lines == 2
     assert "patient" not in request.model_dump_json()
-    without = [e for e in record.typed(talk) if getattr(e, "name", "") != "read_sample"]
-    assert isinstance(forge.request_of(without), ForgeAgentRequest)
+    assert isinstance(forge.request_of(events), ForgeAgentRequest)
 
 
 def test_read_sample_refuses_a_proposal_without_that_sample(opened):

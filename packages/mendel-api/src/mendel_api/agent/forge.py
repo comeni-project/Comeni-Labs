@@ -346,6 +346,14 @@ def request_of(events: Sequence[Event]) -> ForgeAgentRequest | ForgeSampleReques
         ForgeToolResult.model_validate(r) for r in results])
 
 
+def stored(event: Event) -> Event:
+    """An event as the record keeps it. **A file's start is never logged**: a sample's view is
+    kept as its tool and whether it worked; the live turn read it whole, through `forge_sample`."""
+    if isinstance(event, ToolReturned) and event.view and event.view.get("kind") == "sample":
+        return event.model_copy(update={"view": None})
+    return event
+
+
 def admit(events: Sequence[Event]) -> None:
     request_of(events)
 
@@ -398,7 +406,7 @@ class ProposalSubject:
 
 
 FORGE_KIND = register(AgentKind(
-    name=AgentName.FORGE, title="the forge", description=FORGE, kept=lambda event: event,
+    name=AgentName.FORGE, title="the forge", description=FORGE, kept=stored,
     admit=admit, person=person, request_of=request_of,
     subject=lambda conversation_id: ProposalSubject(proposal_of(conversation_id))))
 """The forge, as the conversation service sees it."""
