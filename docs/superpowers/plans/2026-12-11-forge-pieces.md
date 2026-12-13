@@ -88,7 +88,7 @@ as its first kind, so that later slices add codecs, formats and measurers to the
   - `place` returns `tools/nf-core/<id>`.
 - Declare `MF0538` ("no such kind of piece, or not yet") in `diagnostics.yml`; run `make docs`.
 
-- [ ] **Step 1: Write the tests.**
+- [x] **Step 1: Write the tests.**
   - `test_a_ref_round_trips_with_slashes_and_colons`: `PieceRef.parse("tool:a/b:c")` gives
     `id == "a/b:c"`, and `str(...)` gives the same text back.
   - `test_an_unknown_or_unregistered_kind_is_refused_with_MF0538`: `parse("weird:x")` and
@@ -97,11 +97,11 @@ as its first kind, so that later slices add codecs, formats and measurers to the
     `{"contract:input:reads": {"type_id": "reads.fastq"}}`, output `alignment.bam`, give
     `consumes == (FileType("reads.fastq"),)`.
   - `test_the_tool_kind_places_under_tools`: `tools/nf-core/star/align`.
-- [ ] **Step 2: Run** `uv run pytest packages/mendel-forge/tests/test_pieces.py -q`. Expected: it
+- [x] **Step 2: Run** `uv run pytest packages/mendel-forge/tests/test_pieces.py -q`. Expected: it
   fails on the missing import.
-- [ ] **Step 3: Implement it, and declare `MF0538`.**
-- [ ] **Step 4: Run it, then `make docs`.** Expected: PASS, and the docs are fresh.
-- [ ] **Step 5: Commit** `feat(forge): kinds of registry piece, tool the first`.
+- [x] **Step 3: Implement it, and declare `MF0538`.**
+- [x] **Step 4: Run it, then `make docs`.** Expected: PASS, and the docs are fresh.
+- [x] **Step 5: Commit** `feat(forge): kinds of registry piece, tool the first`.
 
 ### Task 1.2: The draft and the proposal re-keyed
 
@@ -126,16 +126,16 @@ as its first kind, so that later slices add codecs, formats and measurers to the
   - `ModuleChange` keeps `module` (an nf-core path, since updates are about tools).
     `Proposal.open` for an update builds `PieceRef(KindName.TOOL, change.module)` refs.
   - `policy.Open(tool, change)` is unchanged: the policy groups by tool, as today.
-- [ ] **Step 1: Re-key the three test files.** Change every `"fastp"` draft key to
+- [x] **Step 1: Re-key the three test files.** Change every `"fastp"` draft key to
   `"tool:fastp"`, and every `change("fastp", …)` to `change(PieceRef(KindName.TOOL, "fastp"), …)`.
   Keep every assertion's meaning. Add
   `test_a_draft_takes_its_key_grammar_from_its_kind`: a tool draft refuses `format:id`
   (`MF0506`).
-- [ ] **Step 2: Run** `uv run pytest packages/mendel-forge/tests -q`. Expected: the re-keyed
+- [x] **Step 2: Run** `uv run pytest packages/mendel-forge/tests -q`. Expected: the re-keyed
   tests fail.
-- [ ] **Step 3: Implement it.**
-- [ ] **Step 4: Run them.** Expected: all of `mendel-forge` passes.
-- [ ] **Step 5: Commit** `refactor(forge): a proposal holds pieces, not nf-core modules`.
+- [x] **Step 3: Implement it.**
+- [x] **Step 4: Run them.** Expected: all of `mendel-forge` passes.
+- [x] **Step 5: Commit** `refactor(forge): a proposal holds pieces, not nf-core modules`.
 
 ### Task 1.3: The store, the migration and every API caller
 
@@ -166,36 +166,36 @@ as its first kind, so that later slices add codecs, formats and measurers to the
   - The agent: the forge tools' `module` arguments stay nf-core paths (the model talks about
     tools); `ForgeItemLine.module` becomes `str(ref)`. MCP is unchanged in its arguments.
   - Opening a proposal of an unregistered kind is refused (`MF0538`, 422).
-- [ ] **Step 1: Write the migration test** (the pattern of
+- [x] **Step 1: Write the migration test** (the pattern of
   `test_adaptations_become_proposals.py`). At `f2b7d4a9c318`, insert a proposal with a module
   `star/align`, one item and one revision. After the upgrade:
   - `forge_proposal_piece.piece == "tool:star/align"`
   - the item's and revision's `piece == "tool:star/align"`
   - `forge_proposal.subject == "star"`
-- [ ] **Step 2: Run it.** Expected: it fails.
-- [ ] **Step 3: Write the migration and models, then re-key the services, agent, MCP and
+- [x] **Step 2: Run it.** Expected: it fails.
+- [x] **Step 3: Write the migration and models, then re-key the services, agent, MCP and
   routes.** Re-key the forge tests' fixtures and request bodies (`"module": "star/align"`
   becomes `"piece": "tool:star/align"`) without changing what they assert. Add
   `test_opening_an_unregistered_kind_is_refused` to `test_proposal_routes.py`.
-- [ ] **Step 4: Run `make test-db`, then each forge test file and `test_models.py`, one at a time,
+- [x] **Step 4: Run `make test-db`, then each forge test file and `test_models.py`, one at a time,
   then `make client`.** Expected: all pass.
-- [ ] **Step 5: Commit** `refactor(forge): proposals keyed by piece, in the store and the API`.
+- [x] **Step 5: Commit** `refactor(forge): proposals keyed by piece, in the store and the API`.
 
 ### Task 1.4: The page re-keyed, and the whole check
 
 **Files:** modify `frontend/src/forge/{api.ts,Dashboard.tsx,ProposalPage.tsx,ForgeChat.tsx,Forge.test.tsx}`.
 
-- [ ] **Step 1: Re-key `Forge.test.tsx`'s fixtures** (`modules` becomes `pieces` with `kind` and
+- [x] **Step 1: Re-key `Forge.test.tsx`'s fixtures** (`modules` becomes `pieces` with `kind` and
   `id`; `tool` becomes `subject`), keeping each assertion.
-- [ ] **Step 2: Run** `cd frontend && npx vitest run src/forge`. Expected: the tests fail.
-- [ ] **Step 3: Re-key the page.**
+- [x] **Step 2: Run** `cd frontend && npx vitest run src/forge`. Expected: the tests fail.
+- [x] **Step 3: Re-key the page.**
   - A piece's heading shows its id, and its kind when it isn't `tool`.
   - Decisions send `piece: "<kind>:<id>"`.
   - The `@` items in the chat use `"<kind>:<id>:<key>"`.
-- [ ] **Step 4: Run vitest and `npx tsc -b`, then `make check` and `make guards`, regenerating
+- [x] **Step 4: Run vitest and `npx tsc -b`, then `make check` and `make guards`, regenerating
   the architecture.** Then do a browser walk on the dev stack (forge on, migrated): the dashboard
   and a proposal draw as before. Expected: all pass.
-- [ ] **Step 5: Commit** `refactor(frontend): the forge's page keyed by piece`.
+- [x] **Step 5: Commit** `refactor(frontend): the forge's page keyed by piece`.
 
 ## Slice 2: the scaffold, verify and the measuring kinds
 
@@ -231,3 +231,20 @@ Detailed before it starts.
 ## Ledger
 
 Rulings, deviations and walks are recorded here as the work goes.
+
+**Slice 1 (2026-12-13), done.** `make check` 4370 passed; `make guards` passed; frontend 717
+passed and `tsc` clean. Walked on the dev stack with the forge on (backup
+`.run/backups/mendel-before-forge-pieces-2026-12-13.dump`), then switched off again.
+- Ruling: the stored and API field for a piece is `ref`, not `piece` (`piece` already names an
+  item's part). Cost if wrong: one more rename.
+- Ruling: the agent's tools and egress payload keep nf-core module paths. Cost if wrong: slice 3
+  adds refs there for other kinds.
+- Ruling: `Item.piece` and `ContractDraft.kind` are plain strings, the grammar read through
+  `kind_of` (avoids a circular import). Cost if wrong: a misspelt piece is caught by the grammar,
+  not the type checker.
+- Ruling: the catalogue state and releases join through `TOOL_PATH` with `ref LIKE 'tool:%'`.
+- Final review (fresh reviewer): no Critical or Important findings. Deferred minors, for slice 3
+  or the PR: the dashboard says "pieces" where the page says "modules"; stored `opened` events
+  keep `modules`; MCP `open_proposal` returns `subject`/`pieces`; tool-only code filters non-tool
+  pieces instead of refusing; `reopen` ignores an unknown piece; seeded drafts don't check their
+  kind; no CHANGELOG entry for the re-key yet; the migration test checks rows, not `store.load`.
