@@ -258,7 +258,7 @@ proposals per kind. They need the catalogue and assembly, which slice 3 already 
   - code measurer: `piece/golden.yml` as `[]`
 - Generated code imports only names in `mendel_compiler.registry_lint.ALLOWED`.
 
-- [ ] **Step 1: Write the tests.**
+- [x] **Step 1: Write the tests.**
   - `test_a_format_scaffolds_its_declaration_code_tests_and_sample`: a `FormatPiece(id="bed",
     version="0.1.0", reads=["regions.bed"], extensions=[".bed"], record="contig",
     entry="piece/bed.py")` with `Sample(name="a.bed", data=b"chr1\t0\t10\n", origin="public")`
@@ -275,10 +275,10 @@ proposals per kind. They need the catalogue and assembly, which slice 3 already 
     `Records(shape="contig")` for that spec; `kind_of("code_measurer")` consumes
     `Records("contig")` and produces `Measurement("n50")`.
   - `test_a_code_measurer_spec_must_be_by_code`: a `Measurer(by="tool", …)` is refused (`MF0539`).
-- [ ] **Step 2: Run them, then implement until they pass.** Run
+- [x] **Step 2: Run them, then implement until they pass.** Run
   `uv run pytest packages/mendel-forge/tests/test_pieces_scaffold.py -q`. Expected: FAIL, then
   PASS.
-- [ ] **Step 3: Commit** `feat(forge): a scaffold for codecs, formats and code measurers`.
+- [x] **Step 3: Commit** `feat(forge): a scaffold for codecs, formats and code measurers`.
 
 ### Task 2.2: The static checks, pure
 
@@ -298,13 +298,13 @@ proposals per kind. They need the catalogue and assembly, which slice 3 already 
   - with `strict`, no `TODO(` remains in the entry
 
   Each problem is `MF0539`.
-- [ ] **Step 1: Write the tests.**
+- [x] **Step 1: Write the tests.**
   - `test_a_fresh_scaffold_is_clean_but_not_strict`: its TODOs are the only strict problems.
   - `test_an_import_past_the_allowlist_is_a_problem`: `import os` in the entry.
   - `test_a_declaration_that_does_not_load_or_names_another_folder_is_a_problem`.
   - `test_each_problem_carries_its_fix`.
-- [ ] **Step 2: Run them, then implement until they pass.**
-- [ ] **Step 3: Commit** `feat(forge): static checks of a piece`.
+- [x] **Step 2: Run them, then implement until they pass.**
+- [x] **Step 3: Commit** `feat(forge): static checks of a piece`.
 
 ### Task 2.3: Prove golden examples
 
@@ -326,7 +326,7 @@ proposals per kind. They need the catalogue and assembly, which slice 3 already 
     the subprocess through a request with the codec and the registry's format of that extension,
     if any).
   - A failure is `MF0540`, naming the case.
-- [ ] **Step 1: Write the tests**, on copies of registry pieces in `tmp_path`:
+- [x] **Step 1: Write the tests**, on copies of registry pieces in `tmp_path`:
   - `test_a_copied_fasta_format_proves`: its own `expected.json` holds, and FASTQ's fixtures are
     refused.
   - `test_a_wrong_expected_report_is_MF0540`.
@@ -334,8 +334,8 @@ proposals per kind. They need the catalogue and assembly, which slice 3 already 
   - `test_a_code_measurers_golden_value_holds_or_is_MF0540`: n50 copied with
     `golden.yml: [{format: fasta, case: multiline, value: 30}]` passes; `31` is `MF0540`.
   - `test_the_gzip_codec_proves_on_a_gz_sample`.
-- [ ] **Step 2: Run them, then implement until they pass.**
-- [ ] **Step 3: Commit** `feat(forge): prove a piece on its golden examples`.
+- [x] **Step 2: Run them, then implement until they pass.**
+- [x] **Step 3: Commit** `feat(forge): prove a piece on its golden examples`.
 
 ### Task 2.4: The writer, the facade and the CLI
 
@@ -367,24 +367,24 @@ proposals per kind. They need the catalogue and assembly, which slice 3 already 
   - `verify FOLDER [--strict] [--registry DIR]`
   - `chains FOLDER [--registry DIR]`
 - Exit 0 when clean, 1 when there are problems, 2 when the command is refused.
-- [ ] **Step 1: Write the tests.**
+- [x] **Step 1: Write the tests.**
   - `test_new_then_verify_lists_the_todos`.
   - `test_new_into_a_folder_with_files_shows_a_diff_and_writes_nothing`.
   - `test_a_traversal_dest_is_MF0541`.
   - `test_verify_strict_exits_1_on_a_scaffold`.
   - `test_chains_of_a_contig_format_name_n50_and_contigs`.
   - `test_kinds_json_lists_the_four_registered`.
-- [ ] **Step 2: Run them, then implement until they pass.** Then `make docs` and
+- [x] **Step 2: Run them, then implement until they pass.** Then `make docs` and
   `make doc-sizes links doc-paths`.
-- [ ] **Step 3: Commit** `feat(forge): comeni-forge, a CLI over the pieces`.
+- [x] **Step 3: Commit** `feat(forge): comeni-forge, a CLI over the pieces`.
 
 ### Task 2.5: The whole check
 
-- [ ] Run `make check` and `make guards`, regenerating the architecture if asked. Add a CHANGELOG
+- [x] Run `make check` and `make guards`, regenerating the architecture if asked. Add a CHANGELOG
   entry for `comeni-forge` and for slice 1's re-key. Expected: all pass.
-- [ ] Walk it: `uv run comeni-forge new format --id bed …` into a scratch folder, fill in the
+- [x] Walk it: `uv run comeni-forge new format --id bed …` into a scratch folder, fill in the
   TODOs by hand, then run `verify --strict` until it is clean. Record the walk in the ledger.
-- [ ] Commit `docs: comeni-forge in the CHANGELOG`.
+- [x] Commit `docs: comeni-forge in the CHANGELOG`.
 
 ## Slice 3: proposals for the new kinds
 
@@ -424,3 +424,15 @@ passed and `tsc` clean. Walked on the dev stack with the forge on (backup
   keep `modules`; MCP `open_proposal` returns `subject`/`pieces`; tool-only code filters non-tool
   pieces instead of refusing; `reopen` ignores an unknown piece; seeded drafts don't check their
   kind; no CHANGELOG entry for the re-key yet; the migration test checks rows, not `store.load`.
+
+**Slice 2 (2026-12-13), done.** `make check` 4407 passed; `make guards` passed. Walked by hand: a
+new tab-separated contig format scaffolded, written, recorded, read and proven.
+- Ruling: `verify --record` added (a new format had no way to get its golden report; it writes
+  only missing ones, never a refused one, and lists each to read).
+- Ruling: the reference page is `docs/reference/registry/comeni-forge.md`.
+- Ruling: `--person-sample` waits for slice 4; a person's own file is never written into a piece.
+- Final review fixed: a format or codec that does nothing was proven; the entry could dodge the
+  allowlist; malformed input broke `--json` and the exits. Deferred minors: symlinks read under
+  `--diff`, writer clashes without `MF0541`, the child's `sys.path`, hidden runner stderr,
+  `where` mixed, `chains` missing codecs for a format, no purity guard for `pieces/`, no writer
+  unit tests.
