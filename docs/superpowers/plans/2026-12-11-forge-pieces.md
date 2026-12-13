@@ -484,11 +484,93 @@ slice 4. Item names are `[a-z0-9_][a-z0-9_.-]*`, so no `/` and no leading dot.
 
 ## Slice 4: samples
 
-Detailed before it starts.
-- Public samples (test-datasets paths, URLs), stored by digest under the proposal.
-- A person's mark on their own file, recorded (who, when, digest).
-- The `forge_sample` door: the first 8 KB or 200 lines, a line count and a digest. Never a name or
-  path. Its egress guards and a guard-ledger entry.
+**The operator's decision (2026-12-13):** a person's own file is **read in place under the data
+roots, never copied**. The forge records its fingerprint, who marked it and when, and where it
+lies under its data root, server-side only. It never becomes a fixture: a published piece still
+proves on public samples.
+
+### Task 4.1: Samples on a proposal
+
+- Table `forge_proposal_sample`, holding:
+  - `proposal`
+  - `digest`
+  - `origin` (`public` or `person`)
+  - `case` (a public sample's fixture case)
+  - `name` (public only)
+  - `root` and `relative` (person only; never sent)
+  - `marked_by` and `marked_at`
+- The migration goes after `a7c3e9d1f420`.
+- `services/forge/samples.py`:
+  - `add_public(proposal_id, name, data, by)` stores the bytes at
+    `draft_root/<id>/samples/<digest>`.
+  - `mark_own(proposal_id, path, by)` checks the path under a configured data root (the data
+    service's own check), digests it in place and records it. `Refused` (`MF0542`) outside the
+    roots, or when the proposal is not a measuring piece's.
+  - `samples(proposal_id)` and `head(sample) -> (text, lines, digest)`: the first 8 KB or 200
+    lines, whichever is smaller, decoded with replacement.
+- Routes:
+  - `POST /forge/proposals/{id}/samples` takes `{name, data_base64}` or `{path, own: true}`.
+  - `GET` lists the samples, a person's by fingerprint only.
+- Tests:
+  - a public sample is stored and listed
+  - a person's path outside the roots is `MF0542`
+  - a person's file is not copied: nothing new under `.run/forge`
+  - the list carries no path for a person's file
+- Commit `feat(forge): samples on a proposal, a person's read in place`.
+
+### Task 4.2: Samples in assembly and the proof
+
+- `MeasuringWork.write` writes each public sample as `piece/fixtures/<case>/<name>`. A person's
+  file is never written.
+- `MeasuringWork.test`:
+  - A person's file, read in place, must be read by a format (its report not `unreadable`) or
+    opened by a codec. It is an extra case, never stored.
+  - A public case with no `expected:<case>` gets `MF0540` "record it".
+- `POST /forge/proposals/{id}/record` gives each public case with no expected report one, from a
+  run. The same approval gate as tests applies (unreviewed code never runs). Each report is
+  proposed as an `expected:<case>` item, as the `registry`'s, "recorded from a run: check it says
+  what the file holds".
+- Tests:
+  - a new format with a public sample assembles with its fixture
+  - recording proposes `expected:<case>`
+  - with it approved, it proves
+  - a person's file that the format refuses fails the tests, naming the file by fingerprint
+
+### Task 4.3: The `forge_sample` door
+
+- `comeni_core/egress/forge.py`:
+  - `SampleHeadView(kind="sample", digest: Digest, origin, lines: int, head: Text)`
+  - `ForgeSampleRequest`: the forge's payload with that view allowed
+- The door `forge_sample` in `BOUNDARIES` (`BoundaryFlow.FORGE`). The forge agent kind takes its
+  door from its subject: `forge_sample` while the proposal holds a person's file, `forge_agent`
+  otherwise.
+- The agent's tool `read_sample(digest)` returns the head.
+- Guards (`tests/support/egress.py`, `test_egress.py`):
+  - `forge_sample` is in `FORGE_DOORS`
+  - `SampleHeadView.head` is listed as a free-text field that may carry lab data
+  - `forge_agent` still refuses a `sample` view
+- A guard-ledger entry (failed first).
+- Tests:
+  - the agent reads a person's sample head through `forge_sample`
+  - without a person's sample the door stays `forge_agent` and `read_sample` refuses
+  - the head never names the file
+- Commit `feat(forge): the forge_sample door, a person's file's head to the model`.
+
+### Task 4.4: The page, the CLI and the whole check
+
+- The proposal page gets a Samples section:
+  - add a public file
+  - mark one of your own by its path, saying plainly that its start goes to the model
+  - each sample listed by name or fingerprint
+- `comeni-forge new --own-sample FILE` is not added: the CLI runs on the person's own machine,
+  where `--sample` already serves.
+- `make client`, `make check` and `make guards`. CHANGELOG, and the reference page's samples
+  line. Walk with the forge on:
+  - open a new format
+  - add a public sample
+  - record, approve and prove it
+  - mark an own file and see the model's request carry its head through `forge_sample`
+- Commit `docs: samples in the CHANGELOG`.
 
 ## Ledger
 
