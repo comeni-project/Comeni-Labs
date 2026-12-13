@@ -522,3 +522,19 @@ new tab-separated contig format scaffolded, written, recorded, read and proven.
   `--diff`, writer clashes without `MF0541`, the child's `sys.path`, hidden runner stderr,
   `where` mixed, `chains` missing codecs for a format, no purity guard for `pieces/`, no writer
   unit tests.
+
+**Slice 3 (2026-12-13), done.** `make check` 4438 passed; `make guards` passed; frontend 718
+passed. Walked: a recreate of `format:fasta` opened, drafted by the agent, assembled, proven in the
+worker; a person's broken change caught by its expected reports and decoys.
+- Ruling: one work per kind (`work.py`); a measuring piece is proven inside `run_forge_tests`.
+- Ruling: the agent names a measuring piece by its registry path, a module key its door carries.
+- Ruling: scaffolded code is proposed as `registry`, "generated from the declaration".
+- Ruling: **unreviewed code never runs on the server**: a piece's code is proven only once a person
+  approved it or it is the registry's own, in a scrubbed environment. Network isolation is #661.
+- Fixed on the walk: the AI worker could not write draft layers (it now writes only
+  `/app/forge/proposals`).
+- Final review fixed: unvalidated piece ids, unreviewed code run with the worker's secrets, an MCP
+  spec recorded as a person's, publishing over newer changes. Deferred minors: two items to one
+  file, a quoted version, the bump after the digest, `read_checks` without fixtures, PR labels,
+  `_can_test`'s order, `propose` without credentials, strings edited as text, a whole-file
+  strike-through, unchanged items re-proposed.
