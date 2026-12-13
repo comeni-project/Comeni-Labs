@@ -220,3 +220,68 @@ def test_a_proposal_closed_after_publishing_was_queued_opens_nothing(fakes):
     proposals.close(proposal_id, "changed my mind", "ana")
     publishing.publish(proposal_id)
     assert github.opened == [] and store.load(proposal_id).state is State.CLOSED
+
+
+# --- A measuring piece's proposal (forge plan for #524, slice 3) -------------------------------
+
+FASTA = "format:fasta"
+
+
+def _fasta() -> str:
+    """The registry's FASTA reader drafted again: its files as items, the registry's proposals."""
+    from mendel_forge.pieces import PieceRef
+
+    proposal = proposals.open_recreate_piece(PieceRef(kind="format", id="fasta"), "ana")
+    assert "code:fasta.py" in proposal.drafts[FASTA].items
+    assembled = proposals.assemble(proposal.id)
+    assert assembled.assembly, assembled.failure
+    return proposal.id
+
+
+def _change_code(proposal_id: str, edit) -> None:
+    item = store.load(proposal_id).drafts[FASTA].items["code:fasta.py"]
+    proposals.change(proposal_id, FASTA, Command(
+        move=Move.CHANGE, actor=Actor.PERSON, item="code:fasta.py", value=edit(item.value),
+        expected=item.current.n, by="ana"))
+
+
+def test_a_recreated_fasta_assembles_and_proves(fakes):
+    proposal_id = _fasta()
+    _tested(proposal_id)
+    proposal = store.load(proposal_id)
+    assert proposal.tests and proposal.tests.passed, proposal.failure
+
+
+def test_a_broken_code_change_fails_its_tests(fakes):
+    proposal_id = _fasta()
+    signature = "def confirms(first: bytes) -> bool:"
+    _change_code(proposal_id, lambda code: code.replace(signature, f"{signature}\n    return True"))
+    assert proposals.assemble(proposal_id).assembly
+    _tested(proposal_id)
+    proposal = store.load(proposal_id)
+    assert proposal.tests and not proposal.tests.passed and "decoy" in proposal.tests.says
+
+
+@pytest.mark.asyncio
+async def test_publishing_places_the_folder_with_its_version_bumped(fakes):
+    _, github = fakes
+    proposal_id = _fasta()
+    _change_code(proposal_id, lambda code: code + "\n# read by the forge\n")
+    proposal = store.load(proposal_id)
+    for key, item in proposal.drafts[FASTA].items.items():
+        if item.status.value in ("proposed", "reopened"):
+            proposals.change(proposal_id, FASTA, Command(
+                move=Move.APPROVE, actor=Actor.PERSON, item=key, expected=item.current.n,
+                by="ana"))
+    proposals.assemble(proposal_id)
+    _tested(proposal_id)
+    publishing.publish(proposal_id)
+    proposal = store.load(proposal_id)
+    assert proposal.state is State.IN_REVIEW, proposal.failure
+    placed = github.root / "measurers" / "formats" / "fasta"
+    assert (placed / "piece" / "fasta.py").read_text().endswith("# read by the forge\n")
+    held = (REGISTRY / "measurers/formats/fasta/format.yml").read_text()
+    major, minor, patch = next(line for line in held.splitlines()
+                               if line.startswith("version:")).split()[1].split(".")
+    assert f"version: {major}.{minor}.{int(patch) + 1}" in (placed / "format.yml").read_text()
+    assert "format:fasta" in github.opened[0].title

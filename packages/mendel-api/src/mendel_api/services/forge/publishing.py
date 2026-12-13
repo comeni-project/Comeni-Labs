@@ -38,6 +38,7 @@ from mendel_api.identity import default_author
 from mendel_api.models import ForgePullRequest
 from mendel_api.services import catalogue
 from mendel_api.services.forge import proposals, store, testing
+from mendel_api.services.forge.work import works_of
 from mendel_api.services.github_publisher import publisher
 from mendel_api.services.reports import publishing_token_set
 
@@ -130,22 +131,18 @@ def _publish(proposal_id: str) -> None:
             _open_row(session, proposal_id).state = "closed"
     checkout = github.checkout()
     verb = "added" if proposal.reason.kind == "import" else "updated"
-    versions = {}
-    paths = proposals.module_paths(proposal)
-    for path in paths:
-        module_id = f"{proposals.SOURCE}/{path}"
-        versions[path] = catalogue.read_module(proposals.SOURCE, path).row.tool_version
-        place(out, checkout, module_id, _facts(path, module_id))
-        fragment(checkout, module_id, versions[path], f"{verb}, forged in Comeni.")
+    placed: list[tuple[str, str]] = []
+    for work in works_of(proposal):
+        placed += work.publish(proposal, out, checkout, verb)
     refused = check(checkout)
     if refused:
         raise ValueError(coded("MF0517", "\n".join(refused)))
     opened_by = default_author()
-    title_module = (f"{proposals.SOURCE}/{paths[0]}@{versions[paths[0]]}"
-                    if len(paths) == 1 else f"{proposal.subject} ({len(paths)} modules)")
+    title_module = (f"{placed[0][0]}@{placed[0][1]}" if len(placed) == 1
+                    else f"{proposal.subject} ({len(placed)} pieces)")
     change = Change(branch=f"forge/{proposal.subject}-{proposal_id[:8]}",
                     title=f"{verb.capitalize()} {title_module}",
-                    body=describe(_record(proposal, versions, opened_by)), author=opened_by)
+                    body=describe(_record(proposal, placed, opened_by)), author=opened_by)
     pull = github.open_pull_request(change)
     try:
         with db.transaction() as session:
@@ -164,6 +161,18 @@ def _publish(proposal_id: str) -> None:
                            f"meanwhile ({error}): publishing again replaces it.")
 
 
+def place_tools(proposal: Proposal, out, checkout, verb: str) -> list[tuple[str, str]]:
+    """Each module of a tool proposal placed in the checkout: its label and version."""
+    placed = []
+    for path in proposals.module_paths(proposal):
+        module_id = f"{proposals.SOURCE}/{path}"
+        version = catalogue.read_module(proposals.SOURCE, path).row.tool_version
+        place(out, checkout, module_id, _facts(path, module_id))
+        fragment(checkout, module_id, version, f"{verb}, forged in Comeni.")
+        placed.append((module_id, version))
+    return placed
+
+
 def _facts(path: str, module_id: str) -> ToolFacts:
     detail = catalogue.read_module(proposals.SOURCE, path)
     tools = detail.module.tools
@@ -174,21 +183,20 @@ def _facts(path: str, module_id: str) -> ToolFacts:
                      homepage=first.homepage if first else None)
 
 
-def _record(proposal: Proposal, versions: dict[str, str], opened_by: str) -> Record:
-    paths = proposals.module_paths(proposal)
+def _record(proposal: Proposal, placed: list[tuple[str, str]], opened_by: str) -> Record:
+    many = len(proposal.pieces) > 1
     decided = [
-        Decided(item=f"{path}:{item.key}" if len(paths) > 1 else item.key,
+        Decided(item=f"{ref}:{item.key}" if many else item.key,
                 drafted_by=item.revisions[0].actor.value,
                 decided_by=next((r.by for r in reversed(item.revisions)
                                  if r.actor is Actor.PERSON and r.by), "—"))
-        for path in paths
-        for item in proposals.draft_of(proposal, path).items.values()
+        for ref in proposal.pieces
+        for item in proposal.drafts[str(ref)].items.values()
         if item.status is Status.APPROVED]
-    first = paths[0]
     tests = [(r.name, r.run_id or "") for r in testing.latest(proposal.id)]
-    return Record(module_id=f"{proposals.SOURCE}/{first}", version=versions[first],
-                  digest=proposal.assembly or "", opened_by=opened_by, decided=decided,
-                  tests=tests)
+    label, version = placed[0]
+    return Record(module_id=label, version=version, digest=proposal.assembly or "",
+                  opened_by=opened_by, decided=decided, tests=tests)
 
 
 async def approve(proposal_id: str, by: str) -> None:

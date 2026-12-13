@@ -125,6 +125,49 @@ def open_recreate(path: str, by: str) -> Proposal:
                                   at=_now(), drafts=_seeded((path,))))
 
 
+def _measuring(ref: PieceRef):
+    from mendel_forge.pieces import MeasuringKind
+
+    kind = kind_of(ref.kind)
+    if not isinstance(kind, MeasuringKind):
+        raise Refused(coded("MF0538", f"a {ref.kind.value} is not a measuring piece"))
+    return kind
+
+
+def piece_folder(ref: PieceRef) -> Path:
+    """The registry's own folder for a measuring piece."""
+    return active_registry() / _measuring(ref).place(ref)
+
+
+def piece_values(ref: PieceRef) -> dict[str, JsonValue]:
+    """The registry's current files of a measuring piece, as its items; empty when it has none."""
+    folder = piece_folder(ref)
+    if not folder.is_dir():
+        return {}
+    files = {str(p.relative_to(folder)): p.read_bytes() for p in sorted(folder.rglob("*"))
+             if p.is_file() and not p.is_symlink() and "__pycache__" not in p.parts}
+    return dict(sorted(_measuring(ref).items(files).items()))
+
+
+def held_values(ref: PieceRef) -> dict[str, JsonValue]:
+    """What the registry holds for a piece, as items: a tool's contract, a measuring piece's
+    files."""
+    return registry_values(ref.id) if ref.kind is KindName.TOOL else piece_values(ref)
+
+
+def open_recreate_piece(ref: PieceRef, by: str) -> Proposal:
+    """A measuring piece the registry holds, drafted again from its own files."""
+    values = piece_values(ref)
+    if not values:
+        raise KeyError(str(ref))
+    draft = ContractDraft(kind=ref.kind.value)
+    for key, value in values.items():
+        draft = draft.apply(Command(move=Move.DRAFT, actor=Actor.REGISTRY, item=key,
+                                    value=value, because=FROM_REGISTRY))
+    return _opened(*Proposal.open(_new_id(), ref.id, (ref,), Recreate(), by=by, at=_now(),
+                                  drafts={str(ref): draft}))
+
+
 def open_update(found: Open, by: str = "forge") -> Proposal:
     """What the update policy opened: every changed module of one tool, seeded from the
     registry; the agent revises only what the upstream change affects."""
@@ -133,7 +176,7 @@ def open_update(found: Open, by: str = "forge") -> Proposal:
                                   found.change, by=by, at=_now(), drafts=_seeded(paths)))
 
 
-def _check_person_value(proposal: Proposal, piece: PieceRef, command: Command) -> None:
+def check_person_value(proposal: Proposal, piece: PieceRef, command: Command) -> None:
     """A value a person writes passes the same checks as the AI's: its shape, then the module."""
     try:
         validate_value(command.item, command.value)
@@ -161,7 +204,9 @@ def change(proposal_id: str, piece: str, command: Command) -> Proposal:
     def step(proposal: Proposal):
         if command.actor is Actor.PERSON and command.move in {Move.WRITE, Move.CHANGE} \
                 and str(ref) in proposal.drafts:
-            _check_person_value(proposal, ref, command)
+            from mendel_api.services.forge.work import WORK
+
+            WORK[ref.kind].check_value(proposal, ref, command)
         return proposal.change(ref, command)
 
     return store.update(proposal_id, step)
@@ -173,8 +218,8 @@ def drafted(proposal_id: str) -> Proposal:
 
 def accept_unchanged(proposal_id: str, by: str) -> Proposal:
     def step(proposal: Proposal):
-        return proposal.accept_unchanged(
-            {str(tool_ref(m)): registry_values(m) for m in module_paths(proposal)}, by=by)
+        return proposal.accept_unchanged({str(p): held_values(p) for p in proposal.pieces},
+                                         by=by)
 
     return store.update(proposal_id, step)
 
@@ -233,7 +278,15 @@ def _provenance(proposal: Proposal, stamped: bool) -> Provenance:
                       approved_at=_now().date().isoformat() if stamped else "pending")
 
 
-def write(proposal: Proposal, out: Path, *, stamped: bool = False) -> list[Path]:
+def write(proposal: Proposal, out: Path, *, stamped: bool = False) -> None:
+    """Every piece's draft written into one layer at `out`, each by its kind's work."""
+    from mendel_api.services.forge.work import works_of
+
+    for work in works_of(proposal):
+        work.write(proposal, out, stamped=stamped)
+
+
+def write_tools(proposal: Proposal, out: Path, *, stamped: bool = False) -> list[Path]:
     """Every module's draft written into one layer at `out`. `ValueError` (`MF0511`) when a
     module's values cannot be written as they would load."""
     written: list[Path] = []
@@ -293,34 +346,47 @@ def assemble(proposal_id: str) -> Proposal:
             connection.execute(sa.text("SELECT pg_advisory_unlock(:k)"), key)
 
 
+def assemble_tools(proposal: Proposal, out: Path) -> tuple[list[str], Piece | None]:
+    """A tool proposal's layer written and proven over the registry (and the drafts it depends
+    on): its problems, and the piece the draft is to blame for, if any."""
+    problems: list[str] = []
+    for path in module_paths(proposal):
+        problems += [f"{path}: {p.says}" for p in unproven(draft_of(proposal, path).values())]
+    if problems:
+        return problems, Piece.MEASURERS
+    try:
+        write_tools(proposal, out)
+        proof = prove(active_registry(), _below(proposal), out)
+    except ValidationError as error:  # a contract the registry's model refuses
+        return [str(error)], Piece.CONTRACT
+    if not (proof.loaded and proof.conforms):
+        return ([f"{p.code}: {p.says}" for p in proof.problems],
+                Piece(proof.blames.value) if proof.blames else None)
+    return [], None
+
+
 def _assemble(proposal_id: str) -> Proposal:
     """Write the draft layer from the current values and prove it over the registry (and the
     drafts it depends on). Its digest, or its problems, are recorded on the proposal; a failure
     the draft is to blame for re-opens that piece in every module, values kept."""
+    import shutil
+
+    from mendel_api.services.forge.work import works_of
+
     proposal = store.load(proposal_id)
     out = draft_dir(proposal_id)
     problems: list[str] = []
     blames: Piece | None = None
-    for path in module_paths(proposal):
-        problems += [f"{path}: {p.says}" for p in unproven(draft_of(proposal, path).values())]
-    if problems:
-        blames = Piece.MEASURERS
-    else:
+    if out.exists():
+        shutil.rmtree(out)
+    for work in works_of(proposal):
         try:
-            if out.exists():
-                import shutil
-
-                shutil.rmtree(out)
-            write(proposal, out)
-            proof = prove(active_registry(), _below(proposal), out)
-            if not (proof.loaded and proof.conforms):
-                problems = [f"{p.code}: {p.says}" for p in proof.problems]
-                blames = Piece(proof.blames.value) if proof.blames else None
-        except ValidationError as error:  # a contract the registry's model refuses
-            problems, blames = [str(error)], Piece.CONTRACT
+            found, blamed = work.assemble(proposal, out)
         except Exception as error:  # noqa: BLE001 — recorded on the proposal, not raised
             log.warning("assembling %s failed: %r", proposal_id, error)
-            problems = [str(error) or repr(error)]
+            found, blamed = [str(error) or repr(error)], None
+        problems += found
+        blames = blames or blamed
     digest = None if problems else assembly_digest(out)
 
     def step(current: Proposal):

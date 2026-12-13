@@ -42,8 +42,7 @@ NO_WIENER = coded("MF0514", "no Wiener is configured to run tests (MENDEL_WIENER
 async def start(proposal_id: str) -> None:
     """Queue the current assembly's tests. `Refused` when there is nothing assembled or no
     Wiener to run them."""
-    if not settings.wiener_url:
-        raise Refused(NO_WIENER)
+    _can_test(proposal_id)
     if store.load(proposal_id).assembly is None:
         raise Refused(coded("MF0506", "assemble the proposal first: tests run on an assembly"))
     try:
@@ -57,8 +56,7 @@ async def start(proposal_id: str) -> None:
 
 def start_blocking(proposal_id: str) -> None:
     """`start`, from synchronous code (the forge agent's tool): queued on its own connection."""
-    if not settings.wiener_url:
-        raise Refused(NO_WIENER)
+    _can_test(proposal_id)
     if store.load(proposal_id).assembly is None:
         raise Refused(coded("MF0506", "assemble the proposal first: tests run on an assembly"))
     try:
@@ -87,7 +85,24 @@ def _tests(proposal_id: str) -> tuple[list[ToolTest], layers.Layers]:
     return [t for cid in _contract_ids(proposal_id) for t in stack.tests.get(cid, [])], stack
 
 
+def _can_test(proposal_id: str) -> None:
+    """`Refused` when a piece's tests need Wiener and none is configured."""
+    from mendel_api.services.forge.work import works_of
+
+    if not settings.wiener_url and any(w.needs_wiener for w in works_of(store.load(proposal_id))):
+        raise Refused(NO_WIENER)
+
+
 def submit_all(proposal_id: str) -> None:
+    """Every piece tested by its kind's work: a tool's runs on Wiener, a measuring piece's golden
+    examples here."""
+    from mendel_api.services.forge.work import works_of
+
+    for work in works_of(store.load(proposal_id)):
+        work.test(proposal_id)
+
+
+def submit_tools(proposal_id: str) -> None:
     """Submit every test as a run. One that fails to start is recorded and the rest still go."""
     now = datetime.now(UTC)
     drafted = proposals.assembly_digest(proposals.draft_dir(proposal_id))

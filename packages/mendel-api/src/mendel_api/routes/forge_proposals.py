@@ -112,7 +112,7 @@ class CloseForgeProposal(BaseModel):
 def view(proposal: Proposal) -> ForgeProposalView:
     pieces = []
     for piece in proposal.pieces:
-        held = (proposals.registry_values(piece.id) if piece.kind is KindName.TOOL else {})
+        held = proposals.held_values(piece)
         draft = proposal.drafts[str(piece)]
         pieces.append(ForgePieceView(kind=piece.kind.value, id=piece.id,
                                      waiting=len(draft.unresolved()), items=[
