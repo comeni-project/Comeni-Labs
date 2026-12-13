@@ -140,7 +140,8 @@ def open_proposal(path: str, kind: str = "import", ctx: Context | None = None) -
     who = _who(ctx)
     opened = (proposals.open_recreate(path, who) if kind == "recreate"
               else proposals.open_import("nf-core", path, who))
-    return {"proposal_id": opened.id, "tool": opened.tool, "modules": list(opened.modules)}
+    return {"proposal_id": opened.id, "subject": opened.subject,
+            "pieces": [str(p) for p in opened.pieces]}
 
 
 def _serve_forge() -> None:

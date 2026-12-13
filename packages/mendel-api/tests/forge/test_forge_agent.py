@@ -27,7 +27,7 @@ def opened(tmp_path, monkeypatch) -> str:
     with session_scope() as db:
         for table in ("forge_pull_request", "forge_test_run",
                       "forge_proposal_event", "forge_proposal_revision", "forge_proposal_item",
-                      "forge_proposal_module", "forge_proposal", "agent_event", "agent_turn",
+                      "forge_proposal_piece", "forge_proposal", "agent_event", "agent_turn",
                       "catalogue_module", "catalogue_sync"):
             db.execute(sa.text(f"DELETE FROM {table}"))
     cache = tmp_path / "forge"
@@ -52,7 +52,7 @@ def test_a_drafting_turn_proposes_as_the_ai_and_leaves_it_for_a_person(opened):
         AgentReply(text="I proposed one item; the contract still needs you.")])
     assert conversation.run_turn(talk, seq, transport=script) == "answered"
     proposal = store.load(opened)
-    item = proposal.drafts["star/align"].items["rules:none"]
+    item = proposal.drafts["tool:star/align"].items["rules:none"]
     assert (item.status, item.current.actor, item.current.because) == (
         Status.PROPOSED, Actor.AI, "STAR needs no rule of its own")
     assert proposal.state is State.REVIEWING

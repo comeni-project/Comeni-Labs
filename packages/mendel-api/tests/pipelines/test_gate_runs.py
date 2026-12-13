@@ -33,7 +33,7 @@ def clean():
                 "TRUNCATE TABLE gate_run, agent_turn, agent_event, "
                 "pipeline_authoring_session, agent_conversation, "
                 "forge_proposal_event, forge_proposal_revision, forge_proposal_item, "
-                "forge_proposal_module, forge_test_run, forge_pull_request, "
+                "forge_proposal_piece, forge_test_run, forge_pull_request, "
                 "forge_proposal, pipeline_draft"
             )
         )

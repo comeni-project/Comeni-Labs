@@ -2,7 +2,8 @@
 domain's `Proposal`, and saves what changed (`store.update`). No rule lives here.
 
 **Modules come from nf-core**: it is the only source that ships a module to adapt (pegi3s lists
-images, `MF0533`), so a proposal's modules are nf-core paths (`star/align`).
+images, `MF0533`), so a tool proposal's pieces are nf-core paths as `tool:` refs
+(`tool:star/align`).
 
 **The assembly digest leaves out who approved** (plan ruling, slice 2a). A proposal is assembled
 and tested on the AI's values before anyone decides; publishing stamps the contract's
@@ -22,6 +23,7 @@ from comeni_core.declared.contract import Provenance
 from comeni_core.diagnostics import coded
 from comeni_vendor.ops import PREFIX, REPOS, SOURCE_LICENCE
 from mendel_compiler.modulespec import ModuleSpec
+from mendel_forge.pieces import KindName, PieceRef, kind_of
 from mendel_forge.proposals.assemble import ModuleOrigin, prove, write_layer
 from mendel_forge.proposals.draft import Actor, Command, ContractDraft, Move, Piece, Refused
 from mendel_forge.proposals.policy import Open
@@ -62,6 +64,20 @@ def _tool_of(path: str) -> str:
     return path.split("/", 1)[0]
 
 
+def tool_ref(path: str) -> PieceRef:
+    """The piece an nf-core module is: `tool:<path>`."""
+    return PieceRef(kind=KindName.TOOL, id=path)
+
+
+def module_paths(proposal: Proposal) -> tuple[str, ...]:
+    """The nf-core module of each tool piece, in the proposal's order."""
+    return tuple(p.id for p in proposal.pieces if p.kind is KindName.TOOL)
+
+
+def draft_of(proposal: Proposal, path: str) -> ContractDraft:
+    return proposal.drafts[str(tool_ref(path))]
+
+
 def _held_contract(path: str):
     """The registry's contract for the nf-core module at `path`, or `None`."""
     key = f"{SOURCE}/{path}"
@@ -83,7 +99,7 @@ def _seeded(paths: tuple[str, ...]) -> dict[str, ContractDraft]:
         for key, value in registry_values(path).items():
             draft = draft.apply(Command(move=Move.DRAFT, actor=Actor.REGISTRY, item=key,
                                         value=value, because=FROM_REGISTRY))
-        drafts[path] = draft
+        drafts[str(tool_ref(path))] = draft
     return drafts
 
 
@@ -97,7 +113,7 @@ def open_import(source: str, path: str, by: str) -> Proposal:
     catalogue.read_module(source, path)  # KeyError → MF0503 at the route
     if source not in SHIPS_MODULE:
         raise Refused(coded("MF0533", f"{source} ships no Nextflow module to adapt"))
-    return _opened(*Proposal.open(_new_id(), _tool_of(path), (path,), Import(), by=by,
+    return _opened(*Proposal.open(_new_id(), _tool_of(path), (tool_ref(path),), Import(), by=by,
                                   at=_now()))
 
 
@@ -105,7 +121,7 @@ def open_recreate(path: str, by: str) -> Proposal:
     """A module the registry holds, drafted again from its current contract."""
     if _held_contract(path) is None:
         raise KeyError(path)
-    return _opened(*Proposal.open(_new_id(), _tool_of(path), (path,), Recreate(), by=by,
+    return _opened(*Proposal.open(_new_id(), _tool_of(path), (tool_ref(path),), Recreate(), by=by,
                                   at=_now(), drafts=_seeded((path,))))
 
 
@@ -113,11 +129,11 @@ def open_update(found: Open, by: str = "forge") -> Proposal:
     """What the update policy opened: every changed module of one tool, seeded from the
     registry; the agent revises only what the upstream change affects."""
     paths = tuple(c.module for c in found.change.changes)
-    return _opened(*Proposal.open(_new_id(), found.tool, paths, found.change, by=by, at=_now(),
-                                  drafts=_seeded(paths)))
+    return _opened(*Proposal.open(_new_id(), found.tool, tuple(map(tool_ref, paths)),
+                                  found.change, by=by, at=_now(), drafts=_seeded(paths)))
 
 
-def _check_person_value(proposal: Proposal, module: str, command: Command) -> None:
+def _check_person_value(proposal: Proposal, piece: PieceRef, command: Command) -> None:
     """A value a person writes passes the same checks as the AI's: its shape, then the module."""
     try:
         validate_value(command.item, command.value)
@@ -126,8 +142,8 @@ def _check_person_value(proposal: Proposal, module: str, command: Command) -> No
             from None
     if command.item.endswith(":none"):
         return
-    values = {**proposal.drafts[module].values(), command.item: command.value}
-    problems = check_items(values, known(registry.stack()), _spec(module))
+    values = {**proposal.drafts[str(piece)].values(), command.item: command.value}
+    problems = check_items(values, known(registry.stack()), _spec(piece.id))
     if problems:
         raise Refused(coded(problems[0].code, problems[0].says))
 
@@ -136,13 +152,17 @@ def _spec(path: str) -> ModuleSpec:
     return ModuleSpec.parse(module_folder(path) / "main.nf")
 
 
-def change(proposal_id: str, module: str, command: Command) -> Proposal:
-    """An item proposed (the AI's) or decided (a person's), in one module."""
+def change(proposal_id: str, piece: str, command: Command) -> Proposal:
+    """An item proposed (the AI's) or decided (a person's), in one piece (`tool:star/align`).
+    `Refused` (`MF0538`) when `piece` names no kind of piece."""
+    ref = PieceRef.parse(piece)
+    kind_of(ref.kind)
 
     def step(proposal: Proposal):
-        if command.actor is Actor.PERSON and command.move in {Move.WRITE, Move.CHANGE}:
-            _check_person_value(proposal, module, command)
-        return proposal.change(module, command)
+        if command.actor is Actor.PERSON and command.move in {Move.WRITE, Move.CHANGE} \
+                and str(ref) in proposal.drafts:
+            _check_person_value(proposal, ref, command)
+        return proposal.change(ref, command)
 
     return store.update(proposal_id, step)
 
@@ -153,7 +173,8 @@ def drafted(proposal_id: str) -> Proposal:
 
 def accept_unchanged(proposal_id: str, by: str) -> Proposal:
     def step(proposal: Proposal):
-        return proposal.accept_unchanged({m: registry_values(m) for m in proposal.modules}, by=by)
+        return proposal.accept_unchanged(
+            {str(tool_ref(m)): registry_values(m) for m in module_paths(proposal)}, by=by)
 
     return store.update(proposal_id, step)
 
@@ -169,8 +190,9 @@ def rebase(proposal_id: str, change: Update) -> Proposal:
 
     def step(proposal: Proposal):
         held = {c.module: c.upstream for c in getattr(proposal.reason, "changes", ())}
-        touched = {c.module: set(Piece) for c in change.changes
-                   if held.get(c.module) != c.upstream and c.module in proposal.drafts}
+        touched = {str(tool_ref(c.module)): {p.value for p in Piece} for c in change.changes
+                   if held.get(c.module) != c.upstream
+                   and str(tool_ref(c.module)) in proposal.drafts}
         return proposal.rebase(change, touched)
 
     return store.update(proposal_id, step)
@@ -216,11 +238,12 @@ def write(proposal: Proposal, out: Path, *, stamped: bool = False) -> list[Path]
     module's values cannot be written as they would load."""
     written: list[Path] = []
     base = active_registry()
-    for path in proposal.modules:
+    paths = module_paths(proposal)
+    for path in paths:
         version = catalogue.read_module(SOURCE, path).row.tool_version
-        module_out = (out if len(proposal.modules) == 1
+        module_out = (out if len(paths) == 1
                       else out.parent / f"{out.name}.{path.replace('/', '__')}")
-        written += write_layer(proposal.drafts[path].values(), f"{SOURCE}/{path}@{version}",
+        written += write_layer(draft_of(proposal, path).values(), f"{SOURCE}/{path}@{version}",
                                _provenance(proposal, stamped), _origin(path), base=base,
                                out=module_out)
         if module_out != out:
@@ -278,8 +301,8 @@ def _assemble(proposal_id: str) -> Proposal:
     out = draft_dir(proposal_id)
     problems: list[str] = []
     blames: Piece | None = None
-    for path in proposal.modules:
-        problems += [f"{path}: {p.says}" for p in unproven(proposal.drafts[path].values())]
+    for path in module_paths(proposal):
+        problems += [f"{path}: {p.says}" for p in unproven(draft_of(proposal, path).values())]
     if problems:
         blames = Piece.MEASURERS
     else:

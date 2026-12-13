@@ -20,7 +20,7 @@ def client() -> TestClient:
         # A module's state reads the forge's pull requests too: one an earlier test left merged
         # made a module `merged_not_released` here.
         for table in ("forge_pull_request", "forge_test_run", "forge_proposal_event",
-                      "forge_proposal_revision", "forge_proposal_item", "forge_proposal_module",
+                      "forge_proposal_revision", "forge_proposal_item", "forge_proposal_piece",
                       "forge_proposal",
                       "catalogue_module", "catalogue_sync"):
             db.execute(sa.text(f"DELETE FROM {table}"))

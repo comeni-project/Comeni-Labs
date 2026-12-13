@@ -131,7 +131,8 @@ def _publish(proposal_id: str) -> None:
     checkout = github.checkout()
     verb = "added" if proposal.reason.kind == "import" else "updated"
     versions = {}
-    for path in proposal.modules:
+    paths = proposals.module_paths(proposal)
+    for path in paths:
         module_id = f"{proposals.SOURCE}/{path}"
         versions[path] = catalogue.read_module(proposals.SOURCE, path).row.tool_version
         place(out, checkout, module_id, _facts(path, module_id))
@@ -140,10 +141,9 @@ def _publish(proposal_id: str) -> None:
     if refused:
         raise ValueError(coded("MF0517", "\n".join(refused)))
     opened_by = default_author()
-    title_module = (f"{proposals.SOURCE}/{proposal.modules[0]}@{versions[proposal.modules[0]]}"
-                    if len(proposal.modules) == 1 else f"{proposal.tool} ({len(proposal.modules)}"
-                                                       " modules)")
-    change = Change(branch=f"forge/{proposal.tool}-{proposal_id[:8]}",
+    title_module = (f"{proposals.SOURCE}/{paths[0]}@{versions[paths[0]]}"
+                    if len(paths) == 1 else f"{proposal.subject} ({len(paths)} modules)")
+    change = Change(branch=f"forge/{proposal.subject}-{proposal_id[:8]}",
                     title=f"{verb.capitalize()} {title_module}",
                     body=describe(_record(proposal, versions, opened_by)), author=opened_by)
     pull = github.open_pull_request(change)
@@ -175,14 +175,16 @@ def _facts(path: str, module_id: str) -> ToolFacts:
 
 
 def _record(proposal: Proposal, versions: dict[str, str], opened_by: str) -> Record:
+    paths = proposals.module_paths(proposal)
     decided = [
-        Decided(item=f"{path}:{item.key}" if len(proposal.modules) > 1 else item.key,
+        Decided(item=f"{path}:{item.key}" if len(paths) > 1 else item.key,
                 drafted_by=item.revisions[0].actor.value,
                 decided_by=next((r.by for r in reversed(item.revisions)
                                  if r.actor is Actor.PERSON and r.by), "—"))
-        for path in proposal.modules
-        for item in proposal.drafts[path].items.values() if item.status is Status.APPROVED]
-    first = proposal.modules[0]
+        for path in paths
+        for item in proposals.draft_of(proposal, path).items.values()
+        if item.status is Status.APPROVED]
+    first = paths[0]
     tests = [(r.name, r.run_id or "") for r in testing.latest(proposal.id)]
     return Record(module_id=f"{proposals.SOURCE}/{first}", version=versions[first],
                   digest=proposal.assembly or "", opened_by=opened_by, decided=decided,

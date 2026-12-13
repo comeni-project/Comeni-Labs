@@ -11,6 +11,7 @@ from mendel_api.services.forge import proposals
 from mendel_api.settings import settings
 from mendel_api_tests.catalogue import FakeSource
 from mendel_api_tests.database import reachable
+from mendel_forge.pieces import KindName, PieceRef
 from mendel_forge.proposals.draft import Actor, Command, Move, Refused, Status
 from mendel_forge.proposals.policy import Open
 from mendel_forge.proposals.proposal import ModuleChange, State, Update
@@ -23,12 +24,16 @@ STAR_TEST = {"inputs": {"reads": ["genomics/a.fq"], "index": ["genomics/star"],
              "expect": [{"port": "bam", "pattern": "*.bam"}]}
 
 
+def _t(path: str) -> PieceRef:
+    return PieceRef(kind=KindName.TOOL, id=path)
+
+
 @pytest.fixture(autouse=True)
 def forge(tmp_path, monkeypatch):
     with session_scope() as db:
         for table in ("forge_pull_request", "forge_test_run",
                       "forge_proposal_event", "forge_proposal_revision", "forge_proposal_item",
-                      "forge_proposal_module", "forge_proposal", "catalogue_module",
+                      "forge_proposal_piece", "forge_proposal", "catalogue_module",
                       "catalogue_sync"):
             db.execute(sa.text(f"DELETE FROM {table}"))
     cache = tmp_path / "forge"
@@ -50,16 +55,16 @@ def _drafted_recreate() -> str:
                        ("rules:none", {"because": "nothing new"}),
                        ("tests:test:small", STAR_TEST),
                        ("measurers:none", {"because": "nothing to measure"})):
-        if key not in proposal.drafts["star/align"].items:
-            proposals.change(proposal.id, "star/align", _ai(key, value))
+        if key not in proposal.drafts["tool:star/align"].items:
+            proposals.change(proposal.id, "tool:star/align", _ai(key, value))
     return proposal.id
 
 
 def test_an_import_opens_with_empty_drafts():
     proposal = proposals.open_import("nf-core", "bwa/mem", "ana")
-    assert (proposal.tool, proposal.modules, proposal.reason.kind) == ("bwa", ("bwa/mem",),
+    assert (proposal.subject, proposal.pieces, proposal.reason.kind) == ("bwa", (_t("bwa/mem"),),
                                                                        "import")
-    assert proposal.drafts["bwa/mem"].items == {} and proposal.state is State.DRAFTING
+    assert proposal.drafts["tool:bwa/mem"].items == {} and proposal.state is State.DRAFTING
 
 
 def test_a_pegi3s_module_cannot_be_imported():
@@ -71,7 +76,7 @@ def test_an_update_opens_seeded_from_the_registry_as_its_proposals():
     change = Update(changes=(ModuleChange(module="star/align", held="a" * 40,
                                           upstream="b" * 40),))
     proposal = proposals.open_update(Open(tool="star", change=change))
-    items = proposal.drafts["star/align"].items
+    items = proposal.drafts["tool:star/align"].items
     assert items and all(i.status is Status.PROPOSED and i.current.actor is Actor.REGISTRY
                          for i in items.values())
     assert proposal.reason == change
@@ -82,7 +87,7 @@ def test_a_persons_bad_value_is_refused_with_its_code():
     values = proposals.registry_values("star/align")
     output = next(v for k, v in values.items() if k.startswith("contract:output:"))
     with pytest.raises(Refused, match="MF0508"):
-        proposals.change(proposal_id, "star/align", Command(
+        proposals.change(proposal_id, "tool:star/align", Command(
             move=Move.WRITE, actor=Actor.PERSON, item="contract:output:nothing",
             value={**output, "name": "nothing"}, by="ana"))
 
@@ -91,17 +96,17 @@ def test_assembling_undecided_values_writes_the_layer_and_records_the_digest():
     proposal_id = _drafted_recreate()
     assembled = proposals.assemble(proposal_id)
     assert assembled.failure is None, assembled.failure
-    assert assembled.assembly and assembled.drafts["star/align"].unresolved()
+    assert assembled.assembly and assembled.drafts["tool:star/align"].unresolved()
     assert (proposals.draft_dir(proposal_id) / "tools/nf-core/star/align/contract.yml").is_file()
 
 
 def test_a_failed_proof_records_the_failure_and_reopens_the_blamed_piece():
     proposal_id = _drafted_recreate()
     process = proposals.registry_values("star/align")["contract:process"]
-    proposal = proposals.change(proposal_id, "star/align", Command(
+    proposal = proposals.change(proposal_id, "tool:star/align", Command(
         move=Move.REVISE, actor=Actor.AI, item="contract:process",
         value={**process, "nf_process": "NOT_A_PROCESS"}, expected=1))
-    assert proposal.drafts["star/align"].items["contract:process"].current.n == 2
+    assert proposal.drafts["tool:star/align"].items["contract:process"].current.n == 2
     assembled = proposals.assemble(proposal_id)
     assert assembled.assembly is None and assembled.failure
 
@@ -125,7 +130,7 @@ def test_an_assembly_of_values_that_changed_meanwhile_is_not_recorded(monkeypatc
 
     def write_then_change(proposal, out, *, stamped=False):
         written = real(proposal, out, stamped=stamped)
-        proposals.change(proposal_id, "star/align", _ai("rules:rule:late", {"x": 1}))
+        proposals.change(proposal_id, "tool:star/align", _ai("rules:rule:late", {"x": 1}))
         return written
 
     monkeypatch.setattr(proposals, "write", write_then_change)

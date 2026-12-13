@@ -24,7 +24,7 @@ def client(tmp_path, monkeypatch) -> TestClient:
     with session_scope() as db:
         for table in ("forge_pull_request", "forge_test_run",
                       "forge_proposal_event", "forge_proposal_revision", "forge_proposal_item",
-                      "forge_proposal_module", "forge_proposal", "agent_event", "agent_turn",
+                      "forge_proposal_piece", "forge_proposal", "agent_event", "agent_turn",
                       "catalogue_module", "catalogue_sync"):
             db.execute(sa.text(f"DELETE FROM {table}"))
     cache = tmp_path / "forge"
@@ -50,9 +50,10 @@ def test_a_recreate_opens_lists_and_reads_with_the_registrys_values(client):
     opened = client.post(BASE, json={"kind": "recreate", "path": "star/align"})
     assert opened.status_code == 201, opened.text
     proposal = opened.json()
-    [module] = proposal["modules"]
-    assert module["module"] == "star/align" and module["waiting"] == len(module["items"]) > 0
-    item = module["items"][0]
+    [piece] = proposal["pieces"]
+    assert (piece["kind"], piece["id"]) == ("tool", "star/align")
+    assert piece["waiting"] == len(piece["items"]) > 0
+    item = piece["items"][0]
     assert item["value"] == item["registry"] and item["revisions"][0]["actor"] == "registry"
     listed = client.get(BASE).json()["proposals"]
     assert [p["id"] for p in listed] == [proposal["id"]]
@@ -63,19 +64,19 @@ def test_accept_unchanged_then_a_decision_by_hand(client):
     proposal = client.post(BASE, json={"kind": "recreate", "path": "star/align"}).json()
     accepted = client.post(f"{BASE}/{proposal['id']}/accept-unchanged")
     assert accepted.status_code == 200, accepted.text
-    assert accepted.json()["modules"][0]["waiting"] == 0
-    item = accepted.json()["modules"][0]["items"][0]
+    assert accepted.json()["pieces"][0]["waiting"] == 0
+    item = accepted.json()["pieces"][0]["items"][0]
     removed = client.post(f"{BASE}/{proposal['id']}/items", json={
-        "module": "star/align", "item": item["key"], "move": "remove",
+        "ref": "tool:star/align", "item": item["key"], "move": "remove",
         "expected": item["revisions"][-1]["n"]})
     assert removed.status_code == 200, removed.text
 
 
 def test_a_stale_decision_is_refused_with_its_code(client):
     proposal = client.post(BASE, json={"kind": "recreate", "path": "star/align"}).json()
-    item = proposal["modules"][0]["items"][0]
+    item = proposal["pieces"][0]["items"][0]
     answer = client.post(f"{BASE}/{proposal['id']}/items", json={
-        "module": "star/align", "item": item["key"], "move": "approve", "expected": 9})
+        "ref": "tool:star/align", "item": item["key"], "move": "approve", "expected": 9})
     assert answer.status_code == 422 and answer.json()["detail"].startswith("MF0506")
 
 
@@ -107,3 +108,9 @@ def test_a_stack_started_with_the_forge_off_refuses_it(client, monkeypatch):
     monkeypatch.setattr(settings, "forge", False)
     for answer in (client.get(BASE), client.post(BASE, json={"kind": "import", "path": "bwa/mem"})):
         assert answer.status_code == 409 and answer.json()["detail"].startswith("MF0537")
+
+
+def test_opening_an_unregistered_kind_is_refused(client):
+    """A kind the forge does not draft yet is refused with its code, never a server error."""
+    refused = client.post(BASE, json={"kind": "import", "path": "star/align", "piece": "format"})
+    assert refused.status_code == 422 and "MF0538" in refused.text

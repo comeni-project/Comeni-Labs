@@ -76,7 +76,7 @@ class FakePublisher:
 def fakes(tmp_path, monkeypatch):
     with session_scope() as db:
         for table in ("forge_pull_request", "forge_test_run", "forge_proposal_event",
-                      "forge_proposal_revision", "forge_proposal_item", "forge_proposal_module",
+                      "forge_proposal_revision", "forge_proposal_item", "forge_proposal_piece",
                       "forge_proposal", "catalogue_module", "catalogue_sync"):
             db.execute(sa.text(f"DELETE FROM {table}"))
     root = tmp_path / "forge"
@@ -104,8 +104,8 @@ def _assembled() -> str:
     for key, value in (("vocabulary:none", {"because": "nothing new"}),
                        ("rules:none", {"because": "nothing new"}), ("tests:test:small", TEST),
                        ("measurers:none", {"because": "nothing to measure"})):
-        if key not in proposal.drafts["star/align"].items:
-            proposals.change(proposal.id, "star/align", Command(
+        if key not in proposal.drafts["tool:star/align"].items:
+            proposals.change(proposal.id, "tool:star/align", Command(
                 move=Move.DRAFT, actor=Actor.AI, item=key, value=value, because="drafted"))
     assembled = proposals.assemble(proposal.id)
     assert assembled.assembly, assembled.failure
@@ -114,9 +114,9 @@ def _assembled() -> str:
 
 def _decide_all(proposal_id: str) -> None:
     proposal = store.load(proposal_id)
-    for key, item in proposal.drafts["star/align"].items.items():
+    for key, item in proposal.drafts["tool:star/align"].items.items():
         if item.status.value in ("proposed", "reopened"):
-            proposals.change(proposal_id, "star/align", Command(
+            proposals.change(proposal_id, "tool:star/align", Command(
                 move=Move.APPROVE, actor=Actor.PERSON, item=key, expected=item.current.n,
                 by="ana"))
 

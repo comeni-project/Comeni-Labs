@@ -1,7 +1,7 @@
 """Proposals in Postgres: rows in, a `Proposal` out, and back.
 
 **Only what changed is written**: new revisions, items whose status or revision moved, the
-proposal's own columns, and the events the domain returned. The unique `(proposal, module, item,
+proposal's own columns, and the events the domain returned. The unique `(proposal, ref, item,
 n)` is the last word on a race: two decisions against one revision cannot both land; the loser
 is refused (`MF0506`) and nothing it wrote is kept.
 """
@@ -11,6 +11,7 @@ from datetime import UTC, datetime
 
 import sqlalchemy as sa
 from comeni_core.diagnostics import coded
+from mendel_forge.pieces import PieceRef
 from mendel_forge.proposals.draft import ContractDraft, Item, Refused, Revision
 from mendel_forge.proposals.policy import OpenProposal
 from mendel_forge.proposals.proposal import (
@@ -28,7 +29,7 @@ from mendel_api.models import (
     ForgeProposal,
     ForgeProposalEvent,
     ForgeProposalItem,
-    ForgeProposalModule,
+    ForgeProposalPiece,
     ForgeProposalRevision,
 )
 
@@ -39,12 +40,13 @@ class ProposalSummary(BaseModel):
     """One row of the dashboard."""
 
     id: str
-    tool: str
-    modules: list[str]
+    subject: str
+    pieces: list[str]
+    """Each piece's ref, `<kind>:<id>`."""
     reason: str
     state: str
     waiting: int
-    """Items still waiting for a person, across the proposal's modules."""
+    """Items still waiting for a person, across the proposal's pieces."""
     tests: bool | None
     """Whether the current assembly's tests passed; `None` when there are none."""
     failure: str | None
@@ -64,26 +66,27 @@ def load(proposal_id: str) -> Proposal:
         row = session.get(ForgeProposal, proposal_id)
         if row is None:
             raise KeyError(proposal_id)
-        modules = [m.module for m in session.scalars(
-            sa.select(ForgeProposalModule).where(ForgeProposalModule.proposal == proposal_id)
-            .order_by(ForgeProposalModule.position))]
+        refs = [m.ref for m in session.scalars(
+            sa.select(ForgeProposalPiece).where(ForgeProposalPiece.proposal == proposal_id)
+            .order_by(ForgeProposalPiece.position))]
         items = session.scalars(sa.select(ForgeProposalItem)
                                 .where(ForgeProposalItem.proposal == proposal_id)).all()
         revisions = session.scalars(
             sa.select(ForgeProposalRevision).where(ForgeProposalRevision.proposal == proposal_id)
-            .order_by(ForgeProposalRevision.module, ForgeProposalRevision.item,
+            .order_by(ForgeProposalRevision.ref, ForgeProposalRevision.item,
                       ForgeProposalRevision.n)).all()
         by_item: dict[tuple[str, str], list[Revision]] = {}
         for r in revisions:
-            by_item.setdefault((r.module, r.item), []).append(Revision(
+            by_item.setdefault((r.ref, r.item), []).append(Revision(
                 n=r.n, move=r.move, actor=r.actor, value=r.value, because=r.because,
                 invocation=r.invocation, by=r.by))
-        drafts = {module: ContractDraft(items={
+        pieces = tuple(PieceRef.parse(ref) for ref in refs)
+        drafts = {str(p): ContractDraft(kind=p.kind.value, items={
             i.item: Item(key=i.item, piece=i.piece, status=i.status,
-                         revisions=tuple(by_item.get((module, i.item), ())))
-            for i in items if i.module == module}) for module in modules}
+                         revisions=tuple(by_item.get((str(p), i.item), ())))
+            for i in items if i.ref == str(p)}) for p in pieces}
         return Proposal(
-            id=row.id, tool=row.tool, modules=tuple(modules), reason=REASON.validate_python(
+            id=row.id, subject=row.subject, pieces=pieces, reason=REASON.validate_python(
                 row.reason), state=row.state, drafts=drafts, assembly=row.assembly,
             tests=TestOutcome.model_validate(row.tests) if row.tests else None,
             failure=row.failure, pull_request=row.pull_request,
@@ -105,7 +108,7 @@ def save(before: Proposal | None, after: Proposal, events: list[ProposalEvent]) 
 def _write(session, before: Proposal | None, after: Proposal,
            events: list[ProposalEvent]) -> None:
     now = datetime.now(UTC)
-    columns = {"tool": after.tool, "reason": after.reason.model_dump(mode="json"),
+    columns = {"subject": after.subject, "reason": after.reason.model_dump(mode="json"),
                "state": after.state.value, "assembly": after.assembly,
                "tests": after.tests.model_dump(mode="json") if after.tests else None,
                "failure": after.failure, "pull_request": after.pull_request,
@@ -114,27 +117,27 @@ def _write(session, before: Proposal | None, after: Proposal,
         session.add(ForgeProposal(id=after.id, opened_by=after.opened_by,
                                   opened_at=after.opened_at, row_version=1, **columns))
         session.flush()
-        for position, module in enumerate(after.modules):
-            session.add(ForgeProposalModule(proposal=after.id, module=module, position=position))
+        for position, piece in enumerate(after.pieces):
+            session.add(ForgeProposalPiece(proposal=after.id, ref=str(piece), position=position))
     else:
         row = session.get(ForgeProposal, after.id)
         for key, value in columns.items():
             setattr(row, key, value)
         row.row_version += 1
-    for module, draft in after.drafts.items():
-        old = before.drafts.get(module, ContractDraft()) if before else ContractDraft()
+    for ref, draft in after.drafts.items():
+        old = before.drafts.get(ref, ContractDraft()) if before else ContractDraft()
         for key, item in sorted(draft.items.items()):
             was = old.items.get(key)
             known_n = was.current.n if was else 0
             for revision in item.revisions:
                 if revision.n > known_n:
                     session.add(ForgeProposalRevision(
-                        proposal=after.id, module=module, item=key, n=revision.n,
+                        proposal=after.id, ref=ref, item=key, n=revision.n,
                         piece=item.piece, move=revision.move, actor=revision.actor,
                         value=revision.value, because=revision.because,
                         invocation=revision.invocation, by=revision.by, at=now))
             if was is None or was.status is not item.status or known_n != item.current.n:
-                session.merge(ForgeProposalItem(proposal=after.id, module=module, item=key,
+                session.merge(ForgeProposalItem(proposal=after.id, ref=ref, item=key,
                                                 piece=item.piece, status=item.status,
                                                 current_n=item.current.n))
     if events:
@@ -179,7 +182,8 @@ def summaries() -> list[ProposalSummary]:
     for proposal_id in ids:
         p = load(proposal_id)
         out.append(ProposalSummary(
-            id=p.id, tool=p.tool, modules=list(p.modules), reason=p.reason.kind, state=p.state,
+            id=p.id, subject=p.subject, pieces=[str(x) for x in p.pieces],
+            reason=p.reason.kind, state=p.state,
             waiting=sum(len(d.unresolved()) for d in p.drafts.values()),
             tests=p.tests.passed if p.tests and p.tests.digest == p.assembly else None,
             failure=p.failure, opened_at=p.opened_at))
@@ -192,7 +196,7 @@ def open_proposals() -> list[OpenProposal]:
         rows = session.scalars(sa.select(ForgeProposal).where(
             ForgeProposal.state.in_([s.value for s in OPEN]))
             .order_by(ForgeProposal.id)).all()
-        found = [(r.id, r.tool, r.state, r.reason) for r in rows]
+        found = [(r.id, r.subject, r.state, r.reason) for r in rows]
     return [OpenProposal(id=i, tool=t, state=s, changes=(
         REASON.validate_python(reason).changes
         if isinstance(REASON.validate_python(reason), Update) else ()))

@@ -105,7 +105,7 @@ def test_the_registry_is_not_in_the_database():
         # Forge plan, slice 2a: proposals, one per change to the registry, with their modules,
         # items, revisions and life. Like adaptations, no build reads them.
         "forge_proposal",
-        "forge_proposal_module",
+        "forge_proposal_piece",
         "forge_proposal_item",
         "forge_proposal_revision",
         "forge_proposal_event",

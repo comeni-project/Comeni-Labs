@@ -17,12 +17,12 @@ from mendel_api.services.forge import store
 
 def opening(proposal: Proposal) -> str:
     """What the system says to start the drafting turn."""
-    modules = ", ".join(proposal.modules)
+    modules = ", ".join(p.id for p in proposal.pieces)
     if isinstance(proposal.reason, Update):
         moved = "; ".join(f"{c.module} {c.held[:8]} → {c.upstream[:8]}"
                           for c in proposal.reason.changes)
-        return (f"Draft this update of {proposal.tool}: upstream moved ({moved}). Read the diff, "
-                "revise only what it affects, assemble and queue the tests.")
+        return (f"Draft this update of {proposal.subject}: upstream moved ({moved}). "
+                "Read the diff, revise only what it affects, assemble and queue the tests.")
     if proposal.reason.kind == "recreate":
         return (f"Draft {modules} again: compare the module with the registry's contract, "
                 "propose what differs, assemble and queue the tests.")

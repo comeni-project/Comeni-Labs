@@ -72,7 +72,8 @@ def start_blocking(proposal_id: str) -> None:
 
 def _contract_ids(proposal_id: str) -> list[str]:
     proposal = store.load(proposal_id)
-    return [f"{proposals.SOURCE}/{path}@{_version(path)}" for path in proposal.modules]
+    return [f"{proposals.SOURCE}/{path}@{_version(path)}"
+            for path in proposals.module_paths(proposal)]
 
 
 def _version(path: str) -> str:

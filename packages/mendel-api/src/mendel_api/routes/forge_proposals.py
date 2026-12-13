@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import StreamingResponse
 from mendel_forge.history import ModuleDiff
 from mendel_forge.nfcore.history import NfCoreHistory
+from mendel_forge.pieces import KindName, kind_of
 from mendel_forge.proposals.draft import Actor, Command, Move
 from mendel_forge.proposals.proposal import Proposal, ProposalEvent
 from mendel_forge.source import SourceUnavailable
@@ -57,18 +58,21 @@ class ForgeItemView(BaseModel):
     revisions: list[ForgeRevisionView]
 
 
-class ForgeModuleView(BaseModel):
-    module: str
+class ForgePieceView(BaseModel):
+    kind: str
+    id: str
+    """For a tool, the nf-core module's path: `star/align`."""
     items: list[ForgeItemView]
     waiting: int
 
 
 class ForgeProposalView(BaseModel):
     id: str
-    tool: str
+    subject: str
+    """The tool for a tool proposal, the piece's id otherwise."""
     reason: dict
     state: str
-    modules: list[ForgeModuleView]
+    pieces: list[ForgePieceView]
     assembly: str | None
     tests: dict | None
     failure: str | None
@@ -87,10 +91,13 @@ class OpenForgeProposal(BaseModel):
     path: str
     """The nf-core module's path: `star/align`."""
     source: str = "nf-core"
+    piece: str = "tool"
+    """The kind of piece; one the forge does not draft yet is refused (`MF0538`)."""
 
 
 class DecideForgeItem(BaseModel):
-    module: str
+    ref: str
+    """The piece, `<kind>:<id>`: `tool:star/align`."""
     item: str
     move: Literal["write", "approve", "change", "reject", "remove"]
     expected: int | None = None
@@ -103,11 +110,12 @@ class CloseForgeProposal(BaseModel):
 
 
 def view(proposal: Proposal) -> ForgeProposalView:
-    modules = []
-    for path in proposal.modules:
-        held = proposals.registry_values(path)
-        draft = proposal.drafts[path]
-        modules.append(ForgeModuleView(module=path, waiting=len(draft.unresolved()), items=[
+    pieces = []
+    for piece in proposal.pieces:
+        held = (proposals.registry_values(piece.id) if piece.kind is KindName.TOOL else {})
+        draft = proposal.drafts[str(piece)]
+        pieces.append(ForgePieceView(kind=piece.kind.value, id=piece.id,
+                                     waiting=len(draft.unresolved()), items=[
             ForgeItemView(key=key, piece=item.piece, status=item.status, value=item.value,
                      registry=held.get(key),
                      revisions=[ForgeRevisionView(n=r.n, move=r.move, actor=r.actor, value=r.value,
@@ -115,8 +123,9 @@ def view(proposal: Proposal) -> ForgeProposalView:
                                 for r in item.revisions])
             for key, item in sorted(draft.items.items())]))
     return ForgeProposalView(
-        id=proposal.id, tool=proposal.tool, reason=proposal.reason.model_dump(mode="json"),
-        state=proposal.state, modules=modules, assembly=proposal.assembly,
+        id=proposal.id, subject=proposal.subject,
+        reason=proposal.reason.model_dump(mode="json"),
+        state=proposal.state, pieces=pieces, assembly=proposal.assembly,
         tests=proposal.tests.model_dump(mode="json") if proposal.tests else None,
         failure=proposal.failure, pull_request=proposal.pull_request, ready=proposal.ready(),
         events=store.events(proposal.id))
@@ -132,6 +141,7 @@ def list_proposals() -> ForgeProposalList:
 async def open_proposal(body: OpenForgeProposal) -> ForgeProposalView:
     """Open it, and start the forge's drafting turn: the agent drafts everything, assembles and
     queues the tests, and the proposal then waits on a person."""
+    kind_of(body.piece)
     by = default_author()
     opened = await run_in_threadpool(
         proposals.open_import if body.kind == "import" else
@@ -165,7 +175,7 @@ def decide(proposal_id: str, body: DecideForgeItem) -> ForgeProposalView:
     command = Command(move=Move(body.move), actor=Actor.PERSON, item=body.item,
                       expected=body.expected, value=body.value, because=body.because,
                       by=default_author())
-    return view(proposals.change(proposal_id, body.module, command))
+    return view(proposals.change(proposal_id, body.ref, command))
 
 
 @router.post("/{proposal_id}/accept-unchanged", operation_id="acceptUnchanged",

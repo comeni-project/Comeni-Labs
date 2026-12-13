@@ -28,6 +28,7 @@ from sqlalchemy import (
     String,
     Text,
     event,
+    func,
     text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY
@@ -706,8 +707,8 @@ class ForgeRelease(Base):
 
 
 class ForgeProposal(Base):
-    """One change to the registry, grouped by tool (forge plan, slice 2a): the root of a
-    `mendel_forge.proposals.Proposal`. Its modules, items, revisions and life are the four tables
+    """One change to the registry (forge plan, slice 2a): the root of a
+    `mendel_forge.proposals.Proposal`. Its pieces, items, revisions and life are the four tables
     after it; nothing here is overwritten but the proposal's own state.
 
     **Kept when closed**: its revisions are the record of who proposed and who decided what."""
@@ -715,7 +716,8 @@ class ForgeProposal(Base):
     __tablename__ = "forge_proposal"
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True)
-    tool: Mapped[str] = mapped_column(String(255), index=True)
+    subject: Mapped[str] = mapped_column(String(255), index=True)
+    """The tool for a tool proposal, the piece's id otherwise."""
     reason: Mapped[dict] = mapped_column(Json)
     """`Import`, `Recreate` or `Update`, as the domain dumps it."""
     state: Mapped[str] = mapped_column(_one_of(ProposalState, 16, "state"), index=True)
@@ -733,13 +735,20 @@ class ForgeProposal(Base):
     """The conversation with the forge's agent about this proposal (forge plan, slice 3)."""
 
 
-class ForgeProposalModule(Base):
-    __tablename__ = "forge_proposal_module"
+class ForgeProposalPiece(Base):
+    """A piece the proposal holds, by ref (`tool:star/align`, forge plan for #524)."""
+
+    __tablename__ = "forge_proposal_piece"
 
     proposal: Mapped[str] = mapped_column(
         String(32), ForeignKey("forge_proposal.id", ondelete="RESTRICT"), primary_key=True)
-    module: Mapped[str] = mapped_column(String(255), primary_key=True)
+    ref: Mapped[str] = mapped_column(String(255), primary_key=True)
     position: Mapped[int] = mapped_column(Integer)
+
+
+TOOL_PATH = func.substr(ForgeProposalPiece.ref, len("tool:") + 1)
+"""A tool piece's nf-core module path (`tool:star/align` → `star/align`), for joining the
+catalogue; filter on `ref LIKE 'tool:%'` alongside it."""
 
 
 class ForgeProposalItem(Base):
@@ -749,7 +758,7 @@ class ForgeProposalItem(Base):
 
     proposal: Mapped[str] = mapped_column(
         String(32), ForeignKey("forge_proposal.id", ondelete="RESTRICT"), primary_key=True)
-    module: Mapped[str] = mapped_column(String(255), primary_key=True)
+    ref: Mapped[str] = mapped_column(String(255), primary_key=True)
     item: Mapped[str] = mapped_column(String(255), primary_key=True)
     piece: Mapped[str] = mapped_column(String(16))
     status: Mapped[str] = mapped_column(String(16))
@@ -757,7 +766,7 @@ class ForgeProposalItem(Base):
 
 
 class ForgeProposalRevision(Base):
-    """One revision of one item, append-only. **Unique per (proposal, module, item, n)**: two
+    """One revision of one item, append-only. **Unique per (proposal, ref, item, n)**: two
     decisions made against the same revision cannot both land."""
 
     __tablename__ = "forge_proposal_revision"
@@ -765,7 +774,7 @@ class ForgeProposalRevision(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     proposal: Mapped[str] = mapped_column(
         String(32), ForeignKey("forge_proposal.id", ondelete="RESTRICT"), index=True)
-    module: Mapped[str] = mapped_column(String(255))
+    ref: Mapped[str] = mapped_column(String(255))
     item: Mapped[str] = mapped_column(String(255))
     n: Mapped[int] = mapped_column(Integer)
     piece: Mapped[str] = mapped_column(String(16))
@@ -777,7 +786,7 @@ class ForgeProposalRevision(Base):
     by: Mapped[str | None] = mapped_column(String(128), nullable=True)
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
-    __table_args__ = (Index("ix_forge_proposal_revision_once", "proposal", "module", "item", "n",
+    __table_args__ = (Index("ix_forge_proposal_revision_once", "proposal", "ref", "item", "n",
                             unique=True),)
 
 

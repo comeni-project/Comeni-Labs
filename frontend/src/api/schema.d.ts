@@ -3346,8 +3346,8 @@ export interface components {
         };
         /** DecideForgeItem */
         DecideForgeItem: {
-            /** Module */
-            module: string;
+            /** Ref */
+            ref: string;
             /** Item */
             item: string;
             /**
@@ -4013,19 +4013,21 @@ export interface components {
              */
             mode: "review_after" | "ask_first";
         };
-        /** ForgeModuleView */
-        ForgeModuleView: {
-            /** Module */
-            module: string;
-            /** Items */
-            items: components["schemas"]["ForgeItemView"][];
-            /** Waiting */
-            waiting: number;
-        };
         /** ForgePermission */
         ForgePermission: {
             /** Allow */
             allow: boolean;
+        };
+        /** ForgePieceView */
+        ForgePieceView: {
+            /** Kind */
+            kind: string;
+            /** Id */
+            id: string;
+            /** Items */
+            items: components["schemas"]["ForgeItemView"][];
+            /** Waiting */
+            waiting: number;
         };
         /** ForgeProposalList */
         ForgeProposalList: {
@@ -4036,16 +4038,16 @@ export interface components {
         ForgeProposalView: {
             /** Id */
             id: string;
-            /** Tool */
-            tool: string;
+            /** Subject */
+            subject: string;
             /** Reason */
             reason: {
                 [key: string]: unknown;
             };
             /** State */
             state: string;
-            /** Modules */
-            modules: components["schemas"]["ForgeModuleView"][];
+            /** Pieces */
+            pieces: components["schemas"]["ForgePieceView"][];
             /** Assembly */
             assembly: string | null;
             /** Tests */
@@ -4790,6 +4792,11 @@ export interface components {
              * @default nf-core
              */
             source: string;
+            /**
+             * Piece
+             * @default tool
+             */
+            piece: string;
         };
         /**
          * OpenValue
@@ -5152,10 +5159,10 @@ export interface components {
         ProposalSummary: {
             /** Id */
             id: string;
-            /** Tool */
-            tool: string;
-            /** Modules */
-            modules: string[];
+            /** Subject */
+            subject: string;
+            /** Pieces */
+            pieces: string[];
             /** Reason */
             reason: string;
             /** State */

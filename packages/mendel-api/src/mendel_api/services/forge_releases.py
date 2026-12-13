@@ -27,7 +27,13 @@ from pydantic import BaseModel
 from sqlalchemy.exc import IntegrityError
 
 from mendel_api import db, jobs
-from mendel_api.models import CatalogueModule, ForgeProposalModule, ForgePullRequest, ForgeRelease
+from mendel_api.models import (
+    TOOL_PATH,
+    CatalogueModule,
+    ForgeProposalPiece,
+    ForgePullRequest,
+    ForgeRelease,
+)
 from mendel_api.services import registry_releases
 from mendel_api.services.forge.publishing import NO_TOKEN, publisher
 from mendel_api.services.github_releases import source
@@ -96,18 +102,18 @@ def _merged(session) -> list[MergedTool]:
     """Merged forge pull requests after the last cut release: the page's second list."""
     since = session.scalar(sa.select(sa.func.max(ForgeRelease.cut_at)).where(
         ForgeRelease.state == "done"))
-    query = sa.select(ForgeProposalModule.module, CatalogueModule.tool_version,
+    query = sa.select(TOOL_PATH, CatalogueModule.tool_version,
                       ForgePullRequest).join(
-        ForgePullRequest, ForgePullRequest.proposal == ForgeProposalModule.proposal
+        ForgePullRequest, ForgePullRequest.proposal == ForgeProposalPiece.proposal
     ).outerjoin(CatalogueModule, sa.and_(CatalogueModule.source == "nf-core",
-                                         CatalogueModule.path == ForgeProposalModule.module)
-    ).where(ForgePullRequest.state == "merged")
+                                         CatalogueModule.path == TOOL_PATH)
+    ).where(ForgePullRequest.state == "merged", ForgeProposalPiece.ref.like("tool:%"))
     if since is not None:
         query = query.where(ForgePullRequest.merged_at > since)
     return [MergedTool(module=f"nf-core/{module}", version=version or "", number=p.number,
                        url=p.url)
             for module, version, p in session.execute(
-                query.order_by(ForgePullRequest.id, ForgeProposalModule.position))]
+                query.order_by(ForgePullRequest.id, ForgeProposalPiece.position))]
 
 
 def overview() -> ReleasesPage:

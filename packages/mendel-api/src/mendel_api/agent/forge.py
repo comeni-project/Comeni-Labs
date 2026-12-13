@@ -94,15 +94,16 @@ def _json(value: JsonValue) -> str:
 
 
 def _state(proposal: Proposal) -> ProposalStateView:
-    return ProposalStateView(tool=proposal.tool, reason=proposal.reason.kind,
-                             state=proposal.state.value, modules=list(proposal.modules),
+    return ProposalStateView(tool=proposal.subject, reason=proposal.reason.kind,
+                             state=proposal.state.value,
+                             modules=list(proposals.module_paths(proposal)),
                              ready=proposal.ready(), failure=proposal.failure or "")
 
 
 def _modules(proposal: Proposal, module: str) -> list[str]:
     if not module:
-        return list(proposal.modules)
-    if module not in proposal.drafts:
+        return list(proposals.module_paths(proposal))
+    if str(proposals.tool_ref(module)) not in proposal.drafts:
         raise ValueError(coded("MF0535", f"this proposal does not hold {module!r}"))
     return [module]
 
@@ -116,7 +117,7 @@ def read_draft(ctx: ForgeContext, given: OneModule) -> DraftView:
     lines = []
     for path in _modules(proposal, given.module):
         held = proposals.registry_values(path)
-        for key, item in sorted(proposal.drafts[path].items.items()):
+        for key, item in sorted(proposals.draft_of(proposal, path).items.items()):
             proposer = next((r for r in reversed(item.revisions) if r.actor is not Actor.PERSON),
                             item.current)
             lines.append(ForgeItemLine(module=path, key=key, status=item.status.value,
@@ -170,7 +171,7 @@ def read_checks(ctx: ForgeContext, given: OneModule) -> ChecksView:
     findings = []
     seen = known(registry.stack())
     for path in _modules(proposal, given.module):
-        values = proposal.drafts[path].values()
+        values = proposals.draft_of(proposal, path).values()
         spec = ModuleSpec.parse(proposals.module_folder(path) / "main.nf")
         findings += [ForgeFinding(item=path, code=p.code, says=p.says)
                      for p in [*check_items(values, seen, spec), *unproven(values)]]
@@ -186,9 +187,9 @@ def propose_items(ctx: ForgeContext, given: ProposeItems) -> DraftView:
     def step(current: Proposal):
         events = []
         for item in given.items:
-            existing = current.drafts[given.module].items.get(item.key)
+            existing = proposals.draft_of(current, given.module).items.get(item.key)
             move = Move.REVISE if existing else Move.DRAFT
-            current, more = current.change(given.module, Command(
+            current, more = current.change(proposals.tool_ref(given.module), Command(
                 move=move, actor=Actor.AI, item=item.key, value=item.value,
                 because=item.because, expected=existing.current.n if existing else None))
             events += more
@@ -201,7 +202,8 @@ def propose_items(ctx: ForgeContext, given: ProposeItems) -> DraftView:
         ForgeItemLine(module=given.module, key=key, status=item.status.value,
                       value=_json(item.value), registry=_json(held.get(key)),
                       because=item.current.because or "")
-        for key, item in sorted(after.drafts[given.module].items.items()) if key in touched])
+        for key, item in sorted(proposals.draft_of(after, given.module).items.items())
+        if key in touched])
 
 
 def assemble(ctx: ForgeContext, given: Nothing) -> ProposalStateView:
