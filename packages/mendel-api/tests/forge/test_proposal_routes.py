@@ -110,7 +110,9 @@ def test_a_stack_started_with_the_forge_off_refuses_it(client, monkeypatch):
         assert answer.status_code == 409 and answer.json()["detail"].startswith("MF0537")
 
 
-def test_opening_an_unregistered_kind_is_refused(client):
-    """A kind the forge does not draft yet is refused with its code, never a server error."""
-    refused = client.post(BASE, json={"kind": "import", "path": "star/align", "piece": "format"})
+@pytest.mark.parametrize("piece", ["tool_measurer", "format"])
+def test_opening_an_unregistered_kind_is_refused(client, piece):
+    """A kind the forge does not draft yet, or does not draft as a proposal yet (a format until
+    slice 3), is refused with its code: never a server error, never a tool import instead."""
+    refused = client.post(BASE, json={"kind": "import", "path": "star/align", "piece": piece})
     assert refused.status_code == 422 and "MF0538" in refused.text

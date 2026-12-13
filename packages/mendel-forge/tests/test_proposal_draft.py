@@ -97,5 +97,5 @@ def test_a_draft_takes_its_key_grammar_from_its_kind():
         ContractDraft().apply(Command(move=Move.DRAFT, actor=Actor.AI, item="format:id",
                                       value="bed"))
     with pytest.raises(Refused, match="MF0538"):
-        ContractDraft(kind="format").apply(Command(move=Move.DRAFT, actor=Actor.AI,
+        ContractDraft(kind="tool_measurer").apply(Command(move=Move.DRAFT, actor=Actor.AI,
                                                    item="format:id", value="bed"))

@@ -22,7 +22,7 @@ def test_a_ref_that_names_no_kind_or_id_is_refused(text):
 
 def test_a_kind_not_built_yet_is_refused_with_MF0538():
     with pytest.raises(Refused, match="MF0538"):
-        kind_of(KindName.FORMAT)
+        kind_of(KindName.TOOL_MEASURER)
 
 
 def test_the_tool_kind_reads_its_signature_from_the_contract_items():

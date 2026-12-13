@@ -3595,6 +3595,46 @@ MF0538:
     Every registry piece the forge drafts is of one kind, each behind one interface; a piece is
     named by its kind and id, so a misspelt or unbuilt kind is refused rather than guessed.
 
+MF0539:
+  emitted_by: forge
+  concern: catalogue
+  says: "a piece does not keep the registry's rules"
+  fires_on: [forging]
+  refuses: true
+  fix: |
+    Read what it names: a declaration that does not load or names another folder, an entry
+    that is missing, an import past the allowlist, a test file with no test, or (with
+    `--strict`) a `TODO(n)` slot not yet written. Fix that file and verify again.
+  explanation: |
+    A piece the forge drafts is held to the rules the registry's lint and guards hold every
+    piece to, before anything runs it.
+
+MF0540:
+  emitted_by: forge
+  concern: catalogue
+  says: "a piece's golden example does not hold"
+  fires_on: [forging]
+  refuses: true
+  fix: |
+    The piece gave a different answer on a real sample than its golden example says. Fix the
+    code, or, if the example was wrong, correct the example (a format's `expected.json`, a code
+    measurer's `golden.yml`) and say why in the proposal.
+  explanation: |
+    Every piece is proven on real files: a format on its fixtures and on other formats' files
+    it must refuse, a code measurer on the value it states, a codec on bytes it must open.
+
+MF0541:
+  emitted_by: forge
+  concern: catalogue
+  says: "the forge will not write there"
+  fires_on: [forging]
+  refuses: true
+  fix: |
+    Name a folder inside the current one, with no `..` and no symbolic link on the way. A folder
+    that already holds files is never overwritten: ask for `--diff` to see what would change.
+  explanation: |
+    The scaffold never regenerates in place, so code someone wrote is never lost.
+
 MI0001:
   emitted_by: api
   concern: gates

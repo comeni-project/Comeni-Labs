@@ -13,7 +13,7 @@ from fastapi.responses import StreamingResponse
 from mendel_forge.history import ModuleDiff
 from mendel_forge.nfcore.history import NfCoreHistory
 from mendel_forge.pieces import KindName, kind_of
-from mendel_forge.proposals.draft import Actor, Command, Move
+from mendel_forge.proposals.draft import Actor, Command, Move, Refused
 from mendel_forge.proposals.proposal import Proposal, ProposalEvent
 from mendel_forge.source import SourceUnavailable
 from pydantic import BaseModel, JsonValue
@@ -141,7 +141,9 @@ def list_proposals() -> ForgeProposalList:
 async def open_proposal(body: OpenForgeProposal) -> ForgeProposalView:
     """Open it, and start the forge's drafting turn: the agent drafts everything, assembles and
     queues the tests, and the proposal then waits on a person."""
-    kind_of(body.piece)
+    if kind_of(body.piece).name is not KindName.TOOL:
+        raise Refused(coded("MF0538", f"the forge opens proposals of tools only, not yet of "
+                                      f"{body.piece}s"))
     by = default_author()
     opened = await run_in_threadpool(
         proposals.open_import if body.kind == "import" else

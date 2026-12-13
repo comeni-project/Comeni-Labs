@@ -331,3 +331,6 @@ decline to curate one.
 | `MF0536` | the proposal cannot be published yet |
 | `MF0537` | the forge is switched off |
 | `MF0538` | no such kind of piece, or not yet |
+| `MF0539` | a piece does not keep the registry's rules |
+| `MF0540` | a piece's golden example does not hold |
+| `MF0541` | the forge will not write there |
