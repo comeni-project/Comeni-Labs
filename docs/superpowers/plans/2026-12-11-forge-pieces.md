@@ -388,13 +388,99 @@ proposals per kind. They need the catalogue and assembly, which slice 3 already 
 
 ## Slice 3: proposals for the new kinds
 
-Detailed before it starts.
-- Assembly and publishing per kind (`place`), and a changed piece bumping its version.
-- The page shows a piece's code slots as code with Accept and Change.
-- The agent's `scaffold_piece` and `verify_piece`, and its prompt's section per kind.
-- MCP `piece_kinds`, `piece_scaffold` (writes into the proposal, returns a summary) and
-  `piece_verify`. `open_proposal(kind, …)` opens a proposal of any kind.
-- `comeni-forge propose`.
+**The shape.** Each kind has one *work* object in `mendel_api/services/forge/work.py`: the
+Strategy the services call instead of branching on kind. `ToolWork` wraps today's functions,
+unchanged. `MeasuringWork` does the same steps for a codec, format or code measurer:
+
+| Step | `ToolWork` | `MeasuringWork` |
+|---|---|---|
+| `seed(ref)` | the registry's contract as items | the registry piece's files as items |
+| `write(proposal, ref, out)` | `write_layer` | the piece's folder from its items, over the registry piece's other files (fixtures) |
+| `assemble` | `prove` over the registry | `check` (static) |
+| `test` | queued Wiener runs | the golden examples, `workshop.prove`, on the AI worker |
+| `publish` | places the module | copies the folder to `measurers/<folder>/<id>`, a changed piece with its patch version bumped |
+
+**A measuring piece's items are its files**, a pure two-way mapping in `pieces/measuring.py`:
+- `declaration` (the spec as a mapping)
+- `code:<file>` and `tests:<file>` (source text)
+- `golden` (a code measurer's list)
+- `expected:<case>` (a format's reports)
+
+Fixture files are not items: a recreate keeps the registry piece's own, and new samples are
+slice 4. Item names are `[a-z0-9_][a-z0-9_.-]*`, so no `/` and no leading dot.
+
+### Task 3.1: Items from files and back, pure
+
+- `MeasuringKind.items(files: Files) -> dict[str, JsonValue]` and
+  `MeasuringKind.files(values) -> Files`, relative to the piece's folder. The grammar's key
+  pattern becomes `^(declaration|code|tests|golden|expected)(:[a-z0-9_][a-z0-9_.-]*)?$`, with
+  `depends` declaration → code, tests, golden, expected; and code → tests, golden, expected.
+- Tests (`test_pieces_items.py`):
+  - `test_a_registry_format_round_trips_through_its_items`: fasta's files become items and
+    back, with the same bytes for the declaration, code, tests and expected reports; fixtures are
+    left out.
+  - `test_an_item_name_cannot_leave_the_folder`: `code:../x.py` and `code:.hidden` are refused
+    (`MF0506`).
+  - `test_a_changed_declaration_reopens_the_code`.
+- Commit `feat(forge): a measuring piece's files as items`.
+
+### Task 3.2: The work per kind
+
+- `work.py`: `Work`, a Protocol with `seed`, `write`, `assemble`, `test` and `publish_into`.
+  `WORK: dict[KindName, Work]` and `work_of(ref)`. `ToolWork` delegates to the existing
+  `proposals`, `testing` and `publishing` code. `MeasuringWork` is new.
+- `proposals.write`, `proposals._assemble`, `testing.start` / `start_blocking` and
+  `publishing._publish` loop over `proposal.pieces` and call `work_of(piece)`. No `module_paths`
+  filter remains on these paths.
+- `MeasuringWork.test` runs `workshop.prove` on the assembled folder against the active registry,
+  in the AI worker's job `prove_forge_piece`, and records `Proposal.tested(digest, passed, says)`.
+- Tests (`test_proposal_measuring.py`, database):
+  - `test_a_recreated_fasta_assembles_and_proves` (opened with `open_recreate_piece`, Task 3.3)
+  - `test_a_broken_code_change_fails_its_tests` (a `code:fasta.py` that confirms everything:
+    tested and not passed, its `says` naming the decoy)
+  - `test_publishing_places_the_folder_with_its_version_bumped` (the fake GitHub of
+    `test_proposal_tests_and_publishing.py`)
+- Every existing forge test still passes unchanged.
+- Commit `refactor(forge): one work per kind behind assembly, tests and publishing`.
+
+### Task 3.3: Opening a proposal of any kind
+
+- Services:
+  - `proposals.open_new_piece(kind, spec: dict, by) -> Proposal`: the scaffold's files as items;
+    the declaration is `WRITE` by the person, and the code and tests are the scaffold's, `DRAFT`
+    by `Actor.REGISTRY` with because `"generated from the declaration; write the TODO slots"`.
+  - `proposals.open_recreate_piece(ref, by)`: seeded from the registry piece, like a tool's
+    recreate.
+- The route `POST /forge/proposals` takes `piece` (a kind) with either `path` (a tool) or `id`
+  and `spec` (a measuring piece). The MF0538 guard now refuses only unregistered kinds.
+- MCP `open_proposal(path | kind+id+spec, kind="import"|"recreate")`, and `piece_kinds()`.
+- CLI `comeni-forge propose FOLDER --to URL`: opens a proposal whose items are the folder's
+  files, written by the person.
+- Tests: the route opens a format proposal and a recreate of `fasta`; the scaffold's slots are
+  waiting; MCP returns refs; `propose` against the test app.
+- Commit `feat(forge): proposals for codecs, formats and code measurers`.
+
+### Task 3.4: The agent and the page
+
+- Agent tools take a `piece` ref string as well as an nf-core `module` path (`_modules` accepts
+  either). `read_draft` shows code items as text. `assemble` and `run_tests` serve every kind.
+  `forge_prompt.md` gets a section per kind: what a format's `confirms` and `records` must do, the
+  allowlist, and that `golden` and `expected` items are what tests check.
+- The opening message for a measuring proposal names its slots.
+- The page shows a string value as text (code in `<pre>`, not JSON-quoted), and a piece's kind
+  next to its id.
+- Tests: `test_forge_agent.py` proposes `code:fasta.py` on a recreate; `Forge.test.tsx` shows code
+  as text.
+- Commit `feat(forge): the forge's agent and page for measuring pieces`.
+
+### Task 3.5: The whole check and the walk
+
+- `make client`, `make check` and `make guards`. CHANGELOG. Walk with the forge on:
+  - open a recreate of `fasta`
+  - change its code in the page
+  - assemble and test, and see the decoys refuse a broken change
+  - do not publish
+- Commit `docs: proposals for every kind in the CHANGELOG`.
 
 ## Slice 4: samples
 
