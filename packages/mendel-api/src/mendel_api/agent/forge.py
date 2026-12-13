@@ -80,7 +80,8 @@ class OneModule(_Input):
 
 
 class ASample(_Input):
-    digest: str = Field(description="The sample's fingerprint, from the proposal's samples.")
+    digest: str = Field(description="The sample's fingerprint, or its first 12 characters or "
+                                    "more. An unknown one is refused with the samples it has.")
 
 
 class AModule(_Input):
@@ -263,10 +264,15 @@ def read_sample(ctx: ForgeContext, given: ASample) -> SampleHeadView:
     chose, read where it lies. Crosses only the `forge_sample` door."""
     from mendel_api.services.forge import samples
 
-    digest = given.digest.removeprefix("sha256:")
-    row = next((r for r in samples.rows(ctx.proposal_id) if r.digest == digest), None)
-    if row is None:
-        raise ValueError(coded("MF0542", f"this proposal has no sample {digest[:12]}"))
+    digest = given.digest.removeprefix("sha256:").lower()
+    held = samples.rows(ctx.proposal_id)
+    found = [r for r in held if len(digest) >= 12 and r.digest.startswith(digest)]
+    if len(found) != 1:
+        listed = ", ".join(f"{r.digest[:12]} ({'yours' if r.origin == 'person' else 'public'})"
+                           for r in held) or "none"
+        raise ValueError(coded("MF0542", f"this proposal has no one sample {digest[:12]!r}; "
+                                         f"its samples: {listed}"))
+    [row] = found
     head, lines = samples.head(row)
     return SampleHeadView(digest=f"sha256:{row.digest}", origin=row.origin, lines=lines,
                           head=head)

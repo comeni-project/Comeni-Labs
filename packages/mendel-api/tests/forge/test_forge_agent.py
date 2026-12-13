@@ -157,9 +157,12 @@ def test_the_agent_reads_a_persons_sample_through_the_forge_sample_door(opened, 
     own = samples.mark_own(bed, str(data / "patient_17.tsv"), "ana")
     talk, seq = drafting.start(bed)
     assert conversation.run_turn(talk, seq, transport=ScriptedAgentTransport([
+        AgentReply(calls=[ToolCall(id="u", name="read_sample", arguments={"digest": "f" * 12})]),
         AgentReply(calls=[ToolCall(id="s", name="read_sample",
-                                   arguments={"digest": own.digest})]),
+                                   arguments={"digest": own.digest[:12]})]),
         AgentReply(text="Read it.")])) == "answered"
+    unknown = next(e for e in record.events(talk) if e["kind"] == "tool_result")
+    assert not unknown["ok"] and own.digest[:12] in unknown["refusal"]
     request = forge.request_of(record.typed(talk))
     assert isinstance(request, ForgeSampleRequest)
     [view] = [r.view for r in request.results if r.view and r.view.kind == "sample"]
