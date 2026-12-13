@@ -36,6 +36,8 @@ from comeni_core.egress.forge import (
 )
 from mendel_compiler.modulespec import ModuleSpec
 from mendel_forge.nfcore.history import NfCoreHistory
+from mendel_forge.pieces import KINDS, KindName, PieceRef, kind_of
+from mendel_forge.pieces.checks import check as piece_check
 from mendel_forge.proposals.draft import Actor, Command, Move
 from mendel_forge.proposals.proposal import Proposal
 from mendel_forge.proposals.validate import check_items, known, unproven
@@ -69,8 +71,9 @@ class Nothing(_Input):
 
 
 class OneModule(_Input):
-    module: str = Field(description="The module's nf-core path, `star/align`. Omit for all.",
-                        default="")
+    module: str = Field(description="The piece: a tool's nf-core path (`star/align`) or a "
+                                    "measuring piece's registry path "
+                                    "(`measurers/formats/fasta`). Omit for all.", default="")
 
 
 class AModule(_Input):
@@ -85,27 +88,61 @@ class Drafted(_Input):
 
 
 class ProposeItems(_Input):
-    module: str = Field(description="The module's nf-core path, `star/align`.")
+    module: str = Field(description="The piece: a tool's nf-core path (`star/align`) or a "
+                                    "measuring piece's registry path (`measurers/formats/fasta`).")
     items: list[Drafted] = Field(description="Every item to propose, in one call.")
 
 
 def _json(value: JsonValue) -> str:
+    """A value as the model reads it: text (a piece's code, its declaration) as itself, anything
+    else as JSON."""
+    if isinstance(value, str):
+        return value
     return json.dumps(value, sort_keys=True, indent=1) if value is not None else ""
 
 
 def _state(proposal: Proposal) -> ProposalStateView:
     return ProposalStateView(tool=proposal.subject, reason=proposal.reason.kind,
                              state=proposal.state.value,
-                             modules=list(proposals.module_paths(proposal)),
+                             modules=[_label(p) for p in proposal.pieces],
                              ready=proposal.ready(), failure=proposal.failure or "")
 
 
-def _modules(proposal: Proposal, module: str) -> list[str]:
+def _ref(module: str) -> PieceRef:
+    """A tool's nf-core path, a measuring piece's registry path (`measurers/formats/fasta`) or
+    any piece's ref (`format:fasta`), as a ref."""
+    head = module.partition(":")[0]
+    if ":" in module and head in KindName.__members__.values():
+        return PieceRef.parse(module)
+    parts = module.split("/")
+    if len(parts) == 3 and parts[0] == "measurers":
+        for kind in KINDS.values():
+            if getattr(kind, "folder", None) == parts[1]:
+                return PieceRef(kind=kind.name, id=parts[2])
+    return proposals.tool_ref(module)
+
+
+def _label(ref: PieceRef) -> str:
+    """How the model names a piece: a tool by its nf-core path, any other by its registry path
+    (`measurers/formats/fasta`): both are module keys the forge door already carries."""
+    return ref.id if ref.kind is KindName.TOOL else str(kind_of(ref.kind).place(ref))
+
+
+def _pieces(proposal: Proposal, module: str) -> list[PieceRef]:
     if not module:
-        return list(proposals.module_paths(proposal))
-    if str(proposals.tool_ref(module)) not in proposal.drafts:
+        return list(proposal.pieces)
+    ref = _ref(module)
+    if str(ref) not in proposal.drafts:
         raise ValueError(coded("MF0535", f"this proposal does not hold {module!r}"))
-    return [module]
+    return [ref]
+
+
+def _modules(proposal: Proposal, module: str) -> list[str]:
+    """The tool pieces asked for, by nf-core path: what the module-reading tools serve."""
+    refs = [r for r in _pieces(proposal, module) if r.kind is KindName.TOOL]
+    if module and not refs:
+        raise ValueError(coded("MF0535", f"{module!r} is not an nf-core module: read its draft"))
+    return [r.id for r in refs]
 
 
 def read_proposal(ctx: ForgeContext, given: Nothing) -> ProposalStateView:
@@ -115,12 +152,12 @@ def read_proposal(ctx: ForgeContext, given: Nothing) -> ProposalStateView:
 def read_draft(ctx: ForgeContext, given: OneModule) -> DraftView:
     proposal = store.load(ctx.proposal_id)
     lines = []
-    for path in _modules(proposal, given.module):
-        held = proposals.registry_values(path)
-        for key, item in sorted(proposals.draft_of(proposal, path).items.items()):
+    for ref in _pieces(proposal, given.module):
+        held = proposals.held_values(ref)
+        for key, item in sorted(proposal.drafts[str(ref)].items.items()):
             proposer = next((r for r in reversed(item.revisions) if r.actor is not Actor.PERSON),
                             item.current)
-            lines.append(ForgeItemLine(module=path, key=key, status=item.status.value,
+            lines.append(ForgeItemLine(module=_label(ref), key=key, status=item.status.value,
                                        value=_json(item.value), registry=_json(held.get(key)),
                                        because=proposer.because or ""))
     return DraftView(items=lines)
@@ -170,10 +207,18 @@ def read_checks(ctx: ForgeContext, given: OneModule) -> ChecksView:
     proposal = store.load(ctx.proposal_id)
     findings = []
     seen = known(registry.stack())
-    for path in _modules(proposal, given.module):
-        values = proposals.draft_of(proposal, path).values()
-        spec = ModuleSpec.parse(proposals.module_folder(path) / "main.nf")
-        findings += [ForgeFinding(item=path, code=p.code, says=p.says)
+    for ref in _pieces(proposal, given.module):
+        values = proposal.drafts[str(ref)].values()
+        if ref.kind is not KindName.TOOL:
+            kind = kind_of(ref.kind)
+            place = kind.place(ref)
+            files = {f"{place}/{rel}": c for rel, c in kind.files(values).items()}
+            findings += [ForgeFinding(item=_label(ref), code=p.code,
+                                      says=f"{p.where.removeprefix(f'{place}/')}: {p.says}")
+                         for p in piece_check(ref, files, strict=True)]
+            continue
+        spec = ModuleSpec.parse(proposals.module_folder(ref.id) / "main.nf")
+        findings += [ForgeFinding(item=ref.id, code=p.code, says=p.says)
                      for p in [*check_items(values, seen, spec), *unproven(values)]]
     return ChecksView(findings=findings)
 
@@ -182,14 +227,14 @@ def propose_items(ctx: ForgeContext, given: ProposeItems) -> DraftView:
     """Every item proposed as the AI's, each with its reason: new ones drafted, existing ones
     revised. A person decides each."""
     proposal = store.load(ctx.proposal_id)
-    _modules(proposal, given.module)
+    [ref] = _pieces(proposal, given.module)
 
     def step(current: Proposal):
         events = []
         for item in given.items:
-            existing = proposals.draft_of(current, given.module).items.get(item.key)
+            existing = current.drafts[str(ref)].items.get(item.key)
             move = Move.REVISE if existing else Move.DRAFT
-            current, more = current.change(proposals.tool_ref(given.module), Command(
+            current, more = current.change(ref, Command(
                 move=move, actor=Actor.AI, item=item.key, value=item.value,
                 because=item.because, expected=existing.current.n if existing else None))
             events += more
@@ -197,12 +242,12 @@ def propose_items(ctx: ForgeContext, given: ProposeItems) -> DraftView:
 
     after = store.update(ctx.proposal_id, step)
     touched = {i.key for i in given.items}
-    held = proposals.registry_values(given.module)
+    held = proposals.held_values(ref)
     return DraftView(items=[
-        ForgeItemLine(module=given.module, key=key, status=item.status.value,
+        ForgeItemLine(module=_label(ref), key=key, status=item.status.value,
                       value=_json(item.value), registry=_json(held.get(key)),
                       because=item.current.because or "")
-        for key, item in sorted(proposals.draft_of(after, given.module).items.items())
+        for key, item in sorted(after.drafts[str(ref)].items.items())
         if key in touched])
 
 

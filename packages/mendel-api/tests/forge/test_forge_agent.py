@@ -95,3 +95,34 @@ def test_queuing_tests_from_a_tool_uses_its_own_connection(opened, monkeypatch):
     forge.run_tests(forge.ForgeContext(proposal_id=opened, who="forge-agent"), forge.Nothing())
     assert queued == [("run_forge_tests", (opened,))]
     assert testing  # imported for the module under test
+
+
+def test_the_agent_reads_checks_and_revises_a_formats_code(opened):
+    """A measuring piece's draft through the same tools (forge plan for #524, slice 3): code
+    reads as text, the checks name what the piece breaks, and a revision is the AI's."""
+    from mendel_forge.pieces import PieceRef
+
+    fasta = proposals.open_recreate_piece(PieceRef(kind="format", id="fasta"), "ana").id
+    code = store.load(fasta).drafts["format:fasta"].items["code:fasta.py"].value
+    talk, seq = drafting.start(fasta)
+    script = ScriptedAgentTransport([
+        AgentReply(calls=[ToolCall(id="d", name="read_draft",
+                                   arguments={"module": "measurers/formats/fasta"})]),
+        AgentReply(calls=[ToolCall(id="p", name="propose_items", arguments={
+            "module": "format:fasta", "items": [
+                {"key": "code:fasta.py", "value": "import os\n" + code,
+                 "because": "a broken change, to see the checks"}]})]),
+        AgentReply(calls=[ToolCall(id="c", name="read_checks",
+                                   arguments={"module": "format:fasta"})]),
+        AgentReply(text="Checked.")])
+    assert conversation.run_turn(talk, seq, transport=script) == "answered"
+    results = {e["name"]: e for e in record.events(talk) if e["kind"] == "tool_result"}
+    assert all(r["ok"] for r in results.values()), results
+    item = store.load(fasta).drafts["format:fasta"].items["code:fasta.py"]
+    assert (item.status, item.current.actor) == (Status.PROPOSED, Actor.AI)
+    request = forge.request_of(record.typed(talk))
+    draft = next(r.view for r in request.results if r.view.kind == "draft")
+    line = next(i for i in draft.items if i.key == "code:fasta.py")
+    assert line.module == "measurers/formats/fasta" and line.value.startswith('"""FASTA')
+    [checks] = [r.view for r in request.results if r.view.kind == "checks"]
+    assert any("os" in f.says for f in checks.findings)
