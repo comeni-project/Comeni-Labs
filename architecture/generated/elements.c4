@@ -492,8 +492,18 @@ model {
         metadata {
           package 'mendel-forge'
         }
+        pieces = component 'Kinds of piece' {
+          description 'Every kind of registry piece the forge drafts (tool, codec, format, measurers) behind one interface; a piece is named by its kind and id.'
+          technology 'Component · Python'
+          style {
+            color forge
+          }
+          metadata {
+            modules 'mendel_forge.pieces'
+          }
+        }
         proposals = component 'Proposals' {
-          description 'One change to the registry per tool, owning its draft contracts, tests and state; the update policy that decides which to open; and a module\'s upstream history.'
+          description 'One change to the registry, holding pieces of any kind, owning their draft contracts, tests and state; the update policy that decides which to open; and a module\'s upstream history.'
           technology 'Component · Python'
           style {
             color forge

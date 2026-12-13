@@ -4,9 +4,13 @@ part: forge
 title: mendel-forge
 description: Reads nf-core's modules into a catalogue, compares each with the registry, and forges a module into registry files.
 components:
+  pieces:
+    title: Kinds of piece
+    description: Every kind of registry piece the forge drafts (tool, codec, format, measurers) behind one interface; a piece is named by its kind and id.
+    modules: [mendel_forge.pieces]
   proposals:
     title: Proposals
-    description: One change to the registry per tool, owning its draft contracts, tests and state; the update policy that decides which to open; and a module's upstream history.
+    description: One change to the registry, holding pieces of any kind, owning their draft contracts, tests and state; the update policy that decides which to open; and a module's upstream history.
     modules: [mendel_forge.proposals, mendel_forge.history]
   catalogue:
     title: Catalogue sources
