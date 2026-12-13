@@ -204,8 +204,8 @@ services:
       - ./examples:/app/examples:ro
       - ./workspace:/app/workspace
       - ./.run/drafts:/app/drafts
-      # The catalogue's nf-core clone: forging reads a module's main.nf and meta.yml (#364).
-      - ./.run/forge:/app/forge:ro
+      # The forge's folder: its agent reads a module's files and assembles draft layers here.
+      - ./.run/forge:/app/forge
       - ./.run/chatgpt:/app/chatgpt
       # Agent Data tools open references at the same paths the API saved in its inventory.
       - ${COMENI_DATA_ROOT:-${PWD}/.run/data}:${COMENI_DATA_ROOT:-${PWD}/.run/data}:ro
