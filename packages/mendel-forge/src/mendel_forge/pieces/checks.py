@@ -7,6 +7,7 @@ from collections.abc import Callable
 from pathlib import PurePosixPath
 
 import yaml
+from comeni_core import yaml_strict
 from comeni_core.diagnostics import spec_for
 from mendel_compiler.registry_lint import piece_problems
 from pydantic import BaseModel, ConfigDict, ValidationError
@@ -43,7 +44,7 @@ class _Piece:
             self.error = "there is no declaration"
             return
         try:
-            data = yaml.safe_load(raw) or {}
+            data = yaml_strict.loads(raw.decode(errors="replace")) or {}
             data.pop("declares", None)
             self.spec = self.kind.spec_model.model_validate(data)
         except (yaml.YAMLError, ValidationError, ValueError) as error:

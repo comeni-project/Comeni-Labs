@@ -15,7 +15,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-import yaml
+from comeni_core import yaml_strict
 from comeni_inspect import harness, wire
 
 from mendel_forge.pieces.checks import Problem, _problem
@@ -28,7 +28,7 @@ REFUSED = "does not start like one"
 
 def _declaration(folder: Path) -> dict:
     (path,) = folder.glob("*.yml")
-    return yaml.safe_load(path.read_text()) or {}
+    return yaml_strict.load(path) or {}
 
 
 def _ref(folder: Path) -> wire.PieceRef:
@@ -71,15 +71,15 @@ def _format(ref: PieceRef, folder: Path, registry: Path) -> list[Problem]:
         if not expected.is_file():
             problems.append(_problem(where, f"{case.name}: no expected.json to prove it on; "
                                             "`verify --record` writes one from a run to read",
-                                     "MF0540"))
+                                     code="MF0540"))
             continue
         request, payloads = harness.request_for(registry, folder, harness.files_of(case), None)
         got = _run(request, payloads)
         if got != json.loads(expected.read_text()):
-            problems.append(_problem(where, f"{case.name}: the report differs from "
-                                            f"expected.json: {json.dumps(got)[:300]}", "MF0540"))
+            said = f"{case.name}: the report differs from expected.json: {json.dumps(got)[:300]}"
+            problems.append(_problem(where, said, code="MF0540"))
     if not _cases(folder):
-        problems.append(_problem(where, "no fixture case to prove it on", "MF0540"))
+        problems.append(_problem(where, "no fixture case to prove it on", code="MF0540"))
     decoys = 0
     for other in _formats(registry):
         if other.name == ref.id:
@@ -92,19 +92,19 @@ def _format(ref: PieceRef, folder: Path, registry: Path) -> list[Problem]:
             request, payloads = harness.request_for(registry, folder, harness.files_of(case), [])
             if REFUSED not in (_run(request, payloads).get("unreadable") or ""):
                 problems.append(_problem(where, f"decoy {other.name}/{case.name}: it reads "
-                                                "another format's file as its own", "MF0540"))
+                                                "another format's file as its own", code="MF0540"))
     if decoys == 0:
-        problems.append(_problem(where, "no other format's file to refuse", "MF0540"))
+        problems.append(_problem(where, "no other format's file to refuse", code="MF0540"))
     return problems
 
 
 def _code_measurer(ref: PieceRef, folder: Path, registry: Path) -> list[Problem]:
     where = str(folder / "piece" / "golden.yml")
     golden_file = folder / "piece" / "golden.yml"
-    golden = (yaml.safe_load(golden_file.read_text()) if golden_file.is_file() else None) or []
+    golden = (yaml_strict.load(golden_file) if golden_file.is_file() else None) or []
     if not golden:
         return [_problem(where, "no golden example: list {format, case, value} in "
-                                "piece/golden.yml", "MF0540")]
+                                "piece/golden.yml", code="MF0540")]
     measures = _declaration(folder)["measures"]
     problems = []
     for example in golden:
@@ -112,7 +112,7 @@ def _code_measurer(ref: PieceRef, folder: Path, registry: Path) -> list[Problem]
         case = fmt / "piece" / "fixtures" / example["case"]
         if not case.is_dir():
             problems.append(_problem(where, f"{example['format']}/{example['case']}: no such "
-                                            "case", "MF0540"))
+                                            "case", code="MF0540"))
             continue
         request, payloads = harness.request_for(registry, fmt, harness.files_of(case), [])
         request = request.model_copy(update={"measures": [_ref(folder)]})
@@ -121,7 +121,7 @@ def _code_measurer(ref: PieceRef, folder: Path, registry: Path) -> list[Problem]
             got = fact.get("value", fact.get("undetermined", "nothing"))
             problems.append(_problem(where, f"{example['format']}/{example['case']}: gave "
                                             f"{got!r}, the example says {example['value']!r}",
-                                     "MF0540"))
+                                     code="MF0540"))
     return problems
 
 
@@ -131,13 +131,13 @@ def _codec(ref: PieceRef, folder: Path, registry: Path) -> list[Problem]:
     magic = [bytes.fromhex(m) for m in data.get("magic", [])]
     samples = [f for case in _cases(folder) for f in sorted(case.iterdir()) if f.is_file()]
     if not samples:
-        return [_problem(where, "no sample to prove it on", "MF0540")]
+        return [_problem(where, "no sample to prove it on", code="MF0540")]
     problems = []
     for sample in samples:
         raw = sample.read_bytes()
         if magic and not any(raw.startswith(m) for m in magic):
             problems.append(_problem(where, f"{sample.name}: does not start with its magic",
-                                     "MF0540"))
+                                     code="MF0540"))
             continue
         inner = next((sample.name.removesuffix(e) for e in data["extensions"]
                       if sample.name.endswith(e)), sample.name)
@@ -150,7 +150,7 @@ def _codec(ref: PieceRef, folder: Path, registry: Path) -> list[Problem]:
         report = _run(request, payloads)
         if report.get("unreadable"):
             problems.append(_problem(where, f"{sample.name}: did not open into a "
-                                            f"{fmt.name}: {report['unreadable']}", "MF0540"))
+                                            f"{fmt.name}: {report['unreadable']}", code="MF0540"))
     return problems
 
 
@@ -180,5 +180,5 @@ def prove(ref: PieceRef, folder: Path, registry: Path) -> list[Problem]:
     other pieces; empty when they all do."""
     prover = PROVERS.get(ref.kind)
     if prover is None:
-        return [_problem(str(folder), f"a {ref.kind.value} is not proven here yet", "MF0540")]
+        return [_problem(str(folder), f"a {ref.kind.value} is not proven here yet", code="MF0540")]
     return prover(ref, folder, registry)

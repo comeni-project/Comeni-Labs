@@ -9,7 +9,7 @@ them. The CLI, the MCP tools and the forge's agent call these and nothing below 
 
 from pathlib import Path, PurePosixPath
 
-import yaml
+from comeni_core import yaml_strict
 from comeni_core.diagnostics import coded
 from pydantic import BaseModel, ValidationError
 
@@ -95,7 +95,7 @@ def _read(folder: Path) -> tuple[PieceRef, Files]:
             continue
         declaration = folder / f"{kind.declares}.yml"
         if declaration.is_file():
-            data = yaml.safe_load(declaration.read_text()) or {}
+            data = yaml_strict.load(declaration) or {}
             if kind.declares == "measurer" and data.get("by") != "code":
                 continue
             found = kind
@@ -138,7 +138,7 @@ def _registered(registry: Path) -> list[tuple[PieceRef, dict]]:
             continue
         for declaration in sorted((registry / "measurers" / kind.folder).glob(
                 f"*/{kind.declares}.yml")):
-            data = yaml.safe_load(declaration.read_text()) or {}
+            data = yaml_strict.load(declaration) or {}
             if kind.declares == "measurer" and data.get("by") != "code":
                 continue
             out.append((PieceRef(kind=kind.name, id=declaration.parent.name), data))
@@ -151,7 +151,8 @@ def chains(folder: Path, registry: Path) -> list[str]:
     for every format."""
     ref, files = _read(folder)
     kind = kind_of(ref.kind)
-    mine = kind.signature(yaml.safe_load(files[f"{kind.place(ref)}/{kind.declares}.yml"]))
+    declared = files[f"{kind.place(ref)}/{kind.declares}.yml"].decode()
+    mine = kind.signature(yaml_strict.loads(declared))
     linked = []
     for other, data in _registered(registry):
         if other.id == ref.id and other.kind is ref.kind:
