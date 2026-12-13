@@ -126,3 +126,13 @@ def test_the_agent_reads_checks_and_revises_a_formats_code(opened):
     assert line.module == "measurers/formats/fasta" and line.value.startswith('"""FASTA')
     [checks] = [r.view for r in request.results if r.view.kind == "checks"]
     assert any("os" in f.says for f in checks.findings)
+
+
+def test_a_new_formats_opening_names_its_slots(opened):
+    from mendel_forge.pieces import PieceRef
+
+    spec = {"version": "0.1.0", "reads": ["regions.bed"], "extensions": [".bed"],
+            "record": "contig"}
+    proposal = proposals.open_new_piece(PieceRef(kind="format", id="bed"), "ana", spec=spec)
+    said = drafting.opening(proposal)
+    assert "measurers/formats/bed" in said and "code:bed.py" in said

@@ -6,6 +6,7 @@ summary; the proposal then waits on a person. The turn runs as *review after* wh
 conversation's mode: its writes are proposals that wait for a person anyway.
 """
 
+from mendel_forge.pieces import kind_of
 from mendel_forge.proposals.proposal import Proposal, Update
 
 from mendel_api.agent import conversation
@@ -18,6 +19,16 @@ from mendel_api.services.forge import store
 def opening(proposal: Proposal) -> str:
     """What the system says to start the drafting turn."""
     modules = ", ".join(p.id for p in proposal.pieces)
+    measuring = [p for p in proposal.pieces if p.kind.value != "tool"]
+    if measuring:
+        slots = [f"{k}" for p in measuring for k, item in proposal.drafts[str(p)].items.items()
+                 if isinstance(item.value, str) and "# TODO(" in item.value]
+        named = ", ".join(str(kind_of(p.kind).place(p)) for p in measuring)
+        if slots:
+            return (f"Draft {named}: write the TODO slots in {', '.join(sorted(slots))}, read "
+                    "the checks, assemble and queue the tests.")
+        return (f"Draft {named} again: read its files and the checks, propose what should "
+                "change, assemble and queue the tests.")
     if isinstance(proposal.reason, Update):
         moved = "; ".join(f"{c.module} {c.held[:8]} → {c.upstream[:8]}"
                           for c in proposal.reason.changes)

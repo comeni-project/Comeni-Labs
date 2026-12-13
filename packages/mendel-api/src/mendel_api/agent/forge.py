@@ -286,8 +286,8 @@ TOOLS = [
 
 FORGE = AgentDescription(
     name="forge", who=WHO, door="forge_agent", purpose=("forge", "agent"),
-    prompt_path=Path(__file__).with_name("forge_prompt.md"), prompt_id="forge.agent.v1",
-    prompt_version="v1", toolset=Toolset(TOOLS))
+    prompt_path=Path(__file__).with_name("forge_prompt.md"), prompt_id="forge.agent.v2",
+    prompt_version="v2", toolset=Toolset(TOOLS))
 
 
 # --- At the door --------------------------------------------------------------------------------

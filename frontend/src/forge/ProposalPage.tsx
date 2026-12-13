@@ -31,7 +31,9 @@ function canonical(value: unknown): unknown {
   return value;
 }
 const same = (a: unknown, b: unknown) => JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
-const shown = (value: unknown) => JSON.stringify(canonical(value), null, 2);
+/** A value as a person reads it: text (a piece's code, its declaration) as itself, anything else
+ *  as JSON. */
+const shown = (value: unknown) => typeof value === "string" ? value : JSON.stringify(canonical(value), null, 2);
 
 /** `/forge/:id` · **A proposal**: what changed upstream, what that does to the contract (each
  *  AI choice marked with its reason, to accept or change), then its tests and pull request.
@@ -161,6 +163,7 @@ function Item({ id, pieceRef, item, open }: { id: string; pieceRef: string; item
     actions.decide.mutate({ ref: pieceRef, item: item.key, move, expected: n, value },
                           { onSuccess: () => setEditing(null) });
   const changed = item.registry != null && !same(item.value, item.registry);
+  const isText = typeof item.value === "string";
   return (
     <li className={`px-5 py-3 border-t border-line-soft flex flex-col gap-2 ${waits ? "bg-needs-you-soft/30" : ""}`}>
       <div className="flex items-center gap-2 flex-wrap">
@@ -189,6 +192,7 @@ function Item({ id, pieceRef, item, open }: { id: string; pieceRef: string; item
           ) : (
             <>
               <button type="button" className={loud} onClick={() => {
+                if (isText) { decide("change", editing); return; }
                 try { decide("change", JSON.parse(editing)); } catch { /* the textarea says what is wrong below */ }
               }}>Save</button>
               <button type="button" className={quiet} onClick={() => setEditing(null)}>Cancel</button>
@@ -196,7 +200,7 @@ function Item({ id, pieceRef, item, open }: { id: string; pieceRef: string; item
           )}
         </div>
       )}
-      {editing !== null && !parses(editing) && <p className="m-0 text-[12px] text-needs-you-ink">This is not valid JSON yet.</p>}
+      {editing !== null && !isText && !parses(editing) && <p className="m-0 text-[12px] text-needs-you-ink">This is not valid JSON yet.</p>}
       {actions.decide.isError && <Failed error={actions.decide.error} padded={false} />}
     </li>
   );

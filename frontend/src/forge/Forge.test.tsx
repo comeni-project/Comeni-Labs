@@ -27,7 +27,7 @@ const PROPOSAL = {
 
 const CONVERSATION = { conversation_id: "c1", mode: "review_after", working: false, version: 1, turns: [], events: [] };
 
-function at(path: string, forgeOn = true) {
+function at(path: string, forgeOn = true, proposal: unknown = PROPOSAL) {
   const calls: { url: string; method: string; body: unknown }[] = [];
   vi.stubGlobal("EventSource", class { onmessage = null; onerror = null; addEventListener() {} close() {} });
   vi.stubGlobal("fetch", vi.fn().mockImplementation((url: string, init?: RequestInit) => {
@@ -36,7 +36,7 @@ function at(path: string, forgeOn = true) {
     const body = u.endsWith("/health/forge") ? { on: forgeOn }
       : u.endsWith("/forge/proposals") ? { proposals: [SUMMARY("p1", "reviewing", 3), SUMMARY("p2", "drafting")] }
         : u.includes("/conversation") ? CONVERSATION
-          : u.includes("/upstream") ? [] : PROPOSAL;
+          : u.includes("/upstream") ? [] : proposal;
     return Promise.resolve({ ok: true, status: 200, json: async () => body });
   }));
   render(
@@ -85,4 +85,22 @@ it("publishing waits while a choice waits, and says why", async () => {
 it("the forge's chat sits beside the proposal", async () => {
   at("/forge/p1");
   expect(await screen.findByRole("region", { name: "The forge's chat" })).toBeTruthy();
+});
+
+it("a measuring piece's code reads and is changed as text, its kind beside its id", async () => {
+  const code = "def confirms(first):\n    return True\n";
+  const calls = at("/forge/p1", true, { ...PROPOSAL, subject: "bed",
+    pieces: [{ kind: "format", id: "bed", waiting: 1, items: [ITEM("code:bed.py", "proposed", code, null)] }] });
+  const contract = await screen.findByRole("region", { name: "The contract" });
+  expect(within(contract).getByText("· format")).toBeTruthy();
+  expect(within(contract).getByText((_, el) => el?.tagName === "PRE" && el.textContent === code)).toBeTruthy();
+  fireEvent.click(within(contract).getByRole("button", { name: "Change" }));
+  const box = within(contract).getByRole("textbox");
+  expect((box as HTMLTextAreaElement).value).toBe(code);
+  fireEvent.change(box, { target: { value: "def confirms(first):\n    return False\n" } });
+  expect(within(contract).queryByText("This is not valid JSON yet.")).toBeNull();
+  fireEvent.click(within(contract).getByRole("button", { name: "Save" }));
+  await vi.waitFor(() => expect(calls.find((c) => c.url.endsWith("/forge/proposals/p1/items"))?.body)
+    .toEqual({ ref: "format:bed", item: "code:bed.py", move: "change", expected: 1,
+               value: "def confirms(first):\n    return False\n" }));
 });
