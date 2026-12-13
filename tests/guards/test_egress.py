@@ -123,7 +123,19 @@ def test_only_the_agent_door_can_reach_a_sample():
         for model in reachable(payload)
         if _fields(model, Mark.SAMPLE)
     }
-    assert reaching == {"builder_agent"}
+    assert reaching == {"builder_agent", "forge_sample"}
+
+
+def test_the_forge_agent_door_refuses_a_samples_head():
+    """#524, slice 4: a file's start crosses only `forge_sample`; the forge's ordinary door
+    refuses it, so a proposal with no sample of its own never sends one."""
+    head = {"kind": "sample", "digest": "sha256:" + "a" * 64, "origin": "person", "lines": 1,
+            "head": "chr1\t0\t10\n"}
+    with pytest.raises(ValidationError):
+        egress.PAYLOADS["forge_agent"].model_validate(
+            {"results": [{"tool": "read_sample", "ok": True, "view": head}]})
+    egress.PAYLOADS["forge_sample"].model_validate(
+        {"results": [{"tool": "read_sample", "ok": True, "view": head}]})
 
 
 def test_the_builder_agent_door_is_the_conversation_and_one_typed_result_per_tool_call():
@@ -502,11 +514,12 @@ def test_unregistered_payloads_in_separate_modules_are_also_walked(monkeypatch):
 
 def test_the_forge_door_carries_no_lab_data():
     """The forge's agent sends public module files, diffs and its own items (forge plan, slice
-    3): no goal, sample or run."""
+    3): no goal, sample or run. **Its `forge_agent` door**: a sample's start crosses only
+    `forge_sample` (#524, slice 4), which `test_only_the_agent_door_can_reach_a_sample` counts."""
     from comeni_core.egress.forge import ForgeAgentRequest
 
     assert egress.PAYLOADS["forge_agent"] is ForgeAgentRequest
-    forge = [p for p in _payload_types() if p.__module__ == "comeni_core.egress.forge"]
+    forge = list(reachable(ForgeAgentRequest))
     assert forge, "the forge door's models are walked"
     for payload in forge:
         assert not _fields(payload, Mark.SAMPLE), payload.__name__

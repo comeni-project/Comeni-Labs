@@ -27,7 +27,7 @@ PIPELINE_DOORS = {
 this set rather than against the whole list."""
 
 
-FORGE_DOORS: set[str] = {"forge_agent", "rule_proposal"}
+FORGE_DOORS: set[str] = {"forge_agent", "forge_sample", "rule_proposal"}
 """Registry authoring: public tool documentation in, reviewed registry data out, and no `Goal`
 anywhere in it. The forge's agent (forge plan, slice 3) has the first door; #462 the second,
 people's past answers and their study facts in, a rule row out."""
@@ -77,6 +77,9 @@ FREE_TEXT_FIELDS = {
     ("ForgeTextView", "text"),
     ("ForgeToolResult", "tool"),
     ("ForgeToolResult", "refusal"),
+    # #524, slice 4, door `forge_sample`: the same results once a sample's start is among them.
+    ("ForgeSampleToolResult", "tool"),
+    ("ForgeSampleToolResult", "refusal"),
     # #462, door `rule_proposal`: the prompt, the existing rule rows as JSON (registry data),
     # and the reason a person typed with an answer.
     ("RuleProposalRequest", "prompt"),
@@ -253,6 +256,10 @@ SAMPLE_FIELDS = {
     ("DataView", "left_out"),
     ("DataCheckLine", "sample"),
     ("DataCheckLine", "file"),
+    # #524, slice 4, door `forge_sample`: the start of a file a person chose for drafting a codec,
+    # format or measurer (the first 8 KB or 200 lines), by its fingerprint, never its name or
+    # path. The operator's decision, 2026-12-11; read in place, never copied (2026-12-13).
+    ("SampleHeadView", "head"),
 }
 """Every field that may hold data from a person's file. This set is the count."""
 

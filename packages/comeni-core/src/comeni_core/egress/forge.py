@@ -13,7 +13,7 @@ from typing import Annotated, Literal
 from pydantic import Field
 
 from comeni_core.egress.base import EgressPayload
-from comeni_core.spell.marks import Line, ModuleKey, Text
+from comeni_core.spell.marks import Digest, Line, Mark, ModuleKey, Text
 
 
 class AuthoringRole(StrEnum):
@@ -38,6 +38,12 @@ class ForgeViewKind(StrEnum):
     DRAFT = "draft"
     CHECKS = "checks"
     TEXT = "text"
+    SAMPLE = "sample"
+
+
+class SampleOrigin(StrEnum):
+    PUBLIC = "public"
+    PERSON = "person"
 
 
 class ForgeFile(EgressPayload):
@@ -123,6 +129,43 @@ class ForgeToolResult(EgressPayload):
 class ForgeTurn(EgressPayload):
     role: AuthoringRole
     content: Text
+
+
+class SampleHeadView(EgressPayload):
+    """The start of a file a measuring piece is drafted from (#524, slice 4): **only at the
+    `forge_sample` door**. Named by its fingerprint, never its name or path; a person's own file
+    was chosen by them, and is read where it lies."""
+
+    kind: Literal[ForgeViewKind.SAMPLE] = ForgeViewKind.SAMPLE
+    digest: Digest
+    origin: SampleOrigin
+    lines: int
+    """How many lines the whole file has."""
+    head: Annotated[str, Mark.SAMPLE]
+    """The first 8 KB or 200 lines, whichever is smaller: a person's data."""
+
+
+ForgeSampleView = Annotated[
+    ProposalStateView | ModuleFilesView | ModuleDiffView | DraftView | ChecksView | ForgeTextView
+    | SampleHeadView,
+    Field(discriminator="kind"),
+]
+"""Every view a forge tool may return once a sample's start is in the conversation."""
+
+
+class ForgeSampleToolResult(EgressPayload):
+    tool: Line
+    ok: bool
+    view: ForgeSampleView | None = None
+    refusal: Line | None = None
+
+
+class ForgeSampleRequest(EgressPayload):
+    """The forge's conversation once a tool has returned a sample's start: the `forge_agent`
+    payload, and that view besides."""
+
+    turns: list["ForgeTurn"] = Field(default_factory=list)
+    results: list[ForgeSampleToolResult] = Field(default_factory=list)
 
 
 class ForgeAgentRequest(EgressPayload):

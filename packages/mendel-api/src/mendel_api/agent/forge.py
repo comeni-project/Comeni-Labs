@@ -28,11 +28,14 @@ from comeni_core.egress.forge import (
     ForgeFile,
     ForgeFinding,
     ForgeItemLine,
+    ForgeSampleRequest,
+    ForgeSampleToolResult,
     ForgeToolResult,
     ForgeTurn,
     ModuleDiffView,
     ModuleFilesView,
     ProposalStateView,
+    SampleHeadView,
 )
 from mendel_compiler.modulespec import ModuleSpec
 from mendel_forge.nfcore.history import NfCoreHistory
@@ -74,6 +77,10 @@ class OneModule(_Input):
     module: str = Field(description="The piece: a tool's nf-core path (`star/align`) or a "
                                     "measuring piece's registry path "
                                     "(`measurers/formats/fasta`). Omit for all.", default="")
+
+
+class ASample(_Input):
+    digest: str = Field(description="The sample's fingerprint, from the proposal's samples.")
 
 
 class AModule(_Input):
@@ -251,6 +258,20 @@ def propose_items(ctx: ForgeContext, given: ProposeItems) -> DraftView:
         if key in touched])
 
 
+def read_sample(ctx: ForgeContext, given: ASample) -> SampleHeadView:
+    """The start of one of the proposal's samples: a public file, or a person's own that they
+    chose, read where it lies. Crosses only the `forge_sample` door."""
+    from mendel_api.services.forge import samples
+
+    digest = given.digest.removeprefix("sha256:")
+    row = next((r for r in samples.rows(ctx.proposal_id) if r.digest == digest), None)
+    if row is None:
+        raise ValueError(coded("MF0542", f"this proposal has no sample {digest[:12]}"))
+    head, lines = samples.head(row)
+    return SampleHeadView(digest=f"sha256:{row.digest}", origin=row.origin, lines=lines,
+                          head=head)
+
+
 def assemble(ctx: ForgeContext, given: Nothing) -> ProposalStateView:
     """Write the draft layer from the current values and prove it over the registry."""
     return _state(proposals.assemble(ctx.proposal_id))
@@ -278,6 +299,8 @@ TOOLS = [
     Tool("propose_items", "Propose items for one module, all in one call, each with its reason: "
                           "a new item is drafted, an existing one revised. A person decides.",
          ProposeItems, propose_items, writes=True),
+    Tool("read_sample", "Read the start of one of the proposal's samples (the first 8 KB or 200 "
+                        "lines), by its fingerprint.", ASample, read_sample),
     Tool("assemble", "Write the draft layer from the current values and prove it loads over "
                      "the registry and conforms to main.nf.", Nothing, assemble, writes=True),
     Tool("run_tests", "Queue the assembly's tests in Wiener; the result arrives on the "
@@ -292,8 +315,9 @@ FORGE = AgentDescription(
 
 # --- At the door --------------------------------------------------------------------------------
 
-def request_of(events: Sequence[Event]) -> ForgeAgentRequest:
-    """The record as the door's declared payload."""
+def request_of(events: Sequence[Event]) -> ForgeAgentRequest | ForgeSampleRequest:
+    """The record as the door's declared payload: `forge_agent`'s, or `forge_sample`'s once a
+    tool has returned a sample's start (which only `forge_sample` admits)."""
     turns: list[ForgeTurn] = []
     results: list[ForgeToolResult] = []
     summary = next((e for e in reversed(events) if isinstance(e, Compacted)), None)
@@ -307,10 +331,13 @@ def request_of(events: Sequence[Event]) -> ForgeAgentRequest:
         elif isinstance(event, Text):
             turns.append(ForgeTurn(role=AuthoringRole.MODEL, content=event.text))
         elif isinstance(event, ToolReturned):
-            results.append(ForgeToolResult.model_validate({
-                "tool": event.name, "ok": event.ok, "view": event.view,
-                "refusal": event.refusal}))
-    return ForgeAgentRequest(turns=turns, results=results)
+            results.append({"tool": event.name, "ok": event.ok, "view": event.view,
+                            "refusal": event.refusal})
+    if any(isinstance(r["view"], dict) and r["view"].get("kind") == "sample" for r in results):
+        return ForgeSampleRequest(turns=turns, results=[
+            ForgeSampleToolResult.model_validate(r) for r in results])
+    return ForgeAgentRequest(turns=turns, results=[
+        ForgeToolResult.model_validate(r) for r in results])
 
 
 def admit(events: Sequence[Event]) -> None:

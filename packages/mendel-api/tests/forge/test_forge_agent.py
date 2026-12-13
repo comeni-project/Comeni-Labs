@@ -137,3 +137,42 @@ def test_a_new_formats_opening_names_its_slots(opened):
     proposal = proposals.open_new_piece(PieceRef(kind="format", id="bed"), "ana", spec=spec)
     said = drafting.opening(proposal)
     assert "measurers/formats/bed" in said and "code:bed.py" in said
+
+
+def test_the_agent_reads_a_persons_sample_through_the_forge_sample_door(opened, tmp_path,
+                                                                        monkeypatch):
+    """#524, slice 4: a person's own file's start reaches the model only through `forge_sample`,
+    by its fingerprint, never its name."""
+    from comeni_core.egress.forge import ForgeAgentRequest, ForgeSampleRequest
+    from mendel_api.services.forge import samples
+    from mendel_forge.pieces import PieceRef
+
+    data = tmp_path / "data"
+    data.mkdir()
+    (data / "patient_17.tsv").write_bytes(b"c1\tACGT\nc2\tGG\n")
+    monkeypatch.setattr(settings, "data_roots", [data])
+    bed = proposals.open_new_piece(PieceRef(kind="format", id="seqtab"), "ana", spec={
+        "version": "0.1.0", "reads": ["assembly.seqtab"], "extensions": [".tsv"],
+        "record": "contig"}, as_person=True).id
+    own = samples.mark_own(bed, str(data / "patient_17.tsv"), "ana")
+    talk, seq = drafting.start(bed)
+    assert conversation.run_turn(talk, seq, transport=ScriptedAgentTransport([
+        AgentReply(calls=[ToolCall(id="s", name="read_sample",
+                                   arguments={"digest": own.digest})]),
+        AgentReply(text="Read it.")])) == "answered"
+    request = forge.request_of(record.typed(talk))
+    assert isinstance(request, ForgeSampleRequest)
+    [view] = [r.view for r in request.results if r.view and r.view.kind == "sample"]
+    assert view.head == "c1\tACGT\nc2\tGG\n" and view.lines == 2
+    assert "patient" not in request.model_dump_json()
+    without = [e for e in record.typed(talk) if getattr(e, "name", "") != "read_sample"]
+    assert isinstance(forge.request_of(without), ForgeAgentRequest)
+
+
+def test_read_sample_refuses_a_proposal_without_that_sample(opened):
+    talk, seq = drafting.start(opened)
+    conversation.run_turn(talk, seq, transport=ScriptedAgentTransport([
+        AgentReply(calls=[ToolCall(id="s", name="read_sample", arguments={"digest": "a" * 64})]),
+        AgentReply(text="None.")]))
+    [result] = [e for e in record.events(talk) if e["kind"] == "tool_result"]
+    assert not result["ok"]
