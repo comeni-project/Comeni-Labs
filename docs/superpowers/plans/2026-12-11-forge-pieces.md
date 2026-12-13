@@ -199,16 +199,192 @@ as its first kind, so that later slices add codecs, formats and measurers to the
 
 ## Slice 2: the scaffold, verify and the measuring kinds
 
-Detailed before it starts.
-- `Files`, `Sample`, the template-method `scaffold`, and composable `checks`.
-- `CodecKind`, `FormatKind` and `CodeMeasurerKind` on `comeni_core.declared.inspection`'s
-  models, with their TODO slots and golden examples proven in `comeni_inspect`'s sandboxed child.
-  The format's decoys are other formats' fixtures.
-- `ToolKind.scaffold` and `ToolKind.prove`, wrapping `write_layer` and assembly.
-- The writer (refuses traversal and symlinks; writes into scratch and shows a diff on a non-empty
-  folder).
-- The facade `pieces.service` (`kinds`, `new`, `verify`, `chains`), and the CLI `comeni-forge`
-  (`kinds`, `new`, `verify`, `chains`, all with `--json`).
+**Placement.** The pure part stays in `mendel_forge/pieces/`: kinds, scaffold and static checks.
+Anything that runs a piece's code or writes files lives in a thin shell,
+`mendel_forge/workshop/`:
+- `prove.py`, which runs golden examples through `comeni_inspect.run` in a subprocess
+- `writer.py`
+- `service.py`, the facade
+- `cli.py`
+
+`mendel-forge` gains a dependency on `comeni-inspect`.
+
+**Golden examples are the registry's own:**
+- A format's fixture folders, each holding a case and its `expected.json` report.
+- A code measurer's `piece/golden.yml`: a list of `{format, case, value}`.
+- A codec's `piece/fixtures/<case>/`: the file must start with one of the codec's magic prefixes,
+  and opening it must give bytes.
+
+**New codes:**
+- `MF0539`: a piece breaks the rules (a static check).
+- `MF0540`: a piece's golden example does not hold.
+- `MF0541`: the forge will not write there.
+
+**Tool's scaffold and prove** (`new tool --from nf-core:x`) move to slice 3, which wires
+proposals per kind. They need the catalogue and assembly, which slice 3 already handles.
+
+### Task 2.1: The scaffold, pure
+
+**Files:**
+- Create `pieces/files.py`, `pieces/scaffold.py`, `pieces/measuring.py`
+- Modify `pieces/__init__.py`
+- Test `packages/mendel-forge/tests/test_pieces_scaffold.py`
+
+**Interfaces (produces):**
+- `Files = dict[str, bytes]`: relative POSIX paths to contents, sorted when written.
+- `Sample(name: str, data: bytes, origin: Literal["public", "person"])`, frozen pydantic.
+- `MeasuringKind`, a template-method base class:
+  - `scaffold(spec, samples: tuple[Sample, ...] = ()) -> Files` assembles `declaration`,
+    `code`, `tests` and `fixtures`
+  - `spec_model`: the `comeni_core.declared.inspection` model
+  - `folder: str`: `codecs`, `formats` or `measures`
+  - `declares: str`: `codec`, `format` or `measurer`
+  - `place(ref)` gives `measurers/<folder>/<id>`
+  - `signature(values)`
+- Kinds:
+  - `CodecKind`: spec `CodecPiece`; consumes `Bytes`, produces `Bytes`.
+  - `FormatKind`: spec `FormatPiece`; consumes `Bytes`, produces `Records(shape)`.
+  - `CodeMeasurerKind`: spec `Measurer` with `by="code"`; consumes `Records(record)`, produces
+    `Measurement(measures)`.
+  - All three are registered in `KINDS`. `tool_measurer` stays unregistered.
+- Generated files, under `measurers/<folder>/<id>/`:
+  - `<declares>.yml` (the spec dumped, `declares:` first, `entry: piece/<id>.py`)
+  - `piece/<id>.py`, holding the kind's entry functions (codec `open`; format `confirms` and
+    `records`; measurer `Accumulator`) as numbered `# TODO(n):` slots that raise
+    `NotImplementedError`
+  - `piece/test_<id>.py`
+  - format: each sample as `piece/fixtures/<sample stem>/<sample name>`
+  - codec: each sample as `piece/fixtures/<sample stem>/<sample name>`
+  - code measurer: `piece/golden.yml` as `[]`
+- Generated code imports only names in `mendel_compiler.registry_lint.ALLOWED`.
+
+- [ ] **Step 1: Write the tests.**
+  - `test_a_format_scaffolds_its_declaration_code_tests_and_sample`: a `FormatPiece(id="bed",
+    version="0.1.0", reads=["regions.bed"], extensions=[".bed"], record="contig",
+    entry="piece/bed.py")` with `Sample(name="a.bed", data=b"chr1\t0\t10\n", origin="public")`
+    gives exactly these paths:
+    - `measurers/formats/bed/format.yml`
+    - `.../piece/bed.py`
+    - `.../piece/test_bed.py`
+    - `.../piece/fixtures/a/a.bed`
+
+    The YAML parses back through `FormatPiece` to the same spec.
+  - `test_the_slots_are_numbered_todos`: `bed.py` holds `TODO(1)` and `TODO(2)`, and
+    `piece_problems(code) == []`.
+  - `test_each_measuring_kind_is_registered_with_its_signature`: `kind_of("format")` gives
+    `Records(shape="contig")` for that spec; `kind_of("code_measurer")` consumes
+    `Records("contig")` and produces `Measurement("n50")`.
+  - `test_a_code_measurer_spec_must_be_by_code`: a `Measurer(by="tool", …)` is refused (`MF0539`).
+- [ ] **Step 2: Run them, then implement until they pass.** Run
+  `uv run pytest packages/mendel-forge/tests/test_pieces_scaffold.py -q`. Expected: FAIL, then
+  PASS.
+- [ ] **Step 3: Commit** `feat(forge): a scaffold for codecs, formats and code measurers`.
+
+### Task 2.2: The static checks, pure
+
+**Files:**
+- Create `pieces/checks.py`
+- Test `test_pieces_checks.py`
+
+**Interfaces:**
+- `Problem(code: str, says: str, fix: str, where: str)`. `fix` is read from `diagnostics.yml`
+  for the code.
+- `check(kind, ref, files: Files, *, strict: bool) -> list[Problem]`, sorted. It composes small
+  checks (`CHECKS: list[Callable]`):
+  - the declaration loads through the kind's spec model, and its id is the folder's name
+  - the entry file is there
+  - code under `piece/` (tests and fixtures excepted) imports only the allowlist
+  - a `test_*.py` holds a `def test_`
+  - with `strict`, no `TODO(` remains in the entry
+
+  Each problem is `MF0539`.
+- [ ] **Step 1: Write the tests.**
+  - `test_a_fresh_scaffold_is_clean_but_not_strict`: its TODOs are the only strict problems.
+  - `test_an_import_past_the_allowlist_is_a_problem`: `import os` in the entry.
+  - `test_a_declaration_that_does_not_load_or_names_another_folder_is_a_problem`.
+  - `test_each_problem_carries_its_fix`.
+- [ ] **Step 2: Run them, then implement until they pass.**
+- [ ] **Step 3: Commit** `feat(forge): static checks of a piece`.
+
+### Task 2.3: Prove golden examples
+
+**Files:**
+- Create `workshop/__init__.py` and `workshop/prove.py`
+- Test `test_workshop_prove.py`
+- Modify `pyproject.toml` (`comeni-inspect>=0.0.1`)
+
+**Interfaces:**
+- `prove(ref: PieceRef, folder: Path, registry: Path) -> list[Problem]`. It builds
+  `comeni_inspect.wire` requests for the piece's own folder and runs
+  `python -m comeni_inspect.run --memory-bytes 536870912` with a 30 s timeout per case.
+  - **format:** every `piece/fixtures/<case>/` must report exactly its `expected.json`. Every
+    other format's fixtures in `registry/measurers/formats/` (decoys) must report `unreadable`,
+    at least one of them.
+  - **code measurer:** each `golden.yml` entry is run with `registry/measurers/formats/<format>`
+    and its case, and the fact's `value` must equal `value`.
+  - **codec:** each fixture starts with a declared `magic` prefix, and `open` gives bytes (run in
+    the subprocess through a request with the codec and the registry's format of that extension,
+    if any).
+  - A failure is `MF0540`, naming the case.
+- [ ] **Step 1: Write the tests**, on copies of registry pieces in `tmp_path`:
+  - `test_a_copied_fasta_format_proves`: its own `expected.json` holds, and FASTQ's fixtures are
+    refused.
+  - `test_a_wrong_expected_report_is_MF0540`.
+  - `test_a_format_that_confirms_everything_is_caught_by_the_decoys`.
+  - `test_a_code_measurers_golden_value_holds_or_is_MF0540`: n50 copied with
+    `golden.yml: [{format: fasta, case: multiline, value: 30}]` passes; `31` is `MF0540`.
+  - `test_the_gzip_codec_proves_on_a_gz_sample`.
+- [ ] **Step 2: Run them, then implement until they pass.**
+- [ ] **Step 3: Commit** `feat(forge): prove a piece on its golden examples`.
+
+### Task 2.4: The writer, the facade and the CLI
+
+**Files:**
+- Create `workshop/writer.py`, `workshop/service.py` and `workshop/cli.py`
+- Register `[project.scripts] comeni-forge = "mendel_forge.workshop.cli:main"`
+- Test `test_workshop_cli.py`
+- Add a reference page `docs/reference/tools/comeni-forge.md`, linked from
+  `docs/reference/index.md`
+
+**Interfaces:**
+- `write(files, dest: Path, *, diff: bool) -> str`:
+  - refuses an absolute path, a `..`, or a path through a symlink (`MF0541`)
+  - writes into an empty or missing `dest`
+  - when `dest` holds files, writes nothing and returns a unified diff against them; without
+    `diff`, refuses with `MF0541`
+- `service.kinds() -> list[dict]`
+- `service.new(kind, spec: dict, samples, dest, *, diff) -> NewResult(paths, todos, diff)`
+- `service.verify(folder, registry, *, strict) -> VerifyResult(problems, proven: list[str])`
+- `service.chains(folder, registry) -> list[str]`: the registered pieces whose ports match.
+  For a format, the code measurers of its record shape; for a code measurer, the formats of its
+  shape; for a codec, every format.
+- The CLI, which prints `--json` as the result models:
+  - `comeni-forge kinds`
+  - `new <kind> --id ID --version 0.1.0 [kind options] [--sample FILE…] [--person-sample] [--dest DIR] [--diff]`
+    - codec options: `--extensions --magic`
+    - format options: `--reads --extensions --record`
+    - code measurer options: `--measures --record`
+  - `verify FOLDER [--strict] [--registry DIR]`
+  - `chains FOLDER [--registry DIR]`
+- Exit 0 when clean, 1 when there are problems, 2 when the command is refused.
+- [ ] **Step 1: Write the tests.**
+  - `test_new_then_verify_lists_the_todos`.
+  - `test_new_into_a_folder_with_files_shows_a_diff_and_writes_nothing`.
+  - `test_a_traversal_dest_is_MF0541`.
+  - `test_verify_strict_exits_1_on_a_scaffold`.
+  - `test_chains_of_a_contig_format_name_n50_and_contigs`.
+  - `test_kinds_json_lists_the_four_registered`.
+- [ ] **Step 2: Run them, then implement until they pass.** Then `make docs` and
+  `make doc-sizes links doc-paths`.
+- [ ] **Step 3: Commit** `feat(forge): comeni-forge, a CLI over the pieces`.
+
+### Task 2.5: The whole check
+
+- [ ] Run `make check` and `make guards`, regenerating the architecture if asked. Add a CHANGELOG
+  entry for `comeni-forge` and for slice 1's re-key. Expected: all pass.
+- [ ] Walk it: `uv run comeni-forge new format --id bed …` into a scratch folder, fill in the
+  TODOs by hand, then run `verify --strict` until it is clean. Record the walk in the ledger.
+- [ ] Commit `docs: comeni-forge in the CHANGELOG`.
 
 ## Slice 3: proposals for the new kinds
 
