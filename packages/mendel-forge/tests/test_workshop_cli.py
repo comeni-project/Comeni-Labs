@@ -93,3 +93,95 @@ def test_record_writes_a_missing_expected_report_once_and_asks_to_read_it(capsys
     expected.write_text('{"facts": {}}\n')
     code, out = _run(capsys, "verify", str(folder), "--record", "--registry", str(REGISTRY))
     assert code == 1 and expected.read_text() == '{"facts": {}}\n'
+
+
+# --- The final review's findings (slice 2) -----------------------------------------------------
+
+NOTHING = '''"""reads nothing"""
+
+
+def confirms(first: bytes) -> bool:
+    return False
+
+
+def records(stream):
+    raise ValueError("never")
+'''
+
+
+def test_a_format_that_reads_nothing_is_not_proven(capsys, here):
+    _run(capsys, *BED, "--sample", "a.bed", "--dest", "bed")
+    (here / "bed" / "piece" / "bed.py").write_text(NOTHING)
+    code, out = _run(capsys, "verify", "bed", "--record", "--registry", str(REGISTRY))
+    assert code == 1 and out["proven"] is False
+    assert any(p["code"] == "MF0540" and "refused" in p["says"] for p in out["problems"])
+    assert not (here / "bed" / "piece" / "fixtures" / "a" / "expected.json").exists()
+    (here / "bed" / "piece" / "fixtures" / "a" / "expected.json").write_text(
+        '{"facts": {}, "unreadable": "a.bed is named like bed, but does not start like one"}\n')
+    code, out = _run(capsys, "verify", "bed", "--registry", str(REGISTRY))
+    assert code == 1 and any("no case it reads" in p["says"] for p in out["problems"])
+
+
+def test_an_entry_named_like_a_test_is_still_held_to_the_allowlist(capsys, here):
+    _run(capsys, *BED, "--dest", "bed")
+    declaration = here / "bed" / "format.yml"
+    declaration.write_text(declaration.read_text().replace("piece/bed.py", "piece/test_impl.py"))
+    (here / "bed" / "piece" / "test_impl.py").write_text(
+        "import socket\n\n\ndef test_x():\n    pass\n")
+    code, out = _run(capsys, "verify", "bed", "--registry", str(REGISTRY))
+    assert code == 1 and any("socket" in p["says"] or "test" in p["says"]
+                             for p in out["problems"] if p["code"] == "MF0539")
+
+
+@pytest.mark.parametrize(("setup", "expected"), [
+    ("bad_yaml", 2), ("two_yml", 1), ("golden_without_value", 1)])
+def test_malformed_pieces_answer_in_json_with_the_documented_exit(capsys, here, setup, expected):
+    import shutil
+    if setup == "golden_without_value":
+        folder = here / "n50"
+        shutil.copytree(REGISTRY / "measurers" / "measures" / "n50", folder,
+                        ignore=shutil.ignore_patterns("__pycache__"))
+        (folder / "piece" / "golden.yml").write_text("- {format: fasta, case: multiline}\n")
+    else:
+        _run(capsys, *BED, "--dest", "bed")
+        folder = here / "bed"
+        if setup == "bad_yaml":
+            (folder / "format.yml").write_text("id: [unclosed\n")
+        else:
+            (folder / "other.yml").write_text("x: 1\n")
+            (folder / "piece" / "bed.py").write_text(
+                (REGISTRY / "measurers" / "formats" / "fasta" / "piece" / "fasta.py").read_text())
+    code, out = _run(capsys, "verify", str(folder.name), "--registry", str(REGISTRY))
+    assert code == expected and isinstance(out, dict)
+
+
+def test_a_magic_that_is_not_hex_is_refused(capsys, here):
+    code, out = _run(capsys, "new", "codec", "--id", "zz", "--extensions", ".zz",
+                     "--magic", "nothex")
+    assert code == 2 and "MF0539" in out["refused"]
+
+
+def test_a_usage_error_answers_in_json_under_json(capsys):
+    code = cli.main(["new", "nonsense", "--json"])
+    assert code == 2 and "refused" in json.loads(capsys.readouterr().out)
+
+
+def test_a_codec_whose_samples_open_into_no_format_is_not_proven(tmp_path):
+    import gzip
+    import shutil
+
+    from mendel_forge.pieces import PieceRef
+    from mendel_forge.workshop.prove import prove
+    folder = tmp_path / "gzip"
+    shutil.copytree(REGISTRY / "measurers" / "codecs" / "gzip", folder,
+                    ignore=shutil.ignore_patterns("__pycache__"))
+    (folder / "piece" / "fixtures" / "s").mkdir(parents=True)
+    (folder / "piece" / "fixtures" / "s" / "s.unk.gz").write_bytes(gzip.compress(b"x\n"))
+    problems = prove(PieceRef(kind="codec", id="gzip"), folder, REGISTRY)
+    assert [p.code for p in problems] == ["MF0540"]
+
+
+def test_new_has_no_person_sample_flag_yet(capsys, here):
+    code = cli.main([*BED, "--person-sample", "--json"])
+    assert code == 2
+    assert not (here / "bed").exists()

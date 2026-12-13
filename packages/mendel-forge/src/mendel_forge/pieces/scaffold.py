@@ -48,7 +48,10 @@ class MeasuringKind:
         return {}
 
     def samples(self, spec: BaseModel, samples: tuple[Sample, ...]) -> Files:
-        return {f"piece/fixtures/{s.case}/{s.name}": s.data for s in samples}
+        """Public samples become fixtures. A person's own file never does: a fixture is bound
+        for the public registry."""
+        return {f"piece/fixtures/{s.case}/{s.name}": s.data for s in samples
+                if s.origin == "public"}
 
     def declaration(self, spec: BaseModel) -> bytes:
         data = {"declares": self.declares, **spec.model_dump(mode="json", exclude_defaults=False)}

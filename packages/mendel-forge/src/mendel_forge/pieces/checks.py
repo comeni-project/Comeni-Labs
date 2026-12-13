@@ -51,8 +51,13 @@ class _Piece:
             self.error = f"it does not load: {str(error).splitlines()[0]}"
 
     def code(self) -> dict[str, str]:
-        """Every `.py` under `piece/`, its tests and fixtures excepted."""
+        """Every `.py` under `piece/`, its tests and fixtures excepted, and its entry always:
+        an entry named like a test is still the code that runs."""
         found = {}
+        if self.spec is not None:
+            entry = str(self.root / self.spec.entry)
+            if entry in self.files:
+                found[entry] = self.files[entry].decode(errors="replace")
         for path, content in self.files.items():
             p = PurePosixPath(path)
             if p.suffix == ".py" and "piece" in p.parts and not p.name.startswith("test_") \
@@ -62,6 +67,10 @@ class _Piece:
 
 
 def _declaration(piece: _Piece, strict: bool) -> list[Problem]:
+    others = sorted(p for p in piece.files if PurePosixPath(p).parent == piece.root
+                    and p.endswith(".yml") and p != piece.declaration_path)
+    if others:
+        return [_problem(others[0], "one declaration per piece: move other YAML into piece/")]
     if piece.error:
         return [_problem(piece.declaration_path, f"the declaration {piece.error}")]
     if piece.spec.id != piece.root.name:
@@ -74,6 +83,10 @@ def _entry(piece: _Piece, strict: bool) -> list[Problem]:
     if piece.spec is None:
         return []
     entry = str(piece.root / piece.spec.entry)
+    where = PurePosixPath(piece.spec.entry)
+    if where.name.startswith("test_") or "fixtures" in where.parts:
+        return [_problem(entry, f"its entry {piece.spec.entry} is named like a test or a "
+                                "fixture: name the code apart from them")]
     return [] if entry in piece.files else [_problem(entry, f"its entry {piece.spec.entry} is "
                                                             "not there")]
 

@@ -54,3 +54,10 @@ def test_a_code_measurer_spec_must_be_by_code():
 def _ref(kind, ident):
     from mendel_forge.pieces import PieceRef
     return PieceRef(kind=kind, id=ident)
+
+
+def test_a_persons_own_sample_is_never_written_into_the_piece():
+    """A fixture is bound for the public registry; a person's own file is not (slice 4 keeps it
+    apart, by digest, with its origin recorded)."""
+    own = Sample(name="mine.bed", data=b"chr2\t0\t5\n", origin="person")
+    assert not any("mine" in path for path in kind_of("format").scaffold(BED, (SAMPLE, own)))

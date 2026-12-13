@@ -75,6 +75,11 @@ def new(kind: str, spec: dict, samples: list[Sample], dest: Path, *, base: Path,
     diff against what `dest` already holds. `Refused` (`MF0539`) when the spec does not load."""
     measuring = _measuring(kind)
     spec = {"entry": f"piece/{spec.get('id')}.py", **spec}
+    for magic in spec.get("magic") or []:
+        try:
+            bytes.fromhex(magic)
+        except ValueError:
+            raise Refused(coded("MF0539", f"magic {magic!r} is not hex, like 1f8b")) from None
     try:
         model = measuring.spec_model.model_validate(spec)
     except (ValidationError, ValueError) as error:
@@ -87,6 +92,18 @@ def new(kind: str, spec: dict, samples: list[Sample], dest: Path, *, base: Path,
     return NewResult(ref=str(ref), paths=sorted(files), todos=_todos(files), diff=shown)
 
 
+def _load(path: Path) -> dict:
+    """A declaration's data; `Refused` (`MF0539`) when it is not a YAML mapping."""
+    try:
+        data = yaml_strict.load(path)
+    except Exception as error:  # noqa: BLE001 — any parse failure is the person's to fix
+        raise Refused(coded("MF0539", f"{path.name} does not load: "
+                                      f"{str(error).splitlines()[0]}")) from None
+    if not isinstance(data, dict):
+        raise Refused(coded("MF0539", f"{path.name} is not a mapping of fields"))
+    return data
+
+
 def _read(folder: Path) -> tuple[PieceRef, Files]:
     """The piece at `folder`: its ref from its declaration, its files keyed as in the registry."""
     found = None
@@ -95,7 +112,7 @@ def _read(folder: Path) -> tuple[PieceRef, Files]:
             continue
         declaration = folder / f"{kind.declares}.yml"
         if declaration.is_file():
-            data = yaml_strict.load(declaration) or {}
+            data = _load(declaration)
             if kind.declares == "measurer" and data.get("by") != "code":
                 continue
             found = kind
@@ -116,15 +133,19 @@ def verify(folder: Path, registry: Path, *, strict: bool = False,
     `record`, a format's fixture case with no `expected.json` gets one from a run, to be read."""
     ref, files = _read(folder)
     todos = _todos(files)
+    refused: list[Problem] = []
     if record and not todos and not check(ref, files, strict=False):
+        written, refused = record_missing(ref, folder, registry)
         todos += [f"read {path}: recorded from a run; check it says what the file holds"
-                  for path in record_missing(ref, folder, registry)]
+                  for path in written]
     problems = check(ref, files, strict=strict)
     proven = False
     if not check(ref, files, strict=False) and not todos:
         proved = prove(ref, folder, registry)
         problems += proved
         proven = not proved
+    problems += refused
+    proven = proven and not refused
     root = f"{kind_of(ref.kind).place(ref)}/"
     problems = [p.model_copy(update={"where": p.where.removeprefix(root)}) for p in problems]
     return VerifyResult(ref=str(ref), problems=sorted(problems, key=lambda p: (p.where, p.says)),
@@ -138,7 +159,7 @@ def _registered(registry: Path) -> list[tuple[PieceRef, dict]]:
             continue
         for declaration in sorted((registry / "measurers" / kind.folder).glob(
                 f"*/{kind.declares}.yml")):
-            data = yaml_strict.load(declaration) or {}
+            data = _load(declaration)
             if kind.declares == "measurer" and data.get("by") != "code":
                 continue
             out.append((PieceRef(kind=kind.name, id=declaration.parent.name), data))

@@ -42,8 +42,7 @@ A code measurer also gets `piece/golden.yml`, where you list the values it must 
 | `--extensions`, `--magic` | A codec's file endings and the hex prefixes its files start with |
 | `--reads`, `--extensions`, `--record` | A format's type ids, file endings and record shape (`sequence` or `contig`) |
 | `--measures`, `--record` | A code measurer's measurement id and the record shape it reads |
-| `--sample FILE` | A real file to draft from and prove on; repeat for more |
-| `--person-sample` | The samples are your own files, recorded as such |
+| `--sample FILE` | A public file to draft from and prove on; repeat for more. It becomes a fixture in the piece, so use a test dataset, not your own data |
 | `--dest DIR` | Where to write, inside the current folder; the id by default |
 | `--diff` | When the folder already holds files, show what would change |
 
@@ -97,5 +96,6 @@ comeni-forge chains bed --registry path/to/registry
 `comeni-forge kinds` lists the kinds and their spec fields. Every command takes `--json`.
 
 The exit status is 0 when the piece is clean, 1 when it has problems, and 2 when the command is
-refused. Each problem carries its code and its fix, as in the
+refused. **Exit 0 is not proven**: a piece with slots still to write exits 0 with `proven: false`.
+Check `proven`, or use `--strict`. Each problem carries its code and its fix, as in the
 [diagnostics](../pipelines/diagnostics.md).

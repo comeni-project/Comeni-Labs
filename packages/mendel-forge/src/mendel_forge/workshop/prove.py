@@ -26,8 +26,14 @@ TIMEOUT = 30
 REFUSED = "does not start like one"
 
 
+DECLARATIONS = ("format.yml", "codec.yml", "measurer.yml")
+
+
 def _declaration(folder: Path) -> dict:
-    (path,) = folder.glob("*.yml")
+    """The piece's declaration, by its kind's file name: other YAML beside it is not it."""
+    path = next((folder / n for n in DECLARATIONS if (folder / n).is_file()), None)
+    if path is None:
+        raise ValueError(f"{folder} holds no declaration")
     return yaml_strict.load(path) or {}
 
 
@@ -63,6 +69,12 @@ def _formats(registry: Path) -> list[Path]:
                   if p.is_dir() and p.name != "__pycache__")
 
 
+def _reads(case: Path) -> bool:
+    """Whether the case's expected report is of a file read, not refused."""
+    expected = case / "expected.json"
+    return expected.is_file() and "unreadable" not in json.loads(expected.read_text())
+
+
 def _format(ref: PieceRef, folder: Path, registry: Path) -> list[Problem]:
     where = str(folder)
     problems = []
@@ -80,6 +92,9 @@ def _format(ref: PieceRef, folder: Path, registry: Path) -> list[Problem]:
             problems.append(_problem(where, said, code="MF0540"))
     if not _cases(folder):
         problems.append(_problem(where, "no fixture case to prove it on", code="MF0540"))
+    elif not any(_reads(case) for case in _cases(folder)):
+        problems.append(_problem(where, "no case it reads: every expected report is unreadable, "
+                                        "so nothing shows it reads its own files", code="MF0540"))
     decoys = 0
     for other in _formats(registry):
         if other.name == ref.id:
@@ -107,7 +122,14 @@ def _code_measurer(ref: PieceRef, folder: Path, registry: Path) -> list[Problem]
                                 "piece/golden.yml", code="MF0540")]
     measures = _declaration(folder)["measures"]
     problems = []
-    for example in golden:
+    if not isinstance(golden, list):
+        return [_problem(where, "piece/golden.yml is a list of {format, case, value}",
+                         code="MF0540")]
+    for n, example in enumerate(golden, 1):
+        if not isinstance(example, dict) or {"format", "case", "value"} - set(example):
+            problems.append(_problem(where, f"example {n} needs format, case and value",
+                                     code="MF0540"))
+            continue
         fmt = registry / "measurers" / "formats" / example["format"]
         case = fmt / "piece" / "fixtures" / example["case"]
         if not case.is_dir():
@@ -144,6 +166,8 @@ def _codec(ref: PieceRef, folder: Path, registry: Path) -> list[Problem]:
         fmt = next((f for f in _formats(registry)
                     if inner.endswith(tuple(_declaration(f)["extensions"]))), None)
         if fmt is None:
+            problems.append(_problem(where, f"{sample.name}: no registry format reads "
+                                            f"{inner!r}, so nothing shows it opens", code="MF0540"))
             continue
         request, payloads = harness.request_for(registry, fmt, [(sample.name, raw)], [])
         request = request.model_copy(update={"codec": _ref(folder)})
@@ -154,21 +178,29 @@ def _codec(ref: PieceRef, folder: Path, registry: Path) -> list[Problem]:
     return problems
 
 
-def record_missing(ref: PieceRef, folder: Path, registry: Path) -> list[str]:
+def record_missing(ref: PieceRef, folder: Path,
+                   registry: Path) -> tuple[list[str], list[Problem]]:
     """A format's fixture cases with no `expected.json` get one, from a run: never one that is
-    there. What it writes is a person's to read before it is a golden example; the paths
-    written."""
+    there, and never a report of the sample refused. What it writes is a person's to read before
+    it is a golden example: the paths written, and the samples the piece refused."""
     if ref.kind is not KindName.FORMAT:
-        return []
-    written = []
+        return [], []
+    written: list[str] = []
+    refused: list[Problem] = []
     for case in _cases(folder):
         expected = case / "expected.json"
         if expected.exists():
             continue
         request, payloads = harness.request_for(registry, folder, harness.files_of(case), None)
-        expected.write_text(wire.Report.model_validate(_run(request, payloads)).to_json() + "\n")
+        report = _run(request, payloads)
+        if report.get("unreadable"):
+            refused.append(_problem(str(folder), f"{case.name}: the piece refused its own sample "
+                                                 f"({report['unreadable']}); nothing recorded",
+                                    code="MF0540"))
+            continue
+        expected.write_text(wire.Report.model_validate(report).to_json() + "\n")
         written.append(str(expected.relative_to(folder)))
-    return written
+    return written, refused
 
 
 PROVERS = {KindName.FORMAT: _format, KindName.CODE_MEASURER: _code_measurer,

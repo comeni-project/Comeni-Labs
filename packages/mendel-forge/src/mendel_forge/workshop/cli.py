@@ -31,8 +31,19 @@ def _spec(args) -> dict:
     return spec
 
 
+class _Usage(Exception):
+    pass
+
+
+class _Parser(argparse.ArgumentParser):
+    """A usage error is a refusal like any other: JSON under `--json`, exit 2."""
+
+    def error(self, message: str):
+        raise _Usage(message)
+
+
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="comeni-forge", description=__doc__.splitlines()[0])
+    parser = _Parser(prog="comeni-forge", description=__doc__.splitlines()[0])
     commands = parser.add_subparsers(dest="command", required=True)
     kinds = commands.add_parser("kinds", help="the kinds of piece and their spec fields")
     kinds.add_argument("--json", action="store_true")
@@ -47,8 +58,6 @@ def _parser() -> argparse.ArgumentParser:
     new.add_argument("--measures")
     new.add_argument("--sample", action="append", default=[], type=Path,
                      help="a real file the piece is drafted from and proven on")
-    new.add_argument("--person-sample", action="store_true",
-                     help="the samples are your own files (recorded as such)")
     new.add_argument("--dest", type=Path, help="the folder to write into (default: its id)")
     new.add_argument("--diff", action="store_true",
                      help="when the folder holds files, show what would change; writes nothing")
@@ -73,7 +82,14 @@ def _say(args, data, text: str) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = _parser().parse_args(argv)
+    argv = sys.argv[1:] if argv is None else argv
+    try:
+        args = _parser().parse_args(argv)
+    except _Usage as error:
+        message = f"{error}: see comeni-forge --help"
+        print(json.dumps({"refused": message}) if "--json" in argv else message,
+              file=sys.stdout if "--json" in argv else sys.stderr)
+        return 2
     try:
         if args.command == "kinds":
             found = [k.model_dump() for k in service.kinds()]
@@ -81,8 +97,7 @@ def main(argv: list[str] | None = None) -> int:
                                         for k in found))
             return 0
         if args.command == "new":
-            origin = "person" if args.person_sample else "public"
-            samples = [Sample(name=p.name, data=p.read_bytes(), origin=origin)
+            samples = [Sample(name=p.name, data=p.read_bytes(), origin="public")
                        for p in args.sample]
             made = service.new(args.kind, _spec(args), samples, args.dest or Path(args.id),
                                base=Path.cwd(), diff=args.diff)
