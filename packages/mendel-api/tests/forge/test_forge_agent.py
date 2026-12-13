@@ -27,6 +27,7 @@ def opened(tmp_path, monkeypatch) -> str:
     with session_scope() as db:
         for table in ("forge_pull_request", "forge_test_run",
                       "forge_proposal_event", "forge_proposal_revision", "forge_proposal_item",
+                      "forge_proposal_sample",
                       "forge_proposal_piece", "forge_proposal", "agent_event", "agent_turn",
                       "catalogue_module", "catalogue_sync"):
             db.execute(sa.text(f"DELETE FROM {table}"))

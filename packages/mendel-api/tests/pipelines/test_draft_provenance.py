@@ -118,7 +118,7 @@ def spawned_draft() -> str:
                 "TRUNCATE TABLE agent_turn, agent_event, pipeline_authoring_session, "
                 "agent_conversation, "
                 "forge_proposal_event, forge_proposal_revision, forge_proposal_item, "
-                "forge_proposal_piece, forge_test_run, forge_pull_request, "
+                "forge_proposal_sample, forge_proposal_piece, forge_test_run, forge_pull_request, "
                 "forge_proposal, pipeline_draft, gate_run"
             )
         )
@@ -271,7 +271,7 @@ def test_a_hand_drawn_draft_starts_with_no_sidecar():
                 "TRUNCATE TABLE agent_turn, agent_event, pipeline_authoring_session, "
                 "agent_conversation, "
                 "forge_proposal_event, forge_proposal_revision, forge_proposal_item, "
-                "forge_proposal_piece, forge_test_run, forge_pull_request, "
+                "forge_proposal_sample, forge_proposal_piece, forge_test_run, forge_pull_request, "
                 "forge_proposal, pipeline_draft, gate_run"
             )
         )

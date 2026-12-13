@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import StreamingResponse
 from mendel_forge.history import ModuleDiff
 from mendel_forge.nfcore.history import NfCoreHistory
-from mendel_forge.proposals.draft import Actor, Command, Move
+from mendel_forge.proposals.draft import Actor, Command, Move, Refused
 from mendel_forge.proposals.proposal import Proposal, ProposalEvent
 from mendel_forge.source import SourceUnavailable
 from pydantic import BaseModel, JsonValue
@@ -22,7 +22,7 @@ from mendel_api.agent import conversation, follow, record
 from mendel_api.agent import forge as _forge_kind  # noqa: F401 — registers the forge's kind
 from mendel_api.identity import default_author
 from mendel_api.refusals import REFUSES
-from mendel_api.services.forge import drafting, proposals, publishing, store, testing
+from mendel_api.services.forge import drafting, proposals, publishing, samples, store, testing
 from mendel_api.services.forge.store import ProposalSummary
 from mendel_api.settings import settings
 
@@ -226,6 +226,37 @@ async def merge_proposal(proposal_id: str) -> ForgeProposalView:
 
 
 # --- The conversation with the forge's agent --------------------------------------------------
+
+class AddForgeSample(BaseModel):
+    name: str | None = None
+    """A public file's name, with `data_base64`."""
+    data_base64: str | None = None
+    path: str | None = None
+    """A file of your own, where it lies under a data folder, with `own`."""
+    own: bool = False
+
+
+@router.get("/{proposal_id}/samples", operation_id="listForgeSamples", responses=REFUSES)
+def list_samples(proposal_id: str) -> list[samples.SampleView]:
+    store.load(proposal_id)
+    return samples.listed(proposal_id)
+
+
+@router.post("/{proposal_id}/samples", operation_id="addForgeSample",
+             status_code=status.HTTP_201_CREATED, responses=REFUSES)
+def add_sample(proposal_id: str, body: AddForgeSample) -> samples.SampleView:
+    """A public file kept by its fingerprint, or a file of your own read where it lies."""
+    by = default_author()
+    if body.own:
+        if not body.path:
+            raise Refused(coded("MF0542", "name your file by its path"))
+        return samples.mark_own(proposal_id, body.path, by)
+    if not body.name or body.data_base64 is None:
+        raise Refused(coded("MF0542", "a public sample needs its name and its data"))
+    import base64
+
+    return samples.add_public(proposal_id, body.name, base64.b64decode(body.data_base64), by)
+
 
 class ForgeConversationView(BaseModel):
     """The proposal's conversation, as the chat beside it draws it."""

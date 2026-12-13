@@ -3635,6 +3635,20 @@ MF0541:
   explanation: |
     The scaffold never regenerates in place, so code someone wrote is never lost.
 
+MF0542:
+  emitted_by: api
+  concern: catalogue
+  says: "the forge cannot use that sample"
+  fires_on: [forging]
+  refuses: true
+  fix: |
+    A sample belongs to a codec, format or code measurer. A file of your own is read where it
+    lies, under a data folder this installation reads, and never copied: choose one there, and
+    choose it again if it changed since.
+  explanation: |
+    Your own files stay where they are. The forge records only their fingerprint and where they
+    lie, and their start reaches the model through a door declared for exactly that.
+
 MI0001:
   emitted_by: api
   concern: gates

@@ -746,6 +746,28 @@ class ForgeProposalPiece(Base):
     position: Mapped[int] = mapped_column(Integer)
 
 
+class ForgeProposalSample(Base):
+    """A real file a measuring piece is drafted from and proven on (forge plan for #524).
+    **A person's own file is never copied**: it is recorded where it lies under a data root
+    (`root`, `relative`, server-side only), by its fingerprint; a public one is kept by its
+    fingerprint under the proposal's folder and becomes a fixture."""
+
+    __tablename__ = "forge_proposal_sample"
+
+    proposal: Mapped[str] = mapped_column(
+        String(32), ForeignKey("forge_proposal.id", ondelete="RESTRICT"), primary_key=True)
+    digest: Mapped[str] = mapped_column(String(64), primary_key=True)
+    origin: Mapped[str] = mapped_column(String(8))
+    case: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    root: Mapped[str | None] = mapped_column(Text, nullable=True)
+    relative: Mapped[str | None] = mapped_column(Text, nullable=True)
+    marked_by: Mapped[str] = mapped_column(String(128))
+    marked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+    __table_args__ = (CheckConstraint("origin IN ('public', 'person')", name="origin"),)
+
+
 TOOL_PATH = func.substr(ForgeProposalPiece.ref, len("tool:") + 1)
 """A tool piece's nf-core module path (`tool:star/align` → `star/align`), for joining the
 catalogue; filter on `ref LIKE 'tool:%'` alongside it."""

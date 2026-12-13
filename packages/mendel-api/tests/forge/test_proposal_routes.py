@@ -24,6 +24,7 @@ def client(tmp_path, monkeypatch) -> TestClient:
     with session_scope() as db:
         for table in ("forge_pull_request", "forge_test_run",
                       "forge_proposal_event", "forge_proposal_revision", "forge_proposal_item",
+                      "forge_proposal_sample",
                       "forge_proposal_piece", "forge_proposal", "agent_event", "agent_turn",
                       "catalogue_module", "catalogue_sync"):
             db.execute(sa.text(f"DELETE FROM {table}"))
@@ -180,3 +181,55 @@ def test_an_mcp_clients_spec_is_proposed_as_the_ais_not_decided(client):
                                spec={k: v for k, v in BED.items() if k != "id"})
     item = store.load(opened["proposal_id"]).drafts["format:bed"].items["declaration"]
     assert (item.status.value, item.current.actor.value) == ("proposed", "ai")
+
+
+# --- Samples (forge plan for #524, slice 4) ----------------------------------------------------
+
+def _bed(client) -> str:
+    opened = client.post(BASE, json={"kind": "import", "piece": "format", "id": "bed",
+                                     "spec": BED})
+    assert opened.status_code == 201, opened.text
+    return opened.json()["id"]
+
+
+def test_a_public_sample_is_kept_and_listed(client):
+    import base64
+
+    proposal_id = _bed(client)
+    added = client.post(f"{BASE}/{proposal_id}/samples", json={
+        "name": "a.bed", "data_base64": base64.b64encode(b"chr1\t0\t10\n").decode()})
+    assert added.status_code == 201, added.text
+    [sample] = client.get(f"{BASE}/{proposal_id}/samples").json()
+    assert (sample["origin"], sample["name"], sample["case"]) == ("public", "a.bed", "a")
+
+
+def test_a_persons_file_is_read_in_place_and_listed_by_fingerprint(client, tmp_path, monkeypatch):
+    from mendel_api.settings import settings
+
+    data = tmp_path / "data"
+    data.mkdir()
+    own = data / "patient_17.bed"
+    own.write_bytes(b"chr2\t0\t5\n")
+    monkeypatch.setattr(settings, "data_roots", [data])
+    proposal_id = _bed(client)
+    before = sorted(p for p in settings.forge_cache.rglob("*") if p.is_file())
+    added = client.post(f"{BASE}/{proposal_id}/samples", json={"path": str(own), "own": True})
+    assert added.status_code == 201, added.text
+    after = sorted(p for p in settings.forge_cache.rglob("*") if p.is_file())
+    assert before == after, "a person's file is never copied"
+    [sample] = client.get(f"{BASE}/{proposal_id}/samples").json()
+    assert sample["origin"] == "person" and len(sample["digest"]) == 64
+    assert "patient_17" not in str(sample) and str(data) not in str(sample)
+
+
+def test_a_persons_path_outside_the_data_roots_is_refused(client, tmp_path, monkeypatch):
+    from mendel_api.settings import settings
+
+    monkeypatch.setattr(settings, "data_roots", [tmp_path / "data"])
+    (tmp_path / "data").mkdir()
+    outside = tmp_path / "elsewhere.bed"
+    outside.write_bytes(b"x")
+    proposal_id = _bed(client)
+    refused = client.post(f"{BASE}/{proposal_id}/samples", json={"path": str(outside),
+                                                                 "own": True})
+    assert refused.status_code == 422 and "MF0542" in refused.text
