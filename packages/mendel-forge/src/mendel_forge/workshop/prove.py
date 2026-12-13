@@ -1,0 +1,166 @@
+"""Prove a piece on its golden examples (forge plan for #524): real files, run through the
+inspection runner in its own sandboxed process (`python -m comeni_inspect.run`, memory-capped),
+compared with what the piece says it gives. Every failure is `MF0540`, naming the case.
+
+- **A format** reports exactly each fixture case's `expected.json`, and refuses (by
+  `confirms`) every other format's readable fixture: its decoys.
+- **A code measurer** gives each value its `piece/golden.yml` states, on a registry format's case.
+- **A codec**'s samples start with a declared magic prefix, and open into bytes a registry format
+  reads.
+"""
+
+import io
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import yaml
+from comeni_inspect import harness, wire
+
+from mendel_forge.pieces.checks import Problem, _problem
+from mendel_forge.pieces.kinds import KindName, PieceRef
+
+MEMORY = 512 * 2**20
+TIMEOUT = 30
+REFUSED = "does not start like one"
+
+
+def _declaration(folder: Path) -> dict:
+    (path,) = folder.glob("*.yml")
+    return yaml.safe_load(path.read_text()) or {}
+
+
+def _ref(folder: Path) -> wire.PieceRef:
+    data = _declaration(folder)
+    return wire.PieceRef(id=data["id"], version=data["version"],
+                         path=str(folder / data["entry"]), decided=data.get("decided", {}))
+
+
+def _run(request: wire.Request, payloads: list[bytes]) -> dict:
+    """The report the sandboxed runner gives, as JSON data."""
+    stream = io.BytesIO()
+    wire.write_request(stream, request, payloads)
+    try:
+        done = subprocess.run([sys.executable, "-m", "comeni_inspect.run", "--memory-bytes",
+                               str(MEMORY)], input=stream.getvalue(), capture_output=True,
+                              timeout=TIMEOUT, check=False)
+    except subprocess.TimeoutExpired:
+        return {"unreadable": f"it ran past {TIMEOUT} s"}
+    try:
+        return json.loads(done.stdout.decode() or "{}")
+    except json.JSONDecodeError:
+        return {"unreadable": f"the runner failed: {done.stderr.decode()[-200:]}"}
+
+
+def _cases(folder: Path) -> list[Path]:
+    fixtures = folder / "piece" / "fixtures"
+    return sorted(p for p in fixtures.iterdir() if p.is_dir()) if fixtures.is_dir() else []
+
+
+def _formats(registry: Path) -> list[Path]:
+    return sorted(p for p in (registry / "measurers" / "formats").glob("*")
+                  if p.is_dir() and p.name != "__pycache__")
+
+
+def _format(ref: PieceRef, folder: Path, registry: Path) -> list[Problem]:
+    where = str(folder)
+    problems = []
+    for case in _cases(folder):
+        expected = case / "expected.json"
+        if not expected.is_file():
+            problems.append(_problem(where, f"{case.name}: no expected.json to prove it on",
+                                     "MF0540"))
+            continue
+        request, payloads = harness.request_for(registry, folder, harness.files_of(case), None)
+        got = _run(request, payloads)
+        if got != json.loads(expected.read_text()):
+            problems.append(_problem(where, f"{case.name}: the report differs from "
+                                            f"expected.json: {json.dumps(got)[:300]}", "MF0540"))
+    if not _cases(folder):
+        problems.append(_problem(where, "no fixture case to prove it on", "MF0540"))
+    decoys = 0
+    for other in _formats(registry):
+        if other.name == ref.id:
+            continue
+        for case in _cases(other):
+            expected = case / "expected.json"
+            if not expected.is_file() or "unreadable" in json.loads(expected.read_text()):
+                continue  # a case that is not its format's file is no decoy
+            decoys += 1
+            request, payloads = harness.request_for(registry, folder, harness.files_of(case), [])
+            if REFUSED not in (_run(request, payloads).get("unreadable") or ""):
+                problems.append(_problem(where, f"decoy {other.name}/{case.name}: it reads "
+                                                "another format's file as its own", "MF0540"))
+    if decoys == 0:
+        problems.append(_problem(where, "no other format's file to refuse", "MF0540"))
+    return problems
+
+
+def _code_measurer(ref: PieceRef, folder: Path, registry: Path) -> list[Problem]:
+    where = str(folder / "piece" / "golden.yml")
+    golden_file = folder / "piece" / "golden.yml"
+    golden = (yaml.safe_load(golden_file.read_text()) if golden_file.is_file() else None) or []
+    if not golden:
+        return [_problem(where, "no golden example: list {format, case, value} in "
+                                "piece/golden.yml", "MF0540")]
+    measures = _declaration(folder)["measures"]
+    problems = []
+    for example in golden:
+        fmt = registry / "measurers" / "formats" / example["format"]
+        case = fmt / "piece" / "fixtures" / example["case"]
+        if not case.is_dir():
+            problems.append(_problem(where, f"{example['format']}/{example['case']}: no such "
+                                            "case", "MF0540"))
+            continue
+        request, payloads = harness.request_for(registry, fmt, harness.files_of(case), [])
+        request = request.model_copy(update={"measures": [_ref(folder)]})
+        fact = _run(request, payloads).get("facts", {}).get(measures, {})
+        if fact.get("value") != example["value"]:
+            got = fact.get("value", fact.get("undetermined", "nothing"))
+            problems.append(_problem(where, f"{example['format']}/{example['case']}: gave "
+                                            f"{got!r}, the example says {example['value']!r}",
+                                     "MF0540"))
+    return problems
+
+
+def _codec(ref: PieceRef, folder: Path, registry: Path) -> list[Problem]:
+    where = str(folder)
+    data = _declaration(folder)
+    magic = [bytes.fromhex(m) for m in data.get("magic", [])]
+    samples = [f for case in _cases(folder) for f in sorted(case.iterdir()) if f.is_file()]
+    if not samples:
+        return [_problem(where, "no sample to prove it on", "MF0540")]
+    problems = []
+    for sample in samples:
+        raw = sample.read_bytes()
+        if magic and not any(raw.startswith(m) for m in magic):
+            problems.append(_problem(where, f"{sample.name}: does not start with its magic",
+                                     "MF0540"))
+            continue
+        inner = next((sample.name.removesuffix(e) for e in data["extensions"]
+                      if sample.name.endswith(e)), sample.name)
+        fmt = next((f for f in _formats(registry)
+                    if inner.endswith(tuple(_declaration(f)["extensions"]))), None)
+        if fmt is None:
+            continue
+        request, payloads = harness.request_for(registry, fmt, [(sample.name, raw)], [])
+        request = request.model_copy(update={"codec": _ref(folder)})
+        report = _run(request, payloads)
+        if report.get("unreadable"):
+            problems.append(_problem(where, f"{sample.name}: did not open into a "
+                                            f"{fmt.name}: {report['unreadable']}", "MF0540"))
+    return problems
+
+
+PROVERS = {KindName.FORMAT: _format, KindName.CODE_MEASURER: _code_measurer,
+           KindName.CODEC: _codec}
+
+
+def prove(ref: PieceRef, folder: Path, registry: Path) -> list[Problem]:
+    """Every golden example of the piece at `folder` that does not hold, against `registry`'s
+    other pieces; empty when they all do."""
+    prover = PROVERS.get(ref.kind)
+    if prover is None:
+        return [_problem(str(folder), f"a {ref.kind.value} is not proven here yet", "MF0540")]
+    return prover(ref, folder, registry)

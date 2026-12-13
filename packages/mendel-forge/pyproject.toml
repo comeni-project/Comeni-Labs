@@ -24,6 +24,7 @@ classifiers = [
 dependencies = [
   "comeni-core>=0.0.1",
   "comeni-flow>=0.0.1",
+  "comeni-inspect>=0.0.1",
   "comeni-vendor>=0.0.1",
   "mendel-compiler>=0.0.3",
   "mendel-resolver>=0.0.1",
