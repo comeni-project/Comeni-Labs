@@ -68,6 +68,7 @@ def test_every_operation_is_named_by_hand():
         ("/api/forge/proposals/{proposal_id}/samples", "get"): "listForgeSamples",
         ("/api/forge/proposals/{proposal_id}/samples", "post"): "addForgeSample",
         ("/api/forge/proposals/{proposal_id}/record", "post"): "recordForgeExpected",
+        ("/api/forge/proposals/{proposal_id}/samples/{digest}", "delete"): "removeForgeSample",
         ("/api/forge/proposals/{proposal_id}/items", "post"): "decideProposalItem",
         ("/api/forge/proposals/{proposal_id}/accept-unchanged", "post"): "acceptUnchanged",
         ("/api/forge/proposals/{proposal_id}/assemble", "post"): "assembleProposal",

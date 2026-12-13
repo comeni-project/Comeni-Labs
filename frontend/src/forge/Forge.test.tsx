@@ -129,6 +129,8 @@ it("a measuring piece's samples: a public one by name, your own by fingerprint, 
   fireEvent.click(within(region).getByRole("button", { name: "Add a public file" }));
   await vi.waitFor(() => expect(calls.filter((c) => c.url.endsWith("/samples") && c.method === "POST").map((c) => c.body))
     .toContainEqual({ url: "https://example.org/a.tsv" }));
+  fireEvent.click(within(region).getAllByRole("button", { name: "Remove" })[1]);
+  await vi.waitFor(() => expect(calls.some((c) => c.method === "DELETE" && c.url.endsWith(`/samples/${"e".repeat(64)}`))).toBe(true));
   fireEvent.click(within(region).getByRole("button", { name: "Record expected reports" }));
   await vi.waitFor(() => expect(calls.some((c) => c.url.endsWith("/record") && c.method === "POST")).toBe(true));
 });

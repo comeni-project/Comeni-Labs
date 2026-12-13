@@ -196,7 +196,9 @@ def test_a_public_sample_is_fetched_kept_and_listed(client, monkeypatch):
     from mendel_api.services.forge import samples
 
     fetched = []
-    monkeypatch.setattr(samples, "fetch", lambda url: fetched.append(url) or b"chr1\t0\t10\n")
+    monkeypatch.setattr(samples, "_download",
+                        lambda url: fetched.append(url) or b"chr1\t0\t10\n")
+    monkeypatch.setattr(samples, "_public_host", lambda host: None)
     proposal_id = _bed(client)
     added = client.post(f"{BASE}/{proposal_id}/samples", json={
         "url": "https://raw.githubusercontent.com/nf-core/test-datasets/x/a.bed"})
@@ -236,4 +238,18 @@ def test_a_persons_path_outside_the_data_roots_is_refused(client, tmp_path, monk
     proposal_id = _bed(client)
     refused = client.post(f"{BASE}/{proposal_id}/samples", json={"path": str(outside),
                                                                  "own": True})
+    assert refused.status_code == 422 and "MF0542" in refused.text
+
+
+@pytest.mark.parametrize("url", ["https://127.0.0.1/a.tsv", "https://localhost/a.tsv",
+                                 "https://169.254.169.254/latest/meta-data",
+                                 "https://10.0.0.5/a.tsv"])
+def test_a_public_sample_never_comes_from_an_internal_address(client, url, monkeypatch):
+    """Final review (slice 4): the server fetches only from public hosts, checked before any
+    connection (the download itself is stubbed: only the address check can refuse)."""
+    from mendel_api.services.forge import samples
+
+    monkeypatch.setattr(samples, "_download", lambda url: b"x\n")
+    proposal_id = _bed(client)
+    refused = client.post(f"{BASE}/{proposal_id}/samples", json={"url": url})
     assert refused.status_code == 422 and "MF0542" in refused.text

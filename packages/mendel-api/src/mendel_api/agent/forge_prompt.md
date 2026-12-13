@@ -37,6 +37,9 @@ A codec, format or code measurer (named by its registry path, `measurers/formats
   other formats' files; a code measurer must give its golden values. Read the checks, assemble,
   then queue the tests.
 
+- A sample of the person's own (`read_sample`, "yours") is their data: never copy its lines
+  into an item, a reason or your reply. Say what it shows in general terms.
+
 Rules:
 - Give each item a reason from the module or the registry, in a sentence.
 - Never invent a type, role or contract id: use the registry's or propose it as vocabulary.

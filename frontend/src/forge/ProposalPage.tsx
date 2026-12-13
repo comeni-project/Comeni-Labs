@@ -118,7 +118,7 @@ function Samples({ id }: { id: string }) {
   const actions = useSampleActions(id);
   const [path, setPath] = useState("");
   const [url, setUrl] = useState("");
-  const failed = [actions.add, actions.record].find((a) => a.isError);
+  const failed = [actions.add, actions.remove, actions.record].find((a) => a.isError);
   return (
     <section aria-label="Samples" className={panel}>
       <h2 className={heading}>Samples</h2>
@@ -129,6 +129,7 @@ function Samples({ id }: { id: string }) {
               ? <span className="font-data">{s.name}</span>
               : <span className="font-data">your file {s.digest.slice(0, 12)}</span>}
             <span className="text-ink-3">{s.origin === "public" ? "public, kept as a fixture" : "yours, read where it lies"}</span>
+            <button type="button" className={`${quiet} ml-auto`} onClick={() => actions.remove.mutate(s.digest)}>Remove</button>
           </li>
         ))}
         {listed.data?.length === 0 && <li className="text-ink-2">No sample yet: the piece is proven on real files.</li>}

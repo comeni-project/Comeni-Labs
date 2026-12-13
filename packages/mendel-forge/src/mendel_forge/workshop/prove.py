@@ -219,21 +219,27 @@ def prove_on(ref: PieceRef, folder: Path, registry: Path, label: str,
     folder, registry = folder.resolve(), registry.resolve()
     declared = _declaration(folder)
     name = f"sample{declared['extensions'][0]}" if declared.get("extensions") else "sample"
+    said = [_problem(str(folder), f"{label}: the piece did not read it", code="MF0540")]
+    # **What the piece or the runner says about a person's file is never repeated**: a piece's
+    # own error may quote the file. Only that it did not read it is said.
     if ref.kind is KindName.FORMAT:
         request, payloads = harness.request_for(registry, folder, [(name, data)], [])
-    elif ref.kind is KindName.CODEC:
-        fmt = next((f for f in _formats(registry)), None)
-        if fmt is None:
-            return []
-        request, payloads = harness.request_for(registry, fmt, [(name, data)], [])
-        request = request.model_copy(update={"codec": _ref(folder)})
-    else:
-        return []
-    report = _run(request, payloads)
-    if report.get("unreadable"):
-        return [_problem(str(folder), f"{label}: {report['unreadable'].replace(name, 'it')}",
-                         code="MF0540")]
-    return []
+        return said if _run(_head(request), payloads).get("unreadable") else []
+    if ref.kind is KindName.CODEC:
+        for fmt in _formats(registry):
+            request, payloads = harness.request_for(registry, fmt, [(name, data)], [])
+            request = _head(request.model_copy(update={"codec": _ref(folder)}))
+            if not _run(request, payloads).get("unreadable"):
+                return []
+        return said
+    return [_problem(str(folder), f"{label}: a {ref.kind.value} is proven on public samples "
+                                  "only", code="MF0540")]
+
+
+def _head(request: wire.Request) -> wire.Request:
+    """A person's file is read from its start, as an upload's head is: not whole."""
+    return request.model_copy(update={"files": [f.model_copy(update={"whole": False})
+                                                for f in request.files]})
 
 
 PROVERS = {KindName.FORMAT: _format, KindName.CODE_MEASURER: _code_measurer,

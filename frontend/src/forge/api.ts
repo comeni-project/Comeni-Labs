@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { get, post } from "../api/client";
+import { get, post, remove } from "../api/client";
 import type { components } from "../api/schema";
 
 type S = components["schemas"];
@@ -91,6 +91,10 @@ export function useSampleActions(id: string) {
     add: useMutation({
       mutationFn: (body: { url: string } | { path: string; own: true }) =>
         post<ForgeSample>(`/forge/proposals/${id}/samples`, body),
+      onSuccess: refresh,
+    }),
+    remove: useMutation({
+      mutationFn: (digest: string) => remove(`/forge/proposals/${id}/samples/${digest}`),
       onSuccess: refresh,
     }),
     record: useMutation({

@@ -258,6 +258,13 @@ def add_sample(proposal_id: str, body: AddForgeSample) -> samples.SampleView:
     return samples.add_public(proposal_id, name, samples.fetch(body.url), by)
 
 
+@router.delete("/{proposal_id}/samples/{digest}", operation_id="removeForgeSample",
+               status_code=status.HTTP_204_NO_CONTENT, responses=REFUSES)
+def remove_sample(proposal_id: str, digest: str) -> None:
+    """A stale or wrong sample taken off; a file of your own is untouched where it lies."""
+    samples.remove(proposal_id, digest)
+
+
 @router.post("/{proposal_id}/record", operation_id="recordForgeExpected", responses=REFUSES)
 def record_expected(proposal_id: str) -> ForgeProposalView:
     """Each public sample with no expected report gets one from a run, proposed for you to read."""

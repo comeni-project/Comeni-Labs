@@ -399,3 +399,55 @@ def test_a_persons_file_the_format_refuses_fails_by_its_fingerprint(fakes, tmp_p
     proposal = store.load(proposal_id)
     assert not proposal.tests.passed
     assert own.digest[:12] in proposal.tests.says and "patient" not in proposal.tests.says
+
+
+def test_a_moved_own_file_says_so_without_its_path(fakes, tmp_path, monkeypatch):
+    """Final review (slice 4): a path under the data roots may hold a sample's name."""
+    from mendel_api.services.forge import samples
+
+    data = tmp_path / "data"
+    (data / "patient_17").mkdir(parents=True)
+    own = data / "patient_17" / "s.tsv"
+    own.write_bytes(b"c1\tACGT\n")
+    monkeypatch.setattr(settings, "data_roots", [data])
+    proposal_id = _seqtab()
+    samples.mark_own(proposal_id, str(own), "ana")
+    own.unlink()
+    _approve_all(proposal_id, "format:seqtab")
+    proposals.assemble(proposal_id)
+    _tested(proposal_id)
+    proposal = store.load(proposal_id)
+    assert not proposal.tests.passed and "patient" not in (proposal.failure or "")
+    assert "no longer where you chose it" in proposal.failure
+
+
+def test_what_the_piece_says_about_a_persons_file_stays_out_of_the_failure(fakes, tmp_path,
+                                                                            monkeypatch):
+    from mendel_api.services.forge import samples
+
+    data = tmp_path / "data"
+    data.mkdir()
+    (data / "s.tsv").write_bytes(b"SECRET_READ_NAME not a table\n")
+    monkeypatch.setattr(settings, "data_roots", [data])
+    proposal_id = _seqtab()
+    samples.mark_own(proposal_id, str(data / "s.tsv"), "ana")
+    item = store.load(proposal_id).drafts["format:seqtab"].items["code:seqtab.py"]
+    leaky = item.value.replace("def confirms(first: bytes) -> bool:",
+                               "def confirms(first: bytes) -> bool:\n"
+                               "    raise ValueError(first[:40].decode())")
+    proposals.change(proposal_id, "format:seqtab", Command(
+        move=Move.CHANGE, actor=Actor.PERSON, item="code:seqtab.py", value=leaky,
+        expected=item.current.n, by="ana"))
+    _approve_all(proposal_id, "format:seqtab")
+    proposals.assemble(proposal_id)
+    _tested(proposal_id)
+    assert "SECRET_READ_NAME" not in (store.load(proposal_id).failure or "")
+
+
+def test_a_sample_can_be_removed(fakes):
+    from mendel_api.services.forge import samples
+
+    proposal_id = _seqtab()
+    added = samples.add_public(proposal_id, "a.tsv", b"c1\tACGT\n", "ana")
+    samples.remove(proposal_id, added.digest)
+    assert samples.rows(proposal_id) == []

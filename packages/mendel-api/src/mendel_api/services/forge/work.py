@@ -162,9 +162,9 @@ class MeasuringWork:
                 continue
             label = f"your file {row.digest[:12]}"
             try:
-                data = samples.read(row)
-            except (Refused, ValueError, OSError) as error:
-                problems.append(_said(f"{label}: {error}"))
+                data = samples.read(row, samples.PROOF_BYTES)
+            except Refused as error:  # its own words never name the file
+                problems.append(_said(str(error)))
                 continue
             problems += [p for ref in self.refs(proposal)
                          for p in prove_on(ref, out / self._place(ref), active_registry(), label,

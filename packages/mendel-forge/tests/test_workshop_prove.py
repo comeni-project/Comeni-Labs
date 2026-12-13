@@ -85,3 +85,14 @@ def test_the_proof_does_not_see_the_servers_environment(tmp_path, monkeypatch):
         signature, f"{signature}\n    if gzip.os.environ.get('FORGE_SECRET'):\n"
                    "        raise ValueError('it saw the secret')"))
     assert prove(PieceRef(kind="format", id="fasta"), folder, REGISTRY) == []
+
+
+def test_a_codec_proves_on_a_persons_file_when_any_format_reads_it(tmp_path):
+    """Final review (slice 4): a person's `.fq.gz` is opened and read by FASTQ, not failed for
+    not being the registry's first format."""
+    from mendel_forge.workshop.prove import prove_on
+
+    folder = _copy(tmp_path, "codecs", "gzip")
+    fq = MEASURERS / "formats" / "fastq" / "piece" / "fixtures" / "few" / "f.fq"
+    assert prove_on(PieceRef(kind="codec", id="gzip"), folder, REGISTRY, "your file x",
+                    gzip.compress(fq.read_bytes())) == []

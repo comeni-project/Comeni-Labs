@@ -57,7 +57,8 @@ def test_mcp_lists_the_same_tools_as_the_agents():
     from mendel_api.agent.forge import FORGE
 
     listed = {tool.name for tool in asyncio.run(served.server.list_tools())}
-    forge = {f"forge_{t.name}" for t in FORGE.toolset}
+    # A sample's start crosses only the `forge_sample` door, never an MCP client (#524 slice 4).
+    forge = {f"forge_{t.name}" for t in FORGE.toolset if t.name != "read_sample"}
     assert listed == set(TOOLS) | {"open_draft"} | forge | {"open_proposal", "piece_kinds"}
     assert not {n for n in listed if any(v in n for v in ("publish", "merge", "accept", "close"))}
 

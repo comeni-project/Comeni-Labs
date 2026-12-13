@@ -166,6 +166,8 @@ def _serve_forge() -> None:
                     description="The kinds of registry piece the forge drafts (tool, codec, "
                                 "format, code_measurer) and each one's declared fields.")
     for tool in FORGE.toolset:
+        if tool.name == "read_sample":
+            continue  # a sample's start crosses only the `forge_sample` door, to the forge's model
         server.add_tool(_forge_served(tool), name=f"forge_{tool.name}",
                         description=tool.description)
 
