@@ -620,3 +620,19 @@ worker; a person's broken change caught by its expected reports and decoys.
   file, a quoted version, the bump after the digest, `read_checks` without fixtures, PR labels,
   `_can_test`'s order, `propose` without credentials, strings edited as text, a whole-file
   strike-through, unchanged items re-proposed.
+
+**Slice 4 (2026-12-13), done; the plan is complete.** `make check` 4454 passed; `make guards`
+passed; frontend forge 8/8. Walked with the real model: a new format drafted by the agent, its
+tests refusing to run unapproved code, an own file marked (listed by fingerprint), a public FASTA
+fetched from nf-core test-datasets, the agent reading the own file through `forge_sample`.
+- Operator's decision: a person's own file is read in place, never copied.
+- Ruling: a public sample comes from an `https://` address on a public host, never an upload.
+- Ruling: the door switches to `forge_sample` by what the conversation holds; the record keeps a
+  sample's view as a stub; MCP never serves `read_sample`.
+- Fixed on the walk: `read_sample` took only a full fingerprint; the record stored a file's start.
+- Final review fixed: a moved file's path in failures, a piece's words about a person's file,
+  `read_sample` over MCP, whole-file reads, a codec's proof and stale samples (remove), SSRF.
+  Open for the operator: a confirmation before publishing a proposal whose conversation read a
+  person's sample. Deferred minors: URL-derived sample names, the fetch's total deadline, the
+  head's own limit at the boundary, a code measurer's own sample, the codec magic for an own
+  file, other OSErrors while marking.
