@@ -567,16 +567,20 @@ views {
     exclude * where tag is #crosscutting or tag is #test_support or tag is #migrations
     include comeni.lib.comeni_inspect, comeni.lib.comeni_inspect.*
     group 'Used by' {
-      include comeni.app.mendel_api
+      include comeni.app.mendel_api, comeni.lib.mendel_forge
     }
     rank source {
-      comeni.app.mendel_api
+      comeni.app.mendel_api, comeni.lib.mendel_forge
     }
-    style comeni.app.mendel_api {
+    style comeni.app.mendel_api, comeni.lib.mendel_forge {
       size xsmall
     }
     exclude comeni.lib.comeni_inspect -> comeni.app.mendel_api, comeni.lib.comeni_inspect -> comeni.app.mendel_api.*, comeni.lib.comeni_inspect.* -> comeni.app.mendel_api, comeni.lib.comeni_inspect.* -> comeni.app.mendel_api.*
+    exclude comeni.lib.comeni_inspect -> comeni.lib.mendel_forge, comeni.lib.comeni_inspect -> comeni.lib.mendel_forge.*, comeni.lib.comeni_inspect.* -> comeni.lib.mendel_forge, comeni.lib.comeni_inspect.* -> comeni.lib.mendel_forge.*
     exclude comeni.app.mendel_api -> comeni.lib.comeni_inspect, comeni.app.mendel_api -> comeni.lib.comeni_inspect.*, comeni.app.mendel_api.* -> comeni.lib.comeni_inspect, comeni.app.mendel_api.* -> comeni.lib.comeni_inspect.*
+    exclude comeni.app.mendel_api -> comeni.lib.mendel_forge, comeni.app.mendel_api -> comeni.lib.mendel_forge.*, comeni.app.mendel_api.* -> comeni.lib.mendel_forge, comeni.app.mendel_api.* -> comeni.lib.mendel_forge.*
+    exclude comeni.lib.mendel_forge -> comeni.lib.comeni_inspect, comeni.lib.mendel_forge -> comeni.lib.comeni_inspect.*, comeni.lib.mendel_forge.* -> comeni.lib.comeni_inspect, comeni.lib.mendel_forge.* -> comeni.lib.comeni_inspect.*
+    exclude comeni.lib.mendel_forge -> comeni.app.mendel_api, comeni.lib.mendel_forge -> comeni.app.mendel_api.*, comeni.lib.mendel_forge.* -> comeni.app.mendel_api, comeni.lib.mendel_forge.* -> comeni.app.mendel_api.*
     autoLayout TopBottom 110 50
   }
 
@@ -746,42 +750,54 @@ views {
       comeni.app.mendel_api
     }
     group 'Uses' {
-      include comeni.lib.comeni_core, comeni.lib.comeni_vendor, comeni.lib.mendel_compiler, comeni.lib.mendel_resolver
+      include comeni.lib.comeni_core, comeni.lib.comeni_inspect, comeni.lib.comeni_vendor, comeni.lib.mendel_compiler, comeni.lib.mendel_resolver
     }
     rank sink {
-      comeni.lib.comeni_core, comeni.lib.comeni_vendor, comeni.lib.mendel_compiler, comeni.lib.mendel_resolver
+      comeni.lib.comeni_core, comeni.lib.comeni_inspect, comeni.lib.comeni_vendor, comeni.lib.mendel_compiler, comeni.lib.mendel_resolver
     }
-    style comeni.app.mendel_api, comeni.lib.comeni_core, comeni.lib.comeni_vendor, comeni.lib.mendel_compiler, comeni.lib.mendel_resolver {
+    style comeni.app.mendel_api, comeni.lib.comeni_core, comeni.lib.comeni_inspect, comeni.lib.comeni_vendor, comeni.lib.mendel_compiler, comeni.lib.mendel_resolver {
       size xsmall
     }
     exclude comeni.lib.mendel_forge -> comeni.app.mendel_api, comeni.lib.mendel_forge -> comeni.app.mendel_api.*, comeni.lib.mendel_forge.* -> comeni.app.mendel_api, comeni.lib.mendel_forge.* -> comeni.app.mendel_api.*
     exclude comeni.lib.mendel_forge -> comeni.lib.comeni_core, comeni.lib.mendel_forge -> comeni.lib.comeni_core.*, comeni.lib.mendel_forge.* -> comeni.lib.comeni_core, comeni.lib.mendel_forge.* -> comeni.lib.comeni_core.*
+    exclude comeni.lib.mendel_forge -> comeni.lib.comeni_inspect, comeni.lib.mendel_forge -> comeni.lib.comeni_inspect.*, comeni.lib.mendel_forge.* -> comeni.lib.comeni_inspect, comeni.lib.mendel_forge.* -> comeni.lib.comeni_inspect.*
     exclude comeni.lib.mendel_forge -> comeni.lib.comeni_vendor, comeni.lib.mendel_forge -> comeni.lib.comeni_vendor.*, comeni.lib.mendel_forge.* -> comeni.lib.comeni_vendor, comeni.lib.mendel_forge.* -> comeni.lib.comeni_vendor.*
     exclude comeni.lib.mendel_forge -> comeni.lib.mendel_compiler, comeni.lib.mendel_forge -> comeni.lib.mendel_compiler.*, comeni.lib.mendel_forge.* -> comeni.lib.mendel_compiler, comeni.lib.mendel_forge.* -> comeni.lib.mendel_compiler.*
     exclude comeni.lib.mendel_forge -> comeni.lib.mendel_resolver, comeni.lib.mendel_forge -> comeni.lib.mendel_resolver.*, comeni.lib.mendel_forge.* -> comeni.lib.mendel_resolver, comeni.lib.mendel_forge.* -> comeni.lib.mendel_resolver.*
     exclude comeni.app.mendel_api -> comeni.lib.mendel_forge, comeni.app.mendel_api -> comeni.lib.mendel_forge.*, comeni.app.mendel_api.* -> comeni.lib.mendel_forge, comeni.app.mendel_api.* -> comeni.lib.mendel_forge.*
     exclude comeni.app.mendel_api -> comeni.lib.comeni_core, comeni.app.mendel_api -> comeni.lib.comeni_core.*, comeni.app.mendel_api.* -> comeni.lib.comeni_core, comeni.app.mendel_api.* -> comeni.lib.comeni_core.*
+    exclude comeni.app.mendel_api -> comeni.lib.comeni_inspect, comeni.app.mendel_api -> comeni.lib.comeni_inspect.*, comeni.app.mendel_api.* -> comeni.lib.comeni_inspect, comeni.app.mendel_api.* -> comeni.lib.comeni_inspect.*
     exclude comeni.app.mendel_api -> comeni.lib.comeni_vendor, comeni.app.mendel_api -> comeni.lib.comeni_vendor.*, comeni.app.mendel_api.* -> comeni.lib.comeni_vendor, comeni.app.mendel_api.* -> comeni.lib.comeni_vendor.*
     exclude comeni.app.mendel_api -> comeni.lib.mendel_compiler, comeni.app.mendel_api -> comeni.lib.mendel_compiler.*, comeni.app.mendel_api.* -> comeni.lib.mendel_compiler, comeni.app.mendel_api.* -> comeni.lib.mendel_compiler.*
     exclude comeni.app.mendel_api -> comeni.lib.mendel_resolver, comeni.app.mendel_api -> comeni.lib.mendel_resolver.*, comeni.app.mendel_api.* -> comeni.lib.mendel_resolver, comeni.app.mendel_api.* -> comeni.lib.mendel_resolver.*
     exclude comeni.lib.comeni_core -> comeni.lib.mendel_forge, comeni.lib.comeni_core -> comeni.lib.mendel_forge.*, comeni.lib.comeni_core.* -> comeni.lib.mendel_forge, comeni.lib.comeni_core.* -> comeni.lib.mendel_forge.*
     exclude comeni.lib.comeni_core -> comeni.app.mendel_api, comeni.lib.comeni_core -> comeni.app.mendel_api.*, comeni.lib.comeni_core.* -> comeni.app.mendel_api, comeni.lib.comeni_core.* -> comeni.app.mendel_api.*
+    exclude comeni.lib.comeni_core -> comeni.lib.comeni_inspect, comeni.lib.comeni_core -> comeni.lib.comeni_inspect.*, comeni.lib.comeni_core.* -> comeni.lib.comeni_inspect, comeni.lib.comeni_core.* -> comeni.lib.comeni_inspect.*
     exclude comeni.lib.comeni_core -> comeni.lib.comeni_vendor, comeni.lib.comeni_core -> comeni.lib.comeni_vendor.*, comeni.lib.comeni_core.* -> comeni.lib.comeni_vendor, comeni.lib.comeni_core.* -> comeni.lib.comeni_vendor.*
     exclude comeni.lib.comeni_core -> comeni.lib.mendel_compiler, comeni.lib.comeni_core -> comeni.lib.mendel_compiler.*, comeni.lib.comeni_core.* -> comeni.lib.mendel_compiler, comeni.lib.comeni_core.* -> comeni.lib.mendel_compiler.*
     exclude comeni.lib.comeni_core -> comeni.lib.mendel_resolver, comeni.lib.comeni_core -> comeni.lib.mendel_resolver.*, comeni.lib.comeni_core.* -> comeni.lib.mendel_resolver, comeni.lib.comeni_core.* -> comeni.lib.mendel_resolver.*
+    exclude comeni.lib.comeni_inspect -> comeni.lib.mendel_forge, comeni.lib.comeni_inspect -> comeni.lib.mendel_forge.*, comeni.lib.comeni_inspect.* -> comeni.lib.mendel_forge, comeni.lib.comeni_inspect.* -> comeni.lib.mendel_forge.*
+    exclude comeni.lib.comeni_inspect -> comeni.app.mendel_api, comeni.lib.comeni_inspect -> comeni.app.mendel_api.*, comeni.lib.comeni_inspect.* -> comeni.app.mendel_api, comeni.lib.comeni_inspect.* -> comeni.app.mendel_api.*
+    exclude comeni.lib.comeni_inspect -> comeni.lib.comeni_core, comeni.lib.comeni_inspect -> comeni.lib.comeni_core.*, comeni.lib.comeni_inspect.* -> comeni.lib.comeni_core, comeni.lib.comeni_inspect.* -> comeni.lib.comeni_core.*
+    exclude comeni.lib.comeni_inspect -> comeni.lib.comeni_vendor, comeni.lib.comeni_inspect -> comeni.lib.comeni_vendor.*, comeni.lib.comeni_inspect.* -> comeni.lib.comeni_vendor, comeni.lib.comeni_inspect.* -> comeni.lib.comeni_vendor.*
+    exclude comeni.lib.comeni_inspect -> comeni.lib.mendel_compiler, comeni.lib.comeni_inspect -> comeni.lib.mendel_compiler.*, comeni.lib.comeni_inspect.* -> comeni.lib.mendel_compiler, comeni.lib.comeni_inspect.* -> comeni.lib.mendel_compiler.*
+    exclude comeni.lib.comeni_inspect -> comeni.lib.mendel_resolver, comeni.lib.comeni_inspect -> comeni.lib.mendel_resolver.*, comeni.lib.comeni_inspect.* -> comeni.lib.mendel_resolver, comeni.lib.comeni_inspect.* -> comeni.lib.mendel_resolver.*
     exclude comeni.lib.comeni_vendor -> comeni.lib.mendel_forge, comeni.lib.comeni_vendor -> comeni.lib.mendel_forge.*, comeni.lib.comeni_vendor.* -> comeni.lib.mendel_forge, comeni.lib.comeni_vendor.* -> comeni.lib.mendel_forge.*
     exclude comeni.lib.comeni_vendor -> comeni.app.mendel_api, comeni.lib.comeni_vendor -> comeni.app.mendel_api.*, comeni.lib.comeni_vendor.* -> comeni.app.mendel_api, comeni.lib.comeni_vendor.* -> comeni.app.mendel_api.*
     exclude comeni.lib.comeni_vendor -> comeni.lib.comeni_core, comeni.lib.comeni_vendor -> comeni.lib.comeni_core.*, comeni.lib.comeni_vendor.* -> comeni.lib.comeni_core, comeni.lib.comeni_vendor.* -> comeni.lib.comeni_core.*
+    exclude comeni.lib.comeni_vendor -> comeni.lib.comeni_inspect, comeni.lib.comeni_vendor -> comeni.lib.comeni_inspect.*, comeni.lib.comeni_vendor.* -> comeni.lib.comeni_inspect, comeni.lib.comeni_vendor.* -> comeni.lib.comeni_inspect.*
     exclude comeni.lib.comeni_vendor -> comeni.lib.mendel_compiler, comeni.lib.comeni_vendor -> comeni.lib.mendel_compiler.*, comeni.lib.comeni_vendor.* -> comeni.lib.mendel_compiler, comeni.lib.comeni_vendor.* -> comeni.lib.mendel_compiler.*
     exclude comeni.lib.comeni_vendor -> comeni.lib.mendel_resolver, comeni.lib.comeni_vendor -> comeni.lib.mendel_resolver.*, comeni.lib.comeni_vendor.* -> comeni.lib.mendel_resolver, comeni.lib.comeni_vendor.* -> comeni.lib.mendel_resolver.*
     exclude comeni.lib.mendel_compiler -> comeni.lib.mendel_forge, comeni.lib.mendel_compiler -> comeni.lib.mendel_forge.*, comeni.lib.mendel_compiler.* -> comeni.lib.mendel_forge, comeni.lib.mendel_compiler.* -> comeni.lib.mendel_forge.*
     exclude comeni.lib.mendel_compiler -> comeni.app.mendel_api, comeni.lib.mendel_compiler -> comeni.app.mendel_api.*, comeni.lib.mendel_compiler.* -> comeni.app.mendel_api, comeni.lib.mendel_compiler.* -> comeni.app.mendel_api.*
     exclude comeni.lib.mendel_compiler -> comeni.lib.comeni_core, comeni.lib.mendel_compiler -> comeni.lib.comeni_core.*, comeni.lib.mendel_compiler.* -> comeni.lib.comeni_core, comeni.lib.mendel_compiler.* -> comeni.lib.comeni_core.*
+    exclude comeni.lib.mendel_compiler -> comeni.lib.comeni_inspect, comeni.lib.mendel_compiler -> comeni.lib.comeni_inspect.*, comeni.lib.mendel_compiler.* -> comeni.lib.comeni_inspect, comeni.lib.mendel_compiler.* -> comeni.lib.comeni_inspect.*
     exclude comeni.lib.mendel_compiler -> comeni.lib.comeni_vendor, comeni.lib.mendel_compiler -> comeni.lib.comeni_vendor.*, comeni.lib.mendel_compiler.* -> comeni.lib.comeni_vendor, comeni.lib.mendel_compiler.* -> comeni.lib.comeni_vendor.*
     exclude comeni.lib.mendel_compiler -> comeni.lib.mendel_resolver, comeni.lib.mendel_compiler -> comeni.lib.mendel_resolver.*, comeni.lib.mendel_compiler.* -> comeni.lib.mendel_resolver, comeni.lib.mendel_compiler.* -> comeni.lib.mendel_resolver.*
     exclude comeni.lib.mendel_resolver -> comeni.lib.mendel_forge, comeni.lib.mendel_resolver -> comeni.lib.mendel_forge.*, comeni.lib.mendel_resolver.* -> comeni.lib.mendel_forge, comeni.lib.mendel_resolver.* -> comeni.lib.mendel_forge.*
     exclude comeni.lib.mendel_resolver -> comeni.app.mendel_api, comeni.lib.mendel_resolver -> comeni.app.mendel_api.*, comeni.lib.mendel_resolver.* -> comeni.app.mendel_api, comeni.lib.mendel_resolver.* -> comeni.app.mendel_api.*
     exclude comeni.lib.mendel_resolver -> comeni.lib.comeni_core, comeni.lib.mendel_resolver -> comeni.lib.comeni_core.*, comeni.lib.mendel_resolver.* -> comeni.lib.comeni_core, comeni.lib.mendel_resolver.* -> comeni.lib.comeni_core.*
+    exclude comeni.lib.mendel_resolver -> comeni.lib.comeni_inspect, comeni.lib.mendel_resolver -> comeni.lib.comeni_inspect.*, comeni.lib.mendel_resolver.* -> comeni.lib.comeni_inspect, comeni.lib.mendel_resolver.* -> comeni.lib.comeni_inspect.*
     exclude comeni.lib.mendel_resolver -> comeni.lib.comeni_vendor, comeni.lib.mendel_resolver -> comeni.lib.comeni_vendor.*, comeni.lib.mendel_resolver.* -> comeni.lib.comeni_vendor, comeni.lib.mendel_resolver.* -> comeni.lib.comeni_vendor.*
     exclude comeni.lib.mendel_resolver -> comeni.lib.mendel_compiler, comeni.lib.mendel_resolver -> comeni.lib.mendel_compiler.*, comeni.lib.mendel_resolver.* -> comeni.lib.mendel_compiler, comeni.lib.mendel_resolver.* -> comeni.lib.mendel_compiler.*
     autoLayout TopBottom 110 50

@@ -47,6 +47,17 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
   at most a limit at a time, skipping ignored and pinned tools, and moves an open update forward
   instead of opening a second. Module history (`ModuleHistory`) reads a module's files and diff
   from the nf-core clone. The forging step protocol is removed.
+- **Every kind of registry piece behind one interface** (#524): `PieceKind`, with tool, codec,
+  format and code measurer registered, each naming what it consumes and produces. A proposal holds
+  pieces by ref (`tool:star/align`) rather than nf-core module paths; the API's `modules`, `tool`
+  and a decision's `module` became `pieces`, `subject` and `ref`, and a migration rewrites stored
+  proposals. Opening a proposal of a kind the forge does not draft as a proposal yet is refused
+  (`MF0538`).
+- **`comeni-forge`**: `new` scaffolds a codec, format or code measurer from its declaration and
+  real samples, with numbered slots for its code, never over files already there (`--diff`);
+  `verify` holds it to the registry's rules (`MF0539`) and proves it on its golden examples in the
+  inspection's sandboxed process (`MF0540`), a format against other formats' files too;
+  `--record` writes a missing golden report to be read; `chains` lists the pieces it connects to.
 
 ### mendel-api (forge)
 

@@ -502,6 +502,16 @@ model {
             modules 'mendel_forge.pieces'
           }
         }
+        workshop = component 'Workshop' {
+          description 'Writes a piece\'s files without overwriting, proves it on real files in the inspection\'s sandboxed process, and serves `comeni-forge`, the facade the CLI, MCP and the forge\'s agent share.'
+          technology 'Component · Python'
+          style {
+            color forge
+          }
+          metadata {
+            modules 'mendel_forge.workshop'
+          }
+        }
         proposals = component 'Proposals' {
           description 'One change to the registry, holding pieces of any kind, owning their draft contracts, tests and state; the update policy that decides which to open; and a module\'s upstream history.'
           technology 'Component · Python'
