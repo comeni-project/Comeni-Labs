@@ -74,12 +74,13 @@ export function Dashboard() {
 }
 
 function Row({ summary }: { summary: Summary }) {
-  const modules = summary.modules.length === 1 ? summary.modules[0] : `${summary.modules.length} modules`;
+  const ids = summary.pieces.map((ref) => ref.replace(/^tool:/, ""));
+  const modules = ids.length === 1 ? ids[0] : `${ids.length} pieces`;
   const tests = summary.tests === true ? "tests passed" : summary.tests === false ? "tests failed" : null;
   return (
     <li className="border-t border-line-soft first:border-t-0">
       <Link to={`/forge/${summary.id}`} className="flex items-center gap-4 px-5 py-3 no-underline text-ink hover:bg-surface-2">
-        <span className="font-semibold text-[14px] min-w-[120px]">{summary.tool}</span>
+        <span className="font-semibold text-[14px] min-w-[120px]">{summary.subject}</span>
         <span className="text-[13px] text-ink-2 flex-1 min-w-0 truncate">
           {REASON[summary.reason] ?? summary.reason} · <span className="font-data">{modules}</span>
         </span>

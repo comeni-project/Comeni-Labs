@@ -6,7 +6,7 @@ import { Failed, Loading } from "../ui/States";
 import { ForgeChat } from "./ForgeChat";
 import {
   useProposal, useProposalActions, useUpstream,
-  type ModuleDiff, type Proposal, type ProposalItem, type ProposalModule,
+  type ModuleDiff, type Proposal, type ProposalItem, type ProposalPiece, refOf,
 } from "./api";
 
 const panel = "bg-surface border border-line rounded-panel";
@@ -39,7 +39,7 @@ const shown = (value: unknown) => JSON.stringify(canonical(value), null, 2);
 export function ProposalPage() {
   const { id = "" } = useParams();
   const proposal = useProposal(id);
-  useTitle(proposal.data ? `Forge · ${proposal.data.tool}` : "Forge");
+  useTitle(proposal.data ? `Forge · ${proposal.data.subject}` : "Forge");
   if (proposal.isPending) return <Loading what="the proposal" />;
   if (proposal.isError || !proposal.data) return <Failed error={proposal.error} />;
   const view = proposal.data;
@@ -51,7 +51,7 @@ export function ProposalPage() {
         <header className="flex flex-col gap-1">
           <Link to="/forge" className="text-[12.5px] text-ink-3 no-underline">← Forge</Link>
           <h1 className="m-0 text-[22px] font-semibold">
-            {view.tool} <span className="text-ink-3 font-normal text-[15px]">· {reasonOf(view)} · {STATE[view.state] ?? view.state}</span>
+            {view.subject} <span className="text-ink-3 font-normal text-[15px]">· {reasonOf(view)} · {STATE[view.state] ?? view.state}</span>
           </h1>
           {view.failure && <p role="alert" className="m-0 text-[13px] text-needs-you-ink break-words">{view.failure}</p>}
         </header>
@@ -68,9 +68,9 @@ export function ProposalPage() {
 }
 
 function reasonOf(view: Proposal): string {
-  if (view.reason.kind === "import") return `import of ${view.modules.map((m) => m.module).join(", ")}`;
+  if (view.reason.kind === "import") return `import of ${view.pieces.map((p) => p.id).join(", ")}`;
   if (view.reason.kind === "recreate") return "drafted again from the registry";
-  return `update of ${view.modules.length} module${view.modules.length === 1 ? "" : "s"}`;
+  return `update of ${view.pieces.length} module${view.pieces.length === 1 ? "" : "s"}`;
 }
 
 function Upstream({ id }: { id: string }) {
@@ -110,7 +110,7 @@ function ModuleChange({ diff }: { diff: ModuleDiff }) {
 
 function Contract({ view }: { view: Proposal }) {
   const actions = useProposalActions(view.id);
-  const unchanged = view.modules.some((m) => m.items.some((i) => i.status === "proposed" && i.registry != null && same(i.value, i.registry)));
+  const unchanged = view.pieces.some((m) => m.items.some((i) => i.status === "proposed" && i.registry != null && same(i.value, i.registry)));
   return (
     <section aria-label="The contract" className={panel}>
       <div className="flex items-center gap-3 px-5 py-4 border-b border-line">
@@ -121,22 +121,22 @@ function Contract({ view }: { view: Proposal }) {
         )}
       </div>
       {actions.acceptUnchanged.isError && <Failed error={actions.acceptUnchanged.error} />}
-      {view.modules.map((m) => <ModuleItems key={m.module} id={view.id} module={m} open={view.state !== "merged" && view.state !== "closed"} />)}
+      {view.pieces.map((m) => <PieceItems key={refOf(m)} id={view.id} piece={m} open={view.state !== "merged" && view.state !== "closed"} />)}
     </section>
   );
 }
 
-function ModuleItems({ id, module, open }: { id: string; module: ProposalModule; open: boolean }) {
-  const folded = module.items.filter((i) => i.status === "approved" && i.registry != null && same(i.value, i.registry));
-  const rest = module.items.filter((i) => !folded.includes(i));
+function PieceItems({ id, piece, open }: { id: string; piece: ProposalPiece; open: boolean }) {
+  const folded = piece.items.filter((i) => i.status === "approved" && i.registry != null && same(i.value, i.registry));
+  const rest = piece.items.filter((i) => !folded.includes(i));
   return (
     <div className="border-t border-line-soft first:border-t-0">
       <h3 className="m-0 px-5 pt-4 pb-2 text-[14px] font-data">
-        {module.module} {module.waiting > 0 && <span className="pill bg-needs-you-soft text-needs-you-ink ml-2">{module.waiting} waiting</span>}
+        {piece.id}{piece.kind !== "tool" && <span className="text-ink-3 font-normal"> · {piece.kind}</span>} {piece.waiting > 0 && <span className="pill bg-needs-you-soft text-needs-you-ink ml-2">{piece.waiting} waiting</span>}
       </h3>
-      {module.items.length === 0 && <p className="m-0 px-5 pb-4 text-ink-2 text-[13px]">Nothing drafted yet.</p>}
+      {piece.items.length === 0 && <p className="m-0 px-5 pb-4 text-ink-2 text-[13px]">Nothing drafted yet.</p>}
       <ul className="m-0 p-0 list-none">
-        {rest.map((item) => <Item key={item.key} id={id} module={module.module} item={item} open={open} />)}
+        {rest.map((item) => <Item key={item.key} id={id} pieceRef={refOf(piece)} item={item} open={open} />)}
       </ul>
       {folded.length > 0 && (
         <details className="px-5 pb-4">
@@ -150,7 +150,7 @@ function ModuleItems({ id, module, open }: { id: string; module: ProposalModule;
   );
 }
 
-function Item({ id, module, item, open }: { id: string; module: string; item: ProposalItem; open: boolean }) {
+function Item({ id, pieceRef, item, open }: { id: string; pieceRef: string; item: ProposalItem; open: boolean }) {
   const actions = useProposalActions(id);
   const [editing, setEditing] = useState<string | null>(null);
   const last = item.revisions.at(-1);
@@ -158,7 +158,7 @@ function Item({ id, module, item, open }: { id: string; module: string; item: Pr
   const proposer = [...item.revisions].reverse().find((r) => r.actor !== "person");
   const waits = item.status === "proposed" || item.status === "reopened";
   const decide = (move: "approve" | "reject" | "change" | "remove", value?: unknown) =>
-    actions.decide.mutate({ module, item: item.key, move, expected: n, value },
+    actions.decide.mutate({ ref: pieceRef, item: item.key, move, expected: n, value },
                           { onSuccess: () => setEditing(null) });
   const changed = item.registry != null && !same(item.value, item.registry);
   return (

@@ -5,7 +5,10 @@ import type { components } from "../api/schema";
 
 type S = components["schemas"];
 export type Proposal = S["ForgeProposalView"];
-export type ProposalModule = S["ForgeModuleView"];
+export type ProposalPiece = S["ForgePieceView"];
+
+/** A piece's ref, as the API names it: `tool:star/align`. */
+export const refOf = (piece: { kind: string; id: string }) => `${piece.kind}:${piece.id}`;
 export type ProposalItem = S["ForgeItemView"];
 export type Summary = S["ProposalSummary"];
 export type ModuleDiff = S["ModuleDiff"];
@@ -37,7 +40,7 @@ export function useUpstream(id: string) {
 }
 
 export type Decision = {
-  module: string; item: string; move: "write" | "approve" | "change" | "reject" | "remove";
+  ref: string; item: string; move: "write" | "approve" | "change" | "reject" | "remove";
   expected?: number; value?: unknown; because?: string;
 };
 

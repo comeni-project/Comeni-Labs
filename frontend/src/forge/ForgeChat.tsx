@@ -12,7 +12,7 @@ import { Queue, waiting } from "../chat/Queue";
 import { useAgentStream } from "../chat/useAgentStream";
 import { lastUsage } from "../build/living/ChatPanel";
 import { Failed } from "../ui/States";
-import type { Proposal } from "./api";
+import { type Proposal, refOf } from "./api";
 
 type Conversation = components["schemas"]["ForgeConversationView"];
 
@@ -62,8 +62,8 @@ export function ForgeChat({ proposal }: { proposal: Proposal }) {
   const queued = waiting(turns);
   const behind = new Set(queued.flatMap((t) => [t.seq, t.seq + 1]));
   const working = talk.data?.working ?? false;
-  const mentionable: Mentionable[] = proposal.modules.flatMap((m) => m.items.map((i) => ({
-    id: `${m.module}:${i.key}`, label: i.key, hint: m.module })));
+  const mentionable: Mentionable[] = proposal.pieces.flatMap((p) => p.items.map((i) => ({
+    id: `${refOf(p)}:${i.key}`, label: i.key, hint: p.id })));
   return (
     <section aria-label="The forge's chat"
              className="flex flex-col min-h-0 rounded-panel border border-line overflow-hidden bg-surface lg:sticky lg:top-4 lg:max-h-[calc(100vh-120px)]">

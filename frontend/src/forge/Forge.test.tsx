@@ -7,7 +7,7 @@ import { makeClient } from "../app/queryClient";
 import { routes } from "../app/router";
 
 const SUMMARY = (id: string, state: string, waiting = 0) => ({
-  id, tool: id === "p1" ? "samtools" : "fastp", modules: ["samtools/sort", "samtools/index"],
+  id, subject: id === "p1" ? "samtools" : "fastp", pieces: ["tool:samtools/sort", "tool:samtools/index"],
   reason: "update", state, waiting, tests: state === "reviewing" ? true : null, failure: null,
   opened_at: "2026-12-10T10:00:00Z" });
 
@@ -16,8 +16,8 @@ const ITEM = (key: string, status: string, value: unknown, registry: unknown, ac
   revisions: [{ n: 1, move: "draft", actor, value, because: actor === "ai" ? "main.nf takes it" : null, by: null }] });
 
 const PROPOSAL = {
-  id: "p1", tool: "samtools", reason: { kind: "import" }, state: "reviewing",
-  modules: [{ module: "samtools/sort", waiting: 1, items: [
+  id: "p1", subject: "samtools", reason: { kind: "import" }, state: "reviewing",
+  pieces: [{ kind: "tool", id: "samtools/sort", waiting: 1, items: [
     ITEM("contract:input:bam", "proposed", { name: "bam" }, null),
     ITEM("contract:process", "approved", { nf_process: "SAMTOOLS_SORT" }, { nf_process: "SAMTOOLS_SORT" }, "registry"),
   ] }],
@@ -72,7 +72,7 @@ it("a proposal marks the AI's choice with its reason, and Accept decides that re
   expect(within(contract).getByText("1 unchanged from the registry")).toBeTruthy();
   fireEvent.click(within(contract).getByRole("button", { name: "Accept" }));
   await vi.waitFor(() => expect(calls.find((c) => c.url.endsWith("/forge/proposals/p1/items"))?.body)
-    .toEqual({ module: "samtools/sort", item: "contract:input:bam", move: "approve", expected: 1 }));
+    .toEqual({ ref: "tool:samtools/sort", item: "contract:input:bam", move: "approve", expected: 1 }));
 });
 
 it("publishing waits while a choice waits, and says why", async () => {
