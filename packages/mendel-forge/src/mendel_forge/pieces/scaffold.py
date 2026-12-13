@@ -75,6 +75,45 @@ class MeasuringKind:
         return {str(root / path): content for path, content in sorted(parts.items())}
 
 
+    # --- Files as items, and back (forge plan for #524, slice 3) ----------------------------
+
+    def items(self, files: Files) -> dict[str, str]:
+        """The piece's files (relative to its folder) as items, each the file's text: its
+        declaration, `code:` and `tests:` under `piece/`, `golden`, and `expected:<case>`.
+        Fixture samples are not items: they stay files."""
+        out: dict[str, str] = {}
+        for path, content in sorted(files.items()):
+            key = self._key(PurePosixPath(path))
+            if key is not None:
+                out[key] = content.decode()
+        return out
+
+    def _key(self, p: PurePosixPath) -> str | None:
+        if p == PurePosixPath(f"{self.declares}.yml"):
+            return "declaration"
+        if p.parts[:1] == ("piece",) and len(p.parts) == 2 and p.suffix == ".py":
+            return f"{'tests' if p.name.startswith('test_') else 'code'}:{p.name}"
+        if p == PurePosixPath("piece/golden.yml"):
+            return "golden"
+        if p.parts[:2] == ("piece", "fixtures") and p.name == "expected.json" \
+                and len(p.parts) == 4:
+            return f"expected:{p.parts[2]}"
+        return None
+
+    def files(self, values: dict[str, str]) -> Files:
+        """The piece's files from its items' values, relative to its folder."""
+        out: Files = {}
+        for key, value in sorted(values.items()):
+            if value is None:
+                continue
+            piece, _, name = key.partition(":")
+            path = {"declaration": f"{self.declares}.yml", "golden": "piece/golden.yml",
+                    "code": f"piece/{name}", "tests": f"piece/{name}",
+                    "expected": f"piece/fixtures/{name}/expected.json"}[piece]
+            out[path] = str(value).encode()
+        return out
+
+
 def slot(n: int, what: str) -> str:
     """One numbered slot: what to write, and a raise until it is written."""
     return f"    # TODO({n}): {what}\n    raise NotImplementedError(\"TODO({n})\")\n"

@@ -19,12 +19,17 @@ from mendel_forge.pieces.kinds import (
 )
 from mendel_forge.pieces.scaffold import MeasuringKind, slot
 
-_WHOLE = Grammar(key=re.compile(r"^(declaration|code|tests)(:[a-z_]+)?$"),
-                 pieces=frozenset({"declaration", "code", "tests"}),
-                 depends={"declaration": frozenset({"code", "tests"}),
-                          "code": frozenset({"tests"}), "tests": frozenset()})
-"""A measuring piece's items: its declaration, its code and its tests; a changed declaration
-re-opens the code and the tests written for it."""
+_WHOLE = Grammar(
+    key=re.compile(r"^(declaration|golden|(code|tests|expected):[a-z0-9_][a-z0-9_.-]*)$"),
+    pieces=frozenset({"declaration", "code", "tests", "golden", "expected"}),
+    depends={"declaration": frozenset({"code", "tests", "golden", "expected"}),
+             "code": frozenset({"tests", "golden", "expected"}),
+             "tests": frozenset(), "golden": frozenset(), "expected": frozenset()})
+"""A measuring piece's items are its files: its declaration, its code and tests by file name,
+a code measurer's golden values, a format's expected reports by case. Each holds the file's text,
+so a piece republished keeps its comments. A name has no `/` and no leading dot, so an item never
+names a file outside the piece. A changed declaration re-opens everything written for it; changed
+code re-opens its tests and golden examples."""
 
 _TESTS = '''"""{id}: its own tests. `comeni-forge verify` proves it on its golden examples."""
 
