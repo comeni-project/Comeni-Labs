@@ -58,8 +58,19 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
   `verify` holds it to the registry's rules (`MF0539`) and proves it on its golden examples in the
   inspection's sandboxed process (`MF0540`), a format against other formats' files too;
   `--record` writes a missing golden report to be read; `chains` lists the pieces it connects to.
+- **Proposals for codecs, formats and code measurers**: a piece's files are its items (its
+  declaration, code, tests, golden values and expected reports, each the file's text). One work
+  per kind assembles, tests and publishes: a measuring piece is checked like the registry's lint,
+  proven on its golden examples without Wiener, and published as its folder, its patch version
+  bumped when its files changed. Opened from its spec (the scaffold, its slots proposed), from the
+  registry (`recreate`), or from a folder (`comeni-forge propose`).
 
 ### mendel-api (forge)
+
+- **The forge's agent drafts every kind**: its tools take a tool's nf-core path or a measuring
+  piece's registry path (`measurers/formats/fasta`), code reaches it as text, and its prompt
+  (`forge.agent.v2`) says how a codec, format and code measurer are written and proven. MCP gains
+  `piece_kinds`, and `open_proposal` opens any kind. The page shows code as text.
 
 - **Proposals replace adaptations**: a migration converts each adaptation (its items and revisions
   kept; the forge chat, step log and AI review comments dropped). `/forge/proposals` lists, opens,
