@@ -69,7 +69,8 @@ def _format(ref: PieceRef, folder: Path, registry: Path) -> list[Problem]:
     for case in _cases(folder):
         expected = case / "expected.json"
         if not expected.is_file():
-            problems.append(_problem(where, f"{case.name}: no expected.json to prove it on",
+            problems.append(_problem(where, f"{case.name}: no expected.json to prove it on; "
+                                            "`verify --record` writes one from a run to read",
                                      "MF0540"))
             continue
         request, payloads = harness.request_for(registry, folder, harness.files_of(case), None)

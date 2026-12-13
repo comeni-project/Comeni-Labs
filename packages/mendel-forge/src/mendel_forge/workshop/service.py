@@ -125,8 +125,10 @@ def verify(folder: Path, registry: Path, *, strict: bool = False,
         proved = prove(ref, folder, registry)
         problems += proved
         proven = not proved
+    root = f"{kind_of(ref.kind).place(ref)}/"
+    problems = [p.model_copy(update={"where": p.where.removeprefix(root)}) for p in problems]
     return VerifyResult(ref=str(ref), problems=sorted(problems, key=lambda p: (p.where, p.says)),
-                        todos=todos, proven=proven)
+                        todos=[t.removeprefix(root) for t in todos], proven=proven)
 
 
 def _registered(registry: Path) -> list[tuple[PieceRef, dict]]:

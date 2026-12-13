@@ -35,6 +35,7 @@ def test_new_then_verify_lists_the_todos(capsys, here):
     assert (here / "bed" / "piece" / "bed.py").is_file()
     code, verified = _run(capsys, "verify", "bed", "--registry", str(REGISTRY))
     assert code == 0 and len(verified["todos"]) == 2 and verified["problems"] == []
+    assert all(t.startswith("piece/bed.py:") for t in verified["todos"])
     assert verified["proven"] is False
 
 

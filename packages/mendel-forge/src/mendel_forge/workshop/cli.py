@@ -93,7 +93,8 @@ def main(argv: list[str] | None = None) -> int:
             result = service.verify(args.folder, args.registry, strict=args.strict,
                                     record=args.record)
             _say(args, result.model_dump(), "\n".join(
-                [*(f"{p.code} {p.where}: {p.says}\n  fix: {p.fix}" for p in result.problems),
+                [*(f"{p.code} {p.where}: {p.says}\n  fix: " + p.fix.replace("\n", "\n       ")
+                   for p in result.problems),
                  *(f"todo {t}" for t in result.todos),
                  "proven" if result.proven else "not proven yet"]))
             return 1 if result.problems else 0

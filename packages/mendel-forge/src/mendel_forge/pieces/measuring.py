@@ -74,8 +74,7 @@ class FormatKind(MeasuringKind):
                 + slot(1, "True when these first bytes start like this format; the window may "
                           "end mid-line")
                 + f"\n\ndef records(stream: BinaryIO) -> Iterator[{record}]:\n"
-                + slot(2, "yield one record per entry; raise Malformed with the record's "
-                          "number when one is broken"))
+                + slot(2, "yield a record per entry; raise Malformed(record number) if broken"))
 
     def tests(self, spec: BaseModel) -> str:
         return _TESTS.format(id=spec.id, module=_module(spec))
