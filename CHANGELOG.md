@@ -34,6 +34,12 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
   `arq mendel_agent.ai_worker.AIWorkerSettings`. Compose and the image use them. URLs, operations
   and stored data are unchanged.
 
+### comeni-core
+
+- **The registry layer manifest** (`comeni_core.registry_manifest`, #661): the layer's digest and
+  one per piece of code, as the canonical bytes a registry release signs; `mendel manifest
+  --registry <layer> --tag <tag> --commit <sha>` writes it.
+
 ### mendel-api
 
 - **The builder runs on the agent core**, prompt `builder.agent.v8`: the answer is plain text,
@@ -51,6 +57,11 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 - `mendel-api` reaches the agent only through `mendel_api.agent_hook`; the app and the worker
   refuse to start if no agent was composed in (`mendel_api.main.create_app` now takes the
   agent's routers, mounts and lifespans from its caller).
+- **Registry releases are checked for the registry's signature** (#661): Sigstore, keyless, made
+  by `comeni-registry`'s release workflow for that tag. Following a release checks its signature
+  and its files, and every piece is checked against the signed manifest before it runs on the
+  server. `MENDEL_REGISTRY_SIGNATURES=warn` (the default for now) runs unsigned code and says so;
+  `require` refuses it. Settings says whether the release in use is signed.
 
 ### mendel-forge
 
