@@ -86,7 +86,7 @@ needs_db = pytest.mark.skipif(not reachable(), reason="needs throwaway Postgres"
 
 @needs_db
 def test_the_route_joins_a_sheet_in_one_rebuild(clean, client, root, monkeypatch):
-    from mendel_api.agent import chat
+    from mendel_agent import chat
     from mendel_api.services.data import scan as scanning
     from mendel_api_tests.data import draft, pairs, tick
 

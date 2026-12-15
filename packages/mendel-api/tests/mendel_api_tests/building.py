@@ -34,7 +34,7 @@ def authoring_case(clean) -> Case:
     """A conversation whose pipeline is built: the example goal recorded and resolved, a turn
     said and answered, as the agent's loop leaves one."""
     from comeni_core.plan.draft import DraftGraph
-    from mendel_api.agent import direct, loop
+    from mendel_agent import direct, loop
     from mendel_api.services import decisions, drafts
     from mendel_resolver.goal import Goal
     from support.example import example_mapping

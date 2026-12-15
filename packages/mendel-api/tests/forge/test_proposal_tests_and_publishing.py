@@ -456,8 +456,8 @@ def test_a_sample_can_be_removed(fakes):
 def _read_by_the_assistant(proposal_id: str, digest: str) -> None:
     """The conversation's record of a `read_sample` that returned a sample's start."""
     from comeni_ai.agent.events import ToolCalled, ToolReturned
+    from mendel_agent import forge_drafting as drafting
     from mendel_api.services import agent_record as record
-    from mendel_api.services.forge import drafting
 
     talk = drafting.conversation_of(proposal_id)
     record.EventStore().append(talk, ToolCalled(turn=1, call_id="s", name="read_sample",

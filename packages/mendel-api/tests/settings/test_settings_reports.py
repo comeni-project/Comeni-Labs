@@ -96,8 +96,8 @@ def test_the_model_server_is_checked_on_its_own_after_the_menu(monkeypatch):
     from types import SimpleNamespace
 
     from fastapi.testclient import TestClient
+    from mendel_agent.main import create_app
     from mendel_api import settings as mendel_settings
-    from mendel_api.main import create_app
     from mendel_api.services import probe
 
     async def silent(url, *args, **kwargs):

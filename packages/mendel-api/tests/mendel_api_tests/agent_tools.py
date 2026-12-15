@@ -1,8 +1,8 @@
 """The builder's tools as the tool tests call them: by name, with a context."""
 
-from mendel_api.agent.builder import BUILDER
-from mendel_api.agent.tools import ToolResult
-from mendel_api.agent.tools import call as _call
+from mendel_agent.builder import BUILDER
+from mendel_agent.tools import ToolResult
+from mendel_agent.tools import call as _call
 
 TOOLS = {tool.name: tool for tool in BUILDER.toolset}
 

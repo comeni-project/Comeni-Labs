@@ -37,6 +37,8 @@ class EmittedBy(StrEnum):
     AI = "ai"
     """Model access and validation of model output."""
     API = "api"
+    AGENT = "agent"
+    """The agents' conversations: turns, queueing and compaction (`mendel-agent`, #660)."""
     AUTHORING = "authoring"
     """Authoring protocol and session-state transitions."""
     WIENER = "wiener"

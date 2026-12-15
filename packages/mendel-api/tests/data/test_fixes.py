@@ -192,8 +192,8 @@ def stray(client, root):
 
 def test_an_ai_fix_is_kept_by_the_person(clean, client, root):
     """Checkpoint C, 1: the AI's change is the person's once they keep it."""
-    from mendel_api.agent.data import ApplyFixArgs, apply_fix
-    from mendel_api.agent.tools import ToolContext
+    from mendel_agent.data import ApplyFixArgs, apply_fix
+    from mendel_agent.tools import ToolContext
 
     d = stray(client, root)
     apply_fix(

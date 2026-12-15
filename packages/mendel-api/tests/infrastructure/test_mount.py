@@ -23,7 +23,7 @@ inputs the in-process agent uses, which `test_no_mcp_tool_takes_a_filesystem_pat
 
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
-from mendel_api.main import create_app
+from mendel_agent.main import create_app
 
 MOUNTS = {"/api/mcp"}
 """The one sub-app served outside the document, and why, is the module docstring's."""

@@ -8,7 +8,7 @@ resolved value: one line, and the most likely way a key would reach a browser.
 from comeni_core.settings import Catalogue, Installation, Section, Setting
 from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
-from mendel_api.main import create_app
+from mendel_agent.main import create_app
 from mendel_api.services.installation import installation
 from mendel_api.services.settings_codec import FernetCodec
 

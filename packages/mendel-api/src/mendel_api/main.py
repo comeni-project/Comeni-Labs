@@ -12,13 +12,14 @@ holds both halves — no mounts, and no request body carrying a path.
 """
 
 import logging
+from collections.abc import Callable, Sequence
+from contextlib import AbstractAsyncContextManager
 
 from comeni_core.settings import SettingLocked
-from fastapi import FastAPI
+from fastapi import APIRouter, FastAPI
+from starlette.types import ASGIApp
 
 from mendel_api import agent_hook
-from mendel_api.agent.hook import BuilderAgent
-from mendel_api.agent.routes import authoring_chat, forge_chat
 from mendel_api.refusals import locked_handler, missing_handler, refusal_handler
 from mendel_api.routes import attention as attention_routes
 from mendel_api.routes import authoring as authoring_routes
@@ -65,21 +66,23 @@ def _warm() -> None:
         logging.getLogger(__name__).exception("the registry could not be loaded at startup")
 
 
-def create_app() -> FastAPI:
+def create_app(extra_routers: Sequence[APIRouter] = (),
+               mounts: Sequence[tuple[str, ASGIApp]] = (),
+               lifespans: Sequence[Callable[[], AbstractAsyncContextManager]] = ()) -> FastAPI:
+    """Mendel's own routes, and what its caller composes in: **`mendel_agent.main` is the
+    caller that runs** (#660). It brings the agent's routes, the MCP mount and the MCP session
+    manager's lifespan (a mounted app's own lifespan never runs). `mendel-api` never imports the
+    agent; the app refuses to start without it (`agent_hook.require`)."""
     import asyncio
-    from contextlib import asynccontextmanager
-
-    from mendel_api.agent import mcp as served
-
-    # **The engine's tools over MCP** (#463), behind `MENDEL_MCP_TOKEN`. Its session manager
-    # runs for the app's lifetime: a mounted app's own lifespan never runs.
-    mcp_app = served.app()
+    from contextlib import AsyncExitStack, asynccontextmanager
 
     @asynccontextmanager
     async def lifespan(_app):
         agent_hook.require()
         await asyncio.to_thread(_warm)
-        async with served.server.session_manager.run():
+        async with AsyncExitStack() as stack:
+            for entered in lifespans:
+                await stack.enter_async_context(entered())
             yield
 
     app = FastAPI(
@@ -133,8 +136,6 @@ def create_app() -> FastAPI:
     # The living pipeline. `/pipeline/authoring` sits under the build router's own prefix and
     # declares no path parameter at its root, so it cannot be swallowed by anything above it.
     app.include_router(authoring_routes.router, prefix="/api")
-    # The agent's chat after the reference reads: `/vocabulary` is not a session id.
-    app.include_router(authoring_chat.router, prefix="/api")
     # Settings for the whole installation (spec 2026-10-01).
     app.include_router(model_setup.router, prefix="/api")
     app.include_router(settings_routes.router, prefix="/api")
@@ -142,12 +143,11 @@ def create_app() -> FastAPI:
     # The forge's catalogue (forge part 1, #362).
     app.include_router(forge_routes.router, prefix="/api")
     app.include_router(forge_proposal_routes.router, prefix="/api")
-    app.include_router(forge_chat.router, prefix="/api")
     app.include_router(proposal_routes.router, prefix="/api")
-    app.mount("/api/mcp", mcp_app)
+    # The composed parts after Mendel's own: the agent's chat follows the reference reads, so
+    # `/pipeline/authoring/vocabulary` is never read as a session id.
+    for router in extra_routers:
+        app.include_router(router, prefix="/api")
+    for path, mounted in mounts:
+        app.mount(path, mounted)
     return app
-
-
-# Until the agent moves to its own package (#660, task 5), this module composes it.
-agent_hook.register(BuilderAgent())
-app = create_app()

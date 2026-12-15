@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import httpx
 import pytest
 from fastapi.testclient import TestClient
-from mendel_api.main import create_app
+from mendel_agent.main import create_app
 from mendel_api.services import chatgpt_signin, probe
 
 

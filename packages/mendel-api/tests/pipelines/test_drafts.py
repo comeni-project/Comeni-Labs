@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 import yaml
 from fastapi.testclient import TestClient
-from mendel_api.main import create_app
+from mendel_agent.main import create_app
 from mendel_api_tests.database import reachable
 
 STAR = "nf-core/star/align@2.7.11b"
@@ -226,7 +226,7 @@ def test_a_pipeline_built_in_a_conversation_names_it_and_a_drawn_one_does_not(cl
     The row names the conversation, so it can open there; a pipeline drawn by hand names none."""
     from datetime import UTC, datetime
 
-    from mendel_api.agent import conversation
+    from mendel_agent import conversation
     from mendel_api.authoring.types import AgentName
     from mendel_api.db import session_scope
     from mendel_api.models import PipelineAuthoringSession

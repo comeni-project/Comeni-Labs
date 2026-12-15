@@ -25,7 +25,7 @@ services:
       - ./.run/chatgpt:/app/chatgpt
       - ${COMENI_DATA_ROOT:-${PWD}/.run/data}:${COMENI_DATA_ROOT:-${PWD}/.run/data}:ro
       - ${COMENI_REFERENCE_ROOT:-${PWD}/.run/references}:${COMENI_REFERENCE_ROOT:-${PWD}/.run/references}:ro
-    command: sh -c "cd packages/mendel-api && alembic upgrade head && cd /app && exec uvicorn mendel_api.main:app --host 0.0.0.0 --port 8000"
+    command: sh -c "cd packages/mendel-api && alembic upgrade head && cd /app && exec uvicorn mendel_agent.main:app --host 0.0.0.0 --port 8000"
   mendel-worker:
     volumes: !override
       - ./.run/registry:/app/registry

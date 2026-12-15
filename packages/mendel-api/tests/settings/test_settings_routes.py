@@ -4,7 +4,7 @@ the transport, and the store has its own tests."""
 import pytest
 from comeni_core.settings import Catalogue, Installation, Section, Setting
 from fastapi.testclient import TestClient
-from mendel_api.main import create_app
+from mendel_agent.main import create_app
 from mendel_api.services.installation import installation
 
 HELP = "How the build walks you through its steps, one at a time or all at once."

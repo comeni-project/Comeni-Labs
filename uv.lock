@@ -17,6 +17,7 @@ members = [
     "comeni-labs",
     "comeni-vendor",
     "dag-core",
+    "mendel-agent",
     "mendel-api",
     "mendel-authoring",
     "mendel-compiler",
@@ -629,6 +630,7 @@ dependencies = [
     { name = "comeni-inspect" },
     { name = "comeni-vendor" },
     { name = "dag-core" },
+    { name = "mendel-agent" },
     { name = "mendel-api" },
     { name = "mendel-authoring" },
     { name = "mendel-compiler" },
@@ -663,6 +665,7 @@ requires-dist = [
     { name = "comeni-inspect", editable = "packages/comeni-inspect" },
     { name = "comeni-vendor", editable = "packages/comeni-vendor" },
     { name = "dag-core", editable = "packages/dag-core" },
+    { name = "mendel-agent", editable = "packages/mendel-agent" },
     { name = "mendel-api", editable = "packages/mendel-api" },
     { name = "mendel-authoring", editable = "packages/mendel-authoring" },
     { name = "mendel-compiler", editable = "packages/mendel-compiler" },
@@ -1750,6 +1753,37 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/9e/2d/7c251e34207f6c51000312fc8839111ac45cfe02023f90b44e7f1051dd8e/mcp_types-2.3.0.tar.gz", hash = "sha256:d1e46549edb35ee19a94940fcee6d1addd7e589ab7ea92dda83f5d84781fc362", size = 65898, upload-time = "2026-10-02T22:06:57.863Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/ce/48/32583066b155bb5d4507e7887dc88ee23118cc4de8e2a12870c49719e2a8/mcp_types-2.3.0-py3-none-any.whl", hash = "sha256:968efdbdaedfab06adae40d378a34395f1090c5921d4be3c9cde283aaf76d91d", size = 69108, upload-time = "2026-10-02T22:06:54.099Z" },
+]
+
+[[package]]
+name = "mendel-agent"
+version = "0.0.3"
+source = { editable = "packages/mendel-agent" }
+dependencies = [
+    { name = "arq" },
+    { name = "comeni-ai" },
+    { name = "comeni-core" },
+    { name = "fastapi" },
+    { name = "mcp" },
+    { name = "mendel-api" },
+    { name = "mendel-authoring" },
+    { name = "mendel-compiler" },
+    { name = "mendel-forge" },
+    { name = "mendel-resolver" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "arq", specifier = ">=0.26" },
+    { name = "comeni-ai", editable = "packages/comeni-ai" },
+    { name = "comeni-core", editable = "packages/comeni-core" },
+    { name = "fastapi", specifier = ">=0.115" },
+    { name = "mcp", specifier = ">=1.9" },
+    { name = "mendel-api", editable = "packages/mendel-api" },
+    { name = "mendel-authoring", editable = "packages/mendel-authoring" },
+    { name = "mendel-compiler", editable = "packages/mendel-compiler" },
+    { name = "mendel-forge", editable = "packages/mendel-forge" },
+    { name = "mendel-resolver", editable = "packages/mendel-resolver" },
 ]
 
 [[package]]

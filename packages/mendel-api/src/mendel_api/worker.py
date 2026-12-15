@@ -12,8 +12,6 @@ from arq.connections import RedisSettings
 from arq.worker import func
 
 from mendel_api import agent_hook
-from mendel_api.agent import forge as _forge_kind  # noqa: F401 — registers the forge's kind
-from mendel_api.agent.hook import BuilderAgent
 from mendel_api.services import (
     catalogue,
     forge_releases,
@@ -26,9 +24,6 @@ from mendel_api.services.forge import testing as forge_tests
 from mendel_api.settings import settings
 
 log = logging.getLogger(__name__)
-
-# Until the agent moves to its own package (#660, task 5), this module composes it.
-agent_hook.register(BuilderAgent())
 
 
 async def run_gate_job(ctx: dict, run_id: str) -> str:
@@ -149,10 +144,12 @@ async def follow_registry_releases(ctx: dict) -> str:
 async def startup(ctx: dict) -> None:
     """Scans a lost worker left 'scanning' say they were interrupted (a queued one still runs,
     and writes over this when it finishes). The registry is loaded now, not by the first
-    job (#545)."""
+    job (#545). **Not without the agent** (#660): a scan's rebuild reaches it through
+    `agent_hook`, inside a broad `except`; `mendel_agent.worker` composes it in."""
     from mendel_api.main import _warm
     from mendel_api.services.data import scan
 
+    agent_hook.require()
     swept = await asyncio.to_thread(scan.sweep_interrupted)
     if swept:
         logging.getLogger(__name__).warning("%d interrupted scans marked failed", swept)

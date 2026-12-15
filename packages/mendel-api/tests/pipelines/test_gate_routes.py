@@ -8,8 +8,8 @@ from datetime import UTC, datetime
 
 from comeni_core.artifact.gates import Gate
 from fastapi.testclient import TestClient
+from mendel_agent.main import create_app
 from mendel_api import jobs
-from mendel_api.main import create_app
 from mendel_api.routes import build as build_routes
 from mendel_api.services.gates import GateView
 

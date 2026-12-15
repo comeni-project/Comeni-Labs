@@ -234,8 +234,8 @@ def test_two_hundred_kept_pipelines_read_quickly():
 
 def test_the_routes_read_approve_and_withdraw(three, monkeypatch):
     from fastapi.testclient import TestClient
+    from mendel_agent.main import create_app
     from mendel_api import jobs
-    from mendel_api.main import create_app
 
     async def idle(*args, **kwargs):
         return False

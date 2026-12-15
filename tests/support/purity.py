@@ -232,6 +232,7 @@ BANLIST_PACKAGES = ["mendel-compiler"]
 IMPURE_PACKAGES: list[str] = [
     "comeni-ai",
     "mendel-api",
+    "mendel-agent",
     "wiener-api",
     "comeni-vendor",
     "comeni-inspect",
@@ -253,6 +254,10 @@ and, in its harness, another implementation's command. It reaches no network its
 module that executes registry code cannot be held to an import allowlist by this file. Its
 guards are `tests/guards/test_inspector_pieces.py` (the pieces' own closed allowlist) and, from
 14.7.6.4, the process it runs in: memory, time and output capped, every failure a report.
+
+`mendel-agent` (#660) is the agents moved out of `mendel-api`: it calls models through
+`comeni-ai`, reads the database and serves MCP over HTTP, and composes the app, so it is impure
+for the same reasons `mendel-api` is.
 
 `mendel-forge` (forge part 1, #362) syncs a module catalogue by cloning its source with git: a
 network client, for the same reason as `comeni-vendor`. Its parser and state comparison are

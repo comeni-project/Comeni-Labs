@@ -6,9 +6,9 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 from comeni_core.plan.draft import DraftEdge, DraftGraph, DraftNode
 from fastapi.testclient import TestClient
-from mendel_api.agent import view
+from mendel_agent import view
+from mendel_agent.main import create_app
 from mendel_api.db import session_scope
-from mendel_api.main import create_app
 from mendel_api.models import PipelineAuthoringSession
 from mendel_api.services import drafts
 from mendel_api_tests.building import clean as clean
@@ -61,7 +61,7 @@ def test_two_opens_at_once_make_one_session(clean):
 def test_an_open_that_loses_the_race_answers_with_the_winner(clean, monkeypatch):
     """The other open commits between this one's look and its insert: the unique index refuses
     the second insert, and it is answered with the session that won."""
-    from mendel_api.agent import loop
+    from mendel_agent import loop
 
     draft_id, _ = _drawn()
     winner = _open(draft_id)

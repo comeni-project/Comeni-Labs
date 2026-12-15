@@ -5,7 +5,7 @@ import os
 
 import pytest
 from fastapi.testclient import TestClient
-from mendel_api.main import create_app
+from mendel_agent.main import create_app
 from mendel_api.services.data import roots
 from mendel_api.settings import settings
 

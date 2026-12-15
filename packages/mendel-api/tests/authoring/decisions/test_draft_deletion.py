@@ -109,7 +109,7 @@ def test_a_draft_with_a_gate_running_is_refused(authoring_case):
 
 def test_the_route_deletes_and_a_second_delete_is_404(authoring_case):
     from fastapi.testclient import TestClient
-    from mendel_api.main import create_app
+    from mendel_agent.main import create_app
 
     client = TestClient(create_app())
     draft_id = _draft_of(authoring_case.session_id)

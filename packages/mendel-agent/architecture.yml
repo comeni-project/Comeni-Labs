@@ -1,0 +1,46 @@
+# mendel-agent in the architecture model (architecture/). Plain words; every module in one component.
+kind: application
+part: mendel
+title: mendel-agent
+description: Mendel's agents - the engine's tools, the builder and the forge's agent that use them, and MCP. Composes Mendel's app and workers.
+runs:
+  comeni.mendel.api: mendel_agent.main:app
+  comeni.mendel.worker: mendel_agent.worker:WorkerSettings
+  comeni.mendel.ai_worker: mendel_agent.ai_worker:AIWorkerSettings
+components:
+  builder_agent:
+    title: Builder agent
+    description: The builder's description and its tools - read, change, build, ask, data and console - and what a person does beside it.
+    modules:
+      - mendel_agent.builder
+      - mendel_agent.tools
+      - mendel_agent.read
+      - mendel_agent.change
+      - mendel_agent.build
+      - mendel_agent.data
+      - mendel_agent.draft
+      - mendel_agent.ask
+      - mendel_agent.console
+      - mendel_agent.direct
+      - mendel_agent.chat
+      - mendel_agent.loop
+      - mendel_agent.view
+      - mendel_agent.hook
+      - mendel_agent.routes
+  forge_agent:
+    title: Forge agent
+    description: A forge proposal's agent - it drafts, assembles and queues tests; a person decides.
+    modules: [mendel_agent.forge, mendel_agent.forge_drafting]
+  conversations:
+    title: Conversations
+    description: Turns, queueing, compaction and the live stream, for every agent kind.
+    modules: [mendel_agent.conversation, mendel_agent.kinds, mendel_agent.follow]
+  mcp:
+    title: MCP server
+    description: The agent's tools served to other agents, behind a bearer token.
+    modules: [mendel_agent.mcp]
+  composition:
+    title: Composition
+    description: Composes Mendel's app and workers with the agent, and the AI worker's job list.
+    modules: [mendel_agent.main, mendel_agent.worker, mendel_agent.ai_worker, mendel_agent.compose]
+    crosscutting: true

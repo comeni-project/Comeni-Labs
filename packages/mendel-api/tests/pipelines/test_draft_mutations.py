@@ -52,7 +52,7 @@ def test_unchanged_graph_is_a_noop_and_rename_does_not_replace_it():
 
 def test_a_conversation_never_locks_the_canvas():
     """The agent and the person build together (#463): a draft with a conversation saves."""
-    from mendel_api.agent import loop
+    from mendel_agent import loop
 
     service = _service()
     draft = drafts.create(DraftGraph(), "draft", "ana")
@@ -63,7 +63,7 @@ def test_a_conversation_never_locks_the_canvas():
 
 def test_http_save_requires_a_revision_and_returns_conflict_for_a_stale_tab():
     from fastapi.testclient import TestClient
-    from mendel_api.main import create_app
+    from mendel_agent.main import create_app
 
     client = TestClient(create_app())
     made = client.post("/api/pipeline/drafts", json={"graph": {}}).json()

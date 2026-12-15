@@ -9,6 +9,10 @@ and has one of three shapes:
 - an arq settings class: each job in `functions` and `cron_jobs`; a job defined in the worker
   module itself counts as the modules its body refers to, through module-level and local imports;
 - anything else (a command's `main`): its module.
+
+**Composition is followed** (#660): a factory that returns another package's factory
+(`return create_mendel_app(extra_routers=..., mounts=...)`) runs that factory's surface and what
+it is handed; a settings class with no job list of its own runs its base class's jobs.
 """
 
 from __future__ import annotations
@@ -136,6 +140,53 @@ def _arq(cls: ast.ClassDef, tree: ast.Module, here: str, names, known) -> set[st
     return found
 
 
+def _original(tree: ast.Module, name: str) -> str:
+    """The imported name behind a local alias (`WorkerSettings` for `... as MendelWorker`)."""
+    for node in tree.body:
+        if isinstance(node, ast.ImportFrom):
+            for alias in node.names:
+                if (alias.asname or alias.name) == name:
+                    return alias.name
+    return name
+
+
+def _composed(function, tree: ast.Module, here: str, names: dict[str, str], known: set[str],
+              root: Path) -> set[str]:
+    """What a factory hands to another package's factory it returns: that factory's surface,
+    and the modules of the routers, mounts and lifespans it passes."""
+    local = {**names, **_imports(ast.walk(function), here, known)}
+    assigned = {t.id: n.value for n in ast.walk(function) if isinstance(n, ast.Assign)
+                for t in n.targets if isinstance(t, ast.Name)}
+    found: set[str] = set()
+    for node in ast.walk(function):
+        if not (isinstance(node, ast.Return) and isinstance(node.value, ast.Call)):
+            continue
+        factory = _root_name(node.value.func)
+        if factory not in local or local[factory] == here:
+            continue
+        found |= surface(f"{local[factory]}:{_original(tree, factory)}", root)
+        for argument in [*node.value.args, *(k.value for k in node.value.keywords)]:
+            for name in ast.walk(argument):
+                if not isinstance(name, ast.Name):
+                    continue
+                passed = name.id
+                if passed in assigned and passed not in local:
+                    passed = _root_name(assigned[passed])
+                if passed in local:
+                    found.add(local[passed])
+    return found
+
+
+def _inherited(cls: ast.ClassDef, tree: ast.Module, names: dict[str, str],
+               root: Path) -> set[str]:
+    found: set[str] = set()
+    for base in cls.bases:
+        name = _root_name(base)
+        if name in names:
+            found |= surface(f"{names[name]}:{_original(tree, name)}", root)
+    return found
+
+
 def surface(entry: str, root: Path) -> set[str]:
     """The modules a container's entry registers (dotted), or the frontend entry path itself."""
     if "/" in entry:
@@ -154,9 +205,11 @@ def surface(entry: str, root: Path) -> set[str]:
         factory = _root_name(node.value.func)
         node = _defined(tree, factory) if factory else None
     if isinstance(node, ast.ClassDef):
-        return _arq(node, tree, module, names, known) or {module}
+        return _arq(node, tree, module, names, known) or {module, *_inherited(node, tree, names,
+                                                                              root)}
     if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-        return _fastapi(node, module, names, known) or {module}
+        own = _fastapi(node, module, names, known) or {module}
+        return own | _composed(node, tree, module, names, known, root)
     return {module}
 
 

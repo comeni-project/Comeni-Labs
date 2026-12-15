@@ -39,7 +39,7 @@ def test_the_old_package_s_modules_are_gone():
 
 
 def test_the_old_routes_are_gone_and_the_builder_s_remain():
-    from mendel_api.main import create_app
+    from mendel_agent.main import create_app
 
     paths = list(create_app().openapi()["paths"])
     assert paths, "the app has no routes at all"

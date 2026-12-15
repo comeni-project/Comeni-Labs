@@ -3,8 +3,8 @@ analysis's data."""
 
 import pytest
 from fastapi.testclient import TestClient
+from mendel_agent.main import create_app
 from mendel_api import jobs
-from mendel_api.main import create_app
 from mendel_api.settings import settings
 from support.paths import ROOT
 

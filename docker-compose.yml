@@ -143,7 +143,7 @@ services:
       - ${COMENI_REFERENCE_ROOT:-${PWD}/.run/references}:${COMENI_REFERENCE_ROOT:-${PWD}/.run/references}:ro
     # Migrate the database before serving; exec forwards shutdown signals to Uvicorn.
     # Use sh -c to preserve the virtualenv PATH, and keep command flags on one line.
-    command: sh -c "cd packages/mendel-api && alembic upgrade head && cd /app && exec uvicorn mendel_api.main:app --host 0.0.0.0 --port 8000 --reload"
+    command: sh -c "cd packages/mendel-api && alembic upgrade head && cd /app && exec uvicorn mendel_agent.main:app --host 0.0.0.0 --port 8000 --reload"
     # Healthy once migrated and serving: each worker that reads this database waits on it (#330).
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=2)"]
@@ -182,7 +182,7 @@ services:
       # A person's data, read where it is and never written (#511): same path on host and here.
       - ${COMENI_DATA_ROOT:-${PWD}/.run/data}:${COMENI_DATA_ROOT:-${PWD}/.run/data}:ro
       - ${COMENI_REFERENCE_ROOT:-${PWD}/.run/references}:${COMENI_REFERENCE_ROOT:-${PWD}/.run/references}
-    command: arq mendel_api.worker.WorkerSettings
+    command: arq mendel_agent.worker.WorkerSettings
 
   # Run model calls for pipeline conversations and Forge.
   # A separate queue keeps long model calls from delaying other background jobs.
@@ -212,7 +212,7 @@ services:
       # Agent Data tools open references at the same paths the API saved in its inventory.
       - ${COMENI_DATA_ROOT:-${PWD}/.run/data}:${COMENI_DATA_ROOT:-${PWD}/.run/data}:ro
       - ${COMENI_REFERENCE_ROOT:-${PWD}/.run/references}:${COMENI_REFERENCE_ROOT:-${PWD}/.run/references}:ro
-    command: arq mendel_api.ai_worker.AIWorkerSettings
+    command: arq mendel_agent.ai_worker.AIWorkerSettings
 
   # -----------------------------------------------------------------------------
   # 3. Local AI (optional)

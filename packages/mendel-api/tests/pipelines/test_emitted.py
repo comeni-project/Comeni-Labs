@@ -4,7 +4,7 @@ nothing is written, and a draft that cannot be a pipeline yet says why."""
 
 import pytest
 from fastapi.testclient import TestClient
-from mendel_api.main import create_app
+from mendel_agent.main import create_app
 from mendel_api.settings import settings
 from mendel_api_tests.database import reachable
 

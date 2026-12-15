@@ -7,7 +7,7 @@ that is *invisible* until a client is generated and wrong: FastAPI happily emits
 route never returns.
 """
 
-from mendel_api.main import create_app
+from mendel_agent.main import create_app
 
 
 def _schema() -> dict:

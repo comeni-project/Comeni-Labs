@@ -120,7 +120,7 @@ def test_the_bundle_carries_the_decisions_report(kept, tmp_path):
 
 def test_the_report_is_served_on_its_own(kept):
     from fastapi.testclient import TestClient
-    from mendel_api.main import create_app
+    from mendel_agent.main import create_app
 
     client = TestClient(create_app(), raise_server_exceptions=False)
     served = client.get(f"/api/pipeline/drafts/{kept}/decisions")
@@ -132,7 +132,7 @@ def test_the_report_is_served_on_its_own(kept):
 
 def test_no_report_for_nothing_kept(monkeypatch, tmp_path):
     from fastapi.testclient import TestClient
-    from mendel_api.main import create_app
+    from mendel_agent.main import create_app
 
     monkeypatch.setattr(bundle, "_directory", lambda draft_id: tmp_path / draft_id)
     client = TestClient(create_app(), raise_server_exceptions=False)

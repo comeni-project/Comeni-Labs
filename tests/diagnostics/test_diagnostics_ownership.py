@@ -30,6 +30,7 @@ PACKAGE_OF = {
     "compiler": "mendel-compiler",
     "ai": "comeni-ai",
     "api": "mendel-api",
+    "agent": "mendel-agent",
     "authoring": "mendel-authoring",
     "wiener": "wiener-core",
     "wiener-api": "wiener-api",

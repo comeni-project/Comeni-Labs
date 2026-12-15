@@ -32,9 +32,9 @@ def served_surface(app, worker, ai_worker) -> dict:
 
 
 def _current() -> dict:
-    from mendel_api.ai_worker import AIWorkerSettings
-    from mendel_api.main import create_app
-    from mendel_api.worker import WorkerSettings
+    from mendel_agent.ai_worker import AIWorkerSettings
+    from mendel_agent.main import create_app
+    from mendel_agent.worker import WorkerSettings
 
     return served_surface(create_app(), WorkerSettings, AIWorkerSettings)
 
