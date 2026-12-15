@@ -150,8 +150,24 @@ def require() -> None         # the same check, for start-up
 
 ### Task 7: Verify the whole branch
 
-- [ ] **Step 1:** `make check`. Expected: pass, including `architecture` with the new `architecture.yml`.
-- [ ] **Step 2:** `make guards`, then `make verify`. Expected: pass.
-- [ ] **Step 3:** `cd frontend && npx vitest run && npx tsc -b`. Expected: pass.
-- [ ] **Step 4:** Rebuild and restart the dev stack's `api`, `mendel-worker` and `ai-worker` (Compose service names) with the new commands. In a browser: a builder conversation runs one turn; with `COMENI_FORGE=on`, a forge proposal's conversation runs one turn. Restore `COMENI_FORGE` afterwards.
+- [x] **Step 1:** `make check`. Expected: pass, including `architecture` with the new `architecture.yml`.
+- [x] **Step 2:** `make guards`, then `make verify`. Expected: pass.
+- [x] **Step 3:** `cd frontend && npx vitest run && npx tsc -b`. Expected: pass.
+- [x] **Step 4:** Rebuild and restart the dev stack's `api`, `mendel-worker` and `ai-worker` (Compose service names) with the new commands. In a browser: a builder conversation runs one turn; with `COMENI_FORGE=on`, a forge proposal's conversation runs one turn. Restore `COMENI_FORGE` afterwards.
 - [ ] **Step 5:** Push the branch and open a PR to main that closes #660. Never merge without the operator.
+
+## Deviations (recorded while executing)
+
+- Task 1: routes are read from the app's OpenAPI document (FastAPI 0.165 nests included routers).
+- Task 3: `draft_proposal` returns whether the turn was queued; `check_forge_updates` stays in
+  `mendel_api.worker` and calls the hook.
+- Task 4: `record_expected` stays with the proposal's routes (it is the forge's, not the agent's);
+  eight conversation routes moved, not nine.
+- Task 5: one `mendel_agent.compose.compose()` for the app and both workers; shared test fixtures
+  in `mendel_api_tests/fixtures.py`; the architecture tracer follows a composed factory;
+  diagnostics gain an `agent` emitter for MI0106, MI0203, MI0220, MI0232, MI0234 and MI0235.
+- Task 7: the dev stack showed the composed worker starting with no jobs: arq reads a settings
+  class's own `__dict__`, so `mendel_agent.worker.WorkerSettings` is `mendel-api`'s class, not a
+  subclass. The surface snapshot now reads jobs through arq's `get_kwargs`. The slow tests' five
+  failures are this host's (no `nextflow` installed; the STAR conformance finding MD0611) and
+  touch neither package.
