@@ -33,10 +33,12 @@ download, would run.
 
 ## Goals
 
-1. **Signed at the source.** The registry repo's own CI signs each release; the signing key
-   never exists in Comeni or on an installation.
-2. **Verified on arrival.** `follow` switches to a release only if its signature verifies against
-   a public key Comeni ships, and its downloaded files match the signed fingerprints.
+1. **Signed at the source, the standard way.** The registry repo's own release workflow signs
+   each release with **Sigstore keyless signing** (the scheme PyPI, npm and GitHub artifact
+   attestations use). There is no long-lived key for anyone to hold, store or rotate.
+2. **Verified on arrival.** `follow` switches to a release only if its Sigstore bundle verifies
+   for the registry's release workflow identity, and its downloaded files match the signed
+   fingerprints.
 3. **Verified at every run.** Before a piece runs on the server, its folder's digest is checked
    against the verified manifest; a mismatch refuses the run with a diagnostic.
 4. **Nothing unsigned runs by default.** A layer with no verified manifest lists its pieces as
@@ -71,29 +73,36 @@ A release carries two assets, made by the registry's release workflow:
 - `layer-manifest.json`: `{"tag", "commit", "layer": <digest_of_directory>, "pieces":
   {"measurers/formats/fastq": <digest>, ...}}`, canonical JSON (sorted keys, no spaces), one
   digest per piece folder that holds code, using `comeni_core.artifact.digest`.
-- `layer-manifest.json.sig`: an Ed25519 signature of those exact bytes.
+- `layer-manifest.json.sigstore.json`: the Sigstore bundle for those exact bytes (signature,
+  short-lived certificate, transparency-log entry).
 
-*My call:* Ed25519 through `cryptography` (already a dependency of `comeni-core` and
-`mendel-api`), not Sigstore: verification is offline and pure, and adds no dependency. The cost
-is a key to rotate by hand (below).
+**Sigstore, chosen by the operator (2026-12-15)** as the industry standard, over a hand-held
+Ed25519 key: nothing to store, rotate or lose, and every signature is in a public log.
 
 ### Signing (in `comeni-registry`)
 
-A workflow on tag push computes the manifest with the same digest code (installed from the
-pinned Comeni version), signs it with `REGISTRY_SIGNING_KEY` (a repository secret, usable only
-by that workflow on tags of `main`), and attaches both assets to the release. Mendel's worker
-keeps cutting the tag; it never sees the key. A release without assets is not followed (below),
-so the order of tag-then-sign is safe.
+A workflow on tag push (`.github/workflows/sign-release.yml`, permissions `id-token: write`,
+`contents: write` only) computes the manifest with the same digest code (installed from the
+pinned Comeni version), signs it keylessly with the official `sigstore/gh-action-sigstore-python`
+action (pinned by commit SHA, as all actions are), and attaches both assets to the release. The
+certificate binds the signature to that workflow file in `comeni-project/comeni-registry` on a
+tag ref, through GitHub's OIDC issuer. Mendel's worker keeps cutting the tag; it holds nothing
+that can sign. A release without assets is not followed (below), so tag-then-sign is safe.
 
-### Public keys (in `comeni-core`)
+### Who may sign (in `comeni-core`)
 
-`comeni_core/registry_keys.py`: a tuple of `(key_id, public_key_bytes)`. Pure data, no I/O.
-Rotation = add the new key in a Comeni release, sign with it, then remove the old one in a later
-release. A manifest names its `key_id`.
+`comeni_core/registry_signer.py`: the expected identity as pure data, no I/O — the certificate
+issuer `https://token.actions.githubusercontent.com` and the signer identity, the workflow
+`https://github.com/comeni-project/comeni-registry/.github/workflows/sign-release.yml@refs/tags/*`.
+Verification itself (network, the `sigstore` library) lives in `mendel-api`, an adapter, so the
+pure packages stay pure. `sigstore` (sigstore-python, the reference client) becomes a
+`mendel-api` dependency, locked in `uv.lock`.
 
 ### Verifying on arrival (`registry_releases.follow`)
 
-After download: fetch both assets; verify the signature with the named key; check `layer` and
+After download: fetch both assets; verify the bundle against the manifest bytes with
+sigstore-python's production verifier and the identity policy above (this checks the certificate
+chain, the transparency-log inclusion and the identity); check `layer` and
 each `pieces` digest against the downloaded folder; store the manifest beside the release (read
 only, like the layer). Any failure leaves `current` where it was and writes the reason to
 `status.json`, as a load failure does today (new diagnostic code).
@@ -141,8 +150,10 @@ Steps 3 and 5 can land in the same pull request if step 2 is already out.
 
 ## Tests and guards
 
-- Unit: manifest canonical bytes, sign/verify round trip with a fixture key, tampered manifest,
-  wrong key id, a piece folder changed after verification.
+- Unit: manifest canonical bytes; verification against a **recorded** Sigstore bundle (a real one
+  from a test signing, kept as a fixture, verified offline with a recorded trust root — no live
+  Sigstore calls in tests); tampered manifest; a bundle signed by another identity (another
+  workflow or repository); a piece folder changed after verification.
 - `follow`: a release with no assets, a bad signature, and a digest mismatch each leave `current`
   unchanged with the reason in `status.json`.
 - Guard (ledger entry): a server inspection whose piece file is edited after verification is
@@ -166,6 +177,12 @@ Steps 3 and 5 can land in the same pull request if step 2 is already out.
 
 ## Open for the operator
 
-- **Who creates the signing key** and adds it to the registry repo's secrets. Claude can
-  write the workflow and a one-line `openssl` command; the secret should be added by a person
-  with admin rights on `comeni-registry`.
+Nothing to create: keyless signing needs no secret. Merging the registry's signing workflow is a
+normal reviewed pull request in `comeni-registry`.
+
+## Network note
+
+Sigstore verification needs Sigstore's trust root, which the client refreshes over the network.
+The server already needs the network to follow releases; an offline installation keeps the
+newest release it verified, as `follow` does today. The run-time check reads only the stored,
+already-verified manifest, so running pieces never needs the network.
