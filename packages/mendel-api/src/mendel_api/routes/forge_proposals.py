@@ -18,6 +18,7 @@ from mendel_forge.source import SourceUnavailable
 from pydantic import BaseModel, JsonValue
 from starlette.concurrency import run_in_threadpool
 
+from mendel_api import agent_hook
 from mendel_api.agent import conversation, follow
 from mendel_api.agent import forge as _forge_kind  # noqa: F401 — registers the forge's kind
 from mendel_api.identity import default_author
@@ -155,7 +156,7 @@ async def open_proposal(body: OpenForgeProposal) -> ForgeProposalView:
         lambda: proposals.open_any(body.kind, body.piece, by, path=body.path, source=body.source,
                                    id=body.id, as_person=True,
                                    spec=body.spec, items=body.items))
-    await drafting.draft(opened.id)
+    await agent_hook.agent().draft_proposal(opened.id)
     return await run_in_threadpool(view, store.load(opened.id))
 
 

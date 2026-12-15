@@ -13,10 +13,14 @@ limit.
 from arq.connections import RedisSettings
 from arq.worker import func
 
+from mendel_api import agent_hook
 from mendel_api.agent import conversation, forge, loop  # noqa: F401 — they register their kinds
+from mendel_api.agent.hook import BuilderAgent
 from mendel_api.jobs import AI_QUEUE
 from mendel_api.services import proposals
 from mendel_api.settings import settings
+
+agent_hook.register(BuilderAgent())
 
 
 class AIWorkerSettings:

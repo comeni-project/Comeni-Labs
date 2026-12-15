@@ -20,7 +20,7 @@ from mendel_resolver.compatibility import Compatibility
 from mendel_resolver.goal import Goal
 from pydantic import BaseModel, ConfigDict, Field
 
-from mendel_api import identity, jobs
+from mendel_api import agent_hook, identity, jobs
 from mendel_api.refusals import REFUSES, Refusal
 from mendel_api.services import build as service
 from mendel_api.services import bundle as bundle_service
@@ -300,13 +300,11 @@ def open_draft_session(draft_id: str) -> DraftSession:
     with nothing said, which reads the drawing back for the person to confirm; a draft that has
     one is answered with it. Two opens at once make one: the unique index decides, and the
     loser is answered with the winner's."""
-    from mendel_api.agent import loop
-
     try:
         draft_service.read(draft_id)
     except KeyError:
         raise HTTPException(status_code=404, detail=f"no draft {draft_id}") from None
-    opened = loop.start_session(draft_id, who=identity.default_author())
+    opened = agent_hook.agent().start_session(draft_id, identity.default_author())
     return DraftSession(session_id=opened)
 
 

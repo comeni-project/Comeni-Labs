@@ -89,6 +89,16 @@ def settings_in_memory(request, monkeypatch):
     yield store
 
 
+@pytest.fixture(autouse=True, scope="session")
+def composed_agent():
+    """The agent composed in, as the app and workers compose it (#660): a test may call a
+    service that reaches the agent without importing the app."""
+    from mendel_api import agent_hook
+    from mendel_api.agent.hook import BuilderAgent
+
+    agent_hook.register(BuilderAgent())
+
+
 @pytest.fixture(autouse=True)
 def fake_agent_redis(monkeypatch):
     """The agent record publishes on Redis (best effort); tests publish to an in-memory one."""

@@ -16,6 +16,8 @@ import logging
 from comeni_core.settings import SettingLocked
 from fastapi import FastAPI
 
+from mendel_api import agent_hook
+from mendel_api.agent.hook import BuilderAgent
 from mendel_api.refusals import locked_handler, missing_handler, refusal_handler
 from mendel_api.routes import attention as attention_routes
 from mendel_api.routes import authoring as authoring_routes
@@ -74,6 +76,7 @@ def create_app() -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(_app):
+        agent_hook.require()
         await asyncio.to_thread(_warm)
         async with served.server.session_manager.run():
             yield
@@ -141,4 +144,6 @@ def create_app() -> FastAPI:
     return app
 
 
+# Until the agent moves to its own package (#660, task 5), this module composes it.
+agent_hook.register(BuilderAgent())
 app = create_app()

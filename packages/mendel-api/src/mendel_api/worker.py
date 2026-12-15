@@ -11,6 +11,9 @@ from arq import cron
 from arq.connections import RedisSettings
 from arq.worker import func
 
+from mendel_api import agent_hook
+from mendel_api.agent import forge as _forge_kind  # noqa: F401 — registers the forge's kind
+from mendel_api.agent.hook import BuilderAgent
 from mendel_api.services import (
     catalogue,
     forge_releases,
@@ -23,6 +26,9 @@ from mendel_api.services.forge import testing as forge_tests
 from mendel_api.settings import settings
 
 log = logging.getLogger(__name__)
+
+# Until the agent moves to its own package (#660, task 5), this module composes it.
+agent_hook.register(BuilderAgent())
 
 
 async def run_gate_job(ctx: dict, run_id: str) -> str:
@@ -38,15 +44,13 @@ async def scan_analysis_data(ctx: dict, draft_id: str, who: str, revision: int) 
 
     await asyncio.to_thread(scan.scan, draft_id, who=who, revision=revision)
     if scan.finished(draft_id, revision):
-        from mendel_api.agent import chat
-
         # The data changed, so the facts did: the pipeline is built again from them, then the
         # agent hears what was found if it asked.
         try:
-            await asyncio.to_thread(chat.rebuild_for_data, draft_id, who)
+            await asyncio.to_thread(agent_hook.agent().rebuild_for_data, draft_id, who)
         except Exception:  # noqa: BLE001 — the agent still hears what was found
             logging.getLogger(__name__).exception("rebuild after scanning %s failed", draft_id)
-        await chat.data_scanned(draft_id)
+        await agent_hook.agent().data_scanned(draft_id)
     return draft_id
 
 
@@ -128,7 +132,6 @@ async def poll_forge_pull_requests(ctx: dict) -> int:
 
 async def check_forge_updates(ctx: dict) -> int:
     """The forge's update check, while it is switched on: what upstream changed, as proposals."""
-    from mendel_api.agent import forge  # noqa: F401 — registers the forge's kind
     from mendel_api.services.forge import updates
 
     return len(await updates.check())
