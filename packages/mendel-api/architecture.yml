@@ -12,7 +12,7 @@ components:
   builder_agent:
     title: Builder agent
     description: The agent's loop and its tools - read, change, build and ask - and the record of each model call.
-    modules: [mendel_api.agent, mendel_api.services.session, mendel_api.invocations]
+    modules: [mendel_api.agent, mendel_api.agent_hook, mendel_api.services.agent_record, mendel_api.services.session, mendel_api.invocations]
   mcp:
     title: MCP server
     description: The agent's tools served to other agents, behind a bearer token.

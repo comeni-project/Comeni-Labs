@@ -18,6 +18,7 @@ from fastapi import FastAPI
 
 from mendel_api import agent_hook
 from mendel_api.agent.hook import BuilderAgent
+from mendel_api.agent.routes import authoring_chat, forge_chat
 from mendel_api.refusals import locked_handler, missing_handler, refusal_handler
 from mendel_api.routes import attention as attention_routes
 from mendel_api.routes import authoring as authoring_routes
@@ -132,6 +133,8 @@ def create_app() -> FastAPI:
     # The living pipeline. `/pipeline/authoring` sits under the build router's own prefix and
     # declares no path parameter at its root, so it cannot be swallowed by anything above it.
     app.include_router(authoring_routes.router, prefix="/api")
+    # The agent's chat after the reference reads: `/vocabulary` is not a session id.
+    app.include_router(authoring_chat.router, prefix="/api")
     # Settings for the whole installation (spec 2026-10-01).
     app.include_router(model_setup.router, prefix="/api")
     app.include_router(settings_routes.router, prefix="/api")
@@ -139,6 +142,7 @@ def create_app() -> FastAPI:
     # The forge's catalogue (forge part 1, #362).
     app.include_router(forge_routes.router, prefix="/api")
     app.include_router(forge_proposal_routes.router, prefix="/api")
+    app.include_router(forge_chat.router, prefix="/api")
     app.include_router(proposal_routes.router, prefix="/api")
     app.mount("/api/mcp", mcp_app)
     return app
