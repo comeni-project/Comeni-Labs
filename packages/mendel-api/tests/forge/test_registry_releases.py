@@ -35,6 +35,10 @@ class FakeSource:
             (into / "registry.yml").write_text("requires_format: 999\n")
         return "a" * 40
 
+    def asset(self, tag, name):
+        """Unsigned releases: their signature is `test_registry_releases_signed.py`'s."""
+        return None
+
 
 @pytest.fixture
 def follow(tmp_path, monkeypatch):

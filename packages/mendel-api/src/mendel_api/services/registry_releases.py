@@ -1,9 +1,13 @@
 """The app follows registry releases (forge MVP 6, spec §3).
 
 `follow`, on the worker's cron, reads what is published, fetches what it wants into a read-only
-folder of its own, and switches `current` only to a release that **loads**. Everything else stays
-as it was: offline keeps the newest it has, a pinned installation never moves, and with no release
-at all the configured root runs. `status.json` is how the other services learn why.
+folder of its own, and switches `current` only to a release that **loads**. Each release's
+signature is checked too (#661): `signature.json` beside it says `verified`, `unsigned` or why it
+is untrusted, and a verified release keeps its signed manifest beside it, which every piece is
+checked against before it runs. In `warn` mode a release that is not verified is still used.
+Everything else stays as it was: offline keeps the newest it has, a pinned installation never
+moves, and with no release at all the configured root runs. `status.json` is how the other
+services learn why.
 """
 
 import logging
@@ -14,6 +18,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import yaml
+from comeni_core import registry_manifest as rm
 from comeni_core.artifact.digest import digest_of_directory
 from comeni_core.settings import catalogue
 from mendel_compiler.locate import RELEASE_FILE
@@ -21,6 +26,7 @@ from mendel_forge.releases import Release, ReleaseUnavailable, newest_first
 from mendel_resolver import layers
 from pydantic import BaseModel
 
+from mendel_api.services import registry_trust
 from mendel_api.services.github_releases import source
 from mendel_api.services.installation import installation
 from mendel_api.settings import CURRENT, settings
@@ -28,6 +34,11 @@ from mendel_api.settings import CURRENT, settings
 log = logging.getLogger(__name__)
 
 STATUS = "status.json"
+SIGNATURE = "signature.json"
+VERIFIED, UNSIGNED = "verified", "unsigned"
+
+verify: registry_trust.Verify = registry_trust.sigstore_verify
+"""Sigstore's check; a module attribute so tests stand a stub in for it."""
 LATEST = "latest"
 
 
@@ -40,6 +51,8 @@ class FollowStatus(BaseModel):
     """Why the app is not on what it wants, when it is not."""
     refused: dict[str, str] = {}
     """Releases that failed to fetch or load, by tag, and why."""
+    signature: str | None = None
+    """What the release in use showed (#661): `verified`, `unsigned`, or `untrusted: <why>`."""
 
 
 def _wanted() -> str:
@@ -97,6 +110,47 @@ def _fetch(tag: str) -> Path:
     return layer
 
 
+def _signed(tag: str) -> str:
+    """Check release `tag`'s signature and its files, once; look again while it is unsigned,
+    since the registry's workflow attaches the signature just after the release is published."""
+    folder = _root() / tag
+    said = folder / SIGNATURE
+    if said.is_file():
+        found = said.read_text().strip()
+        if found != UNSIGNED:
+            return found
+    found, manifest = _check_signature(tag, folder / "layer")
+    if manifest is not None:
+        (folder / rm.MANIFEST).write_bytes(manifest)
+    said.write_text(found)
+    return found
+
+
+def _check_signature(tag: str, layer: Path) -> tuple[str, bytes | None]:
+    where = source()
+    manifest, bundle = where.asset(tag, rm.MANIFEST), where.asset(tag, rm.BUNDLE)
+    if manifest is None or bundle is None:
+        return UNSIGNED, None
+    try:
+        found = registry_trust.verified(manifest, bundle, tag, verify=verify)
+    except registry_trust.Untrusted as error:
+        return f"untrusted: {error}", None
+    problems = registry_trust.check_layer(layer, found)
+    if problems:
+        return f"untrusted: {'; '.join(problems)}", None
+    return VERIFIED, manifest
+
+
+def manifest_of(layer: Path) -> rm.LayerManifest | None:
+    """The signed manifest of the release whose layer is `layer`, when it was verified; `None`
+    for an unsigned or untrusted release and for the configured root."""
+    folder = layer.parent
+    said = folder / SIGNATURE
+    if not said.is_file() or said.read_text().strip() != VERIFIED:
+        return None
+    return rm.read((folder / rm.MANIFEST).read_bytes())
+
+
 def _read_only(folder: Path) -> None:
     for path in sorted(folder.rglob("*"), reverse=True):
         path.chmod(path.stat().st_mode & ~0o222)
@@ -124,6 +178,14 @@ def _usable(tag: str, refused: dict[str, str]) -> bool:
         refused[tag] = str(error).splitlines()[0]
         _discard(tag)
         return False
+    signed = _signed(tag)
+    if signed == VERIFIED:
+        return True
+    if settings.registry_signatures == "require":
+        log.warning("registry release %s is refused: %s", tag, signed)
+        refused[tag] = f"not shown to be the registry's ({signed})"
+        return False
+    log.warning("registry release %s is used, but %s", tag, signed)
     return True
 
 
@@ -144,8 +206,12 @@ def follow() -> str | None:
         problem = problem or f"release {wanted} is not available; nothing changed"
     elif refused and problem is None:
         problem = _refusals(refused, _using())
-    _write_status(FollowStatus(using=_using(), wanted=wanted, checked_at=datetime.now(UTC),
-                               problem=problem, refused=refused))
+    using = _using()
+    signature = (_root() / using / SIGNATURE) if using else None
+    _write_status(FollowStatus(using=using, wanted=wanted, checked_at=datetime.now(UTC),
+                               problem=problem, refused=refused,
+                               signature=signature.read_text().strip()
+                               if signature and signature.is_file() else None))
     return _using()
 
 
@@ -180,4 +246,7 @@ def describe() -> str:
     """What Settings says about following releases."""
     found = status()
     said = f"Using {found.using or 'the configured folder'}, following {found.wanted}"
+    if found.using and found.signature and found.signature != VERIFIED:
+        unsigned = "is not signed" if found.signature == UNSIGNED else "is not trusted"
+        said += f". Its code {unsigned} ({found.signature})"
     return f"{said}. {found.problem}" if found.problem else f"{said}."

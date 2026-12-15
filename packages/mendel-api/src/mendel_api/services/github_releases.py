@@ -47,6 +47,19 @@ class GitHubReleases:
         _unpack(data, into, commit)
         return commit
 
+    def asset(self, tag: str, name: str) -> bytes | None:
+        """A file attached to release `tag` (#661), or `None` when it has none by that name or
+        GitHub cannot be read: an asset that cannot be read is not a signature."""
+        try:
+            release = self._get(f"/releases/tags/{tag}").json()
+            found = next((a for a in release.get("assets", []) if a.get("name") == name), None)
+            if found is None:
+                return None
+            answer = self._client.get(found["browser_download_url"])
+        except (ReleaseUnavailable, httpx.HTTPError, KeyError, ValueError):
+            return None
+        return answer.content if answer.status_code < 400 else None
+
     def unreleased(self) -> Unreleased:
         tags = [t["name"] for t in self._get("/tags", params={"per_page": 100}).json()]
         versioned = [t for t in tags if key(t) is not None]
