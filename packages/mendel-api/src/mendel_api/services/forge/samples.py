@@ -167,6 +167,27 @@ def listed(proposal_id: str) -> list[SampleView]:
                        marked_by=r.marked_by, marked_at=r.marked_at) for r in rows(proposal_id)]
 
 
+def read_own(proposal_id: str) -> bool:
+    """Whether the proposal's conversation read the start of a person's own file. The model can
+    copy what it read into an item, so publishing asks a person to confirm none of it is there.
+    A read whose sample is no longer held counts as one: it cannot be shown to be public."""
+    from mendel_api.agent import record
+    from mendel_api.models import ForgeProposal
+
+    with db.session_scope() as session:
+        talk = session.scalar(sa.select(ForgeProposal.conversation_id)
+                              .where(ForgeProposal.id == proposal_id))
+    if talk is None:
+        return False
+    events = record.events(talk)
+    read = {e["call_id"] for e in events
+            if e["kind"] == "tool_result" and e["name"] == "read_sample" and e["ok"]}
+    asked = [str(e["arguments"].get("digest", "")).removeprefix("sha256:").lower()
+             for e in events if e["kind"] == "tool_call" and e["call_id"] in read]
+    public = [r.digest for r in rows(proposal_id) if r.origin == "public"]
+    return any(not any(d.startswith(a) for d in public) for a in asked if a)
+
+
 def _digest(path: Path) -> str:
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()

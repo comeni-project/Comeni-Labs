@@ -37,7 +37,7 @@ from mendel_api import db, jobs
 from mendel_api.identity import default_author
 from mendel_api.models import ForgePullRequest
 from mendel_api.services import catalogue
-from mendel_api.services.forge import proposals, store, testing
+from mendel_api.services.forge import proposals, samples, store, testing
 from mendel_api.services.forge.work import works_of
 from mendel_api.services.github_publisher import publisher
 from mendel_api.services.reports import publishing_token_set
@@ -54,9 +54,18 @@ def _open_row(session, proposal_id: str | None = None) -> ForgePullRequest | Non
     return session.scalar(query)
 
 
-async def start(proposal_id: str) -> None:
-    """Queue the opening of the pull request. `Refused` unless the proposal is ready and no other
-    forge pull request is open."""
+def _own_data(proposal_id: str, confirmed_by: str | None) -> None:
+    """**A person confirms none of their own data is in the change** whenever the conversation
+    read one of their files: the model was told not to copy it, but only a person can tell."""
+    if not confirmed_by and samples.read_own(proposal_id):
+        raise Refused(coded("MF0543", "the assistant read a file of your own: confirm that none "
+                                      "of its data is in this change"))
+
+
+async def start(proposal_id: str, confirmed_by: str | None = None) -> None:
+    """Queue the opening of the pull request. `Refused` unless the proposal is ready, no other
+    forge pull request is open, and, if the conversation read a person's own file, a person
+    (`confirmed_by`) confirmed none of its data is in the change."""
     if not publishing_token_set():
         raise Refused(NO_TOKEN)
     proposal = store.load(proposal_id)
@@ -64,12 +73,13 @@ async def start(proposal_id: str) -> None:
     if proposal.state is not State.REVIEWING or stops:
         raise Refused(coded("MF0536", "it cannot be published yet: "
                                       + ("; ".join(stops) or f"it is {proposal.state}")))
+    _own_data(proposal_id, confirmed_by)
     with db.session_scope() as session:
         other = _open_row(session)
         if other is not None and other.proposal != proposal_id:
             raise Refused(coded("MF0506", f"pull request #{other.number} is open: the next "
                                           "starts after it merges"))
-    await _queue("publish_forge_tool", proposal_id)
+    await _queue("publish_forge_tool", proposal_id, *([confirmed_by] if confirmed_by else []))
 
 
 async def _queue(job: str, proposal_id: str, *args: str) -> None:
@@ -90,10 +100,10 @@ def _fail(proposal_id: str, said: str) -> None:
         session.get(ForgeProposal, proposal_id).failure = said
 
 
-def publish(proposal_id: str) -> None:
+def publish(proposal_id: str, confirmed_by: str | None = None) -> None:
     """Open (or replace) the proposal's pull request. Any failure is recorded on it."""
     try:
-        _publish(proposal_id)
+        _publish(proposal_id, confirmed_by)
     except (ValueError, KeyError, OSError, PublishUnavailable) as error:
         log.warning("publishing %s failed: %s", proposal_id, error)
         _fail(proposal_id, f"Nothing was published. {error}")
@@ -103,7 +113,7 @@ def stamped_dir(proposal_id: str):
     return proposals.draft_dir(proposal_id).with_name(f"{proposal_id}.published")
 
 
-def _publish(proposal_id: str) -> None:
+def _publish(proposal_id: str, confirmed_by: str | None) -> None:
     proposal = store.load(proposal_id)
     if proposal.state not in (State.REVIEWING, State.IN_REVIEW):
         # Closed or merged since it was queued (final review): nothing is pushed.
@@ -112,6 +122,7 @@ def _publish(proposal_id: str) -> None:
     stops = proposal.ready()
     if stops:
         raise ValueError(coded("MF0536", "it cannot be published yet: " + "; ".join(stops)))
+    _own_data(proposal_id, confirmed_by)  # the conversation may have read one since it queued
     github = publisher()
     if github is None:
         raise ValueError(NO_TOKEN)
@@ -142,7 +153,8 @@ def _publish(proposal_id: str) -> None:
                     else f"{proposal.subject} ({len(placed)} pieces)")
     change = Change(branch=f"forge/{proposal.subject}-{proposal_id[:8]}",
                     title=f"{verb.capitalize()} {title_module}",
-                    body=describe(_record(proposal, placed, opened_by)), author=opened_by)
+                    body=describe(_record(proposal, placed, opened_by, confirmed_by)),
+                    author=opened_by)
     pull = github.open_pull_request(change)
     try:
         with db.transaction() as session:
@@ -183,7 +195,8 @@ def _facts(path: str, module_id: str) -> ToolFacts:
                      homepage=first.homepage if first else None)
 
 
-def _record(proposal: Proposal, placed: list[tuple[str, str]], opened_by: str) -> Record:
+def _record(proposal: Proposal, placed: list[tuple[str, str]], opened_by: str,
+            confirmed_by: str | None = None) -> Record:
     many = len(proposal.pieces) > 1
     decided = [
         Decided(item=f"{ref}:{item.key}" if many else item.key,
@@ -196,7 +209,8 @@ def _record(proposal: Proposal, placed: list[tuple[str, str]], opened_by: str) -
     tests = [(r.name, r.run_id or "") for r in testing.latest(proposal.id)]
     label, version = placed[0]
     return Record(module_id=label, version=version, digest=proposal.assembly or "",
-                  opened_by=opened_by, decided=decided, tests=tests)
+                  opened_by=opened_by, decided=decided, tests=tests,
+                  own_data_checked_by=confirmed_by)
 
 
 async def approve(proposal_id: str, by: str) -> None:

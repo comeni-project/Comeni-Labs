@@ -78,6 +78,9 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 - **The `forge_sample` door**: the start of a sample (the first 8 KB or 200 lines), by its
   fingerprint and never its name, reaches the forge's model only through it, once its agent reads
   one (`read_sample`); `forge_agent` refuses it. The proposal page lists, adds and records samples.
+- **Publishing asks first when the assistant read your file**: once a proposal's conversation read
+  a file of your own, publishing waits for you to confirm none of its data is in the change
+  (`MF0543`), and the pull request names who confirmed.
 
 - **Proposals replace adaptations**: a migration converts each adaptation (its items and revisions
   kept; the forge chat, step log and AI review comments dropped). `/forge/proposals` lists, opens,

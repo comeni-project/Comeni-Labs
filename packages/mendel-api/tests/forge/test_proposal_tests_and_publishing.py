@@ -451,3 +451,54 @@ def test_a_sample_can_be_removed(fakes):
     added = samples.add_public(proposal_id, "a.tsv", b"c1\tACGT\n", "ana")
     samples.remove(proposal_id, added.digest)
     assert samples.rows(proposal_id) == []
+
+
+def _read_by_the_assistant(proposal_id: str, digest: str) -> None:
+    """The conversation's record of a `read_sample` that returned a sample's start."""
+    from comeni_ai.agent.events import ToolCalled, ToolReturned
+    from mendel_api.agent import record
+    from mendel_api.services.forge import drafting
+
+    talk = drafting.conversation_of(proposal_id)
+    record.EventStore().append(talk, ToolCalled(turn=1, call_id="s", name="read_sample",
+                                                arguments={"digest": digest[:12]}))
+    record.EventStore().append(talk, ToolReturned(turn=1, call_id="s", name="read_sample",
+                                                  ok=True))
+
+
+@pytest.mark.asyncio
+async def test_publishing_after_the_assistant_read_an_own_file_asks_a_person_to_confirm(fakes):
+    """Final review (slice 4): the model may copy a line of a person's file into an item; only a
+    person can tell, so publishing waits for them to say none of their data is in it."""
+    _, github = fakes
+    proposal_id = _assembled()
+    store.update(proposal_id, lambda p: p.drafted())
+    _decide_all(proposal_id)
+    proposals.assemble(proposal_id)
+    _tested(proposal_id)
+    await publishing.start(proposal_id)  # nothing of a person's read yet: no question
+    _read_by_the_assistant(proposal_id, "ab" * 32)
+    with pytest.raises(Refused, match="MF0543"):
+        await publishing.start(proposal_id)
+    publishing.publish(proposal_id)  # queued before the read: the worker asks again
+    assert github.opened == [] and "MF0543" in store.load(proposal_id).failure
+    await publishing.start(proposal_id, "ana")
+    publishing.publish(proposal_id, "ana")
+    assert store.load(proposal_id).state is State.IN_REVIEW
+    assert "ana confirmed none of its data is in this change" in github.opened[0].body
+
+
+def test_reading_only_a_public_sample_asks_nothing(fakes, tmp_path, monkeypatch):
+    from mendel_api.services.forge import samples
+
+    data = tmp_path / "data"
+    data.mkdir()
+    (data / "s.tsv").write_bytes(b"c1\tACGT\n")
+    monkeypatch.setattr(settings, "data_roots", [data])
+    proposal_id = _seqtab()
+    public = samples.add_public(proposal_id, "a.tsv", b"c1\tACGTACGTAC\n", "ana")
+    own = samples.mark_own(proposal_id, str(data / "s.tsv"), "ana")
+    _read_by_the_assistant(proposal_id, public.digest)
+    assert not samples.read_own(proposal_id)
+    _read_by_the_assistant(proposal_id, own.digest)
+    assert samples.read_own(proposal_id)

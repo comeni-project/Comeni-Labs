@@ -3649,6 +3649,19 @@ MF0542:
     Your own files stay where they are. The forge records only their fingerprint and where they
     lie, and their start reaches the model through a door declared for exactly that.
 
+MF0543:
+  emitted_by: api
+  concern: catalogue
+  says: "confirm that none of your own data is in this change"
+  fires_on: [forging]
+  refuses: true
+  fix: |
+    Read the proposal's items for anything copied from your file (a sequence, a sample's name, a
+    line of it), change or reject what you find, then confirm and publish again.
+  explanation: |
+    The assistant read the start of a file of your own while drafting. It is told never to copy
+    it into an item, but only you can tell; a pull request is public.
+
 MI0001:
   emitted_by: api
   concern: gates

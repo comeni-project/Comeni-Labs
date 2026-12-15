@@ -111,9 +111,10 @@ async def poll_forge_tests(ctx: dict) -> int:
     return await asyncio.to_thread(forge_tests.poll)
 
 
-async def publish_forge_tool(ctx: dict, proposal_id: str) -> None:
-    """Open a proposal's pull request: a checkout, the registry's checks and a push."""
-    await asyncio.to_thread(forge_publish.publish, proposal_id)
+async def publish_forge_tool(ctx: dict, proposal_id: str, confirmed_by: str | None = None) -> None:
+    """Open a proposal's pull request: a checkout, the registry's checks and a push.
+    `confirmed_by`: who confirmed none of their own data is in it, when that was asked."""
+    await asyncio.to_thread(forge_publish.publish, proposal_id, confirmed_by)
 
 
 async def merge_forge_tool(ctx: dict, proposal_id: str, by: str) -> None:

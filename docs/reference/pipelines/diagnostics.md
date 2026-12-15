@@ -335,3 +335,4 @@ decline to curate one.
 | `MF0540` | a piece's golden example does not hold |
 | `MF0541` | the forge will not write there |
 | `MF0542` | the forge cannot use that sample |
+| `MF0543` | confirm that none of your own data is in this change |

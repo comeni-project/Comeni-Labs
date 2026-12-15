@@ -1975,7 +1975,8 @@ export interface paths {
         /**
          * Publish Proposal
          * @description Queue opening its pull request: refused unless every item is decided and the tests
-         *     passed on the current assembly, and while another forge pull request is open.
+         *     passed on the current assembly, while another forge pull request is open, and, when the
+         *     assistant read a file of your own, until you confirm none of its data is in it.
          */
         post: operations["publishProposal"];
         delete?: never;
@@ -4134,6 +4135,11 @@ export interface components {
             pull_request: number | null;
             /** Ready */
             ready: string[];
+            /**
+             * Read Own
+             * @default false
+             */
+            read_own: boolean;
             /** Events */
             events: components["schemas"]["ProposalEvent"][];
         };
@@ -5342,6 +5348,14 @@ export interface components {
             by_person: number;
             /** By Model */
             by_model: number;
+        };
+        /** PublishForgeProposal */
+        PublishForgeProposal: {
+            /**
+             * No Own Data
+             * @default false
+             */
+            no_own_data: boolean;
         };
         /**
          * ReadOnlyHere
@@ -10561,7 +10575,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PublishForgeProposal"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             202: {

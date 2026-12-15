@@ -62,7 +62,11 @@ export function useProposalActions(id: string) {
     acceptUnchanged: useMutation({ mutationFn: verb("accept-unchanged"), ...settle }),
     assemble: useMutation({ mutationFn: verb("assemble"), ...settle }),
     test: useMutation({ mutationFn: verb("test"), ...settle }),
-    publish: useMutation({ mutationFn: verb("publish"), ...settle }),
+    /** `noOwnData`: the person confirms none of their own data is in the change (asked when the
+     *  assistant read a file of theirs, `read_own`). */
+    publish: useMutation({
+      mutationFn: (noOwnData: boolean) => post<Proposal>(`/forge/proposals/${id}/publish`, { no_own_data: noOwnData }), ...settle,
+    }),
     merge: useMutation({ mutationFn: verb("merge"), ...settle }),
     close: useMutation({
       mutationFn: (why: string) => post<Proposal>(`/forge/proposals/${id}/close`, { why }), ...settle,

@@ -632,7 +632,9 @@ fetched from nf-core test-datasets, the agent reading the own file through `forg
 - Fixed on the walk: `read_sample` took only a full fingerprint; the record stored a file's start.
 - Final review fixed: a moved file's path in failures, a piece's words about a person's file,
   `read_sample` over MCP, whole-file reads, a codec's proof and stale samples (remove), SSRF.
-  Open for the operator: a confirmation before publishing a proposal whose conversation read a
-  person's sample. Deferred minors: URL-derived sample names, the fetch's total deadline, the
+- Operator's decision (2026-12-15): publishing asks a person to confirm none of their data is in
+  the change once the conversation read one of their files (`MF0543`, `samples.read_own`); a
+  read whose sample is gone counts. Walked on the dev page; guard failed with the check off.
+- Deferred minors: URL-derived sample names, the fetch's total deadline, the
   head's own limit at the boundary, a code measurer's own sample, the codec magic for an own
   file, other OSErrors while marking.

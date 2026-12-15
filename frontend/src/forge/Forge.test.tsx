@@ -89,6 +89,18 @@ it("publishing waits while a choice waits, and says why", async () => {
   expect(within(actions).getByText("samtools/sort: contract:input:bam waits for you")).toBeTruthy();
 });
 
+it("after the assistant read a file of yours, publishing waits for you to confirm none of it is there", async () => {
+  const calls = at("/forge/p1", true, { ...PROPOSAL, state: "reviewing", ready: [], read_own: true });
+  const actions = await screen.findByRole("region", { name: "Tests and pull request" });
+  const publish = within(actions).getByRole("button", { name: "Publish" }) as HTMLButtonElement;
+  expect(publish.disabled).toBe(true);
+  fireEvent.click(within(actions).getByRole("checkbox"));
+  expect(publish.disabled).toBe(false);
+  fireEvent.click(publish);
+  await vi.waitFor(() => expect(calls.find((c) => c.url.endsWith("/forge/proposals/p1/publish"))?.body)
+    .toEqual({ no_own_data: true }));
+});
+
 it("the forge's chat sits beside the proposal", async () => {
   at("/forge/p1");
   expect(await screen.findByRole("region", { name: "The forge's chat" })).toBeTruthy();

@@ -78,6 +78,9 @@ class ForgeProposalView(BaseModel):
     pull_request: int | None
     ready: list[str]
     """What stops publishing; empty when nothing does."""
+    read_own: bool = False
+    """The assistant read a file of your own: publishing asks you to confirm none of its data is
+    in the change (`MF0543`)."""
     events: list[ProposalEvent]
 
 
@@ -133,7 +136,7 @@ def view(proposal: Proposal) -> ForgeProposalView:
         state=proposal.state, pieces=pieces, assembly=proposal.assembly,
         tests=proposal.tests.model_dump(mode="json") if proposal.tests else None,
         failure=proposal.failure, pull_request=proposal.pull_request, ready=proposal.ready(),
-        events=store.events(proposal.id))
+        read_own=samples.read_own(proposal.id), events=store.events(proposal.id))
 
 
 @router.get("", operation_id="listProposals", responses=REFUSES)
@@ -207,12 +210,21 @@ async def test_proposal(proposal_id: str) -> ForgeProposalView:
     return view(store.load(proposal_id))
 
 
+class PublishForgeProposal(BaseModel):
+    no_own_data: bool = False
+    """You confirm that none of your own data is in the change: asked when the assistant read a
+    file of your own."""
+
+
 @router.post("/{proposal_id}/publish", operation_id="publishProposal",
              status_code=status.HTTP_202_ACCEPTED, responses=REFUSES)
-async def publish_proposal(proposal_id: str) -> ForgeProposalView:
+async def publish_proposal(proposal_id: str,
+                           body: PublishForgeProposal | None = None) -> ForgeProposalView:
     """Queue opening its pull request: refused unless every item is decided and the tests
-    passed on the current assembly, and while another forge pull request is open."""
-    await publishing.start(proposal_id)
+    passed on the current assembly, while another forge pull request is open, and, when the
+    assistant read a file of your own, until you confirm none of its data is in it."""
+    confirmed = body is not None and body.no_own_data
+    await publishing.start(proposal_id, default_author() if confirmed else None)
     return view(store.load(proposal_id))
 
 

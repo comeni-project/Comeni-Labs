@@ -256,6 +256,7 @@ function parses(text: string): boolean {
 function Actions({ view }: { view: Proposal }) {
   const actions = useProposalActions(view.id);
   const [why, setWhy] = useState("");
+  const [noOwnData, setNoOwnData] = useState(false);
   const open = view.state === "drafting" || view.state === "reviewing" || view.state === "in_review";
   const tested = view.tests ? (view.tests.passed ? "passed" : `failed${view.tests.says ? `: ${view.tests.says}` : ""}`) : "not run";
   const failed = [actions.assemble, actions.test, actions.publish, actions.merge, actions.close].find((a) => a.isError);
@@ -273,11 +274,17 @@ function Actions({ view }: { view: Proposal }) {
           <ul className="m-0 pl-5 text-[12.5px] text-ink-2">{view.ready.map((r) => <li key={r}>{r}</li>)}</ul>
         </div>
       )}
+      {view.read_own && view.state === "reviewing" && (
+        <label className="px-5 pb-3 flex gap-2 items-start text-[12.5px] text-ink-2">
+          <input type="checkbox" checked={noOwnData} onChange={(e) => setNoOwnData(e.target.checked)} className="mt-[2px]" />
+          <span>The assistant read one of my own files while drafting. I checked the items: none of its data (a sequence, a sample's name, a line of the file) is in this change, which will be public.</span>
+        </label>
+      )}
       {open && (
         <div className="px-5 pb-4 flex gap-2 flex-wrap items-center">
           <button type="button" className={quiet} disabled={actions.assemble.isPending} onClick={() => actions.assemble.mutate()}>Assemble</button>
           <button type="button" className={quiet} disabled={!view.assembly || actions.test.isPending} onClick={() => actions.test.mutate()}>Run tests</button>
-          <button type="button" className={loud} disabled={view.ready.length > 0 || view.state !== "reviewing" || actions.publish.isPending} onClick={() => actions.publish.mutate()}>Publish</button>
+          <button type="button" className={loud} disabled={view.ready.length > 0 || view.state !== "reviewing" || (view.read_own && !noOwnData) || actions.publish.isPending} onClick={() => actions.publish.mutate(!!view.read_own && noOwnData)}>Publish</button>
           {view.state === "in_review" && <button type="button" className={loud} disabled={actions.merge.isPending} onClick={() => actions.merge.mutate()}>Merge</button>}
           <span className="flex-1" />
           {view.state !== "in_review" && <>
