@@ -192,6 +192,15 @@ def _build(argv: list[str] | None = None) -> int:
             parser.error("lint checks one layer at a time; a stack has no single arrangement")
         return registry_lint.report(args.registry[0])
 
+    # `manifest` is what a registry release signs (#661): the layer's digest and each piece's,
+    # written to stdout as the exact bytes the release workflow hands to Sigstore.
+    if args.command == "manifest":
+        if not args.registry or len(args.registry) > 1:
+            parser.error("manifest reads exactly one --registry layer")
+        if not args.tag or not args.commit:
+            parser.error("manifest needs --tag and --commit: the release it is for")
+        return layer_verbs._manifest_verb(args.registry[0], args.tag, args.commit)
+
     # `--check` belongs to `docs` alone. On any other verb it would be a flag that silently
     # means nothing, which is the defect `--dry-run` and `--force` each carry a guard for.
     if args.check:

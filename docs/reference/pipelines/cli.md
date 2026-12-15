@@ -286,7 +286,7 @@ Every failure is a message rather than a traceback.
 
 ## Acting on a layer
 
-Three verbs take `--registry` and produce no pipeline. They exist so a registry repository's own
+Four verbs take `--registry` and produce no pipeline. They exist so a registry repository's own
 CI can check itself without needing a goal, a build, or a checkout holding two repositories.
 
 ### `mendel conformance`
@@ -315,6 +315,20 @@ likes and declaring no `layout:` means unenforced. This is the curated registry 
 to a standard in its own CI, the way nixpkgs does with `pkgs/by-name`.
 
 Takes exactly one layer: a stack has no single arrangement.
+
+### `mendel manifest`
+
+What a registry release signs: the layer's digest and one digest per piece of code, as the exact
+bytes handed to Sigstore.
+
+```bash
+uv run mendel manifest --registry registry/ --tag v0.9.0 --commit "$(git -C registry rev-parse HEAD)" > layer-manifest.json
+```
+
+`comeni-registry`'s release workflow runs this at the release's tag, signs the output keylessly,
+and attaches both files to the release. An installation checks the signature when it follows the
+release, and checks each piece's folder against its digest before the piece runs on the server.
+Takes exactly one layer, and needs `--tag` and `--commit`.
 
 ### `mendel docs`
 
