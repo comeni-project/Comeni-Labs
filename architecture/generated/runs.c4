@@ -18,7 +18,6 @@ model {
   comeni.mendel.api -[runs]-> comeni.app.mendel_api.rules_learning
   comeni.mendel.api -[runs]-> comeni.app.mendel_api.settings
   comeni.mendel.inspect_child -[runs]-> comeni.lib.comeni_inspect.runners
-  comeni.mendel.worker -[runs]-> comeni.app.mendel_agent.composition
   comeni.mendel.worker -[runs]-> comeni.app.mendel_api.agent_seam
   comeni.mendel.worker -[runs]-> comeni.app.mendel_api.data
   comeni.mendel.worker -[runs]-> comeni.app.mendel_api.forge

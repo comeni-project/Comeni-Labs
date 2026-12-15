@@ -73,7 +73,7 @@ model {
   comeni.app.mendel_agent.composition -[uses]-> comeni.app.mendel_agent.mcp 'imports mcp'
   comeni.app.mendel_agent.composition -[uses]-> comeni.app.mendel_api.agent_seam 'imports agent_hook'
   comeni.app.mendel_agent.composition -[uses]-> comeni.app.mendel_api.app 'imports create_app, create_mendel_app'
-  comeni.app.mendel_agent.composition -[uses]-> comeni.app.mendel_api.jobs 'imports AI_QUEUE, MendelWorkerSettings, WorkerSettings'
+  comeni.app.mendel_agent.composition -[uses]-> comeni.app.mendel_api.jobs 'imports AI_QUEUE, WorkerSettings'
   comeni.app.mendel_agent.composition -[uses]-> comeni.app.mendel_api.rules_learning 'imports proposals'
   comeni.app.mendel_agent.composition -[uses]-> comeni.app.mendel_api.settings 'imports settings'
   comeni.app.mendel_agent.conversations -[uses]-> comeni.app.mendel_api.agent_seam 'imports agent_record, record'

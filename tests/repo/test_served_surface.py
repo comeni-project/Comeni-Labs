@@ -11,6 +11,7 @@ Regenerate only for a deliberate change: `SERVED_SURFACE_WRITE=1 uv run pytest <
 import json
 import os
 
+from arq.worker import get_kwargs
 from starlette.routing import Mount
 from support.paths import ROOT
 
@@ -24,11 +25,14 @@ def served_surface(app, worker, ai_worker) -> dict:
     for path, methods in app.openapi()["paths"].items():
         routes += [[method.upper(), path, op.get("operationId")] for method, op in methods.items()]
 
-    def names(functions):
+    def names(settings):
+        """Read as arq reads them: `get_kwargs` takes the class's own `__dict__`, so a job list
+        inherited from a base class is not there (found on the dev stack, #660)."""
+        functions = get_kwargs(settings).get("functions", [])
         return sorted(getattr(f, "name", None) or f.__name__ for f in functions)
 
     return {"routes": sorted(routes, key=lambda r: (r[1], r[0])),
-            "worker": names(worker.functions), "ai_worker": names(ai_worker.functions)}
+            "worker": names(worker), "ai_worker": names(ai_worker)}
 
 
 def _current() -> dict:

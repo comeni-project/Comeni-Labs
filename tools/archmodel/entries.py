@@ -12,7 +12,7 @@ and has one of three shapes:
 
 **Composition is followed** (#660): a factory that returns another package's factory
 (`return create_mendel_app(extra_routers=..., mounts=...)`) runs that factory's surface and what
-it is handed; a settings class with no job list of its own runs its base class's jobs.
+it is handed.
 """
 
 from __future__ import annotations
@@ -177,16 +177,6 @@ def _composed(function, tree: ast.Module, here: str, names: dict[str, str], know
     return found
 
 
-def _inherited(cls: ast.ClassDef, tree: ast.Module, names: dict[str, str],
-               root: Path) -> set[str]:
-    found: set[str] = set()
-    for base in cls.bases:
-        name = _root_name(base)
-        if name in names:
-            found |= surface(f"{names[name]}:{_original(tree, name)}", root)
-    return found
-
-
 def surface(entry: str, root: Path) -> set[str]:
     """The modules a container's entry registers (dotted), or the frontend entry path itself."""
     if "/" in entry:
@@ -205,8 +195,7 @@ def surface(entry: str, root: Path) -> set[str]:
         factory = _root_name(node.value.func)
         node = _defined(tree, factory) if factory else None
     if isinstance(node, ast.ClassDef):
-        return _arq(node, tree, module, names, known) or {module, *_inherited(node, tree, names,
-                                                                              root)}
+        return _arq(node, tree, module, names, known) or {module}
     if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
         own = _fastapi(node, module, names, known) or {module}
         return own | _composed(node, tree, module, names, known, root)
