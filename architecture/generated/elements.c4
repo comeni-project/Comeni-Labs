@@ -122,7 +122,7 @@ model {
             color shared
           }
           metadata {
-            modules 'comeni_core.artifact'
+            modules 'comeni_core.artifact, comeni_core.registry_manifest'
           }
         }
         settings = component 'Installation settings' {
