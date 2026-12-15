@@ -98,7 +98,7 @@ def test_building_twice_gives_the_same_coordinates():
 
 def test_the_example_is_served():
     from fastapi.testclient import TestClient
-    from mendel_api.main import create_app
+    from mendel_agent.main import create_app
 
     client = TestClient(create_app(), raise_server_exceptions=False)
     body = client.get("/api/pipeline/example").json()
@@ -112,7 +112,7 @@ def test_a_goal_that_names_a_path_is_refused():
     `Goal` forbids extras, so a body carrying one is a 422 rather than a silently dropped field.
     """
     from fastapi.testclient import TestClient
-    from mendel_api.main import create_app
+    from mendel_agent.main import create_app
 
     client = TestClient(create_app(), raise_server_exceptions=False)
     sent = client.post("/api/pipeline", json={"have": ["fastq.reads"], "input": "/data/s1.fq"})

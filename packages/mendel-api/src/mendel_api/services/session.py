@@ -4,6 +4,7 @@ the call panel, and which AI points a draft used, for `pipeline.yml`."""
 from comeni_core.plan.draft import DraftProvenance
 from sqlalchemy import select
 
+from mendel_api import agent_hook
 from mendel_api.db import session_scope
 from mendel_api.models import AiInvocation, PipelineAuthoringSession, PipelineDraft
 
@@ -49,12 +50,10 @@ def ai_for(provenance: DraftProvenance):
 def ai_choices_for_draft(draft_id: str) -> list[dict]:
     """What the builder agent chose in a draft a session owns, and whether each was reviewed
     (#463); nothing for a hand-drawn draft."""
-    from mendel_api.agent import chat
-
     with session_scope() as db:
         owned = db.scalar(select(PipelineAuthoringSession.id)
                           .where(PipelineAuthoringSession.draft_id == draft_id))
-    return chat.choices(owned) if owned else []
+    return agent_hook.agent().choices(owned) if owned else []
 
 
 def ai_for_draft(draft_id: str):

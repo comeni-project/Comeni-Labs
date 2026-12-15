@@ -23,6 +23,17 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
   through LiteLLM, falling back to one whole call. *Ask first* holds a reply's changes for the
   person; reads run at once.
 
+### mendel-agent
+
+- **A new package for Mendel's agents** (#660): the engine's tools, the builder and the forge's
+  agent, their conversations and the MCP server moved out of `mendel_api.agent`. `comeni-ai`
+  carries calls out to a model; `mendel-agent` holds what a model may do back in the engine.
+  It depends on `mendel-api`, which never imports it.
+- **Entry points moved** (breaking for anyone running the processes by hand):
+  `mendel_agent.main:app`, `arq mendel_agent.worker.WorkerSettings` and
+  `arq mendel_agent.ai_worker.AIWorkerSettings`. Compose and the image use them. URLs, operations
+  and stored data are unchanged.
+
 ### mendel-api
 
 - **The builder runs on the agent core**, prompt `builder.agent.v8`: the answer is plain text,
@@ -37,6 +48,9 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
   conversations keep their session's id. The migrations refuse to downgrade: restore a backup.
 - A tool result whose view can carry sample names is recorded without its view; the live turn
   still sees it whole.
+- `mendel-api` reaches the agent only through `mendel_api.agent_hook`; the app and the worker
+  refuse to start if no agent was composed in (`mendel_api.main.create_app` now takes the
+  agent's routers, mounts and lifespans from its caller).
 
 ### mendel-forge
 

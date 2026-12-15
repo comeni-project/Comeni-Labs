@@ -4,7 +4,7 @@ registry makes, derived from their current wants at every read, never recorded a
 import pytest
 from comeni_core.plan.draft import DraftGraph
 from fastapi.testclient import TestClient
-from mendel_api.main import create_app
+from mendel_agent.main import create_app
 from mendel_api.services import decisions, drafts
 from mendel_api_tests.building import clean as clean
 from mendel_api_tests.database import reachable

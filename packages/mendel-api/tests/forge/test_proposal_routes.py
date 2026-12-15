@@ -5,9 +5,9 @@ import shutil
 import pytest
 import sqlalchemy as sa
 from fastapi.testclient import TestClient
+from mendel_agent.main import create_app
 from mendel_api import jobs
 from mendel_api.db import session_scope
-from mendel_api.main import create_app
 from mendel_api.services import catalogue
 from mendel_api.settings import settings
 from mendel_api_tests.catalogue import FakeSource
@@ -174,7 +174,7 @@ def test_a_piece_id_that_leaves_its_folder_is_refused(client, body):
 
 def test_an_mcp_clients_spec_is_proposed_as_the_ais_not_decided(client):
     """Final review (slice 3): a declaration from MCP waits for a person, as the AI's."""
-    from mendel_api.agent import mcp
+    from mendel_agent import mcp
     from mendel_api.services.forge import store
 
     opened = mcp.open_proposal(kind="import", piece="format", id="bed",

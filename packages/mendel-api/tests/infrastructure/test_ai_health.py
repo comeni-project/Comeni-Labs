@@ -159,7 +159,7 @@ def test_the_probe_does_not_wait_on_the_fault_it_reports():
 def _configured(monkeypatch) -> dict:
     """`GET /api/settings/ai`, with Redis and the model probe made to fail loudly if reached."""
     from fastapi.testclient import TestClient
-    from mendel_api.main import create_app
+    from mendel_agent.main import create_app
 
     async def reached(*args, **kwargs):
         raise AssertionError("asking whether a model is configured reached Redis or the model")

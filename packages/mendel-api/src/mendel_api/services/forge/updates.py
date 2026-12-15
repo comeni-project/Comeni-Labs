@@ -15,6 +15,7 @@ from mendel_forge.nfcore.history import NfCoreHistory
 from mendel_forge.proposals.policy import Open, Rebase, Settings, Upstream, decide
 from mendel_forge.state import held as held_modules
 
+from mendel_api import agent_hook
 from mendel_api.services import registry
 from mendel_api.services.forge import proposals, store
 from mendel_api.services.installation import installation
@@ -53,15 +54,13 @@ def decided(now: datetime | None = None) -> list[Open | Rebase]:
 async def check() -> list[str]:
     """Act on the policy: open each update (and queue its drafting turn), move each open one
     forward. Returns the proposals touched."""
-    from mendel_api.services.forge import drafting
-
     if not settings.forge:
         return []
     touched = []
     for found in decided():
         if isinstance(found, Open):
             opened = proposals.open_update(found)
-            await drafting.draft(opened.id)
+            await agent_hook.agent().draft_proposal(opened.id)
             touched.append(opened.id)
         else:
             proposals.rebase(found.proposal_id, found.change)

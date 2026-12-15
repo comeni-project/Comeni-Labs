@@ -81,7 +81,7 @@ def test_drafts_are_kept_by_default_and_deleted_once_a_limit_is_set(
 
 def test_the_last_sweep_is_served(swept):
     from fastapi.testclient import TestClient
-    from mendel_api.main import create_app
+    from mendel_agent.main import create_app
 
     client = TestClient(create_app())
     assert client.get("/api/settings/retention/last").json() is None

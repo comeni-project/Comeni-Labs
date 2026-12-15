@@ -228,7 +228,7 @@ clean:  ## remove build outputs and Python test/lint caches
 # -----------------------------------------------------------------------------
 # Update the browser's generated API descriptions after changing either API; this overwrites generated files.
 client:  ## regenerate Mendel and Wiener TypeScript clients from OpenAPI
-	uv run python -c "import json; from mendel_api.main import create_app; print(json.dumps(create_app().openapi()))" > frontend/openapi.json
+	uv run python -c "import json; from mendel_agent.main import create_app; print(json.dumps(create_app().openapi()))" > frontend/openapi.json
 	cd frontend && npx openapi-typescript openapi.json -o src/api/schema.d.ts
 	uv run python -c "import json; from wiener_api.main import create_app; print(json.dumps(create_app().openapi()))" > frontend/openapi.wiener.json
 	cd frontend && npx openapi-typescript openapi.wiener.json -o src/wiener/api/schema.d.ts

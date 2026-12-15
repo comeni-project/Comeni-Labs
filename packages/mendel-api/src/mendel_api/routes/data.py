@@ -10,7 +10,7 @@ from fastapi import APIRouter, BackgroundTasks, HTTPException, Query
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
 
-from mendel_api import identity, jobs
+from mendel_api import agent_hook, identity, jobs
 from mendel_api.db import session_scope
 from mendel_api.models import AnalysisData, PipelineDraft
 from mendel_api.refusals import REFUSES
@@ -395,10 +395,8 @@ def apply_fix(draft_id: str, body: FixRequest,
 
 def _rebuild_after_choice(draft_id: str) -> None:
     """Keep an existing pipeline current after responding to the saved choice."""
-    from mendel_api.agent import chat
-
     try:
-        chat.rebuild_for_data(draft_id, identity.default_author())
+        agent_hook.agent().rebuild_for_data(draft_id, identity.default_author())
     except Exception:  # noqa: BLE001 — a saved choice must survive a failed pipeline rebuild
         log.exception("rebuild after a data choice on %s failed", draft_id)
 
@@ -459,12 +457,11 @@ def _change(draft_id: str, change) -> AnalysisDataView:
         db.flush()
         view = _view(draft_id, row)
     # What a person named or typed changes the facts and inputs: the pipeline is built again.
-    from mendel_api.agent import chat
     from mendel_api.services import decisions
 
     decisions.data_changed(draft_id)
     try:
-        chat.rebuild_for_data(draft_id, identity.default_author())
+        agent_hook.agent().rebuild_for_data(draft_id, identity.default_author())
     except Exception:  # noqa: BLE001 — the data is saved; a build that fails says so on Build
         log.exception("rebuild after a data change on %s failed", draft_id)
     return view

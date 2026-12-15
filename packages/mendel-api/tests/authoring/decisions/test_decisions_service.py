@@ -290,7 +290,7 @@ def test_every_http_request_has_its_own_memo():
     """#561. The memo is opened per request by `main`, and a sync route, which FastAPI runs in a
     thread, sees it; two requests never share one."""
     from fastapi.testclient import TestClient
-    from mendel_api.main import create_app
+    from mendel_agent.main import create_app
 
     service = _service()
     app = create_app()

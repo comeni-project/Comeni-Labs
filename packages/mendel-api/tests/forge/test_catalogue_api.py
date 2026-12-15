@@ -3,9 +3,9 @@
 import pytest
 import sqlalchemy as sa
 from fastapi.testclient import TestClient
+from mendel_agent.main import create_app
 from mendel_api import jobs
 from mendel_api.db import session_scope
-from mendel_api.main import create_app
 from mendel_api.services import catalogue
 from mendel_api_tests.catalogue import FakeSource
 from mendel_api_tests.database import reachable

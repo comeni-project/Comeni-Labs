@@ -1,7 +1,7 @@
 """Who measures what, and where each measurer runs: the server, the pipeline, or both (#465)."""
 
 from fastapi.testclient import TestClient
-from mendel_api.main import create_app
+from mendel_agent.main import create_app
 from mendel_api.services import measurers, registry
 
 

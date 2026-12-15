@@ -148,13 +148,13 @@ def test_the_intake_and_the_api_are_told_apart():
 
 
 def test_the_api_runs_mcp_and_its_routers():
-    found = surface("mendel_api.main:app", ROOT)
-    assert "mendel_api.agent.mcp" in found
+    found = surface("mendel_agent.main:app", ROOT)
+    assert "mendel_agent.mcp" in found
     assert {"mendel_api.routes.data", "mendel_api.routes.forge"} <= found
 
 
 def test_the_ai_worker_runs_the_agent_loop():
-    assert "mendel_api.agent.conversation" in surface("mendel_api.ai_worker:AIWorkerSettings", ROOT)
+    assert "mendel_agent.conversation" in surface("mendel_agent.ai_worker:AIWorkerSettings", ROOT)
 
 
 def test_every_running_container_runs_a_component():

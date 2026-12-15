@@ -22,7 +22,7 @@ def test_resolving_takes_no_mode():
 
 def test_a_request_still_naming_a_mode_is_refused():
     """Review Focus 5: an old body is refused by name, not quietly accepted."""
-    from mendel_api.routes.authoring import BeginAuthoring
+    from mendel_agent.routes.authoring_chat import BeginAuthoring
     from pydantic import ValidationError
 
     with pytest.raises(ValidationError, match="mode"):

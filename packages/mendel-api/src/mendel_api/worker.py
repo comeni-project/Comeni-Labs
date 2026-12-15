@@ -11,6 +11,7 @@ from arq import cron
 from arq.connections import RedisSettings
 from arq.worker import func
 
+from mendel_api import agent_hook
 from mendel_api.services import (
     catalogue,
     forge_releases,
@@ -38,15 +39,13 @@ async def scan_analysis_data(ctx: dict, draft_id: str, who: str, revision: int) 
 
     await asyncio.to_thread(scan.scan, draft_id, who=who, revision=revision)
     if scan.finished(draft_id, revision):
-        from mendel_api.agent import chat
-
         # The data changed, so the facts did: the pipeline is built again from them, then the
         # agent hears what was found if it asked.
         try:
-            await asyncio.to_thread(chat.rebuild_for_data, draft_id, who)
+            await asyncio.to_thread(agent_hook.agent().rebuild_for_data, draft_id, who)
         except Exception:  # noqa: BLE001 — the agent still hears what was found
             logging.getLogger(__name__).exception("rebuild after scanning %s failed", draft_id)
-        await chat.data_scanned(draft_id)
+        await agent_hook.agent().data_scanned(draft_id)
     return draft_id
 
 
@@ -128,7 +127,6 @@ async def poll_forge_pull_requests(ctx: dict) -> int:
 
 async def check_forge_updates(ctx: dict) -> int:
     """The forge's update check, while it is switched on: what upstream changed, as proposals."""
-    from mendel_api.agent import forge  # noqa: F401 — registers the forge's kind
     from mendel_api.services.forge import updates
 
     return len(await updates.check())
@@ -146,10 +144,12 @@ async def follow_registry_releases(ctx: dict) -> str:
 async def startup(ctx: dict) -> None:
     """Scans a lost worker left 'scanning' say they were interrupted (a queued one still runs,
     and writes over this when it finishes). The registry is loaded now, not by the first
-    job (#545)."""
+    job (#545). **Not without the agent** (#660): a scan's rebuild reaches it through
+    `agent_hook`, inside a broad `except`; `mendel_agent.worker` composes it in."""
     from mendel_api.main import _warm
     from mendel_api.services.data import scan
 
+    agent_hook.require()
     swept = await asyncio.to_thread(scan.sweep_interrupted)
     if swept:
         logging.getLogger(__name__).warning("%d interrupted scans marked failed", swept)

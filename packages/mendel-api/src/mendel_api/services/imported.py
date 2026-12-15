@@ -19,6 +19,7 @@ from mendel_compiler import pipeline_file, staging
 from mendel_resolver.measure_steps import steps_for
 from pydantic import ValidationError
 
+from mendel_api import agent_hook
 from mendel_api.db import session_scope
 from mendel_api.models import PipelineAuthoringSession, PipelineDraft
 from mendel_api.services import decisions, drafts, registry
@@ -71,11 +72,7 @@ def _rebuilt(draft_id: str, session_id: str, who: str) -> tuple[Pipeline | None,
     """The decisions built once, as the builder builds them, and why not if they do not."""
     from mendel_authoring.blueprint import Blueprint
 
-    from mendel_api.agent.build import resolve
-    from mendel_api.agent.tools import Nothing, ToolContext
-
-    view = resolve(ToolContext(draft_id=draft_id, session_id=session_id, who=who,
-                               expected_revision=decisions.revision(draft_id)), Nothing())
+    view = agent_hook.agent().rebuilt_view(draft_id, session_id, who)
     with session_scope() as db:
         row = db.get(PipelineAuthoringSession, session_id)
         if view.unbuilt or not row.blueprint:
@@ -97,11 +94,9 @@ def _keep(draft_id: str, text: str, saved: Pipeline) -> None:
 
 
 def open_file(text: str, *, name: str = "", who: str) -> Imported:
-    from mendel_api.agent import loop
-
     saved = parse(text)
     draft_id = drafts.create(DraftGraph(), _name(saved, name), who)
-    session_id = loop.start_session(draft_id, who=who)
+    session_id = agent_hook.agent().start_session(draft_id, who)
     decisions.import_goal(draft_id, saved.goal, who=who, keep_authors=True)
     rebuilt, unbuilt = _rebuilt(draft_id, session_id, who)
     if rebuilt is None:

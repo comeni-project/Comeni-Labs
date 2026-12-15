@@ -3,20 +3,12 @@
 kind: application
 part: mendel
 title: mendel-api
-description: Mendel's service - the builder agent, drafts and decisions, your data, gates, the forge and settings.
-runs:
-  comeni.mendel.api: mendel_api.main:app
-  comeni.mendel.worker: mendel_api.worker:WorkerSettings
-  comeni.mendel.ai_worker: mendel_api.ai_worker:AIWorkerSettings
+description: Mendel's service - drafts and decisions, your data, gates, the forge and settings; the agent plugs in from mendel-agent.
 components:
-  builder_agent:
-    title: Builder agent
-    description: The agent's loop and its tools - read, change, build and ask - and the record of each model call.
-    modules: [mendel_api.agent, mendel_api.services.session, mendel_api.invocations]
-  mcp:
-    title: MCP server
-    description: The agent's tools served to other agents, behind a bearer token.
-    modules: [mendel_api.agent.mcp]
+  agent_seam:
+    title: Agent seam
+    description: The few calls Mendel makes into the agent, the stored conversation, build sessions and the record of each model call.
+    modules: [mendel_api.agent_hook, mendel_api.services.agent_record, mendel_api.services.session, mendel_api.invocations]
   drafts:
     title: Drafts and decisions
     description: Every decision with who made it and why, the one writer all changes go through, and keeping a draft.
@@ -99,7 +91,7 @@ components:
     crosscutting: true
   app:
     title: Web app
-    description: Builds the web app from the routers and the MCP server.
+    description: Builds the web app from Mendel's routers and what mendel-agent composes in.
     modules: [mendel_api.main]
     crosscutting: true
   model_setup:
@@ -135,5 +127,5 @@ components:
   jobs:
     title: Job queue
     description: Hands work to a worker, and the two workers' job lists.
-    modules: [mendel_api.jobs, mendel_api.worker, mendel_api.ai_worker]
+    modules: [mendel_api.jobs, mendel_api.worker]
     crosscutting: true

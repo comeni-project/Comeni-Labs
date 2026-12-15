@@ -109,7 +109,7 @@ def test_a_draft_with_a_gate_running_is_refused(authoring_case):
 
 def test_the_route_deletes_and_a_second_delete_is_404(authoring_case):
     from fastapi.testclient import TestClient
-    from mendel_api.main import create_app
+    from mendel_agent.main import create_app
 
     client = TestClient(create_app())
     draft_id = _draft_of(authoring_case.session_id)
@@ -182,6 +182,6 @@ def test_an_event_written_while_the_draft_is_deleted_does_not_fail_the_deletion(
 
 def test_an_event_for_a_conversation_already_deleted_is_dropped():
     from comeni_ai.agent.events import Text
-    from mendel_api.agent import record
+    from mendel_api.services import agent_record as record
 
     assert record.EventStore().append("no-such-conversation", Text(turn=1, text="late")) is None

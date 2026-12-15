@@ -18,12 +18,13 @@ runtime import or establish that every module is placed well.
 | `comeni-core` | Declared contracts and vocabularies, goals, decisions, IR, saved artifacts, egress shapes and settings declarations. Interfaces are the typed models and their validators. | None. | AI, vendor, resolver, compiler, authoring, both API packages and Wiener core. |
 | `dag-core` | Domain-neutral graph nodes, edges and layout arithmetic in `dag_core/graph.py` and `layout.py`. | None. | Compiler, both APIs and Wiener core. |
 | `comeni-inspect` | Record/outcome shapes, bounded codec reading, inspection runner, wire format and conformance harness. `comeni-inspect` is the subprocess entry point. | None. | Mendel API; registry codec, format and measure pieces also import its record/outcome shapes. |
-| `comeni-ai` | Provider configuration and transport, response validation, closed choices, chat, prompt-file loading and recorded transports. Callers supply domain prompts and reply models. | Core. | Mendel API and the deprecated compatibility wrapper. |
+| `comeni-ai` | Provider configuration and transport, response validation, closed choices, chat, prompt-file loading and recorded transports. Callers supply domain prompts and reply models. Calls go **out** to a model. | Core. | Mendel API, Mendel agent and the deprecated compatibility wrapper. |
 | `comeni-vendor` | Fetching module source and checking content pins through `ops.py`; `cli.py` exposes `comeni-vendor`. | Core. | Its own CLI; no other package in this workspace yet. |
 | `mendel-resolver` | Layer loading, routing, four-tier resolution, rules, replay and validation. Exposes `Layers`, routing/resolution functions and the `AmbiguityResolver` port. | Core. | Compiler and Mendel API. |
 | `mendel-compiler` | Nextflow emission, module conformance, staging, pipeline-file handling and gates. The `mendel` CLI composes those operations. | Core, resolver and graph layout. | Mendel API. |
 | `mendel-authoring` | Conversation protocol, interpreter, legal commands, blueprint projections and authoring calculations. Storage and model access are supplied by the application. | Core. | Mendel API. |
-| `mendel-api` | Mendel HTTP routes, stored drafts/sessions/decisions, registry and workspace integration, application settings, worker entry points and queue orchestration. | Core, authoring, resolver, compiler, AI, inspection and graph layout. | Browser and external HTTP clients; worker processes load it directly. No other workspace package imports it. |
+| `mendel-api` | Mendel HTTP routes, stored drafts/sessions/decisions and conversations, registry and workspace integration, application settings, jobs and queue orchestration. It reaches the agent only through `mendel_api.agent_hook`. | Core, authoring, resolver, compiler, AI, inspection and graph layout. | Mendel agent. Never imports it back (`tests/guards/test_agent_boundary.py`). |
+| `mendel-agent` | The engine's operations as tools, the builder and forge agents that use them, their conversations, and the tools served over MCP: what a model may do back **in** the engine. Composes Mendel's app and both workers. | Mendel API, core, AI, authoring, resolver, compiler and forge. | Browser and external HTTP clients through the composed app; worker processes load it directly. |
 | `wiener-core` | Event normalization, run-state folds, execution policy, timelines, series, graph views and telemetry descriptions. | Core and graph layout. | Wiener API. |
 | `wiener-api` | Run/artifact persistence, launch and ingest processes, Redis fan-out, execution worker, telemetry export and HTTP routes. | Core, Wiener core and graph layout. | Browser and external HTTP clients; ingest and worker processes load it directly. No other workspace package imports it. |
 
@@ -63,7 +64,8 @@ subprocess launch and process timeout in `mendel_api/services/inspect.py`.
 | `mendel_authoring/decisions.py`, `payloads.py` | The decisions and who made them, and the change a person or the agent asks for. They do not own stored rows. |
 | `comeni_flow/` | The flow engine those programs are declared on: protocol model and checks, interpreter, forks and diagram. Pure; the forge's flow runs on it (#364). The builder is an agent, not a declared flow (#463). |
 | Other `mendel_authoring` modules | Blueprint and draft projections, the difference between two pipelines, reviews, reading a canvas edit (`intent.py`) and what a step needs (`brief.py`). `ports.py` describes the registry view those calculations need. |
-| `mendel_api/agent/` | The builder agent: its tools, its loop on the AI worker, its chat and the person's direct actions, the session view, and the tools served over MCP. |
+| `mendel_agent/` | The builder and forge agents: their tools, conversations on the AI worker, the chat and the person's direct actions, the session view, the tools served over MCP, and the composition of the app and workers. |
+| `mendel_api/agent_hook.py` | The few calls the rest of Mendel makes into the agent, filled when the app and workers are composed; a process without it refuses to start. |
 | `mendel_api/authoring/` | Application-facing builder shapes: a turn's blocks, facts and the canvas frame. |
 | `mendel_api/services/` | Application use cases. Draft/decision/session modules own mutation and revisions; build/blueprint/registry modules compose the construction packages; sample/inspection modules own input handling; settings and retention modules own application lifecycle work. |
 | `mendel_api/routes/` | HTTP validation, dispatch and serialization. The browser and external clients consume these endpoints, not the pure protocol directly. |
@@ -102,9 +104,9 @@ Shared visual tokens do not justify sharing backend database tables. See the
 
 | Process | Code entry point | Owns |
 |---|---|---|
-| Mendel API | `mendel_api.main:app` | Mendel routes, transactions and schema migration before serving. |
-| Mendel ordinary worker | `mendel_api.worker.WorkerSettings` | `arq:queue`: gates, the lost-gate sweep and the daily retention sweep. |
-| Mendel AI worker | `mendel_api.ai_worker.AIWorkerSettings` | `arq:queue:ai`: builder calls. Application settings select access and concurrency. |
+| Mendel API | `mendel_agent.main:app` | Mendel's and the agent's routes, transactions and schema migration before serving. |
+| Mendel ordinary worker | `mendel_agent.worker.WorkerSettings` | `arq:queue`: gates, the lost-gate sweep and the daily retention sweep. |
+| Mendel AI worker | `mendel_agent.ai_worker.AIWorkerSettings` | `arq:queue:ai`: agent turns and rule proposals. Application settings select access and concurrency. |
 | Wiener API | `wiener_api.main:create_app` | Run-management requests and Wiener's schema migration before serving. |
 | Wiener ingest | `wiener_api.main:create_ingest_app` | Accept execution events independently of the launch worker. |
 | Wiener worker | `wiener_api.worker.WorkerSettings` | Execute run intents, fold/project events and perform execution-side maintenance through Wiener's Redis configuration. |

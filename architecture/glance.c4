@@ -34,7 +34,7 @@ model {
           color mendel
         }
         metadata {
-          stands_for 'comeni.app.mendel_api.builder_agent'
+          stands_for 'comeni.app.mendel_agent.builder_agent'
         }
       }
       ai = capability 'AI access' {
@@ -52,7 +52,7 @@ model {
           color mendel
         }
         metadata {
-          stands_for 'comeni.app.mendel_api.mcp'
+          stands_for 'comeni.app.mendel_agent.mcp'
         }
       }
       your_data = capability 'Your data' {

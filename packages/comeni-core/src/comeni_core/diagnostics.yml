@@ -2777,7 +2777,7 @@ MV0002:
     reporting a pass would be claiming a check that never ran — the same reason
     `MD0100` marks a contract `unverified` rather than trusting it.
 MI0106:
-  emitted_by: api
+  emitted_by: agent
   concern: workflow
   says: "no model is configured, so nothing can be generated"
   fires_on: [authoring]
@@ -3801,7 +3801,7 @@ MI0201:
     one clock tick are indistinguishable by time, which is precisely when this matters.
 
 MI0203:
-  emitted_by: api
+  emitted_by: agent
   concern: workflow
   says: "only a turn that failed is asked again"
   fires_on: [authoring]
@@ -3866,7 +3866,7 @@ MI0219:
     empty, outdated, illegal or cannot be materialised has no pipeline to emit, and an empty
     or partial main.nf would read as one that compiled.
 MI0220:
-  emitted_by: api
+  emitted_by: agent
   concern: workflow
   says: "the builder's turn did not run to the end"
   fires_on: [authoring]
@@ -4008,7 +4008,7 @@ MI0231:
     registry pins. A half-downloaded or mismatched genome would be aligned against without anyone
     knowing it was not the one named.
 MI0232:
-  emitted_by: api
+  emitted_by: agent
   concern: workflow
   says: "this message cannot be withdrawn: the agent is already answering it"
   fires_on: [authoring]
@@ -4037,7 +4037,7 @@ MI0233:
     back, not even the other changes of the same turn: a turn is taken back whole or not at all.
 
 MI0234:
-  emitted_by: api
+  emitted_by: agent
   concern: workflow
   says: "the conversation could not be summarised: the model's summary was empty"
   fires_on: [authoring]
@@ -4050,7 +4050,7 @@ MI0234:
     erase them, so it is refused and the conversation stays whole.
 
 MI0235:
-  emitted_by: api
+  emitted_by: agent
   concern: workflow
   says: "this turn is not waiting for your permission"
   fires_on: [authoring]

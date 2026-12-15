@@ -882,23 +882,43 @@ model {
           }
         }
       }
-      mendel_api = application 'mendel-api' {
-        description 'Mendel\'s service - the builder agent, drafts and decisions, your data, gates, the forge and settings.'
+      mendel_agent = application 'mendel-agent' {
+        description 'Mendel\'s agents - the engine\'s tools, the builder and the forge\'s agent that use them, and MCP. Composes Mendel\'s app and workers.'
         technology 'Application code · Python'
         style {
           color mendel
         }
         metadata {
-          package 'mendel-api'
+          package 'mendel-agent'
         }
         builder_agent = component 'Builder agent' {
-          description 'The agent\'s loop and its tools - read, change, build and ask - and the record of each model call.'
+          description 'The builder\'s description and its tools - read, change, build, ask, data and console - and what a person does beside it.'
           technology 'Component · Python'
           style {
             color mendel
           }
           metadata {
-            modules 'mendel_api.agent, mendel_api.services.session, mendel_api.invocations'
+            modules 'mendel_agent.builder, mendel_agent.tools, mendel_agent.read, mendel_agent.change, mendel_agent.build, mendel_agent.data, mendel_agent.draft, mendel_agent.ask, mendel_agent.console, mendel_agent.direct, mendel_agent.chat, mendel_agent.loop, mendel_agent.view, mendel_agent.hook, mendel_agent.routes'
+          }
+        }
+        forge_agent = component 'Forge agent' {
+          description 'A forge proposal\'s agent - it drafts, assembles and queues tests; a person decides.'
+          technology 'Component · Python'
+          style {
+            color mendel
+          }
+          metadata {
+            modules 'mendel_agent.forge, mendel_agent.forge_drafting'
+          }
+        }
+        conversations = component 'Conversations' {
+          description 'Turns, queueing, compaction and the live stream, for every agent kind.'
+          technology 'Component · Python'
+          style {
+            color mendel
+          }
+          metadata {
+            modules 'mendel_agent.conversation, mendel_agent.kinds, mendel_agent.follow'
           }
         }
         mcp = component 'MCP server' {
@@ -908,7 +928,38 @@ model {
             color mendel
           }
           metadata {
-            modules 'mendel_api.agent.mcp'
+            modules 'mendel_agent.mcp'
+          }
+        }
+        composition = component 'Composition' {
+          #crosscutting
+          description 'Composes Mendel\'s app and workers with the agent, and the AI worker\'s job list.'
+          technology 'Component · Python'
+          style {
+            color mendel
+          }
+          metadata {
+            modules 'mendel_agent.main, mendel_agent.worker, mendel_agent.ai_worker, mendel_agent.compose'
+          }
+        }
+      }
+      mendel_api = application 'mendel-api' {
+        description 'Mendel\'s service - drafts and decisions, your data, gates, the forge and settings; the agent plugs in from mendel-agent.'
+        technology 'Application code · Python'
+        style {
+          color mendel
+        }
+        metadata {
+          package 'mendel-api'
+        }
+        agent_seam = component 'Agent seam' {
+          description 'The few calls Mendel makes into the agent, the stored conversation, build sessions and the record of each model call.'
+          technology 'Component · Python'
+          style {
+            color mendel
+          }
+          metadata {
+            modules 'mendel_api.agent_hook, mendel_api.services.agent_record, mendel_api.services.session, mendel_api.invocations'
           }
         }
         drafts = component 'Drafts and decisions' {
@@ -1004,7 +1055,7 @@ model {
         }
         app = component 'Web app' {
           #crosscutting
-          description 'Builds the web app from the routers and the MCP server.'
+          description 'Builds the web app from Mendel\'s routers and what mendel-agent composes in.'
           technology 'Component · Python'
           style {
             color mendel
@@ -1064,7 +1115,7 @@ model {
             color mendel
           }
           metadata {
-            modules 'mendel_api.jobs, mendel_api.worker, mendel_api.ai_worker'
+            modules 'mendel_api.jobs, mendel_api.worker'
           }
         }
       }

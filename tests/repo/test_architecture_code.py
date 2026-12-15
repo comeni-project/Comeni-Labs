@@ -72,7 +72,7 @@ def test_a_large_component_lists_modules(tmp_path):
 
 def test_every_package_gets_a_code_file():
     out = code_files(load_all(ROOT), ROOT)
-    assert len(out) == 14
+    assert len(out) == 15
     assert all(text.strip() for text in out.values())
 
 
