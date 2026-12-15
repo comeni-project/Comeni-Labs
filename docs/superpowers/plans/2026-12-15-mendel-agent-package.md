@@ -41,11 +41,11 @@
 **Interfaces:**
 - Produces: `served_surface(app, worker, ai_worker) -> dict`, a sorted record of `{"routes": [[method, path, operation_id]...], "worker": [names], "ai_worker": [names]}`. Tasks 3 and 5 repoint the app and workers it reads.
 
-- [ ] **Step 1:** Write `test_the_served_surface_is_unchanged`. It builds the surface from `mendel_api.main.create_app()`, `mendel_api.worker.WorkerSettings.functions` and `mendel_api.ai_worker.AIWorkerSettings.functions`, and asserts it equals the fixture. Assert each list is nonempty first. Include the `/api/mcp` mount as `["MOUNT", "/api/mcp", null]`.
-- [ ] **Step 2:** Generate the fixture from `main` (a `--write` helper in the test module guarded by an env var `SERVED_SURFACE_WRITE=1`). Run it and check the fixture by eye: 18 authoring agent routes, 9 forge conversation routes, `run_agent_turn` and `propose_rules` in `ai_worker`.
-- [ ] **Step 3:** Run `uv run pytest tests/repo/test_served_surface.py -v`. Expected: PASS.
-- [ ] **Step 4:** Guard evidence: delete one `include_router` line in `create_app`, then run. Expected: FAIL naming the missing routes. Restore, and record the result in `tests/fixtures/guard-ledger.md`.
-- [ ] **Step 5:** Commit `test: snapshot the routes and jobs Mendel serves (#660)`.
+- [x] **Step 1:** Write `test_the_served_surface_is_unchanged`. It builds the surface from `mendel_api.main.create_app()`, `mendel_api.worker.WorkerSettings.functions` and `mendel_api.ai_worker.AIWorkerSettings.functions`, and asserts it equals the fixture. Assert each list is nonempty first. Include the `/api/mcp` mount as `["MOUNT", "/api/mcp", null]`.
+- [x] **Step 2:** Generate the fixture from `main` (a `--write` helper in the test module guarded by an env var `SERVED_SURFACE_WRITE=1`). Run it and check the fixture by eye: 18 authoring agent routes, 9 forge conversation routes, `run_agent_turn` and `propose_rules` in `ai_worker`.
+- [x] **Step 3:** Run `uv run pytest tests/repo/test_served_surface.py -v`. Expected: PASS.
+- [x] **Step 4:** Guard evidence: delete one `include_router` line in `create_app`, then run. Expected: FAIL naming the missing routes. Restore, and record the result in `tests/fixtures/guard-ledger.md`.
+- [x] **Step 5:** Commit `test: snapshot the routes and jobs Mendel serves (#660)`.
 
 ### Task 2: The stored conversation stays as `mendel_api.services.agent_record`
 
@@ -57,9 +57,9 @@
 **Interfaces:**
 - Produces: `mendel_api.services.agent_record` with the same functions as `record.py` today (`events`, `request_stop`, …).
 
-- [ ] **Step 1:** `git mv` the module, then repoint imports (`grep -rln "agent import record\|agent.record" packages tests`). In `services/forge/samples.py`, make the import top-level.
-- [ ] **Step 2:** Run `make test` filtered to `packages/mendel-api/tests/agent packages/mendel-api/tests/forge packages/mendel-api/tests/test_agent_record.py` (`PYTEST_ARGS=...` per the Makefile). Expected: PASS.
-- [ ] **Step 3:** Commit `refactor(api): the stored conversation is a service, not part of the agent (#660)`.
+- [x] **Step 1:** `git mv` the module, then repoint imports (`grep -rln "agent import record\|agent.record" packages tests`). In `services/forge/samples.py`, make the import top-level.
+- [x] **Step 2:** Run `make test` filtered to `packages/mendel-api/tests/agent packages/mendel-api/tests/forge packages/mendel-api/tests/test_agent_record.py` (`PYTEST_ARGS=...` per the Makefile). Expected: PASS.
+- [x] **Step 3:** Commit `refactor(api): the stored conversation is a service, not part of the agent (#660)`.
 
 ### Task 3: The hook, with every reverse call through it
 
@@ -91,11 +91,11 @@ def require() -> None         # the same check, for start-up
   `ResolvedView` is imported under `TYPE_CHECKING` from wherever `agent/build.py` takes it. Add a method only if the Step 1 scan finds another reverse edge.
 - Produces, in `mendel_api.agent.hook`: `class BuilderAgent` implementing `Agent` by delegating to `chat.choices`, `chat.rebuild_for_data`, `chat.data_scanned`, `loop.start_session`, `build.resolve(ToolContext(...), Nothing())` and `drafting.draft`.
 
-- [ ] **Step 1:** Re-scan with `grep -rnE "mendel_api\.agent|from \.+agent" packages/mendel-api/src | grep -v "src/mendel_api/agent/"` and list every remaining edge. Each one is either a hook method or a route or job that moves in Task 4 or 5.
-- [ ] **Step 2:** Write `test_agent_raises_when_nothing_is_composed` (with the registry cleared, `agent()` raises `AgentNotComposed`) and `test_uncomposed_app_refuses_to_start` (`TestClient(create_app())` used as a context manager raises `AgentNotComposed` when the hook is cleared). Run both. Expected: FAIL (no module).
-- [ ] **Step 3:** Implement `agent_hook.py` and `agent/hook.py`. Repoint each call site to `agent_hook.agent().<method>(...)`, deleting its function-level `from mendel_api.agent import …`. `create_app`'s lifespan calls `agent_hook.require()` before `_warm`. Until Task 5, `mendel_api.main` and both workers call `agent_hook.register(BuilderAgent())` at module level.
-- [ ] **Step 4:** Run the hook tests, then `make test` (whole suite) and `tests/repo/test_served_surface.py`. Expected: all PASS.
-- [ ] **Step 5:** Commit `refactor(api): mendel-api reaches the agent only through agent_hook (#660)`.
+- [x] **Step 1:** Re-scan with `grep -rnE "mendel_api\.agent|from \.+agent" packages/mendel-api/src | grep -v "src/mendel_api/agent/"` and list every remaining edge. Each one is either a hook method or a route or job that moves in Task 4 or 5.
+- [x] **Step 2:** Write `test_agent_raises_when_nothing_is_composed` (with the registry cleared, `agent()` raises `AgentNotComposed`) and `test_uncomposed_app_refuses_to_start` (`TestClient(create_app())` used as a context manager raises `AgentNotComposed` when the hook is cleared). Run both. Expected: FAIL (no module).
+- [x] **Step 3:** Implement `agent_hook.py` and `agent/hook.py`. Repoint each call site to `agent_hook.agent().<method>(...)`, deleting its function-level `from mendel_api.agent import …`. `create_app`'s lifespan calls `agent_hook.require()` before `_warm`. Until Task 5, `mendel_api.main` and both workers call `agent_hook.register(BuilderAgent())` at module level.
+- [x] **Step 4:** Run the hook tests, then `make test` (whole suite) and `tests/repo/test_served_surface.py`. Expected: all PASS.
+- [x] **Step 5:** Commit `refactor(api): mendel-api reaches the agent only through agent_hook (#660)`.
 
 ### Task 4: Split the agent's routes out of the two route files
 
@@ -106,10 +106,10 @@ def require() -> None         # the same check, for start-up
 **Interfaces:**
 - Produces: `authoring_chat.router` and `forge_chat.router` (`APIRouter`) with the same prefixes, tags, operation ids and response models as the routes they replace. The shared request and response models these routes use move with them, unless a route that stays also uses them.
 
-- [ ] **Step 1:** Move the 18 agent routes of `routes/authoring.py` (`begin`, `read`, `say`, `answer_question`, `follow_events`, `stop_turn`, `set_mode`, `permission`, `revoke`, `withdraw_message`, `retry_turn`, `reviewed`, `change_authoring`, `correct_fact`, `release_tool`, `edit`, `tidy`, `preview`) and the nine forge conversation routes, unchanged. Include both routers in `create_app`.
-- [ ] **Step 2:** Run `tests/repo/test_served_surface.py`, then `make client`, then `git diff --stat frontend/`. Expected: the snapshot PASSES. Any client diff is path *order* only; check it with `jq -S . frontend/openapi.json | diff - <(git show HEAD:frontend/openapi.json | jq -S .)`, which should print nothing. Keep the regenerated files if they differ only in order.
-- [ ] **Step 3:** Run `make test`. Expected: PASS.
-- [ ] **Step 4:** Commit `refactor(api): the agent's routes in their own modules (#660)`.
+- [x] **Step 1:** Move the 18 agent routes of `routes/authoring.py` (`begin`, `read`, `say`, `answer_question`, `follow_events`, `stop_turn`, `set_mode`, `permission`, `revoke`, `withdraw_message`, `retry_turn`, `reviewed`, `change_authoring`, `correct_fact`, `release_tool`, `edit`, `tidy`, `preview`) and the nine forge conversation routes, unchanged. Include both routers in `create_app`.
+- [x] **Step 2:** Run `tests/repo/test_served_surface.py`, then `make client`, then `git diff --stat frontend/`. Expected: the snapshot PASSES. Any client diff is path *order* only; check it with `jq -S . frontend/openapi.json | diff - <(git show HEAD:frontend/openapi.json | jq -S .)`, which should print nothing. Keep the regenerated files if they differ only in order.
+- [x] **Step 3:** Run `make test`. Expected: PASS.
+- [x] **Step 4:** Commit `refactor(api): the agent's routes in their own modules (#660)`.
 
 ### Task 5: Create `mendel-agent` and compose the app and workers there
 
@@ -128,11 +128,11 @@ def require() -> None         # the same check, for start-up
 - Consumes: `agent_hook.register`/`require` (Task 3), `authoring_chat.router` and `forge_chat.router` (Task 4).
 - Produces: `mendel_agent.main.create_app() -> FastAPI` (registers `BuilderAgent`, passes both routers, the `("/api/mcp", mcp.app())` mount and the MCP session-manager lifespan) and `mendel_agent.main.app`. Also `mendel_agent.worker.WorkerSettings` (`mendel_api.worker.WorkerSettings.functions` plus `check_forge_updates`; `on_startup` registers then `require()`s, then runs `mendel_api.worker.startup`) and `mendel_agent.ai_worker.AIWorkerSettings` (unchanged list; registers at import).
 
-- [ ] **Step 1:** Write `test_prompt_files_ship_with_the_package` (each of `prompt.md`, `forge_prompt.md`, `compaction.md` is found through `importlib.resources.files("mendel_agent")`) and `test_worker_startup_requires_the_agent` (with the hook cleared, `mendel_api.worker.startup` called directly raises `AgentNotComposed`; this is why `mendel_api.worker.startup` itself calls `require()`). Run both. Expected: FAIL.
-- [ ] **Step 2:** Do the moves with `git mv`, replace `mendel_api.agent` with `mendel_agent` throughout, make `mendel_api.worker.startup` call `agent_hook.require()` first, and write `mendel_agent/main.py` and `worker.py`. Point `tests/repo/test_served_surface.py` at `mendel_agent.main`, `mendel_agent.worker` and `mendel_agent.ai_worker`. The fixture does not change.
-- [ ] **Step 3:** Run `uv lock`, `uv sync`, then `make test`, `tests/repo/test_served_surface.py` and the new tests. Expected: PASS. `uv lock --check` passes.
-- [ ] **Step 4:** Run `make client` and check `jq -S` as in Task 4. Expected: no difference.
-- [ ] **Step 5:** Commit `refactor: the builder and forge agents move to mendel-agent (#660)`.
+- [x] **Step 1:** Write `test_prompt_files_ship_with_the_package` (each of `prompt.md`, `forge_prompt.md`, `compaction.md` is found through `importlib.resources.files("mendel_agent")`) and `test_worker_startup_requires_the_agent` (with the hook cleared, `mendel_api.worker.startup` called directly raises `AgentNotComposed`; this is why `mendel_api.worker.startup` itself calls `require()`). Run both. Expected: FAIL.
+- [x] **Step 2:** Do the moves with `git mv`, replace `mendel_api.agent` with `mendel_agent` throughout, make `mendel_api.worker.startup` call `agent_hook.require()` first, and write `mendel_agent/main.py` and `worker.py`. Point `tests/repo/test_served_surface.py` at `mendel_agent.main`, `mendel_agent.worker` and `mendel_agent.ai_worker`. The fixture does not change.
+- [x] **Step 3:** Run `uv lock`, `uv sync`, then `make test`, `tests/repo/test_served_surface.py` and the new tests. Expected: PASS. `uv lock --check` passes.
+- [x] **Step 4:** Run `make client` and check `jq -S` as in Task 4. Expected: no difference.
+- [x] **Step 5:** Commit `refactor: the builder and forge agents move to mendel-agent (#660)`.
 
 ### Task 6: The boundary guard and the docs
 
@@ -143,10 +143,10 @@ def require() -> None         # the same check, for start-up
 
 **Interfaces:** none.
 
-- [ ] **Step 1:** Write `test_mendel_api_never_imports_the_agent`. It parses every `.py` under `packages/mendel-api/src` with `ast` and asserts that no `Import` or `ImportFrom` node names `mendel_agent` (nested in functions too, so walk the whole tree). Assert the file list is nonempty.
-- [ ] **Step 2:** Guard evidence: add `import mendel_agent` inside a function in `mendel_api/services/session.py`, then run. Expected: FAIL naming the file. Revert, and record the result in the ledger.
-- [ ] **Step 3:** Update the docs. Run `make docs links doc-paths doc-sizes`. Expected: OK.
-- [ ] **Step 4:** Commit `test(guards): mendel-api never imports mendel-agent; docs (#660)`.
+- [x] **Step 1:** Write `test_mendel_api_never_imports_the_agent`. It parses every `.py` under `packages/mendel-api/src` with `ast` and asserts that no `Import` or `ImportFrom` node names `mendel_agent` (nested in functions too, so walk the whole tree). Assert the file list is nonempty.
+- [x] **Step 2:** Guard evidence: add `import mendel_agent` inside a function in `mendel_api/services/session.py`, then run. Expected: FAIL naming the file. Revert, and record the result in the ledger.
+- [x] **Step 3:** Update the docs. Run `make docs links doc-paths doc-sizes`. Expected: OK.
+- [x] **Step 4:** Commit `test(guards): mendel-api never imports mendel-agent; docs (#660)`.
 
 ### Task 7: Verify the whole branch
 

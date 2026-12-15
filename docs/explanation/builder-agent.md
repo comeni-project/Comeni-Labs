@@ -30,7 +30,7 @@ the person as an error.
 
 ## Tools
 
-The tools live in `mendel_api.agent` and are the agent's whole reach:
+The tools live in `mendel-agent` (`mendel_agent`) and are the agent's whole reach:
 
 - **Read**: the registry's types and measurements by their exact ids, the goal, the pipeline,
   one step, the tools around a type, the rules for a role, the facts about the person's data, and
