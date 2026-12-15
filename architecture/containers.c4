@@ -395,7 +395,7 @@ model {
   comeni.mendel.ai_worker -[queues]-> comeni.queue 'takes model calls from' {
     technology 'Redis'
     metadata {
-      via 'mendel_api.ai_worker:AIWorkerSettings'
+      via 'mendel_agent.ai_worker:AIWorkerSettings'
     }
   }
   comeni.mendel.ai_worker -> comeni.mendel_db 'records the conversation, the agent\'s choices and each model call in' {
@@ -407,13 +407,13 @@ model {
   comeni.mendel.ai_worker -> providers 'sends prompts and gets typed answers from' {
     technology 'HTTP'
     metadata {
-      via 'mendel_api.agent.conversation:run_agent_turn, mendel_api.services.rules_ai:propose'
+      via 'mendel_agent.conversation:run_agent_turn, mendel_api.services.rules_ai:propose'
     }
   }
   comeni.mendel.ai_worker -> comeni.ollama 'or sends them to the local models' {
     technology 'HTTP'
     metadata {
-      via 'mendel_api.agent.conversation:run_agent_turn'
+      via 'mendel_agent.conversation:run_agent_turn'
     }
   }
   comeni.mendel.ai_worker -> comeni.mendel.inspect_child 'remeasures a sample when the agent applies a fix, in' {
