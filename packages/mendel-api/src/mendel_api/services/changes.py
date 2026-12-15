@@ -398,3 +398,11 @@ def _process(stack, contract: str) -> str:
         return stack.routing.get(contract).nf_process
     except (KeyError, ValueError):
         return contract
+
+
+def restore(draft_id: str, revisions: list[str], since: int, *, who: str) -> bool:
+    """Take back changes (step 2, slice 3: Revoke): each subject as it stood at decision sequence
+    `since`, written as the person's. Here beside `apply` so the one writer stays one; the
+    values were checked when they were first written. Refused as a whole with `MI0233` if any
+    changed again since."""
+    return decisions.restore(draft_id, revisions, since, who=who)

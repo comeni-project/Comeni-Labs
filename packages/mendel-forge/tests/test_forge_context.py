@@ -1,6 +1,6 @@
 """Evidence is from source, with whole identifiers and stable line numbers."""
 
-from mendel_forge.forging.context import uses
+from mendel_forge.proposals.context import uses
 from support.paths import ROOT
 
 

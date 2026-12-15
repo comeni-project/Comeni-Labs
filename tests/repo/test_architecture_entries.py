@@ -154,7 +154,7 @@ def test_the_api_runs_mcp_and_its_routers():
 
 
 def test_the_ai_worker_runs_the_agent_loop():
-    assert "mendel_api.agent.loop" in surface("mendel_api.ai_worker:AIWorkerSettings", ROOT)
+    assert "mendel_api.agent.conversation" in surface("mendel_api.ai_worker:AIWorkerSettings", ROOT)
 
 
 def test_every_running_container_runs_a_component():

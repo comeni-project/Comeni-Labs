@@ -9,7 +9,7 @@ from comeni_core.egress.agent import TextView
 from mendel_authoring.payloads import DecisionChange, source_subject
 from pydantic import BaseModel, Field
 
-from mendel_api.agent.tools import Tool, ToolContext, register
+from mendel_api.agent.tools import Tool, ToolContext
 from mendel_api.services import changes
 
 BECAUSE = Field()
@@ -151,7 +151,7 @@ def undo(ctx: ToolContext, a: UndoArgs) -> TextView:
     return _apply(ctx, _change(a.kind, a.subject, states=a.states, retract=True))
 
 
-for _tool in (
+TOOLS = (
     Tool("want", "Ask for a result type, in the states it must be in.",
          WantArgs, want, writes=True),
     Tool("have", "Record whether the person has an input type.", HaveArgs,
@@ -177,5 +177,4 @@ for _tool in (
     Tool("undo", "Withdraw a change you or the person made.",
          UndoArgs, undo, writes=True),
     Tool("name_pipeline", "Give the analysis a short working name.", NameArgs, name_pipeline),
-):
-    register(_tool)
+)

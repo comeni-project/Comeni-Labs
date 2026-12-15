@@ -340,6 +340,47 @@ REGISTRY = Section(
     settings=(REGISTRY_RELEASE, RELEASE_IN_USE, REGISTRY_ROOT, REGISTRY_LAYERS, GITHUB_TOKEN,
               REFERENCE_DOWNLOADS),
 )
+FORGE_COOLDOWN = Setting.number(
+    key="forge.cooldown_days",
+    label="Wait before proposing an update",
+    help=(
+        "Days an upstream change must settle before the forge proposes it, so a burst of nf-core "
+        "commits becomes one proposal. Only while the forge is switched on (COMENI_FORGE=on)."
+    ),
+    default=3, minimum=0, maximum=60, env="COMENI_FORGE_COOLDOWN_DAYS",
+)
+FORGE_LIMIT = Setting.number(
+    key="forge.limit",
+    label="Proposals at once",
+    help=(
+        "How many proposals may be open at a time. The forge drafts and tests each one, which "
+        "spends model calls and runs tests on this machine; it opens no more than this."
+    ),
+    default=3, minimum=1, maximum=20, env="COMENI_FORGE_LIMIT",
+)
+FORGE_IGNORED = Setting.text(
+    key="forge.ignored",
+    label="Never propose updates for",
+    help="Tools the forge leaves alone, by name, separated by commas: samtools, fastp.",
+    env="COMENI_FORGE_IGNORED",
+)
+FORGE_PINNED = Setting.text(
+    key="forge.pinned",
+    label="Hold where they are",
+    help=(
+        "Tools kept at the version the registry has, by name, separated by commas. The forge "
+        "proposes nothing for them until they are taken off this list."
+    ),
+    env="COMENI_FORGE_PINNED",
+)
+FORGE = Section(
+    key="forge",
+    title="Forge",
+    lede="How the forge proposes updates when upstream changes. Off unless COMENI_FORGE=on.",
+    order=10,
+    settings=(FORGE_COOLDOWN, FORGE_LIMIT, FORGE_IGNORED, FORGE_PINNED),
+)
+
 AUTHOR = Setting.text(
     key="system.author",
     label="Your name",
@@ -520,5 +561,5 @@ DEVELOPER = Section(
 
 CATALOGUE = Catalogue(
     sections=(APPEARANCE, BUILDING, MODELS, PRIVACY, RETENTION, RETENTION_RUNS, RUNNING, REGISTRY,
-              SYSTEM, DEVELOPER)
+              FORGE, SYSTEM, DEVELOPER)
 )

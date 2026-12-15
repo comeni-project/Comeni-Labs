@@ -1850,6 +1850,7 @@ source = { editable = "packages/mendel-forge" }
 dependencies = [
     { name = "comeni-core" },
     { name = "comeni-flow" },
+    { name = "comeni-inspect" },
     { name = "comeni-vendor" },
     { name = "mendel-compiler" },
     { name = "mendel-resolver" },
@@ -1861,6 +1862,7 @@ dependencies = [
 requires-dist = [
     { name = "comeni-core", editable = "packages/comeni-core" },
     { name = "comeni-flow", editable = "packages/comeni-flow" },
+    { name = "comeni-inspect", editable = "packages/comeni-inspect" },
     { name = "comeni-vendor", editable = "packages/comeni-vendor" },
     { name = "mendel-compiler", editable = "packages/mendel-compiler" },
     { name = "mendel-resolver", editable = "packages/mendel-resolver" },

@@ -27,9 +27,15 @@ from pydantic import BaseModel
 from sqlalchemy.exc import IntegrityError
 
 from mendel_api import db, jobs
-from mendel_api.models import ForgeAdaptation, ForgePullRequest, ForgeRelease
-from mendel_api.services import forging, registry_releases
-from mendel_api.services.forge_publish import publisher
+from mendel_api.models import (
+    TOOL_PATH,
+    CatalogueModule,
+    ForgeProposalPiece,
+    ForgePullRequest,
+    ForgeRelease,
+)
+from mendel_api.services import registry_releases
+from mendel_api.services.forge.publishing import NO_TOKEN, publisher
 from mendel_api.services.github_releases import source
 from mendel_api.services.reports import publishing_token_set
 
@@ -96,20 +102,25 @@ def _merged(session) -> list[MergedTool]:
     """Merged forge pull requests after the last cut release: the page's second list."""
     since = session.scalar(sa.select(sa.func.max(ForgeRelease.cut_at)).where(
         ForgeRelease.state == "done"))
-    query = sa.select(ForgeAdaptation, ForgePullRequest).join(
-        ForgePullRequest, ForgePullRequest.adaptation == ForgeAdaptation.id
-    ).where(ForgePullRequest.state == "merged")
+    query = sa.select(TOOL_PATH, CatalogueModule.tool_version,
+                      ForgePullRequest).join(
+        ForgePullRequest, ForgePullRequest.proposal == ForgeProposalPiece.proposal
+    ).outerjoin(CatalogueModule, sa.and_(CatalogueModule.source == "nf-core",
+                                         CatalogueModule.path == TOOL_PATH)
+    ).where(ForgePullRequest.state == "merged", ForgeProposalPiece.ref.like("tool:%"))
     if since is not None:
         query = query.where(ForgePullRequest.merged_at > since)
-    return [MergedTool(module=f"{a.source}/{a.path}", version=a.version, number=p.number,
-                       url=p.url) for a, p in session.execute(query.order_by(ForgePullRequest.id))]
+    return [MergedTool(module=f"nf-core/{module}", version=version or "", number=p.number,
+                       url=p.url)
+            for module, version, p in session.execute(
+                query.order_by(ForgePullRequest.id, ForgeProposalPiece.position))]
 
 
 def overview() -> ReleasesPage:
     with db.session_scope() as session:
         recent, merged = _recent(session), _merged(session)
     page = ReleasesPage(in_use=registry_releases.describe(), recent=recent, merged=merged,
-                        unavailable=None if publishing_token_set() else forging.NO_TOKEN)
+                        unavailable=None if publishing_token_set() else NO_TOKEN)
     try:
         unreleased, published = _read()
     except ReleaseUnavailable as error:
@@ -139,7 +150,7 @@ def _check(version: str, now: Unreleased) -> None:
 async def start(version: str, notes: str, by: str) -> ReleasesPage:
     """A person's click: refused what it can be now, then queued for the worker."""
     if not publishing_token_set():
-        raise Refused(forging.NO_TOKEN)
+        raise Refused(NO_TOKEN)
     forget()
     try:
         now, _ = _read()
@@ -180,7 +191,7 @@ def cut(version: str) -> None:
     try:
         github = publisher()
         if github is None:
-            raise PublishUnavailable(forging.NO_TOKEN)
+            raise PublishUnavailable(NO_TOKEN)
         now = source().unreleased()
         _check(version, now)
         github.cut_release(version, notes, now.commit)

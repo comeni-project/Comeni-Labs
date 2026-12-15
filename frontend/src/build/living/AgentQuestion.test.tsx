@@ -2,14 +2,11 @@ import { render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { expect, it, vi } from "vitest";
 
-import type { AuthoringBlock } from "../../api/types";
-import { AgentQuestion } from "./AgentQuestion";
-
-type Ask = Extract<AuthoringBlock, { kind: "ask" }>;
+import { AgentQuestion, type Question } from "./AgentQuestion";
 
 it("a data question sends the person to the analysis's Data page, and takes no file", () => {
-  const question = { kind: "ask", id: "b1", question_id: "q1", question: "Which reads are yours?",
-    shape: "data", options: [], unit: "", type_id: "reads.fastq" } as unknown as Ask;
+  const question: Question = { id: "q1", question: "Which reads are yours?", shape: "data", options: [],
+    unit: "", type_id: "reads.fastq" };
   render(
     <MemoryRouter initialEntries={["/a/d1/build"]}>
       <Routes>

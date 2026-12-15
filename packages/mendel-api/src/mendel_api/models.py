@@ -12,7 +12,10 @@ from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Any
 
+from comeni_ai.agent.events import EventKind
 from comeni_core.artifact.gates import Gate
+from mendel_forge.proposals.proposal import EventKind as ProposalEventKind
+from mendel_forge.proposals.proposal import State as ProposalState
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
@@ -25,12 +28,15 @@ from sqlalchemy import (
     String,
     Text,
     event,
+    func,
     text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column
 
 from mendel_api.authoring.types import (
+    AgentMode,
+    AgentName,
     Purpose,
     TurnRole,
     TurnState,
@@ -299,9 +305,9 @@ class AiInvocation(Base):
     response_cleared_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
-    session_id: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)
-    """The authoring session a builder call belongs to (#191). No foreign key: other agents'
-    rows have none, and a deleted session must not take its audit rows with it."""
+    conversation_id: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)
+    """The conversation a call belongs to (#191). No foreign key: a deleted conversation must not
+    take its audit rows with it."""
     reply_format: Mapped[str | None] = mapped_column(String(32), nullable=True)
     """How the reply's shape was asked for (#194): `in_prompt`, or the provider format the server
     enforced (`ollama`, …). Null on rows written before it was recorded."""
@@ -327,16 +333,43 @@ def _no_text_for_a_deleted_session(mapper, connection, target) -> None:
     two meet in one order: a deletion in progress is waited for, and one that waits on this
     insert clears it afterwards (`deletion.delete_draft` clears replies after the sessions go).
     """
-    if target.session_id is None or target.response is None:
+    if target.conversation_id is None or target.response is None:
         return
     alive = connection.execute(
-        text("SELECT 1 FROM pipeline_authoring_session WHERE id = :s FOR SHARE"),
-        {"s": target.session_id},
+        text("SELECT 1 FROM agent_conversation WHERE id = :s FOR SHARE"),
+        {"s": target.conversation_id},
     ).first()
     if alive is None:
         target.response = None
         target.response_cleared = ReplyCleared.DELETED.value
         target.response_cleared_at = datetime.now(UTC)
+
+
+class AgentConversation(Base):
+    """One conversation with an agent (forge plan, slice 0): it owns its turns (`AgentTurn`) and
+    events (`AgentEvent`), and its mode. What it is about is the subject's own row, which points
+    here: a build session today, a forge proposal later.
+
+    `row_version` moves with every event and turn change, so a page polling it notices new ones.
+    """
+
+    __tablename__ = "agent_conversation"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    agent: Mapped[str] = mapped_column(_one_of(AgentName, 16, "agent"), index=True)
+    mode: Mapped[str] = mapped_column(_one_of(AgentMode, 16, "mode"),
+                                      default=AgentMode.REVIEW_AFTER.value,
+                                      server_default=AgentMode.REVIEW_AFTER.value)
+    """`AgentMode`: whether the agent asks before it changes anything (step 2, slice 5)."""
+    row_version: Mapped[int] = mapped_column(Integer, default=1)
+    event_seq: Mapped[int] = mapped_column(Integer, default=-1, server_default="-1")
+    """The last event `seq` given out. Never goes back, so a deleted turn's numbers are never
+    reused for events a page or a follower has already passed."""
+    turn_seq: Mapped[int] = mapped_column(Integer, default=-1, server_default="-1")
+    """The last turn `seq` given out, likewise: a withdrawn message's numbers, and so its job id,
+    are never taken by the next one."""
+    who: Mapped[str] = mapped_column(String(200))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 class PipelineAuthoringSession(Base):
@@ -394,9 +427,13 @@ class PipelineAuthoringSession(Base):
     """ATTRIBUTION, not authentication, exactly as on `PipelineDraft` and `GateRun`."""
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    conversation_id: Mapped[str] = mapped_column(
+        String(32), ForeignKey("agent_conversation.id", ondelete="RESTRICT"), unique=True,
+        index=True)
+    """The conversation about this draft (`AgentConversation`): one per session."""
 
 
-class PipelineAuthoringTurn(Base):
+class AgentTurn(Base):
     """One turn of an authoring conversation, in a fixed order.
 
     **The thirteenth table.** `seq` is what makes the order explicit rather than emergent: two
@@ -414,20 +451,18 @@ class PipelineAuthoringTurn(Base):
     arrives after the draft moved can be recognised as stale rather than applied.
     """
 
-    __tablename__ = "pipeline_authoring_turn"
+    __tablename__ = "agent_turn"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    session_id: Mapped[str] = mapped_column(
-        String(32), ForeignKey("pipeline_authoring_session.id", ondelete="RESTRICT"), index=True
+    conversation_id: Mapped[str] = mapped_column(
+        String(32), ForeignKey("agent_conversation.id", ondelete="RESTRICT"), index=True
     )
     seq: Mapped[int] = mapped_column(Integer)
-    """Explicit order within the session. See the class docstring: `at` is not an ordering."""
+    """Explicit order within the conversation. See the class docstring: `at` is not an ordering."""
     role: Mapped[str] = mapped_column(_one_of(TurnRole, 16, "role"))
     """`person` or `assistant`. The same distinction `AuthoringRole` draws at the door."""
     state: Mapped[str] = mapped_column(_one_of(TurnState, 16, "state"), index=True)
     """A `TurnState` value — `pending`, `answered` or `failed`."""
-    blocks: Mapped[list] = mapped_column(Json, default=list)
-    """The assistant's turn as a list of discriminated blocks. Empty while `pending`."""
     text: Mapped[str] = mapped_column(Text, default="")
     """The person's own words. Free text with a real author — which door carries it and what
     may be in it is
@@ -444,7 +479,38 @@ class PipelineAuthoringTurn(Base):
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
 
     __table_args__ = (
-        Index("ix_pipeline_authoring_turn_order", "session_id", "seq", unique=True),
+        Index("ix_agent_turn_order", "conversation_id", "seq", unique=True),
+    )
+
+
+class AgentEvent(Base):
+    """One event of an agent conversation, in a fixed order (step 2 of the agent rework).
+
+    **The record a conversation is.** The model's history is built from these rows
+    (`comeni_ai.agent.history`), the chat draws them, and a replay reads them back; the turn rows
+    above are only envelopes (state, revisions, the call that answered). Text a model is still
+    writing is not here: it streams over Redis and lands as one `text` event when complete.
+
+    `seq` is unique per conversation, so the order is explicit, as `AgentTurn.seq` is.
+    `body` is the event as `comeni_ai.agent.events` declares it, without its `kind` and `turn`,
+    which are columns.
+    """
+
+    __tablename__ = "agent_event"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    conversation_id: Mapped[str] = mapped_column(
+        String(32), ForeignKey("agent_conversation.id", ondelete="RESTRICT"), index=True
+    )
+    seq: Mapped[int] = mapped_column(Integer)
+    turn_seq: Mapped[int] = mapped_column(Integer)
+    """The turn the event belongs to: `AgentTurn.seq`."""
+    kind: Mapped[str] = mapped_column(_one_of(EventKind, 16, "kind"))
+    body: Mapped[dict] = mapped_column(Json, default=dict)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+    __table_args__ = (
+        Index("ix_agent_event_order", "conversation_id", "seq", unique=True),
     )
 
 
@@ -570,84 +636,6 @@ class CatalogueModule(Base):
     )
 
 
-class ForgeAdaptation(Base):
-    """One module at one tool version being forged into registry files (forge MVP 3, #364).
-
-    **Kept when abandoned** (`abandoned_at`): its revisions are the record of who proposed and
-    who decided what, and a later adaptation may depend on it."""
-
-    __tablename__ = "forge_adaptation"
-
-    id: Mapped[str] = mapped_column(String(32), primary_key=True)
-    source: Mapped[str] = mapped_column(String(32))
-    path: Mapped[str] = mapped_column(String(255), index=True)
-    version: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    base: Mapped[str] = mapped_column(String(128))
-    """The registry it was started over (`git describe`, else the layer digest)."""
-    reforge: Mapped[str | None] = mapped_column(String(255), nullable=True)
-    """The contract id it re-forges, when it started from an imported tool."""
-    phase: Mapped[str] = mapped_column(String(16))
-    depends_on: Mapped[list] = mapped_column(Json, default=list)
-    started_by: Mapped[str] = mapped_column(String(128))
-    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    abandoned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-
-
-class ForgeItem(Base):
-    """Where an item stands; its history is `forge_revision`."""
-
-    __tablename__ = "forge_item"
-
-    adaptation: Mapped[str] = mapped_column(
-        String(32), ForeignKey("forge_adaptation.id", ondelete="RESTRICT"), primary_key=True
-    )
-    item: Mapped[str] = mapped_column(String(255), primary_key=True)
-    piece: Mapped[str] = mapped_column(String(16))
-    status: Mapped[str] = mapped_column(String(16))
-    current_n: Mapped[int] = mapped_column(Integer)
-
-
-class ForgeRevision(Base):
-    """One move on one item, append-only. `(adaptation, item, n)` is unique, so two decisions
-    against the same revision cannot both land."""
-
-    __tablename__ = "forge_revision"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    adaptation: Mapped[str] = mapped_column(
-        String(32), ForeignKey("forge_adaptation.id", ondelete="RESTRICT"), index=True
-    )
-    item: Mapped[str] = mapped_column(String(255))
-    n: Mapped[int] = mapped_column(Integer)
-    piece: Mapped[str] = mapped_column(String(16))
-    move: Mapped[str] = mapped_column(String(24))
-    actor: Mapped[str] = mapped_column(String(16))
-    value: Mapped[Any] = mapped_column(Json, nullable=True)
-    because: Mapped[str | None] = mapped_column(Text, nullable=True)
-    invocation: Mapped[str | None] = mapped_column(String(32), nullable=True)
-    by: Mapped[str | None] = mapped_column(String(128), nullable=True)
-    at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-
-    __table_args__ = (Index("ix_forge_revision_once", "adaptation", "item", "n", unique=True),)
-
-
-class ForgeReview(Base):
-    """Advice about one immutable revision; never an item command."""
-
-    __tablename__ = "forge_review"
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    adaptation: Mapped[str] = mapped_column(
-        String(32), ForeignKey("forge_adaptation.id", ondelete="RESTRICT"), index=True)
-    item: Mapped[str] = mapped_column(String(255))
-    revision: Mapped[int] = mapped_column(Integer)
-    comment: Mapped[str] = mapped_column(Text)
-    quote: Mapped[str | None] = mapped_column(Text, nullable=True)
-    file: Mapped[str | None] = mapped_column(String(255), nullable=True)
-    model: Mapped[str] = mapped_column(String(255))
-    invocation: Mapped[str] = mapped_column(String(32))
-    __table_args__ = (Index("ix_forge_review_once", "adaptation", "item", "revision", unique=True),)
-
-
 class ForgeTestRun(Base):
     """One test of one attempt, run in Wiener. `digest` is the draft it ran against: green counts
     for that draft alone. `run_id` is empty when the run never started; `says` is why."""
@@ -655,8 +643,8 @@ class ForgeTestRun(Base):
     __tablename__ = "forge_test_run"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    adaptation: Mapped[str] = mapped_column(
-        String(32), ForeignKey("forge_adaptation.id", ondelete="RESTRICT"), index=True
+    proposal: Mapped[str] = mapped_column(
+        String(32), ForeignKey("forge_proposal.id", ondelete="RESTRICT"), index=True
     )
     attempt: Mapped[int] = mapped_column(Integer)
     name: Mapped[str] = mapped_column(String(128))
@@ -669,7 +657,7 @@ class ForgeTestRun(Base):
     """When Wiener last answered about this run."""
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
-    __table_args__ = (Index("ix_forge_test_run_once", "adaptation", "attempt", "name",
+    __table_args__ = (Index("ix_forge_test_run_once", "proposal", "attempt", "name",
                             unique=True),)
 
 
@@ -680,8 +668,8 @@ class ForgePullRequest(Base):
     __tablename__ = "forge_pull_request"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    adaptation: Mapped[str] = mapped_column(
-        String(32), ForeignKey("forge_adaptation.id", ondelete="RESTRICT"), index=True
+    proposal: Mapped[str] = mapped_column(
+        String(32), ForeignKey("forge_proposal.id", ondelete="RESTRICT"), index=True
     )
     number: Mapped[int] = mapped_column(Integer)
     url: Mapped[str] = mapped_column(String(255))
@@ -718,47 +706,128 @@ class ForgeRelease(Base):
                             postgresql_where=text("state = 'cutting'")),)
 
 
-class ForgeStep(Base):
-    """What the AI did, in order: each step, attempt, refusal and call total. The chat follows
-    these as they happen and reads them back later, so progress and history are one record."""
+class ForgeProposal(Base):
+    """One change to the registry (forge plan, slice 2a): the root of a
+    `mendel_forge.proposals.Proposal`. Its pieces, items, revisions and life are the four tables
+    after it; nothing here is overwritten but the proposal's own state.
 
-    __tablename__ = "forge_step"
+    **Kept when closed**: its revisions are the record of who proposed and who decided what."""
+
+    __tablename__ = "forge_proposal"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    subject: Mapped[str] = mapped_column(String(255), index=True)
+    """The tool for a tool proposal, the piece's id otherwise."""
+    reason: Mapped[dict] = mapped_column(Json)
+    """`Import`, `Recreate` or `Update`, as the domain dumps it."""
+    state: Mapped[str] = mapped_column(_one_of(ProposalState, 16, "state"), index=True)
+    assembly: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    tests: Mapped[dict | None] = mapped_column(Json, nullable=True)
+    failure: Mapped[str | None] = mapped_column(Text, nullable=True)
+    pull_request: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    depends_on: Mapped[list] = mapped_column(Json, default=list)
+    opened_by: Mapped[str] = mapped_column(String(128))
+    opened_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    row_version: Mapped[int] = mapped_column(Integer, default=1)
+    conversation_id: Mapped[str | None] = mapped_column(
+        String(32), ForeignKey("agent_conversation.id", ondelete="RESTRICT"), nullable=True,
+        unique=True, index=True)
+    """The conversation with the forge's agent about this proposal (forge plan, slice 3)."""
+
+
+class ForgeProposalPiece(Base):
+    """A piece the proposal holds, by ref (`tool:star/align`, forge plan for #524)."""
+
+    __tablename__ = "forge_proposal_piece"
+
+    proposal: Mapped[str] = mapped_column(
+        String(32), ForeignKey("forge_proposal.id", ondelete="RESTRICT"), primary_key=True)
+    ref: Mapped[str] = mapped_column(String(255), primary_key=True)
+    position: Mapped[int] = mapped_column(Integer)
+
+
+class ForgeProposalSample(Base):
+    """A real file a measuring piece is drafted from and proven on (forge plan for #524).
+    **A person's own file is never copied**: it is recorded where it lies under a data root
+    (`root`, `relative`, server-side only), by its fingerprint; a public one is kept by its
+    fingerprint under the proposal's folder and becomes a fixture."""
+
+    __tablename__ = "forge_proposal_sample"
+
+    proposal: Mapped[str] = mapped_column(
+        String(32), ForeignKey("forge_proposal.id", ondelete="RESTRICT"), primary_key=True)
+    digest: Mapped[str] = mapped_column(String(64), primary_key=True)
+    origin: Mapped[str] = mapped_column(String(8))
+    case: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    root: Mapped[str | None] = mapped_column(Text, nullable=True)
+    relative: Mapped[str | None] = mapped_column(Text, nullable=True)
+    marked_by: Mapped[str] = mapped_column(String(128))
+    marked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+    __table_args__ = (CheckConstraint("origin IN ('public', 'person')", name="origin"),)
+
+
+TOOL_PATH = func.substr(ForgeProposalPiece.ref, len("tool:") + 1)
+"""A tool piece's nf-core module path (`tool:star/align` → `star/align`), for joining the
+catalogue; filter on `ref LIKE 'tool:%'` alongside it."""
+
+
+class ForgeProposalItem(Base):
+    """Where an item stands; its history is `forge_proposal_revision`."""
+
+    __tablename__ = "forge_proposal_item"
+
+    proposal: Mapped[str] = mapped_column(
+        String(32), ForeignKey("forge_proposal.id", ondelete="RESTRICT"), primary_key=True)
+    ref: Mapped[str] = mapped_column(String(255), primary_key=True)
+    item: Mapped[str] = mapped_column(String(255), primary_key=True)
+    piece: Mapped[str] = mapped_column(String(16))
+    status: Mapped[str] = mapped_column(String(16))
+    current_n: Mapped[int] = mapped_column(Integer)
+
+
+class ForgeProposalRevision(Base):
+    """One revision of one item, append-only. **Unique per (proposal, ref, item, n)**: two
+    decisions made against the same revision cannot both land."""
+
+    __tablename__ = "forge_proposal_revision"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    adaptation: Mapped[str] = mapped_column(
-        String(32), ForeignKey("forge_adaptation.id", ondelete="RESTRICT"), index=True
-    )
-    seq: Mapped[int] = mapped_column(Integer)
-    kind: Mapped[str] = mapped_column(String(16))
-    data: Mapped[dict] = mapped_column(Json, default=dict)
-    at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-
-    __table_args__ = (Index("ix_forge_step_once", "adaptation", "seq", unique=True),)
-
-
-class ForgeMessage(Base):
-    """The chat beside an adaptation: the person's messages, the AI's replies and the engine's
-    notes (an invalid reply, an assembly result). `commands` are the AI's proposals it carried."""
-
-    __tablename__ = "forge_message"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    adaptation: Mapped[str] = mapped_column(
-        String(32), ForeignKey("forge_adaptation.id", ondelete="RESTRICT"), index=True
-    )
-    seq: Mapped[int] = mapped_column(Integer)
-    role: Mapped[str] = mapped_column(String(16))
-    item: Mapped[str | None] = mapped_column(String(255), nullable=True)
-    content: Mapped[str] = mapped_column(Text)
+    proposal: Mapped[str] = mapped_column(
+        String(32), ForeignKey("forge_proposal.id", ondelete="RESTRICT"), index=True)
+    ref: Mapped[str] = mapped_column(String(255))
+    item: Mapped[str] = mapped_column(String(255))
+    n: Mapped[int] = mapped_column(Integer)
+    piece: Mapped[str] = mapped_column(String(16))
+    move: Mapped[str] = mapped_column(String(24))
+    actor: Mapped[str] = mapped_column(String(16))
+    value: Mapped[Any] = mapped_column(Json, nullable=True)
+    because: Mapped[str | None] = mapped_column(Text, nullable=True)
     invocation: Mapped[str | None] = mapped_column(String(32), nullable=True)
-    commands: Mapped[list] = mapped_column(Json, default=list)
-    details: Mapped[list] = mapped_column(Json, default=list)
-    """Why, in the engine's words, for a person who asks: the message itself stays a sentence."""
-    pending: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
-    """A person's message whose reply is still being written."""
+    by: Mapped[str | None] = mapped_column(String(128), nullable=True)
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
-    __table_args__ = (Index("ix_forge_message_once", "adaptation", "seq", unique=True),)
+    __table_args__ = (Index("ix_forge_proposal_revision_once", "proposal", "ref", "item", "n",
+                            unique=True),)
+
+
+class ForgeProposalEvent(Base):
+    """What happened to the proposal itself, in order: what happened to an item is its
+    revision."""
+
+    __tablename__ = "forge_proposal_event"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    proposal: Mapped[str] = mapped_column(
+        String(32), ForeignKey("forge_proposal.id", ondelete="RESTRICT"), index=True)
+    seq: Mapped[int] = mapped_column(Integer)
+    kind: Mapped[str] = mapped_column(_one_of(ProposalEventKind, 16, "kind"))
+    data: Mapped[dict] = mapped_column(Json, default=dict)
+    by: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+    __table_args__ = (Index("ix_forge_proposal_event_order", "proposal", "seq", unique=True),)
 
 
 class RuleProposal(Base):

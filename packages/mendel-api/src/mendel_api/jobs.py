@@ -77,6 +77,25 @@ async def enqueue(
     return await pool.enqueue_job(name, *args, _job_id=job_id, **extra) is not None
 
 
+def enqueue_blocking(name: str, *args: object, job_id: str | None = None,
+                     queue: str = DEFAULT_QUEUE) -> bool:
+    """`enqueue` from synchronous code with no event loop of its own (an agent's tool, in a worker
+    thread). **Its own connection, opened and closed here** (final review of the forge): the
+    cached pool belongs to whichever loop made it first, and a fresh `asyncio.run` loop using or
+    creating it breaks later calls."""
+    from arq import create_pool
+
+    async def once() -> bool:
+        pool = await create_pool(RedisSettings.from_dsn(settings.redis_url),
+                                 default_queue_name=queue)
+        try:
+            return await pool.enqueue_job(name, *args, _job_id=job_id) is not None
+        finally:
+            await pool.aclose()
+
+    return asyncio.run(once())
+
+
 async def running(job_id: str, queue: str = DEFAULT_QUEUE) -> bool:
     """Whether a job with this id is queued or running now. `False` when Redis cannot say."""
     from arq.jobs import Job, JobStatus

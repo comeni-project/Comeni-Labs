@@ -1,43 +1,49 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { makeClient } from "../app/queryClient";
 import { routes } from "../app/router";
-import quast from "./quast.fixture.json";
 
-type Call = { url: string; method: string; body: unknown };
+const SUMMARY = (id: string, state: string, waiting = 0) => ({
+  id, subject: id === "p1" ? "samtools" : "fastp", pieces: ["tool:samtools/sort", "tool:samtools/index"],
+  reason: "update", state, waiting, tests: state === "reviewing" ? true : null, failure: null,
+  opened_at: "2026-12-10T10:00:00Z" });
 
-/** The recorded quast forging, with one output put back to an AI proposal waiting for review. */
-function waitingView() {
-  const view = structuredClone(quast);
-  const item = view.items.find((i) => i.key === "contract:output:misassemblies")!;
-  item.status = "proposed";
-  item.revisions = [{ ...item.revisions[0], actor: "ai", move: "draft", because: "only made with a reference" }];
-  view.phase = "reviewing";
-  view.tests = [];
-  view.pull_request = null;
-  return view;
-}
+const ITEM = (key: string, status: string, value: unknown, registry: unknown, actor = "ai") => ({
+  key, piece: key.split(":")[0], status, value, registry,
+  revisions: [{ n: 1, move: "draft", actor, value, because: actor === "ai" ? "main.nf takes it" : null, by: null }] });
 
-function at(path: string, view: object, refuse = false) {
-  const calls: Call[] = [];
-  const summary = { id: quast.id, path: "quast", version: "5.3.0", phase: "merged", next_piece: null, approved: 29,
-                    total: 29, waiting: 0, drafting: false, started_by: "person", started_at: quast.started_at,
-                    tests_failed: 0, pull_request: "merged" };
+const PROPOSAL = {
+  id: "p1", subject: "samtools", reason: { kind: "import" }, state: "reviewing",
+  pieces: [{ kind: "tool", id: "samtools/sort", waiting: 1, items: [
+    ITEM("contract:input:bam", "proposed", { name: "bam" }, null),
+    ITEM("contract:process", "approved", { nf_process: "SAMTOOLS_SORT" }, { nf_process: "SAMTOOLS_SORT" }, "registry"),
+  ] }],
+  assembly: "abc123", tests: { digest: "abc123", passed: true, says: null }, failure: null,
+  pull_request: null, ready: ["samtools/sort: contract:input:bam waits for you"], events: [{ kind: "opened", data: {}, by: "ana" }],
+};
+
+const SAMPLES = [
+  { digest: "d".repeat(64), origin: "public", name: "a.tsv", case: "a", marked_by: "ana", marked_at: "2026-12-13T10:00:00Z" },
+  { digest: "e".repeat(64), origin: "person", name: null, case: null, marked_by: "ana", marked_at: "2026-12-13T10:01:00Z" },
+];
+
+const CONVERSATION = { conversation_id: "c1", mode: "review_after", working: false, version: 1, turns: [], events: [] };
+
+function at(path: string, forgeOn = true, proposal: unknown = PROPOSAL) {
+  const calls: { url: string; method: string; body: unknown }[] = [];
+  vi.stubGlobal("EventSource", class { onmessage = null; onerror = null; addEventListener() {} close() {} });
   vi.stubGlobal("fetch", vi.fn().mockImplementation((url: string, init?: RequestInit) => {
     const u = String(url);
     calls.push({ url: u, method: init?.method ?? "GET", body: init?.body ? JSON.parse(String(init.body)) : null });
-    if (refuse && u.endsWith("/commands")) {
-      return Promise.resolve({ ok: false, status: 409, json: async () => ({ detail: "MF0501: the draft moved" }) });
-    }
-    const body = u.endsWith("/forge/adaptations") ? { adaptations: [summary] }
-      : u.includes(`/forge/adaptations/${quast.id}`) && !u.includes("/events") ? view
-      : u.includes("/forge/catalogue?") ? { rows: [], total: 0, counts: {}, aliases: {} }
-      : u.includes("/forge/catalogue/") ? { row: { description: "Quality Assessment Tool for Genome Assemblies", state: "merged_not_released" }, fits: { takes_from: [], feeds: [] } }
-      : u.includes("/registry/choices") ? { types: [], roles: [] }
-      : [];
+    const body = u.endsWith("/health/forge") ? { on: forgeOn }
+      : u.endsWith("/forge/proposals") ? { proposals: [SUMMARY("p1", "reviewing", 3), SUMMARY("p2", "drafting")] }
+        : u.includes("/conversation") ? CONVERSATION
+          : u.includes("/upstream") ? []
+            : u.endsWith("/samples") && (init?.method ?? "GET") === "GET" ? SAMPLES
+              : u.endsWith("/samples") ? SAMPLES[1] : proposal;
     return Promise.resolve({ ok: true, status: 200, json: async () => body });
   }));
   render(
@@ -50,67 +56,99 @@ function at(path: string, view: object, refuse = false) {
 
 afterEach(() => vi.unstubAllGlobals());
 
-it("Forge home lists the forgings with how far each is, and what needs you", async () => {
-  at("/forge", quast);
-  const forgings = await screen.findByRole("region", { name: "Forgings" });
-  expect(await within(forgings).findByText("quast 5.3.0")).toBeTruthy();
-  expect(within(forgings).getByLabelText("Tool done, Tests done, Publish done")).toBeTruthy();
+it("the dashboard puts what needs you first, by tab", async () => {
+  at("/forge");
   const needs = await screen.findByRole("region", { name: "Needs you" });
-  expect(within(needs).getByText(/merged, waiting for a release/)).toBeTruthy();
+  const row = within(needs).getByRole("link", { name: /samtools/ });
+  expect(row.getAttribute("href")).toBe("/forge/p1");
+  expect(within(needs).getByText("3 choices wait")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: /Working/ }));
+  expect(within(await screen.findByRole("region", { name: "Working" })).getByRole("link", { name: /fastp/ })).toBeTruthy();
 });
 
-it("the tool draws its ports, and Looks right approves the AI's waiting choice", async () => {
-  const calls = at(`/forge/${quast.id}`, waitingView());
-  const tool = await screen.findByRole("region", { name: "The tool" });
-  expect(within(tool).getByRole("button", { name: "Input consensus" })).toBeTruthy();
-  expect(within(tool).queryByRole("button", { name: "Output transcriptome" })).toBeNull();
-  // Waiting, it is both a port on the canvas and a row under Review in the rail.
-  expect(within(tool).getByRole("button", { name: "Output misassemblies" })).toBeTruthy();
-  expect(screen.getAllByRole("button", { name: /misassemblies/ }).length).toBe(2);
-  // The side panel opens on the Assistant unless a part is named; the waiting choice is on Part.
-  fireEvent.click(screen.getByRole("tab", { name: "Part" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Looks right" }));
-  await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.url.endsWith("/commands"))).toBe(true));
-  const sent = calls.find((c) => c.url.endsWith("/commands"))!.body as { move: string; item: string };
-  expect([sent.move, sent.item]).toEqual(["approve", "contract:output:misassemblies"]);
+it("says how to switch the forge on when it is off", async () => {
+  at("/forge", false);
+  expect(await screen.findByRole("region", { name: "The forge is off" })).toBeTruthy();
+  expect(screen.getByText("make dev FORGE=on")).toBeTruthy();
 });
 
-it("Tests lists the cases and what they cover", async () => {
-  at(`/forge/${quast.id}/tests`, quast);
-  const cases = await screen.findByRole("region", { name: "Test cases" });
-  expect(within(cases).getByText("sarscov2 noref")).toBeTruthy();
-  const cover = screen.getByRole("region", { name: "What the tests cover" });
-  expect(within(cover).getByText("misassemblies")).toBeTruthy();
+it("a proposal marks the AI's choice with its reason, and Accept decides that revision", async () => {
+  const calls = at("/forge/p1");
+  const contract = await screen.findByRole("region", { name: "The contract" });
+  expect(within(contract).getByText("main.nf takes it")).toBeTruthy();
+  expect(within(contract).getByText("1 unchanged from the registry")).toBeTruthy();
+  fireEvent.click(within(contract).getByRole("button", { name: "Accept" }));
+  await vi.waitFor(() => expect(calls.find((c) => c.url.endsWith("/forge/proposals/p1/items"))?.body)
+    .toEqual({ ref: "tool:samtools/sort", item: "contract:input:bam", move: "approve", expected: 1 }));
 });
 
-it("Publish shows the track to release and what the pull request carries", async () => {
-  at(`/forge/${quast.id}/publish`, quast);
-  expect(await screen.findByText("Pull request #1 opened")).toBeTruthy();
-  const files = screen.getByRole("region", { name: "What the pull request carries" });
-  expect(within(files).getByText("tools/nf-core/quast/contract.yml")).toBeTruthy();
-  expect(screen.getByRole("link", { name: "Cut a release" }).getAttribute("href")).toBe("/registry/releases");
+it("publishing waits while a choice waits, and says why", async () => {
+  at("/forge/p1");
+  const actions = await screen.findByRole("region", { name: "Tests and pull request" });
+  expect((within(actions).getByRole("button", { name: "Publish" }) as HTMLButtonElement).disabled).toBe(true);
+  expect(within(actions).getByText("samtools/sort: contract:input:bam waits for you")).toBeTruthy();
 });
 
-it("switching parts shows the new part's fields, never the last one's (final review)", async () => {
-  // The fields kept the first port's state: from consensus (required) to fasta (optional) still
-  // said Required, and Save would have written it onto fasta.
-  at(`/forge/${quast.id}`, quast);
-  const tool = await screen.findByRole("region", { name: "The tool" });
-  fireEvent.click(within(tool).getByRole("button", { name: "Input consensus" }));
-  const needed = await screen.findByRole("radiogroup", { name: "Needed" });
-  expect(within(needed).getByRole("radio", { name: "Required" }).getAttribute("aria-checked")).toBe("true");
-  fireEvent.click(within(tool).getByRole("button", { name: "Input fasta" }));
-  await waitFor(() => expect(within(screen.getByRole("radiogroup", { name: "Needed" }))
-    .getByRole("radio", { name: "Optional" }).getAttribute("aria-checked")).toBe("true"));
-  expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+it("after the assistant read a file of yours, publishing waits for you to confirm none of it is there", async () => {
+  const calls = at("/forge/p1", true, { ...PROPOSAL, state: "reviewing", ready: [], read_own: true });
+  const actions = await screen.findByRole("region", { name: "Tests and pull request" });
+  const publish = within(actions).getByRole("button", { name: "Publish" }) as HTMLButtonElement;
+  expect(publish.disabled).toBe(true);
+  fireEvent.click(within(actions).getByRole("checkbox"));
+  expect(publish.disabled).toBe(false);
+  fireEvent.click(publish);
+  await vi.waitFor(() => expect(calls.find((c) => c.url.endsWith("/forge/proposals/p1/publish"))?.body)
+    .toEqual({ no_own_data: true }));
 });
 
-it("a refused command's error stays with its part, not the next one picked (issue 535)", async () => {
-  at(`/forge/${quast.id}`, waitingView(), true);
-  const tool = await screen.findByRole("region", { name: "The tool" });
-  fireEvent.click(screen.getByRole("tab", { name: "Part" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Looks right" }));
-  expect(await screen.findByText(/the draft moved/)).toBeTruthy();
-  fireEvent.click(within(tool).getByRole("button", { name: "Input consensus" }));
-  await waitFor(() => expect(screen.queryByText(/the draft moved/)).toBeNull());
+it("the forge's chat sits beside the proposal", async () => {
+  at("/forge/p1");
+  expect(await screen.findByRole("region", { name: "The forge's chat" })).toBeTruthy();
+});
+
+it("a measuring piece's code reads and is changed as text, its kind beside its id", async () => {
+  const code = "def confirms(first):\n    return True\n";
+  const calls = at("/forge/p1", true, { ...PROPOSAL, subject: "bed",
+    pieces: [{ kind: "format", id: "bed", waiting: 1, items: [ITEM("code:bed.py", "proposed", code, null)] }] });
+  const contract = await screen.findByRole("region", { name: "The contract" });
+  expect(within(contract).getByText("· format")).toBeTruthy();
+  expect(within(contract).getByText((_, el) => el?.tagName === "PRE" && el.textContent === code)).toBeTruthy();
+  fireEvent.click(within(contract).getByRole("button", { name: "Change" }));
+  const box = within(contract).getByRole("textbox");
+  expect((box as HTMLTextAreaElement).value).toBe(code);
+  fireEvent.change(box, { target: { value: "def confirms(first):\n    return False\n" } });
+  expect(within(contract).queryByText("This is not valid JSON yet.")).toBeNull();
+  fireEvent.click(within(contract).getByRole("button", { name: "Save" }));
+  await vi.waitFor(() => expect(calls.find((c) => c.url.endsWith("/forge/proposals/p1/items"))?.body)
+    .toEqual({ ref: "format:bed", item: "code:bed.py", move: "change", expected: 1,
+               value: "def confirms(first):\n    return False\n" }));
+});
+
+it("a measuring piece's samples: a public one by name, your own by fingerprint, read where it lies", async () => {
+  const calls = at("/forge/p1", true, { ...PROPOSAL, subject: "seqtab",
+    pieces: [{ kind: "format", id: "seqtab", waiting: 0, items: [] }] });
+  const region = await screen.findByRole("region", { name: "Samples" });
+  expect(await within(region).findByText("a.tsv")).toBeTruthy();
+  expect(within(region).getByText(/your file eeeeeeeeeeee/)).toBeTruthy();
+  expect(within(region).getByText(/its start goes to the model/i)).toBeTruthy();
+  fireEvent.change(within(region).getByRole("textbox", { name: "Your file's path" }),
+    { target: { value: "/data/run1/s.tsv" } });
+  fireEvent.click(within(region).getByRole("button", { name: "Use my file" }));
+  await vi.waitFor(() => expect(calls.find((c) => c.url.endsWith("/samples") && c.method === "POST")?.body)
+    .toEqual({ path: "/data/run1/s.tsv", own: true }));
+  fireEvent.change(within(region).getByRole("textbox", { name: "A public file's address" }),
+    { target: { value: "https://example.org/a.tsv" } });
+  fireEvent.click(within(region).getByRole("button", { name: "Add a public file" }));
+  await vi.waitFor(() => expect(calls.filter((c) => c.url.endsWith("/samples") && c.method === "POST").map((c) => c.body))
+    .toContainEqual({ url: "https://example.org/a.tsv" }));
+  fireEvent.click(within(region).getAllByRole("button", { name: "Remove" })[1]);
+  await vi.waitFor(() => expect(calls.some((c) => c.method === "DELETE" && c.url.endsWith(`/samples/${"e".repeat(64)}`))).toBe(true));
+  fireEvent.click(within(region).getByRole("button", { name: "Record expected reports" }));
+  await vi.waitFor(() => expect(calls.some((c) => c.url.endsWith("/record") && c.method === "POST")).toBe(true));
+});
+
+it("a tool's proposal has no samples section", async () => {
+  at("/forge/p1");
+  await screen.findByRole("region", { name: "The contract" });
+  expect(screen.queryByRole("region", { name: "Samples" })).toBeNull();
 });

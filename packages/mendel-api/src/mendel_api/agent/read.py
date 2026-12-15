@@ -29,7 +29,7 @@ from comeni_core.egress.agent import (
 from mendel_authoring.brief import tool_of
 from pydantic import BaseModel, Field
 
-from mendel_api.agent.tools import Nothing, Tool, ToolContext, register
+from mendel_api.agent.tools import Nothing, Tool, ToolContext
 from mendel_api.authoring.types import FactKind
 from mendel_api.services import authoring_decisions, decisions, explain, gaps, registry
 
@@ -266,7 +266,7 @@ def what_is_needed(ctx: ToolContext, _: Nothing) -> NeedsView:
         for g in found])
 
 
-for _tool in (
+TOOLS = (
     Tool("list_vocabulary",
          "All registry types and measurements by exact id. Read before want, have or set_fact.",
          Nothing, list_vocabulary),
@@ -292,5 +292,4 @@ for _tool in (
     Tool("what_is_needed",
          "Inputs and facts the wanted results still need.",
          Nothing, what_is_needed),
-):
-    register(_tool)
+)

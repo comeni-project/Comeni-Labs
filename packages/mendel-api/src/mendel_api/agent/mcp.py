@@ -11,13 +11,15 @@ import inspect
 import json
 import secrets
 
+from comeni_core.diagnostics import coded
 from comeni_core.plan.draft import DraftGraph
 from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.transport_security import TransportSecuritySettings
 from pydantic import Field
 from starlette.responses import JSONResponse
 
-from mendel_api.agent.tools import TOOLS, Tool, ToolContext, call
+from mendel_api.agent.builder import BUILDER
+from mendel_api.agent.tools import Tool, ToolContext, call
 from mendel_api.services import decisions, drafts
 from mendel_api.settings import settings
 
@@ -64,7 +66,8 @@ def _served(tool: Tool):
         context = ToolContext(draft_id=draft_id, session_id=None, who=_who(ctx),
                               expected_revision=(revision if revision is not None
                                                  else decisions.revision(draft_id)))
-        result = call(context, tool.name, arguments).model_dump(mode="json", exclude_none=True)
+        result = call(BUILDER.toolset, context, tool.name, arguments).model_dump(
+            mode="json", exclude_none=True)
         return result | {"revision": decisions.revision(draft_id)}
 
     run.__signature__ = inspect.Signature(parameters, return_annotation=dict)
@@ -86,8 +89,90 @@ server.add_tool(open_draft, name="open_draft",
                             "Every other tool takes the draft_id it returns; a tool that "
                             "changes the pipeline also takes the revision you last read, which "
                             "every result returns.")
-for _tool in TOOLS.values():
+for _tool in BUILDER.toolset:
     server.add_tool(_served(_tool), name=_tool.name, description=_tool.description)
+
+
+# --- The forge (forge plan, slice 3) ------------------------------------------------------------
+
+def _forge_on() -> None:
+    """While the forge is off, its tools refuse (forge plan, slice 4)."""
+    if not settings.forge:
+        raise ValueError(coded("MF0537", "the forge is switched off: start Comeni with "
+                                         "COMENI_FORGE=on"))
+
+
+def _forge_served(tool: Tool):
+    """A forge tool for another agent: it names its proposal. Its writes are proposals recorded
+    as the AI's; a person still decides each, and no person's verb is served."""
+    from mendel_api.agent.forge import FORGE, ForgeContext
+
+    fields = tool.input.model_fields
+    parameters = [inspect.Parameter("proposal_id", inspect.Parameter.KEYWORD_ONLY,
+                                    annotation=str)]
+    parameters += [
+        inspect.Parameter(name, inspect.Parameter.KEYWORD_ONLY, annotation=field.annotation,
+                          default=(inspect.Parameter.empty if field.is_required()
+                                   else Field(default=field.get_default(call_default_factory=True),
+                                              description=field.description)))
+        for name, field in fields.items()]
+    parameters.append(inspect.Parameter("ctx", inspect.Parameter.KEYWORD_ONLY,
+                                        annotation=Context, default=None))
+
+    def run(*, proposal_id: str, ctx: Context | None = None, **arguments) -> dict:
+        _forge_on()
+        context = ForgeContext(proposal_id=proposal_id, who=_who(ctx))
+        return call(FORGE.toolset, context, tool.name, arguments).model_dump(
+            mode="json", exclude_none=True)
+
+    run.__signature__ = inspect.Signature(parameters, return_annotation=dict)
+    run.__annotations__ = {p.name: p.annotation for p in parameters} | {"return": dict}
+    run.__name__ = f"forge_{tool.name}"
+    return run
+
+
+def open_proposal(path: str = "", kind: str = "import", piece: str = "tool", id: str = "",
+                  spec: dict | None = None, ctx: Context | None = None) -> dict:
+    """Open a forge proposal. A tool by its nf-core `path` (`star/align`); a codec, format or
+    code_measurer by its `id`, with its `spec` (declared fields) when new. `import` something the
+    registry does not hold, or `recreate` one it does. Every forge tool takes the proposal_id it
+    returns."""
+    from mendel_api.services.forge import proposals
+
+    _forge_on()
+    opened = proposals.open_any(kind, piece, _who(ctx), path=path or None, id=id or None,
+                                spec=spec)
+    return {"proposal_id": opened.id, "subject": opened.subject,
+            "pieces": [str(p) for p in opened.pieces]}
+
+
+def piece_kinds() -> list[dict]:
+    """The kinds of registry piece the forge drafts, and each kind's declared fields."""
+    from mendel_forge.workshop import service
+
+    _forge_on()
+    return [k.model_dump() for k in service.kinds()]
+
+
+def _serve_forge() -> None:
+    from mendel_api.agent.forge import FORGE
+
+    server.add_tool(open_proposal, name="open_proposal",
+                    description="Open a forge proposal for an nf-core module: import one the "
+                                "registry lacks, or recreate one it holds. Every forge_* tool "
+                                "takes the proposal_id it returns. A person reviews and "
+                                "publishes; you propose.")
+    server.add_tool(piece_kinds, name="piece_kinds",
+                    description="The kinds of registry piece the forge drafts (tool, codec, "
+                                "format, code_measurer) and each one's declared fields.")
+    for tool in FORGE.toolset:
+        if tool.name == "read_sample":
+            continue  # a sample's start crosses only the `forge_sample` door, to the forge's model
+        server.add_tool(_forge_served(tool), name=f"forge_{tool.name}",
+                        description=tool.description)
+
+
+_serve_forge()
 
 
 def draft_of(result) -> str:

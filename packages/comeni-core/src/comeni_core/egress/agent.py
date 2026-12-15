@@ -44,7 +44,6 @@ class ViewKind(StrEnum):
     RESOLVED = "resolved"
     COMPILED = "compiled"
     ASKED = "asked"
-    REPLIED = "replied"
     VOCABULARY = "vocabulary"
     DATA = "data"
     COMMAND = "command"
@@ -305,13 +304,6 @@ class CompiledView(EgressPayload):
     config_lines: int = 0
 
 
-class RepliedView(EgressPayload):
-    """The agent's validated message to the person, ending its turn."""
-
-    kind: Literal[ViewKind.REPLIED] = ViewKind.REPLIED
-    message: Text
-
-
 class AskedView(EgressPayload):
     """A question put to the person, and the shape of answer it takes."""
 
@@ -367,7 +359,7 @@ class ConsoleView(EgressPayload):
 AgentView = Annotated[
     TextView | SamplesView | GoalView | PipelineView | StepView | ToolsView | RulesView
     | FactsView | NeedsView | ResolvedView | CompiledView | AskedView | VocabularyView | DataView
-    | CommandView | RepliedView,
+    | CommandView,
     Field(discriminator="kind"),
 ]
 """Every view a tool may return. Each tool's own view joins this union."""

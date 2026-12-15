@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { components } from "../../api/schema";
 import type { AnswerValue } from "./AgentQuestion";
 
-import { get, post, put, Refused } from "../../api/client";
+import { get, post, put, Refused, remove } from "../../api/client";
 
 /** What Run → Console carries with the person's words: the run, and its last lines. */
 export type ConsoleContext = { run: string; console: string; shell: string };
@@ -114,8 +114,9 @@ export function useAuthoringSession(sessionId: string, options: { pollMs?: numbe
   });
 
   const say = useMutation({
-    mutationFn: ({ text, console }: { text: string; console?: ConsoleContext }) =>
-      post<AuthoringSaid>(`/pipeline/authoring/${sessionId}/messages`, console ? { text, console } : { text }),
+    mutationFn: ({ text, console, mentions }: { text: string; console?: ConsoleContext; mentions?: string[] }) =>
+      post<AuthoringSaid>(`/pipeline/authoring/${sessionId}/messages`,
+        { text, ...(console ? { console } : {}), ...(mentions?.length ? { mentions } : {}) }),
     onMutate: ({ text }) => {
       setSending((list) => [...list, text]);
       compose("");
@@ -182,7 +183,21 @@ export function useAuthoringSession(sessionId: string, options: { pollMs?: numbe
     sending,
     notice,
     dismiss: () => setNotice(null),
-    say: (text: string) => say.mutate({ text }),
+    say: (text: string, mentions?: string[]) => say.mutate({ text, mentions }),
+    /** Stop the agent's turn at its next step. */
+    stop: () => void post(`/pipeline/authoring/${sessionId}/stop`, {}).then(() => refresh(), refused),
+    /** Allow or deny the changes a waiting turn holds (Ask first). */
+    permit: (seq: number, allow: boolean) => void post(`/pipeline/authoring/${sessionId}/turns/${seq}/permission`,
+      { allow }).then(() => refresh(), refused),
+    /** Whether the agent asks before it changes the pipeline. */
+    setMode: (mode: "review_after" | "ask_first") => void post(`/pipeline/authoring/${sessionId}/mode`, { mode })
+      .then(() => refresh(), refused),
+    /** Take back changes a turn made: put back as they stood before it, as the person's. */
+    revoke: (revisions: string[], since: number) => void post(`/pipeline/authoring/${sessionId}/revoke`,
+      { revisions, since }).then(() => refresh(), refused),
+    /** Take back a message still waiting for its answer, into the box. */
+    withdraw: (seq: number, text: string) => void remove(`/pipeline/authoring/${sessionId}/turns/${seq}`)
+      .then(() => { compose(text); return refresh(); }, refused),
     /** Words from Run → Console, with what the console showed (#511). */
     sayWith: (text: string, console: ConsoleContext) => say.mutate({ text, console }),
     answer: (questionId: string, value: AnswerValue) => answer.mutate({ questionId, value }),

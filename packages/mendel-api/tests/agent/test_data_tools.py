@@ -4,8 +4,9 @@ it."""
 
 import pytest
 from mendel_api.agent.data import ApplyFixArgs, RuleArgs, apply_fix, read_data, set_reading_rule
-from mendel_api.agent.tools import TOOLS, Nothing, ToolContext
+from mendel_api.agent.tools import Nothing, ToolContext
 from mendel_api.services.data import scan as scanning
+from mendel_api_tests.agent_tools import TOOLS
 from mendel_api_tests.building import clean as clean  # noqa: F401
 from mendel_api_tests.data import PAIR, draft, pairs, tick, view
 from mendel_api_tests.data import client as client  # noqa: F401

@@ -14,7 +14,9 @@ def test_the_agents_are_the_builder_and_the_forge():
 
 def test_the_forge_purposes_are_declared():
     assert {p.value for p in InvocationPurpose} == {
-        "analysis", "implementation", "repair", "chat", "review"}
+        "analysis", "implementation", "repair", "chat", "review",
+        # The forge's agent and its summaries (forge plan, slice 3).
+        "agent", "compaction"}
 
 
 def test_the_call_states_are_unchanged():

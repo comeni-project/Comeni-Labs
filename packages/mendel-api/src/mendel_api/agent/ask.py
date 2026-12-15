@@ -5,10 +5,11 @@ own user answers it."""
 from secrets import token_hex
 from typing import Literal
 
+from comeni_ai.agent.tools import Outcome
 from comeni_core.egress.agent import AskedView
 from pydantic import BaseModel, Field
 
-from mendel_api.agent.tools import Tool, ToolContext, register
+from mendel_api.agent.tools import Tool, ToolContext
 
 
 class AskArgs(BaseModel):
@@ -30,5 +31,5 @@ def ask(ctx: ToolContext, a: AskArgs) -> AskedView:
                      type_id=a.type_id)
 
 
-register(Tool("ask", "Ask the person what only they know. Ends your turn; their answer starts "
-              "the next.", AskArgs, ask))
+TOOLS = (Tool("ask", "Ask the person what only they know. Ends your turn; their answer starts "
+              "the next.", AskArgs, ask, outcome=Outcome.ASKS, card="question"),)

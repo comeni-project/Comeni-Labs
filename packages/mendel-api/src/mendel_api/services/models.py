@@ -35,6 +35,8 @@ PURPOSES: dict[tuple[str, str], Setting] = {
     ("forge", "repair"): c.MODEL_FORGE,
     ("forge", "chat"): c.MODEL_FORGE,
     ("forge", "review"): c.MODEL_FORGE_REVIEW,
+    ("forge", "agent"): c.MODEL_FORGE,
+    ("forge", "compaction"): c.MODEL_FORGE,
 }
 
 

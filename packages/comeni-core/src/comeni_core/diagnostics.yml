@@ -2586,17 +2586,6 @@ MF0509:
     Give an `ext` setting its key (`args`), or wire a positional setting into `nf_inputs`.
   explanation: |
     A setting the module never receives would be a decision with no effect.
-MF0510:
-  emitted_by: api
-  concern: catalogue
-  says: "no adaptation with that id"
-  fires_on: [forging]
-  refuses: true
-  fix: |
-    Open it from the Forging tab, which lists the open adaptations. An abandoned one is kept
-    and still opens by its link.
-  explanation: |
-    An adaptation id names one module being forged; an id that names nothing is said as such.
 MF0511:
   emitted_by: forge
   concern: catalogue
@@ -2622,19 +2611,6 @@ MF0512:
   explanation: |
     The same conformance check a registry contract is held to, run on the draft before it is
     called assembled.
-MF0513:
-  emitted_by: api
-  concern: catalogue
-  says: "an adaptation this one depends on changed"
-  fires_on: [forging]
-  refuses: false
-  fix: |
-    Look at the re-opened items: they use vocabulary from the earlier adaptation, which was
-    re-opened or abandoned. Approve them again if it still holds, or change them.
-  explanation: |
-    A later adaptation may use an assembled one's new vocabulary before it reaches the
-    registry. When that earlier draft changes, what relied on it is reviewed again rather than
-    silently kept.
 MF0514:
   emitted_by: api
   concern: catalogue
@@ -3565,6 +3541,127 @@ MF0534:
     pegi3s marks each image Usable, Not_recommended or Unusable. Anything but Usable is shown,
     not hidden, so the catalogue's counts match the source and the warning travels with the row.
 
+MF0535:
+  emitted_by: forge
+  concern: catalogue
+  says: "a proposal in this state cannot do that"
+  fires_on: [forging]
+  refuses: true
+  fix: |
+    The message names the proposal's state and what was asked. A merged or closed proposal
+    takes no more changes: open a new one. A module the proposal does not hold is another
+    tool's: open a proposal for it.
+  explanation: |
+    A proposal moves only through its own methods, each checked against one table of legal
+    moves, so nothing changes a proposal whose pull request has merged or that was closed.
+
+MF0536:
+  emitted_by: forge
+  concern: catalogue
+  says: "the proposal cannot be published yet"
+  fires_on: [forging]
+  refuses: true
+  fix: |
+    The message lists what stops it: items still waiting for you, no assembly of the current
+    values, or tests that have not passed for that assembly. Decide the items, assemble, and
+    let the tests pass, then publish.
+  explanation: |
+    A proposal is drafted and tested on the AI's values, but only a person's decisions are
+    published, and only with passing tests for exactly what is published.
+
+MF0537:
+  emitted_by: api
+  concern: catalogue
+  says: "the forge is switched off"
+  fires_on: [forging]
+  refuses: true
+  fix: |
+    Start Comeni with the forge on: set COMENI_FORGE=on in .env, or run `make dev FORGE=on`.
+    Its proposals and settings are kept while it is off.
+  explanation: |
+    The forge is off unless it is switched on when Comeni starts: while it is off nothing of it
+    runs, nothing reaches nf-core, and its routes and tools refuse rather than act.
+
+MF0538:
+  emitted_by: forge
+  concern: catalogue
+  says: "no such kind of piece, or not yet"
+  fires_on: [forging]
+  refuses: true
+  fix: |
+    Name a piece as `<kind>:<id>`, with a kind the forge has: tool, codec, format,
+    code_measurer or tool_measurer. A kind the forge does not draft yet is refused until it does.
+  explanation: |
+    Every registry piece the forge drafts is of one kind, each behind one interface; a piece is
+    named by its kind and id, so a misspelt or unbuilt kind is refused rather than guessed.
+
+MF0539:
+  emitted_by: forge
+  concern: catalogue
+  says: "a piece does not keep the registry's rules"
+  fires_on: [forging]
+  refuses: true
+  fix: |
+    Read what it names: a declaration that does not load or names another folder, an entry
+    that is missing, an import past the allowlist, a test file with no test, or (with
+    `--strict`) a `TODO(n)` slot not yet written. Fix that file and verify again.
+  explanation: |
+    A piece the forge drafts is held to the rules the registry's lint and guards hold every
+    piece to, before anything runs it.
+
+MF0540:
+  emitted_by: forge
+  concern: catalogue
+  says: "a piece's golden example does not hold"
+  fires_on: [forging]
+  refuses: true
+  fix: |
+    The piece gave a different answer on a real sample than its golden example says. Fix the
+    code, or, if the example was wrong, correct the example (a format's `expected.json`, a code
+    measurer's `golden.yml`) and say why in the proposal.
+  explanation: |
+    Every piece is proven on real files: a format on its fixtures and on other formats' files
+    it must refuse, a code measurer on the value it states, a codec on bytes it must open.
+
+MF0541:
+  emitted_by: forge
+  concern: catalogue
+  says: "the forge will not write there"
+  fires_on: [forging]
+  refuses: true
+  fix: |
+    Name a folder inside the current one, with no `..` and no symbolic link on the way. A folder
+    that already holds files is never overwritten: ask for `--diff` to see what would change.
+  explanation: |
+    The scaffold never regenerates in place, so code someone wrote is never lost.
+
+MF0542:
+  emitted_by: api
+  concern: catalogue
+  says: "the forge cannot use that sample"
+  fires_on: [forging]
+  refuses: true
+  fix: |
+    A sample belongs to a codec, format or code measurer. A file of your own is read where it
+    lies, under a data folder this installation reads, and never copied: choose one there, and
+    choose it again if it changed since.
+  explanation: |
+    Your own files stay where they are. The forge records only their fingerprint and where they
+    lie, and their start reaches the model through a door declared for exactly that.
+
+MF0543:
+  emitted_by: api
+  concern: catalogue
+  says: "confirm that none of your own data is in this change"
+  fires_on: [forging]
+  refuses: true
+  fix: |
+    Read the proposal's items for anything copied from your file (a sequence, a sample's name, a
+    line of it), change or reject what you find, then confirm and publish again.
+  explanation: |
+    The assistant read the start of a file of your own while drafting. It is told never to copy
+    it into an item, but only you can tell; a pull request is public.
+
 MI0001:
   emitted_by: api
   concern: gates
@@ -3910,6 +4007,60 @@ MI0231:
     A set is used only once every file is on this machine and its checksum matched the one the
     registry pins. A half-downloaded or mismatched genome would be aligned against without anyone
     knowing it was not the one named.
+MI0232:
+  emitted_by: api
+  concern: workflow
+  says: "this message cannot be withdrawn: the agent is already answering it"
+  fires_on: [authoring]
+  refuses: true
+  fix: |
+    Stop the agent's turn instead, then say what you meant; a message is withdrawn only while it
+    waits behind another.
+  explanation: |
+    Messages sent while the agent works wait their turn. One can be taken back until the agent
+    begins its answer; from then on the answer may already have read or changed the pipeline, so
+    taking the message away would leave changes nobody asked for. Stop the turn at its next step
+    instead.
+
+MI0233:
+  emitted_by: api
+  concern: workflow
+  says: "a change cannot be taken back: it was changed again since"
+  fires_on: [authoring]
+  refuses: true
+  fix: |
+    Change it directly to what you want, on the canvas or in the chat; Revoke only puts back a
+    change that is still as the agent left it.
+  explanation: |
+    Revoke puts a setting or choice back as it stood before the agent's turn. If you or a later
+    turn changed it since, putting it back would undo that later change too, so nothing is taken
+    back, not even the other changes of the same turn: a turn is taken back whole or not at all.
+
+MI0234:
+  emitted_by: api
+  concern: workflow
+  says: "the conversation could not be summarised: the model's summary was empty"
+  fires_on: [authoring]
+  refuses: true
+  fix: |
+    Try `/compact` again. The conversation is kept as it was; nothing was summarised away.
+  explanation: |
+    A long conversation is summarised so the agent keeps what matters within its model's
+    window, and the summary is kept in place of the turns it covers. An empty summary would
+    erase them, so it is refused and the conversation stays whole.
+
+MI0235:
+  emitted_by: api
+  concern: workflow
+  says: "this turn is not waiting for your permission"
+  fires_on: [authoring]
+  refuses: true
+  fix: |
+    Read the conversation again: the turn may already have been allowed, denied or answered.
+  explanation: |
+    In *Ask first*, a turn that wants to change the pipeline stops and waits for you to allow or
+    deny the changes. Only a turn that is waiting can be allowed or denied, once.
+
 MI0300:
   emitted_by: api
   concern: settings

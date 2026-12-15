@@ -2,7 +2,9 @@
 
 import importlib.util
 
-from mendel_api.authoring.types import parse_block
+from comeni_ai.agent.events import Event
+from mendel_api.migration_data.agent_events_v1 import events_of_turn
+from pydantic import TypeAdapter
 from support.paths import ROOT
 
 PATH = ROOT / "packages/mendel-api/migrations/versions/a7d2c9e4f610_an_analysis_has_its_data.py"
@@ -26,8 +28,9 @@ def test_an_upload_question_becomes_a_data_question_and_nothing_else_moves():
     new = _upgrade()(old)
     assert [b.get("shape") for b in new] == [None, "data", "yes_no"]
     assert new[0] == old[0] and new[2] == old[2]
-    for block in new:
-        parse_block(block)
+    # What this migration writes is what the move to events reads (agent_events_v1).
+    for event in events_of_turn(role="assistant", seq=1, text="", blocks=new):
+        TypeAdapter(Event).validate_python(event)
 
 
 def test_no_blocks_stay_no_blocks():

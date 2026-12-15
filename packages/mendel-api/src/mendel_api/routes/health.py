@@ -148,3 +148,13 @@ async def ai_health() -> AiHealth:
         concurrency=settings.ai_max_jobs,
     )
 
+
+
+class ForgeSwitch(BaseModel):
+    on: bool
+    """Whether the forge was switched on when this Comeni started (`COMENI_FORGE`)."""
+
+
+@router.get("/forge", operation_id="forgeSwitch", summary="Whether the forge is switched on")
+def forge_switch() -> ForgeSwitch:
+    return ForgeSwitch(on=settings.forge)

@@ -5,9 +5,9 @@ import { DataPage } from "../analysis/data/DataPage";
 import { RunPage } from "../analysis/run/RunPage";
 import { Home } from "../home/Home";
 import { Catalogue } from "../registry/Catalogue";
-import { ForgeHome } from "../forge/ForgeHome";
+import { Dashboard as ForgeDashboard } from "../forge/Dashboard";
 import { SettingsPage } from "../preferences/SettingsPage";
-import { Forging } from "../forge/Forging";
+import { ProposalPage } from "../forge/ProposalPage";
 import { LearnedRules } from "../registry/LearnedRules";
 import { Releases } from "../registry/Releases";
 import { MeasurersPage } from "../registry/Measurers";
@@ -48,10 +48,8 @@ export const routes: RouteObject[] = [
       { path: "/registry", element: <Catalogue /> },
       // The splat is the contract id, which carries `/` and `@` (`nf-core/star/align@2.7.11b`).
       { path: "/registry/tools/*", element: <Tool /> },
-      { path: "/forge", element: <ForgeHome /> },
-      { path: "/forge/:id", element: <Forging page="tool" /> },
-      { path: "/forge/:id/tests", element: <Forging page="tests" /> },
-      { path: "/forge/:id/publish", element: <Forging page="publish" /> },
+      { path: "/forge", element: <ForgeDashboard /> },
+      { path: "/forge/:id", element: <ProposalPage /> },
       { path: "/registry/releases", element: <Releases /> },
       { path: "/registry/vocabulary", element: <VocabularyPage /> },
       { path: "/registry/measurers", element: <MeasurersPage /> },

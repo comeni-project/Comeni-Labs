@@ -15,7 +15,7 @@ protocol drifts into:
 """
 
 from enum import StrEnum
-from typing import Annotated, Literal, Self, get_args
+from typing import Annotated, Literal, Self
 
 from comeni_core.spell.marks import HumanParamValue
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -45,6 +45,24 @@ class TurnState(StrEnum):
     PENDING = "pending"
     ANSWERED = "answered"
     FAILED = "failed"
+    WAITING = "waiting"
+    """The turn holds changes for the person to allow or deny (*Ask first*, step 2 slice 5)."""
+
+
+class AgentName(StrEnum):
+    """Which agent a conversation is with (forge plan, slice 0): the builder, or the forge."""
+
+    BUILDER = "builder"
+    FORGE = "forge"
+
+
+class AgentMode(StrEnum):
+    """How a conversation's agent changes the pipeline (step 2, slice 5)."""
+
+    REVIEW_AFTER = "review_after"
+    """It changes, and every AI choice is flagged for review: the default."""
+    ASK_FIRST = "ask_first"
+    """It asks before each change, on a card the person allows or denies."""
 
 
 class Purpose(StrEnum):
@@ -64,6 +82,8 @@ class Purpose(StrEnum):
     TIER4 = "tier4"
     AGENT = "agent"
     """The builder agent's loop (#463): every model call of an agent turn."""
+    COMPACTION = "compaction"
+    """The builder agent's conversation summarised (step 2, slice 4): older turns once."""
     GAP = "gap"
     ASK = "ask"
     READBACK = "readback"
@@ -80,34 +100,6 @@ class TurnRole(StrEnum):
 
     PERSON = "person"
     ASSISTANT = "assistant"
-
-
-class BlockKind(StrEnum):
-    """What an agent turn can contain (#463): a notice, its words, a line per tool it called,
-    and a question to the person.
-
-    The browser renders these with an exhaustive `switch`, so adding a member here fails
-    TypeScript until it has a renderer — which is the intended order.
-    """
-
-    NOTICE = "notice"
-    MESSAGE = "message"
-    TOOL = "tool"
-    ASK = "ask"
-    COMMAND = "command"
-    CONSOLE = "console"
-
-
-class NoticeKind(StrEnum):
-    """What a `notice` is about.
-
-    `REFUSAL` is where a provider's failure
-    surfaces, and it carries a code rather than a provider's message for `GateFailure`'s reason.
-    """
-
-    REFUSAL = "refusal"
-    LIMIT = "limit"
-    """The builder agent stopped at its step or token limit (#463)."""
 
 
 class _Shape(BaseModel):
@@ -204,118 +196,3 @@ class Explanation(_Shape):
     328). The upload card says *both files if your reads are paired* only then."""
 
 
-class _Block(_Shape):
-    """Every block has an id, because the next turn has to be able to refer to it."""
-
-    id: str = Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
-
-
-class Notice(_Block):
-    """A refusal, or the agent stopping at its limit.
-
-    `code` carries a diagnostic rather than a provider's sentence — `GateFailure`'s lesson, one
-    level up: machine-generated text is the likeliest leak precisely because nobody wrote it and
-    nobody reads it.
-    """
-
-    kind: Literal[BlockKind.NOTICE] = BlockKind.NOTICE
-    notice: NoticeKind
-    text: Prose
-    code: str | None = Field(default=None, max_length=16)
-
-
-class AgentMessage(_Block):
-    """What the builder agent says, in its own words (#463). `narration` is what it said beside a
-    tool call, while working (#504): drawn with its trail, not as its answer."""
-
-    kind: Literal[BlockKind.MESSAGE] = BlockKind.MESSAGE
-    text: Annotated[str, Field(max_length=16000)]
-    narration: bool = False
-
-
-class ToolLine(_Block):
-    """One tool the agent called: its name, a line a person reads, whether it worked, and the
-    refusal when it did not (#463). `running` while the tool has not returned (#504): its label
-    says what is happening now."""
-
-    kind: Literal[BlockKind.TOOL] = BlockKind.TOOL
-    name: str = Field(max_length=64)
-    label: Prose
-    ok: bool
-    summary: Prose = ""
-    running: bool = False
-    node: str | None = Field(default=None, max_length=64)
-    """The step the call read or changed, where it names one (#499): what an answer links to."""
-
-
-class AgentAsk(_Block):
-    """A question the agent put to the person, and how it is answered (#463)."""
-
-    kind: Literal[BlockKind.ASK] = BlockKind.ASK
-    question_id: str = Field(max_length=32)
-    question: Prose
-    shape: Literal["options", "number", "yes_no", "data", "text"]
-    options: list[Prose] = []
-    unit: str = Field(default="", max_length=20)
-    type_id: str | None = Field(default=None, max_length=128)
-
-
-class AgentCommand(_Block):
-    """A command the agent suggests for the run's shell (#511). A read-only one the Console runs on
-    the agent's behalf; any other only the person runs."""
-
-    kind: Literal[BlockKind.COMMAND] = BlockKind.COMMAND
-    command: str = Field(max_length=500)
-    read_only: bool
-    because: Prose
-
-
-class PersonConsole(_Block):
-    """What the person saw on Run → Console when they wrote (#511), beside their words."""
-
-    kind: Literal[BlockKind.CONSOLE] = BlockKind.CONSOLE
-    run: str = Field(max_length=64)
-    console: str = Field(max_length=12000)
-    shell: str = Field(default="", max_length=6000)
-
-
-Block = Annotated[
-    Notice
-    | AgentMessage
-    | ToolLine
-    | AgentAsk
-    | AgentCommand
-    | PersonConsole,
-    Field(discriminator="kind"),
-]
-"""Every block, discriminated on `kind`.
-
-A tagged union rather than one wide optional model: the browser's exhaustive switch and this
-discriminator are the same claim made twice, in the two languages, and a kind that exists in one
-and not the other fails rather than renders blank.
-"""
-
-BLOCK_TYPES: tuple[type[_Block], ...] = get_args(get_args(Block)[0])
-"""The members of `Block`, enumerable at runtime.
-
-**Derived, not retyped.** This was a hand-written tuple beside the union for one commit, which
-is the pair-that-must-agree shape this repository keeps finding to be one mechanism and one
-decoration — a block added to the union and forgotten here would leave every test that walks
-this list quietly skipping it.
-"""
-
-
-class _Envelope(_Shape):
-    """One parsed block, so a bare dict can be validated against the discriminated union."""
-
-    block: Block
-
-
-def parse_block(data: object) -> _Block:
-    """Validate one block dict against the union, refusing an unknown `kind`.
-
-    Wrapped rather than exposed as `TypeAdapter`, because the failure mode this closes is a
-    caller reaching for one member's `model_validate` on data whose `kind` says otherwise —
-    which succeeds, silently, by ignoring the discriminator.
-    """
-    return _Envelope.model_validate({"block": data}).block

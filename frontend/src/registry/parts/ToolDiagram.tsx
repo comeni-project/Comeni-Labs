@@ -1,4 +1,12 @@
-import type { Pin, ToolShape } from "./toolShape";
+export type Pin = {
+  key: string; name: string; type: string | null; format?: string[];
+  /** The process runs without this input (issue 460). */
+  optional?: boolean;
+  /** When a conditional output is written: "only with fasta". */
+  only?: string;
+};
+
+export type ToolShape = { job: string | null; inputs: Pin[]; outputs: Pin[] };
 
 function PinButton({ pin, focus, onPick }: { pin: Pin; focus?: string | null; onPick: (key: string) => void }) {
   return (

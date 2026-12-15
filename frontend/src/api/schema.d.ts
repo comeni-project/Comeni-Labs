@@ -66,6 +66,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/health/forge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether the forge is switched on */
+        get: operations["forgeSwitch"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/registry/tiers": {
         parameters: {
             query?: never;
@@ -800,6 +817,108 @@ export interface paths {
         /** Answer a question the builder agent asked */
         post: operations["answerAgentQuestion"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pipeline/authoring/{session_id}/events/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The conversation as it happens: recorded events after a cursor, then live ones */
+        get: operations["followAgentEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pipeline/authoring/{session_id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop the builder agent's turn at its next step */
+        post: operations["stopAgentTurn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pipeline/authoring/{session_id}/mode": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Whether the builder agent asks before it changes the pipeline */
+        post: operations["setAgentMode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pipeline/authoring/{session_id}/turns/{seq}/permission": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Allow or deny the changes a waiting turn holds (Ask first) */
+        post: operations["answerAgentPermission"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pipeline/authoring/{session_id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take back changes a turn made, as they stood before it */
+        post: operations["revokeAgentChanges"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pipeline/authoring/{session_id}/turns/{seq}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Take back a message that is still waiting for its answer */
+        delete: operations["withdrawMessage"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1678,263 +1797,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/forge/adaptations": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Open adaptations */
-        get: operations["listAdaptations"];
-        put?: never;
-        /** Start forging a module from the catalogue */
-        post: operations["startAdaptation"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/forge/adaptations/{adaptation_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** An adaptation: its pieces, items, revisions and chat */
-        get: operations["readAdaptation"];
-        put?: never;
-        post?: never;
-        /** Abandon an adaptation; its record is kept */
-        delete: operations["abandonAdaptation"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/forge/adaptations/{adaptation_id}/constructors": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Fields and source channels for writing a forge item */
-        get: operations["readForgeConstructors"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/forge/adaptations/{adaptation_id}/rule-preview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Try a stored rule with hypothetical facts; changes nothing */
-        post: operations["previewForgeRule"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/forge/adaptations/{adaptation_id}/reviews": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Reviewer advice for current revisions */
-        get: operations["readForgeReviews"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/forge/adaptations/{adaptation_id}/context": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Evidence behind a question */
-        get: operations["readForgeContext"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/forge/adaptations/{adaptation_id}/commands": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** A person's decision on one item: answer, write, approve, change, reject, remove */
-        post: operations["commandAdaptation"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/forge/adaptations/{adaptation_id}/messages": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Say something to the AI about this tool, or about one item */
-        post: operations["messageAdaptation"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/forge/adaptations/{adaptation_id}/draft": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Ask the AI to draft the next piece */
-        post: operations["draftAdaptationPiece"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/forge/adaptations/{adaptation_id}/events": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** What the AI did, in order, after a point */
-        get: operations["readAdaptationEvents"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/forge/adaptations/{adaptation_id}/events/stream": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** What the AI does as it does it, as server-sent events */
-        get: operations["followAdaptationEvents"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/forge/adaptations/{adaptation_id}/assemble": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Write the draft layer and prove it loads and conforms */
-        post: operations["assembleAdaptation"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/forge/adaptations/{adaptation_id}/tests": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Run the assembled draft's tests as Wiener runs */
-        post: operations["runAdaptationTests"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/forge/adaptations/{adaptation_id}/publish": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Open a pull request on the registry with a proven draft */
-        post: operations["publishAdaptation"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/forge/adaptations/{adaptation_id}/approve": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Merge the adaptation's pull request; refused unless registry CI is green */
-        post: operations["approveAdaptation"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/forge/releases": {
         parameters: {
             query?: never;
@@ -1948,6 +1810,394 @@ export interface paths {
         /** Tag and publish a registry release; refused unless main is green */
         post: operations["cutRelease"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/forge/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Proposals */
+        get: operations["listProposals"];
+        put?: never;
+        /**
+         * Open Proposal
+         * @description Open it, and start the forge's drafting turn: the agent drafts everything, assembles and
+         *     queues the tests, and the proposal then waits on a person.
+         */
+        post: operations["openProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/forge/proposals/{proposal_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Proposal */
+        get: operations["readProposal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/forge/proposals/{proposal_id}/upstream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Upstream
+         * @description What changed upstream, module by module, for an update; empty for an import or when the
+         *     clone cannot say (the proposal page then shows the module's files).
+         */
+        get: operations["readProposalUpstream"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/forge/proposals/{proposal_id}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decide */
+        post: operations["decideProposalItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/forge/proposals/{proposal_id}/accept-unchanged": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept Unchanged */
+        post: operations["acceptUnchanged"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/forge/proposals/{proposal_id}/assemble": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Assemble */
+        post: operations["assembleProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/forge/proposals/{proposal_id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close */
+        post: operations["closeProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/forge/proposals/{proposal_id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test Proposal
+         * @description Queue the current assembly's tests in Wiener.
+         */
+        post: operations["testProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/forge/proposals/{proposal_id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish Proposal
+         * @description Queue opening its pull request: refused unless every item is decided and the tests
+         *     passed on the current assembly, while another forge pull request is open, and, when the
+         *     assistant read a file of your own, until you confirm none of its data is in it.
+         */
+        post: operations["publishProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/forge/proposals/{proposal_id}/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Merge Proposal
+         * @description A person's click: refused unless the registry's checks are green.
+         */
+        post: operations["mergeProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/forge/proposals/{proposal_id}/samples": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Samples */
+        get: operations["listForgeSamples"];
+        put?: never;
+        /**
+         * Add Sample
+         * @description A public file fetched from its address and kept by its fingerprint, or a file of your own
+         *     read where it lies.
+         */
+        post: operations["addForgeSample"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/forge/proposals/{proposal_id}/samples/{digest}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Sample
+         * @description A stale or wrong sample taken off; a file of your own is untouched where it lies.
+         */
+        delete: operations["removeForgeSample"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/forge/proposals/{proposal_id}/record": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record Expected
+         * @description Each public sample with no expected report gets one from a run, proposed for you to read.
+         */
+        post: operations["recordForgeExpected"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/forge/proposals/{proposal_id}/conversation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Conversation */
+        get: operations["readForgeConversation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/forge/proposals/{proposal_id}/events/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Follow Events */
+        get: operations["followForgeEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/forge/proposals/{proposal_id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Say */
+        post: operations["sayToForge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/forge/proposals/{proposal_id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop */
+        post: operations["stopForgeTurn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/forge/proposals/{proposal_id}/turns/{seq}/permission": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Permit */
+        post: operations["permitForgeTurn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/forge/proposals/{proposal_id}/mode": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Set Mode */
+        post: operations["setForgeMode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/forge/proposals/{proposal_id}/turns/{seq}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Retry */
+        post: operations["retryForgeTurn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/forge/proposals/{proposal_id}/turns/{seq}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Withdraw */
+        delete: operations["withdrawForgeMessage"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2055,175 +2305,21 @@ export interface components {
             values: string[];
         };
         /**
-         * Actor
-         * @enum {string}
-         */
-        Actor: "ai" | "person" | "registry";
-        /**
          * ActorKind
          * @enum {string}
          */
         ActorKind: "person" | "model" | "resolver" | "unknown";
-        /** AdaptationList */
-        AdaptationList: {
-            /** Adaptations */
-            adaptations: components["schemas"]["AdaptationSummary"][];
-        };
-        /** AdaptationSummary */
-        AdaptationSummary: {
-            /** Id */
-            id: string;
+        /** AddForgeSample */
+        AddForgeSample: {
+            /** Url */
+            url?: string | null;
             /** Path */
-            path: string;
-            /** Version */
-            version: string | null;
-            /** Phase */
-            phase: string;
-            /** Next Piece */
-            next_piece: string | null;
-            /** Approved */
-            approved: number;
-            /** Total */
-            total: number;
-            /** Waiting */
-            waiting: number;
-            /** Drafting */
-            drafting: boolean;
-            /** Started By */
-            started_by: string;
+            path?: string | null;
             /**
-             * Started At
-             * Format: date-time
-             */
-            started_at: string;
-            /**
-             * Tests Failed
-             * @default 0
-             */
-            tests_failed: number;
-            /** Pull Request */
-            pull_request?: string | null;
-        };
-        /** AdaptationView */
-        AdaptationView: {
-            /** Id */
-            id: string;
-            /** Source */
-            source: string;
-            /** Path */
-            path: string;
-            /** Version */
-            version: string | null;
-            /** Base */
-            base: string;
-            /** Reforge */
-            reforge: string | null;
-            /** Phase */
-            phase: string;
-            /** Depends On */
-            depends_on: string[];
-            /** Started By */
-            started_by: string;
-            /**
-             * Started At
-             * Format: date-time
-             */
-            started_at: string;
-            /** Abandoned At */
-            abandoned_at: string | null;
-            /** Next Piece */
-            next_piece: string | null;
-            /** Ready */
-            ready: boolean;
-            /** Items */
-            items: components["schemas"]["ItemView"][];
-            /** Messages */
-            messages: components["schemas"]["MessageView"][];
-            /**
-             * Tests
-             * @default []
-             */
-            tests: components["schemas"]["TestRunView"][];
-            /** Tests Unavailable */
-            tests_unavailable?: string | null;
-            pull_request?: components["schemas"]["PullRequestView"] | null;
-            /** Publish Unavailable */
-            publish_unavailable?: string | null;
-        };
-        /**
-         * AgentAsk
-         * @description A question the agent put to the person, and how it is answered (#463).
-         */
-        AgentAsk: {
-            /** Id */
-            id: string;
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            kind: "ask";
-            /** Question Id */
-            question_id: string;
-            /** Question */
-            question: string;
-            /**
-             * Shape
-             * @enum {string}
-             */
-            shape: "options" | "number" | "yes_no" | "data" | "text";
-            /**
-             * Options
-             * @default []
-             */
-            options: string[];
-            /**
-             * Unit
-             * @default
-             */
-            unit: string;
-            /** Type Id */
-            type_id?: string | null;
-        };
-        /**
-         * AgentCommand
-         * @description A command the agent suggests for the run's shell (#511). A read-only one the Console runs on
-         *     the agent's behalf; any other only the person runs.
-         */
-        AgentCommand: {
-            /** Id */
-            id: string;
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            kind: "command";
-            /** Command */
-            command: string;
-            /** Read Only */
-            read_only: boolean;
-            /** Because */
-            because: string;
-        };
-        /**
-         * AgentMessage
-         * @description What the builder agent says, in its own words (#463). `narration` is what it said beside a
-         *     tool call, while working (#504): drawn with its trail, not as its answer.
-         */
-        AgentMessage: {
-            /** Id */
-            id: string;
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            kind: "message";
-            /** Text */
-            text: string;
-            /**
-             * Narration
+             * Own
              * @default false
              */
-            narration: boolean;
+            own: boolean;
         };
         /** AiChoiceView */
         AiChoiceView: {
@@ -2401,19 +2497,6 @@ export interface components {
              * @default []
              */
             sections: string[];
-        };
-        /** AssemblyView */
-        AssemblyView: {
-            /** Loaded */
-            loaded: boolean;
-            /** Conforms */
-            conforms: boolean;
-            /** Problems */
-            problems: components["schemas"]["Problem"][];
-            /** Blames */
-            blames: string | null;
-            /** Files */
-            files: string[];
         };
         /**
          * AtRunFactView
@@ -2628,8 +2711,31 @@ export interface components {
             row_version: number;
             /** Model Configured */
             model_configured: boolean;
+            /** Model */
+            model?: string | null;
+            /**
+             * Mode
+             * @default review_after
+             * @enum {string}
+             */
+            mode: "review_after" | "ask_first";
+            /**
+             * Conversation Version
+             * @default 0
+             */
+            conversation_version: number;
             /** Turns */
             turns: components["schemas"]["AuthoringTurnView"][];
+            /**
+             * Events
+             * @default []
+             */
+            events: (components["schemas"]["SaidEvent"] | components["schemas"]["TextEvent"] | components["schemas"]["ThoughtEvent"] | components["schemas"]["ToolCallEvent"] | components["schemas"]["ToolResultEvent"] | components["schemas"]["CardEvent"] | components["schemas"]["CompactionEvent"] | components["schemas"]["UsageEvent"] | components["schemas"]["TurnEndEvent"])[];
+            /**
+             * Revocable
+             * @default []
+             */
+            revocable: string[];
             /**
              * Working
              * @default false
@@ -2659,8 +2765,6 @@ export interface components {
             state: components["schemas"]["TurnState"];
             /** Text */
             text: string;
-            /** Blocks */
-            blocks: (components["schemas"]["Notice"] | components["schemas"]["AgentMessage"] | components["schemas"]["ToolLine"] | components["schemas"]["AgentAsk"] | components["schemas"]["AgentCommand"] | components["schemas"]["PersonConsole"])[];
             /** Base Revision */
             base_revision: number;
             /**
@@ -2844,6 +2948,26 @@ export interface components {
                 };
             };
         };
+        /** CardEvent */
+        CardEvent: {
+            /** Seq */
+            seq: number;
+            /** At */
+            at?: string | null;
+            /** Turn */
+            turn: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "card";
+            /** Card */
+            card: string;
+            /** Body */
+            body?: {
+                [key: string]: unknown;
+            };
+        };
         /** CataloguePage */
         CataloguePage: {
             /** Rows */
@@ -2993,6 +3117,11 @@ export interface components {
             /** Tools */
             tools: components["schemas"]["ToolChoice"][];
         };
+        /** CloseForgeProposal */
+        CloseForgeProposal: {
+            /** Why */
+            why: string;
+        };
         /** Column */
         Column: {
             /** Name */
@@ -3002,20 +3131,41 @@ export interface components {
                 [key: string]: string;
             };
         };
-        /**
-         * CommandBody
-         * @description A person's command. **There is no `actor` field**: the route sets it, so a body cannot
-         *     claim to be the AI or anyone else.
-         */
-        CommandBody: {
-            move: components["schemas"]["Move"];
-            /** Item */
-            item: string;
-            /** Expected */
-            expected?: number | null;
-            value?: components["schemas"]["JsonValue"];
-            /** Because */
-            because?: string | null;
+        /** CommitNote */
+        CommitNote: {
+            /** Sha */
+            sha: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Subject */
+            subject: string;
+        };
+        /** CompactionEvent */
+        CompactionEvent: {
+            /** Seq */
+            seq: number;
+            /** At */
+            at?: string | null;
+            /** Turn */
+            turn: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "compaction";
+            /** Summary */
+            summary: string;
+            /** First */
+            first: number;
+            /** Last */
+            last: number;
+            /** Before */
+            before?: number | null;
+            /** After */
+            after?: number | null;
         };
         /** CompareBy */
         CompareBy: {
@@ -3164,55 +3314,6 @@ export interface components {
             /** Whole */
             whole?: string[];
         };
-        /** Constructor */
-        Constructor: {
-            /** Family */
-            family: string;
-            /** Label */
-            label: string;
-            /** Named */
-            named: boolean;
-            /** Fields */
-            fields: {
-                [key: string]: components["schemas"]["JsonValue"];
-            };
-        };
-        /** Constructors */
-        Constructors: {
-            /** Kinds */
-            kinds: components["schemas"]["Constructor"][];
-            /**
-             * Inputs
-             * @default []
-             */
-            inputs: string[];
-            /**
-             * Outputs
-             * @default []
-             */
-            outputs: string[];
-        };
-        /** ContextChoice */
-        ContextChoice: {
-            /** Id */
-            id: string;
-            /** Name */
-            name?: string | null;
-            /** Explain */
-            explain?: string | null;
-            /** Grain */
-            grain?: string | null;
-            /**
-             * Tools
-             * @default []
-             */
-            tools: string[];
-            /**
-             * Proposed
-             * @default false
-             */
-            proposed: boolean;
-        };
         /** CorrectAuthoringFact */
         CorrectAuthoringFact: {
             /** Value */
@@ -3318,6 +3419,23 @@ export interface components {
             /** Folders */
             folders: number;
         };
+        /** DecideForgeItem */
+        DecideForgeItem: {
+            /** Ref */
+            ref: string;
+            /** Item */
+            item: string;
+            /**
+             * Move
+             * @enum {string}
+             */
+            move: "write" | "approve" | "change" | "reject" | "remove";
+            /** Expected */
+            expected?: number | null;
+            value?: components["schemas"]["JsonValue"];
+            /** Because */
+            because?: string | null;
+        };
         /**
          * DecisionChange
          * @description One change to intent or facts, from any caller — the person's click or edit, the chat
@@ -3422,11 +3540,6 @@ export interface components {
             minimum?: number | null;
             /** Maximum */
             maximum?: number | null;
-        };
-        /** DraftBody */
-        DraftBody: {
-            /** Piece */
-            piece: string;
         };
         /**
          * DraftChannel
@@ -3612,12 +3725,6 @@ export interface components {
             expected_revision: number;
         };
         /**
-         * Effect
-         * @description Whether a decision changes step presence, implementation, or a parameter.
-         * @enum {string}
-         */
-        Effect: "presence" | "param" | "implementation";
-        /**
          * EmittedPipeline
          * @description The draft's Nextflow: what *Compile it* shows (one builder plan 5).
          */
@@ -3648,22 +3755,11 @@ export interface components {
                 [key: string]: string;
             };
         };
-        /** EventView */
-        EventView: {
-            /** Seq */
-            seq: number;
-            /** Kind */
-            kind: string;
-            /** Data */
-            data: {
-                [key: string]: unknown;
-            };
-            /**
-             * At
-             * Format: date-time
-             */
-            at: string;
-        };
+        /**
+         * EventKind
+         * @enum {string}
+         */
+        EventKind: "opened" | "drafted" | "assembled" | "assembly_failed" | "tested" | "published" | "unpublished" | "merged" | "rebased" | "closed";
         /**
          * Evidence
          * @description How much input an inspector read to establish a measurement.
@@ -3815,6 +3911,13 @@ export interface components {
          * @enum {string}
          */
         FactSource: "measured" | "model_read" | "person_said" | "open" | "varies";
+        /** FileChange */
+        FileChange: {
+            /** Path */
+            path: string;
+            /** Unified */
+            unified: string;
+        };
         /** FilesPage */
         FilesPage: {
             /** Files */
@@ -3840,36 +3943,6 @@ export interface components {
             source?: string | null;
             /** Target */
             target?: string | null;
-        };
-        /**
-         * Fired
-         * @description A matched row with its value, tier, justification, and layer evidence.
-         */
-        Fired: {
-            effect: components["schemas"]["Effect"];
-            /** Role */
-            role: string;
-            /** Name */
-            name?: string | null;
-            /** Value */
-            value?: number | boolean | string | null;
-            /** @default 3 */
-            tier: components["schemas"]["Tier"];
-            /**
-             * Because
-             * @default
-             */
-            because: string;
-            /**
-             * Cite
-             * @default
-             */
-            cite: string;
-            /**
-             * Axis Because
-             * @default
-             */
-            axis_because: string;
         };
         /** Fit */
         Fit: {
@@ -3971,6 +4044,130 @@ export interface components {
         Folders: {
             /** Folders */
             folders: string[];
+        };
+        /**
+         * ForgeConversationView
+         * @description The proposal's conversation, as the chat beside it draws it.
+         */
+        ForgeConversationView: {
+            /** Conversation Id */
+            conversation_id: string;
+            /** Mode */
+            mode: string;
+            /** Working */
+            working: boolean;
+            /** Version */
+            version: number;
+            /** Turns */
+            turns: {
+                [key: string]: unknown;
+            }[];
+            /** Events */
+            events: {
+                [key: string]: unknown;
+            }[];
+        };
+        /** ForgeItemView */
+        ForgeItemView: {
+            /** Key */
+            key: string;
+            /** Piece */
+            piece: string;
+            /** Status */
+            status: string;
+            value?: components["schemas"]["JsonValue"];
+            registry?: components["schemas"]["JsonValue"];
+            /** Revisions */
+            revisions: components["schemas"]["ForgeRevisionView"][];
+        };
+        /** ForgeMode */
+        ForgeMode: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "review_after" | "ask_first";
+        };
+        /** ForgePermission */
+        ForgePermission: {
+            /** Allow */
+            allow: boolean;
+        };
+        /** ForgePieceView */
+        ForgePieceView: {
+            /** Kind */
+            kind: string;
+            /** Id */
+            id: string;
+            /** Items */
+            items: components["schemas"]["ForgeItemView"][];
+            /** Waiting */
+            waiting: number;
+        };
+        /** ForgeProposalList */
+        ForgeProposalList: {
+            /** Proposals */
+            proposals: components["schemas"]["ProposalSummary"][];
+        };
+        /** ForgeProposalView */
+        ForgeProposalView: {
+            /** Id */
+            id: string;
+            /** Subject */
+            subject: string;
+            /** Reason */
+            reason: {
+                [key: string]: unknown;
+            };
+            /** State */
+            state: string;
+            /** Pieces */
+            pieces: components["schemas"]["ForgePieceView"][];
+            /** Assembly */
+            assembly: string | null;
+            /** Tests */
+            tests: {
+                [key: string]: unknown;
+            } | null;
+            /** Failure */
+            failure: string | null;
+            /** Pull Request */
+            pull_request: number | null;
+            /** Ready */
+            ready: string[];
+            /**
+             * Read Own
+             * @default false
+             */
+            read_own: boolean;
+            /** Events */
+            events: components["schemas"]["ProposalEvent"][];
+        };
+        /** ForgeRevisionView */
+        ForgeRevisionView: {
+            /** N */
+            n: number;
+            /** Move */
+            move: string;
+            /** Actor */
+            actor: string;
+            value?: components["schemas"]["JsonValue"];
+            /** Because */
+            because?: string | null;
+            /** By */
+            by?: string | null;
+        };
+        /** ForgeSaid */
+        ForgeSaid: {
+            /** Seq */
+            seq: number;
+            /** Queued */
+            queued: boolean;
+        };
+        /** ForgeSwitch */
+        ForgeSwitch: {
+            /** On */
+            on: boolean;
         };
         /** FormatLink */
         FormatLink: {
@@ -4218,26 +4415,6 @@ export interface components {
          * @enum {string}
          */
         InputState: "off" | "optional" | "required";
-        /** ItemView */
-        ItemView: {
-            /** Key */
-            key: string;
-            /** Piece */
-            piece: string;
-            status: components["schemas"]["Status"];
-            value?: components["schemas"]["JsonValue"];
-            /** Current N */
-            current_n: number;
-            /** Revisions */
-            revisions: components["schemas"]["RevisionView"][];
-            /**
-             * Findings
-             * @default []
-             */
-            findings: components["schemas"]["QuestionFinding"][];
-            /** Sentence */
-            sentence?: string | null;
-        };
         JsonValue: unknown;
         /** Kept */
         Kept: {
@@ -4449,51 +4626,6 @@ export interface components {
             /** Url */
             url: string;
         };
-        /** MessageBody */
-        MessageBody: {
-            /** Content */
-            content: string;
-            /** Item */
-            item?: string | null;
-        };
-        /** MessageView */
-        MessageView: {
-            /** Seq */
-            seq: number;
-            /** Role */
-            role: string;
-            /** Item */
-            item: string | null;
-            /** Content */
-            content: string;
-            /**
-             * Commands
-             * @default []
-             */
-            commands: {
-                [key: string]: unknown;
-            }[];
-            /**
-             * Details
-             * @default []
-             */
-            details: string[];
-            /**
-             * Resolved
-             * @default false
-             */
-            resolved: boolean;
-            /**
-             * Pending
-             * @default false
-             */
-            pending: boolean;
-            /**
-             * At
-             * Format: date-time
-             */
-            at: string;
-        };
         /**
          * MetaValue
          * @description Translate one declared value to the value expected in module metadata.
@@ -4518,6 +4650,25 @@ export interface components {
             row: components["schemas"]["ModuleRow"];
             module: components["schemas"]["UpstreamModule"];
             fits: components["schemas"]["Fits"];
+        };
+        /** ModuleDiff */
+        ModuleDiff: {
+            /** Module */
+            module: string;
+            /** From Commit */
+            from_commit: string;
+            /** To Commit */
+            to_commit: string;
+            /**
+             * Files
+             * @default []
+             */
+            files: components["schemas"]["FileChange"][];
+            /**
+             * Commits
+             * @default []
+             */
+            commits: components["schemas"]["CommitNote"][];
         };
         /** ModulePage */
         ModulePage: {
@@ -4658,11 +4809,6 @@ export interface components {
             /** Container */
             container: string;
         };
-        /**
-         * Move
-         * @enum {string}
-         */
-        Move: "draft" | "revise" | "add" | "propose_removal" | "answer" | "write" | "approve" | "change" | "reject" | "remove";
         /** NamedFile */
         NamedFile: {
             /** Path */
@@ -4699,37 +4845,6 @@ export interface components {
             datasets: string[];
         };
         /**
-         * Notice
-         * @description A refusal, or the agent stopping at its limit.
-         *
-         *     `code` carries a diagnostic rather than a provider's sentence — `GateFailure`'s lesson, one
-         *     level up: machine-generated text is the likeliest leak precisely because nobody wrote it and
-         *     nobody reads it.
-         */
-        Notice: {
-            /** Id */
-            id: string;
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            kind: "notice";
-            notice: components["schemas"]["NoticeKind"];
-            /** Text */
-            text: string;
-            /** Code */
-            code?: string | null;
-        };
-        /**
-         * NoticeKind
-         * @description What a `notice` is about.
-         *
-         *     `REFUSAL` is where a provider's failure
-         *     surfaces, and it carries a code rather than a provider's message for `GateFailure`'s reason.
-         * @enum {string}
-         */
-        NoticeKind: "refusal" | "limit";
-        /**
          * OfferContext
          * @description What the frame was drawn against, so a stale frame is recognisable.
          */
@@ -4742,6 +4857,36 @@ export interface components {
             session_version: number;
             /** Registry */
             registry: string;
+        };
+        /** OpenForgeProposal */
+        OpenForgeProposal: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "import" | "recreate";
+            /**
+             * Piece
+             * @default tool
+             */
+            piece: string;
+            /** Path */
+            path?: string | null;
+            /**
+             * Source
+             * @default nf-core
+             */
+            source: string;
+            /** Id */
+            id?: string | null;
+            /** Spec */
+            spec?: {
+                [key: string]: unknown;
+            } | null;
+            /** Items */
+            items?: {
+                [key: string]: string;
+            } | null;
         };
         /**
          * OpenValue
@@ -4839,26 +4984,12 @@ export interface components {
             pattern: string | null;
         };
         /**
-         * PersonConsole
-         * @description What the person saw on Run → Console when they wrote (#511), beside their words.
+         * Permission
+         * @description Allow or deny the changes a waiting turn holds.
          */
-        PersonConsole: {
-            /** Id */
-            id: string;
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            kind: "console";
-            /** Run */
-            run: string;
-            /** Console */
-            console: string;
-            /**
-             * Shell
-             * @default
-             */
-            shell: string;
+        Permission: {
+            /** Allow */
+            allow: boolean;
         };
         /**
          * Pinned
@@ -5027,24 +5158,6 @@ export interface components {
             /** Run Name */
             run_name: string;
         };
-        /** Preview */
-        Preview: {
-            /** Revision */
-            revision: number;
-            /** Effects */
-            effects: components["schemas"]["Fired"][];
-        };
-        /** PreviewBody */
-        PreviewBody: {
-            /** Item */
-            item: string;
-            /** Expected */
-            expected: number;
-            /** Premises */
-            premises?: {
-                [key: string]: number | boolean | string | null;
-            };
-        };
         /**
          * Problem
          * @description Why part of a module could not be read. `code` is an `MF05xx` diagnostic.
@@ -5112,6 +5225,49 @@ export interface components {
              * @default
              */
             because: string;
+        };
+        /**
+         * ProposalEvent
+         * @description Something that happened to the proposal itself; what happened to an item is its revision.
+         */
+        ProposalEvent: {
+            kind: components["schemas"]["EventKind"];
+            /**
+             * Data
+             * @default {}
+             */
+            data: {
+                [key: string]: components["schemas"]["JsonValue"];
+            };
+            /** By */
+            by?: string | null;
+        };
+        /**
+         * ProposalSummary
+         * @description One row of the dashboard.
+         */
+        ProposalSummary: {
+            /** Id */
+            id: string;
+            /** Subject */
+            subject: string;
+            /** Pieces */
+            pieces: string[];
+            /** Reason */
+            reason: string;
+            /** State */
+            state: string;
+            /** Waiting */
+            waiting: number;
+            /** Tests */
+            tests: boolean | null;
+            /** Failure */
+            failure: string | null;
+            /**
+             * Opened At
+             * Format: date-time
+             */
+            opened_at: string;
         };
         /** ProposalView */
         ProposalView: {
@@ -5193,56 +5349,13 @@ export interface components {
             /** By Model */
             by_model: number;
         };
-        /** PullRequestView */
-        PullRequestView: {
-            /** Number */
-            number: number;
-            /** Url */
-            url: string;
-            /** State */
-            state: string;
-            /** Checks */
-            checks: string;
-            /** Says */
-            says: string | null;
-            /** Merging */
-            merging: boolean;
-        };
-        /** QuestionContext */
-        QuestionContext: {
-            /** Lines */
-            lines: components["schemas"]["SourceLine"][];
-            /** Source Available */
-            source_available: boolean;
-            /** Upstream */
-            upstream?: string | null;
-            /** Choices */
-            choices: components["schemas"]["ContextChoice"][];
-            /** Decides */
-            decides: string;
+        /** PublishForgeProposal */
+        PublishForgeProposal: {
             /**
-             * Optional
+             * No Own Data
              * @default false
              */
-            optional: boolean;
-            /** Arrival */
-            arrival?: string | null;
-            /** Channel */
-            channel?: string | null;
-            /**
-             * Findings
-             * @default []
-             */
-            findings: components["schemas"]["QuestionFinding"][];
-        };
-        /** QuestionFinding */
-        QuestionFinding: {
-            /** Code */
-            code: string;
-            /** Says */
-            says: string;
-            /** Option */
-            option?: string | null;
+            no_own_data: boolean;
         };
         /**
          * ReadOnlyHere
@@ -5485,34 +5598,21 @@ export interface components {
             /** Nodes */
             nodes: string[] | "all";
         };
-        /** ReviewView */
-        ReviewView: {
-            /** Item */
-            item: string;
-            /** Revision */
-            revision: number;
-            /** Comment */
-            comment: string;
-            /** Quote */
-            quote: string | null;
-            /** File */
-            file: string | null;
-            /** Model */
-            model: string;
+        /**
+         * RevokeChanges
+         * @description Changes a turn made, to take back: their revisions, and the decision sequence the turn
+         *     started from (both on its `files_changed` card).
+         */
+        RevokeChanges: {
+            /** Revisions */
+            revisions: string[];
+            /** Since */
+            since: number;
         };
-        /** RevisionView */
-        RevisionView: {
-            /** N */
-            n: number;
-            move: components["schemas"]["Move"];
-            actor: components["schemas"]["Actor"];
-            value?: components["schemas"]["JsonValue"];
-            /** Because */
-            because?: string | null;
-            /** By */
-            by?: string | null;
-            /** Invocation */
-            invocation?: string | null;
+        /** Revoked */
+        Revoked: {
+            /** Moved */
+            moved: boolean;
         };
         /**
          * RoleAbsence
@@ -5613,6 +5713,28 @@ export interface components {
             /** Rows */
             rows: components["schemas"]["RuleRow"][];
         };
+        /** SaidEvent */
+        SaidEvent: {
+            /** Seq */
+            seq: number;
+            /** At */
+            at?: string | null;
+            /** Turn */
+            turn: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "said";
+            /** Text */
+            text: string;
+            /** Mentions */
+            mentions?: string[];
+            /** Extra */
+            extra?: {
+                [key: string]: unknown;
+            };
+        };
         /**
          * SampleFact
          * @description One fact measured on one uploaded sample (#466).
@@ -5638,6 +5760,27 @@ export interface components {
             value: number;
         };
         /**
+         * SampleView
+         * @description What a sample shows anyone: a public one by name, a person's by fingerprint only.
+         */
+        SampleView: {
+            /** Digest */
+            digest: string;
+            /** Origin */
+            origin: string;
+            /** Name */
+            name?: string | null;
+            /** Case */
+            case?: string | null;
+            /** Marked By */
+            marked_by: string;
+            /**
+             * Marked At
+             * Format: date-time
+             */
+            marked_at: string;
+        };
+        /**
          * SayToAuthoring
          * @description Words to the agent. **No revision**: saying something changes nothing by itself.
          */
@@ -5645,6 +5788,21 @@ export interface components {
             /** Text */
             text: string;
             console?: components["schemas"]["ConsoleContext"] | null;
+            /**
+             * Mentions
+             * @default []
+             */
+            mentions: string[];
+        };
+        /** SayToForge */
+        SayToForge: {
+            /** Text */
+            text: string;
+            /**
+             * Mentions
+             * @default []
+             */
+            mentions: string[];
         };
         /** Scan */
         Scan: {
@@ -5700,6 +5858,14 @@ export interface components {
              * @default false
              */
             left_out: boolean;
+        };
+        /** SetMode */
+        SetMode: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "review_after" | "ask_first";
         };
         /** Setting */
         Setting: {
@@ -5919,13 +6085,6 @@ export interface components {
          * @enum {string}
          */
         Source: "default" | "installation" | "environment" | "reported";
-        /** SourceLine */
-        SourceLine: {
-            /** Number */
-            number: number;
-            /** Text */
-            text: string;
-        };
         /**
          * SourcePin
          * @description A person's choice of producer for one consumer port.
@@ -5998,25 +6157,11 @@ export interface components {
             /** Sets */
             sets: components["schemas"]["StandardView"][];
         };
-        /** StartBody */
-        StartBody: {
-            /** Source */
-            source: string;
-            /** Path */
-            path: string;
-            /** Reforge */
-            reforge?: string | null;
-        };
         /**
          * State
          * @enum {string}
          */
         State: "imported" | "update_available" | "not_imported" | "unknown" | "gone_upstream" | "in_review" | "merged_not_released";
-        /**
-         * Status
-         * @enum {string}
-         */
-        Status: "proposed" | "approved" | "rejected" | "removed" | "reopened";
         /**
          * StepView
          * @description One step, as a canvas needs it — **not the whole `Step`.**
@@ -6135,17 +6280,6 @@ export interface components {
             /** Fingerprint */
             fingerprint: string;
         };
-        /** TestRunView */
-        TestRunView: {
-            /** Name */
-            name: string;
-            /** State */
-            state: string;
-            /** Run Id */
-            run_id: string | null;
-            /** Says */
-            says: string | null;
-        };
         /** TestView */
         TestView: {
             /** Name */
@@ -6155,11 +6289,40 @@ export interface components {
             /** Expects */
             expects: string[];
         };
-        /**
-         * Tier
-         * @enum {integer}
-         */
-        Tier: 1 | 2 | 3 | 4;
+        /** TextEvent */
+        TextEvent: {
+            /** Seq */
+            seq: number;
+            /** At */
+            at?: string | null;
+            /** Turn */
+            turn: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "text";
+            /** Text */
+            text: string;
+        };
+        /** ThoughtEvent */
+        ThoughtEvent: {
+            /** Seq */
+            seq: number;
+            /** At */
+            at?: string | null;
+            /** Turn */
+            turn: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "thought";
+            /** Text */
+            text: string;
+            /** Ms */
+            ms?: number | null;
+        };
         /**
          * TierCard
          * @description One tier, as an interface needs to say it.
@@ -6185,6 +6348,32 @@ export interface components {
             /** Hint */
             hint?: string | null;
         };
+        /** ToolCallEvent */
+        ToolCallEvent: {
+            /** Seq */
+            seq: number;
+            /** At */
+            at?: string | null;
+            /** Turn */
+            turn: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "tool_call";
+            /** Call Id */
+            call_id: string;
+            /** Name */
+            name: string;
+            /** Arguments */
+            arguments?: {
+                [key: string]: unknown;
+            };
+            /** Note */
+            note?: {
+                [key: string]: unknown;
+            };
+        };
         /** ToolChoice */
         ToolChoice: {
             /** Id */
@@ -6198,38 +6387,63 @@ export interface components {
             /** Feeds */
             feeds: string[];
         };
-        /**
-         * ToolLine
-         * @description One tool the agent called: its name, a line a person reads, whether it worked, and the
-         *     refusal when it did not (#463). `running` while the tool has not returned (#504): its label
-         *     says what is happening now.
-         */
-        ToolLine: {
-            /** Id */
-            id: string;
+        /** ToolResultEvent */
+        ToolResultEvent: {
+            /** Seq */
+            seq: number;
+            /** At */
+            at?: string | null;
+            /** Turn */
+            turn: number;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
              */
-            kind: "tool";
+            kind: "tool_result";
+            /** Call Id */
+            call_id: string;
             /** Name */
             name: string;
-            /** Label */
-            label: string;
             /** Ok */
             ok: boolean;
+            /** View */
+            view?: {
+                [key: string]: unknown;
+            } | null;
+            /** Refusal */
+            refusal?: string | null;
+            /** Note */
+            note?: {
+                [key: string]: unknown;
+            };
+        };
+        /**
+         * TurnEnd
+         * @description Why a turn ended. `asked` and `waiting` wait on the person; the others are final.
+         * @enum {string}
+         */
+        TurnEnd: "answered" | "asked" | "waiting" | "stopped" | "limit" | "failed";
+        /** TurnEndEvent */
+        TurnEndEvent: {
+            /** Seq */
+            seq: number;
+            /** At */
+            at?: string | null;
+            /** Turn */
+            turn: number;
             /**
-             * Summary
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "turn_end";
+            reason: components["schemas"]["TurnEnd"];
+            /** Code */
+            code?: string | null;
+            /**
+             * Text
              * @default
              */
-            summary: string;
-            /**
-             * Running
-             * @default false
-             */
-            running: boolean;
-            /** Node */
-            node?: string | null;
+            text: string;
         };
         /**
          * TurnState
@@ -6240,7 +6454,7 @@ export interface components {
          *     representable; three members do not.
          * @enum {string}
          */
-        TurnState: "pending" | "answered" | "failed";
+        TurnState: "pending" | "answered" | "failed" | "waiting";
         /** TypeCard */
         TypeCard: {
             /** Id */
@@ -6426,6 +6640,28 @@ export interface components {
          * @enum {string}
          */
         Urgency: "waiting";
+        /** UsageEvent */
+        UsageEvent: {
+            /** Seq */
+            seq: number;
+            /** At */
+            at?: string | null;
+            /** Turn */
+            turn: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "usage";
+            /** Input */
+            input?: number | null;
+            /** Output */
+            output?: number | null;
+            /** Cached */
+            cached?: number | null;
+            /** Window */
+            window?: number | null;
+        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -6529,6 +6765,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AiHealth"];
+                };
+            };
+        };
+    };
+    forgeSwitch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForgeSwitch"];
                 };
             };
         };
@@ -7860,6 +8116,239 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AuthoringSaid"];
                 };
+            };
+            /** @description The id in the path names nothing. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    followAgentEvents: {
+        parameters: {
+            query?: {
+                after?: number;
+                follow?: boolean;
+            };
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stopAgentTurn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    setAgentMode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetMode"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The id in the path names nothing. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    answerAgentPermission: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+                seq: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Permission"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthoringSaid"];
+                };
+            };
+            /** @description The id in the path names nothing. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    revokeAgentChanges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RevokeChanges"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Revoked"];
+                };
+            };
+            /** @description The id in the path names nothing. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    withdrawMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+                seq: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description The id in the path names nothing. */
             404: {
@@ -9647,668 +10136,6 @@ export interface operations {
             };
         };
     };
-    listAdaptations: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AdaptationList"];
-                };
-            };
-        };
-    };
-    startAdaptation: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["StartBody"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AdaptationView"];
-                };
-            };
-            /** @description The id in the path names nothing. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-        };
-    };
-    readAdaptation: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                adaptation_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AdaptationView"];
-                };
-            };
-            /** @description The id in the path names nothing. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-        };
-    };
-    abandonAdaptation: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                adaptation_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description The id in the path names nothing. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-        };
-    };
-    readForgeConstructors: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                adaptation_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Constructors"];
-                };
-            };
-            /** @description The id in the path names nothing. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-        };
-    };
-    previewForgeRule: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                adaptation_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PreviewBody"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Preview"];
-                };
-            };
-            /** @description The id in the path names nothing. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-        };
-    };
-    readForgeReviews: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                adaptation_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReviewView"][];
-                };
-            };
-            /** @description The id in the path names nothing. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-        };
-    };
-    readForgeContext: {
-        parameters: {
-            query: {
-                item: string;
-            };
-            header?: never;
-            path: {
-                adaptation_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["QuestionContext"];
-                };
-            };
-            /** @description The id in the path names nothing. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-        };
-    };
-    commandAdaptation: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                adaptation_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CommandBody"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AdaptationView"];
-                };
-            };
-            /** @description The id in the path names nothing. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-        };
-    };
-    messageAdaptation: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                adaptation_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MessageBody"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MessageView"];
-                };
-            };
-            /** @description The id in the path names nothing. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-        };
-    };
-    draftAdaptationPiece: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                adaptation_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DraftBody"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SyncQueued"];
-                };
-            };
-            /** @description The id in the path names nothing. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-        };
-    };
-    readAdaptationEvents: {
-        parameters: {
-            query?: {
-                after?: number;
-            };
-            header?: never;
-            path: {
-                adaptation_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EventView"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    followAdaptationEvents: {
-        parameters: {
-            query?: {
-                after?: number;
-            };
-            header?: never;
-            path: {
-                adaptation_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    assembleAdaptation: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                adaptation_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AssemblyView"];
-                };
-            };
-            /** @description The id in the path names nothing. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-        };
-    };
-    runAdaptationTests: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                adaptation_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AdaptationView"];
-                };
-            };
-            /** @description The id in the path names nothing. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-        };
-    };
-    publishAdaptation: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                adaptation_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AdaptationView"];
-                };
-            };
-            /** @description The id in the path names nothing. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-        };
-    };
-    approveAdaptation: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                adaptation_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AdaptationView"];
-                };
-            };
-            /** @description The id in the path names nothing. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-        };
-    };
     readReleases: {
         parameters: {
             query?: never;
@@ -10350,6 +10177,935 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ReleasesPage"];
                 };
+            };
+            /** @description The id in the path names nothing. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    listProposals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForgeProposalList"];
+                };
+            };
+            /** @description The id in the path names nothing. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    openProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpenForgeProposal"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForgeProposalView"];
+                };
+            };
+            /** @description The id in the path names nothing. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    readProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForgeProposalView"];
+                };
+            };
+            /** @description The id in the path names nothing. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    readProposalUpstream: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModuleDiff"][];
+                };
+            };
+            /** @description The id in the path names nothing. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    decideProposalItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecideForgeItem"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForgeProposalView"];
+                };
+            };
+            /** @description The id in the path names nothing. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    acceptUnchanged: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForgeProposalView"];
+                };
+            };
+            /** @description The id in the path names nothing. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    assembleProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForgeProposalView"];
+                };
+            };
+            /** @description The id in the path names nothing. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    closeProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CloseForgeProposal"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForgeProposalView"];
+                };
+            };
+            /** @description The id in the path names nothing. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    testProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForgeProposalView"];
+                };
+            };
+            /** @description The id in the path names nothing. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    publishProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PublishForgeProposal"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForgeProposalView"];
+                };
+            };
+            /** @description The id in the path names nothing. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    mergeProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForgeProposalView"];
+                };
+            };
+            /** @description The id in the path names nothing. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    listForgeSamples: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SampleView"][];
+                };
+            };
+            /** @description The id in the path names nothing. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    addForgeSample: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddForgeSample"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SampleView"];
+                };
+            };
+            /** @description The id in the path names nothing. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    removeForgeSample: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposal_id: string;
+                digest: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The id in the path names nothing. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    recordForgeExpected: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForgeProposalView"];
+                };
+            };
+            /** @description The id in the path names nothing. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    readForgeConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForgeConversationView"];
+                };
+            };
+            /** @description The id in the path names nothing. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    followForgeEvents: {
+        parameters: {
+            query?: {
+                after?: number;
+                follow_live?: boolean;
+            };
+            header?: never;
+            path: {
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sayToForge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SayToForge"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForgeSaid"];
+                };
+            };
+            /** @description The id in the path names nothing. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    stopForgeTurn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    permitForgeTurn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposal_id: string;
+                seq: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForgePermission"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForgeSaid"];
+                };
+            };
+            /** @description The id in the path names nothing. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    setForgeMode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForgeMode"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The id in the path names nothing. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    retryForgeTurn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposal_id: string;
+                seq: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForgeSaid"];
+                };
+            };
+            /** @description The id in the path names nothing. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    withdrawForgeMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposal_id: string;
+                seq: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description The id in the path names nothing. */
             404: {

@@ -3,7 +3,7 @@
 import pytest
 import yaml
 from comeni_core.declared.contract import ModuleContract, Provenance
-from mendel_forge.forging.values import contract_of, items_of, validate_value
+from mendel_forge.proposals.values import contract_of, items_of, validate_value
 from pydantic import ValidationError
 from support.paths import REGISTRY
 
@@ -36,7 +36,7 @@ def test_each_key_family_validates_its_registry_model(key, good, bad):
 
 
 def test_a_measurer_is_its_draft_and_nothing_else():
-    from mendel_forge.forging.values import MeasurerDraft
+    from mendel_forge.proposals.values import MeasurerDraft
     from support.forge_measurer import KEY, measurer
     assert isinstance(validate_value(KEY, measurer()), MeasurerDraft)
     with pytest.raises(ValidationError):  # `by`, `uses` and `runs` are the engine's

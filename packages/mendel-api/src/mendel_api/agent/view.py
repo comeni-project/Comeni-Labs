@@ -5,14 +5,15 @@ from comeni_core.plan.draft import DraftGraph, DraftProvenance
 from mendel_authoring.blueprint import Blueprint
 from sqlalchemy import func, select
 
-from mendel_api.agent import chat
+from mendel_api.agent import chat, record
 from mendel_api.authoring.canvas import OfferContext
 from mendel_api.authoring.types import TurnState
 from mendel_api.db import session_scope
 from mendel_api.models import (
+    AgentConversation,
+    AgentTurn,
     AiInvocation,
     PipelineAuthoringSession,
-    PipelineAuthoringTurn,
     PipelineDraft,
 )
 from mendel_api.services import authoring_canvas, authoring_decisions, decisions, registry
@@ -56,15 +57,16 @@ def read(session_id: str) -> dict:
         if row is None:
             raise KeyError(session_id)
         draft = db.get(PipelineDraft, row.draft_id)
-        turns = db.scalars(select(PipelineAuthoringTurn)
-                           .where(PipelineAuthoringTurn.session_id == session_id)
-                           .order_by(PipelineAuthoringTurn.seq)).all()
+        conversation = db.get(AgentConversation, row.conversation_id)
+        turns = db.scalars(select(AgentTurn)
+                           .where(AgentTurn.conversation_id == row.conversation_id)
+                           .order_by(AgentTurn.seq)).all()
         spent = db.execute(select(
             func.coalesce(func.sum(AiInvocation.input_tokens), 0),
             func.coalesce(func.sum(AiInvocation.output_tokens), 0),
             func.coalesce(func.sum(AiInvocation.cached_tokens), 0),
             func.count(AiInvocation.id),
-        ).where(AiInvocation.session_id == session_id)).one()
+        ).where(AiInvocation.conversation_id == row.conversation_id)).one()
         evidence_subjects = db.scalars(select(decisions.PipelineObservation.subject).join(
             decisions.PipelineEvidenceAccess,
             decisions.PipelineEvidenceAccess.observation_id == decisions.PipelineObservation.id
@@ -83,9 +85,9 @@ def read(session_id: str) -> dict:
         except (KeyError, ValueError):
             canvas = None
         selected = decisions.read(row.draft_id)
+        flat = record.events(row.conversation_id)
         thread = [{"seq": t.seq, "role": t.role, "state": t.state, "text": t.text,
-                   "blocks": list(t.blocks or []), "base_revision": t.base_revision,
-                   "at": t.at.isoformat()} for t in turns]
+                   "base_revision": t.base_revision, "at": t.at.isoformat()} for t in turns]
         return {
             "id": row.id,
             "draft_id": row.draft_id,
@@ -99,15 +101,21 @@ def read(session_id: str) -> dict:
             "decision_revision": draft.decision_revision,
             "projection_current": draft.projection_current or draft.projection_revision is None,
             "retired": row.retired,
+            "mode": conversation.mode,
             "revision": draft.revision,
             "graph": graph_json,
             "canvas": canvas.model_dump(mode="json") if canvas is not None else None,
             "placement": placement,
             "steps_total": len((blueprint_json or {}).get("order") or []),
             "row_version": row.row_version,
+            "conversation_version": conversation.row_version,
             "usage": {"input": int(spent[0]), "output": int(spent[1]), "cached": int(spent[2]),
                       "calls": int(spent[3]),
                       "in_flight": any(t.state == TurnState.PENDING.value for t in turns)},
             "turns": thread,
+            "events": flat,
+            "revocable": decisions.still_current(row.draft_id, [
+                c["revision"] for e in flat if e["kind"] == "card" and e["card"] == "files_changed"
+                for c in e["body"].get("changes", [])]),
             "working": chat.working(thread),
         }

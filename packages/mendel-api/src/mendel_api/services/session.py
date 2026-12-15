@@ -12,9 +12,11 @@ def calls(session_id: str) -> list[dict]:
     """The session's model calls, oldest first, with each reply (#182, #191). Fetched only when
     the page opens its call panel, never on the poll."""
     with session_scope() as db:
-        if db.get(PipelineAuthoringSession, session_id) is None:
+        found = db.get(PipelineAuthoringSession, session_id)
+        if found is None:
             raise KeyError(session_id)
-        rows = db.scalars(select(AiInvocation).where(AiInvocation.session_id == session_id)
+        rows = db.scalars(select(AiInvocation)
+                          .where(AiInvocation.conversation_id == found.conversation_id)
                           .order_by(AiInvocation.started_at)).all()
         return [{"id": r.id, "purpose": r.purpose, "model": r.model, "input": r.input_tokens,
                  "output": r.output_tokens, "cached": r.cached_tokens,

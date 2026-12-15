@@ -183,7 +183,7 @@ def test_an_input_that_accepts_several_types_round_trips_through_items():
     """An `accepts` port has no type of its own; re-forging dumped an empty `type_id`."""
     from comeni_core import yaml_strict
     from comeni_core.declared.contract import ModuleContract, Provenance
-    from mendel_forge.forging.values import contract_of, items_of
+    from mendel_forge.proposals.values import contract_of, items_of
 
     contract = ModuleContract.model_validate(yaml_strict.load(FIXTURES / "salmon_quant.yml"))
     back = contract_of(items_of(contract), contract.id, contract.provenance)
@@ -241,7 +241,7 @@ def test_a_contracts_does_line_round_trips_through_items():
     """#500: re-forging a contract that says what its step does must keep the line."""
     from comeni_core import yaml_strict
     from comeni_core.declared.contract import ModuleContract
-    from mendel_forge.forging.values import contract_of, items_of
+    from mendel_forge.proposals.values import contract_of, items_of
 
     data = yaml_strict.load(FIXTURES / "salmon_quant.yml")
     contract = ModuleContract.model_validate({**data, "does": "Counts reads per transcript."})
@@ -253,7 +253,7 @@ def test_a_contracts_does_line_round_trips_through_items():
 def test_a_contract_without_a_does_line_drafts_none():
     from comeni_core import yaml_strict
     from comeni_core.declared.contract import ModuleContract
-    from mendel_forge.forging.values import contract_of, items_of
+    from mendel_forge.proposals.values import contract_of, items_of
 
     contract = ModuleContract.model_validate(yaml_strict.load(FIXTURES / "salmon_quant.yml"))
     assert contract_of(items_of(contract), contract.id, contract.provenance).does is None

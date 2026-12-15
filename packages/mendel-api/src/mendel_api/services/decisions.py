@@ -1115,3 +1115,114 @@ def record_review(draft_id, blueprint, node, *, who, actor_kind=ActorKind.PERSON
             who=who,
             actor_kind=actor_kind,
         ).id
+
+
+_REVOCABLE = {**_FIELDS, "fact": ("observation_id",)}
+"""The families a turn's changes are listed and taken back in: every decision family with plain
+fields, and facts, whose one field is the observation selected."""
+
+_GONE = {**_WITHDRAWN, "fact": ("observation_id", None)}
+"""How each revocable family is withdrawn: a fact by selecting no observation (a `retract`)."""
+
+
+def _shown(family: str, revision) -> dict | None:
+    """A revision's decision fields, as JSON; `None` for a withdrawn one."""
+    if revision is None:
+        return None
+    field, withdrawn = _GONE[family]
+    if getattr(revision, field) == withdrawn:
+        return None
+    return {name: getattr(revision, name) for name in _REVOCABLE[family]}
+
+
+def _as_read(db, family: str, subject: str, fields: dict | None) -> dict | None:
+    """`fields` as a person reads them: a fact's observed value beside its observation."""
+    if family != "fact" or fields is None:
+        return fields
+    observation = _observation(db, fields["observation_id"])
+    return {**fields, "value": _fact(observation, subject).value if observation else None}
+
+
+def _before(db, family: str, subject_id: str, since: int):
+    """A subject's revision as it stood at decision sequence `since`, or `None`."""
+    _, revision_type = _FAMILIES[family]
+    return db.scalar(select(revision_type)
+                     .where(revision_type.subject_id == subject_id, revision_type.seq <= since)
+                     .order_by(revision_type.seq.desc()).limit(1))
+
+
+def changes_since(draft_id: str, since: int, *, who: str) -> list[dict]:
+    """What `who` changed after decision sequence `since` (step 2, slice 3: what a turn
+    changed): one entry per subject, in the order first changed, with its state before and after
+    and the revision now current. The person's own changes in that time are not `who`'s."""
+    out: dict[tuple[str, str], dict] = {}
+    with session_scope() as db:
+        rows = []
+        for family in _REVOCABLE:
+            subject_type, revision_type = _FAMILIES[family]
+            rows += [(family, revision, key) for revision, key in db.execute(
+                select(revision_type, subject_type.subject_key)
+                .join(subject_type, revision_type.subject_id == subject_type.id)
+                .where(revision_type.draft_id == draft_id, revision_type.seq > since,
+                       revision_type.who == who)).all()]
+        for family, revision, key in sorted(rows, key=lambda r: r[1].seq):
+            entry = out.get((family, key))
+            if entry is None:
+                entry = out[(family, key)] = {
+                    "family": family, "key": key, "before": _as_read(db, family, key, _shown(
+                        family, _before(db, family, revision.subject_id, since)))}
+            entry |= {"after": _as_read(db, family, key, _shown(family, revision)),
+                      "revision": revision.id, "because": getattr(revision, "because", None)}
+    return list(out.values())
+
+
+def restore(draft_id: str, revisions: list[str], since: int, *, who: str,
+            actor_kind=ActorKind.PERSON) -> bool:
+    """Put each revision's subject back as it stood at decision sequence `since`: its earlier
+    state written again, or withdrawn when it had none, as `who`'s. **All or nothing**: if any of
+    them is no longer its subject's current revision (changed again since), nothing is written
+    (`MI0233`). Whether the decisions moved."""
+    with session_scope() as db:
+        draft = _draft(db, draft_id)
+        found = []
+        for revision_id in revisions:
+            for family in _REVOCABLE:
+                subject_type, revision_type = _FAMILIES[family]
+                revision = db.get(revision_type, revision_id)
+                if revision is not None and revision.draft_id == draft_id:
+                    subject = db.get(subject_type, revision.subject_id)
+                    found.append((family, subject, revision))
+                    break
+            else:
+                raise KeyError(revision_id)
+        for _family, subject, revision in found:
+            if subject.current_id != revision.id:
+                raise LookupError(coded(
+                    "MI0233", "it was changed again since that turn, so nothing was taken back"))
+        before_revision = draft.decision_revision
+        for family, subject, revision in reversed(found):
+            earlier = _shown(family, _before(db, family, subject.id, since))
+            if earlier is None:
+                fields = {name: getattr(revision, name) for name in _REVOCABLE[family]}
+                field, withdrawn = _GONE[family]
+                fields[field] = withdrawn
+                _write(db, draft, family, subject.subject_key, fields, who=who,
+                       actor_kind=actor_kind, action="retract")
+            else:
+                _write(db, draft, family, subject.subject_key, earlier, who=who,
+                       actor_kind=actor_kind)
+        return draft.decision_revision != before_revision
+
+
+def still_current(draft_id: str, revisions: list[str]) -> list[str]:
+    """Those of `revisions` still their subject's current revision: changes nobody has changed
+    again or taken back since, in the order given."""
+    if not revisions:
+        return []
+    wanted, current = set(revisions), set()
+    with session_scope() as db:
+        for family in _REVOCABLE:
+            subject_type, _ = _FAMILIES[family]
+            current |= set(db.scalars(select(subject_type.current_id).where(
+                subject_type.draft_id == draft_id, subject_type.current_id.in_(wanted))).all())
+    return [r for r in revisions if r in current]

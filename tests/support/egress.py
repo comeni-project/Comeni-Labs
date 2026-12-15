@@ -27,10 +27,10 @@ PIPELINE_DOORS = {
 this set rather than against the whole list."""
 
 
-FORGE_DOORS: set[str] = {"forge_drafting", "rule_proposal"}
+FORGE_DOORS: set[str] = {"forge_agent", "forge_sample", "rule_proposal"}
 """Registry authoring: public tool documentation in, reviewed registry data out, and no `Goal`
-anywhere in it. Forge MVP 3 (#364) declares the first door; #462 the second, people's past
-answers and their study facts in, a rule row out."""
+anywhere in it. The forge's agent (forge plan, slice 3) has the first door; #462 the second,
+people's past answers and their study facts in, a rule row out."""
 
 
 DOORS = PIPELINE_DOORS | FORGE_DOORS
@@ -56,30 +56,36 @@ arrives, and it is still a blob — sign the artifact beside the bundle, not ins
 # **`ai_invocation.response` is not here, and should not be** (#182, 2026-09-29): a model's reply
 # is stored, never sent — it crosses no door.
 FREE_TEXT_FIELDS = {
-    # Explicit terminal answer: the agent's own validated message, also kept in its turn.
-    ("RepliedView", "message"),
     # #511: the reading rule's pattern, which a person or the AI typed (`{sample}_R{read}.fq.gz`).
     ("DataView", "rule"),
-    # Declared type/state signatures from registry vocabulary, sent through the forge door.
-    ("KnownIds", "signatures"),
-    # Forge MVP 3 (#364), door `forge_drafting`: nf-core's public module files, the
-    # adaptation's own items as JSON, the person's chat with the forge, and the prompt.
-    ("ModuleFacts", "main_nf"),
-    ("ModuleFacts", "meta_yml"),
-    ("ModuleFacts", "nf_test"),
-    ("ForgeItemText", "key"),
-    ("ForgeItemText", "value"),
+    # Forge plan, slice 3, door `forge_agent`: nf-core's public module files and the diff between
+    # two of its commits, the proposal's own items as JSON (with the registry's value and the
+    # reason given), the person's words to the forge, and what the engine says.
+    ("ForgeFile", "path"),
+    ("ForgeFile", "text"),
+    ("ForgeItemLine", "key"),
+    ("ForgeItemLine", "value"),
+    ("ForgeItemLine", "registry"),
+    ("ForgeItemLine", "because"),
     ("ForgeTurn", "content"),
-    ("ForgeRequest", "prompt"),
+    ("ProposalStateView", "tool"),
+    ("ProposalStateView", "reason"),
+    ("ProposalStateView", "state"),
+    ("ProposalStateView", "ready"),
+    ("ProposalStateView", "failure"),
+    ("ModuleDiffView", "commits"),
+    ("ForgeTextView", "text"),
+    ("ForgeToolResult", "tool"),
+    ("ForgeToolResult", "refusal"),
+    # #524, slice 4, door `forge_sample`: the same results once a sample's start is among them.
+    ("ForgeSampleToolResult", "tool"),
+    ("ForgeSampleToolResult", "refusal"),
     # #462, door `rule_proposal`: the prompt, the existing rule rows as JSON (registry data),
     # and the reason a person typed with an answer.
     ("RuleProposalRequest", "prompt"),
     ("RuleProposalRequest", "existing"),
     ("CaseText", "reason"),
-    # #453: each registry type's declared name and explanation (registry data), and
-    # #452: the engine's own findings on the adaptation's questions. No lab data in either.
-    ("KnownType", "name"),
-    ("KnownType", "explain"),
+    # The engine's own findings on a forge draft. No lab data.
     ("ForgeFinding", "item"),
     ("ForgeFinding", "code"),
     ("ForgeFinding", "says"),
@@ -250,6 +256,10 @@ SAMPLE_FIELDS = {
     ("DataView", "left_out"),
     ("DataCheckLine", "sample"),
     ("DataCheckLine", "file"),
+    # #524, slice 4, door `forge_sample`: the start of a file a person chose for drafting a codec,
+    # format or measurer (the first 8 KB or 200 lines), by its fingerprint, never its name or
+    # path. The operator's decision, 2026-12-11; read in place, never copied (2026-12-13).
+    ("SampleHeadView", "head"),
 }
 """Every field that may hold data from a person's file. This set is the count."""
 

@@ -24,9 +24,10 @@ from sqlalchemy.dialects.postgresql import ARRAY, insert
 
 from mendel_api import db
 from mendel_api.models import (
+    TOOL_PATH,
     CatalogueModule,
     CatalogueSync,
-    ForgeAdaptation,
+    ForgeProposalPiece,
     ForgePullRequest,
     SyncOutcome,
 )
@@ -323,9 +324,13 @@ def _publishing(held: dict[str, Held]) -> dict[str, State]:
     registry this installation loads carries that version."""
     with db.session_scope() as session:
         rows = session.execute(
-            sa.select(ForgeAdaptation.path, ForgeAdaptation.version, ForgePullRequest.state)
-            .join(ForgePullRequest, ForgePullRequest.adaptation == ForgeAdaptation.id)
-            .where(ForgePullRequest.state.in_(("open", "merged")))
+            sa.select(TOOL_PATH, CatalogueModule.tool_version,
+                      ForgePullRequest.state)
+            .join(ForgePullRequest, ForgePullRequest.proposal == ForgeProposalPiece.proposal)
+            .outerjoin(CatalogueModule, sa.and_(CatalogueModule.source == "nf-core",
+                                                CatalogueModule.path == TOOL_PATH))
+            .where(ForgePullRequest.state.in_(("open", "merged")),
+                   ForgeProposalPiece.ref.like("tool:%"))
             .order_by(ForgePullRequest.id)
         ).all()
     found: dict[str, State] = {}

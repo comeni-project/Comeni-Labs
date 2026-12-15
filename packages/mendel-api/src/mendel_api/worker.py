@@ -13,13 +13,13 @@ from arq.worker import func
 
 from mendel_api.services import (
     catalogue,
-    forge_publish,
     forge_releases,
-    forge_tests,
     registry_releases,
     retention,
 )
 from mendel_api.services import gates as gate_service
+from mendel_api.services.forge import publishing as forge_publish
+from mendel_api.services.forge import testing as forge_tests
 from mendel_api.settings import settings
 
 log = logging.getLogger(__name__)
@@ -100,9 +100,9 @@ async def sync_catalogue_job(ctx: dict) -> int:
     return done.id if done else 0  # 0: another sync held the source, and this one did nothing
 
 
-async def run_forge_tests(ctx: dict, adaptation_id: str) -> None:
-    """Submit an assembled draft's tests to Wiener; a bundle and a call each, off the loop."""
-    await asyncio.to_thread(forge_tests.submit_all, adaptation_id)
+async def run_forge_tests(ctx: dict, proposal_id: str) -> None:
+    """Submit a proposal's assembled tests to Wiener; a bundle and a call each, off the loop."""
+    await asyncio.to_thread(forge_tests.submit_all, proposal_id)
 
 
 async def poll_forge_tests(ctx: dict) -> int:
@@ -111,18 +111,27 @@ async def poll_forge_tests(ctx: dict) -> int:
     return await asyncio.to_thread(forge_tests.poll)
 
 
-async def publish_forge_tool(ctx: dict, adaptation_id: str) -> None:
-    """Open a proven draft's pull request: a checkout, the registry's checks and a push."""
-    await asyncio.to_thread(forge_publish.publish, adaptation_id)
+async def publish_forge_tool(ctx: dict, proposal_id: str, confirmed_by: str | None = None) -> None:
+    """Open a proposal's pull request: a checkout, the registry's checks and a push.
+    `confirmed_by`: who confirmed none of their own data is in it, when that was asked."""
+    await asyncio.to_thread(forge_publish.publish, proposal_id, confirmed_by)
 
 
-async def merge_forge_tool(ctx: dict, adaptation_id: str, by: str) -> None:
-    await asyncio.to_thread(forge_publish.merge, adaptation_id, by)
+async def merge_forge_tool(ctx: dict, proposal_id: str, by: str) -> None:
+    await asyncio.to_thread(forge_publish.merge, proposal_id, by)
 
 
 async def poll_forge_pull_requests(ctx: dict) -> int:
     """Read the open pull requests, for CI and for what happens on GitHub by hand."""
     return await asyncio.to_thread(forge_publish.poll)
+
+
+async def check_forge_updates(ctx: dict) -> int:
+    """The forge's update check, while it is switched on: what upstream changed, as proposals."""
+    from mendel_api.agent import forge  # noqa: F401 — registers the forge's kind
+    from mendel_api.services.forge import updates
+
+    return len(await updates.check())
 
 
 async def cut_forge_release(ctx: dict, version: str) -> None:
@@ -167,6 +176,7 @@ class WorkerSettings:
         func(publish_forge_tool, timeout=900, max_tries=1, keep_result=0),
         func(merge_forge_tool, timeout=120, max_tries=1, keep_result=0),
         poll_forge_pull_requests,
+        func(check_forge_updates, timeout=900, max_tries=1, keep_result=0),
         func(cut_forge_release, timeout=120, max_tries=1, keep_result=0),
         func(follow_registry_releases, timeout=900, max_tries=1),
     ]
@@ -179,12 +189,16 @@ class WorkerSettings:
         cron(sweep_lost_gates, minute={0, 15, 30, 45}, run_at_startup=True),
         # Part H: once a day, what is past its retention limit.
         cron(retention.retention_sweep, hour=4, minute=0),
-        # Forge part 1: the nf-core catalogue, once a day.
-        cron(sync_catalogue_job, hour=3, minute=0),
-        # Forge MVP 4: tests running in Wiener.
-        cron(poll_forge_tests, second={0, 30}),
-        # Forge MVP 5: CI on an open pull request, every minute.
-        cron(poll_forge_pull_requests, second=0),
+        *([
+            # Forge part 1: the nf-core catalogue, once a day (a person can still sync it).
+            cron(sync_catalogue_job, hour=3, minute=0),
+            # Forge MVP 4: tests running in Wiener.
+            cron(poll_forge_tests, second={0, 30}),
+            # Forge MVP 5: CI on an open pull request, every minute.
+            cron(poll_forge_pull_requests, second=0),
+            # Forge plan, slice 4: what upstream changed, at startup and after the nightly sync.
+            cron(check_forge_updates, hour=3, minute=30, run_at_startup=True),
+        ] if settings.forge else []),
         # Forge MVP 6: an installation following `latest` moves within the hour.
         cron(follow_registry_releases, minute=7, run_at_startup=True),
     ]

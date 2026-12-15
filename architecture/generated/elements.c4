@@ -492,14 +492,34 @@ model {
         metadata {
           package 'mendel-forge'
         }
-        forging = component 'Forging' {
-          description 'A module\'s pieces and their revisions, who may change what, the forging flow, and the proven draft layer.'
+        pieces = component 'Kinds of piece' {
+          description 'Every kind of registry piece the forge drafts (tool, codec, format, measurers) behind one interface; a piece is named by its kind and id.'
           technology 'Component · Python'
           style {
             color forge
           }
           metadata {
-            modules 'mendel_forge.forging'
+            modules 'mendel_forge.pieces'
+          }
+        }
+        workshop = component 'Workshop' {
+          description 'Writes a piece\'s files without overwriting, proves it on real files in the inspection\'s sandboxed process, and serves `comeni-forge`, the facade the CLI, MCP and the forge\'s agent share.'
+          technology 'Component · Python'
+          style {
+            color forge
+          }
+          metadata {
+            modules 'mendel_forge.workshop'
+          }
+        }
+        proposals = component 'Proposals' {
+          description 'One change to the registry, holding pieces of any kind, owning their draft contracts, tests and state; the update policy that decides which to open; and a module\'s upstream history.'
+          technology 'Component · Python'
+          style {
+            color forge
+          }
+          metadata {
+            modules 'mendel_forge.proposals, mendel_forge.history'
           }
         }
         catalogue = component 'Catalogue sources' {
@@ -778,6 +798,16 @@ model {
             modules 'frontend/src/build'
           }
         }
+        chat = component 'Chat' {
+          description 'The conversation with an agent, drawn as it happens - its words, its folded steps, its cards.'
+          technology 'Component · TypeScript, React'
+          style {
+            color mendel
+          }
+          metadata {
+            modules 'frontend/src/chat'
+          }
+        }
         registry = component 'Registry' {
           description 'Browsing the tools, types and rules Comeni can build with.'
           technology 'Component · TypeScript, React'
@@ -922,13 +952,13 @@ model {
           }
         }
         forge = component 'Forge' {
-          description 'The nf-core catalogue, forging a module with the AI, testing it on Wiener, and publishing it to comeni-registry.'
+          description 'The nf-core catalogue, proposals to the registry (one per tool, drafted, tested on Wiener and published to comeni-registry), and registry releases.'
           technology 'Component · Python'
           style {
             color forge
           }
           metadata {
-            modules 'mendel_api.routes.forge, mendel_api.routes.tool_tests, mendel_api.services.forging, mendel_api.services.forging_ai, mendel_api.services.forge_checks, mendel_api.services.forge_constructors, mendel_api.services.forge_context, mendel_api.services.forge_publish, mendel_api.services.forge_releases, mendel_api.services.forge_review, mendel_api.services.forge_rule_preview, mendel_api.services.forge_tests, mendel_api.services.catalogue, mendel_api.services.github_publisher, mendel_api.services.wiener_runner, mendel_api.forge'
+            modules 'mendel_api.routes.forge, mendel_api.routes.forge_proposals, mendel_api.routes.tool_tests, mendel_api.services.forge, mendel_api.services.forge_releases, mendel_api.services.catalogue, mendel_api.services.github_publisher, mendel_api.services.wiener_runner'
           }
         }
         registry = component 'Registry' {

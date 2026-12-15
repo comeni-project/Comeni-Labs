@@ -139,6 +139,7 @@ nav:
           - Vocabulary schema: reference/registry/vocabulary-schema.md
           - Measurement schema: reference/registry/measurement-schema.md
           - Measurer schema: reference/registry/measurer-schema.md
+          - comeni-forge: reference/registry/comeni-forge.md
       - Available tools:
           - reference/tools.md
           - reference/tools/catalogue.md

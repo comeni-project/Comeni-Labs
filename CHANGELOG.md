@@ -15,6 +15,99 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 ## [Unreleased]
 
+### comeni-ai
+
+- **An agent core** (`comeni_ai.agent`): a closed set of typed events (what was said, text,
+  tool calls and results, cards, compaction, usage, the turn's end), tools that carry what their
+  result does to the turn, history rebuilt from the record, and `ComeniLoop`. Replies stream
+  through LiteLLM, falling back to one whole call. *Ask first* holds a reply's changes for the
+  person; reads run at once.
+
+### mendel-api
+
+- **The builder runs on the agent core**, prompt `builder.agent.v8`: the answer is plain text,
+  so it streams, and the `reply` tool is gone. A conversation is recorded as `agent_event` rows,
+  followed live over server-sent events (`/events/stream`), and can be stopped, withdrawn,
+  retried, compacted (`/compact`, or on its own at 75% of the model's window), and switched to
+  *Ask first*. A turn that changed the pipeline ends with what it changed, each change revocable.
+- **A conversation is its own record** (`agent_conversation`, owning `agent_turn`, which was
+  `pipeline_authoring_turn`, and `agent_event`), run by one service for every agent kind
+  (`agent/conversation.py`, `agent/kinds.py`). The builder's draft is its first subject; the
+  forge is next. One AI job, `run_agent_turn`, replaces `run_builder_turn`. Existing
+  conversations keep their session's id. The migrations refuse to downgrade: restore a backup.
+- A tool result whose view can carry sample names is recorded without its view; the live turn
+  still sees it whole.
+
+### mendel-forge
+
+- **The forge as proposals**: one `Proposal` per change to the registry, grouped by tool, owning
+  a draft contract per module, its assembly, its tests and its pull request; only its own methods
+  move it, each checked against one table. The fixed piece order is gone (dependent items still
+  re-open). A pure update policy (`decide`) opens updates for any upstream change after a cooldown,
+  at most a limit at a time, skipping ignored and pinned tools, and moves an open update forward
+  instead of opening a second. Module history (`ModuleHistory`) reads a module's files and diff
+  from the nf-core clone. The forging step protocol is removed.
+- **Every kind of registry piece behind one interface** (#524): `PieceKind`, with tool, codec,
+  format and code measurer registered, each naming what it consumes and produces. A proposal holds
+  pieces by ref (`tool:star/align`) rather than nf-core module paths; the API's `modules`, `tool`
+  and a decision's `module` became `pieces`, `subject` and `ref`, and a migration rewrites stored
+  proposals. Opening a proposal of a kind the forge does not draft as a proposal yet is refused
+  (`MF0538`).
+- **`comeni-forge`**: `new` scaffolds a codec, format or code measurer from its declaration and
+  real samples, with numbered slots for its code, never over files already there (`--diff`);
+  `verify` holds it to the registry's rules (`MF0539`) and proves it on its golden examples in the
+  inspection's sandboxed process (`MF0540`), a format against other formats' files too;
+  `--record` writes a missing golden report to be read; `chains` lists the pieces it connects to.
+- **Proposals for codecs, formats and code measurers**: a piece's files are its items (its
+  declaration, code, tests, golden values and expected reports, each the file's text). One work
+  per kind assembles, tests and publishes: a measuring piece is checked like the registry's lint,
+  proven on its golden examples without Wiener, and published as its folder, its patch version
+  bumped when its files changed. Opened from its spec (the scaffold, its slots proposed), from the
+  registry (`recreate`), or from a folder (`comeni-forge propose`).
+- **Samples for a measuring piece** (#524): a public file is fetched from its `https://` address
+  (nothing is uploaded), kept by its fingerprint, and becomes a fixture; **a file of your own is read where it lies, never copied**, recorded by its fingerprint,
+  and proven on in place but never published. Recording gives a public case its expected report
+  from a run, for a person to read. Code no person approved is never run on the server.
+
+### mendel-api (forge)
+
+- **The forge's agent drafts every kind**: its tools take a tool's nf-core path or a measuring
+  piece's registry path (`measurers/formats/fasta`), code reaches it as text, and its prompt
+  (`forge.agent.v2`) says how a codec, format and code measurer are written and proven. MCP gains
+  `piece_kinds`, and `open_proposal` opens any kind. The page shows code as text.
+- **The `forge_sample` door**: the start of a sample (the first 8 KB or 200 lines), by its
+  fingerprint and never its name, reaches the forge's model only through it, once its agent reads
+  one (`read_sample`); `forge_agent` refuses it. The proposal page lists, adds and records samples.
+- **Publishing asks first when the assistant read your file**: once a proposal's conversation read
+  a file of your own, publishing waits for you to confirm none of its data is in the change
+  (`MF0543`), and the pull request names who confirmed.
+
+- **Proposals replace adaptations**: a migration converts each adaptation (its items and revisions
+  kept; the forge chat, step log and AI review comments dropped). `/forge/proposals` lists, opens,
+  decides, assembles, tests, publishes, merges and closes; tests and pull requests are keyed on
+  proposals, and the assembly digest leaves out who approved, so what is published is what was
+  tested.
+- **The forge's agent** on the conversation service: it drafts a proposal when it opens (reading
+  the module, the upstream diff and the engine's checks; proposing items in batches; assembling and
+  queuing tests) and answers in the chat beside it. Door `forge_agent` (public module files and
+  diffs, the proposal's own items, the engine's checks: no lab data) replaces `forge_drafting`. A
+  person's verbs are never its tools, and MCP serves `open_proposal` and `forge_*` tools.
+- **Off unless switched on**: `COMENI_FORGE=on` (`make dev FORGE=on`). Off, its routes and tools
+  refuse (`MF0537`) and none of its background work runs. On, a daily update check (and one at
+  startup) opens updates. Settings → Forge: wait before proposing (3 days), proposals at once (3),
+  tools never proposed, tools held.
+
+### frontend
+
+- **The forge's screen**: a dashboard of proposals by state, and a proposal page with what changed
+  upstream, the contract (each AI or registry choice marked with its reason; Accept, Change,
+  Reject; unchanged items folded), tests and the pull request, its history, and the forge's chat
+  beside it. The old forging pages are removed; the rail shows the Forge only when it is on.
+- **A new chat** for the builder: replies stream; a run of steps folds into one line; question,
+  permission, failure and *changed the pipeline* cards (with the file's diff and Revoke); an input
+  with `@` for steps and settings, `/` commands, the model, the mode and a ring for how full the
+  context is; messages waiting to be sent, with Withdraw and Send now.
+
 ## [0.0.3] - 2026-12-08
 
 ### comeni-core

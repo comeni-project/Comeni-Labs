@@ -5,12 +5,12 @@ import asyncio
 import pytest
 from fastapi.testclient import TestClient
 from mendel_api.agent import mcp as served
-from mendel_api.agent.tools import TOOLS
 from mendel_api.db import session_scope
 from mendel_api.decision_models import PipelineProducerRevision
 from mendel_api.main import create_app
 from mendel_api.services import decisions
 from mendel_api.settings import settings
+from mendel_api_tests.agent_tools import TOOLS
 from mendel_api_tests.building import clean as clean
 from mendel_api_tests.database import reachable
 from sqlalchemy import select
@@ -51,9 +51,16 @@ def test_the_right_token_reaches_the_server(monkeypatch):
     assert _post("the-token").status_code == 200
 
 
-def test_mcp_lists_the_same_tools_as_the_agent():
+def test_mcp_lists_the_same_tools_as_the_agents():
+    """The builder's tools and the forge's (forge plan, slice 3), each with its entry tool; no
+    person's verb of the forge (accept, publish, merge, close) is served."""
+    from mendel_api.agent.forge import FORGE
+
     listed = {tool.name for tool in asyncio.run(served.server.list_tools())}
-    assert listed == set(TOOLS) | {"open_draft"}
+    # A sample's start crosses only the `forge_sample` door, never an MCP client (#524 slice 4).
+    forge = {f"forge_{t.name}" for t in FORGE.toolset if t.name != "read_sample"}
+    assert listed == set(TOOLS) | {"open_draft"} | forge | {"open_proposal", "piece_kinds"}
+    assert not {n for n in listed if any(v in n for v in ("publish", "merge", "accept", "close"))}
 
 
 def test_an_mcp_write_is_recorded_as_the_clients(clean):

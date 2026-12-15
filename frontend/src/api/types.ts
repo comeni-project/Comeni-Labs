@@ -46,7 +46,6 @@ export type GateIn = S["GateIn"];
 /** The builder — one session with the agent, as the server restores it (#463). */
 export type AuthoringSession = S["AuthoringSessionView"];
 export type AuthoringTurn = S["AuthoringTurnView"];
-export type AuthoringBlock = AuthoringTurn["blocks"][number];
 export type AuthoringStarted = S["AuthoringStarted"];
 export type AuthoringSaid = S["AuthoringSaid"];
 export type AuthoringPreview = S["AuthoringPreview"];

@@ -4,7 +4,7 @@ import { Link, useNavigate } from "react-router";
 import type { components } from "../api/schema";
 import { Failed } from "../ui/States";
 import { toneOf } from "./families";
-import { useStartForge } from "../forge/useForgeActions";
+import { useOpenProposal } from "../forge/api";
 import { labelOf, pillOf } from "./states";
 import type { ModuleRow } from "./useCatalogue";
 import { useFilters, useModuleDetail } from "./useCatalogue";
@@ -36,7 +36,7 @@ function Chip({ format, mention }: { format: string; mention?: boolean }) {
  *  one action; a takes → tool → makes diagram; where it stands (in your registry, upstream, topic);
  *  how it fits the tools you hold; and the rules by which the builder decides about it. */
 export function Selected({ row }: { row: ModuleRow | undefined }) {
-  const start = useStartForge();
+  const start = useOpenProposal();
   const navigate = useNavigate();
   const filters = useFilters();
   const fits = useModuleDetail(row).data?.fits;
@@ -54,7 +54,7 @@ export function Selected({ row }: { row: ModuleRow | undefined }) {
       </section>
     );
   }
-  const forge = () => start.mutate({ source: row.source, path: row.path },
+  const forge = () => start.mutate(row.contract_id ? { kind: "recreate", path: row.path } : { kind: "import", source: row.source, path: row.path },
                                    { onSuccess: (view) => navigate(`/forge/${view.id}`) });
   const primary = "inline-flex items-center h-[36px] px-4 rounded-control border-0 bg-action text-on-action shadow-raise text-[13px] font-semibold no-underline cursor-pointer";
   const action = row.forgeable === false

@@ -8,7 +8,7 @@ import os
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from pydantic import SecretStr, model_validator
+from pydantic import AliasChoices, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 if TYPE_CHECKING:  # a settings module every route imports must not pull in a transport
@@ -61,6 +61,12 @@ class Settings(BaseSettings):
     """Where standard references are downloaded, once per machine (`MENDEL_REFERENCE_ROOT`, #514).
     Writable by the worker that downloads; it is also one of the data roots, so a downloaded file
     is read and run like any other. `None` offers no download."""
+    forge: bool = Field(default=False,
+                        validation_alias=AliasChoices("COMENI_FORGE", "MENDEL_FORGE"))
+    """**The forge is off unless switched on** (forge plan, slice 4): `COMENI_FORGE=on`, or
+    `make dev FORGE=on`, read once at startup. Off, its proposal routes, its MCP tools and its
+    background work are not registered, and the page hides the Forge. The catalogue stays, read
+    from what was last synced, and its tables keep everything for when it is switched on."""
     forge_cache: Path = Path("./.run/forge")
     """Where the forge keeps its clone of each catalogue source between syncs, so a restart does
     not re-clone nf-core/modules. Only the worker that syncs reads it. `MENDEL_FORGE_CACHE`."""
@@ -109,10 +115,6 @@ class Settings(BaseSettings):
     """The most model calls one builder-agent turn makes before it stops and says so (#463)."""
     agent_max_tokens: int = 200_000
     """The most tokens, in and out, one builder-agent turn spends before it stops (#463)."""
-    agent_history_turns: int = 20
-    """The most earlier turns of a conversation sent with each builder-agent call, the person's
-    newest words among them (#558). What was decided before them is in the decisions, which the
-    agent's tools read; every turn sent is sent again on every round of every later turn."""
     ai_job_timeout_seconds: int = 900
     """The ceiling on one AI job, and the age at which a claimed adaptation is reclaimed.
 

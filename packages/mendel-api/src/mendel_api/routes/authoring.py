@@ -12,13 +12,15 @@ declared code, written by the job.
 """
 
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
+from comeni_ai.agent import events
 from comeni_core.artifact.pipeline import AiProvenance
 from comeni_core.declared.measurement import Measurement
 from comeni_core.plan.draft import DraftGraph, DraftProvenance
 from comeni_core.spell.marks import HumanParamValue
 from fastapi import APIRouter, HTTPException, status
+from fastapi.responses import StreamingResponse
 from mendel_authoring.decisions import ActorKind, InputDecision
 from mendel_authoring.payloads import DecisionChange
 from mendel_resolver.goal import Goal
@@ -26,14 +28,15 @@ from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
 from mendel_api import identity
-from mendel_api.agent import chat, direct, view
+from mendel_api.agent import chat, direct, loop, record, view
+from mendel_api.agent import follow as agent_follow
 from mendel_api.agent.console import ConsoleContext
 from mendel_api.authoring.canvas import CanvasFrame
-from mendel_api.authoring.types import Block, Fact, Prose, TurnState
+from mendel_api.authoring.types import Fact, Prose, TurnState
 from mendel_api.db import session_scope
 from mendel_api.models import PipelineAuthoringSession, PipelineDraft
 from mendel_api.refusals import REFUSES
-from mendel_api.services import drafts, session
+from mendel_api.services import changes, drafts, session
 from mendel_api.settings import model_access
 
 router = APIRouter(prefix="/pipeline/authoring", tags=["authoring"])
@@ -61,6 +64,10 @@ class SayToAuthoring(BaseModel):
     text: Prose = Field(min_length=1)
     console: ConsoleContext | None = None
     """What the person saw on Run → Console, carried by the page with their words (#511)."""
+    mentions: list[Annotated[str, Field(pattern=r"^[A-Za-z0-9_.-]{1,128}$")]] = Field(
+        default=[], max_length=20)
+    """What the person pointed at with @: a step's id, or `<step>.<setting>`. Ids only: never a
+    path, a sample or a file."""
 
 
 class AnswerQuestion(BaseModel):
@@ -119,7 +126,6 @@ class AuthoringTurnView(BaseModel):
     role: Literal["person", "assistant"]
     state: TurnState
     text: str
-    blocks: list[Block]
     base_revision: int
     at: datetime
 
@@ -172,6 +178,57 @@ class AiChoiceView(BaseModel):
     """The reason the AI gave for the choice."""
 
 
+class _Seq(BaseModel):
+    seq: int
+    """The event's place in the conversation: a page resumes after the last one it has."""
+    at: datetime | None = None
+    """When it was recorded."""
+
+
+class SaidEvent(events.Said, _Seq):
+    pass
+
+
+class TextEvent(events.Text, _Seq):
+    pass
+
+
+class ThoughtEvent(events.Thought, _Seq):
+    pass
+
+
+class ToolCallEvent(events.ToolCalled, _Seq):
+    pass
+
+
+class ToolResultEvent(events.ToolReturned, _Seq):
+    pass
+
+
+class CardEvent(events.Card, _Seq):
+    pass
+
+
+class CompactionEvent(events.Compacted, _Seq):
+    pass
+
+
+class UsageEvent(events.Used, _Seq):
+    pass
+
+
+class TurnEndEvent(events.Ended, _Seq):
+    pass
+
+
+AgentEventView = Annotated[
+    SaidEvent | TextEvent | ThoughtEvent | ToolCallEvent | ToolResultEvent | CardEvent
+    | CompactionEvent | UsageEvent | TurnEndEvent,
+    Field(discriminator="kind"),
+]
+"""One event of the conversation as the page reads it: the record's event and its `seq`."""
+
+
 class AuthoringSessionView(BaseModel):
     """Everything needed to restore the page, from one read."""
 
@@ -197,7 +254,18 @@ class AuthoringSessionView(BaseModel):
     row_version: int
     model_configured: bool
     """Whether this installation has a model at all: the page says the builder needs one."""
+    model: str | None = None
+    """The model the builder talks to, as Settings names it; shown in the chat's input."""
+    mode: Literal["review_after", "ask_first"] = "review_after"
+    """Whether the agent asks before it changes the pipeline (*Ask first*)."""
+    conversation_version: int = 0
+    """Moves with every turn and event of the session's conversation."""
     turns: list[AuthoringTurnView]
+    events: list[AgentEventView] = []
+    """The conversation's record, in order (step 2 of the agent rework)."""
+    revocable: list[str] = []
+    """The revisions on the conversation's *changed the pipeline* cards that can still be taken
+    back: nobody changed them again since."""
     working: bool = False
     """Whether the builder agent is answering now."""
     ai_unreviewed: list[AiChoiceView] = []
@@ -384,7 +452,7 @@ def list_calls(session_id: str) -> list[AuthoringCallView]:
     responses=REFUSES,
 )
 async def say(session_id: str, body: SayToAuthoring) -> AuthoringSaid:
-    seq, queued = await chat.say(session_id, body.text, body.console)
+    seq, queued = await chat.say(session_id, body.text, body.console, body.mentions)
     return AuthoringSaid(seq=seq, queued=queued)
 
 
@@ -399,6 +467,124 @@ async def answer_question(session_id: str, question_id: str,
                           body: AnswerQuestion) -> AuthoringSaid:
     seq, queued = await chat.answer(session_id, question_id, body.value)
     return AuthoringSaid(seq=seq, queued=queued)
+
+
+@router.get(
+    "/{session_id}/events/stream",
+    operation_id="followAgentEvents",
+    summary="The conversation as it happens: recorded events after a cursor, then live ones",
+    response_class=StreamingResponse,
+)
+async def follow_events(session_id: str, after: int = -1, follow: bool = True) -> StreamingResponse:
+    conversation_id = await run_in_threadpool(loop.conversation_of, session_id)
+    return StreamingResponse(agent_follow.following(conversation_id, after, follow=follow),
+                             media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+@router.post(
+    "/{session_id}/stop",
+    operation_id="stopAgentTurn",
+    summary="Stop the builder agent's turn at its next step",
+    status_code=status.HTTP_202_ACCEPTED,
+)
+async def stop_turn(session_id: str) -> None:
+    conversation_id = await run_in_threadpool(loop.conversation_of, session_id)
+    await run_in_threadpool(record.request_stop, conversation_id)
+
+
+class SetMode(BaseModel):
+    model_config = _FROZEN
+
+    mode: Literal["review_after", "ask_first"]
+
+
+class Permission(BaseModel):
+    """Allow or deny the changes a waiting turn holds."""
+
+    model_config = _FROZEN
+
+    allow: bool
+
+
+@router.post(
+    "/{session_id}/mode",
+    operation_id="setAgentMode",
+    summary="Whether the builder agent asks before it changes the pipeline",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=REFUSES,
+)
+async def set_mode(session_id: str, body: SetMode) -> None:
+    await run_in_threadpool(chat.set_mode, session_id, body.mode)
+
+
+@router.post(
+    "/{session_id}/turns/{seq}/permission",
+    operation_id="answerAgentPermission",
+    summary="Allow or deny the changes a waiting turn holds (Ask first)",
+    status_code=status.HTTP_202_ACCEPTED,
+    responses=REFUSES,
+)
+async def permission(session_id: str, seq: int, body: Permission) -> AuthoringSaid:
+    try:
+        queued = await chat.permit(session_id, seq, body.allow)
+    except KeyError:
+        raise
+    except LookupError as refused:
+        raise HTTPException(status_code=409, detail=str(refused.args[0])) from None
+    return AuthoringSaid(seq=seq, queued=queued)
+
+
+class RevokeChanges(BaseModel):
+    """Changes a turn made, to take back: their revisions, and the decision sequence the turn
+    started from (both on its `files_changed` card)."""
+
+    model_config = _FROZEN
+
+    revisions: list[str] = Field(min_length=1, max_length=100)
+    since: int = Field(ge=0)
+
+
+class Revoked(BaseModel):
+    model_config = _FROZEN
+
+    moved: bool
+
+
+@router.post(
+    "/{session_id}/revoke",
+    operation_id="revokeAgentChanges",
+    summary="Take back changes a turn made, as they stood before it",
+    responses=REFUSES,
+)
+def revoke(session_id: str, body: RevokeChanges) -> Revoked:
+    who = identity.default_author()
+    draft_id = direct._draft_of(session_id)
+    try:
+        moved = changes.restore(draft_id, body.revisions, body.since, who=who)
+    except KeyError:
+        raise
+    except LookupError as refused:
+        raise HTTPException(status_code=409, detail=str(refused.args[0])) from None
+    if moved:
+        direct._rebuild(session_id, draft_id, who)
+    return Revoked(moved=moved)
+
+
+@router.delete(
+    "/{session_id}/turns/{seq}",
+    operation_id="withdrawMessage",
+    summary="Take back a message that is still waiting for its answer",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=REFUSES,
+)
+async def withdraw_message(session_id: str, seq: int) -> None:
+    try:
+        await run_in_threadpool(loop.withdraw, session_id, seq)
+    except KeyError:
+        raise
+    except LookupError as refused:
+        raise HTTPException(status_code=409, detail=str(refused.args[0])) from None
 
 
 @router.post(
@@ -523,12 +709,14 @@ def _ai_for(provenance: DraftProvenance) -> AiProvenance:
 
 def _view(session_id: str) -> AuthoringSessionView:
     picture = view.read(session_id)
+    talking = model_access("builder", "agent")
     return AuthoringSessionView(
         **{k: v for k, v in picture.items() if k not in ("turns", "usage", "graph", "goal")},
         goal=Goal.model_validate(picture["goal"]) if picture["goal"] else None,
         usage=AuthoringUsage(**picture["usage"]),
         graph=DraftGraph.model_validate(picture["graph"] or {}),
-        model_configured=model_access("builder", "agent") is not None,
+        model_configured=talking is not None,
+        model=getattr(talking, "model", None) or None,
         turns=[AuthoringTurnView(**t) for t in picture["turns"]],
         ai_unreviewed=[AiChoiceView(**m) for m in chat.unreviewed(session_id)],
     )

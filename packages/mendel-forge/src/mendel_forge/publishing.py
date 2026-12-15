@@ -244,6 +244,9 @@ class Record:
     opened_by: str
     decided: list[Decided] = field(default_factory=list)
     tests: list[tuple[str, str]] = field(default_factory=list)
+    own_data_checked_by: str | None = None
+    """Who confirmed none of their own data is in the change, when the conversation read one of
+    their files."""
 
 
 def describe(record: Record) -> str:
@@ -251,6 +254,9 @@ def describe(record: Record) -> str:
     decisions = "\n".join(f"| `{d.item}` | {d.drafted_by} | {d.decided_by} |"
                           for d in sorted(record.decided, key=lambda d: d.item))
     runs = "\n".join(f"- `{name}`: Wiener run `{run}`" for name, run in record.tests)
+    checked = (f"\n\nWhile drafting, the assistant read a file of {record.own_data_checked_by}'s; "
+               f"{record.own_data_checked_by} confirmed none of its data is in this change."
+               if record.own_data_checked_by else "")
     return f"""Adds `{record.module_id}@{record.version}`, forged in Comeni.
 
 ## Decisions
@@ -266,5 +272,5 @@ def describe(record: Record) -> str:
 Each run succeeded and every declared output exists. That shows the tool runs through Comeni's
 wiring and settings; it does not show its results are correct.
 
-Draft digest `{record.digest}`. Opened by {record.opened_by}.
+Draft digest `{record.digest}`. Opened by {record.opened_by}.{checked}
 """

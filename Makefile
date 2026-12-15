@@ -24,6 +24,11 @@ export
 
 # Keep everything between one start and the next (the default), or forget it (#619):
 # COMENI_MEMORY=forget in .env adds docker-compose.forget.yml last and empties .run/forget.
+# The forge (forge plan, slice 4): off unless switched on at start. `make dev FORGE=on` starts
+# this stack with it on; COMENI_FORGE=on in .env keeps it on.
+ifneq ($(FORGE),)
+export COMENI_FORGE := $(FORGE)
+endif
 MEMORY   := $(shell tools/command_env.py --setting COMENI_MEMORY kept)
 $(if $(filter kept forget,$(MEMORY)),,$(error COMENI_MEMORY must be kept or forget))
 FORGET   := $(if $(filter forget,$(MEMORY)),-f docker-compose.forget.yml)

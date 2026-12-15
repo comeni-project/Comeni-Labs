@@ -5,9 +5,9 @@ import shutil
 import pytest
 import yaml
 from comeni_core.declared.contract import ModuleContract, Provenance
-from mendel_forge.forging.assemble import ModuleOrigin, prove, write_layer
-from mendel_forge.forging.model import Piece
-from mendel_forge.forging.values import items_of
+from mendel_forge.proposals.assemble import ModuleOrigin, prove, write_layer
+from mendel_forge.proposals.draft import Piece
+from mendel_forge.proposals.values import items_of
 from support.paths import REGISTRY
 
 STAR = REGISTRY / "tools" / "nf-core" / "star" / "align"
@@ -126,12 +126,10 @@ def test_quast_assembly_report_keeps_content_and_format_separate(tmp_path):
     ("alignment.custom", {"id": "alignment.custom", "states": []}),
     ("alignment.bam::reviewed", {"id": "alignment.bam", "add_states": ["reviewed"]}),
 ])
-def test_new_answers_do_not_replace_vocabulary_declarations_at_assembly(
+def test_a_new_type_or_role_is_not_declared_by_naming_it(
     tmp_path, signature, declaration,
 ):
     values = _star_values()
-    values["questions:output_type:bam"] = {"choice": signature, "new": True}
-    values["questions:role"] = {"choice": "custom_alignment", "new": True}
     values["contract:output:bam"]["type_id"] = signature
     values["contract:process"]["roles"].append("custom_alignment")
     out = tmp_path / "draft"
@@ -261,7 +259,7 @@ def test_a_piece_that_reaches_out_blames_measurers(tmp_path):
 
 def test_a_rule_load_message_naming_a_measurer_blames_the_rules():
     """Issue 489: a rule's message mentioning a measurer re-opened Measurers."""
-    from mendel_forge.forging.assemble import _blamed
+    from mendel_forge.proposals.assemble import _blamed
     assert _blamed("rules/x.yml: decision reads n50, which no measurer measures") is Piece.RULES
     assert _blamed("measurers/measures/x/measurer.yml: bad entry") is Piece.MEASURERS
     assert _blamed("MD0027 reaches os") is Piece.MEASURERS

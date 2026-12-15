@@ -76,8 +76,13 @@ def keep(answer=HISAT2) -> str:
 def installation(tmp_path, monkeypatch):
     with session_scope() as db:
         db.execute(sa.text("DELETE FROM rule_proposal"))
-        db.execute(truncate("TRUNCATE TABLE pipeline_authoring_turn, "
-                            "pipeline_authoring_session, pipeline_draft, gate_run"))
+        db.execute(truncate("TRUNCATE TABLE agent_turn, agent_event, "
+                            "pipeline_authoring_session, agent_conversation, "
+                            "forge_proposal_event, forge_proposal_revision, forge_proposal_item, "
+                            "forge_proposal_sample, forge_proposal_piece, forge_test_run, "
+                            "forge_pull_request, "
+                            "forge_proposal, pipeline_draft, "
+                            "gate_run"))
         db.execute(sa.text("DELETE FROM ai_invocation WHERE prompt_id = 'rules.propose.v1'"))
     monkeypatch.setattr(settings, "draft_root", tmp_path / "drafts")
     monkeypatch.setattr(settings, "own_layer", tmp_path / "layer")

@@ -7,8 +7,8 @@ import pytest
 import yaml
 from comeni_core.declared.contract import ModuleContract
 from mendel_compiler.modulespec import ModuleSpec
-from mendel_forge.forging.validate import check_items, known, pending_used
-from mendel_forge.forging.values import items_of
+from mendel_forge.proposals.validate import check_items, known, pending_used
+from mendel_forge.proposals.values import items_of
 from mendel_resolver import layers
 from support.paths import REGISTRY
 
@@ -124,18 +124,6 @@ def test_an_offered_new_option_does_not_grant_contract_reference_permission(stac
     assert "MF0507" in _codes(check_items(items, known(stack), ModuleSpec.parse(STAR_NF)))
 
 
-@pytest.mark.parametrize("status", ["approved", "proposed", "reopened", "removed", "rejected"])
-def test_only_approved_answer_values_reach_the_draft_permission_check(status):
-    from mendel_forge.forging.model import Adaptation, Item, Revision
-    from mendel_forge.forging.validate import validation_items
-
-    key = "questions:output_type:bam"
-    state = Adaptation(items={key: Item(key=key, piece="questions", status=status,
-        revisions=(Revision(n=1, move="answer", actor="person",
-                            value={"choice": "alignment.custom", "new": True}),))})
-    assert (key in validation_items(state)) is (status == "approved")
-
-
 def test_explicit_port_state_fields_require_the_same_permission_as_signatures(stack, star_items):
     items = {**star_items, "contract:output:bam": {**star_items["contract:output:bam"],
         "type_id": "alignment.bam", "state": ["reviewed"]}}
@@ -154,7 +142,7 @@ def test_input_alternatives_use_the_same_approved_new_type_permission(stack, sta
 
 @pytest.mark.parametrize(("own", "expected"), [(False, {"variant"}), (True, set())])
 def test_pending_families_are_separate_from_type_and_role_names(stack, own, expected):
-    from mendel_forge.forging.validate import pending_families_used
+    from mendel_forge.proposals.validate import pending_families_used
 
     items = {"vocabulary:type:variant.vcf": {"id": "variant.vcf", "states": []}}
     if own:
@@ -174,7 +162,7 @@ def _test_items(inputs: dict) -> dict:
 
 def test_a_test_may_leave_an_optional_input_out(stack):
     """#470: QUAST's no-reference test was told "nothing feeds input 'fasta'"."""
-    from mendel_forge.forging.validate import _test_problems
+    from mendel_forge.proposals.validate import _test_problems
 
     for inputs in ({"a": ["x"]}, {"a": ["x"], "b": []}):
         assert _test_problems(_test_items(inputs), known(stack)) == []
@@ -184,7 +172,7 @@ def test_a_test_may_leave_an_optional_input_out(stack):
 
 def test_a_test_type_names_an_input_and_a_type_it_accepts(stack):
     """Task 7 review: `types` was checked only when the test ran, so a typo was ignored."""
-    from mendel_forge.forging.validate import _test_problems
+    from mendel_forge.proposals.validate import _test_problems
 
     items = _test_items({"a": ["x.bam"]})
     items["contract:input:a"] = {"position": 0, "name": "a",
@@ -268,7 +256,7 @@ def test_a_drafted_measurement_counts_and_its_id_matches_its_key(stack, faidx_it
 
 def test_assembly_finds_a_measurer_no_test_proves_any_more(faidx_items):
     """#487 review I1: removing a test is not validated, so assembly asks again."""
-    from mendel_forge.forging.validate import unproven
+    from mendel_forge.proposals.validate import unproven
     from support.forge_measurer import KEY
     assert unproven(faidx_items) == []
     items = {k: v for k, v in faidx_items.items() if not k.startswith("tests:")}

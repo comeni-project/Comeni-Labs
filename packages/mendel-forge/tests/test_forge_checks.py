@@ -1,8 +1,8 @@
 """The engine's findings on type questions (#452): advice for the person, never a decision."""
 
 from mendel_compiler.modulespec import ModuleSpec
-from mendel_forge.forging.checks import arrival, channel_formats, findings, type_format
 from mendel_forge.model import Channel
+from mendel_forge.proposals.checks import arrival, channel_formats, findings, type_format
 
 QUAST = ModuleSpec.of("""
 process QUAST {
@@ -66,8 +66,8 @@ def test_a_pattern_names_the_format_before_the_name_does():
 from comeni_core import yaml_strict  # noqa: E402
 from comeni_core.declared.contract import ModuleContract, Provenance  # noqa: E402
 from mendel_compiler.modulespec import ModuleSpec  # noqa: E402
-from mendel_forge.forging.checks import contract_findings  # noqa: E402
-from mendel_forge.forging.values import contract_of, items_of  # noqa: E402
+from mendel_forge.proposals.checks import contract_findings  # noqa: E402
+from mendel_forge.proposals.values import contract_of, items_of  # noqa: E402
 from support.paths import ROOT  # noqa: E402
 
 QUAST_YML = ROOT / "packages/comeni-core/tests/fixtures/constraints/quast.yml"

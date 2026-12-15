@@ -89,7 +89,11 @@ def test_no_request_body_accepts_a_filesystem_path():
         # Not a path at all: a file's bare name, matched within a ticked folder (`rule.validate`).
         ("POST /api/data/{draft_id}/fixes (application/json)", "file"),
         # A module's path inside a catalogue source (nf-core/modules), not on this machine.
-        ("POST /api/forge/adaptations (application/json)", "path"),
+        ("POST /api/forge/proposals (application/json)", "path"),
+        # #524, slice 4: a file of a person's own, chosen by them to draft a measuring piece
+        # from, resolved and checked against the data roots (`MF0542`) and read where it lies,
+        # never copied (the operator's decision, 2026-12-13; guard ledger).
+        ("POST /api/forge/proposals/{proposal_id}/samples (application/json)", "path"),
         # Not a path on this machine: a registry test run's published results, `process/name`
         # as the run service lists them, matched against expected patterns and never opened.
         ("POST /api/tool-tests/check-outputs (application/json)", "files"),
@@ -109,7 +113,7 @@ def test_no_request_body_accepts_a_filesystem_path():
 
 def test_no_mcp_tool_takes_a_filesystem_path():
     """The MCP mount's general form of the same claim: no tool input names a root or a path."""
-    from mendel_api.agent.tools import TOOLS
+    from mendel_api_tests.agent_tools import TOOLS
 
     assert TOOLS, "no tool is declared: the scan reads nothing"
     offenders = [f"{name}.{field}" for name, tool in TOOLS.items()

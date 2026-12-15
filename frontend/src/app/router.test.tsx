@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { routes } from "./router";
 
@@ -52,13 +52,18 @@ describe("routing", () => {
     expect(document.querySelectorAll('a[href="#"]').length).toBe(0);
   });
 
-  it("puts the Forge in the rail", async () => {
+  it("puts the Forge in the rail when it is switched on", async () => {
+    const real = globalThis.fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: RequestInfo | URL, init?: RequestInit) =>
+      String(url).endsWith("/api/health/forge")
+        ? new Response(JSON.stringify({ on: true }), { headers: { "content-type": "application/json" } })
+        : real(url, init)));
     at("/build");
     await waitFor(() => expect(screen.getByRole("navigation")).toBeTruthy());
-    const into = Array.from(screen.getByRole("navigation").querySelectorAll("a"))
-      .map((a) => a.getAttribute("href") ?? "")
-      .filter((href) => href.startsWith("/forge"));
-    expect(into).toEqual(["/forge"]);
+    await waitFor(() => expect(Array.from(screen.getByRole("navigation").querySelectorAll("a"))
+      .map((a) => a.getAttribute("href") ?? "").filter((href) => href.startsWith("/forge")))
+      .toEqual(["/forge"]));
+    vi.unstubAllGlobals();
   });
 
   it.each([["/forge/queue/question/consumes%5B0%5D.type_id"], ["/registry/forging"]])(

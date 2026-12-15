@@ -6,7 +6,7 @@ import yaml
 from comeni_ai.agent import AgentReply, ScriptedAgentTransport, ToolCall
 from fastapi.testclient import TestClient
 from mendel_api import jobs
-from mendel_api.agent import loop
+from mendel_api.agent import conversation, loop
 from mendel_api.main import create_app
 from mendel_api.services import decisions
 from mendel_api_tests.building import clean as clean
@@ -30,7 +30,7 @@ def built(clean, monkeypatch):
     client = TestClient(create_app())
     session = client.post(BASE, json={"prompt": "counts"}).json()["session"]
     decisions.import_goal(session["draft_id"], Goal.model_validate(example_mapping()), who="ana")
-    monkeypatch.setattr(loop, "model_access", lambda: object())
+    monkeypatch.setattr(conversation, "model_access", lambda _kind: object())
     loop.run_turn(session["id"], 1, transport=ScriptedAgentTransport([
         AgentReply(calls=[ToolCall(id="c", name="choose_tool", arguments={
             "type_id": "alignment.bam", "contract": HISAT2, "because": "less memory"})]),
@@ -77,7 +77,7 @@ def test_a_pipeline_drawn_by_hand_records_no_ai_choices(clean):
 
 
 def _reply(message):
-    return AgentReply(calls=[ToolCall(id="final", name="reply", arguments={"message": message})])
+    return AgentReply(text=message)
 
 
 def test_the_agent_is_told_a_reviewed_step_is_reviewed(built):

@@ -40,6 +40,10 @@ class Held:
     contract_id: str
     version: str
     upstream_path: str
+    sha: str
+    """The upstream commit the registry holds it at (`Upstream.sha`): what an update compares."""
+    tool: str
+    """The tool it belongs to (`star/align` → `star`): updates are proposed per tool."""
 
 
 def held(stack: Layers, source: str = "nf-core") -> dict[str, Held]:
@@ -58,7 +62,8 @@ def held(stack: Layers, source: str = "nf-core") -> dict[str, Held]:
             continue
         path = upstream.path.removeprefix(prefix)
         found[path] = Held(module_id=key, contract_id=contract.id,
-                           version=contract.id.rsplit("@", 1)[1], upstream_path=path)
+                           version=contract.id.rsplit("@", 1)[1], upstream_path=path,
+                           sha=upstream.sha, tool=path.split("/", 1)[0])
     return found
 
 
