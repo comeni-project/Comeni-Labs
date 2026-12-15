@@ -49,9 +49,9 @@ def read(raw: bytes) -> LayerManifest     # ValueError unless raw == canonical(p
 def main(argv: list[str] | None = None) -> int   # `python -m comeni_core.registry_manifest LAYER --tag T --commit C` writes canonical bytes to stdout
 ```
 
-- [ ] Write the tests: `test_build_names_every_piece_folder` (on a tmp layer with two pieces and a folder with no `piece/`); `test_canonical_round_trips`; `test_read_refuses_non_canonical_bytes` (the same content, re-indented); `test_the_cli_writes_the_canonical_manifest`; `test_signer_identity_names_the_registry_workflow_and_the_tag`. Run them. Expected: FAIL, no module.
-- [ ] Implement the module and add an `if __name__ == "__main__": raise SystemExit(main())`. Run the tests. Expected: PASS. The purity guard (`make guards`) passes.
-- [ ] Commit `feat(core): the registry layer manifest a release signs (#661)`.
+- [x] Write the tests: `test_build_names_every_piece_folder` (on a tmp layer with two pieces and a folder with no `piece/`); `test_canonical_round_trips`; `test_read_refuses_non_canonical_bytes` (the same content, re-indented); `test_the_cli_writes_the_canonical_manifest`; `test_signer_identity_names_the_registry_workflow_and_the_tag`. Run them. Expected: FAIL, no module.
+- [x] Implement the module and add an `if __name__ == "__main__": raise SystemExit(main())`. Run the tests. Expected: PASS. The purity guard (`make guards`) passes.
+- [x] Commit `feat(core): the registry layer manifest a release signs (#661)`.
 
 ### Task 2: Verification, in `mendel-api`
 
@@ -70,9 +70,9 @@ def check_layer(layer: Path, manifest: LayerManifest) -> list[str]   # problems:
 
 `verified` raises `Untrusted` on a failed signature, a non-canonical manifest, or a manifest whose `tag` is not `tag`.
 
-- [ ] Write the tests with a stub `verify` that records its arguments: `test_a_verified_manifest_is_returned` (the stub was called with `signer_identity(tag)` and `SIGNER_ISSUER`); `test_a_failed_signature_is_untrusted`; `test_a_manifest_for_another_tag_is_untrusted`; `test_non_canonical_bytes_are_untrusted`; `test_check_layer_names_a_changed_piece` (tmp layer: build, edit one file, then check); `test_a_bundle_that_is_not_one_is_untrusted` (the real `sigstore_verify` with garbage bytes raises `Untrusted` without reaching the network: it fails at `Bundle.from_json`). Run them. Expected: FAIL.
-- [ ] Implement. Run. Expected: PASS.
-- [ ] Commit `feat(api): verify a registry manifest's Sigstore bundle (#661)`.
+- [x] Write the tests with a stub `verify` that records its arguments: `test_a_verified_manifest_is_returned` (the stub was called with `signer_identity(tag)` and `SIGNER_ISSUER`); `test_a_failed_signature_is_untrusted`; `test_a_manifest_for_another_tag_is_untrusted`; `test_non_canonical_bytes_are_untrusted`; `test_check_layer_names_a_changed_piece` (tmp layer: build, edit one file, then check); `test_a_bundle_that_is_not_one_is_untrusted` (the real `sigstore_verify` with garbage bytes raises `Untrusted` without reaching the network: it fails at `Bundle.from_json`). Run them. Expected: FAIL.
+- [x] Implement. Run. Expected: PASS.
+- [x] Commit `feat(api): verify a registry manifest's Sigstore bundle (#661)`.
 
 ### Task 3: `follow` fetches, verifies and records
 
@@ -83,9 +83,9 @@ def check_layer(layer: Path, manifest: LayerManifest) -> list[str]   # problems:
 - When `_fetch(tag)` verifies a release, it writes `<registries_root>/<tag>/layer-manifest.json`, read-only like the layer. `meta` gains `"signed": "verified" | "unsigned" | "untrusted: <why>"`.
 - `_usable(tag)`: in `require` mode, a release that is not `verified` is refused with its reason, like a release that fails to load. In `warn` mode the reason is logged and recorded, and the release is usable.
 
-- [ ] Write the tests, with a fake source as the existing `follow` tests use (find it with `grep -rn "def follow" packages/mendel-api/tests`) and a stub verifier: `test_an_unsigned_release_is_followed_in_warn_mode_and_recorded`; `test_an_unsigned_release_is_not_followed_in_require_mode`; `test_a_verified_release_stores_its_manifest`; `test_a_changed_download_is_untrusted` (a manifest whose layer digest differs); `test_assets_that_cannot_be_read_count_as_unsigned`. Run them. Expected: FAIL.
-- [ ] Implement. Run these tests and all existing `registry_releases` tests. Expected: PASS.
-- [ ] Commit `feat(api): follow verifies a release's signature; warn-only by default (#661)`.
+- [x] Write the tests, with a fake source as the existing `follow` tests use (find it with `grep -rn "def follow" packages/mendel-api/tests`) and a stub verifier: `test_an_unsigned_release_is_followed_in_warn_mode_and_recorded`; `test_an_unsigned_release_is_not_followed_in_require_mode`; `test_a_verified_release_stores_its_manifest`; `test_a_changed_download_is_untrusted` (a manifest whose layer digest differs); `test_assets_that_cannot_be_read_count_as_unsigned`. Run them. Expected: FAIL.
+- [x] Implement. Run these tests and all existing `registry_releases` tests. Expected: PASS.
+- [x] Commit `feat(api): follow verifies a release's signature; warn-only by default (#661)`.
 
 ### Task 4: Every server run checks the piece's fingerprint
 
@@ -93,16 +93,16 @@ def check_layer(layer: Path, manifest: LayerManifest) -> list[str]   # problems:
 
 **Interfaces:** Consumes `trusted_manifest(root)` and `piece_folders`. Each piece from a trusted layer (today's `trusted_layers` check stays as it is) is also checked against the trusted manifest: its `folder` digest must equal `manifest.pieces[<relative folder>]`. Digests are cached for the call only.
 
-- [ ] Write the tests: `test_a_piece_matching_the_manifest_is_usable`; `test_a_changed_piece_is_left_out_in_require_mode`; `test_a_changed_piece_is_logged_and_kept_in_warn_mode` (with `caplog`); `test_an_unsigned_root_is_left_out_in_require_mode_and_kept_in_warn_mode`. Run them. Expected: FAIL.
-- [ ] Implement. Run these and the data/inspection tests. Expected: PASS.
-- [ ] Guard evidence: remove the fingerprint comparison and confirm `test_a_changed_piece_is_left_out_in_require_mode` fails. Record it in the guard ledger.
-- [ ] Commit `feat(api): a piece's fingerprint is checked before it runs (#661)`.
+- [x] Write the tests: `test_a_piece_matching_the_manifest_is_usable`; `test_a_changed_piece_is_left_out_in_require_mode`; `test_a_changed_piece_is_logged_and_kept_in_warn_mode` (with `caplog`); `test_an_unsigned_root_is_left_out_in_require_mode_and_kept_in_warn_mode`. Run them. Expected: FAIL.
+- [x] Implement. Run these and the data/inspection tests. Expected: PASS.
+- [x] Guard evidence: remove the fingerprint comparison and confirm `test_a_changed_piece_is_left_out_in_require_mode` fails. Record it in the guard ledger.
+- [x] Commit `feat(api): a piece's fingerprint is checked before it runs (#661)`.
 
 ### Task 5: Docs, changelog, `make check`
 
-- [ ] Settings reference (`MENDEL_REGISTRY_SIGNATURES`), the explanation of what runs where (find it with `grep -rln "MENDEL_TRUSTED_LAYERS" docs`), the registry release procedure, and CHANGELOG `mendel-api` and `comeni-core`.
-- [ ] `make check` and `make guards`. Expected: pass.
-- [ ] Push, then open a pull request. Its base is `feat/660-mendel-agent` until #663 merges; it closes nothing yet (#661 stays open for steps 4–5).
+- [x] Settings reference (`MENDEL_REGISTRY_SIGNATURES`), the explanation of what runs where (find it with `grep -rln "MENDEL_TRUSTED_LAYERS" docs`), the registry release procedure, and CHANGELOG `mendel-api` and `comeni-core`.
+- [x] `make check` and `make guards`. Expected: pass.
+- [x] Push, then open a pull request. Its base is `feat/660-mendel-agent` until #663 merges; it closes nothing yet (#661 stays open for steps 4–5).
 
 ### Task 6 (in `comeni-registry`): the signing workflow
 
@@ -115,8 +115,22 @@ def check_layer(layer: Path, manifest: LayerManifest) -> list[str]   # problems:
   - Run `uv run python -m comeni_core.registry_manifest . --tag "$TAG" --commit "$(git rev-parse HEAD)" > layer-manifest.json`.
   - Sign it with `sigstore/gh-action-sigstore-python`, pinned by SHA.
   - Upload both files with `gh release upload "$TAG" layer-manifest.json layer-manifest.json.sigstore.json`.
-- [ ] Write the workflow and a CHANGELOG fragment. Open a pull request in `comeni-registry` that states it depends on the Comeni pull request (`ENGINE_REF` is bumped to its merge commit before merging).
-- [ ] Never merge either pull request without the operator.
+- [x] Write the workflow and a CHANGELOG fragment. Open a pull request in `comeni-registry` that states it depends on the Comeni pull request (`ENGINE_REF` is bumped to its merge commit before merging).
+- [x] Never merge either pull request without the operator.
+
+## Deviations (recorded while executing)
+
+- Task 1: canonical bytes are pydantic's compact JSON (declared field order, pieces sorted):
+  `comeni-core`'s purity allowlist has no `json`. The CLI is `mendel manifest` in
+  `mendel-compiler`, which the registry's CI already installs, not a `comeni_core` module.
+- Task 3: the verdict is `<tag>/signature.json`, with the verified manifest beside it, not a
+  field in `release.yml` (which `locate` reads strictly); an `unsigned` verdict is checked again
+  on every look, since the workflow signs just after the release is published. In `require`
+  mode a refused release already in use stays current; its code is what the run-time check
+  stops. No new diagnostic codes: `follow`'s refusals are plain reasons.
+- Checked for real: the dev worker followed v0.8.0 from GitHub and recorded it `unsigned`; the
+  workflow's exact install wrote a manifest equal to the local one; GitHub's tarball of v0.8.0
+  and a checkout at v0.8.0 have the same layer digest.
 
 ## Later (rollout steps 4–5, a separate pull request)
 
