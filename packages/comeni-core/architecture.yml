@@ -20,7 +20,7 @@ components:
   artifact:
     title: The saved pipeline
     description: The pipeline.yml model, its lockfile, content digests and the record of generated files.
-    modules: [comeni_core.artifact]
+    modules: [comeni_core.artifact, comeni_core.registry_manifest]
   settings:
     title: Installation settings
     description: Every setting declared once, where its value comes from, and why it may be locked.

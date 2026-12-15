@@ -1,5 +1,6 @@
 """Implement registry-layer conformance and generated-documentation commands."""
 
+import sys
 from pathlib import Path
 
 from mendel_resolver import layers
@@ -136,4 +137,14 @@ def _docs_verb(
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(content)
     print(f"mendel: wrote {len(pages)} tool page(s) to {base}")
+    return 0
+
+
+def _manifest_verb(layer: Path, tag: str, commit: str) -> int:
+    """Write the layer's manifest (`comeni_core.registry_manifest`) to stdout, byte-exact."""
+    from comeni_core import registry_manifest
+
+    sys.stdout.buffer.write(registry_manifest.canonical(registry_manifest.build(layer, tag,
+                                                                                commit)))
+    sys.stdout.buffer.flush()
     return 0

@@ -19,6 +19,7 @@ def parser() -> argparse.ArgumentParser:
             "docs",
             "conformance",
             "lint",
+            "manifest",
         ],
     )
     parser.add_argument(
@@ -69,6 +70,12 @@ def parser() -> argparse.ArgumentParser:
             "A check that repaired what it measured could never fail twice."
         ),
     )
+    parser.add_argument(
+        "--tag", default=None,
+        help="`manifest` only: the registry release's tag the manifest is for (#661)")
+    parser.add_argument(
+        "--commit", default=None,
+        help="`manifest` only: the commit that tag names")
     parser.add_argument(
         "--registry",
         type=Path,

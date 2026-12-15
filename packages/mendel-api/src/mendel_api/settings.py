@@ -6,7 +6,7 @@ second place that decides where the registry lives is a second answer to that qu
 
 import os
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 from pydantic import AliasChoices, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -19,6 +19,12 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="MENDEL_", extra="forbid")
 
     workspace_root: Path = Path("./workspace")
+    registry_signatures: Literal["warn", "require"] = "warn"
+    """What a registry release must show before its code runs here (#661,
+    `MENDEL_REGISTRY_SIGNATURES`). Every release is checked: its Sigstore signature, made by the
+    registry's own release workflow, and its files against the signed manifest. **`warn`**
+    (for now) uses a release that fails and says so; **`require`** refuses it, and refuses any
+    piece whose files changed since. `require` becomes the default once signed releases exist."""
     trusted_layers: list[int] = [0]
     """Layer indexes whose inspector pieces may run on this server (spec §2). **The base layer
     by default**: a piece is code, and only a layer the operator trusts may bring code. A lab

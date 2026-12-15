@@ -179,6 +179,25 @@ section says what is in use, and why, if that is not what you asked for.
 
 A pipeline built from a release names it, and a kept pipeline is not changed by a newer release.
 
+### Signed releases
+
+A registry release can carry code that runs on your server against your files: the format
+readers, codecs and code measurers. So each release is signed by the registry's own release
+workflow, with [Sigstore](https://www.sigstore.dev/) and no key anyone holds. When the app fetches
+a release it checks the signature and that the downloaded files match what was signed. Before a
+piece runs, it checks that piece's files again.
+
+**Settings → Registry & sources** says whether the release in use is signed. The setting
+`MENDEL_REGISTRY_SIGNATURES` says what happens when it is not:
+
+- `warn` (the default for now) uses the release anyway, says so, and logs each piece it could not
+  vouch for.
+- `require` never runs a piece that the signed release does not vouch for. A newer release that
+  is not signed is not switched to.
+
+Releases from before signing began are unsigned. Use `require` once your installation follows a
+signed release.
+
 ## Declare a new type family
 
 In **Vocabulary → Write it myself**, choose **Family** and enter its ID and short description.
