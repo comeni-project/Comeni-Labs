@@ -247,6 +247,6 @@ def describe() -> str:
     found = status()
     said = f"Using {found.using or 'the configured folder'}, following {found.wanted}"
     if found.using and found.signature and found.signature != VERIFIED:
-        unsigned = "is not signed" if found.signature == UNSIGNED else "is not trusted"
-        said += f". Its code {unsigned} ({found.signature})"
+        said += (". Its code is not signed by the registry" if found.signature == UNSIGNED
+                 else f". Its code is not trusted: {found.signature.removeprefix('untrusted: ')}")
     return f"{said}. {found.problem}" if found.problem else f"{said}."
