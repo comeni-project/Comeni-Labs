@@ -6,9 +6,10 @@ from comeni_ai.agent import AgentReply, ScriptedAgentTransport, ToolCall
 from comeni_ai.client import ModelUnavailableError
 from comeni_core.diagnostics import coded
 from comeni_core.plan.draft import DraftGraph
-from mendel_api.agent import builder, conversation, loop, record
+from mendel_api.agent import builder, conversation, loop
 from mendel_api.db import session_scope
 from mendel_api.models import AgentTurn, AiInvocation
+from mendel_api.services import agent_record as record
 from mendel_api.services import drafts
 from mendel_api.settings import settings
 from mendel_api_tests.blocks import blocks_of

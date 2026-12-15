@@ -6,10 +6,11 @@ import pytest
 from comeni_ai.agent import AgentReply, ScriptedAgentTransport, ToolCall
 from comeni_core.plan.draft import DraftGraph
 from fastapi.testclient import TestClient
-from mendel_api.agent import conversation, loop, record
+from mendel_api.agent import conversation, loop
 from mendel_api.db import session_scope
 from mendel_api.main import create_app
 from mendel_api.models import PipelineDraft
+from mendel_api.services import agent_record as record
 from mendel_api.services import changes, decisions, drafts
 from mendel_api_tests.building import clean as clean
 from mendel_api_tests.database import reachable

@@ -8,8 +8,9 @@ from comeni_ai.agent.events import Text
 from comeni_core.plan.draft import DraftGraph
 from fakeredis import FakeAsyncRedis, FakeServer
 from fastapi.testclient import TestClient
-from mendel_api.agent import follow, loop, record
+from mendel_api.agent import follow, loop
 from mendel_api.main import create_app
+from mendel_api.services import agent_record as record
 from mendel_api.services import drafts
 from mendel_api_tests.building import clean as clean
 from mendel_api_tests.database import reachable

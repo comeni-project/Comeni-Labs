@@ -182,6 +182,6 @@ def test_an_event_written_while_the_draft_is_deleted_does_not_fail_the_deletion(
 
 def test_an_event_for_a_conversation_already_deleted_is_dropped():
     from comeni_ai.agent.events import Text
-    from mendel_api.agent import record
+    from mendel_api.services import agent_record as record
 
     assert record.EventStore().append("no-such-conversation", Text(turn=1, text="late")) is None

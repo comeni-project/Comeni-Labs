@@ -7,7 +7,8 @@ import pytest
 from comeni_ai.agent.events import Card, Ended, Said, Text, ToolCalled, ToolReturned, TurnEnd
 from comeni_core.plan.draft import DraftGraph
 from fakeredis import FakeRedis
-from mendel_api.agent import loop, record
+from mendel_api.agent import loop
+from mendel_api.services import agent_record as record
 from mendel_api.services import drafts
 from mendel_api_tests.blocks import blocks_of
 from mendel_api_tests.building import clean as clean

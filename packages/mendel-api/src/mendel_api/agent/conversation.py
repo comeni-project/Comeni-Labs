@@ -30,11 +30,11 @@ from comeni_core.egress.agent import AgentRequest
 from sqlalchemy import select
 
 from mendel_api import jobs
-from mendel_api.agent import record
 from mendel_api.agent.kinds import AgentKind, kind_of
 from mendel_api.authoring.types import AgentMode, AgentName, TurnRole, TurnState
 from mendel_api.db import engine, session_scope
 from mendel_api.models import AgentConversation, AgentTurn, AiInvocation
+from mendel_api.services import agent_record as record
 from mendel_api.settings import settings
 
 log = logging.getLogger(__name__)

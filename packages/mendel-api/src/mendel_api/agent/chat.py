@@ -9,10 +9,11 @@ from mendel_authoring.reviews import fingerprint
 from sqlalchemy import select
 
 from mendel_api.agent import conversation as service
-from mendel_api.agent import loop, record
+from mendel_api.agent import loop
 from mendel_api.authoring.types import TurnRole
 from mendel_api.db import session_scope
 from mendel_api.models import AgentTurn, PipelineAuthoringSession
+from mendel_api.services import agent_record as record
 from mendel_api.services import decisions, drafts
 
 UNTITLED = "Untitled analysis"

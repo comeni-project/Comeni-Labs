@@ -5,8 +5,9 @@ from comeni_ai.agent import AgentReply, ScriptedAgentTransport, ToolCall
 from comeni_ai.agent.events import Text
 from fastapi.testclient import TestClient
 from mendel_api import jobs
-from mendel_api.agent import conversation, loop, record
+from mendel_api.agent import conversation, loop
 from mendel_api.main import create_app
+from mendel_api.services import agent_record as record
 from mendel_api_tests.building import clean as clean
 from mendel_api_tests.database import reachable
 
@@ -176,7 +177,7 @@ def _reply(message):
 
 def test_mentions_reach_the_record_and_the_model(clean, queued, monkeypatch):
     """Step 2, slice 2: what the person pointed at with @ travels as ids, beside their words."""
-    from mendel_api.agent import record
+    from mendel_api.services import agent_record as record
 
     client = TestClient(create_app())
     session = client.post(BASE, json={"prompt": "counts"}).json()["session"]
@@ -208,7 +209,7 @@ def _waiting(client) -> tuple[str, int]:
 
 
 def test_withdraw_removes_a_waiting_message_and_its_answer(clean, queued):
-    from mendel_api.agent import record
+    from mendel_api.services import agent_record as record
 
     client = TestClient(create_app())
     session_id, seq = _waiting(client)

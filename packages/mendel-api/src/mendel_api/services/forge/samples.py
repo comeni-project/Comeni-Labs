@@ -19,7 +19,8 @@ from mendel_forge.proposals.draft import Refused
 from pydantic import BaseModel
 
 from mendel_api import db
-from mendel_api.models import ForgeProposalSample
+from mendel_api.models import ForgeProposal, ForgeProposalSample
+from mendel_api.services import agent_record
 from mendel_api.services.data.roots import inside_roots
 from mendel_api.services.forge import store
 from mendel_api.settings import settings
@@ -171,15 +172,12 @@ def read_own(proposal_id: str) -> bool:
     """Whether the proposal's conversation read the start of a person's own file. The model can
     copy what it read into an item, so publishing asks a person to confirm none of it is there.
     A read whose sample is no longer held counts as one: it cannot be shown to be public."""
-    from mendel_api.agent import record
-    from mendel_api.models import ForgeProposal
-
     with db.session_scope() as session:
         talk = session.scalar(sa.select(ForgeProposal.conversation_id)
                               .where(ForgeProposal.id == proposal_id))
     if talk is None:
         return False
-    events = record.events(talk)
+    events = agent_record.events(talk)
     read = {e["call_id"] for e in events
             if e["kind"] == "tool_result" and e["name"] == "read_sample" and e["ok"]}
     asked = [str(e["arguments"].get("digest", "")).removeprefix("sha256:").lower()

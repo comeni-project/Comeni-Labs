@@ -28,7 +28,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
 from mendel_api import identity
-from mendel_api.agent import chat, direct, loop, record, view
+from mendel_api.agent import chat, direct, loop, view
 from mendel_api.agent import follow as agent_follow
 from mendel_api.agent.console import ConsoleContext
 from mendel_api.authoring.canvas import CanvasFrame
@@ -36,6 +36,7 @@ from mendel_api.authoring.types import Fact, Prose, TurnState
 from mendel_api.db import session_scope
 from mendel_api.models import PipelineAuthoringSession, PipelineDraft
 from mendel_api.refusals import REFUSES
+from mendel_api.services import agent_record as record
 from mendel_api.services import changes, drafts, session
 from mendel_api.settings import model_access
 

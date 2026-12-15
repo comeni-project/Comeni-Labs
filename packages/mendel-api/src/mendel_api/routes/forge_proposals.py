@@ -18,10 +18,11 @@ from mendel_forge.source import SourceUnavailable
 from pydantic import BaseModel, JsonValue
 from starlette.concurrency import run_in_threadpool
 
-from mendel_api.agent import conversation, follow, record
+from mendel_api.agent import conversation, follow
 from mendel_api.agent import forge as _forge_kind  # noqa: F401 — registers the forge's kind
 from mendel_api.identity import default_author
 from mendel_api.refusals import REFUSES
+from mendel_api.services import agent_record as record
 from mendel_api.services.forge import drafting, proposals, publishing, samples, store, testing
 from mendel_api.services.forge.store import ProposalSummary
 from mendel_api.settings import settings

@@ -12,7 +12,7 @@ import json
 from collections.abc import AsyncIterator
 
 from mendel_api.agent import conversation as service
-from mendel_api.agent import record
+from mendel_api.services import agent_record as record
 from mendel_api.settings import settings
 
 

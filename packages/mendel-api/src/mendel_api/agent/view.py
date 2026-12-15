@@ -5,7 +5,7 @@ from comeni_core.plan.draft import DraftGraph, DraftProvenance
 from mendel_authoring.blueprint import Blueprint
 from sqlalchemy import func, select
 
-from mendel_api.agent import chat, record
+from mendel_api.agent import chat
 from mendel_api.authoring.canvas import OfferContext
 from mendel_api.authoring.types import TurnState
 from mendel_api.db import session_scope
@@ -16,6 +16,7 @@ from mendel_api.models import (
     PipelineAuthoringSession,
     PipelineDraft,
 )
+from mendel_api.services import agent_record as record
 from mendel_api.services import authoring_canvas, authoring_decisions, decisions, registry
 
 

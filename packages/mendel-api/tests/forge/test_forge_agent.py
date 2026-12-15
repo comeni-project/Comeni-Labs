@@ -8,8 +8,9 @@ import pytest
 import sqlalchemy as sa
 from comeni_ai.agent import AgentReply, ScriptedAgentTransport, ToolCall
 from fakeredis import FakeRedis
-from mendel_api.agent import conversation, forge, record
+from mendel_api.agent import conversation, forge
 from mendel_api.db import session_scope
+from mendel_api.services import agent_record as record
 from mendel_api.services import catalogue
 from mendel_api.services.forge import drafting, proposals, store
 from mendel_api.settings import settings

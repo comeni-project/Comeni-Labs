@@ -93,7 +93,7 @@ def settings_in_memory(request, monkeypatch):
 def fake_agent_redis(monkeypatch):
     """The agent record publishes on Redis (best effort); tests publish to an in-memory one."""
     from fakeredis import FakeRedis
-    from mendel_api.agent import record
+    from mendel_api.services import agent_record as record
 
     fake = FakeRedis(decode_responses=True)
     monkeypatch.setattr(record, "redis", lambda: fake)

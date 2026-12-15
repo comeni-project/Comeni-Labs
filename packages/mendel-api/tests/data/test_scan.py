@@ -265,9 +265,10 @@ def test_ticking_a_file_is_refused(clean, client, root):
 def _asks_for_data(d: str) -> str:
     """A session whose agent's last turn asked for data, as the agent does with shape `data`."""
     from comeni_ai.agent.events import Card, Ended, TurnEnd
-    from mendel_api.agent import loop, record
+    from mendel_api.agent import loop
     from mendel_api.authoring.types import TurnState
     from mendel_api.models import AgentTurn
+    from mendel_api.services import agent_record as record
     from sqlalchemy import select
 
     session = loop.start_session(d, who="ana")

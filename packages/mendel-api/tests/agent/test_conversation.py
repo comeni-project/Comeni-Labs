@@ -12,11 +12,12 @@ from comeni_ai.agent.describe import AgentDescription
 from comeni_ai.agent.tools import Tool, Toolset
 from comeni_core.egress.agent import AgentRequest
 from fakeredis import FakeRedis
-from mendel_api.agent import conversation, kinds, record
+from mendel_api.agent import conversation, kinds
 from mendel_api.agent.kinds import AgentKind, Mark
 from mendel_api.authoring.types import AgentName
 from mendel_api.db import engine, session_scope
 from mendel_api.models import AiInvocation
+from mendel_api.services import agent_record as record
 from mendel_api_tests.building import clean as clean
 from mendel_api_tests.database import reachable
 from pydantic import BaseModel
