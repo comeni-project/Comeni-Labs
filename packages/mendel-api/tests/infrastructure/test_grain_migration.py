@@ -2,7 +2,6 @@
 
 import importlib.util
 
-import pytest
 from support.paths import ROOT
 
 _PATH = ROOT / "packages/mendel-api/migrations/versions/e6c4a2f8b913_grain.py"

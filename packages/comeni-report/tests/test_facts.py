@@ -60,7 +60,8 @@ def test_an_undecided_choice_is_grouped_as_undecided(example):
 def test_an_ai_choice_is_grouped_for_checking_and_carries_the_rule_it_replaced(example):
     from comeni_core.plan.ir import Overrode
 
-    changed = _with_setting_why(example, "star_align", source=ValueSource.MODEL, tier=Tier.AMBIGUOUS,
+    changed = _with_setting_why(example, "star_align", source=ValueSource.MODEL,
+                                tier=Tier.AMBIGUOUS,
                                 overrode=Overrode(rule="a rule", value=3, cite="doc"))
     ai = [d for d in facts_of(_inputs(changed)).decisions if d.group == AI]
     assert ai

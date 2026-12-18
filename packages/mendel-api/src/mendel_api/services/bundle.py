@@ -15,8 +15,8 @@ artifact. **The artifact is the pipeline**, and everything else in the zip is de
 
 **An allowlist, not a sweep.** The draft directory accumulates `work/`, `.nextflow.log` and
 whatever a stub gate materialised, none of which is the pipeline. The archive holds the four
-entries §12's diagram names, plus what makes a download usable on its own (#619): a README, the pipeline report,
-and the `test` profile's samplesheet when there is one. That is the same reason
+entries §12's diagram names, plus what makes a download usable on its own (#619): a README,
+the pipeline report, and the `test` profile's samplesheet when there is one. That is the same reason
 `declared_entries()` replaced a `rglob("*")` when the registry became a submodule: a directory
 grows things nobody chose. Each added entry is derived from `pipeline.yml`, like the rest.
 """

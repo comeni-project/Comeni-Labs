@@ -27,8 +27,9 @@ def _words(section) -> str:
 
 
 def _rows(pipeline, failed_at: int | None = None) -> list[ProcessRow]:
-    return [ProcessRow(process=s.process, declared=True, reached=True, tasks=2, done=2 - (i == failed_at),
-                       failed=int(i == failed_at)) for i, s in enumerate(pipeline.steps)]
+    return [ProcessRow(process=s.process, declared=True, reached=True, tasks=2,
+                       done=2 - (i == failed_at), failed=int(i == failed_at))
+            for i, s in enumerate(pipeline.steps)]
 
 
 def test_a_finished_run_says_how_long_it_took_and_each_step(example):

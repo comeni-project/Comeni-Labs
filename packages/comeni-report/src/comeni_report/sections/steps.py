@@ -3,7 +3,15 @@
 from html import escape
 
 from comeni_report.facts import Diagram, ReportFacts
-from comeni_report.sections.base import Figure, Items, Numbering, Paragraph, SectionModel, Text, plural
+from comeni_report.sections.base import (
+    Figure,
+    Items,
+    Numbering,
+    Paragraph,
+    SectionModel,
+    Text,
+    plural,
+)
 
 NO_DESCRIPTION = "No description is recorded for this tool."
 _PAD = 12

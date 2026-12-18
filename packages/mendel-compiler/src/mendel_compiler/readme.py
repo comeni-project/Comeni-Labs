@@ -26,7 +26,7 @@ def render(pipeline: Pipeline) -> str:
         "",
         *[f"- `{step.id}`: `{step.module.contract_id}`" for step in pipeline.steps],
         "",
-        f"What it does, every choice behind it with who made it and why, and what to cite are in",
+        "What it does, every choice behind it with who made it and why, and what to cite are in",
         f"`{REPORT}`: open it in a browser, and print it to keep a PDF. `pipeline.yml` is the",
         "same record as data.",
         "",

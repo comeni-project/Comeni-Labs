@@ -26,7 +26,8 @@ class HeadsUp:
             line = f"{plural(len(ai), 'choice was', 'choices were')} made by the AI and not yet "
             line += "checked. See Our choices."
             if replaced := sum(1 for d in ai if d.overrode):
-                line += f" {plural(replaced, 'of them replaces', 'of them replace')} a rule's value."
+                which = plural(replaced, "of them replaces", "of them replace")
+                line += f" {which} a rule's value."
             lines.append(line)
         if undecided := [d for d in facts.decisions if d.group == UNDECIDED]:
             lines.append(f"{plural(len(undecided), 'choice still needs', 'choices still need')} "
@@ -39,7 +40,8 @@ class HeadsUp:
         # A setting decided in the run reads its fact there; unmeasured before it is expected.
         for d in facts.decisions:
             if d.premise_note and d.group != IN_THE_RUN:
-                line = f"{_tool(facts, d.step)}, {d.what}: rests on a fact that was {d.premise_note}."
+                line = (f"{_tool(facts, d.step)}, {d.what}: rests on a fact that was "
+                        f"{d.premise_note}.")
                 if line not in lines:
                     lines.append(line)
         if not facts.has_about:
@@ -50,4 +52,5 @@ class HeadsUp:
         lines += [f"{tool}: its source could not be checked against its description."
                   for tool in facts.unverified]
         return SectionModel(key=self.key, heading=self.heading,
-                            blocks=[Items(items=[[Text(text=line)] for line in lines or [NOTHING]])])
+                            blocks=[Items(items=[[Text(text=line)]
+                                                 for line in lines or [NOTHING]])])

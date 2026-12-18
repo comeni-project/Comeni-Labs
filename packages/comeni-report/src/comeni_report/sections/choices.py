@@ -12,6 +12,7 @@ from comeni_report.sections.base import (
 )
 from comeni_report.wording import GROUP_WHAT, GROUPS, YOU
 
+
 def _tool(facts: ReportFacts, step: str) -> str:
     return next((s.tool for s in facts.steps if s.id == step), step)
 

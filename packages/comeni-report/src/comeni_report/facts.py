@@ -208,7 +208,8 @@ def _decisions(pipeline: Pipeline) -> list[DecisionFact]:
         # Which tool produces a step's output is that step's tool choice, already listed.
         if record.kind == DecisionKind.PRODUCER and str(record.subject) in steps:
             continue
-        human, model = getattr(record, "human_override", None), getattr(record, "model_override", None)
+        human = getattr(record, "human_override", None)
+        model = getattr(record, "model_override", None)
         source = ValueSource.HUMAN if human is not None else (
             ValueSource.MODEL if model is not None else ValueSource.RESOLVER)
         answer = human if human is not None else model if model is not None else \
@@ -216,7 +217,8 @@ def _decisions(pipeline: Pipeline) -> list[DecisionFact]:
         who = w.NOBODY if record.tier is Tier.AMBIGUOUS and source is ValueSource.RESOLVER \
             else w.SOURCE_WORDS[source]
         out.append(DecisionFact(
-            step=str(record.subject), kind="decision", what=str(record.key), value=w.plain_value(answer), who=who,
+            step=str(record.subject), kind="decision", what=str(record.key),
+            value=w.plain_value(answer), who=who,
             group=w.group_of(record.tier, source),
             reason=getattr(record, "override_reason", "") or record.reason))
     return out

@@ -17,7 +17,7 @@ MODEL = ROOT / "architecture" / ".build" / "model.json"
 
 PURE = {
     "comeni-core", "comeni-flow", "mendel-resolver", "mendel-compiler",
-    "mendel-authoring", "wiener-core", "dag-core",
+    "mendel-authoring", "wiener-core", "dag-core", "comeni-report",
 }
 """The deterministic packages CLAUDE.md names; their purity is guarded in code by `make guards`."""
 
