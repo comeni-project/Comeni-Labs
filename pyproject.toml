@@ -24,7 +24,7 @@ classifiers = [
 ]
 
 # Install the full application workspace when syncing from the repository root.
-dependencies = ["comeni-core", "mendel-resolver", "mendel-compiler", "comeni-ai", "mendel-api", "mendel-agent", "wiener-core", "wiener-api", "dag-core", "comeni-vendor", "comeni-inspect", "mendel-authoring", "mendel-forge", "comeni-flow"]
+dependencies = ["comeni-core", "mendel-resolver", "mendel-compiler", "comeni-ai", "mendel-api", "mendel-agent", "wiener-core", "wiener-api", "dag-core", "comeni-report", "comeni-vendor", "comeni-inspect", "mendel-authoring", "mendel-forge", "comeni-flow"]
 
 [project.urls]
 Homepage = "https://github.com/comeni-project/Comeni-Labs"
@@ -49,6 +49,7 @@ mendel-agent = { workspace = true }
 wiener-core = { workspace = true }
 wiener-api = { workspace = true }
 dag-core = { workspace = true }
+comeni-report = { workspace = true }
 comeni-vendor = { workspace = true }
 mendel-forge = { workspace = true }
 comeni-flow = { workspace = true }

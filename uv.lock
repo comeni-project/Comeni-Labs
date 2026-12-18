@@ -16,6 +16,7 @@ members = [
     "comeni-flow",
     "comeni-inspect",
     "comeni-labs",
+    "comeni-report",
     "comeni-vendor",
     "dag-core",
     "mendel-agent",
@@ -629,6 +630,7 @@ dependencies = [
     { name = "comeni-core" },
     { name = "comeni-flow" },
     { name = "comeni-inspect" },
+    { name = "comeni-report" },
     { name = "comeni-vendor" },
     { name = "dag-core" },
     { name = "mendel-agent" },
@@ -664,6 +666,7 @@ requires-dist = [
     { name = "comeni-core", editable = "packages/comeni-core" },
     { name = "comeni-flow", editable = "packages/comeni-flow" },
     { name = "comeni-inspect", editable = "packages/comeni-inspect" },
+    { name = "comeni-report", editable = "packages/comeni-report" },
     { name = "comeni-vendor", editable = "packages/comeni-vendor" },
     { name = "dag-core", editable = "packages/dag-core" },
     { name = "mendel-agent", editable = "packages/mendel-agent" },
@@ -691,6 +694,27 @@ dev = [
 docs = [
     { name = "mkdocs", specifier = ">=1.6" },
     { name = "mkdocs-material", specifier = ">=9.5" },
+]
+
+[[package]]
+name = "comeni-report"
+version = "0.0.3"
+source = { editable = "packages/comeni-report" }
+dependencies = [
+    { name = "comeni-core" },
+    { name = "dag-core" },
+    { name = "jinja2" },
+    { name = "pydantic" },
+    { name = "wiener-core" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "comeni-core", editable = "packages/comeni-core" },
+    { name = "dag-core", editable = "packages/dag-core" },
+    { name = "jinja2", specifier = ">=3.1" },
+    { name = "pydantic", specifier = ">=2.12" },
+    { name = "wiener-core", editable = "packages/wiener-core" },
 ]
 
 [[package]]

@@ -906,4 +906,8 @@ about:
   goal:
   - 'gene counts matrix: A table with one row per gene or transcript and one column per sample, where
     each cell is the number of reads counted. This is the usual starting point for differential expression.'
+  inputs:
+  - sequencing reads (FASTQ)
+  - gene annotation (GTF)
+  - reference genome (FASTA)
 input_form: samplesheet

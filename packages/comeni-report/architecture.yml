@@ -1,0 +1,11 @@
+# comeni-report in the architecture model (architecture/). Plain words; every module in one component.
+kind: library
+part: shared
+title: comeni-report
+description: Turns a saved pipeline, and a run if there is one, into one readable report page.
+pure: true
+components:
+  report:
+    title: Report
+    description: Facts from the pipeline, one section per heading, and the HTML and Markdown pages.
+    modules: [comeni_report.facts, comeni_report.wording]

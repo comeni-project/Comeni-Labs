@@ -154,6 +154,7 @@ FREE_TEXT_FIELDS = {
     ("ToolNote", "cite"),
     ("RegistryNote", "signature"),
     ("About", "goal"),
+    ("About", "inputs"),
     # The builder agent's door (#463): a tool's name, the engine's sentence about what it did,
     # and the coded refusal it gave. Engine-written; the agent's own words never cross back.
     ("AgentToolResult", "tool"),

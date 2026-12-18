@@ -54,7 +54,7 @@ Read [the invariants](docs/explanation/invariants.md) for rationale; verify impl
 claims in source and guards before repeating them.
 
 - Pure packages (`comeni-core`, `comeni-flow`, `mendel-resolver`, `mendel-compiler`,
-  `mendel-authoring`, `wiener-core`, `dag-core`) do not perform network I/O. Keep adapters outside them.
+  `mendel-authoring`, `wiener-core`, `dag-core`, `comeni-report`) do not perform network I/O. Keep adapters outside them.
   Static and runtime purity guards provide partial coverage, not a security sandbox.
   Wiener receives time as an event rather than reading the clock inside its fold.
 - Registry proposals require human approval. Runtime resolution reads declared data;
@@ -115,6 +115,7 @@ compliance, call data anonymised, or promise cloud data handling that has not be
 | Sample inspection subprocesses | `packages/comeni-inspect/` |
 | Run-state fold / execution API and worker | `packages/wiener-core/`, `packages/wiener-api/` |
 | Shared graph layout / browser application | `packages/dag-core/`, `frontend/` |
+| The pipeline report: facts, one class per section, HTML and Markdown | `packages/comeni-report/` |
 | Architecture diagrams (LikeC4, C4 levels; `make architecture`) | `architecture/`, `packages/*/architecture.yml`, `tools/archmodel/` |
 | Services, images and developer commands | `docker-compose.yml`, `docker-compose.prod.yml`, `Dockerfile`, `Makefile` |
 

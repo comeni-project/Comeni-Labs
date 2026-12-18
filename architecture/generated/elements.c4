@@ -290,6 +290,27 @@ model {
           }
         }
       }
+      comeni_report = library 'comeni-report' {
+        #pure
+        description 'Turns a saved pipeline, and a run if there is one, into one readable report page.'
+        technology 'Library · Python'
+        style {
+          color shared
+        }
+        metadata {
+          package 'comeni-report'
+        }
+        report = component 'Report' {
+          description 'Facts from the pipeline, one section per heading, and the HTML and Markdown pages.'
+          technology 'Component · Python'
+          style {
+            color shared
+          }
+          metadata {
+            modules 'comeni_report.facts, comeni_report.wording'
+          }
+        }
+      }
       comeni_vendor = library 'comeni-vendor' {
         description 'Fetches a tool\'s source into a registry layer, checks it still matches its pin, and pins container images by digest.'
         technology 'Library · Python'

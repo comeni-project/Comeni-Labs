@@ -40,6 +40,7 @@ def test_the_goal_is_in_words(pipeline, stack):
     about = about_of(pipeline, stack.tools, stack.vocabulary, VERIFIED)
     assert len(about.goal) == len(pipeline.intent.want)
     assert all(word for word in about.goal)
+    assert len(about.inputs) == len(pipeline.facts.inputs)
 
 
 def test_a_pipeline_without_about_has_no_about_key(pipeline):

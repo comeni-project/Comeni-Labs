@@ -49,6 +49,8 @@ class About(BaseModel):
     registry: RegistryNote
     goal: list[Text]
     """What was asked for, in words: one entry per wanted type, in the order asked."""
+    inputs: list[Text] = Field(default_factory=list, exclude_if=lambda inputs: not inputs)
+    """What the data is, in words: one entry per input type, in the order given."""
 
 
 def tool_of(contract_id: str) -> str:
@@ -72,4 +74,5 @@ def about_of(pipeline: "Pipeline", tools: ToolCatalogue, vocab: Vocabulary,
         for key in used if (tool := tools.tools.get(key)) is not None
     ]
     return About(tools=notes, registry=registry,
-                 goal=[_goal_words(t, vocab) for t in pipeline.intent.want])
+                 goal=[_goal_words(t, vocab) for t in pipeline.intent.want],
+                 inputs=[vocab.names.get(i.type_id) or i.type_id for i in pipeline.facts.inputs])
