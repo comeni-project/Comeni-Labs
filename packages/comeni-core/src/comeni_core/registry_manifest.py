@@ -25,7 +25,9 @@ from comeni_core.declared.layered import PIECE_DECLARATIONS, PIECE_DIR
 SIGNER_ISSUER = "https://token.actions.githubusercontent.com"
 """GitHub Actions' OIDC issuer: the signature was made by a workflow run, not a person's key."""
 
-SIGNER_WORKFLOW = "https://github.com/comeni-project/comeni-registry/.github/workflows/sign-release.yml"
+SIGNER_WORKFLOW = (
+    "https://github.com/comeni-project/Comeni-Registry/.github/workflows/sign-release.yml")
+"""Spelled as the repository is named: a certificate's identity is compared exactly."""
 
 MANIFEST = "layer-manifest.json"
 BUNDLE = "layer-manifest.json.sigstore.json"
