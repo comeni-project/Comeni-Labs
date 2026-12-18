@@ -77,7 +77,7 @@ serves it for a kept draft and puts it in the bundle; Wiener serves it for a run
     put it in `about.py` as `tool_of` and make `brief.tool_of` import it). `goal`: for each
     `pipeline.intent.want` type, `TypeDeclaration.name or explain or id`, in `want` order.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```python
 def test_about_lists_each_used_tool_once_sorted(rnaseq_pipeline, tools, vocab):
@@ -106,10 +106,10 @@ Fixtures `tools`/`vocab` come from the registry stack the existing comeni-core/e
 (`mendel_resolver.layers` stack over `registry/`); `rnaseq_pipeline` from
 `tests/fixtures/pipeline/rnaseq-spine.yml`.
 
-- [ ] **Step 2: Run, expect FAIL** — `uv run pytest packages/comeni-core/tests/artifact/test_about.py -q` → ImportError on `about`.
-- [ ] **Step 3: Implement** the models, `about_of`, `SCHEMA_VERSION = 11`, migration, fixture bumps.
-- [ ] **Step 4: Run** `make test` → all pass (fixture bumps are what this catches).
-- [ ] **Step 5: Commit** `feat(core): pipeline.yml carries an about block for the report (schema 11)`
+- [x] **Step 2: Run, expect FAIL** — `uv run pytest packages/comeni-core/tests/artifact/test_about.py -q` → ImportError on `about`.
+- [x] **Step 3: Implement** the models, `about_of`, `SCHEMA_VERSION = 11`, migration, fixture bumps.
+- [x] **Step 4: Run** `make test` → all pass (fixture bumps are what this catches).
+- [x] **Step 5: Commit** `feat(core): pipeline.yml carries an about block for the report (schema 11)`
 
 ### Task 2: Mendel writes `about` when it keeps a pipeline
 
@@ -126,14 +126,14 @@ Fixtures `tools`/`vocab` come from the registry stack the existing comeni-core/e
   Mendel API: `RegistryNote(release=status.using, signature=status.signature or "not applicable")`.
   Compiler CLI: `RegistryNote(release=None, signature="not applicable")`.
 
-- [ ] **Step 1: Failing tests:** keeping a draft writes a `pipeline.yml` whose `about.tools` is
+- [x] **Step 1: Failing tests:** keeping a draft writes a `pipeline.yml` whose `about.tools` is
   non-empty and whose `about.registry.release` equals the followed tag (monkeypatch `status()`);
   `mendel build` of `examples/rnaseq.yml` writes `about` with `signature == "not applicable"`.
-- [ ] **Step 2: Run, expect FAIL** (no `about`).
-- [ ] **Step 3: Implement:** `pipeline.model_copy(update={"about": about_of(...)})` right after
+- [x] **Step 2: Run, expect FAIL** (no `about`).
+- [x] **Step 3: Implement:** `pipeline.model_copy(update={"about": about_of(...)})` right after
   `Pipeline.of` at both sites. The preview in `services/build.py` is not saved; leave it.
-- [ ] **Step 4: Run** the two tests and `make test`.
-- [ ] **Step 5: Commit** `feat: kept pipelines record their tools and registry release`
+- [x] **Step 4: Run** the two tests and `make test`.
+- [x] **Step 5: Commit** `feat: kept pipelines record their tools and registry release`
 
 ### Task 3: `comeni-report` package and its facts
 
@@ -168,14 +168,14 @@ Fixtures `tools`/`vocab` come from the registry stack the existing comeni-core/e
 - Reuse `mendel_compiler/report.py`'s `_who`, `_value`, `_choice`, `_decisions` logic as the
   starting point for `DecisionFact` (move, then adapt).
 
-- [ ] **Step 1: Failing tests:** `facts_of` on the rnaseq fixture with `about` gives decisions
+- [x] **Step 1: Failing tests:** `facts_of` on the rnaseq fixture with `about` gives decisions
   sorted by step order then `what`; every AI choice with `AiChoice.reviewed=True` has
   `checked=True`; a `Why.overrode` decision has `overrode` set; `facts_of` twice gives equal
   objects; `has_about` is False on a pipeline without `about`.
-- [ ] **Step 2: Run, expect FAIL.**
-- [ ] **Step 3: Implement** package, wiring, purity entry.
-- [ ] **Step 4: Run** `uv run pytest packages/comeni-report -q` and `make guards`.
-- [ ] **Step 5: Commit** `feat(report): comeni-report package and report facts`
+- [x] **Step 2: Run, expect FAIL.**
+- [x] **Step 3: Implement** package, wiring, purity entry.
+- [x] **Step 4: Run** `uv run pytest packages/comeni-report -q` and `make guards`.
+- [x] **Step 5: Commit** `feat(report): comeni-report package and report facts`
 
 ### Task 4: Sections
 
@@ -213,16 +213,16 @@ Fixtures `tools`/`vocab` come from the registry stack the existing comeni-core/e
   - Steps figure: `wiener_core.graph.graph_of(pipeline)` → `dag_core.layout.of(graph)` → inline
     SVG of boxes and arrows (labels = tool names), drawn in `steps.py`.
 
-- [ ] **Step 1: Failing tests:** each section returns `None` on a pipeline where it has nothing
+- [x] **Step 1: Failing tests:** each section returns `None` on a pipeline where it has nothing
   to say (no AI choices → no AI heads-up line; no person choices → `changes` is `None`; no run →
   `run` is `None`); with `changes` and `run` absent, table numbers in the built list are
   consecutive (Review Focus 2); a step with no `ToolNote` gets the no-description sentence and
   is absent from `references` (Review Focus 5); methods numbering matches references numbering.
-- [ ] **Step 2: Run, expect FAIL.**
-- [ ] **Step 3: Implement** one class per file; `build_sections(facts) -> list[SectionModel]`
+- [x] **Step 2: Run, expect FAIL.**
+- [x] **Step 3: Implement** one class per file; `build_sections(facts) -> list[SectionModel]`
   in `sections/__init__.py` runs `SECTIONS` with one `Numbering`.
-- [ ] **Step 4: Run** `uv run pytest packages/comeni-report -q`.
-- [ ] **Step 5: Commit** `feat(report): one class per report section`
+- [x] **Step 4: Run** `uv run pytest packages/comeni-report -q`.
+- [x] **Step 5: Commit** `feat(report): one class per report section`
 
 ### Task 5: Renderers and `build_report`
 
@@ -244,7 +244,7 @@ Fixtures `tools`/`vocab` come from the registry stack the existing comeni-core/e
   `pipeline.yml` embedded as a `data:text/yaml;base64,…` download link in "How to run it again";
   print CSS: sections break before `h2`, buttons hidden.
 
-- [ ] **Step 1: Failing tests:**
+- [x] **Step 1: Failing tests:**
   - golden: rnaseq fixture with `about`, `made_on=date(2026,12,18)`, `comeni_version="0.0.3"`,
     html and md each equal their golden file; two builds are identical.
   - jargon: rendered text (HTML stripped of tags) matches none of the Global Constraints terms
@@ -254,11 +254,11 @@ Fixtures `tools`/`vocab` come from the registry stack the existing comeni-core/e
   - no about: a v11 pipeline without `about` builds, shows the no-about heads-up, and its
     references list only Comeni (Review Focus 1).
   - offline: build under a socket that raises on connect (monkeypatch `socket.socket.connect`).
-- [ ] **Step 2: Run, expect FAIL.**
-- [ ] **Step 3: Implement;** generate goldens with a `--update-golden` style env flag the way
+- [x] **Step 2: Run, expect FAIL.**
+- [x] **Step 3: Implement;** generate goldens with a `--update-golden` style env flag the way
   `packages/mendel-compiler/tests/golden` does; read the goldens before committing them.
-- [ ] **Step 4: Run** `uv run pytest packages/comeni-report -q`.
-- [ ] **Step 5: Commit** `feat(report): HTML and Markdown renderers`
+- [x] **Step 4: Run** `uv run pytest packages/comeni-report -q`.
+- [x] **Step 5: Commit** `feat(report): HTML and Markdown renderers`
 
 ### Task 6: The report replaces `decisions.html`
 
@@ -280,13 +280,13 @@ Fixtures `tools`/`vocab` come from the registry stack the existing comeni-core/e
   omits the date), so two downloads of the same kept pipeline give the same zip (`bundle.of`
   docstring). The route passes today's date.
 
-- [ ] **Step 1: Failing tests:** the bundle contains `report.html` and no `decisions.html`;
+- [x] **Step 1: Failing tests:** the bundle contains `report.html` and no `decisions.html`;
   two `bundle.of` calls give identical bytes; `GET /pipeline/drafts/{id}/report` returns HTML
   containing the draft's name; `?format=md` returns Markdown; 404 when nothing is kept.
-- [ ] **Step 2: Run, expect FAIL.**
-- [ ] **Step 3: Implement;** regenerate client; update surface fixture and architecture.
-- [ ] **Step 4: Run** `make check`, `cd frontend && npx vitest run && npx tsc -b`.
-- [ ] **Step 5: Commit** `feat: the pipeline report replaces the decisions page`
+- [x] **Step 2: Run, expect FAIL.**
+- [x] **Step 3: Implement;** regenerate client; update surface fixture and architecture.
+- [x] **Step 4: Run** `make check`, `cd frontend && npx vitest run && npx tsc -b`.
+- [x] **Step 5: Commit** `feat: the pipeline report replaces the decisions page`
 
 ### Task 7: "How the run went" and Wiener's report route
 
@@ -310,13 +310,13 @@ Fixtures `tools`/`vocab` come from the registry stack the existing comeni-core/e
   `pipeline.yml`; `name` = the artifact's `name` or the first 12 characters of its
   `pipeline_digest`; `comeni_version = metadata.version("wiener-api")`; `made_on = date.today()`.
 
-- [ ] **Step 1: Failing tests:** section with a fixture overview (one failed row) gives the
+- [x] **Step 1: Failing tests:** section with a fixture overview (one failed row) gives the
   failed heads-up and the table; empty rows → "No step started." (Review Focus 4); route returns
   HTML for a run with a readable artifact, 404 for one without.
-- [ ] **Step 2: Run, expect FAIL.**
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Run** `make check`, vitest, tsc.
-- [ ] **Step 5: Commit** `feat: a run's report, with how the run went`
+- [x] **Step 2: Run, expect FAIL.**
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Run** `make check`, vitest, tsc.
+- [x] **Step 5: Commit** `feat: a run's report, with how the run went`
 
 ### Task 8: Docs and the browser check
 
@@ -326,12 +326,12 @@ Fixtures `tools`/`vocab` come from the registry stack the existing comeni-core/e
   the user how-to that mentions `decisions.html` (`git grep -l decisions.html docs`)
 - Modify: `docs/notes/now.md` (one line)
 
-- [ ] **Step 1:** `git grep -n "decisions.html\|decisionsReport"` → no hits outside the CHANGELOG history.
-- [ ] **Step 2:** `make dev`; keep a draft; open its report at desktop width and in print
+- [x] **Step 1:** `git grep -n "decisions.html\|decisionsReport"` → no hits outside the CHANGELOG history.
+- [x] **Step 2:** `make dev`; keep a draft; open its report at desktop width and in print
   preview; run it and open the run's report. Screenshot both; check heads-ups, figure, tables,
   copy button, embedded `pipeline.yml` download.
-- [ ] **Step 3:** `make check` and `make guards` green; `make doc-sizes` green.
-- [ ] **Step 4: Commit** `docs: the pipeline report`
+- [x] **Step 3:** `make check` and `make guards` green; `make doc-sizes` green.
+- [x] **Step 4: Commit** `docs: the pipeline report`
 
 ## Rulings made while planning
 
@@ -346,3 +346,24 @@ Fixtures `tools`/`vocab` come from the registry stack the existing comeni-core/e
 - **Ruling:** Comeni version and date made are passed in by the routes, keeping the package pure.
 - **Ruling:** the bundle's report carries no date (`made_on=None`), so the zip stays
   deterministic; the served report shows today's date.
+
+## Deviations (recorded while executing, 2026-12-18)
+
+- **No 10 → 11 migration** (the user's call): nobody had sessions to carry. Old migration tests
+  check upgraded JSON instead of opening a session; v10 dev data no longer opens.
+- `about` also carries `inputs` (the data's types in words); `ReportInputs` carries
+  `pipeline_text` (the file as written, embedded in the page).
+- Sections hand renderers ordered `blocks`, not separate paragraph/table/figure lists. The step
+  diagram is laid out in the facts layer.
+- Containers drop their `@sha256` digest in reader text; tool choices read "Tool version"; two
+  steps of one tool are told apart ("STAR (align)").
+- Heads-ups always render, saying when nothing needs checking (#619's "said, not left out"). A
+  person's choices are listed once, under What you changed.
+- The internal-terms test covers the report's own words. Recorded engine reasons are quoted
+  verbatim and can still hold internal terms; rewording them is separate work.
+- The #619/#625 guarantees moved to `packages/comeni-report/tests/test_report_page.py`.
+- The live walk found the inline stylesheet HTML-escaped and phone tables squeezed (both fixed);
+  the final review found run, decision-record and checked-AI-step defects (fixed, each with a
+  test). Deferred minors: Markdown escapes only `<`, `>` and `|`; homepage links are not
+  scheme-checked; Choices can show only its intro; the run page's Report link sends no token;
+  an old run's Report opens a bare 404.
