@@ -26,10 +26,13 @@ class Verify(Protocol):
     def __call__(self, data: bytes, bundle: bytes, identity: str, issuer: str) -> None: ...
 
 
-def sigstore_verify(data: bytes, bundle: bytes, identity: str, issuer: str) -> None:
-    """Sigstore's own check: the certificate chain, the transparency log and the signer."""
+def sigstore_verify(data: bytes, bundle: bytes, identity: str, issuer: str, *,
+                    trusted_root: Path | None = None) -> None:
+    """Sigstore's own check: the certificate chain, the transparency log and the signer.
+    `trusted_root` is for tests, which verify a recorded bundle offline against a recorded trust
+    root; production fetches Sigstore's current one."""
     from sigstore.errors import Error as SigstoreError
-    from sigstore.models import Bundle
+    from sigstore.models import Bundle, TrustedRoot
     from sigstore.verify import Verifier, policy
 
     try:
@@ -37,10 +40,16 @@ def sigstore_verify(data: bytes, bundle: bytes, identity: str, issuer: str) -> N
     except Exception as error:  # noqa: BLE001 — any unreadable bundle is simply not a signature
         raise Untrusted(f"the signature is not a Sigstore bundle: {error}") from None
     try:
-        Verifier.production().verify_artifact(
+        verifier = (Verifier(trusted_root=TrustedRoot.from_file(str(trusted_root)))
+                    if trusted_root else Verifier.production())
+        verifier.verify_artifact(
             data, parsed, policy.Identity(identity=identity, issuer=issuer))
     except (SigstoreError, policy.VerificationError) as error:
         raise Untrusted(f"the signature does not verify for {identity}: {error}") from None
+    except Exception as error:  # noqa: BLE001 — a check that cannot run vouches for nothing
+        # Sigstore's trust root could not be fetched or kept (no network, no writable cache):
+        # recorded as the reason, never raised, so following releases carries on.
+        raise Untrusted(f"the signature could not be checked: {error}") from None
 
 
 def verified(manifest: bytes, bundle: bytes, tag: str,

@@ -5,12 +5,12 @@ parser for its output, and lists where it runs: the **server**, over an upload's
 conversation, and the **pipeline**, as a step over all the data during the run. This index is
 what the conversation offers an upload from, and what the docs' *where it runs* table lists.
 
-**Trusted layers only run code here.** A piece from a layer the operator has not named in
-`MENDEL_TRUSTED_LAYERS` is listed, marked untrusted, and never run on this server. **And only
-code the registry signed** (#661): before a piece is offered to run, its folder is checked
-against the signed manifest of the release in use. Under `MENDEL_REGISTRY_SIGNATURES=require` a
-piece that differs, or that no verified release vouches for, is left out; under `warn` it is
-kept and the reason is logged once.
+**Only the release in use brings code** (layer 0): a piece from any other layer is listed,
+marked untrusted, and never run on this server. **And only code the registry signed** (#661):
+before a piece is offered to run, its folder is checked against the signed manifest of the
+release in use. Under `MENDEL_REGISTRY_SIGNATURES=require` (the default) a piece that differs,
+or that no verified release vouches for, is left out; under `warn` it is kept and the reason is
+logged once.
 """
 
 import logging
@@ -40,7 +40,7 @@ class Measurer(BaseModel):
 
 
 def _trusted(catalogue: InspectionCatalogue, key: str) -> bool:
-    return catalogue.origin.get(key) in settings.trusted_layers
+    return catalogue.origin.get(key) == 0
 
 
 def index(stack) -> list[Measurer]:

@@ -57,11 +57,13 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 - `mendel-api` reaches the agent only through `mendel_api.agent_hook`; the app and the worker
   refuse to start if no agent was composed in (`mendel_api.main.create_app` now takes the
   agent's routers, mounts and lifespans from its caller).
-- **Registry releases are checked for the registry's signature** (#661): Sigstore, keyless, made
-  by `comeni-registry`'s release workflow for that tag. Following a release checks its signature
-  and its files, and every piece is checked against the signed manifest before it runs on the
-  server. `MENDEL_REGISTRY_SIGNATURES=warn` (the default for now) runs unsigned code and says so;
-  `require` refuses it. Settings says whether the release in use is signed.
+- **Registry code runs only if the registry signed it** (#661): Sigstore, keyless, made by
+  `comeni-registry`'s release workflow for that tag (v0.9.1 is the first). Following a release
+  checks its signature and its files, and every piece is checked against the signed manifest
+  before it runs on the server. Settings says whether the release in use is signed.
+- **Breaking:** `MENDEL_REGISTRY_SIGNATURES=require` is the default, and production's Compose file
+  pins it. `warn` runs a developer's unsigned checkout and says so. `MENDEL_TRUSTED_LAYERS` is
+  removed (a set value is ignored with a warning): only the release in use brings code.
 
 ### mendel-forge
 

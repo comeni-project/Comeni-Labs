@@ -16,6 +16,8 @@ services:
     # The API is public here and Mendel has no accounts, so MCP needs its token (#463).
     environment:
       MENDEL_MCP_TOKEN: ${MENDEL_MCP_TOKEN:?Set MENDEL_MCP_TOKEN to serve MCP in production}
+      # Pinned, not read from .env: unsigned registry code never runs in production (#661).
+      MENDEL_REGISTRY_SIGNATURES: require
     volumes: !override
       - ./.run/registry:/app/registry
       - ./.run/registries:/app/registries:ro
@@ -27,6 +29,8 @@ services:
       - ${COMENI_REFERENCE_ROOT:-${PWD}/.run/references}:${COMENI_REFERENCE_ROOT:-${PWD}/.run/references}:ro
     command: sh -c "cd packages/mendel-api && alembic upgrade head && cd /app && exec uvicorn mendel_agent.main:app --host 0.0.0.0 --port 8000"
   mendel-worker:
+    environment:
+      MENDEL_REGISTRY_SIGNATURES: require
     volumes: !override
       - ./.run/registry:/app/registry
       - ./.run/registries:/app/registries
@@ -36,6 +40,8 @@ services:
       - ${COMENI_DATA_ROOT:-${PWD}/.run/data}:${COMENI_DATA_ROOT:-${PWD}/.run/data}:ro
       - ${COMENI_REFERENCE_ROOT:-${PWD}/.run/references}:${COMENI_REFERENCE_ROOT:-${PWD}/.run/references}
   ai-worker:
+    environment:
+      MENDEL_REGISTRY_SIGNATURES: require
     volumes: !override
       - ./.run/registry:/app/registry
       - ./.run/registries:/app/registries:ro

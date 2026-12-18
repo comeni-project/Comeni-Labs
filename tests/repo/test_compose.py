@@ -687,3 +687,37 @@ def test_forget_names_only_services_the_base_has(base):
     parsed = yaml.load((ROOT / "docker-compose.forget.yml").read_text(), Loader=_TolerantLoader)
     assert parsed.get("services")
     assert set(parsed["services"]) <= set(base["services"])
+
+
+def test_prod_requires_signed_registry_code_whatever_dotenv_says(tmp_path):
+    """Registry code runs on the server only if the registry signed it (#661). Dev may say
+    `warn` in its `.env` to run an unsigned checkout; production pins `require` on every service
+    that can run a piece, so a stray `.env` line cannot weaken it."""
+    result = configuration(tmp_path, production=True, token="synthetic-test-token",
+                           extra_env={"MENDEL_REGISTRY_SIGNATURES": "warn"})
+    assert result.returncode == 0, result.stderr
+    services = json.loads(result.stdout)["services"]
+    runners = ("api", "mendel-worker", "ai-worker")
+    assert all(name in services for name in runners)
+    for name in runners:
+        assert env_of(services[name]).get("MENDEL_REGISTRY_SIGNATURES") == "require", name
+
+
+def test_dev_passes_the_signature_mode_through_and_requires_by_default(tmp_path):
+    def mode(extra):
+        result = configuration(tmp_path, extra_env=extra)
+        assert result.returncode == 0, result.stderr
+        return env_of(json.loads(result.stdout)["services"]["api"]).get(
+            "MENDEL_REGISTRY_SIGNATURES")
+
+    assert mode({}) == "require"
+    assert mode({"MENDEL_REGISTRY_SIGNATURES": "warn"}) == "warn"
+
+
+def test_the_worker_can_keep_sigstores_trust_root(base):
+    """The services run as a user whose home is `/`, which it cannot write; Sigstore keeps its
+    trust root in the XDG cache and data folders, so following a signed release failed with
+    `PermissionError: '/.cache'` on the dev stack (#661). They point somewhere writable."""
+    worker = env_of(base["services"]["mendel-worker"])
+    for name in ("XDG_CACHE_HOME", "XDG_DATA_HOME"):
+        assert str(worker.get(name) or "").startswith("/tmp/"), name

@@ -187,16 +187,15 @@ workflow, with [Sigstore](https://www.sigstore.dev/) and no key anyone holds. Wh
 a release it checks the signature and that the downloaded files match what was signed. Before a
 piece runs, it checks that piece's files again.
 
-**Settings → Registry & sources** says whether the release in use is signed. The setting
-`MENDEL_REGISTRY_SIGNATURES` says what happens when it is not:
+**Settings → Registry & sources** says whether the release in use is signed. A piece runs only
+if it is: a newer release that is not signed is not switched to, and a piece whose files differ
+from what was signed is never offered to run. Releases from before v0.9.1 are unsigned, and only
+the release in use brings code: your installation's own layer holds learned rules, never code.
 
-- `warn` (the default for now) uses the release anyway, says so, and logs each piece it could not
-  vouch for.
-- `require` never runs a piece that the signed release does not vouch for. A newer release that
-  is not signed is not switched to.
-
-Releases from before signing began are unsigned. Use `require` once your installation follows a
-signed release.
+If you work on pieces in a registry checkout of your own, set `MENDEL_REGISTRY_SIGNATURES=warn`
+in `.env` to run its unsigned code: Mendel runs it, says so in Settings, and logs each piece it
+could not vouch for. Production's Compose file ignores that line and always requires the
+signature. `MENDEL_TRUSTED_LAYERS` is gone.
 
 ## Declare a new type family
 

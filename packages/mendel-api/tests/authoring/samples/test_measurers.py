@@ -45,15 +45,15 @@ def test_a_tool_measurer_is_listed_with_its_tool(tmp_path):
     assert measurer.runs == ["pipeline"]
 
 
-def test_a_piece_from_an_untrusted_layer_is_listed_and_not_usable(monkeypatch):
-    from mendel_api.settings import settings
-
-    monkeypatch.setattr(settings, "trusted_layers", [])
-    stack = registry.stack()
-    listed = measurers.index(stack)
+def test_a_piece_from_another_layer_is_listed_and_not_usable(tmp_path):
+    """Only the release in use (layer 0) brings code (#661): an overlay's piece is listed,
+    marked untrusted, and never offered to run."""
+    stack = _overlay(tmp_path, "overlay_length", (
+        "declares: measurer\nid: overlay_length\nversion: 1.0.0\nmeasures: read_length\n"
+        "by: code\nrecord: sequence\nentry: piece/overlay_length.py\nruns: [server]\n"))
+    listed = [m for m in measurers.index(stack) if "overlay_length@" in m.by]
     assert listed and all(not m.trusted for m in listed)
-    usable = measurers.usable_pieces(stack)
-    assert usable.formats == {} and usable.codecs == {} and usable.measurers == {}
+    assert "overlay_length" not in measurers.usable_pieces(stack).measurers
 
 
 def test_the_index_is_in_a_stable_order():

@@ -104,10 +104,11 @@ def test_a_bomb_is_unreadable():
     assert got.outcome == "unreadable" and got.reason == "too large unpacked"
 
 
-def test_a_piece_from_an_untrusted_layer_never_runs(monkeypatch):
+def test_unsigned_registry_code_never_runs(monkeypatch):
+    """The test registry is a checkout nothing signed: under `require` none of its code runs."""
     from mendel_api.settings import settings
 
-    monkeypatch.setattr(settings, "trusted_layers", [])
+    monkeypatch.setattr(settings, "registry_signatures", "require")
     got = inspect.inspect_sample(_files("few"), registry.stack())
     assert got.outcome == "no_inspector"
 
@@ -172,7 +173,6 @@ def test_a_format_that_runs_elsewhere_is_not_usable_here(tmp_path, monkeypatch):
 
     pieces, _ = _pieces(tmp_path, {}, runs="browser")
     origin = {key: 0 for key in pieces.origin}
-    monkeypatch.setattr(measurers.settings, "trusted_layers", {0})
 
     class Stack:
         inspection = pieces.model_copy(update={"origin": origin})
