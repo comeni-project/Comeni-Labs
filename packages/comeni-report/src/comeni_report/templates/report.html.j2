@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ title }}</title>
+<style>
+{{ css }}</style>
+</head>
+<body>
+<main>
+<h1>{{ title }}</h1>
+<p class="meta">{{ meta }}</p>
+{% macro cell(c) -%}
+{%- if c.kind == "link" %}<a href="{{ c.href }}">{{ c.text }}</a>
+{%- elif c.kind == "code" %}<code>{{ c.text }}</code>
+{%- else %}{{ c.text }}{% endif -%}
+{%- endmacro %}
+{% for section in sections %}
+<section id="{{ section.key }}">
+<h2>{{ section.heading }}</h2>
+{% for b in section.blocks %}
+{% if b.kind == "paragraph" %}
+{% if b.copyable %}
+<p class="copyable" id="copy-{{ section.key }}">{{ b.text }}</p>
+<div class="tools"><button type="button" data-copy="copy-{{ section.key }}">Copy</button></div>
+{% else %}
+<p>{{ b.text }}</p>
+{% endif %}
+{% elif b.kind == "subheading" %}
+<h3>{{ b.text }}</h3>
+{% elif b.kind == "items" %}
+<{{ "ol" if b.numbered else "ul" }}>
+{% for item in b.items %}
+<li>{% for c in item %}{{ cell(c) }}{{ " " if not loop.last }}{% endfor %}</li>
+{% endfor %}
+</{{ "ol" if b.numbered else "ul" }}>
+{% elif b.kind == "table" %}
+<p class="cap"><strong>Table {{ b.number }}.</strong> {{ b.caption }}</p>
+<div class="scroll"><table>
+<thead><tr>{% for h in b.head %}<th scope="col">{{ h }}</th>{% endfor %}</tr></thead>
+<tbody>
+{% for row in b.rows %}
+<tr>{% for c in row %}<td>{{ cell(c) }}</td>{% endfor %}</tr>
+{% endfor %}
+</tbody>
+</table></div>
+{% elif b.kind == "figure" %}
+<figure>{{ b.svg | safe }}<figcaption><strong>Figure {{ b.number }}.</strong> {{ b.caption }}</figcaption></figure>
+{% elif b.kind == "definitions" %}
+<dl class="defs">{% for term, meaning in b.terms %}<dt>{{ term }}</dt><dd>{{ meaning }}</dd>{% endfor %}</dl>
+{% elif b.kind == "download" %}
+<div class="tools"><a href="data:{{ b.mime }};base64,{{ b.text | b64 }}" download="{{ b.filename }}">{{ b.label }}</a></div>
+{% endif %}
+{% endfor %}
+</section>
+{% endfor %}
+</main>
+<script>
+document.querySelectorAll("[data-copy]").forEach(function (button) {
+  button.addEventListener("click", function () {
+    navigator.clipboard.writeText(document.getElementById(button.dataset.copy).textContent);
+    button.textContent = "Copied";
+  });
+});
+</script>
+</body>
+</html>

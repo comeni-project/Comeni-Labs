@@ -1,0 +1,45 @@
+:root { color-scheme: light; --ink: #1d1f1c; --ink-2: #545a52; --line: #d9ddd5; --surface: #fff;
+  --page: #f6f7f4; --accent: #1A4F7A; --flag: #8a4b00; --flag-bg: #fff4e5; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink);
+  font: 16px/1.6 Georgia, "Source Serif 4", "Times New Roman", serif; }
+main { max-width: 50rem; margin: 2.5rem auto 4rem; background: var(--surface); padding: 3.5rem 4rem;
+  border: 1px solid var(--line); }
+h1 { font-size: 1.9rem; line-height: 1.2; margin: 0 0 .35rem; }
+.meta, .cap, table, .defs, .tools { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+.meta { color: var(--ink-2); font-size: 14px; margin: 0 0 1.5rem; }
+h2 { font-size: 1.3rem; margin: 2.4rem 0 .8rem; padding-bottom: .3rem;
+  border-bottom: 1px solid var(--line); }
+h3 { font-size: 1.05rem; font-style: italic; margin: 1.4rem 0 .4rem; }
+p { margin: .5rem 0; }
+a { color: var(--accent); }
+code { font: 12.5px/1.4 ui-monospace, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+section#heads-up ul { background: var(--flag-bg); border-left: 3px solid var(--flag);
+  padding: .8rem 1rem .8rem 2rem; margin: 0; }
+section#heads-up li { margin: .2rem 0; }
+ol, ul { padding-left: 1.4rem; }
+li { margin: .3rem 0; }
+.cap { font-size: 13px; color: var(--ink-2); margin: 1rem 0 .3rem; }
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+th, td { text-align: left; vertical-align: top; padding: .35rem .5rem; }
+thead th { font-weight: 600; border-top: 1.5px solid #111; border-bottom: 1px solid #111; }
+tbody tr:last-child td { border-bottom: 1.5px solid #111; }
+tbody td { border-top: 1px solid var(--line); }
+figure { margin: 1rem 0; }
+figcaption { font: 13px/1.45 system-ui, sans-serif; color: var(--ink-2); margin-top: .4rem; }
+.defs { font-size: 13.5px; color: var(--ink-2); display: grid; grid-template-columns: max-content 1fr;
+  gap: .1rem .8rem; margin: .6rem 0; }
+.defs dt { font-weight: 600; color: var(--ink); } .defs dd { margin: 0; }
+.copyable { background: #F5F5F2; padding: 1rem 1.1rem; }
+.tools { display: flex; gap: .6rem; margin: .5rem 0; font-size: 14px; }
+.tools a, .tools button { font: inherit; padding: .35rem .8rem; border: 1px solid #999;
+  background: #fff; color: var(--ink); text-decoration: none; cursor: pointer; }
+@media (max-width: 720px) { main { padding: 1.5rem 1.1rem; margin: 0; border: 0; } }
+@media print {
+  body { background: #fff; font-size: 11pt; } main { max-width: none; margin: 0; padding: 0; border: 0; }
+  @page { margin: 18mm 16mm; }
+  h2 { break-after: avoid; } section { break-inside: auto; } tr, figure { break-inside: avoid; }
+  .tools { display: none !important; }
+  a[href^="http"]::after { content: " <" attr(href) ">"; font-size: 9pt; color: #555; }
+}

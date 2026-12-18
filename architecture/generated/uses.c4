@@ -415,6 +415,8 @@ model {
   comeni.lib.comeni_report.facts -[uses]-> comeni.lib.comeni_core.plan 'imports AtRun, Coverage, Tier and 1 more'
   comeni.lib.comeni_report.facts -[uses]-> comeni.lib.dag_core.layout 'imports layout_of, of'
   comeni.lib.comeni_report.facts -[uses]-> comeni.lib.wiener_core.derived_views 'imports graph_of, ProcessRow'
+  comeni.lib.comeni_report.render -[uses]-> comeni.lib.comeni_report.facts 'imports facts_of, ReportInputs'
+  comeni.lib.comeni_report.render -[uses]-> comeni.lib.comeni_report.sections 'imports build_sections, Cell, SectionModel'
   comeni.lib.comeni_report.sections -[uses]-> comeni.lib.comeni_report.facts 'imports AI, DecisionFact, Diagram and 10 more'
   comeni.lib.comeni_vendor.cli -[uses]-> comeni.lib.comeni_core.diagnostics 'imports coded'
   comeni.lib.comeni_vendor.cli -[uses]-> comeni.lib.comeni_vendor.images 'imports ImageError, pin_containers'

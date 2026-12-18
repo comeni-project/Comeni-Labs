@@ -320,6 +320,16 @@ model {
             modules 'comeni_report.sections, comeni_report.sections.base, comeni_report.sections.heads_up, comeni_report.sections.inputs, comeni_report.sections.steps, comeni_report.sections.choices, comeni_report.sections.changes, comeni_report.sections.settings, comeni_report.sections.tools, comeni_report.sections.run, comeni_report.sections.methods, comeni_report.sections.references, comeni_report.sections.rerun, comeni_report.sections.closing'
           }
         }
+        render = component 'Renderers' {
+          description 'Lays the sections out as one self-contained HTML page or as Markdown.'
+          technology 'Component · Python'
+          style {
+            color shared
+          }
+          metadata {
+            modules 'comeni_report.build, comeni_report.render, comeni_report.render.html, comeni_report.render.markdown'
+          }
+        }
       }
       comeni_vendor = library 'comeni-vendor' {
         description 'Fetches a tool\'s source into a registry layer, checks it still matches its pin, and pins container images by digest.'
