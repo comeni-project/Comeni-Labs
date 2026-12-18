@@ -107,15 +107,17 @@ def test_nothing_kept_is_not_an_empty_bundle(monkeypatch, tmp_path):
         bundle.of("never-kept")
 
 
-# ---------------- the decisions report (#619) ----------------
+# ---------------- the pipeline report (replaces the decisions page, #619) ----------------
 
 
-def test_the_bundle_carries_the_decisions_report(kept, tmp_path):
-    from mendel_compiler import pipeline_file, report
-
-    pipeline = pipeline_file.load(tmp_path / kept / pipeline_file.FILENAME)
+def test_the_bundle_carries_the_pipeline_report(kept):
     with zipfile.ZipFile(io.BytesIO(bundle.of(kept))) as zf:
-        assert zf.read("decisions.html").decode() == report.render(pipeline)
+        names = zf.namelist()
+        page = zf.read("report.html").decode()
+    assert "decisions.html" not in names
+    assert page.startswith("<!doctype html>")
+    assert "Our choices" in page
+    assert "made " not in page.split("</p>", 2)[1], "the bundle's report carries no date"
 
 
 def test_the_report_is_served_on_its_own(kept):
@@ -123,11 +125,14 @@ def test_the_report_is_served_on_its_own(kept):
     from mendel_agent.main import create_app
 
     client = TestClient(create_app(), raise_server_exceptions=False)
-    served = client.get(f"/api/pipeline/drafts/{kept}/decisions")
+    served = client.get(f"/api/pipeline/drafts/{kept}/report")
     assert served.status_code == 200, served.text
     assert served.headers["content-type"].startswith("text/html")
-    assert served.text == bundle.decisions(kept)
-    assert "Flagged for review" in served.text
+    assert "Heads-ups" in served.text and "pipeline.yml" in served.text
+    markdown = client.get(f"/api/pipeline/drafts/{kept}/report", params={"format": "md"})
+    assert markdown.status_code == 200
+    assert markdown.headers["content-type"].startswith("text/markdown")
+    assert "## Our choices" in markdown.text
 
 
 def test_no_report_for_nothing_kept(monkeypatch, tmp_path):
@@ -136,4 +141,4 @@ def test_no_report_for_nothing_kept(monkeypatch, tmp_path):
 
     monkeypatch.setattr(bundle, "_directory", lambda draft_id: tmp_path / draft_id)
     client = TestClient(create_app(), raise_server_exceptions=False)
-    assert client.get("/api/pipeline/drafts/never-kept/decisions").status_code == 404
+    assert client.get("/api/pipeline/drafts/never-kept/report").status_code == 404

@@ -183,16 +183,17 @@ export function PipelineFile({
             )}
             <Secondary onClick={download} disabled={text === null} aria-label="Download pipeline.yml"
                        title="Download pipeline.yml">Download</Secondary>
-            {/* The kept pipeline, as the zip that runs its own test, and every choice in it as a
-                page that prints to PDF (issue 619). The server names both files. */}
+            {/* The kept pipeline, as the zip that runs its own test, and its report: what it does,
+                every choice and who made it, what to cite, as a page that prints to PDF. The
+                server names both files. */}
             {kept && draftId && (
               <>
                 <SecondaryLink href={`/api/pipeline/drafts/${draftId}/bundle`} download
                                aria-label="Download the kept pipeline as a zip"
                                title="The kept pipeline, its Nextflow and a test you can run">Zip</SecondaryLink>
-                <SecondaryLink href={`/api/pipeline/drafts/${draftId}/decisions`} target="_blank" rel="noopener"
-                               aria-label="Open the decisions report"
-                               title="Every choice, who made it and why; prints to PDF">Decisions</SecondaryLink>
+                <SecondaryLink href={`/api/pipeline/drafts/${draftId}/report`} target="_blank" rel="noopener"
+                               aria-label="Open the pipeline report"
+                               title="What it does, every choice and who made it, what to cite; prints to PDF">Report</SecondaryLink>
               </>
             )}
             {aside && (

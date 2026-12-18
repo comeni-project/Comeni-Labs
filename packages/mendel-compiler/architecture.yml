@@ -29,8 +29,8 @@ components:
     modules: [mendel_compiler.pipeline_file, mendel_compiler.orchestrate]
   documents:
     title: Documents
-    description: The decisions report, the README a downloaded pipeline carries, and the tool pages.
-    modules: [mendel_compiler.report, mendel_compiler.readme, mendel_compiler.tool_docs]
+    description: The README a downloaded pipeline carries, and the tool pages.
+    modules: [mendel_compiler.readme, mendel_compiler.tool_docs]
   cli:
     title: Command line
     description: The mendel command - build, upgrade, emit, publish, lint, conformance, docs, explain.

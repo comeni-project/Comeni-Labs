@@ -457,11 +457,6 @@
   ],
   [
    "GET",
-   "/api/pipeline/drafts/{draft_id}/decisions",
-   "decisionsReport"
-  ],
-  [
-   "GET",
    "/api/pipeline/drafts/{draft_id}/emitted",
    "emittedPipeline"
   ],
@@ -474,6 +469,11 @@
    "POST",
    "/api/pipeline/drafts/{draft_id}/keep",
    "keepDraft"
+  ],
+  [
+   "GET",
+   "/api/pipeline/drafts/{draft_id}/report",
+   "pipelineReport"
   ],
   [
    "POST",

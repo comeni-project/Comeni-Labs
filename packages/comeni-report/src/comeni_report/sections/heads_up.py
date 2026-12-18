@@ -4,6 +4,10 @@ from comeni_report.facts import ReportFacts
 from comeni_report.sections.base import Items, Numbering, SectionModel, Text, plural
 from comeni_report.wording import AI, IN_THE_RUN, UNDECIDED
 
+NOTHING = ("Nothing here needs checking: every choice was made by a rule, by your inputs, or by "
+           "a person.")
+"""Said, not left out (#619): an empty list would read as a page that forgot to look."""
+
 NO_ABOUT = "Tool details were not recorded for this pipeline; build it again to include them."
 
 
@@ -15,7 +19,7 @@ class HeadsUp:
     key = "heads-up"
     heading = "Heads-ups"
 
-    def build(self, facts: ReportFacts, numbers: Numbering) -> SectionModel | None:
+    def build(self, facts: ReportFacts, numbers: Numbering) -> SectionModel:
         lines: list[str] = []
         ai = [d for d in facts.decisions if d.group == AI and not d.checked]
         if ai:
@@ -45,7 +49,5 @@ class HeadsUp:
                          f"{facts.registry.signature}.")
         lines += [f"{tool}: its source could not be checked against its description."
                   for tool in facts.unverified]
-        if not lines:
-            return None
         return SectionModel(key=self.key, heading=self.heading,
-                            blocks=[Items(items=[[Text(text=line)] for line in lines])])
+                            blocks=[Items(items=[[Text(text=line)] for line in lines or [NOTHING]])])

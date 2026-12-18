@@ -504,13 +504,13 @@ model {
           }
         }
         documents = component 'Documents' {
-          description 'The decisions report, the README a downloaded pipeline carries, and the tool pages.'
+          description 'The README a downloaded pipeline carries, and the tool pages.'
           technology 'Component · Python'
           style {
             color mendel
           }
           metadata {
-            modules 'mendel_compiler.report, mendel_compiler.readme, mendel_compiler.tool_docs'
+            modules 'mendel_compiler.readme, mendel_compiler.tool_docs'
           }
         }
         cli = component 'Command line' {

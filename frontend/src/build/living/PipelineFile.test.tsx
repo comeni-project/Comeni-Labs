@@ -173,20 +173,20 @@ describe("the file itself", () => {
     expect(screen.getByRole("tab", { name: "as kept" })).toBeEnabled();
   });
 
-  it("offers the kept pipeline as a zip and its decisions report, once it is kept (issue 619)", () => {
+  it("offers the kept pipeline as a zip and its report, once it is kept", () => {
     file({ kept: true });
     const zip = screen.getByRole("link", { name: "Download the kept pipeline as a zip" });
     expect(zip).toHaveAttribute("href", "/api/pipeline/drafts/d1/bundle");
     expect(zip).toHaveAttribute("download");
-    const report = screen.getByRole("link", { name: "Open the decisions report" });
-    expect(report).toHaveAttribute("href", "/api/pipeline/drafts/d1/decisions");
+    const report = screen.getByRole("link", { name: "Open the pipeline report" });
+    expect(report).toHaveAttribute("href", "/api/pipeline/drafts/d1/report");
     expect(report).toHaveAttribute("target", "_blank");
   });
 
   it("offers neither before the pipeline is kept", () => {
     file();
     expect(screen.queryByRole("link", { name: "Download the kept pipeline as a zip" })).toBeNull();
-    expect(screen.queryByRole("link", { name: "Open the decisions report" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Open the pipeline report" })).toBeNull();
   });
 
   it("says why there is no file when the preview is outdated", () => {

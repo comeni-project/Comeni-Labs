@@ -15,7 +15,7 @@ artifact. **The artifact is the pipeline**, and everything else in the zip is de
 
 **An allowlist, not a sweep.** The draft directory accumulates `work/`, `.nextflow.log` and
 whatever a stub gate materialised, none of which is the pipeline. The archive holds the four
-entries §12's diagram names, plus what makes a download usable on its own (#619): a README,
+entries §12's diagram names, plus what makes a download usable on its own (#619): a README, the pipeline report,
 and the `test` profile's samplesheet when there is one. That is the same reason
 `declared_entries()` replaced a `rglob("*")` when the registry became a submodule: a directory
 grows things nobody chose. Each added entry is derived from `pipeline.yml`, like the rest.
@@ -24,10 +24,15 @@ grows things nobody chose. Each added entry is derived from `pipeline.yml`, like
 import io
 import zipfile
 from collections.abc import Iterable
+from datetime import date
+from importlib import metadata
 from pathlib import Path
+from typing import Literal
 
 from comeni_core.artifact.pipeline import Pipeline
-from mendel_compiler import pipeline_file, readme, report
+from comeni_report.build import build_report
+from comeni_report.facts import ReportInputs
+from mendel_compiler import pipeline_file, readme
 from mendel_compiler.emit import emit, emit_config, test_profile_missing
 from mendel_compiler.inputs import form_of
 
@@ -64,13 +69,24 @@ def of(draft_id: str) -> bytes:
     ])
 
 
-def decisions(draft_id: str) -> str:
-    """The kept pipeline's decisions report (#619), the page the bundle carries as
-    `decisions.html`. Raises `KeyError` when nothing has been kept under this id."""
+def report_of(artifact: str, pipeline: Pipeline, *, name: str = "", made_on: date | None = None,
+              fmt: Literal["html", "md"] = "html") -> str:
+    """The pipeline report from the saved file's text and its pipeline. Without a date it is the
+    same page whenever it is made, which is what a deterministic archive needs."""
+    return build_report(ReportInputs(pipeline=pipeline, name=name,
+                                     comeni_version=metadata.version("mendel-api"),
+                                     made_on=made_on, pipeline_text=artifact), fmt)
+
+
+def report(draft_id: str, *, name: str = "", made_on: date | None = None,
+           fmt: Literal["html", "md"] = "html") -> str:
+    """The kept pipeline's report, the page the bundle carries as `report.html`. Raises
+    `KeyError` when nothing has been kept under this id."""
     artifact = _directory(draft_id) / pipeline_file.FILENAME
     if not artifact.is_file():
         raise KeyError(draft_id)
-    return report.render(pipeline_file.load(artifact))
+    text = artifact.read_text()
+    return report_of(text, pipeline_file.load(artifact), name=name, made_on=made_on, fmt=fmt)
 
 
 def archive(artifact: str, pipeline: Pipeline,
@@ -83,7 +99,7 @@ def archive(artifact: str, pipeline: Pipeline,
         _write(zipped, "main.nf", emit(pipeline))
         _write(zipped, "nextflow.config", emit_config(pipeline))
         _write(zipped, "README.md", readme.render(pipeline))
-        _write(zipped, readme.DECISIONS, report.render(pipeline))
+        _write(zipped, readme.REPORT, report_of(artifact, pipeline))
         # Pinned public URLs, never anybody's samples: the file the `test` profile names, which
         # only the gate used to write, so a downloaded zip could not run its own test.
         if not test_profile_missing(pipeline):

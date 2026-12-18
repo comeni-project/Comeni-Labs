@@ -730,7 +730,10 @@ export interface components {
         };
         /** Body_uploadArtifact */
         Body_uploadArtifact: {
-            /** Bundle */
+            /**
+             * Bundle
+             * Format: binary
+             */
             bundle: string;
             /**
              * Name

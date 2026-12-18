@@ -69,7 +69,7 @@ def test_an_unchecked_ai_choice_is_a_heads_up_and_a_checked_one_is_not(example):
     assert "1 choice was made by the AI" in _text(_sections(changed)["heads-up"])
     checked = changed.model_copy(update={"ai_choices": [AiChoice(
         node="star_align", what=f"set {setting.name} to {setting.value}", reviewed=True)]})
-    assert "made by the AI" not in _text(_sections(checked).get("heads-up"))
+    assert "made by the AI" not in _text(_sections(checked)["heads-up"])
     assert "Checked by you" in _text(_sections(checked)["choices"])
 
 
@@ -110,3 +110,11 @@ def test_the_pipeline_file_is_offered_when_given(example, example_text):
     rerun = _sections(example, pipeline_text=example_text)["rerun"]
     (download,) = [b for b in rerun.blocks if isinstance(b, Download)]
     assert download.filename == "pipeline.yml"
+
+
+def test_nothing_to_check_says_so(example):
+    """Said, not left out (#619): an empty list would read as a page that forgot to look."""
+    quiet = example.model_copy(update={"decisions": [], "steps": [
+        s.model_copy(update={"settings": []}) for s in example.steps]})
+    heads_up = _text(_sections(quiet)["heads-up"])
+    assert heads_up.startswith("Nothing here needs checking")

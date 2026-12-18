@@ -12,8 +12,8 @@ from comeni_core.artifact.pipeline import Pipeline
 from mendel_compiler.emit import test_profile_missing
 from mendel_compiler.inputs import form_of
 
-DECISIONS = "decisions.html"
-"""The decisions report beside this README in the bundle."""
+REPORT = "report.html"
+"""The pipeline report beside this README in the bundle."""
 
 
 def render(pipeline: Pipeline) -> str:
@@ -26,8 +26,9 @@ def render(pipeline: Pipeline) -> str:
         "",
         *[f"- `{step.id}`: `{step.module.contract_id}`" for step in pipeline.steps],
         "",
-        f"Every choice behind it, who made it and why, is in `{DECISIONS}`: open it in a",
-        "browser, and print it to keep a PDF. `pipeline.yml` is the same record as data.",
+        f"What it does, every choice behind it with who made it and why, and what to cite are in",
+        f"`{REPORT}`: open it in a browser, and print it to keep a PDF. `pipeline.yml` is the",
+        "same record as data.",
         "",
         "## Run its test",
         "",

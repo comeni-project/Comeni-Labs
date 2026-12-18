@@ -253,9 +253,11 @@ def facts_of(inputs: ReportInputs) -> ReportFacts:
             if step.module.container else None))
     unverified = sorted({notes[k].name if (k := tool_of(c)) in notes else k
                          for c in pipeline.registry.unverified})
+    goal = list(about.goal) if about else [str(t) for t in pipeline.intent.want]
+    untitled = goal[0].split(":", 1)[0].capitalize() if goal else "A pipeline"
     return ReportFacts(
-        name=inputs.name, comeni_version=inputs.comeni_version, made_on=inputs.made_on,
-        goal=list(about.goal) if about else [str(t) for t in pipeline.intent.want],
+        name=inputs.name or untitled, comeni_version=inputs.comeni_version, made_on=inputs.made_on,
+        goal=goal,
         inputs_given=list(about.inputs) if about else [i.type_id for i in pipeline.facts.inputs],
         inputs=[InputFact(label=w.fact_label(m.measurement), value=w.plain_value(m.value),
                           how=w.SOURCE_WORDS[m.source])

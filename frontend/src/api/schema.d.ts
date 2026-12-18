@@ -564,7 +564,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/pipeline/drafts/{draft_id}/decisions": {
+    "/api/pipeline/drafts/{draft_id}/report": {
         parameters: {
             query?: never;
             header?: never;
@@ -572,11 +572,11 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The kept pipeline's decisions, who made them and why, as a printable page
-         * @description The page the bundle carries as `decisions.html` (#619), on its own so the Build page can
-         *     open it. From the kept `pipeline.yml` alone, like the bundle: 404 when nothing is kept.
+         * The kept pipeline's report: what it does, every choice and who made it, what to cite
+         * @description The page the bundle carries as `report.html`, on its own so the Build page can open it,
+         *     with today's date. From the kept `pipeline.yml` alone: 404 when nothing is kept.
          */
-        get: operations["decisionsReport"];
+        get: operations["pipelineReport"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7646,9 +7646,11 @@ export interface operations {
             };
         };
     };
-    decisionsReport: {
+    pipelineReport: {
         parameters: {
-            query?: never;
+            query?: {
+                format?: "html" | "md";
+            };
             header?: never;
             path: {
                 draft_id: string;
@@ -7663,7 +7665,8 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/html": string;
+                    "text/html": unknown;
+                    "text/markdown": unknown;
                 };
             };
             /** @description The id in the path names nothing. */
@@ -7672,7 +7675,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/html": components["schemas"]["Refusal"];
+                    "application/json": components["schemas"]["Refusal"];
                 };
             };
             /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
@@ -7681,7 +7684,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/html": components["schemas"]["Refusal"];
+                    "application/json": components["schemas"]["Refusal"];
                 };
             };
         };

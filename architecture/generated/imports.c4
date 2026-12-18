@@ -12,6 +12,7 @@ model {
   comeni.app.mendel_api -[imports]-> comeni.lib.comeni_core
   comeni.app.mendel_api -[imports]-> comeni.lib.comeni_flow
   comeni.app.mendel_api -[imports]-> comeni.lib.comeni_inspect
+  comeni.app.mendel_api -[imports]-> comeni.lib.comeni_report
   comeni.app.mendel_api -[imports]-> comeni.lib.comeni_vendor
   comeni.app.mendel_api -[imports]-> comeni.lib.dag_core
   comeni.app.mendel_api -[imports]-> comeni.lib.mendel_authoring
