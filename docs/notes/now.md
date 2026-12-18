@@ -9,11 +9,11 @@ cites its entry; the long form is in [the archive](journal/archive/).
 ## Where the work is
 
 - **Released:** 0.0.1, 0.0.2 and 0.0.3 (12-06 to 12-08). Unreleased on `main`: the forge
-  rework (#524), the `mendel-agent` package (#660), signed registry releases (#661). (12-18)
+  rework (#524), the `mendel-agent` package (#660), signed registry releases (#661), and the
+  pipeline report (`comeni-report`, schema 11), which replaced the decisions page. (12-18)
 - **Next: case studies.** The operator uses the app on real analyses to find where it is hard;
   each hardship becomes an issue. (12-18)
-- **The PI's requests (#619) are built** (forget mode, a testable zip, a decisions report); the
-  walk is not done. Remote runs (#618) shipped in 0.0.2; their real walks wait on budget (#645).
+- **The PI's requests (#619) are built** (forget mode, a testable zip, the report); walk not done. Remote runs (#618) shipped in 0.0.2; their real walks wait on budget (#645).
 - **Open:** the builder chat's quality (#497, #501–#503), the redesign's phone walk (#521–#523),
   one overview instead of the LikeC4 model (#659); later #599, #579, #83.
 - **Walks run on GPT** through the ChatGPT subscription (#457), not local models. (11-10)

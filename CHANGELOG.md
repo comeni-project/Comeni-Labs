@@ -34,13 +34,31 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
   `arq mendel_agent.ai_worker.AIWorkerSettings`. Compose and the image use them. URLs, operations
   and stored data are unchanged.
 
+### comeni-report
+
+- **The pipeline report** (new, pure): one page per pipeline for a reader who is not in
+  informatics — heads-ups, the data, a diagram of the steps, every choice grouped by who made
+  it, tools and versions, a methods paragraph, references and the saved pipeline attached. HTML
+  that prints to PDF, or Markdown. It replaces the decisions page (#619) and keeps its
+  guarantees.
+
 ### comeni-core
+
+- **`pipeline.yml` is version 11**: a descriptive `about` block records each tool as the
+  registry describes it, the registry release and its signature, and the goal and data in
+  words, so the file alone explains itself. Nothing emitted changes. Files at version 10 are
+  refused: build them again.
 
 - **The registry layer manifest** (`comeni_core.registry_manifest`, #661): the layer's digest and
   one per piece of code, as the canonical bytes a registry release signs; `mendel manifest
   --registry <layer> --tag <tag> --commit <sha>` writes it.
 
 ### mendel-api
+
+- **`/pipeline/drafts/{id}/report`** (`pipelineReport`, `?format=md`) serves the kept
+  pipeline's report, and the bundle carries it as `report.html`. `/drafts/{id}/decisions` and
+  `decisions.html` are gone. A kept pipeline records `about`, with the release followed and its
+  signature.
 
 - **The builder runs on the agent core**, prompt `builder.agent.v8`: the answer is plain text,
   so it streams, and the `reply` tool is gone. A conversation is recorded as `agent_event` rows,
@@ -126,6 +144,9 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 ### frontend
 
+- **Report** beside a kept pipeline's file and in a run's header open the pipeline report in a
+  new tab; it replaces **Decisions**.
+
 - **The forge's screen**: a dashboard of proposals by state, and a proposal page with what changed
   upstream, the contract (each AI or registry choice marked with its reason; Accept, Change,
   Reject; unchanged items folded), tests and the pull request, its history, and the forge's chat
@@ -154,6 +175,10 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
   channels' examples, whatever their parameters are called.
 
 ### wiener-api
+
+- **`/runs/{id}/report`** (`runReport`, `?format=md`): the pipeline report for a run, made from
+  the artifact the run used and its folded state, with how each step went. 404 when the
+  artifact's `pipeline.yml` cannot be read.
 
 - **Cloud files reach Nextflow as signed links** (#651): `DataSource.signed_link` (an S3
   presigned GET or a read-only blob SAS, for `LINK_TTL`, seven days) and

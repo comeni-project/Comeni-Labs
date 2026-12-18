@@ -11,16 +11,32 @@ flowchart TD
   T3 --> T4[Tier 4: human review required]
 ```
 
-## Share the decisions as a report
+## Share the pipeline as a report
 
-Once the pipeline is kept, **Decisions** beside the pipeline file opens a page listing every
-choice: what was chosen, who chose it (a rule, the data, a person or the AI) and why. Choices
-flagged for review come first, each AI choice with the rule it overrode beside it. Print the
-page to save it as a PDF. The same page is `decisions.html` in the pipeline's zip.
+Once the pipeline is kept, **Report** beside the pipeline file opens one page, written for a
+reader who is not in informatics:
 
-A setting labelled *Decided in the run* has no value yet: a rule sets it while the pipeline runs,
-from a fact the run measures, such as STAR's index size from the genome's length. The report
-names the rule and the step that measures the fact.
+- **Heads-ups**: what to check first, such as choices the AI made that nobody has checked,
+  choices still undecided, and facts that were guessed rather than measured. When there is
+  nothing to check, it says so.
+- **What you gave us**: your data, as the facts you stated or Comeni measured. No sample names.
+- **What we did**: a diagram of the steps, and what each tool does.
+- **Our choices**: every choice, grouped by who made it (the AI, nobody yet, you, your data, a
+  rule while the pipeline runs, standard practice, your inputs), each with its reason. An AI
+  choice shows the rule's value it replaced.
+- **Tools and versions**, a **methods** paragraph you can copy, numbered **references** for the
+  tools used, and **how to run it again**, with the saved `pipeline.yml` attached to the page.
+
+Print the page to save it as a PDF. The same page is `report.html` in the pipeline's zip, and a
+run's page offers a **Report** too, which adds how each step went. Add `?format=md` to the
+report's address for Markdown.
+
+A setting under *Decided in the run* has no value yet: a rule sets it while the pipeline runs,
+from a fact the run measures, such as STAR's index size from the genome's length. Its reason
+names the rule and what it reads.
+
+The report describes the tools as the registry did when the pipeline was built: that record is
+the `about` block of [`pipeline.yml`](../../reference/pipelines/pipeline-schema.md#about).
 
 ## What to do with each label
 

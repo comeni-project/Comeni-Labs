@@ -89,8 +89,8 @@ UI as suspect.
 
 Once the pipeline is kept, **Zip** downloads it to run elsewhere: `pipeline.yml`, its Nextflow,
 the modules, a README and, when every input has public example data, a test you run with
-`nextflow run . -profile test,docker`. **Decisions** opens its
-[decisions report](review.md#share-the-decisions-as-a-report).
+`nextflow run . -profile test,docker`. **Report** opens its
+[pipeline report](review.md#share-the-pipeline-as-a-report).
 
 ## Open a saved pipeline file
 
