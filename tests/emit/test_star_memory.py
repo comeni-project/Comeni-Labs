@@ -7,7 +7,7 @@ import pytest
 from mendel_compiler.cli import main
 from support.paths import ROOT
 
-STARTER = """version: 10
+STARTER = """version: 11
 intent:
   want: [genome.index.star]
 facts:
@@ -62,7 +62,7 @@ def test_the_ruled_memory_is_one_withName_line(tmp_path, measurements):
     assert config.count("withName: STAR_GENOMEGENERATE { memory") == 1
 
 
-ALIGNING = """version: 10
+ALIGNING = """version: 11
 intent:
   want: [counts.matrix]
 facts:

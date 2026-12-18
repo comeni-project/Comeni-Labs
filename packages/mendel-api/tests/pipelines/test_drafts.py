@@ -407,7 +407,7 @@ def test_a_file_kept_by_an_older_mendel_does_not_empty_the_list(client):
     made = client.post("/api/pipeline/drafts", json={"graph": SPINE}).json()
     client.post(f"/api/pipeline/drafts/{made['id']}/keep")
     kept = drafts._output_root() / made["id"] / "pipeline.yml"
-    kept.write_text(kept.read_text().replace("version: 10\n", "version: 9\n", 1))
+    kept.write_text(kept.read_text().replace("version: 11\n", "version: 10\n", 1))
 
     listed = client.get("/api/pipeline/drafts")
     assert listed.status_code == 200, listed.text

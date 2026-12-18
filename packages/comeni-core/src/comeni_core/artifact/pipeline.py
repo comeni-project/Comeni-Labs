@@ -24,6 +24,7 @@ from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field, computed_field, model_validator
 
+from comeni_core.artifact.about import About
 from comeni_core.artifact.digest import digest_of
 from comeni_core.artifact.emitted import Emitted
 from comeni_core.artifact.gates import Gate
@@ -80,7 +81,7 @@ from comeni_core.spell.routes import TEMPLATED, ExtKey, Join, Via
 
 # ---------------- CONSTANTS ----------------
 
-SCHEMA_VERSION = 10
+SCHEMA_VERSION = 11
 """The schema version written and the only one read.
 
 Bump when the serialized shape changes; content digests depend on that shape.
@@ -696,6 +697,9 @@ class Pipeline(EgressPayload):
     """Generated-file digests and their source artifact digest; None when unrecorded."""
     gate: Gate | None = None
     """Strongest validation gate recorded as passed; None when unrecorded."""
+    about: About | None = Field(default=None, exclude_if=lambda about: about is None)
+    """What the report needs from the registry (tools, release, goal in words); descriptive only,
+    never read by emission or the gates. None for a pipeline built without it."""
 
     input_form: InputForm = InputForm.DIRECT
     """Direct parameter inputs or a samplesheet.

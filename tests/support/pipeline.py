@@ -147,6 +147,7 @@ SERIALISED_SHAPE = {
         "ai_choices",
         "emitted",
         "gate",
+        "about",
         "input_form",
     ],
     "AiChoice": ["node", "what", "reviewed"],

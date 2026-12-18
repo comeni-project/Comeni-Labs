@@ -58,7 +58,7 @@ serves it for a kept draft and puts it in the bundle; Wiener serves it for a run
 - Create: `packages/mendel-api/migrations/versions/<rev>_pipeline_version_11.py` (copy the
   shape of `f3a8c1d6e290_pipeline_version_10.py`: version moved 10 → 11, nothing else)
 - Modify: fixtures pinned at `version: 10` (`git grep -l "version: 10"` and `"version": 10`),
-  except `tests/fixtures/pipeline-v10/` which stays as the old-version fixture
+  except `tests/fixtures/pipeline-v11/` which stays as the old-version fixture
 - Test: `packages/comeni-core/tests/artifact/test_about.py` (create the folder if absent; follow
   where comeni-core's artifact tests already live)
 
@@ -95,7 +95,7 @@ def test_pipeline_with_about_round_trips(rnaseq_pipeline, tools, vocab):
     assert Pipeline.model_validate(with_about.model_dump(mode="json")) == with_about
 
 def test_version_10_is_refused_with_the_upgrade_message():  # existing behaviour, new number
-    ...  # load tests/fixtures/pipeline-v10/pipeline.yml → refused, message names 11
+    ...  # load tests/fixtures/pipeline-v11/pipeline.yml → refused, message names 11
 
 def test_migration_moves_10_to_11_only():
     assert upgrade_blueprint_10_to_11({"pipeline": {"version": 10, "steps": []}}) == \

@@ -13,7 +13,7 @@
 # `emitted.from_digest` is the digest of everything above it. Nextflow runs `main.nf`, not
 # this file — that digest is what notices if you edit here and forget to re-emit.
 
-version: 10
+version: 11
 intent:
   want:
   - counts.matrix
@@ -849,7 +849,7 @@ decisions:
   human_override: null
   override_reason: ''
 emitted:
-  schema_version: 10
+  schema_version: 11
   files:
   - name: main.nf
     digest: sha256:3dbcf9feaf32d06f74c92d28f5076e6c5d5e04b2539f919af7c1c73b8dae7f94
