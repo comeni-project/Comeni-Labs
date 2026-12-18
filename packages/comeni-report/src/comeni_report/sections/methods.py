@@ -2,7 +2,7 @@
 
 from comeni_report.facts import ReportFacts
 from comeni_report.sections.base import Numbering, Paragraph, SectionModel
-from comeni_report.sections.references import citations
+from comeni_report.sections.references import citations, note_of
 
 
 class Methods:
@@ -18,7 +18,9 @@ class Methods:
             built += f" from registry release {facts.registry.release} [{number['registry']}]"
         tools: list[str] = []
         for step in facts.steps:
-            cited = f"{step.tool} [{number[step.tool]}]" if step.tool in number else step.tool
+            note = note_of(facts, step)
+            name = note.name if note else step.tool
+            cited = f"{name} [{number[name]}]" if name in number else name
             if cited not in tools:
                 tools.append(cited)
         text = (f"{built}. In order, it runs: {', '.join(tools)}. Every choice, who made it and "

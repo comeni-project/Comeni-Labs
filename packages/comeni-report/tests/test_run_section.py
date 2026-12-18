@@ -37,7 +37,7 @@ def test_a_finished_run_says_how_long_it_took_and_each_step(example):
     text = _words(sections["run"])
     assert "The run finished after 2 min 5 s." in text
     star = next(s for s in example.steps if s.id == "star_align")
-    assert any(line.startswith("STAR |") for line in text.splitlines())
+    assert any(line.startswith("STAR (align) |") for line in text.splitlines())
     assert star.process
     assert "Open first" in text
 

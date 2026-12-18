@@ -14,7 +14,7 @@ def svg_of(diagram: Diagram) -> str:
     width, height = diagram.width + 2 * _PAD, diagram.height + 2 * _PAD
     parts = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" '
              f'role="img" aria-label="The pipeline\'s steps, left to right" '
-             f'style="width:100%;height:auto;font-family:Arial,sans-serif;font-size:13px">']
+             f'style="width:100%;height:auto;font-family:Arial,sans-serif;font-size:11px">']
     for line in diagram.lines:
         points = " ".join(f"{x + _PAD},{y + _PAD}" for x, y in line)
         parts.append(f'<polyline points="{points}" fill="none" stroke="#777" stroke-width="1.5"/>')
@@ -36,7 +36,7 @@ class Steps:
         if not facts.steps:
             return None
         figure = numbers.figure()
-        goal = "; ".join(facts.goal) or "its results"
+        goal = "; ".join(g.rstrip(".") for g in facts.goal) or "its results"
         blocks = [
             Paragraph(text=f"The pipeline produces {goal}. It runs "
                            f"{plural(len(facts.steps), 'step', 'steps')}, shown in Figure {figure} "

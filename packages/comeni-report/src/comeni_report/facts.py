@@ -12,6 +12,7 @@ from comeni_core.artifact.about import RegistryNote, ToolNote, tool_of
 from comeni_core.artifact.pipeline import AiChoice, Pipeline, Why
 from comeni_core.goal.premise import PremiseOrigin
 from comeni_core.plan.at_run import AtRun
+from comeni_core.plan.decision import DecisionKind
 from comeni_core.plan.tiers import Coverage, Tier, ValueSource
 from dag_core.layout import of as layout_of
 from pydantic import BaseModel, ConfigDict, Field
@@ -198,8 +199,12 @@ def _decisions(pipeline: Pipeline) -> list[DecisionFact]:
         out += [_decision(step.id, "setting", s.name, s.why, s.value, choices, s.at_run)
                 for s in step.settings]
     shown = {f"{d.step}.{d.what}" for d in out}
+    steps = {step.id for step in pipeline.steps}
     for record in sorted(pipeline.decisions, key=lambda d: (str(d.subject), str(d.key))):
         if str(record.key) in shown:
+            continue
+        # Which tool produces a step's output is that step's tool choice, already listed.
+        if record.kind == DecisionKind.PRODUCER and str(record.subject) in steps:
             continue
         human, model = getattr(record, "human_override", None), getattr(record, "model_override", None)
         source = ValueSource.HUMAN if human is not None else (
@@ -212,6 +217,21 @@ def _decisions(pipeline: Pipeline) -> list[DecisionFact]:
             step=str(record.subject), kind="decision", what=str(record.key), value=w.plain_value(answer), who=who,
             group=w.group_of(record.tier, source),
             reason=getattr(record, "override_reason", "") or record.reason))
+    return out
+
+
+def _told_apart(steps: list[StepFact]) -> list[StepFact]:
+    """Two steps of one tool (STAR builds an index, then aligns) named by what each runs:
+    `STAR (genomegenerate)`, `STAR (align)`."""
+    counts: dict[str, int] = {}
+    for step in steps:
+        counts[step.tool] = counts.get(step.tool, 0) + 1
+    out = []
+    for step in steps:
+        parts = step.module.split("@", 1)[0].split("/")
+        if counts[step.tool] > 1 and len(parts) > 2:
+            step = step.model_copy(update={"tool": f"{step.tool} ({parts[2]})"})
+        out.append(step)
     return out
 
 
@@ -255,6 +275,7 @@ def facts_of(inputs: ReportInputs) -> ReportFacts:
             if step.module.container else None))
     unverified = sorted({notes[k].name if (k := tool_of(c)) in notes else k
                          for c in pipeline.registry.unverified})
+    steps = _told_apart(steps)
     goal = list(about.goal) if about else [str(t) for t in pipeline.intent.want]
     untitled = goal[0].split(":", 1)[0].capitalize() if goal else "A pipeline"
     return ReportFacts(

@@ -35,7 +35,16 @@ figcaption { font: 13px/1.45 system-ui, sans-serif; color: var(--ink-2); margin-
 .tools { display: flex; gap: .6rem; margin: .5rem 0; font-size: 14px; }
 .tools a, .tools button { font: inherit; padding: .35rem .8rem; border: 1px solid #999;
   background: #fff; color: var(--ink); text-decoration: none; cursor: pointer; }
-@media (max-width: 720px) { main { padding: 1.5rem 1.1rem; margin: 0; border: 0; } }
+@media (max-width: 720px) {
+  main { padding: 1.5rem 1.1rem; margin: 0; border: 0; }
+  /* A phone stacks each row, every value under its column's name, instead of squeezing four. */
+  table, tbody, tr, td { display: block; width: 100%; }
+  thead { display: none; }
+  tbody tr { border-top: 1px solid var(--line); padding: .45rem 0; }
+  tbody tr:last-child td { border-bottom: 0; }
+  tbody td { border-top: 0; padding: .1rem 0; }
+  td[data-label]::before { content: attr(data-label) ": "; font-weight: 600; color: var(--ink-2); }
+}
 @media print {
   body { background: #fff; font-size: 11pt; } main { max-width: none; margin: 0; padding: 0; border: 0; }
   @page { margin: 18mm 16mm; }

@@ -10,7 +10,7 @@ from comeni_report.sections.base import (
     Table,
     Text,
 )
-from comeni_report.wording import GROUP_WHAT, GROUPS
+from comeni_report.wording import GROUP_WHAT, GROUPS, YOU
 
 def _tool(facts: ReportFacts, step: str) -> str:
     return next((s.tool for s in facts.steps if s.id == step), step)
@@ -44,10 +44,12 @@ class Choices:
     def build(self, facts: ReportFacts, numbers: Numbering) -> SectionModel | None:
         if not facts.decisions:
             return None
-        blocks: list = [Paragraph(text=(
-            "Every choice behind this pipeline is listed below, grouped by who made it. "
-            "Choices the AI made, and choices nobody has made yet, come first."))]
-        for group in GROUPS:
+        intro = ("Every choice behind this pipeline is listed below, grouped by who made it. "
+                 "Choices the AI made, and choices nobody has made yet, come first.")
+        if any(d.group == YOU for d in facts.decisions):
+            intro += " Choices a person made are listed under What you changed."
+        blocks: list = [Paragraph(text=intro)]
+        for group in (g for g in GROUPS if g != YOU):
             mine = [d for d in facts.decisions if d.group == group]
             if not mine:
                 continue

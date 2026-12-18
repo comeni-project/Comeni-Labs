@@ -12,6 +12,7 @@ from comeni_report.sections.base import (
     Table,
     Text,
 )
+from comeni_report.sections.references import note_of
 from comeni_report.wording import GLOSSARY
 
 
@@ -22,14 +23,14 @@ class Tools:
     def build(self, facts: ReportFacts, numbers: Numbering) -> SectionModel | None:
         if not facts.steps:
             return None
-        homepages = {t.name: t.homepage for t in facts.tools}
         seen: set[str] = set()
         rows: list[list[Cell]] = []
         for step in facts.steps:
             if step.module in seen:
                 continue
             seen.add(step.module)
-            home = homepages.get(step.tool)
+            note = note_of(facts, step)
+            home = note.homepage if note else None
             rows.append([
                 Text(text=step.tool), Text(text=step.version),
                 Code(text=step.container) if step.container else Text(text="not recorded"),

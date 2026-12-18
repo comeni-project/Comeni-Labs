@@ -3,7 +3,9 @@
 `citations` is shared with the methods paragraph, so the two always number the same sources.
 """
 
-from comeni_report.facts import ReportFacts
+from comeni_core.artifact.about import ToolNote, tool_of
+
+from comeni_report.facts import ReportFacts, StepFact
 from comeni_report.sections.base import Cell, Items, Link, Numbering, SectionModel, Text
 
 COMENI = "https://github.com/comeni-project/Comeni-Labs"
@@ -15,12 +17,16 @@ def _doi(cite: str) -> tuple[str, str]:
     return cite, f"https://doi.org/{bare}"
 
 
+def note_of(facts: ReportFacts, step: StepFact) -> ToolNote | None:
+    """The registry's note on a step's tool, found by the tool's id, not its display name."""
+    return next((t for t in facts.tools if t.id == tool_of(step.module)), None)
+
+
 def citations(facts: ReportFacts) -> list[tuple[str, list[Cell]]]:
     """`(key, entry)` in citation order: cited tools by first step, Comeni, the registry."""
-    notes = {t.name: t for t in facts.tools}
     out: list[tuple[str, list[Cell]]] = []
     for step in facts.steps:
-        note = notes.get(step.tool)
+        note = note_of(facts, step)
         if note is None or any(key == note.name for key, _ in out):
             continue
         entry: list[Cell] = [Text(text=f"{note.name}.")]

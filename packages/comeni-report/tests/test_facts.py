@@ -40,7 +40,7 @@ def test_every_step_is_listed_in_pipeline_order_with_its_tool(example):
     facts = facts_of(_inputs(example))
     assert [s.id for s in facts.steps] == [s.id for s in example.steps]
     star = next(s for s in facts.steps if s.id == "star_align")
-    assert star.tool == "STAR"
+    assert star.tool == "STAR (align)"
     assert star.description
 
 
@@ -95,3 +95,23 @@ def test_without_about_the_facts_say_so(example):
     assert facts.has_about is False
     assert facts.tools == []
     assert all(s.description is None for s in facts.steps)
+
+
+def test_a_steps_producer_decision_is_not_listed_again(example):
+    """The build's record of which tool produces a step's output is the step's tool choice."""
+    from comeni_core.plan.decision import ProducerDecision
+
+    step = next(s for s in example.steps if s.id == "star_align")
+    record = ProducerDecision(key="producer:star_align", subject="star_align", reason="drawn",
+                              confidence=1.0, resolved_by="a person", tier=Tier.STRUCTURAL,
+                              candidates=[step.module.contract_id], chosen=step.module.contract_id)
+    facts = facts_of(_inputs(example.model_copy(update={"decisions": [record]})))
+    assert not [d for d in facts.decisions if d.kind == "decision" and d.step == "star_align"]
+
+
+def test_two_steps_of_one_tool_are_told_apart(example):
+    facts = facts_of(_inputs(example))
+    stars = [s.tool for s in facts.steps if s.module.startswith("nf-core/star/")]
+    assert len(stars) == 2
+    assert len(set(stars)) == 2
+    assert all(t.startswith("STAR (") for t in stars)

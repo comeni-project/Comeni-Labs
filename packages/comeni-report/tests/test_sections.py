@@ -85,7 +85,7 @@ def test_the_methods_and_references_number_the_same_sources(example):
     sections = _sections(example)
     methods, references = _text(sections["methods"]), _text(sections["references"])
     assert "STAR [" in methods
-    star = next(line for line in references.splitlines() if line.startswith("STAR"))
+    star = next(line for line in references.splitlines() if line.startswith("STAR."))
     number = methods.split("STAR [", 1)[1].split("]", 1)[0]
     entries = references.splitlines()
     assert entries[int(number) - 1] == star
@@ -118,3 +118,17 @@ def test_nothing_to_check_says_so(example):
         s.model_copy(update={"settings": []}) for s in example.steps]})
     heads_up = _text(_sections(quiet)["heads-up"])
     assert heads_up.startswith("Nothing here needs checking")
+
+
+def test_your_choices_are_listed_once_under_what_you_changed(example):
+    step = next(s for s in example.steps if s.id == "star_align")
+    i = next(i for i, s in enumerate(step.settings) if s.at_run is None)
+    setting = step.settings[i]
+    changed_step = step.model_copy(update={"settings": [
+        *step.settings[:i], setting.model_copy(update={"why": setting.why.model_copy(
+            update={"source": ValueSource.SAID})}), *step.settings[i + 1:]]})
+    sections = _sections(example.model_copy(update={
+        "steps": [changed_step if s.id == "star_align" else s for s in example.steps]}))
+    assert setting.name in _text(sections["changes"])
+    assert setting.name not in _text(sections["choices"])
+    assert "What you changed" in _text(sections["choices"])

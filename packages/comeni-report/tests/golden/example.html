@@ -9,11 +9,11 @@
   --page: #f6f7f4; --accent: #1A4F7A; --flag: #8a4b00; --flag-bg: #fff4e5; }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--page); color: var(--ink);
-  font: 16px/1.6 Georgia, &#34;Source Serif 4&#34;, &#34;Times New Roman&#34;, serif; }
+  font: 16px/1.6 Georgia, "Source Serif 4", "Times New Roman", serif; }
 main { max-width: 50rem; margin: 2.5rem auto 4rem; background: var(--surface); padding: 3.5rem 4rem;
   border: 1px solid var(--line); }
 h1 { font-size: 1.9rem; line-height: 1.2; margin: 0 0 .35rem; }
-.meta, .cap, table, .defs, .tools { font-family: system-ui, -apple-system, &#34;Segoe UI&#34;, sans-serif; }
+.meta, .cap, table, .defs, .tools { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
 .meta { color: var(--ink-2); font-size: 14px; margin: 0 0 1.5rem; }
 h2 { font-size: 1.3rem; margin: 2.4rem 0 .8rem; padding-bottom: .3rem;
   border-bottom: 1px solid var(--line); }
@@ -42,13 +42,22 @@ figcaption { font: 13px/1.45 system-ui, sans-serif; color: var(--ink-2); margin-
 .tools { display: flex; gap: .6rem; margin: .5rem 0; font-size: 14px; }
 .tools a, .tools button { font: inherit; padding: .35rem .8rem; border: 1px solid #999;
   background: #fff; color: var(--ink); text-decoration: none; cursor: pointer; }
-@media (max-width: 720px) { main { padding: 1.5rem 1.1rem; margin: 0; border: 0; } }
+@media (max-width: 720px) {
+  main { padding: 1.5rem 1.1rem; margin: 0; border: 0; }
+  /* A phone stacks each row, every value under its column's name, instead of squeezing four. */
+  table, tbody, tr, td { display: block; width: 100%; }
+  thead { display: none; }
+  tbody tr { border-top: 1px solid var(--line); padding: .45rem 0; }
+  tbody tr:last-child td { border-bottom: 0; }
+  tbody td { border-top: 0; padding: .1rem 0; }
+  td[data-label]::before { content: attr(data-label) ": "; font-weight: 600; color: var(--ink-2); }
+}
 @media print {
   body { background: #fff; font-size: 11pt; } main { max-width: none; margin: 0; padding: 0; border: 0; }
   @page { margin: 18mm 16mm; }
   h2 { break-after: avoid; } section { break-inside: auto; } tr, figure { break-inside: avoid; }
   .tools { display: none !important; }
-  a[href^=&#34;http&#34;]::after { content: &#34; &lt;&#34; attr(href) &#34;&gt;&#34;; font-size: 9pt; color: #555; }
+  a[href^="http"]::after { content: " <" attr(href) ">"; font-size: 9pt; color: #555; }
 }
 </style>
 </head>
@@ -70,25 +79,25 @@ figcaption { font: 13px/1.45 system-ui, sans-serif; color: var(--ink-2); margin-
 <div class="scroll"><table>
 <thead><tr><th scope="col">What</th><th scope="col">Value</th><th scope="col">Known from</th></tr></thead>
 <tbody>
-<tr><td>Number of samples</td><td>12</td><td>you, when describing the analysis</td></tr>
-<tr><td>Paired-end reads</td><td>yes</td><td>you, when describing the analysis</td></tr>
-<tr><td>Read length</td><td>150</td><td>you, when describing the analysis</td></tr>
-<tr><td>Strandedness</td><td>reverse</td><td>you, when describing the analysis</td></tr>
+<tr><td data-label="What">Number of samples</td><td data-label="Value">12</td><td data-label="Known from">you, when describing the analysis</td></tr>
+<tr><td data-label="What">Paired-end reads</td><td data-label="Value">yes</td><td data-label="Known from">you, when describing the analysis</td></tr>
+<tr><td data-label="What">Read length</td><td data-label="Value">150</td><td data-label="Known from">you, when describing the analysis</td></tr>
+<tr><td data-label="What">Strandedness</td><td data-label="Value">reverse</td><td data-label="Known from">you, when describing the analysis</td></tr>
 </tbody>
 </table></div>
 <dl class="defs"><dt>Paired-end</dt><dd>each sample was sequenced from both ends, giving two files of reads</dd></dl>
 </section>
 <section id="steps">
 <h2>What we did</h2>
-<p>The pipeline produces gene counts matrix: A table with one row per gene or transcript and one column per sample, where each cell is the number of reads counted. This is the usual starting point for differential expression.. It runs 7 steps, shown in Figure 1 and described below.</p>
-<figure><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 769 346" role="img" aria-label="The pipeline's steps, left to right" style="width:100%;height:auto;font-family:Arial,sans-serif;font-size:13px"><polyline points="157,62 212,62" fill="none" stroke="#777" stroke-width="1.5"/><polyline points="557,242 612,242" fill="none" stroke="#777" stroke-width="1.5"/><polyline points="357,242 412,242" fill="none" stroke="#777" stroke-width="1.5"/><polyline points="157,302 184,302 184,260 212,260" fill="none" stroke="#777" stroke-width="1.5"/><polyline points="157,182 184,182 184,242 212,242" fill="none" stroke="#777" stroke-width="1.5"/><rect x="12" y="12" width="145" height="64" rx="6" fill="#fff" stroke="#1A4F7A" stroke-width="1.5"/><text x="84" y="48" text-anchor="middle" fill="#141414">SAMtools</text><rect x="12" y="132" width="145" height="64" rx="6" fill="#fff" stroke="#1A4F7A" stroke-width="1.5"/><text x="84" y="168" text-anchor="middle" fill="#141414">Trim Galore</text><rect x="12" y="252" width="145" height="82" rx="6" fill="#fff" stroke="#1A4F7A" stroke-width="1.5"/><text x="84" y="297" text-anchor="middle" fill="#141414">STAR</text><rect x="212" y="12" width="145" height="64" rx="6" fill="#fff" stroke="#1A4F7A" stroke-width="1.5"/><text x="284" y="48" text-anchor="middle" fill="#141414">comeni/measure</text><rect x="212" y="192" width="145" height="100" rx="6" fill="#fff" stroke="#1A4F7A" stroke-width="1.5"/><text x="284" y="246" text-anchor="middle" fill="#141414">STAR</text><rect x="412" y="192" width="145" height="64" rx="6" fill="#fff" stroke="#1A4F7A" stroke-width="1.5"/><text x="484" y="228" text-anchor="middle" fill="#141414">SAMtools</text><rect x="612" y="192" width="145" height="82" rx="6" fill="#fff" stroke="#1A4F7A" stroke-width="1.5"/><text x="684" y="237" text-anchor="middle" fill="#141414">Subread (featureCounts)</text></svg><figcaption><strong>Figure 1.</strong> The steps, left to right; a line is data passed on.</figcaption></figure>
+<p>The pipeline produces gene counts matrix: A table with one row per gene or transcript and one column per sample, where each cell is the number of reads counted. This is the usual starting point for differential expression. It runs 7 steps, shown in Figure 1 and described below.</p>
+<figure><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 769 346" role="img" aria-label="The pipeline's steps, left to right" style="width:100%;height:auto;font-family:Arial,sans-serif;font-size:11px"><polyline points="157,62 212,62" fill="none" stroke="#777" stroke-width="1.5"/><polyline points="557,242 612,242" fill="none" stroke="#777" stroke-width="1.5"/><polyline points="357,242 412,242" fill="none" stroke="#777" stroke-width="1.5"/><polyline points="157,302 184,302 184,260 212,260" fill="none" stroke="#777" stroke-width="1.5"/><polyline points="157,182 184,182 184,242 212,242" fill="none" stroke="#777" stroke-width="1.5"/><rect x="12" y="12" width="145" height="64" rx="6" fill="#fff" stroke="#1A4F7A" stroke-width="1.5"/><text x="84" y="48" text-anchor="middle" fill="#141414">SAMtools (faidx)</text><rect x="12" y="132" width="145" height="64" rx="6" fill="#fff" stroke="#1A4F7A" stroke-width="1.5"/><text x="84" y="168" text-anchor="middle" fill="#141414">Trim Galore</text><rect x="12" y="252" width="145" height="82" rx="6" fill="#fff" stroke="#1A4F7A" stroke-width="1.5"/><text x="84" y="297" text-anchor="middle" fill="#141414">STAR (genomegenerate)</text><rect x="212" y="12" width="145" height="64" rx="6" fill="#fff" stroke="#1A4F7A" stroke-width="1.5"/><text x="284" y="48" text-anchor="middle" fill="#141414">comeni/measure</text><rect x="212" y="192" width="145" height="100" rx="6" fill="#fff" stroke="#1A4F7A" stroke-width="1.5"/><text x="284" y="246" text-anchor="middle" fill="#141414">STAR (align)</text><rect x="412" y="192" width="145" height="64" rx="6" fill="#fff" stroke="#1A4F7A" stroke-width="1.5"/><text x="484" y="228" text-anchor="middle" fill="#141414">SAMtools (sort)</text><rect x="612" y="192" width="145" height="82" rx="6" fill="#fff" stroke="#1A4F7A" stroke-width="1.5"/><text x="684" y="237" text-anchor="middle" fill="#141414">Subread (featureCounts)</text></svg><figcaption><strong>Figure 1.</strong> The steps, left to right; a line is data passed on.</figcaption></figure>
 <ol>
 <li>Trim Galore: Trims adapters and low-quality bases from FASTQ reads, wrapping Cutadapt and FastQC, with extra handling for MspI-digested RRBS libraries.</li>
-<li>STAR: An aligner that maps sequencing reads to a large reference genome, such as the human genome. Here it builds the genome index and aligns RNA-seq reads to it.</li>
-<li>STAR: An aligner that maps sequencing reads to a large reference genome, such as the human genome. Here it builds the genome index and aligns RNA-seq reads to it.</li>
-<li>SAMtools: Utilities for working with read alignments in SAM, BAM and CRAM. Here it sorts and indexes the alignments an aligner produces, and indexes the reference genome.</li>
+<li>STAR (genomegenerate): An aligner that maps sequencing reads to a large reference genome, such as the human genome. Here it builds the genome index and aligns RNA-seq reads to it.</li>
+<li>STAR (align): An aligner that maps sequencing reads to a large reference genome, such as the human genome. Here it builds the genome index and aligns RNA-seq reads to it.</li>
+<li>SAMtools (sort): Utilities for working with read alignments in SAM, BAM and CRAM. Here it sorts and indexes the alignments an aligner produces, and indexes the reference genome.</li>
 <li>Subread (featureCounts): featureCounts counts the mapped reads that fall on genomic features such as genes and exons, turning RNA-seq or DNA-seq alignments into a table of counts per feature.</li>
-<li>SAMtools: Utilities for working with read alignments in SAM, BAM and CRAM. Here it sorts and indexes the alignments an aligner produces, and indexes the reference genome.</li>
+<li>SAMtools (faidx): Utilities for working with read alignments in SAM, BAM and CRAM. Here it sorts and indexes the alignments an aligner produces, and indexes the reference genome.</li>
 <li>comeni/measure: No description is recorded for this tool.</li>
 </ol>
 </section>
@@ -101,7 +110,7 @@ figcaption { font: 13px/1.45 system-ui, sans-serif; color: var(--ink-2); margin-
 <div class="scroll"><table>
 <thead><tr><th scope="col">Step</th><th scope="col">Choice</th><th scope="col">Value</th><th scope="col">Why</th></tr></thead>
 <tbody>
-<tr><td>STAR</td><td>seq_platform</td><td>not set</td><td>nothing decided &#39;seq_platform&#39;; selected the first of 1 candidates without judgement — please review.</td></tr>
+<tr><td data-label="Step">STAR (align)</td><td data-label="Choice">seq_platform</td><td data-label="Value">not set</td><td data-label="Why">nothing decided &#39;seq_platform&#39;; selected the first of 1 candidates without judgement — please review.</td></tr>
 </tbody>
 </table></div>
 <h3>Measured from your data</h3>
@@ -110,7 +119,7 @@ figcaption { font: 13px/1.45 system-ui, sans-serif; color: var(--ink-2); margin-
 <div class="scroll"><table>
 <thead><tr><th scope="col">Step</th><th scope="col">Choice</th><th scope="col">Value</th><th scope="col">Why</th></tr></thead>
 <tbody>
-<tr><td>STAR</td><td>which tool</td><td>STAR 2.7.11b</td><td>rule implementation:alignment where read_length is 150, asserted, not measured: STAR&#39;s seed-and-extend search is built for long reads and is nf-core/rnaseq&#39;s default aligner; the index cost it pays back over reads this length; Dobin et al. 2013, doi:10.1093/bioinformatics/bts635. It read: Read length = 150.</td></tr>
+<tr><td data-label="Step">STAR (align)</td><td data-label="Choice">which tool</td><td data-label="Value">STAR (align) 2.7.11b</td><td data-label="Why">rule implementation:alignment where read_length is 150, asserted, not measured: STAR&#39;s seed-and-extend search is built for long reads and is nf-core/rnaseq&#39;s default aligner; the index cost it pays back over reads this length; Dobin et al. 2013, doi:10.1093/bioinformatics/bts635. It read: Read length = 150.</td></tr>
 </tbody>
 </table></div>
 <h3>Decided in the run</h3>
@@ -119,9 +128,9 @@ figcaption { font: 13px/1.45 system-ui, sans-serif; color: var(--ink-2); margin-
 <div class="scroll"><table>
 <thead><tr><th scope="col">Step</th><th scope="col">Choice</th><th scope="col">Value</th><th scope="col">Why</th></tr></thead>
 <tbody>
-<tr><td>STAR</td><td>memory</td><td>set in the run</td><td>decided at run time by rule param:index_building:memory from genome_length measured in the pipeline by comeni/measure/genome_length_fai@1.0.0; where no row applies, the tool&#39;s own value. It read: Genome length, measured in the run.</td></tr>
-<tr><td>STAR</td><td>sa_index_nbases</td><td>set in the run</td><td>decided at run time by rule param:index_building:sa_index_nbases from genome_length measured in the pipeline by comeni/measure/genome_length_fai@1.0.0; where no row applies, the tool&#39;s own value. It read: Genome length, measured in the run.</td></tr>
-<tr><td>STAR</td><td>memory</td><td>set in the run</td><td>decided at run time by rule param:alignment:memory from genome_length measured in the pipeline by comeni/measure/genome_length_fai@1.0.0; where no row applies, the tool&#39;s own value. It read: Genome length, measured in the run.</td></tr>
+<tr><td data-label="Step">STAR (genomegenerate)</td><td data-label="Choice">memory</td><td data-label="Value">set in the run</td><td data-label="Why">decided at run time by rule param:index_building:memory from genome_length measured in the pipeline by comeni/measure/genome_length_fai@1.0.0; where no row applies, the tool&#39;s own value. It read: Genome length, measured in the run.</td></tr>
+<tr><td data-label="Step">STAR (genomegenerate)</td><td data-label="Choice">sa_index_nbases</td><td data-label="Value">set in the run</td><td data-label="Why">decided at run time by rule param:index_building:sa_index_nbases from genome_length measured in the pipeline by comeni/measure/genome_length_fai@1.0.0; where no row applies, the tool&#39;s own value. It read: Genome length, measured in the run.</td></tr>
+<tr><td data-label="Step">STAR (align)</td><td data-label="Choice">memory</td><td data-label="Value">set in the run</td><td data-label="Why">decided at run time by rule param:alignment:memory from genome_length measured in the pipeline by comeni/measure/genome_length_fai@1.0.0; where no row applies, the tool&#39;s own value. It read: Genome length, measured in the run.</td></tr>
 </tbody>
 </table></div>
 <h3>Standard practice</h3>
@@ -130,16 +139,16 @@ figcaption { font: 13px/1.45 system-ui, sans-serif; color: var(--ink-2); margin-
 <div class="scroll"><table>
 <thead><tr><th scope="col">Step</th><th scope="col">Choice</th><th scope="col">Value</th><th scope="col">Why</th></tr></thead>
 <tbody>
-<tr><td>Trim Galore</td><td>which tool</td><td>Trim Galore 2.3.0</td><td>uncontested — nothing else in this stack fills trimming.</td></tr>
-<tr><td>STAR</td><td>which tool</td><td>STAR 2.7.11b</td><td>uncontested — nothing else in this stack fills index_building.</td></tr>
-<tr><td>STAR</td><td>star_ignore_sjdbgtf</td><td>no</td><td>Align *with* the annotation. The GTF is routed into this module, and ignoring it would discard the splice-junction information a spliced aligner exists to use. A laboratory aligning against a genome whose annotation it does not trust wants this true. Audit A91: it was a hardcoded `false` in the call, outside the tier ladder and answerable by nobody, because no route reached a bare `val`.</td></tr>
-<tr><td>SAMtools</td><td>which tool</td><td>SAMtools 1.24</td><td>uncontested — nothing else in this stack fills bam_sorting.</td></tr>
-<tr><td>SAMtools</td><td>index_format</td><td>bai</td><td>BAI, not CSI. Every downstream tool in this spine reads BAI and it is nf-core&#39;s own default; CSI is required only for chromosomes above 512 Mbp, which no reference this registry supports has. A laboratory working on such a genome must change this, which is why it is a decision somebody can answer rather than a string in the call. Audit A91.</td></tr>
-<tr><td>Subread (featureCounts)</td><td>which tool</td><td>Subread (featureCounts) 2.1.1</td><td>uncontested — nothing else in this stack fills quantification.</td></tr>
-<tr><td>Subread (featureCounts)</td><td>min_mqs</td><td>0</td><td>featureCounts&#39; own documented default, so declaring it changes no number — it makes the mapping-quality threshold part of the record instead of part of the tool. featureCounts discards reads below it, so a laboratory comparing two runs needs it written down, and a laboratory that raises it is making a real change to which reads are counted.</td></tr>
-<tr><td>SAMtools</td><td>which tool</td><td>SAMtools 1.24</td><td>uncontested — nothing else in this stack fills fasta_indexing.</td></tr>
-<tr><td>SAMtools</td><td>get_sizes</td><td>no</td><td>The chromosome sizes file is a by-product nothing in this registry reads; the .fai carries the same lengths in its second column.</td></tr>
-<tr><td>comeni/measure</td><td>which tool</td><td>comeni/measure 1.0.0</td><td>uncontested — nothing else in this stack fills measurement.</td></tr>
+<tr><td data-label="Step">Trim Galore</td><td data-label="Choice">which tool</td><td data-label="Value">Trim Galore 2.3.0</td><td data-label="Why">uncontested — nothing else in this stack fills trimming.</td></tr>
+<tr><td data-label="Step">STAR (genomegenerate)</td><td data-label="Choice">which tool</td><td data-label="Value">STAR (genomegenerate) 2.7.11b</td><td data-label="Why">uncontested — nothing else in this stack fills index_building.</td></tr>
+<tr><td data-label="Step">STAR (align)</td><td data-label="Choice">star_ignore_sjdbgtf</td><td data-label="Value">no</td><td data-label="Why">Align *with* the annotation. The GTF is routed into this module, and ignoring it would discard the splice-junction information a spliced aligner exists to use. A laboratory aligning against a genome whose annotation it does not trust wants this true. Audit A91: it was a hardcoded `false` in the call, outside the tier ladder and answerable by nobody, because no route reached a bare `val`.</td></tr>
+<tr><td data-label="Step">SAMtools (sort)</td><td data-label="Choice">which tool</td><td data-label="Value">SAMtools (sort) 1.24</td><td data-label="Why">uncontested — nothing else in this stack fills bam_sorting.</td></tr>
+<tr><td data-label="Step">SAMtools (sort)</td><td data-label="Choice">index_format</td><td data-label="Value">bai</td><td data-label="Why">BAI, not CSI. Every downstream tool in this spine reads BAI and it is nf-core&#39;s own default; CSI is required only for chromosomes above 512 Mbp, which no reference this registry supports has. A laboratory working on such a genome must change this, which is why it is a decision somebody can answer rather than a string in the call. Audit A91.</td></tr>
+<tr><td data-label="Step">Subread (featureCounts)</td><td data-label="Choice">which tool</td><td data-label="Value">Subread (featureCounts) 2.1.1</td><td data-label="Why">uncontested — nothing else in this stack fills quantification.</td></tr>
+<tr><td data-label="Step">Subread (featureCounts)</td><td data-label="Choice">min_mqs</td><td data-label="Value">0</td><td data-label="Why">featureCounts&#39; own documented default, so declaring it changes no number — it makes the mapping-quality threshold part of the record instead of part of the tool. featureCounts discards reads below it, so a laboratory comparing two runs needs it written down, and a laboratory that raises it is making a real change to which reads are counted.</td></tr>
+<tr><td data-label="Step">SAMtools (faidx)</td><td data-label="Choice">which tool</td><td data-label="Value">SAMtools (faidx) 1.24</td><td data-label="Why">uncontested — nothing else in this stack fills fasta_indexing.</td></tr>
+<tr><td data-label="Step">SAMtools (faidx)</td><td data-label="Choice">get_sizes</td><td data-label="Value">no</td><td data-label="Why">The chromosome sizes file is a by-product nothing in this registry reads; the .fai carries the same lengths in its second column.</td></tr>
+<tr><td data-label="Step">comeni/measure</td><td data-label="Choice">which tool</td><td data-label="Value">comeni/measure 1.0.0</td><td data-label="Why">uncontested — nothing else in this stack fills measurement.</td></tr>
 </tbody>
 </table></div>
 <h3>Forced by your inputs</h3>
@@ -148,13 +157,13 @@ figcaption { font: 13px/1.45 system-ui, sans-serif; color: var(--ink-2); margin-
 <div class="scroll"><table>
 <thead><tr><th scope="col">Step</th><th scope="col">Choice</th><th scope="col">Value</th><th scope="col">Why</th></tr></thead>
 <tbody>
-<tr><td>Trim Galore</td><td>why this step is there</td><td>not set</td><td>nf-core/star/align@2.7.11b requires &#39;fastq.reads&#39; here.</td></tr>
-<tr><td>STAR</td><td>why this step is there</td><td>not set</td><td>nf-core/star/align@2.7.11b requires &#39;genome.index.star&#39; here.</td></tr>
-<tr><td>STAR</td><td>why this step is there</td><td>not set</td><td>nf-core/samtools/sort@1.24 requires &#39;alignment.bam&#39; here.</td></tr>
-<tr><td>SAMtools</td><td>why this step is there</td><td>not set</td><td>nf-core/subread/featurecounts@2.1.1 requires &#39;alignment.bam&#39; here.</td></tr>
-<tr><td>Subread (featureCounts)</td><td>why this step is there</td><td>not set</td><td>the goal asks for counts.matrix.</td></tr>
-<tr><td>SAMtools</td><td>why this step is there</td><td>not set</td><td>comeni/measure/genome_length_fai@1.0.0 requires &#39;genome.fai&#39; here.</td></tr>
-<tr><td>comeni/measure</td><td>why this step is there</td><td>not set</td><td>measures genome_length in the run, for star_align.memory; measures genome_length in the run, for star_genomegenerate.memory; measures genome_length in the run, for star_genomegenerate.sa_index_nbases.</td></tr>
+<tr><td data-label="Step">Trim Galore</td><td data-label="Choice">why this step is there</td><td data-label="Value">not set</td><td data-label="Why">nf-core/star/align@2.7.11b requires &#39;fastq.reads&#39; here.</td></tr>
+<tr><td data-label="Step">STAR (genomegenerate)</td><td data-label="Choice">why this step is there</td><td data-label="Value">not set</td><td data-label="Why">nf-core/star/align@2.7.11b requires &#39;genome.index.star&#39; here.</td></tr>
+<tr><td data-label="Step">STAR (align)</td><td data-label="Choice">why this step is there</td><td data-label="Value">not set</td><td data-label="Why">nf-core/samtools/sort@1.24 requires &#39;alignment.bam&#39; here.</td></tr>
+<tr><td data-label="Step">SAMtools (sort)</td><td data-label="Choice">why this step is there</td><td data-label="Value">not set</td><td data-label="Why">nf-core/subread/featurecounts@2.1.1 requires &#39;alignment.bam&#39; here.</td></tr>
+<tr><td data-label="Step">Subread (featureCounts)</td><td data-label="Choice">why this step is there</td><td data-label="Value">not set</td><td data-label="Why">the goal asks for counts.matrix.</td></tr>
+<tr><td data-label="Step">SAMtools (faidx)</td><td data-label="Choice">why this step is there</td><td data-label="Value">not set</td><td data-label="Why">comeni/measure/genome_length_fai@1.0.0 requires &#39;genome.fai&#39; here.</td></tr>
+<tr><td data-label="Step">comeni/measure</td><td data-label="Choice">why this step is there</td><td data-label="Value">not set</td><td data-label="Why">measures genome_length in the run, for star_align.memory; measures genome_length in the run, for star_genomegenerate.memory; measures genome_length in the run, for star_genomegenerate.sa_index_nbases.</td></tr>
 </tbody>
 </table></div>
 </section>
@@ -165,10 +174,10 @@ figcaption { font: 13px/1.45 system-ui, sans-serif; color: var(--ink-2); margin-
 <div class="scroll"><table>
 <thead><tr><th scope="col">Step</th><th scope="col">Setting</th><th scope="col">Value</th></tr></thead>
 <tbody>
-<tr><td>STAR</td><td>memory</td><td>set in the run</td></tr>
-<tr><td>STAR</td><td>sa_index_nbases</td><td>set in the run</td></tr>
-<tr><td>STAR</td><td>memory</td><td>set in the run</td></tr>
-<tr><td>STAR</td><td>seq_platform</td><td>not set</td></tr>
+<tr><td data-label="Step">STAR (genomegenerate)</td><td data-label="Setting">memory</td><td data-label="Value">set in the run</td></tr>
+<tr><td data-label="Step">STAR (genomegenerate)</td><td data-label="Setting">sa_index_nbases</td><td data-label="Value">set in the run</td></tr>
+<tr><td data-label="Step">STAR (align)</td><td data-label="Setting">memory</td><td data-label="Value">set in the run</td></tr>
+<tr><td data-label="Step">STAR (align)</td><td data-label="Setting">seq_platform</td><td data-label="Value">not set</td></tr>
 </tbody>
 </table></div>
 <p>4 other settings keep their standard value, or the one your inputs force.</p>
@@ -180,13 +189,13 @@ figcaption { font: 13px/1.45 system-ui, sans-serif; color: var(--ink-2); margin-
 <div class="scroll"><table>
 <thead><tr><th scope="col">Tool</th><th scope="col">Version</th><th scope="col">Container</th><th scope="col">Homepage</th></tr></thead>
 <tbody>
-<tr><td>Trim Galore</td><td>2.3.0</td><td><code>community.wave.seqera.io/library/trim-galore:2.3.0--6a38a479b4972363</code></td><td><a href="https://www.bioinformatics.babraham.ac.uk/projects/trim_galore/">https://www.bioinformatics.babraham.ac.uk/projects/trim_galore/</a></td></tr>
-<tr><td>STAR</td><td>2.7.11b</td><td><code>community.wave.seqera.io/library/htslib_samtools_star_gawk:ae438e9a604351a4</code></td><td><a href="https://github.com/alexdobin/STAR">https://github.com/alexdobin/STAR</a></td></tr>
-<tr><td>STAR</td><td>2.7.11b</td><td><code>community.wave.seqera.io/library/htslib_samtools_star_gawk:ae438e9a604351a4</code></td><td><a href="https://github.com/alexdobin/STAR">https://github.com/alexdobin/STAR</a></td></tr>
-<tr><td>SAMtools</td><td>1.24</td><td><code>community.wave.seqera.io/library/htslib_samtools:1.24--d697cfb9dce007cd</code></td><td><a href="http://www.htslib.org/">http://www.htslib.org/</a></td></tr>
-<tr><td>Subread (featureCounts)</td><td>2.1.1</td><td><code>quay.io/biocontainers/subread:2.1.1--h577a1d6_0</code></td><td><a href="http://bioinf.wehi.edu.au/featureCounts/">http://bioinf.wehi.edu.au/featureCounts/</a></td></tr>
-<tr><td>SAMtools</td><td>1.24</td><td><code>community.wave.seqera.io/library/htslib_samtools:1.24--d697cfb9dce007cd</code></td><td><a href="http://www.htslib.org/">http://www.htslib.org/</a></td></tr>
-<tr><td>comeni/measure</td><td>1.0.0</td><td><code>quay.io/biocontainers/python:3.12.12</code></td><td></td></tr>
+<tr><td data-label="Tool">Trim Galore</td><td data-label="Version">2.3.0</td><td data-label="Container"><code>community.wave.seqera.io/library/trim-galore:2.3.0--6a38a479b4972363</code></td><td data-label="Homepage"><a href="https://www.bioinformatics.babraham.ac.uk/projects/trim_galore/">https://www.bioinformatics.babraham.ac.uk/projects/trim_galore/</a></td></tr>
+<tr><td data-label="Tool">STAR (genomegenerate)</td><td data-label="Version">2.7.11b</td><td data-label="Container"><code>community.wave.seqera.io/library/htslib_samtools_star_gawk:ae438e9a604351a4</code></td><td data-label="Homepage"><a href="https://github.com/alexdobin/STAR">https://github.com/alexdobin/STAR</a></td></tr>
+<tr><td data-label="Tool">STAR (align)</td><td data-label="Version">2.7.11b</td><td data-label="Container"><code>community.wave.seqera.io/library/htslib_samtools_star_gawk:ae438e9a604351a4</code></td><td data-label="Homepage"><a href="https://github.com/alexdobin/STAR">https://github.com/alexdobin/STAR</a></td></tr>
+<tr><td data-label="Tool">SAMtools (sort)</td><td data-label="Version">1.24</td><td data-label="Container"><code>community.wave.seqera.io/library/htslib_samtools:1.24--d697cfb9dce007cd</code></td><td data-label="Homepage"><a href="http://www.htslib.org/">http://www.htslib.org/</a></td></tr>
+<tr><td data-label="Tool">Subread (featureCounts)</td><td data-label="Version">2.1.1</td><td data-label="Container"><code>quay.io/biocontainers/subread:2.1.1--h577a1d6_0</code></td><td data-label="Homepage"><a href="http://bioinf.wehi.edu.au/featureCounts/">http://bioinf.wehi.edu.au/featureCounts/</a></td></tr>
+<tr><td data-label="Tool">SAMtools (faidx)</td><td data-label="Version">1.24</td><td data-label="Container"><code>community.wave.seqera.io/library/htslib_samtools:1.24--d697cfb9dce007cd</code></td><td data-label="Homepage"><a href="http://www.htslib.org/">http://www.htslib.org/</a></td></tr>
+<tr><td data-label="Tool">comeni/measure</td><td data-label="Version">1.0.0</td><td data-label="Container"><code>quay.io/biocontainers/python:3.12.12</code></td><td data-label="Homepage"></td></tr>
 </tbody>
 </table></div>
 <dl class="defs"><dt>Container</dt><dd>a packaged copy of a tool at a fixed version, so it runs the same anywhere</dd></dl>

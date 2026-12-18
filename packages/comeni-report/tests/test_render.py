@@ -104,3 +104,10 @@ def test_the_report_is_made_offline(example, monkeypatch):
 def test_without_a_date_the_header_leaves_it_out(example):
     page = build_report(_inputs(example).model_copy(update={"made_on": None}), "html")
     assert "2026" not in _visible(page).split("Heads-ups")[0]
+
+
+def test_the_stylesheet_is_not_escaped(example):
+    """The page's own CSS goes in as written: escaped, `"Segoe UI"` and `": "` stop working."""
+    style = build_report(_inputs(example), "html").split("<style>", 1)[1].split("</style>", 1)[0]
+    assert '"Segoe UI"' in style
+    assert "&#34;" not in style
