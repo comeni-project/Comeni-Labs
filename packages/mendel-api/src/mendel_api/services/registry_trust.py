@@ -46,6 +46,10 @@ def sigstore_verify(data: bytes, bundle: bytes, identity: str, issuer: str, *,
             data, parsed, policy.Identity(identity=identity, issuer=issuer))
     except (SigstoreError, policy.VerificationError) as error:
         raise Untrusted(f"the signature does not verify for {identity}: {error}") from None
+    except Exception as error:  # noqa: BLE001 — a check that cannot run vouches for nothing
+        # Sigstore's trust root could not be fetched or kept (no network, no writable cache):
+        # recorded as the reason, never raised, so following releases carries on.
+        raise Untrusted(f"the signature could not be checked: {error}") from None
 
 
 def verified(manifest: bytes, bundle: bytes, tag: str,

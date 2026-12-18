@@ -712,3 +712,12 @@ def test_dev_passes_the_signature_mode_through_and_requires_by_default(tmp_path)
 
     assert mode({}) == "require"
     assert mode({"MENDEL_REGISTRY_SIGNATURES": "warn"}) == "warn"
+
+
+def test_the_worker_can_keep_sigstores_trust_root(base):
+    """The services run as a user whose home is `/`, which it cannot write; Sigstore keeps its
+    trust root in the XDG cache and data folders, so following a signed release failed with
+    `PermissionError: '/.cache'` on the dev stack (#661). They point somewhere writable."""
+    worker = env_of(base["services"]["mendel-worker"])
+    for name in ("XDG_CACHE_HOME", "XDG_DATA_HOME"):
+        assert str(worker.get(name) or "").startswith("/tmp/"), name

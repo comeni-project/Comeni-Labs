@@ -105,3 +105,18 @@ def test_one_changed_byte_is_refused():
     assert changed != raw
     with pytest.raises(trust.Untrusted, match="does not verify"):
         _real("v0.9.1", manifest=changed)
+
+
+def test_a_verifier_that_cannot_start_is_untrusted_never_a_crash(monkeypatch):
+    """Found on the dev stack: Sigstore keeps its trust root under the home folder, and a
+    container's user had none it could write (`PermissionError: '/.cache'`). `follow` must record
+    why and carry on, never raise."""
+    from sigstore.verify import Verifier
+
+    def cannot(*_args, **_kw):
+        raise PermissionError(13, "Permission denied", "/.cache")
+
+    monkeypatch.setattr(Verifier, "production", staticmethod(cannot))
+    with pytest.raises(trust.Untrusted, match="Permission denied"):
+        trust.sigstore_verify((V091 / rm.MANIFEST).read_bytes(), (V091 / rm.BUNDLE).read_bytes(),
+                              rm.signer_identity("v0.9.1"), rm.SIGNER_ISSUER)

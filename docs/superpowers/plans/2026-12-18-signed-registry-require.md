@@ -58,3 +58,4 @@
 
 - Registry v0.9.0 was published but not signed: the workflow's self-check refused the identity (`comeni-registry` against GitHub's `Comeni-Registry`; identities compare exactly). Fixed in #666 and comeni-registry#37. v0.9.1 is signed, and its real bundle verifies with Comeni's verifier.
 - The tests on overlay trust now use an overlay layer rather than `trusted_layers=[]`; the inspection test of "nothing runs" uses `require` on the unsigned checkout.
+- Found on the dev stack: the services' home is `/`, so Sigstore could not keep its trust root (`PermissionError: '/.cache'`) and the error escaped `follow`. Now any failure to verify is `Untrusted` with its reason (`test_a_verifier_that_cannot_start_is_untrusted_never_a_crash`), and Compose points `XDG_CACHE_HOME`/`XDG_DATA_HOME` at `/tmp` (`test_the_worker_can_keep_sigstores_trust_root`). Afterwards the dev worker followed v0.9.1 and recorded it `verified`; under `require` the API offers its pieces.

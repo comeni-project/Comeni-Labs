@@ -44,6 +44,10 @@ x-mendel-environment: &mendel-environment
   # Registry code runs only if the registry signed it (#661). `warn` in .env runs a developer's
   # unsigned checkout and says so; production pins `require`.
   MENDEL_REGISTRY_SIGNATURES: ${MENDEL_REGISTRY_SIGNATURES:-require}
+  # Sigstore keeps its trust root in the XDG folders; the services' home is `/`, which they
+  # cannot write. Refetched after a restart, which is cheap.
+  XDG_CACHE_HOME: /tmp/cache
+  XDG_DATA_HOME: /tmp/data
   MENDEL_EXAMPLE_GOAL: /app/examples/rnaseq.yml
   MENDEL_WORKSPACE_ROOT: /app/workspace
   MENDEL_DRAFT_ROOT: /app/drafts
