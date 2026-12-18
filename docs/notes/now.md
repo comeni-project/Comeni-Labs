@@ -4,22 +4,18 @@ The consolidated state of the project. **Read this first**, then any entry still
 [the journal](journal/). How this page is kept: [the compaction rules](compaction.md). Each line
 cites its entry; the long form is in [the archive](journal/archive/).
 
-**Compacted through: 2026-11-12.** Later work is in issues and pull requests (checked 2026-12-03).
+**Compacted through: 2026-12-03.** Later work is in issues and pull requests (checked 2026-12-18).
 
 ## Where the work is
 
-- **0.0.1 is released** (tag `v0.0.1`): one product version, every package at it. The clean-up
-  (#600), the dead-code pass (#623) and the release tooling landed first. (12-06)
-- **#600's "Now" list is merged.** #368 is out of 0.0.1; #524 waits for the forge rework, with the
-  operator; pegi3s is a real source that cannot be forged from (#65). (11-21, 12-05)
-- **The PI's requests (#619)**: `COMENI_MEMORY=forget`, a zip that runs `-profile test,docker`, a
-  printable decisions report (fixed in #625). Its browser walk is not done.
-  Remote runs (AWS, Azure, SSH) are #618, designed after #600. (11-24)
-- **Waiting on #600:** the builder agent's browser checks and the QUAST walk, tuning how much the
-  AI decides (`MIN_CASES`), #497, #501–#503; the redesign's phone walk and final review (#521–#523);
-  data sources on hold for a rework (#514–#516, #519). Later: #599, #579, #83.
-- **On `main`:** the redesign (#511), one builder (#395), all of #463, the forge MVPs and the perf
-  audit (#543, #596); the 11-17 triage closed what was done, obsolete or not planned. (11-17)
+- **Released:** 0.0.1, 0.0.2 and 0.0.3 (12-06 to 12-08). Unreleased on `main`: the forge
+  rework (#524), the `mendel-agent` package (#660), signed registry releases (#661). (12-18)
+- **Next: case studies.** The operator uses the app on real analyses to find where it is hard;
+  each hardship becomes an issue. (12-18)
+- **The PI's requests (#619) are built** (forget mode, a testable zip, a decisions report); the
+  walk is not done. Remote runs (#618) shipped in 0.0.2; their real walks wait on budget (#645).
+- **Open:** the builder chat's quality (#497, #501–#503), the redesign's phone walk (#521–#523),
+  one overview instead of the LikeC4 model (#659); later #599, #579, #83.
 - **Walks run on GPT** through the ChatGPT subscription (#457), not local models. (11-10)
 
 ## How work is done now
@@ -35,7 +31,8 @@ cites its entry; the long form is in [the archive](journal/archive/).
 
 - **The builder is an agent** (#463): it reads, chooses through tools, builds and explains; the
   engine validates, routes, offers rules as advice and emits. How it works:
-  `docs/explanation/builder-agent.md`. Its prompt is `builder.agent.v7`. (11-15)
+  `docs/explanation/builder-agent.md`. Its prompt is `builder.agent.v8`; the agents live in
+  `mendel-agent`, which composes the app, and `mendel-api` reaches them through `agent_hook`. (12-15)
 - A researcher types a sentence and builds beside a conversation at `/build?session=<id>`;
   `/build?draft=<id>` and a bare `/build` open one too: every pipeline has one. (09-13, 10-22)
 - **The chat is one stream:** messages queue and run in order; a complete build ends with a
@@ -91,7 +88,6 @@ cites its entry; the long form is in [the archive](journal/archive/).
 
 - **The redesign (#511) is the app:** Data → Build → Run, Registry, the Forge and Settings. A step
   has no *Skip*; tier words are served (`useTiers`). (11-17)
-- **Labs stays on FastAPI**; accounts would be one OIDC sign-in shared with Code. (2026-09-17)
 
 ## The forge (where declared data comes from)
 
@@ -100,7 +96,12 @@ cites its entry; the long form is in [the archive](journal/archive/).
   worker alone), and releases the app follows (`active_registry()`). (10-29, 10-30)
 - **The forge drafts measurers** (#487): a `by: tool` parser checked by `MD0027`, never run on
   Mendel's server; the forge's test run must get a value from Wiener's `/measured`. (11-12)
-- QUAST was forged end to end on GPT (#412); the registry's latest release is v0.7.0. (11-17)
+- **Every registry change is a proposal** (#524): drafted by the forge's agent, decided item by
+  item by a person, tested, published as a pull request; after reading a person's own sample,
+  publishing asks them to confirm none of its data is in it (`MF0543`). (12-15)
+- **Registry code runs only if the registry signed it** (#661): Sigstore, keyless, checked on
+  arrival and before each run; `MENDEL_REGISTRY_SIGNATURES=require` (`warn` is a developer's
+  escape, pinned away in production). v0.9.1 is the first signed release. (12-18)
 
 ## Wiener (run → watch)
 
@@ -123,13 +124,11 @@ cites its entry; the long form is in [the archive](journal/archive/).
 
 - The canvas flows **left to right** (`dag-core` serves both); **absence is absence**: a region
   with nothing to say is not drawn. (2026-08-29, 2026-08-30)
-- Motion: five movements, one curve; numbers never tween. A model server's keep-alive and slots
-  are the deployment's business. (2026-08-29, 2026-09-29)
 
 ## Known traps
 
-- **The stack:** `api` and `worker` mount `./packages` (`api` reloads); `ai-worker`, `wiener-api`
-  and `web` run **baked**: rebuild after a change. The stack reads a registry clone `make dev`
+- **The stack:** `api`, `mendel-worker` and `ai-worker` mount `./packages` (`api` reloads; restart
+  the workers); `wiener-api` and `web` run **baked**. A new dependency needs an image rebuild. The stack reads a registry clone `make dev`
   makes, not `registry/`. After a stored-shape change restart every writer, then migrate; a new
   migration needs `make test-db` again. (2026-09-01, 2026-09-29, 2026-10-01, 2026-10-22)
 - **One pytest run at a time:** two share the test database and truncate each other. (10-22)
@@ -140,8 +139,12 @@ cites its entry; the long form is in [the archive](journal/archive/).
   dev`. `.env` points host tools at 5432; name the test database for them. (2026-10-18)
 - **Measure a model fix before and after, as rates** (`tools/measure_prompts.py`): one walk reply
   is a sample; a fix that passed `make check` once took refusals from 4/18 to 12/12. (2026-10-18)
-- **Python 3.14 loses truncated-gzip evidence** (#303); CI's 3.12 and 3.13 pass. (2026-10-11)
-- **Headless Chrome** (a throwaway `--user-data-dir`) freezes `settle` at its first frame. (10-01)
 - `pkill -f` and `pgrep -f <pattern>` match their own shell (exit 144, or a false "still
   running"); `#` and hex digits anywhere in frontend source fail `tokens.test.ts` as a colour:
   write *issue 307*. (2026-10-13, 2026-10-22, 10-27)
+- **Compose merges volumes by target:** an overlay replaces a mount by naming its target, and
+  `!override *alias` fails; restate the list. (11-24)
+- **The services' home is `/`:** a library caching under `~` needs `XDG_*` pointed at `/tmp`
+  (Sigstore did). (12-18)
+- **Architecture:** `make architecture` checks the LikeC4 model in `architecture/` against the
+  code: each package's `architecture.yml`, entry surfaces read by AST. (12-03)
