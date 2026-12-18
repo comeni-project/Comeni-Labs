@@ -39,7 +39,9 @@ def test_a_finished_run_says_how_long_it_took_and_each_step(example):
     star = next(s for s in example.steps if s.id == "star_align")
     assert any(line.startswith("STAR (align) |") for line in text.splitlines())
     assert star.process
-    assert "Open first" in text
+    open_first = next(line for line in text.splitlines() if line.startswith("Open first"))
+    assert "Subread" in open_first
+    assert "measure" not in open_first.lower(), "a measuring step feeds a fact, not a result"
 
 
 def test_a_failed_step_is_a_heads_up(example):

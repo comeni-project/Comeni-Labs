@@ -22,6 +22,8 @@ from wiener_core.overview import ProcessRow
 from comeni_report import wording as w
 
 _FROZEN = ConfigDict(extra="forbid", frozen=True)
+MEASURER_PREFIX = "comeni/measure/"
+"""Comeni's own measuring steps: they read a fact for a setting decided in the run (#625)."""
 
 
 class RunFacts(BaseModel):
@@ -245,7 +247,9 @@ def _named(decisions: list[DecisionFact], steps: list[StepFact]) -> list[Decisio
 def _terminal(pipeline: Pipeline) -> list[str]:
     fed = {i.source.rpartition(".")[0] for s in pipeline.steps for i in s.inputs
            if i.source is not None}
-    return [s.id for s in pipeline.steps if s.id not in fed]
+    # A measuring step hands a fact to a setting at run time, not a result to anybody.
+    return [s.id for s in pipeline.steps if s.id not in fed
+            and not s.module.contract_id.startswith(MEASURER_PREFIX)]
 
 
 def _diagram(pipeline: Pipeline, steps: list[StepFact]) -> Diagram:
