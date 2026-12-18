@@ -4,6 +4,7 @@ Every path the API reads is declared here rather than resolved at a call site, b
 second place that decides where the registry lives is a second answer to that question.
 """
 
+import logging
 import os
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
@@ -18,18 +19,20 @@ if TYPE_CHECKING:  # a settings module every route imports must not pull in a tr
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="MENDEL_", extra="forbid")
 
+    def model_post_init(self, _context) -> None:
+        if "MENDEL_TRUSTED_LAYERS" in os.environ:
+            logging.getLogger(__name__).warning(
+                "MENDEL_TRUSTED_LAYERS is ignored: registry code runs only from the release in "
+                "use, and only as its signature allows (MENDEL_REGISTRY_SIGNATURES, #661)")
+
     workspace_root: Path = Path("./workspace")
-    registry_signatures: Literal["warn", "require"] = "warn"
-    """What a registry release must show before its code runs here (#661,
-    `MENDEL_REGISTRY_SIGNATURES`). Every release is checked: its Sigstore signature, made by the
-    registry's own release workflow, and its files against the signed manifest. **`warn`**
-    (for now) uses a release that fails and says so; **`require`** refuses it, and refuses any
-    piece whose files changed since. `require` becomes the default once signed releases exist."""
-    trusted_layers: list[int] = [0]
-    """Layer indexes whose inspector pieces may run on this server (spec §2). **The base layer
-    by default**: a piece is code, and only a layer the operator trusts may bring code. A lab
-    overlay's pieces are listed and not run until its index is named here, as a JSON list in
-    `MENDEL_TRUSTED_LAYERS`."""
+    registry_signatures: Literal["warn", "require"] = "require"
+    """What registry code must show before it runs here (#661, `MENDEL_REGISTRY_SIGNATURES`):
+    its release's Sigstore signature, made by the registry's own release workflow, and its files
+    matching the signed manifest. **`require`** refuses anything else. **`warn`** runs it and
+    says so: the escape for a developer's unsigned registry checkout, which production's Compose
+    file never allows. Only the release in use (layer 0) ever brings code; `MENDEL_TRUSTED_LAYERS`,
+    trust by position, is gone."""
     registry_root: Path = Path("./registry")
     """The layer. **One root** since Plan 5A — it used to be two, `registry_root` for the
     declarations and `source_root` for the module code they describe, on two release cadences

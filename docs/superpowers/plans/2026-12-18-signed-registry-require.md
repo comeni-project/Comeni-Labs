@@ -14,7 +14,7 @@
 
 ## Deviations from the spec, decided here
 
-- **No new dev switch.** The escape is the existing `MENDEL_REGISTRY_SIGNATURES=warn`. Dev Compose sets it; the production overlay sets `require`, and `tests/repo/test_compose.py` holds both.
+- **No new dev switch.** The escape is the existing `MENDEL_REGISTRY_SIGNATURES=warn`, set in a developer's `.env`. Dev Compose passes it through with `require` as its default, since dev follows signed releases too. The production overlay pins `require` on api, mendel-worker and ai-worker, ignoring `.env`. `tests/repo/test_compose.py` holds both.
 - **No Dockerfile check.** Dev and production both follow releases (`MENDEL_REGISTRIES_ROOT`), and the worker follows at start. Under `require`, the bundled registry's pieces simply wait for the first verified release. A build-time check would need the network and Sigstore inside the image build to cover those first seconds.
 
 ## Review Focus
@@ -30,26 +30,31 @@
 - `registry_trust.py` gains a `trusted_root: Path | None` parameter on `sigstore_verify`. It is for tests only; production uses `Verifier.production()`.
 - Test: `test_registry_trust.py`.
 
-- [ ] Write the tests: `test_the_v0_9_1_bundle_verifies_offline`, `test_the_v0_9_1_bundle_is_refused_for_another_tag` and `test_one_changed_byte_is_refused`. Run them. Expected: FAIL (no parameter).
-- [ ] Implement with sigstore's verifier built from the recorded trust root. Run. Expected: PASS, with no network (the Verifier is built from the file).
-- [ ] Commit.
+- [x] Write the tests: `test_the_v0_9_1_bundle_verifies_offline`, `test_the_v0_9_1_bundle_is_refused_for_another_tag` and `test_one_changed_byte_is_refused`. Run them. Expected: FAIL (no parameter).
+- [x] Implement with sigstore's verifier built from the recorded trust root. Run. Expected: PASS, with no network (the Verifier is built from the file).
+- [x] Commit.
 
 ### Task 2: `require` by default; the setting goes
 
 **Files:** `settings.py`, `services/measurers.py`, `packages/mendel-api/tests/conftest.py` (via `mendel_api_tests/fixtures.py`), `docker-compose.yml`, `docker-compose.prod.yml`, `tests/repo/test_compose.py`, the docs and `.env.example`.
 
-- [ ] Write the tests:
+- [x] Write the tests:
   - `test_require_is_the_default`
   - `test_trusted_layers_is_ignored_and_says_so`
   - `test_a_piece_in_the_own_layer_never_runs` (an overlay at position 1 under `warn`)
   - `test_prod_requires_signatures_and_dev_warns` (compose)
 
   Run them. Expected: FAIL.
-- [ ] Implement:
+- [x] Implement:
   - `registry_signatures` defaults to `"require"`.
   - `trusted_layers` is removed; `_trusted` becomes `origin == 0`. A set `MENDEL_TRUSTED_LAYERS` logs a warning once at start.
   - The test fixture sets `warn`.
   - Compose: dev `MENDEL_REGISTRY_SIGNATURES: ${MENDEL_REGISTRY_SIGNATURES:-warn}`; prod `require`.
-- [ ] Guard evidence: with the prod overlay set to `warn`, the compose test fails. Record it in the ledger.
-- [ ] Docs: the how-to's "Signed releases" section, `.env.example`, CHANGELOG (breaking: `MENDEL_TRUSTED_LAYERS` removed, `require` default).
-- [ ] `make check`, push, open the PR, then merge once CI is green (the operator's go-ahead, 2026-12-18). Restart the dev workers and confirm Settings says v0.9.1 is signed.
+- [x] Guard evidence: with the prod overlay set to `warn`, the compose test fails. Record it in the ledger.
+- [x] Docs: the how-to's "Signed releases" section, `.env.example`, CHANGELOG (breaking: `MENDEL_TRUSTED_LAYERS` removed, `require` default).
+- [x] `make check`, push, open the PR, then merge once CI is green (the operator's go-ahead, 2026-12-18). Restart the dev workers and confirm Settings says v0.9.1 is signed.
+
+## Executed (2026-12-18)
+
+- Registry v0.9.0 was published but not signed: the workflow's self-check refused the identity (`comeni-registry` against GitHub's `Comeni-Registry`; identities compare exactly). Fixed in #666 and comeni-registry#37. v0.9.1 is signed, and its real bundle verifies with Comeni's verifier.
+- The tests on overlay trust now use an overlay layer rather than `trusted_layers=[]`; the inspection test of "nothing runs" uses `require` on the unsigned checkout.

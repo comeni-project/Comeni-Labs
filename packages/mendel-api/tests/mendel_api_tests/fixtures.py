@@ -110,3 +110,12 @@ def fake_agent_redis(monkeypatch):
     fake = FakeRedis(decode_responses=True)
     monkeypatch.setattr(record, "redis", lambda: fake)
     return fake
+
+
+@pytest.fixture(autouse=True)
+def unsigned_registry_runs(monkeypatch):
+    """The tests' registry is the repository's checkout, which nothing signed: its code runs as
+    a developer's does, under `warn` (#661). A test of the signature itself sets its own mode."""
+    from mendel_api.settings import settings
+
+    monkeypatch.setattr(settings, "registry_signatures", "warn")
