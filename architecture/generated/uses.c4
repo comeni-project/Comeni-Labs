@@ -416,7 +416,7 @@ model {
   comeni.lib.comeni_vendor.images -[uses]-> comeni.lib.comeni_core.spell 'imports image_of'
   comeni.lib.comeni_vendor.ops -[uses]-> comeni.lib.comeni_core.declared 'imports Module, MODULE_DIR, Upstream'
   comeni.lib.comeni_vendor.ops -[uses]-> comeni.lib.comeni_core.diagnostics 'imports coded, yaml_strict'
-  comeni.lib.mendel_authoring.blueprint -[uses]-> comeni.lib.comeni_core.artifact 'imports Pipeline, Step'
+  comeni.lib.mendel_authoring.blueprint -[uses]-> comeni.lib.comeni_core.artifact 'imports Pipeline, Step, tool_of'
   comeni.lib.mendel_authoring.blueprint -[uses]-> comeni.lib.comeni_core.goal 'imports Site'
   comeni.lib.mendel_authoring.blueprint -[uses]-> comeni.lib.comeni_core.plan 'imports DraftEdge, DraftGraph, DraftNode and 7 more'
   comeni.lib.mendel_authoring.blueprint -[uses]-> comeni.lib.mendel_authoring.decisions 'imports ActorKind'
