@@ -47,7 +47,9 @@ def test_read_refuses_non_canonical_bytes(tmp_path):
 
 
 def test_signer_identity_names_the_registry_workflow_and_the_tag():
+    """The repository's own spelling, `Comeni-Registry`: a certificate's identity is compared
+    exactly, and GitHub writes the name as the repository has it (found signing v0.9.0)."""
     assert rm.signer_identity("v0.9.0") == (
-        "https://github.com/comeni-project/comeni-registry/.github/workflows/"
+        "https://github.com/comeni-project/Comeni-Registry/.github/workflows/"
         "sign-release.yml@refs/tags/v0.9.0")
     assert rm.SIGNER_ISSUER == "https://token.actions.githubusercontent.com"
