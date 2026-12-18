@@ -345,6 +345,8 @@ model {
   comeni.app.wiener_api.runs -[uses]-> comeni.app.wiener_api.settings 'imports settings'
   comeni.app.wiener_api.runs -[uses]-> comeni.app.wiener_api.sources 'imports cloud, sources'
   comeni.app.wiener_api.runs -[uses]-> comeni.lib.comeni_core.diagnostics 'imports coded'
+  comeni.app.wiener_api.runs -[uses]-> comeni.lib.comeni_report.facts 'imports ReportInputs, RunFacts'
+  comeni.app.wiener_api.runs -[uses]-> comeni.lib.comeni_report.render 'imports build_report'
   comeni.app.wiener_api.runs -[uses]-> comeni.lib.dag_core.layout 'imports module dag_core'
   comeni.app.wiener_api.runs -[uses]-> comeni.lib.wiener_core.derived_views 'imports coloured, graph_of, lanes and 5 more'
   comeni.app.wiener_api.runs -[uses]-> comeni.lib.wiener_core.events 'imports EventKind, RunEvent, signal_of and 1 more'

@@ -125,6 +125,14 @@ function RunView({ draftId, runId, n, sub, base }: {
             </span>
           )}
           <span className="ml-auto flex items-center gap-2">
+            {/* The pipeline report with how this run went: Wiener makes it from the artifact the
+                run used, so it describes what ran, not what the draft has become since. */}
+            <a href={`/api/runs/${runId}/report`} target="_blank" rel="noopener"
+               aria-label="Open this run's report"
+               title="What ran, every choice and who made it, how each step went, what to cite; prints to PDF"
+               className="px-[14px] py-[7px] rounded-button border border-line-2 bg-surface text-[13px] text-ink no-underline">
+              Report
+            </a>
             {!run.live && <DeleteRun runId={runId} phase={state.phase} />}
           </span>
         </header>

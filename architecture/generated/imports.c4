@@ -20,6 +20,7 @@ model {
   comeni.app.mendel_api -[imports]-> comeni.lib.mendel_forge
   comeni.app.mendel_api -[imports]-> comeni.lib.mendel_resolver
   comeni.app.wiener_api -[imports]-> comeni.lib.comeni_core
+  comeni.app.wiener_api -[imports]-> comeni.lib.comeni_report
   comeni.app.wiener_api -[imports]-> comeni.lib.dag_core
   comeni.app.wiener_api -[imports]-> comeni.lib.wiener_core
   comeni.lib.comeni_ai -[imports]-> comeni.lib.comeni_core

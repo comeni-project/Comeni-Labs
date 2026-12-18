@@ -77,6 +77,8 @@ class StepFact(BaseModel):
     model_config = _FROZEN
 
     id: str
+    process: str
+    """The Nextflow process it runs as: how a run's overview names it."""
     tool: str
     description: str | None = None
     """The registry's words for the tool; None when the pipeline does not record them."""
@@ -246,7 +248,7 @@ def facts_of(inputs: ReportInputs) -> ReportFacts:
         note = notes.get(tool_of(step.module.contract_id))
         contract = step.module.contract_id
         steps.append(StepFact(
-            id=step.id, tool=note.name if note else tool_of(contract),
+            id=step.id, process=step.process, tool=note.name if note else tool_of(contract),
             description=note.description if note else None, module=contract,
             version=contract.rsplit("@", 1)[1] if "@" in contract else "not recorded",
             container=step.module.container.split("@sha256:", 1)[0]

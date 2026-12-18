@@ -729,6 +729,47 @@ def run_overview(run_id: str, request: Request, response: Response) -> OverviewO
     )
 
 
+@router.get("/runs/{run_id}/report", operation_id="runReport",
+            summary="The pipeline report for this run, with how the run went",
+            response_class=Response,
+            responses={200: {"content": {"text/html": {}, "text/markdown": {}}}})
+def run_report(run_id: str, format: Literal["html", "md"] = "html") -> Response:
+    """The report Mendel serves for a kept pipeline, made here from the artifact this run used
+    (Wiener's own copy, §12) and the run's folded state. **404 when the artifact's
+    `pipeline.yml` cannot be read** — unlike `/overview` (A192): a report is the pipeline
+    explained, and without the pipeline there is nothing to explain."""
+    from datetime import date
+    from importlib import metadata
+
+    from comeni_report.build import build_report
+    from comeni_report.facts import ReportInputs, RunFacts
+    from wiener_core.overview import overview
+
+    with db.session_scope() as session:
+        row = repository.run(session, settings.lab_id, run_id)
+        if row is None:
+            raise HTTPException(status_code=404)
+        pipeline = _pipeline_of(session, run_id)
+        if pipeline is None:
+            raise HTTPException(status_code=404,
+                                detail="this run's pipeline.yml cannot be read, so there is "
+                                       "no pipeline to report on")
+        artifact = repository.artifact(session, settings.lab_id, row.artifact_id)
+        name = (artifact.name if artifact else "") or ""
+        state = restored(session, settings.lab_id, run_id)
+    text = (settings.artifact_root / row.artifact_id / "pipeline.yml").read_text()
+    got = overview(state, [step.process for step in pipeline.steps])
+    run = RunFacts(phase=str(state.phase), started_ms=state.started_at_ms,
+                   ended_ms=state.ended_at_ms, rows=list(got.rows))
+    page = build_report(ReportInputs(pipeline=pipeline, name=name,
+                                     comeni_version=metadata.version("wiener-api"),
+                                     made_on=date.today(), pipeline_text=text, run=run), format)
+    kind, suffix = ("text/html", "html") if format == "html" else ("text/markdown", "md")
+    return Response(content=page, media_type=f"{kind}; charset=utf-8",
+                    headers={"Content-Disposition":
+                             f'inline; filename="run-report-{run_id[:8]}.{suffix}"'})
+
+
 class AttemptOut(BaseModel):
     """One try, with what it ASKED FOR beside what it TOUCHED.
 
