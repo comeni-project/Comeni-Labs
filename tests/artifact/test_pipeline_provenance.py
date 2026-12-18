@@ -44,6 +44,7 @@ def test_the_file_carries_every_provenance_a_reader_needs(tmp_path):
         "decisions",
         "emitted",
         "gate",
+        "about",
     }
     star = next(s for s in raw["steps"] if s["id"] == "star_align")
     assert star["module"]["digest"].startswith("sha256:")

@@ -134,6 +134,7 @@ def test_the_pipeline_file_carries_every_part_a_recipient_needs(tmp_path):
         "decisions",
         "emitted",
         "gate",
+        "about",
     }
     assert doc["intent"]["want"] == ["counts.matrix"]
     # The spine's five, and the genome's length measured for STAR's index (#217).

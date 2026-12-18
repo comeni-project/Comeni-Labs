@@ -875,4 +875,35 @@ emitted:
     digest: sha256:8108ef592302040e4d16fff8f5ba32bcdbdc8487fecfbdb7d2ac08b81f087dbe
   from_digest: sha256:295560fc2ebe31d6f284c375fcd455cdbebefcb80a5be13b1e3099cb23b4bb15
 gate: null
+about:
+  tools:
+  - id: nf-core/samtools
+    name: SAMtools
+    description: Utilities for working with read alignments in SAM, BAM and CRAM. Here it sorts and
+      indexes the alignments an aligner produces, and indexes the reference genome.
+    homepage: http://www.htslib.org/
+    cite: doi:10.1093/bioinformatics/btp352
+  - id: nf-core/star
+    name: STAR
+    description: An aligner that maps sequencing reads to a large reference genome, such as the human
+      genome. Here it builds the genome index and aligns RNA-seq reads to it.
+    homepage: https://github.com/alexdobin/STAR
+    cite: doi:10.1093/bioinformatics/bts635
+  - id: nf-core/subread
+    name: Subread (featureCounts)
+    description: featureCounts counts the mapped reads that fall on genomic features such as genes
+      and exons, turning RNA-seq or DNA-seq alignments into a table of counts per feature.
+    homepage: http://bioinf.wehi.edu.au/featureCounts/
+    cite: doi:10.1093/bioinformatics/btt656
+  - id: nf-core/trimgalore
+    name: Trim Galore
+    description: Trims adapters and low-quality bases from FASTQ reads, wrapping Cutadapt and FastQC,
+      with extra handling for MspI-digested RRBS libraries.
+    homepage: https://www.bioinformatics.babraham.ac.uk/projects/trim_galore/
+    cite: null
+  registry:
+    signature: not applicable
+  goal:
+  - 'gene counts matrix: A table with one row per gene or transcript and one column per sample, where
+    each cell is the number of reads counted. This is the usual starting point for differential expression.'
 input_form: samplesheet

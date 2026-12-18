@@ -57,3 +57,12 @@ def test_a_pipeline_with_about_round_trips(pipeline, stack):
 
 def test_the_schema_is_version_11():
     assert SCHEMA_VERSION == 11
+
+
+def test_mendel_build_writes_about_with_no_release(tmp_path):
+    from support.pipeline import _build
+
+    out = _build(tmp_path)
+    about = yaml.safe_load((out / "pipeline.yml").read_text())["about"]
+    assert about["tools"]
+    assert about["registry"] == {"signature": "not applicable"}

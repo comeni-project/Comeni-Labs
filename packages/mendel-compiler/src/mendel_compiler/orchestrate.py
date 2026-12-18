@@ -8,6 +8,7 @@ layer data; callers decide where and whether to write them.
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from comeni_core.artifact.about import RegistryNote, about_of
 from comeni_core.artifact.digest import digest_of_directory
 from comeni_core.artifact.pipeline import Pipeline
 from comeni_core.declared.layer import layer_name
@@ -157,6 +158,9 @@ def build(
         ai=ai, locators=locate.locators(loaded.paths, prepared.places),
         layer_digests=prepared.digests,
     )
+    # What the report needs (the pipeline report). A command-line build follows no release.
+    pipeline = pipeline.model_copy(update={"about": about_of(
+        pipeline, loaded.tools, loaded.vocabulary, RegistryNote())})
     return Built(pipeline=pipeline, ir=ir, layers=loaded, unverified=ir.unverified)
 
 

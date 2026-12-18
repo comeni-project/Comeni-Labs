@@ -8,7 +8,7 @@ registry (Wiener), reads the tools the pipeline was built with, not whatever reg
 
 from typing import TYPE_CHECKING
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from comeni_core.declared.tools import ToolCatalogue
 from comeni_core.declared.vocabulary import Vocabulary
@@ -35,7 +35,7 @@ class RegistryNote(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    release: ReleaseTag | None = None
+    release: ReleaseTag | None = Field(default=None, exclude_if=lambda release: release is None)
     """The release tag in use; `None` for a registry checkout that is not a release."""
     signature: Line = "not applicable"
     """`verified`, `unsigned`, `untrusted: <why>`, or `not applicable` when there is no release."""

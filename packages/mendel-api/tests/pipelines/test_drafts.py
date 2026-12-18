@@ -164,6 +164,22 @@ def test_a_kept_draft_reads_back_as_a_pipeline(client, tmp_path):
     assert len(doc["steps"]) == 4
 
 
+def test_a_kept_draft_records_its_tools_and_registry_release(client, monkeypatch):
+    """The report reads `about` from the kept file alone: the tools as the registry describes
+    them, and the release the server follows with what its signature showed."""
+    from mendel_api.services import registry_releases
+
+    monkeypatch.setattr(registry_releases, "status", lambda: registry_releases.FollowStatus(
+        using="v0.9.1", signature="verified"))
+    draft_id = client.post("/api/pipeline/drafts", json={"graph": SPINE}).json()["id"]
+    path = Path(client.post(f"/api/pipeline/drafts/{draft_id}/keep").json()["path"])
+    about = yaml.safe_load(path.read_text())["about"]
+    assert about["tools"]
+    assert all(tool["description"] for tool in about["tools"])
+    assert about["registry"] == {"release": "v0.9.1", "signature": "verified"}
+    assert about["goal"]
+
+
 def test_a_kept_draft_names_the_commit_of_each_layer(client):
     """Plan B, spec §8.2: what is kept says where its registry is fetched, as a CLI build does.
     The stack here is the `registry/` checkout, so its commit is known."""
