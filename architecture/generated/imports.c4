@@ -24,6 +24,7 @@ model {
   comeni.lib.comeni_ai -[imports]-> comeni.lib.comeni_core
   comeni.lib.comeni_flow -[imports]-> comeni.lib.comeni_core
   comeni.lib.comeni_report -[imports]-> comeni.lib.comeni_core
+  comeni.lib.comeni_report -[imports]-> comeni.lib.dag_core
   comeni.lib.comeni_report -[imports]-> comeni.lib.wiener_core
   comeni.lib.comeni_vendor -[imports]-> comeni.lib.comeni_core
   comeni.lib.mendel_authoring -[imports]-> comeni.lib.comeni_core

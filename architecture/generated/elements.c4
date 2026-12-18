@@ -300,14 +300,24 @@ model {
         metadata {
           package 'comeni-report'
         }
-        report = component 'Report' {
-          description 'Facts from the pipeline, one section per heading, and the HTML and Markdown pages.'
+        facts = component 'Facts' {
+          description 'Everything the report states, worked out once, with internal ideas in plain words.'
           technology 'Component · Python'
           style {
             color shared
           }
           metadata {
             modules 'comeni_report.facts, comeni_report.wording'
+          }
+        }
+        sections = component 'Sections' {
+          description 'One class per heading; each says what it has to say, or nothing, and numbers its tables.'
+          technology 'Component · Python'
+          style {
+            color shared
+          }
+          metadata {
+            modules 'comeni_report.sections, comeni_report.sections.base, comeni_report.sections.heads_up, comeni_report.sections.inputs, comeni_report.sections.steps, comeni_report.sections.choices, comeni_report.sections.changes, comeni_report.sections.settings, comeni_report.sections.tools, comeni_report.sections.run, comeni_report.sections.methods, comeni_report.sections.references, comeni_report.sections.rerun, comeni_report.sections.closing'
           }
         }
       }

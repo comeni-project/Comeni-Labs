@@ -1,0 +1,51 @@
+"""Heads-ups: what a reader should check, most important first, each pointing to its section."""
+
+from comeni_report.facts import ReportFacts
+from comeni_report.sections.base import Items, Numbering, SectionModel, Text, plural
+from comeni_report.wording import AI, IN_THE_RUN, UNDECIDED
+
+NO_ABOUT = "Tool details were not recorded for this pipeline; build it again to include them."
+
+
+def _tool(facts: ReportFacts, step: str) -> str:
+    return next((s.tool for s in facts.steps if s.id == step), step)
+
+
+class HeadsUp:
+    key = "heads-up"
+    heading = "Heads-ups"
+
+    def build(self, facts: ReportFacts, numbers: Numbering) -> SectionModel | None:
+        lines: list[str] = []
+        ai = [d for d in facts.decisions if d.group == AI and not d.checked]
+        if ai:
+            line = f"{plural(len(ai), 'choice was', 'choices were')} made by the AI and not yet "
+            line += "checked. See Our choices."
+            if replaced := sum(1 for d in ai if d.overrode):
+                line += f" {plural(replaced, 'of them replaces', 'of them replace')} a rule's value."
+            lines.append(line)
+        if undecided := [d for d in facts.decisions if d.group == UNDECIDED]:
+            lines.append(f"{plural(len(undecided), 'choice still needs', 'choices still need')} "
+                         "your decision. See Our choices.")
+        if facts.run is not None:
+            failed = sum(1 for row in facts.run.rows if row.failed)
+            if failed:
+                lines.append(f"{plural(failed, 'step', 'steps')} failed in the run. "
+                             "See How the run went.")
+        # A setting decided in the run reads its fact there; unmeasured before it is expected.
+        for d in facts.decisions:
+            if d.premise_note and d.group != IN_THE_RUN:
+                line = f"{_tool(facts, d.step)}, {d.what}: rests on a fact that was {d.premise_note}."
+                if line not in lines:
+                    lines.append(line)
+        if not facts.has_about:
+            lines.append(NO_ABOUT)
+        elif facts.registry and facts.registry.signature not in ("verified", "not applicable"):
+            lines.append("The registry release was not verified as signed: "
+                         f"{facts.registry.signature}.")
+        lines += [f"{tool}: its source could not be checked against its description."
+                  for tool in facts.unverified]
+        if not lines:
+            return None
+        return SectionModel(key=self.key, heading=self.heading,
+                            blocks=[Items(items=[[Text(text=line)] for line in lines])])

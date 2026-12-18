@@ -13,7 +13,9 @@ from comeni_core.artifact.pipeline import AiChoice, Pipeline, Why
 from comeni_core.goal.premise import PremiseOrigin
 from comeni_core.plan.at_run import AtRun
 from comeni_core.plan.tiers import Coverage, Tier, ValueSource
+from dag_core.layout import of as layout_of
 from pydantic import BaseModel, ConfigDict, Field
+from wiener_core.graph import graph_of
 from wiener_core.overview import ProcessRow
 
 from comeni_report import wording as w
@@ -54,6 +56,8 @@ class DecisionFact(BaseModel):
     model_config = _FROZEN
 
     step: str
+    kind: str
+    """`tool`, `presence` (why the step is there), `setting`, or `decision` (an ambiguity)."""
     what: str
     value: str
     who: str
@@ -77,7 +81,30 @@ class StepFact(BaseModel):
     description: str | None = None
     """The registry's words for the tool; None when the pipeline does not record them."""
     module: str
+    version: str
     container: str | None = None
+    """The image without its digest: the digest stays in the embedded pipeline file."""
+
+
+class Box(BaseModel):
+    model_config = _FROZEN
+
+    label: str
+    x: int
+    y: int
+    width: int
+    height: int
+
+
+class Diagram(BaseModel):
+    """The steps as `dag-core` lays them out, in whole numbers, labelled by tool."""
+
+    model_config = _FROZEN
+
+    width: int
+    height: int
+    boxes: list[Box]
+    lines: list[list[tuple[int, int]]]
 
 
 class InputFact(BaseModel):
@@ -107,19 +134,21 @@ class ReportFacts(BaseModel):
     """Tools whose source could not be checked against what the registry declares."""
     terminal: list[str]
     """Steps nothing else reads from: where the results are."""
+    diagram: Diagram
     pipeline_text: str | None
     run: RunFacts | None
 
 
 def _premise_note(why: Why) -> str | None:
+    """How weak the fact behind a choice is, as `rests on a fact that was <this>`."""
     for premise in why.premise:
-        label = w.fact_label(premise.id)
+        label = w.fact_label(premise.id).lower()
         if premise.origin is PremiseOrigin.MODEL_READ:
-            return f"{label} was read by the AI from a sample of the data, not measured"
+            return f"read by the AI from a sample of the data ({label})"
         if premise.origin is PremiseOrigin.UNMEASURED:
-            return f"{label} was not measured"
+            return f"not measured ({label})"
         if premise.coverage is Coverage.HEAD:
-            return f"{label} was measured from part of the data only"
+            return f"measured from part of the data only ({label})"
     return None
 
 
@@ -137,7 +166,7 @@ def _checked(step: str, what: str, choices: list[AiChoice]) -> bool:
     return bool(mine) and all(c.reviewed for c in mine)
 
 
-def _decision(step: str, what: str, why: Why, value, choices: list[AiChoice],
+def _decision(step: str, kind: str, what: str, why: Why, value, choices: list[AiChoice],
               at_run: AtRun | None = None) -> DecisionFact:
     shown = value if value is not None else why.for_value
     who = w.NOBODY if why.tier is Tier.AMBIGUOUS and why.source is ValueSource.RESOLVER \
@@ -149,7 +178,7 @@ def _decision(step: str, what: str, why: Why, value, choices: list[AiChoice],
         facts = [f"{w.fact_label(f.measurement)}, measured in the run" for f in at_run.facts]
         shown = "set in the run" if shown is None else shown
     return DecisionFact(
-        step=step, what=what, value=w.plain_value(shown), who=who, group=group,
+        step=step, kind=kind, what=what, value=w.plain_value(shown), who=who, group=group,
         reason=why.reason, method=why.axis_reason, facts=facts, overrode=_overrode(why),
         checked=why.source is ValueSource.MODEL and _checked(step, what, choices),
         premise_note=_premise_note(why),
@@ -160,10 +189,11 @@ def _decisions(pipeline: Pipeline) -> list[DecisionFact]:
     choices = list(pipeline.ai_choices)
     out: list[DecisionFact] = []
     for step in pipeline.steps:
-        out.append(_decision(step.id, "tool", step.why, step.module.contract_id, choices))
+        out.append(_decision(step.id, "tool", "tool", step.why, step.module.contract_id, choices))
         if step.presence is not None:
-            out.append(_decision(step.id, "why this step", step.presence, None, choices))
-        out += [_decision(step.id, s.name, s.why, s.value, choices, s.at_run)
+            out.append(_decision(step.id, "presence", "why this step", step.presence, None,
+                                 choices))
+        out += [_decision(step.id, "setting", s.name, s.why, s.value, choices, s.at_run)
                 for s in step.settings]
     shown = {f"{d.step}.{d.what}" for d in out}
     for record in sorted(pipeline.decisions, key=lambda d: (str(d.subject), str(d.key))):
@@ -177,16 +207,34 @@ def _decisions(pipeline: Pipeline) -> list[DecisionFact]:
         who = w.NOBODY if record.tier is Tier.AMBIGUOUS and source is ValueSource.RESOLVER \
             else w.SOURCE_WORDS[source]
         out.append(DecisionFact(
-            step=str(record.subject), what=str(record.key), value=w.plain_value(answer), who=who,
+            step=str(record.subject), kind="decision", what=str(record.key), value=w.plain_value(answer), who=who,
             group=w.group_of(record.tier, source),
             reason=getattr(record, "override_reason", "") or record.reason))
     return out
 
 
+def _named(decisions: list[DecisionFact], steps: list[StepFact]) -> list[DecisionFact]:
+    """A tool choice's value as the tool's name and version, not the registry's identifier."""
+    label = {s.id: f"{s.tool} {s.version}" for s in steps}
+    return [d.model_copy(update={"value": label[d.step]}) if d.kind == "tool" and d.step in label
+            else d for d in decisions]
+
+
 def _terminal(pipeline: Pipeline) -> list[str]:
-    fed = {i.source.split(".", 1)[0] for s in pipeline.steps for i in s.inputs
+    fed = {i.source.rpartition(".")[0] for s in pipeline.steps for i in s.inputs
            if i.source is not None}
     return [s.id for s in pipeline.steps if s.id not in fed]
+
+
+def _diagram(pipeline: Pipeline, steps: list[StepFact]) -> Diagram:
+    names = {s.id: s.tool for s in steps}
+    placed = layout_of(graph_of(pipeline))
+    return Diagram(
+        width=placed.width, height=placed.height,
+        boxes=[Box(label=names.get(n.id, n.id), x=n.x, y=n.y, width=n.width, height=n.height)
+               for n in placed.nodes],
+        lines=[[(p.x, p.y) for p in wire.points] for wire in placed.wires],
+    )
 
 
 def facts_of(inputs: ReportInputs) -> ReportFacts:
@@ -196,10 +244,13 @@ def facts_of(inputs: ReportInputs) -> ReportFacts:
     steps = []
     for step in pipeline.steps:
         note = notes.get(tool_of(step.module.contract_id))
+        contract = step.module.contract_id
         steps.append(StepFact(
-            id=step.id, tool=note.name if note else tool_of(step.module.contract_id),
-            description=note.description if note else None, module=step.module.contract_id,
-            container=step.module.container))
+            id=step.id, tool=note.name if note else tool_of(contract),
+            description=note.description if note else None, module=contract,
+            version=contract.rsplit("@", 1)[1] if "@" in contract else "not recorded",
+            container=step.module.container.split("@sha256:", 1)[0]
+            if step.module.container else None))
     unverified = sorted({notes[k].name if (k := tool_of(c)) in notes else k
                          for c in pipeline.registry.unverified})
     return ReportFacts(
@@ -209,8 +260,9 @@ def facts_of(inputs: ReportInputs) -> ReportFacts:
         inputs=[InputFact(label=w.fact_label(m.measurement), value=w.plain_value(m.value),
                           how=w.SOURCE_WORDS[m.source])
                 for m in sorted(pipeline.facts.measurements, key=lambda m: m.measurement)],
-        steps=steps, decisions=_decisions(pipeline),
+        steps=steps, decisions=_named(_decisions(pipeline), steps),
         tools=list(about.tools) if about else [], registry=about.registry if about else None,
         has_about=about is not None, unverified=unverified, terminal=_terminal(pipeline),
+        diagram=_diagram(pipeline, steps),
         pipeline_text=inputs.pipeline_text, run=inputs.run,
     )
