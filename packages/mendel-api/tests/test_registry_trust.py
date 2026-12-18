@@ -72,3 +72,36 @@ def test_a_bundle_that_is_not_one_is_untrusted():
     with pytest.raises(trust.Untrusted):
         trust.sigstore_verify(b"{}", b"not a bundle", rm.signer_identity("v0.9.0"),
                               rm.SIGNER_ISSUER)
+
+
+# ── the real thing: registry v0.9.1, the first release the registry's workflow signed ──────
+
+V091 = __import__("pathlib").Path(__file__).parent / "fixtures" / "registry-v0.9.1"
+
+
+def _real(tag: str, manifest: bytes | None = None):
+    def verify(data, bundle, identity, issuer):
+        trust.sigstore_verify(data, bundle, identity, issuer,
+                              trusted_root=V091 / "trusted_root.json")
+
+    return trust.verified(manifest or (V091 / rm.MANIFEST).read_bytes(),
+                          (V091 / rm.BUNDLE).read_bytes(), tag, verify=verify)
+
+
+def test_the_v0_9_1_bundle_verifies_offline():
+    found = _real("v0.9.1")
+    assert found.tag == "v0.9.1" and found.pieces
+
+
+def test_the_v0_9_1_bundle_is_refused_for_another_tag():
+    """Its certificate names `@refs/tags/v0.9.1`: it cannot vouch for v0.9.2."""
+    with pytest.raises(trust.Untrusted, match="does not verify"):
+        _real("v0.9.2")
+
+
+def test_one_changed_byte_is_refused():
+    raw = (V091 / rm.MANIFEST).read_bytes()
+    changed = raw.replace(b'"v0.9.1"', b'"v0.9.9"', 1)
+    assert changed != raw
+    with pytest.raises(trust.Untrusted, match="does not verify"):
+        _real("v0.9.1", manifest=changed)
