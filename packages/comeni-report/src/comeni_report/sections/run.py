@@ -44,7 +44,7 @@ class Run:
         blocks: list = [Paragraph(text=outcome.format(duration(run.started_ms, run.ended_ms))
                                   if outcome else
                                   "The run has not finished; this report shows it as it stands.")]
-        if not run.rows:
+        if not any(row.reached for row in run.rows):
             blocks.append(Paragraph(text="No step started."))
             return SectionModel(key=self.key, heading=self.heading, blocks=blocks)
         tools = {s.process: s.tool for s in facts.steps}
@@ -61,7 +61,7 @@ class Run:
                         for row in run.rows]),
         ]
         last = list(dict.fromkeys(s.tool for s in facts.steps if s.id in facts.terminal))
-        if last:
+        if last and run.phase == "succeeded":
             blocks.append(Paragraph(text=f"Open first: the results of {', '.join(last)}, the "
                                          "last steps, which nothing else reads."))
         if any(row.cached for row in run.rows):

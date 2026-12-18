@@ -22,6 +22,8 @@ from wiener_core.overview import ProcessRow
 from comeni_report import wording as w
 
 _FROZEN = ConfigDict(extra="forbid", frozen=True)
+WHOLE = "Whole pipeline"
+"""Where a decision that belongs to no one step is listed."""
 MEASURER_PREFIX = "comeni/measure/"
 """Comeni's own measuring steps: they read a fact for a setting decided in the run (#625)."""
 
@@ -166,7 +168,8 @@ def _overrode(why: Why) -> str | None:
 
 
 def _checked(step: str, what: str, choices: list[AiChoice]) -> bool:
-    words = "chose" if what == "tool" else f"set {what} to"
+    # The agent records a tool or a step it added as `chose …`, a setting as `set … to …`.
+    words = "chose" if what in ("tool", "why this step") else f"set {what} to"
     mine = [c for c in choices if c.node == step and c.what.startswith(words)]
     return bool(mine) and all(c.reviewed for c in mine)
 
@@ -202,11 +205,9 @@ def _decisions(pipeline: Pipeline) -> list[DecisionFact]:
                 for s in step.settings]
     shown = {f"{d.step}.{d.what}" for d in out}
     steps = {step.id for step in pipeline.steps}
+    contracts = {step.module.contract_id for step in pipeline.steps}
     for record in sorted(pipeline.decisions, key=lambda d: (str(d.subject), str(d.key))):
         if str(record.key) in shown:
-            continue
-        # Which tool produces a step's output is that step's tool choice, already listed.
-        if record.kind == DecisionKind.PRODUCER and str(record.subject) in steps:
             continue
         human = getattr(record, "human_override", None)
         model = getattr(record, "model_override", None)
@@ -214,10 +215,17 @@ def _decisions(pipeline: Pipeline) -> list[DecisionFact]:
             ValueSource.MODEL if model is not None else ValueSource.RESOLVER)
         answer = human if human is not None else model if model is not None else \
             getattr(record, "chosen", None)
+        # Which tool produces a type (`producer:alignment.bam`) is a step's tool choice when
+        # that tool is a step here, and is listed there already.
+        if record.kind == DecisionKind.PRODUCER and answer in contracts:
+            continue
+        # A setting's record is keyed `<step>.<setting>`; anything else is the whole pipeline's.
+        first, _, rest = str(record.key).partition(".")
+        step = first if rest and first in steps else WHOLE
         who = w.NOBODY if record.tier is Tier.AMBIGUOUS and source is ValueSource.RESOLVER \
             else w.SOURCE_WORDS[source]
         out.append(DecisionFact(
-            step=str(record.subject), kind="decision", what=str(record.key),
+            step=step, kind="decision", what=str(record.subject),
             value=w.plain_value(answer), who=who,
             group=w.group_of(record.tier, source),
             reason=getattr(record, "override_reason", "") or record.reason))
@@ -242,8 +250,15 @@ def _told_apart(steps: list[StepFact]) -> list[StepFact]:
 def _named(decisions: list[DecisionFact], steps: list[StepFact]) -> list[DecisionFact]:
     """A tool choice's value as the tool's name and version, not the registry's identifier."""
     label = {s.id: f"{s.tool} {s.version}" for s in steps}
-    return [d.model_copy(update={"value": label[d.step]}) if d.kind == "tool" and d.step in label
-            else d for d in decisions]
+    by_module = {s.module: f"{s.tool} {s.version}" for s in steps}
+    out = []
+    for d in decisions:
+        if d.kind == "tool" and d.step in label:
+            d = d.model_copy(update={"value": label[d.step]})
+        elif d.value in by_module:
+            d = d.model_copy(update={"value": by_module[d.value]})
+        out.append(d)
+    return out
 
 
 def _terminal(pipeline: Pipeline) -> list[str]:

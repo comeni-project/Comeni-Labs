@@ -62,3 +62,21 @@ def test_a_step_the_pipeline_does_not_describe_is_named_as_such(example):
     text = _words(_run_section(example, RunFacts(phase="succeeded", started_ms=0, ended_ms=1,
                                                  rows=rows))["run"])
     assert "not described by this pipeline" in text
+
+
+def test_declared_steps_never_reached_mean_no_step_started(example):
+    """Review #1: Wiener's overview lists every declared step, reached or not."""
+    rows = [ProcessRow(process=s.process, declared=True) for s in example.steps]
+    text = _words(_run_section(example, RunFacts(phase="failed", started_ms=0, ended_ms=1_000,
+                                                 rows=rows))["run"])
+    assert "No step started." in text
+    assert "Open first" not in text
+
+
+def test_a_run_that_did_not_finish_is_a_heads_up(example):
+    """Review #2: failed, stopped or lost — even with no failed task — is said first."""
+    for phase, words in [("failed", "The run failed"), ("cancelled", "The run was stopped"),
+                         ("lost", "The run stopped reporting")]:
+        sections = _run_section(example, RunFacts(phase=phase, started_ms=0, ended_ms=1_000,
+                                                  rows=_rows(example)))
+        assert words in _words(sections["heads-up"]), phase

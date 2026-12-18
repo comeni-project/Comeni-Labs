@@ -2,7 +2,11 @@
 
 from comeni_report.facts import ReportFacts
 from comeni_report.sections.base import Items, Numbering, SectionModel, Text, plural
+from comeni_report.sections.choices import what_words
 from comeni_report.wording import AI, IN_THE_RUN, UNDECIDED
+
+STOPPED = {"failed": "The run failed.", "cancelled": "The run was stopped.",
+           "lost": "The run stopped reporting."}
 
 NOTHING = ("Nothing here needs checking: every choice was made by a rule, by your inputs, or by "
            "a person.")
@@ -33,6 +37,8 @@ class HeadsUp:
             lines.append(f"{plural(len(undecided), 'choice still needs', 'choices still need')} "
                          "your decision. See Our choices.")
         if facts.run is not None:
+            if facts.run.phase in STOPPED:
+                lines.append(f"{STOPPED[facts.run.phase]} See How the run went.")
             failed = sum(1 for row in facts.run.rows if row.failed)
             if failed:
                 lines.append(f"{plural(failed, 'step', 'steps')} failed in the run. "
@@ -40,7 +46,7 @@ class HeadsUp:
         # A setting decided in the run reads its fact there; unmeasured before it is expected.
         for d in facts.decisions:
             if d.premise_note and d.group != IN_THE_RUN:
-                line = (f"{_tool(facts, d.step)}, {d.what}: rests on a fact that was "
+                line = (f"{_tool(facts, d.step)}, {what_words(d)}: rests on a fact that was "
                         f"{d.premise_note}.")
                 if line not in lines:
                     lines.append(line)

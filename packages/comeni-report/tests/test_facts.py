@@ -98,16 +98,45 @@ def test_without_about_the_facts_say_so(example):
     assert all(s.description is None for s in facts.steps)
 
 
-def test_a_steps_producer_decision_is_not_listed_again(example):
-    """The build's record of which tool produces a step's output is the step's tool choice."""
+def test_a_producer_record_for_a_step_is_not_listed_again(example):
+    """Review #3: the build keys a producer record by the type it produces
+    (`producer:alignment.bam`), not by the step; it is the step's tool choice."""
     from comeni_core.plan.decision import ProducerDecision
 
     step = next(s for s in example.steps if s.id == "star_align")
-    record = ProducerDecision(key="producer:star_align", subject="star_align", reason="drawn",
-                              confidence=1.0, resolved_by="a person", tier=Tier.STRUCTURAL,
-                              candidates=[step.module.contract_id], chosen=step.module.contract_id)
+    record = ProducerDecision(key="producer:alignment.bam", subject="producer:alignment.bam",
+                              reason="drawn", confidence=1.0, resolved_by="a person",
+                              tier=Tier.STRUCTURAL, candidates=[step.module.contract_id],
+                              chosen=step.module.contract_id)
     facts = facts_of(_inputs(example.model_copy(update={"decisions": [record]})))
-    assert not [d for d in facts.decisions if d.kind == "decision" and d.step == "star_align"]
+    assert not [d for d in facts.decisions if d.kind == "decision"]
+
+
+def test_a_setting_record_names_its_step_and_setting(example):
+    """Review #3: a record keyed `<step>.<setting>` that no step lists sits under that step."""
+    from comeni_core.plan.decision import ParamDecision
+
+    record = ParamDecision(key="star_align.not_a_listed_setting", subject="not_a_listed_setting",
+                           reason="nobody", confidence=0.0, resolved_by="flag-only",
+                           tier=Tier.AMBIGUOUS, candidates=[None], chosen=None)
+    facts = facts_of(_inputs(example.model_copy(update={"decisions": [record]})))
+    (row,) = [d for d in facts.decisions if d.kind == "decision"]
+    assert (row.step, row.what) == ("star_align", "not_a_listed_setting")
+
+
+def test_a_reviewed_ai_step_is_checked(example):
+    """Review #4: the agent records adding a step as `chose …`; reviewed, it is checked."""
+    step = next(s for s in example.steps if s.presence is not None)
+    changed_step = step.model_copy(update={"presence": step.presence.model_copy(
+        update={"source": ValueSource.MODEL})})
+    changed = example.model_copy(update={
+        "steps": [changed_step if s.id == step.id else s for s in example.steps],
+        "ai": AiProvenance(available=[AiPoint.TIER_4], used=[AiPoint.TIER_4]),
+        "ai_choices": [AiChoice(node=step.id, what=f"chose {step.module.contract_id}",
+                                reviewed=True)]})
+    presence = [d for d in facts_of(_inputs(changed)).decisions
+                if d.step == step.id and d.kind == "presence"]
+    assert presence and presence[0].checked
 
 
 def test_two_steps_of_one_tool_are_told_apart(example):

@@ -17,7 +17,7 @@ def _tool(facts: ReportFacts, step: str) -> str:
     return next((s.tool for s in facts.steps if s.id == step), step)
 
 
-def _what(d: DecisionFact) -> str:
+def what_words(d: DecisionFact) -> str:
     return {"tool": "which tool", "presence": "why this step is there"}.get(d.kind, d.what)
 
 
@@ -34,7 +34,7 @@ def _why(d: DecisionFact) -> str:
 
 def choice_rows(facts: ReportFacts, decisions: list[DecisionFact]) -> list[list[Cell]]:
     """Step, what was decided, the value, and why: one row each."""
-    return [[Text(text=_tool(facts, d.step)), Text(text=_what(d)), Text(text=d.value),
+    return [[Text(text=_tool(facts, d.step)), Text(text=what_words(d)), Text(text=d.value),
              Text(text=_why(d))] for d in decisions]
 
 

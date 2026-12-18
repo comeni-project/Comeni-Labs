@@ -132,3 +132,16 @@ def test_your_choices_are_listed_once_under_what_you_changed(example):
     assert setting.name in _text(sections["changes"])
     assert setting.name not in _text(sections["choices"])
     assert "What you changed" in _text(sections["choices"])
+
+
+def test_a_premise_heads_up_uses_plain_words(example):
+    """Review #10: a tool choice reads `which tool`, never the internal `tool`."""
+    from comeni_core.goal.premise import PremiseOrigin, PremiseRecord
+
+    step = next(s for s in example.steps if s.id == "star_align")
+    weak = PremiseRecord(id="read_length", value=150, origin=PremiseOrigin.UNMEASURED)
+    changed_step = step.model_copy(update={"why": step.why.model_copy(update={"premise": [weak]})})
+    sections = _sections(example.model_copy(update={
+        "steps": [changed_step if s.id == "star_align" else s for s in example.steps]}))
+    text = _text(sections["heads-up"])
+    assert "STAR (align), which tool: rests on a fact that was not measured" in text
