@@ -134,6 +134,9 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
   permission, failure and *changed the pipeline* cards (with the file's diff and Revoke); an input
   with `@` for steps and settings, `/` commands, the model, the mode and a ring for how full the
   context is; messages waiting to be sent, with Withdraw and Send now.
+- **Run → Outputs shows a file's whole path again**: the map fits the chosen file's step and every
+  step before it, in a taller panel. It opened at full size on one step, so a ten-step pipeline
+  showed two cards and the lit path ran off screen.
 
 ## [0.0.3] - 2026-12-08
 

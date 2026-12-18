@@ -14,8 +14,11 @@ vi.mock("../../wiener/api/client", () => ({
     : { published: true, total: 4, files: FILES })),
 }));
 const lit: (string[] | null)[] = [];
+const shown: { fitTo?: string[] | null; focus?: string | null }[] = [];
 vi.mock("./RunCanvas", () => ({
-  RunCanvas: (p: { lit: string[] | null }) => { lit.push(p.lit); return <div data-testid="canvas" />; },
+  RunCanvas: (p: { lit: string[] | null; fitTo?: string[] | null; focus?: string | null }) => {
+    lit.push(p.lit); shown.push({ fitTo: p.fitTo, focus: p.focus }); return <div data-testid="canvas" />;
+  },
 }));
 vi.mock("./useRuns", () => ({
   useBuildCanvas: () => ({ data: { canvas: {
@@ -34,7 +37,7 @@ function page() {
   vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, text: async () => "Geneid\tWT_REP1.bam\nYAL068C\t3\n" })));
   render(<QueryClientProvider client={new QueryClient()}><Outputs draftId="d1" runId="r1" live={false} /></QueryClientProvider>);
 }
-afterEach(() => { vi.unstubAllGlobals(); lit.length = 0; });
+afterEach(() => { vi.unstubAllGlobals(); lit.length = 0; shown.length = 0; });
 
 it("opens on what the pipeline made; a table is shown in its folder, not opened in a tab (demo 2026-11-17)", async () => {
   page();
@@ -49,6 +52,12 @@ it("lights where the chosen file came from on the pipeline", async () => {
   page();
   await screen.findByRole("region", { name: "Your results" });
   expect(lit.at(-1)).toEqual(["samtools_sort", "subread_featurecounts"]);
+});
+
+it("fits the whole lit path in view rather than opening at size on one step (walk 2026-12-18)", async () => {
+  page();
+  await screen.findByRole("region", { name: "Your results" });
+  expect(shown.at(-1)).toEqual({ fitTo: ["samtools_sort", "subread_featurecounts"], focus: undefined });
 });
 
 it("offers no Open for a binary, such as a BAM", async () => {

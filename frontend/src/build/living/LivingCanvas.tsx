@@ -12,6 +12,7 @@ import { place } from "../Sources";
 import { accepts, useCompatibility } from "../useCompatibility";
 import { useView } from "../useView";
 import { chipName, Flowline, flowLabel, ResultNode, SOURCE_H, SOURCE_W, SourceNode, type Flow } from "./CollectionChannel";
+import { boundsOf } from "./bounds";
 import { useTypeNames } from "./useTypeNames";
 import { valuesOf } from "./values";
 import type { Author } from "./format";
@@ -83,6 +84,7 @@ export function LivingCanvas({
   progress,
   animateProgress = false,
   fitOnOpen = false,
+  fitTo = null,
   given = {},
   showTool = true,
   showPorts = true,
@@ -131,6 +133,9 @@ export function LivingCanvas({
   animateProgress?: boolean;
   /** Fit the drawing to the frame when it first has steps (Run's panels, which open small). */
   fitOnOpen?: boolean;
+  /** **These steps fitted in view** whenever they change (Outputs: a file's whole way through the
+   *  pipeline), unless the person has moved the view. Takes the place of `focus`'s pan. */
+  fitTo?: string[] | null;
   /** What Data answers each input type with (a reference's file name), for its chip. */
   given?: Record<string, string>;
   /** The rail's *On the steps*: each step's tool and version, and its port names. */
@@ -384,6 +389,21 @@ export function LivingCanvas({
     opened.current = true;
     requestAnimationFrame(() => fitLatest.current());
   }, [fitOnOpen, drawn]);
+  // **A path fitted, not one step at size** (walk 2026-12-18): Outputs opened at full size on the
+  // file's step, so in its small frame a ten-step pipeline showed two cards and the lit way back
+  // ran off screen. The steps asked for are fitted, at no more than full size.
+  const fitKey = fitTo ? fitTo.join(" ") : "";
+  useEffect(() => {
+    if (!fitTo || touched.current || drawn === 0) return;
+    requestAnimationFrame(() => {
+      const frame = probe.current?.closest<HTMLElement>("[data-testid='canvas']");
+      const box = boundsOf(fitTo, at, widthOf, tall);
+      if (!frame || !box) return;
+      const rect = frame.getBoundingClientRect();
+      view.fit(box.w, box.h, rect.width, rect.height - 96, { x: box.x, y: box.y - 40 });
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- refitted when the path or the drawing changes
+  }, [fitKey, drawn]);
   // **Tidy fits the drawing** once the server's new layout is drawn.
   const placedKey = JSON.stringify(positions);
   const fitWhenPlaced = useRef(false);
