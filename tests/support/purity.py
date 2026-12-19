@@ -62,6 +62,10 @@ CLOSED_PACKAGES = {
         # The settings codec (#618, operator 2026-12-07): Fernet seals secrets in memory and does
         # no network or file I/O. Shared here so Wiener and Mendel seal with one implementation.
         "cryptography",
+        # The download archive (`zipstream`, 2026-12-19): a zip built in memory from bytes and
+        # files already named to it. Neither opens a connection. Shared here for the same reason.
+        "io",
+        "zipfile",
     },
     "mendel-resolver": {
         "collections",
