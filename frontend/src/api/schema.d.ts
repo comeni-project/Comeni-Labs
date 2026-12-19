@@ -686,13 +686,17 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        get?: never;
+        put?: never;
         /**
          * What a download of this pipeline may hold
          * @description Each choice in the menu's order, with what it would add here or why it cannot.
+         *
+         *     **A `POST`, because it may keep the pipeline.** A download is of a kept one, as a run is: a
+         *     draft never kept, or changed since, is kept now, or refused as `keep` refuses. One that is as it
+         *     was kept is not written again, so a file somebody opened downloads exactly as it was.
          */
-        get: operations["readDownloadOptions"];
-        put?: never;
-        post?: never;
+        post: operations["readDownloadOptions"];
         delete?: never;
         options?: never;
         head?: never;

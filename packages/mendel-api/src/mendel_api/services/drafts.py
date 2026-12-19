@@ -578,6 +578,24 @@ def keep(draft_id: str, *, by: str = "", ai: AiProvenance | None = None) -> Path
     return out / "pipeline.yml"
 
 
+def up_to_date(draft_id: str) -> bool:
+    """Whether what `keep` wrote is this draft as it stands, and can still be read. Raises
+    `KeyError` for an unknown draft."""
+    with session_scope() as session:
+        row = session.get(PipelineDraft, draft_id)
+        if row is None:
+            raise KeyError(draft_id)
+        kept, graph = row.kept_graph, DraftGraph.model_validate(row.graph)
+    artifact = artifact_path(draft_id)
+    if artifact is None or kept != fingerprint(graph):
+        return False
+    try:
+        pipeline_file.load(artifact)
+    except ValueError:
+        return False  # kept by an older Mendel (MD0207): keeping it again rewrites it
+    return True
+
+
 def fingerprint(graph: DraftGraph) -> str:
     """The graph's content, as a digest: what *changed since kept* compares (issue 277)."""
     canonical = canonical_json(graph.model_dump(mode="json"))

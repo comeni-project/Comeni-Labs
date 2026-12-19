@@ -48,6 +48,8 @@ def data(monkeypatch, tmp_path, kept):  # noqa: F811
             params[name] = str(root / f"{name}.txt")
     bound = Bindings(params=params)
     monkeypatch.setattr(bindings, "for_draft", lambda draft_id: (pipeline, bound))
+    from mendel_api.services import drafts
+    monkeypatch.setattr(drafts, "up_to_date", lambda draft_id: True)
     return bound
 
 
@@ -124,7 +126,7 @@ def test_docker_names_what_is_left(client, kept, data):  # noqa: F811
 
 
 def test_options_count_and_size(client, kept, data):  # noqa: F811
-    got = client.get(f"/api/pipeline/drafts/{kept}/download/options").json()
+    got = client.post(f"/api/pipeline/drafts/{kept}/download/options").json()
     shown = {o["key"]: o for o in got}
     assert [k for k, o in shown.items() if o["default"]] == ["pipeline", "docker", "report"]
     assert shown["samples"]["detail"].startswith("1 sample, ")
@@ -141,7 +143,7 @@ def test_a_choice_that_cannot_stand_is_422(client, kept, include, says):  # noqa
 
 def test_refused_data_is_422_before_any_byte(client, kept, data):  # noqa: F811
     data.missing.append(Missing(channel="gtf", type_id="t", why="no reference is annotation.gtf"))
-    shown = client.get(f"/api/pipeline/drafts/{kept}/download/options").json()
+    shown = client.post(f"/api/pipeline/drafts/{kept}/download/options").json()
     [samples] = [o for o in shown if o["key"] == "samples"]
     assert samples["refused"] == "no reference is annotation.gtf" and samples["bytes"] == 0
     answer = _get(client, kept, "pipeline", "samples")
@@ -151,4 +153,13 @@ def test_refused_data_is_422_before_any_byte(client, kept, data):  # noqa: F811
 
 def test_nothing_kept_is_404(client):
     assert _get(client, "never-kept").status_code == 404
-    assert client.get("/api/pipeline/drafts/never-kept/download/options").status_code == 404
+
+
+def test_a_draft_that_does_not_exist_is_404(client, monkeypatch):
+    from mendel_api.services import drafts
+
+    def gone(draft_id):
+        raise KeyError(draft_id)
+
+    monkeypatch.setattr(drafts, "up_to_date", gone)
+    assert client.post("/api/pipeline/drafts/nobody/download/options").status_code == 404

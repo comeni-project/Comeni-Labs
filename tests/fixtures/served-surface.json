@@ -461,7 +461,7 @@
    "downloadPipeline"
   ],
   [
-   "GET",
+   "POST",
    "/api/pipeline/drafts/{draft_id}/download/options",
    "readDownloadOptions"
   ],

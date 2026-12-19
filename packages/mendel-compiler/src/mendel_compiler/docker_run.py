@@ -49,7 +49,8 @@ def readme(pipeline: Pipeline, *, needs: list[str], bundled: bool) -> str:
              "```bash", f"bash {FILENAME}{data}{inputs}", "```", ""]
     if bundled:
         lines += ["The data in this download is used"
-                  + ("; the inputs above are still yours to give." if needs else " by itself."), ""]
+                  + ("; the inputs above are still yours to give." if needs
+                     else " automatically."), ""]
     if not test_profile_missing(pipeline):
         lines += [f"To try it first on a small public example: `bash {FILENAME} test`.", ""]
     lines += [

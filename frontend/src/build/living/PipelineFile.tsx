@@ -9,7 +9,8 @@ import { open as open_, optionalOpen, type Answered, type AnsweredStep } from ".
 import { useTiers } from "../useTiers";
 import { ArtifactPreview } from "./ArtifactPreview";
 import { FileView, type LineDecoration } from "./FileView";
-import { Secondary, SecondaryLink } from "./blocks/parts";
+import { Secondary } from "./blocks/parts";
+import { DownloadMenu } from "./DownloadMenu";
 import { fileLines } from "./fileLines";
 import { MARK_STYLE, markOf } from "./valueMarks";
 import { valuesOf } from "./values";
@@ -181,20 +182,10 @@ export function PipelineFile({
                 {emitted.isFetching ? "Compiling…" : "Compile again"}
               </Secondary>
             )}
-            <Secondary onClick={download} disabled={text === null} aria-label="Download pipeline.yml"
-                       title="Download pipeline.yml">Download</Secondary>
-            {/* The kept pipeline, as the zip that runs its own test, and its report: what it does,
-                every choice and who made it, what to cite, as a page that prints to PDF. The
-                server names both files. */}
-            {kept && draftId && (
-              <>
-                <SecondaryLink href={`/api/pipeline/drafts/${draftId}/bundle`} download
-                               aria-label="Download the kept pipeline as a zip"
-                               title="The kept pipeline, its Nextflow and a test you can run">Zip</SecondaryLink>
-                <SecondaryLink href={`/api/pipeline/drafts/${draftId}/report`} target="_blank" rel="noopener"
-                               aria-label="Open the pipeline report"
-                               title="What it does, every choice and who made it, what to cite; prints to PDF">Report</SecondaryLink>
-              </>
+            {/* A pipeline that builds can be taken away, whole or in part; otherwise only its text. */}
+            {draftId && (kept || ready !== null) ? <DownloadMenu draftId={draftId} onFile={download} /> : (
+              <Secondary onClick={download} disabled={text === null} aria-label="Download pipeline.yml"
+                         title="Download pipeline.yml">Download</Secondary>
             )}
             {aside && (
               <Secondary onClick={() => setPanel(!panel)} aria-label={panel ? "Hide the AI panel" : "Show the AI panel"}

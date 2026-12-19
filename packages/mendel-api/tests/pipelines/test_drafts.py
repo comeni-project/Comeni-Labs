@@ -429,3 +429,36 @@ def test_a_file_kept_by_an_older_mendel_does_not_empty_the_list(client):
     assert listed.status_code == 200, listed.text
     row = _row(client, made["id"])
     assert row["kept"] is True and row["changed_since_kept"] is True
+
+
+def test_a_download_keeps_a_new_or_changed_draft_and_leaves_a_kept_one_alone(client):
+    """A download is of a kept pipeline, as a run is. One that is as it was kept is not written
+    again: a file somebody opened downloads exactly as it was."""
+    from mendel_api.services import drafts
+
+    made = client.post("/api/pipeline/drafts", json={"graph": SPINE}).json()
+    at = f"/api/pipeline/drafts/{made['id']}"
+    assert client.get(f"{at}/download").status_code == 404
+    assert client.post(f"{at}/download/options").status_code == 200
+    artifact = drafts.artifact_path(made["id"])
+    artifact.write_text(artifact.read_text() + "# as opened\n")
+    assert client.post(f"{at}/download/options").status_code == 200
+    assert artifact.read_text().endswith("# as opened\n")
+
+    shorter = {"nodes": SPINE["nodes"][:3], "edges": SPINE["edges"][:2]}
+    client.put(at, json={"graph": shorter, "expected_revision": 0})
+    assert client.post(f"{at}/download/options").status_code == 200
+    assert not artifact.read_text().endswith("# as opened\n")
+    assert _row(client, made["id"])["changed_since_kept"] is False
+
+
+def test_a_kept_file_this_version_cannot_read_is_kept_again(client):
+    from mendel_api.services import drafts
+
+    made = client.post("/api/pipeline/drafts", json={"graph": SPINE}).json()
+    at = f"/api/pipeline/drafts/{made['id']}"
+    client.post(f"{at}/keep")
+    artifact = drafts.artifact_path(made["id"])
+    artifact.write_text("version: 1\n")
+    assert client.post(f"{at}/download/options").status_code == 200
+    assert artifact.read_text() != "version: 1\n"

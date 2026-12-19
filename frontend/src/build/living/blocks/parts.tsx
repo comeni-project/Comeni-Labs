@@ -67,11 +67,6 @@ export function Secondary(props: React.ButtonHTMLAttributes<HTMLButtonElement>) 
   return <button type="button" {...props} className={SECONDARY} />;
 }
 
-/** A link that looks like `Secondary`: for what the browser fetches itself, a download or a page. */
-export function SecondaryLink(props: React.AnchorHTMLAttributes<HTMLAnchorElement>) {
-  return <a {...props} className={`${SECONDARY} no-underline inline-block`} />;
-}
-
 /** Assistant prose — quieter than a person's, and never in a panel. */
 export function Says({ children }: { children: React.ReactNode }) {
   return <p className="m-0 text-[12.5px] leading-[1.6] text-ink-2">{children}</p>;

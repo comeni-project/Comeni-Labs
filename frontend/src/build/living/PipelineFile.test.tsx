@@ -157,7 +157,8 @@ describe("the file itself", () => {
     URL.createObjectURL = vi.fn((blob: Blob) => { created.push(blob); return "blob:x"; });
     URL.revokeObjectURL = vi.fn();
     file();
-    fireEvent.click(screen.getByRole("button", { name: "Download pipeline.yml" }));
+    fireEvent.click(screen.getByRole("button", { name: "Download" }));
+    fireEvent.click(screen.getByRole("button", { name: "Just pipeline.yml" }));
     expect(created.length).toBe(1);
     expect(await created[0].text()).toBe(READY.text);
   });
@@ -173,20 +174,9 @@ describe("the file itself", () => {
     expect(screen.getByRole("tab", { name: "as kept" })).toBeEnabled();
   });
 
-  it("offers the kept pipeline as a zip and its report, once it is kept", () => {
-    file({ kept: true });
-    const zip = screen.getByRole("link", { name: "Download the kept pipeline as a zip" });
-    expect(zip).toHaveAttribute("href", "/api/pipeline/drafts/d1/bundle");
-    expect(zip).toHaveAttribute("download");
-    const report = screen.getByRole("link", { name: "Open the pipeline report" });
-    expect(report).toHaveAttribute("href", "/api/pipeline/drafts/d1/report");
-    expect(report).toHaveAttribute("target", "_blank");
-  });
-
-  it("offers neither before the pipeline is kept", () => {
+  it("offers a choice of what to download, kept or not", () => {
     file();
-    expect(screen.queryByRole("link", { name: "Download the kept pipeline as a zip" })).toBeNull();
-    expect(screen.queryByRole("link", { name: "Open the pipeline report" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Download" })).toHaveAttribute("aria-haspopup", "dialog");
   });
 
   it("says why there is no file when the preview is outdated", () => {
