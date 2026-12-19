@@ -20,8 +20,8 @@ frontend changes appear without rebuilding the production bundle.
 
 ## Point it at your data
 
-Comeni reads your files where they are, and only inside one folder you name. It never copies
-them. Set that folder before you start the stack:
+Comeni reads your files where they are, and only inside one folder you name. It does not copy
+them into itself. Set that folder before you start the stack:
 
 ```bash
 COMENI_DATA_ROOT=/path/to/your/data make dev

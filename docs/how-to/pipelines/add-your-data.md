@@ -1,7 +1,8 @@
 # Add your data
 
 An analysis's data is the folders you tick on its **Data** page. Comeni reads the files where they
-are and never copies them. It pairs them into samples and measures each one. The facts it
+are and does not copy them; only a
+[download you ask for](build.md#download-the-pipeline) can include them. It pairs them into samples and measures each one. The facts it
 measures are what the pipeline is built from, and the same files are what a run reads. When the
 agent asks for your data, its question links to Data.
 

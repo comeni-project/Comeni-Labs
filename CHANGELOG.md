@@ -44,6 +44,9 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 ### comeni-core
 
+- **A streaming zip** (`comeni_core.zipstream`): an archive written as it is sent, the same bytes for
+  the same files, with a `SHA256SUMS`. A file that changes on the way breaks the download.
+
 - **`pipeline.yml` is version 11**: a descriptive `about` block records each tool as the
   registry describes it, the registry release and its signature, and the goal and data in
   words, so the file alone explains itself. Nothing emitted changes. Files at version 10 are
@@ -54,6 +57,10 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
   --registry <layer> --tag <tag> --commit <sha>` writes it.
 
 ### mendel-api
+
+- **Choose what a download holds**: `GET /api/pipeline/drafts/{id}/download?include=…`, and its
+  choices at `POST …/download/options`. Each choice is one `DownloadOption` class. Samples and
+  references can travel with the pipeline, named by relative path. The zip a run is sent is unchanged.
 
 - **`/pipeline/drafts/{id}/report`** (`pipelineReport`, `?format=md`) serves the kept
   pipeline's report, and the bundle carries it as `report.html`. `/drafts/{id}/decisions` and
@@ -144,6 +151,10 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 ### frontend
 
+- **Download** replaces Zip and Report beside the pipeline file: tick the pipeline, a Docker-only
+  script, samples, references, the report, or a run's results. It is there whenever the pipeline
+  builds; before, a kept pipeline lost it when the page was reloaded.
+
 - **Report** beside a kept pipeline's file and in a run's header open the pipeline report in a
   new tab; it replaces **Decisions**.
 
@@ -168,6 +179,9 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 ### mendel-compiler
 
+- **`run.sh`**: a downloaded pipeline runs with only Docker, Nextflow included, at the version
+  Comeni runs and pinned by digest.
+
 - The input form is a strategy (#648): `inputs.SampleInput` with `DirectInput` and
   `SheetInput`, chosen from `FORMS`. The emitter, gates, README and bundle ask it instead of
   comparing `input_form`, which a guard refuses. The sample-sheet Groovy moved to `sheet.py` and
@@ -175,6 +189,8 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
   channels' examples, whatever their parameters are called.
 
 ### wiener-api
+
+- **A finished run's results as a zip**: `GET /api/runs/{id}/results.zip`, with the run's report.
 
 - **`/runs/{id}/report`** (`runReport`, `?format=md`): the pipeline report for a run, made from
   the artifact the run used and its folded state, with how each step went. 404 when the

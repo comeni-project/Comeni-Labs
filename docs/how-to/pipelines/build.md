@@ -87,10 +87,52 @@ panel beside the file. The artifact should name the selected contract, settings,
 provenance. If the app and artifact disagree, treat the artifact as the durable record and the
 UI as suspect.
 
-Once the pipeline is kept, **Zip** downloads it to run elsewhere: `pipeline.yml`, its Nextflow,
-the modules, a README and, when every input has public example data, a test you run with
-`nextflow run . -profile test,docker`. **Report** opens its
-[pipeline report](review.md#share-the-pipeline-as-a-report).
+## Download the pipeline
+
+**Download**, beside the pipeline file, lets you tick what to take:
+
+| Choice | What it adds |
+|---|---|
+| **Pipeline** | `pipeline.yml`, its Nextflow, the modules, a README and a blank samplesheet. When every input has public example data, a test too |
+| **Run with only Docker** | `run.sh`, for somebody without Nextflow or Java |
+| **Samples**, **References** | your files, and the samplesheet that names them |
+| **Report**, **Report as Markdown** | the [pipeline report](review.md#share-the-pipeline-as-a-report) |
+| **Results from a run** | what a finished run made, with its report, as a second zip |
+
+Your data is never ticked for you: it can be large, and a download with samples holds their names
+and files, so share it only with people who may have them. Data can be included once it answers
+everything the pipeline asks for, and not yet when it is in cloud storage. A choice that is not
+available says why.
+
+Opening the menu keeps the pipeline if it is new or has changed, as **Run** does.
+
+### Run a download with only Docker
+
+Unzip it, open a terminal in the folder, and run:
+
+```bash
+bash run.sh                # with the data in the download
+bash run.sh test           # on a small public example
+bash run.sh --data /folder/with/your/files --input /folder/with/your/files/samples.csv
+```
+
+`--data` lets the pipeline read a folder outside its own; repeat it for more. Any other option goes
+to Nextflow, such as `-resume`. Results go in `results`. No step is given more memory or processors
+than Docker has here.
+
+- **It controls this machine's Docker**, which amounts to administrator rights on it. Where that is
+  not allowed, as on many shared clusters, install Nextflow and use the README's other commands.
+- **Keep the folder where its path has no spaces.** Nextflow cannot work in one that does.
+- It works on Linux, macOS, and Windows through WSL. On Apple silicon the images are emulated, which
+  is slower. Rootless Docker and a Docker on another machine are not supported.
+
+### Check a download
+
+Each zip lists the checksum of every file in it. In its folder:
+
+```bash
+sha256sum -c SHA256SUMS    # on macOS: shasum -a 256 -c SHA256SUMS
+```
 
 ## Open a saved pipeline file
 

@@ -56,6 +56,7 @@ def readme(pipeline: Pipeline, *, needs: list[str], bundled: bool) -> str:
     lines += [
         "Nextflow and Java are not needed this way: Nextflow runs in a container too. The script",
         "can read this folder and any folder you add with `--data`. Results go in `results`.",
+        "Keep this folder where its path has no spaces: Nextflow needs that.",
         "",
         "It gives that container control of this machine's Docker, which amounts to administrator",
         "rights on it. Where that is not allowed, install Nextflow and use the commands below.",

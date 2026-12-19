@@ -63,6 +63,11 @@ done
 
 cd "$(dirname "${BASH_SOURCE[0]}")"
 HERE=$(pwd -P)
+# Nextflow does not quote this path everywhere, and every tool's container must see the same one.
+case "$HERE" in
+  *[[:space:]\(\)\[\]{}\<\>\'\"\`\$\&\;\|\*\?\!\\:]*)
+    stop "Nextflow cannot work in $HERE: the path has a space or a special character. Move this folder somewhere without one." ;;
+esac
 
 missing=''
 for name in $NEEDS; do
@@ -95,11 +100,29 @@ case "${DOCKER_HOST:-}" in
   *) stop "DOCKER_HOST points to another machine, which cannot see these files. Run this on the machine that has Docker." ;;
 esac
 command -v docker >/dev/null 2>&1 || stop 'Docker is not installed. Install Docker, then run this again.'
-security=$(docker info --format '{{.SecurityOptions}}' 2>/dev/null) \
+info=$(docker info --format '{{.NCPU}} {{.MemTotal}} {{.SecurityOptions}}' 2>/dev/null) \
   || stop 'Docker is installed but not answering. Start it, and check that your user may use it (docker info).'
-case "$security" in
+case "$info" in
   *rootless*) stop 'This Docker runs in rootless mode, which this script does not support. Use Nextflow directly: README.md says how.' ;;
 esac
+
+# Steps ask for what a cluster would give them, and Nextflow stops rather than give less. This caps
+# them at what Docker has here. The test has smaller limits of its own, kept where they fit.
+LIMITS=''
+if [[ "$info" =~ ^([0-9]+)\ ([0-9]+)\  ]]; then
+  cpus=${BASH_REMATCH[1]}
+  memory=$((BASH_REMATCH[2] / 1073741824))
+  time=''
+  if [ "$PROFILE" = 'test,docker' ]; then
+    if [ "$cpus" -gt 4 ]; then cpus=4; fi
+    if [ "$memory" -gt 12 ]; then memory=12; fi
+    time=', time: 1.h'
+  fi
+  if [ "$memory" -lt 1 ]; then memory=1; fi
+  LIMITS='.comeni/limits.config'
+  mkdir -p .comeni
+  printf 'process.resourceLimits = [ cpus: %s, memory: %s.GB%s ]\n' "$cpus" "$memory" "$time" > "$LIMITS"
+fi
 
 RUN=(run --rm --init --platform linux/amd64)
 if [ -t 1 ]; then RUN+=(-t); fi
@@ -108,6 +131,7 @@ for folder in ${MOUNTED[@]+"${MOUNTED[@]}"}; do RUN+=(-v "$folder:$folder:ro"); 
 RUN+=(-w "$HERE" -e "RUN_UID=$(id -u)" -e "RUN_GID=$(id -g)" -e "HOME=$HERE/.comeni" "$IMAGE")
 
 NEXTFLOW=(run . -profile "$PROFILE")
+if [ -n "$LIMITS" ]; then NEXTFLOW+=(-c "$LIMITS"); fi
 if [ -n "$PARAMS_FILE" ]; then NEXTFLOW+=(-params-file "$PARAMS_FILE"); fi
 NEXTFLOW+=(${FORWARD[@]+"${FORWARD[@]}"} --outdir "$OUTDIR")
 

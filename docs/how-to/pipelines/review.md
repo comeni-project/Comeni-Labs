@@ -13,8 +13,8 @@ flowchart TD
 
 ## Share the pipeline as a report
 
-Once the pipeline is kept, **Report** beside the pipeline file opens one page, written for a
-reader who is not in informatics:
+**Download → Open the report**, beside the pipeline file, opens one page, written for a reader who
+is not in informatics:
 
 - **Heads-ups**: what to check first, such as choices the AI made that nobody has checked,
   choices still undecided, and facts that were guessed rather than measured. When there is
@@ -27,7 +27,8 @@ reader who is not in informatics:
 - **Tools and versions**, a **methods** paragraph you can copy, numbered **references** for the
   tools used, and **how to run it again**, with the saved `pipeline.yml` attached to the page.
 
-Print the page to save it as a PDF. The same page is `report.html` in the pipeline's zip, and a
+Print the page to save it as a PDF. The same page is `report.html` in a
+[download](build.md#download-the-pipeline), and a
 run's page offers a **Report** too, which adds how each step went. Add `?format=md` to the
 report's address for Markdown.
 

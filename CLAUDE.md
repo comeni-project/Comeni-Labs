@@ -80,9 +80,10 @@ claims in source and guards before repeating them.
 - Models are reached by API key, local endpoint or subscription sign-in. Self-hosting must retain the same
   construction capabilities and reproducible output. Telemetry is opt-in and off by default.
 - Data reaches a model only through declared payloads. A pipeline never holds a path, sample
-  name or file content. Files are read in place under the data roots and never copied; facts
-  about them are derived, not logged. The agent's model may read sample names, and stored model
-  replies are kept: inspect egress and retention code before making privacy claims.
+  name or file content. Files are read in place under the data roots, never copied into Comeni;
+  only a download the person asked for may carry them. Facts about them are derived, not logged.
+  The agent's model may read sample names, and stored model replies are kept: inspect egress and
+  retention code before making privacy claims.
 
 ## Documentation and public claims
 

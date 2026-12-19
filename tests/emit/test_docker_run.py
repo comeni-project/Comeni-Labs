@@ -38,15 +38,15 @@ def untestable(stack):
 class Bench:
     """A pipeline folder holding `run.sh`, and a `docker` that writes down its arguments."""
 
-    def __init__(self, root: Path) -> None:
-        self.folder = root / "a pipeline"
+    def __init__(self, root: Path, folder: str = "pipeline-1a2b") -> None:
+        self.folder = root / folder
         self.folder.mkdir()
         self.bin = root / "bin"
         self.bin.mkdir()
         self.said = root / "asked.txt"
         self.docker()
 
-    def docker(self, info: str = "echo '[name=seccomp]'") -> None:
+    def docker(self, info: str = "echo '20 33258262528 [name=seccomp]'") -> None:
         fake = self.bin / "docker"
         fake.write_text(f'#!{BASH}\nif [ "$1" = info ]; then {info}; exit; fi\n'
                         f'printf "%s\\n" "$@" > "{self.said}"\n')
@@ -164,10 +164,58 @@ def test_a_file_the_container_cannot_see_is_named(runnable, bench, tmp_path):
     assert bench.run(script, "--data", str(tmp_path), "--fasta", str(genome)).returncode == 0
 
 
-def test_a_folder_with_a_space_works(runnable, bench):
+def test_it_runs_in_its_own_folder(runnable, bench):
     bench.run(docker_run.render(runnable, needs=[], bundled=True))
     assert f"{bench.folder}:{bench.folder}" in _pair(bench.asked, "-v")
     assert _pair(bench.asked, "-w") == [str(bench.folder)]
+
+
+@pytest.mark.parametrize("folder", ["my pipeline", "pipeline(1)", "lab's", "a:b", "a$b"])
+def test_a_folder_nextflow_cannot_work_in_is_refused(runnable, tmp_path, folder):
+    """Nextflow writes the path unquoted for a module's own program, so a measuring step fails
+    halfway through (walk 2026-12-19). Said before anything starts."""
+    bench = Bench(tmp_path, folder)
+    ran = bench.run(docker_run.render(runnable, needs=[], bundled=True))
+    assert ran.returncode == 1 and str(bench.folder) in ran.stderr and "Move" in ran.stderr
+    assert not bench.said.exists()
+
+
+def _limits(bench) -> str:
+    [config] = _pair(bench.nextflow, "-c")
+    return (bench.folder / config).read_text()
+
+
+def test_a_step_never_asks_for_more_than_docker_has(runnable, bench):
+    """Steps ask for what a cluster would give, up to 72 GB, and Nextflow stops rather than give
+    less (walk 2026-12-19). Docker's own figures: on a Mac it has only part of the machine."""
+    bench.run(docker_run.render(runnable, needs=[], bundled=True))
+    assert "process.resourceLimits = [ cpus: 20, memory: 30.GB ]" in _limits(bench)
+
+
+def test_the_test_keeps_its_own_smaller_limits(runnable, bench):
+    script = docker_run.render(runnable, needs=[], bundled=False)
+    bench.run(script, "test")
+    assert "[ cpus: 4, memory: 12.GB, time: 1.h ]" in _limits(bench)
+    bench.docker(info="echo '2 8000000000 []'")
+    bench.run(script, "test")
+    assert "[ cpus: 2, memory: 7.GB, time: 1.h ]" in _limits(bench)
+
+
+def test_a_persons_own_config_comes_after(runnable, bench):
+    bench.run(docker_run.render(runnable, needs=[], bundled=True), "-c", "mine.config")
+    assert _pair(bench.nextflow, "-c")[-1] == "mine.config"
+
+
+def test_docker_that_does_not_say_its_size_still_runs(runnable, bench):
+    bench.docker(info="echo ' [name=seccomp]'")
+    assert bench.run(docker_run.render(runnable, needs=[], bundled=True)).returncode == 0
+    assert _pair(bench.nextflow, "-c") == []
+
+
+def test_a_folder_named_in_another_alphabet_is_fine(runnable, tmp_path):
+    bench = Bench(tmp_path, "análise_ß-1.2")
+    ran = bench.run(docker_run.render(runnable, needs=[], bundled=True))
+    assert ran.returncode == 0, ran.stderr
 
 
 def test_no_docker_says_so(runnable, bench, tmp_path):
@@ -188,7 +236,7 @@ def test_a_remote_docker_is_refused(runnable, bench):
     script = docker_run.render(runnable, needs=[], bundled=True)
     remote = bench.run(script, DOCKER_HOST="tcp://elsewhere:2375")
     assert remote.returncode == 1 and "another machine" in remote.stderr
-    bench.docker(info="echo '[name=seccomp name=rootless]'")
+    bench.docker(info="echo '20 33258262528 [name=seccomp name=rootless]'")
     rootless = bench.run(script)
     assert rootless.returncode == 1 and "rootless" in rootless.stderr
     assert not bench.said.exists()
@@ -227,6 +275,7 @@ def test_the_docker_section(runnable):
     assert "bash run.sh" in said and "bash run.sh test" in said and "--gtf" in said
     assert "Nextflow and Java are not needed" in said
     assert "administrator" in said
+    assert "spaces" in said
     bundled = docker_run.readme(runnable, needs=[], bundled=True)
     assert "\nbash run.sh\n" in bundled
 
