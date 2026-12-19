@@ -1196,7 +1196,7 @@ model {
             color wiener
           }
           metadata {
-            modules 'wiener_api.routes.runs, wiener_api.services.verbs, wiener_api.services.deletion, wiener_api.services.measured'
+            modules 'wiener_api.routes.runs, wiener_api.services.verbs, wiener_api.services.deletion, wiener_api.services.measured, wiener_api.services.results_zip'
           }
         }
         live_stream = component 'Live stream' {

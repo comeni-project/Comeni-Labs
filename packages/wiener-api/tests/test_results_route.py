@@ -5,15 +5,7 @@ The endpoint that ends the loop. Until 2026-08-30 a finished run left its output
 """
 
 from wiener_api.services import launcher
-
-
-def _publish(run_id: str, files: dict[str, str]) -> None:
-    """Put files where a real run's `publishDir` would have put them."""
-    root = launcher.results_dir(run_id)
-    for name, text in files.items():
-        path = root / name
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text)
+from wiener_files import publish as _publish
 
 
 def test_a_run_lists_what_it_published(client, a_run):

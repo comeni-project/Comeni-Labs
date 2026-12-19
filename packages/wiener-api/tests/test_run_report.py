@@ -3,20 +3,9 @@
 import json
 from pathlib import Path
 
+from wiener_files import bundle as _bundle
+
 FAILING = Path(__file__).parents[3] / "tests/fixtures/weblog/failing-run.jsonl"
-PIPELINE = Path(__file__).parents[3] / "tests/fixtures/pipeline-v11/pipeline.yml"
-
-
-def _bundle() -> bytes:
-    import io
-    import zipfile
-
-    buffer = io.BytesIO()
-    with zipfile.ZipFile(buffer, "w") as archive:
-        archive.writestr("pipeline.yml", PIPELINE.read_text())
-        archive.writestr("main.nf", "workflow {}\n")
-        archive.writestr("nextflow.config", "params {\n    input = null\n}\n")
-    return buffer.getvalue()
 
 
 def test_a_run_with_a_readable_pipeline_has_a_report(client):

@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 from comeni_core.diagnostics import coded
+from comeni_core.zipstream import stream as zip_stream
 from fastapi import (
     APIRouter,
     Form,
@@ -21,7 +22,7 @@ from fastapi import (
     WebSocket,
     WebSocketDisconnect,
 )
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 from wiener_core.events import EventKind, RunEvent, TaskStatus
 from wiener_core.measured import DecidedValue, MeasuredView
@@ -32,7 +33,7 @@ from wiener_core.timeline import Timeline, lanes
 
 from wiener_api import db, jobs, repository
 from wiener_api.models import Run, RunArtifact
-from wiener_api.services import deletion, launcher, stream, verbs
+from wiener_api.services import deletion, launcher, results_zip, stream, verbs
 from wiener_api.services.artifacts import (
     declared_holes,
     input_facts,
@@ -729,15 +730,8 @@ def run_overview(run_id: str, request: Request, response: Response) -> OverviewO
     )
 
 
-@router.get("/runs/{run_id}/report", operation_id="runReport",
-            summary="The pipeline report for this run, with how the run went",
-            response_class=Response,
-            responses={200: {"content": {"text/html": {}, "text/markdown": {}}}})
-def run_report(run_id: str, format: Literal["html", "md"] = "html") -> Response:
-    """The report Mendel serves for a kept pipeline, made here from the artifact this run used
-    (Wiener's own copy, §12) and the run's folded state. **404 when the artifact's
-    `pipeline.yml` cannot be read** — unlike `/overview` (A192): a report is the pipeline
-    explained, and without the pipeline there is nothing to explain."""
+def _report_page(run_id: str, fmt: Literal["html", "md"]) -> str | None:
+    """The report of one run, or `None` when its `pipeline.yml` cannot be read."""
     from datetime import date
     from importlib import metadata
 
@@ -747,13 +741,9 @@ def run_report(run_id: str, format: Literal["html", "md"] = "html") -> Response:
 
     with db.session_scope() as session:
         row = repository.run(session, settings.lab_id, run_id)
-        if row is None:
-            raise HTTPException(status_code=404)
         pipeline = _pipeline_of(session, run_id)
-        if pipeline is None:
-            raise HTTPException(status_code=404,
-                                detail="this run's pipeline.yml cannot be read, so there is "
-                                       "no pipeline to report on")
+        if row is None or pipeline is None:
+            return None
         artifact = repository.artifact(session, settings.lab_id, row.artifact_id)
         name = (artifact.name if artifact else "") or ""
         state = restored(session, settings.lab_id, run_id)
@@ -761,9 +751,28 @@ def run_report(run_id: str, format: Literal["html", "md"] = "html") -> Response:
     got = overview(state, [step.process for step in pipeline.steps])
     run = RunFacts(phase=str(state.phase), started_ms=state.started_at_ms,
                    ended_ms=state.ended_at_ms, rows=list(got.rows))
-    page = build_report(ReportInputs(pipeline=pipeline, name=name,
+    return build_report(ReportInputs(pipeline=pipeline, name=name,
                                      comeni_version=metadata.version("wiener-api"),
-                                     made_on=date.today(), pipeline_text=text, run=run), format)
+                                     made_on=date.today(), pipeline_text=text, run=run), fmt)
+
+
+@router.get("/runs/{run_id}/report", operation_id="runReport",
+            summary="The pipeline report for this run, with how the run went",
+            response_class=Response,
+            responses={200: {"content": {"text/html": {}, "text/markdown": {}}}})
+def run_report(run_id: str, format: Literal["html", "md"] = "html") -> Response:
+    """The report Mendel serves for a kept pipeline, made here from the artifact this run used
+    (Wiener's own copy, §12) and the run's folded state. **404 when the artifact's
+    `pipeline.yml` cannot be read** — unlike `/overview` (A192): a report is the pipeline
+    explained, and without the pipeline there is nothing to explain."""
+    with db.session_scope() as session:
+        if repository.run(session, settings.lab_id, run_id) is None:
+            raise HTTPException(status_code=404)
+    page = _report_page(run_id, format)
+    if page is None:
+        raise HTTPException(status_code=404,
+                            detail="this run's pipeline.yml cannot be read, so there is "
+                                   "no pipeline to report on")
     kind, suffix = ("text/html", "html") if format == "html" else ("text/markdown", "md")
     return Response(content=page, media_type=f"{kind}; charset=utf-8",
                     headers={"Content-Disposition":
@@ -1003,6 +1012,8 @@ class ResultsOut(BaseModel):
     files: list[ResultFile] = []
     total: int = 0
     """How many the run published, not how many are on this page."""
+    bytes: int = 0
+    """The size of everything it published, not of this page."""
     published: bool
     """Whether this run has a results directory at all. `False` means the run was launched
     before `publishDir` existed, or has not reached `launch()` — never that it made nothing."""
@@ -1031,10 +1042,7 @@ def run_results(run_id: str, after: int = 0, limit: int = 200) -> ResultsOut:
     if not root.is_dir():
         return ResultsOut(published=False)
 
-    found = sorted(
-        (path for path in root.rglob("*") if path.is_file()),
-        key=lambda path: str(path.relative_to(root)),
-    )
+    found = results_zip.published(root)
     page = found[after:after + limit]
     return ResultsOut(
         files=[
@@ -1048,8 +1056,34 @@ def run_results(run_id: str, after: int = 0, limit: int = 200) -> ResultsOut:
             for path in page
         ],
         total=len(found),
+        bytes=sum(path.stat().st_size for path in found),
         published=True,
     )
+
+
+@router.get("/runs/{run_id}/results.zip", operation_id="downloadResults",
+            summary="Everything a finished run published, and its report, as a zip",
+            response_class=StreamingResponse,
+            responses={200: {"content": {"application/zip": {}}}})
+def download_results(run_id: str) -> StreamingResponse:
+    """Written as it is sent, so its size costs no disk. A run that has not finished is a 409: its
+    files may still be changing, and a half-written one would break the zip."""
+    with db.session_scope() as session:
+        row = repository.run(session, settings.lab_id, run_id)
+        if row is None:
+            raise HTTPException(status_code=404)
+        phase = row.phase
+    if phase not in TERMINAL:
+        raise HTTPException(status_code=409, detail="this run has not finished, so its results "
+                                                    "may still change")
+    root = launcher.results_dir(run_id)
+    if not root.is_dir() or not results_zip.published(root):
+        raise HTTPException(status_code=404, detail="this run published no results")
+    files = results_zip.entries(root, _report_page(run_id, "html"))
+    return StreamingResponse(
+        zip_stream(files), media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="results-{run_id[:8]}.zip"',
+                 "X-Accel-Buffering": "no"})
 
 
 @router.get("/runs/{run_id}/results/file", operation_id="readResultFile",
