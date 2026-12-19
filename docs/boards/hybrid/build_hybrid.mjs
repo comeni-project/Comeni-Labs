@@ -1,5 +1,5 @@
 // Comeni Labs in the hybrid identity shared with Comeni Code — the key pages, from one generator.
-//   node .design/hybrid/build_hybrid.mjs
+//   node docs/boards/hybrid/build_hybrid.mjs
 // Tokens are a copy of Comeni-Code/.design/_identity.mjs (identity is shared, code is not).
 // One fixture below feeds every board, so a count on Home and the row it counts cannot disagree.
 import { writeFileSync } from 'node:fs';

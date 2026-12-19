@@ -1526,7 +1526,7 @@ CANVAS = {
     "annotations": [
         {"id": "brief", "x": 0, "y": -230, "w": 460,
          "text": "Forge MVP §8 — six boards, one fixture.\n\nEvery count, status and revision "
-                 "comes from one dict in .design/build_forge.py, so the overview's \"5 ready "
+                 "comes from one dict in docs/boards/build_forge.py, so the overview's \"5 ready "
                  "for review\" and the work queue's five rows cannot disagree.\n\nObservatory "
                  "palette lifted by value from frontend/src/tokens.css — no second Forge theme."},
         {"id": "status-rule", "x": 1520, "y": -230, "w": 440,
@@ -1554,8 +1554,8 @@ def main() -> None:
     for name, build in BOARDS.items():
         # `Main.dc.html` is the entry artboard and must exist; the overview is the front door,
         # so it is Main and keeps its Forge name as a second copy for the repository's own
-        # `.design/Forge*.dc.html` convention in §8.6.
-        # **No `Main.dc.html`.** `.design/Main.dc.html` belongs to the 2026-08-29 canvas and
+        # `docs/boards/Forge*.dc.html` convention in §8.6.
+        # **No `Main.dc.html`.** `docs/boards/Main.dc.html` belongs to the 2026-08-29 canvas and
         # is cited by path from live documents; writing the overview there would clobber it.
         # §8.6 names these six flat, so they stay flat and the canvas launches on the whole
         # board rather than on an entry artboard.

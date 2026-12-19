@@ -18,7 +18,7 @@ import subprocess
 import time
 
 HERE = pathlib.Path(__file__).parent
-OUT = HERE.parent / "build" / "shots"
+OUT = HERE.parent.parent / "build" / "shots"
 
 # Each is `(name, path)`. The name matches the artboard it is compared against, minus the
 # `Forge` prefix, so `_compare.html` can pair them without a second table.

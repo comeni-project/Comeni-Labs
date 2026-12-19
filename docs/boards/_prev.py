@@ -24,7 +24,7 @@ HERE = pathlib.Path(__file__).parent
 # `/tmp/claude-1000/…/<a session id>/scratchpad/prev` until 2026-09-05 — a path belonging to
 # whichever session last edited this file, so a later run either failed or quietly filled a
 # stranger's directory. A path derived from the repository cannot rot that way.
-OUT = HERE.parent / "build" / "prev"
+OUT = HERE.parent.parent / "build" / "prev"
 
 
 def flatten(source: pathlib.Path) -> tuple[str, int]:
@@ -78,10 +78,10 @@ def main() -> None:
     parser.add_argument("names", nargs="*", help="board stems, without .dc.html")
     parser.add_argument("--glob", default="Run*", help="which boards when none are named")
     parser.add_argument("--width", type=int, action="append", dest="widths")
-    # **A canvas may live in a subdirectory**, which `.design/README.md` reserves for a
+    # **A canvas may live in a subdirectory**, which `docs/boards/README.md` reserves for a
     # superseded one — and a NEW canvas has no citations to rot, so it starts there rather than
     # adding a fourth set of boards to an already crowded root.
-    parser.add_argument("--dir", default=".", help="board directory, relative to .design/")
+    parser.add_argument("--dir", default=".", help="board directory, relative to docs/boards/")
     args = parser.parse_args()
 
     src = (HERE / args.dir).resolve()

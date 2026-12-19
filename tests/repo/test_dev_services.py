@@ -315,7 +315,7 @@ def test_kept_memory_is_the_default_and_adds_no_overlay(tmp_path, dotenv):
     run = _make_dry_run(tmp_path, dotenv, "dev-down", "prod-down")
     assert run.returncode == 0, run.stderr
     assert "docker compose" in run.stdout
-    assert "docker-compose.forget.yml" not in run.stdout
+    assert "ops/compose/forget.yml" not in run.stdout
     assert ".run/forget" not in run.stdout
 
 
@@ -327,7 +327,7 @@ def test_forget_adds_the_overlay_and_empties_its_folder(tmp_path):
     downs = [line for line in run.stdout.splitlines() if line.endswith(" down")]
     assert len(downs) == 2, run.stdout
     for line in downs:
-        assert line.split(" -f ")[-1].startswith("docker-compose.forget.yml"), line
+        assert line.split(" -f ")[-1].startswith("ops/compose/forget.yml"), line
     after = run.stdout[run.stdout.rindex(downs[-1]):]
     assert "rm -rf .run/forget" in after
 

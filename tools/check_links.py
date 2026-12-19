@@ -1,6 +1,6 @@
 """Check local Markdown link targets in maintained docs and repository entry points.
 
-Scan docs/, .github/, .design/ and root Markdown files. Exclude working notes and plans,
+Scan docs/, .github/ and root Markdown files. Exclude working notes and plans,
 whose historical or forward references are deliberate. Links to gitignored generated
 pages under docs/ are exempt; the strict site build checks the generated catalogue.
 This exemption cannot detect a typo inside the generated tree until the site is built.
@@ -40,7 +40,6 @@ def _markdown() -> list[pathlib.Path]:
             if not any(e in p.parents for e in EXCLUDED)
         ]
         + sorted((ROOT / ".github").rglob("*.md"))
-        + sorted((ROOT / ".design").rglob("*.md"))
         + sorted(ROOT.glob("*.md"))
     )
 
@@ -100,7 +99,7 @@ def main() -> int:
     found = broken()
     for line in found:
         print(line)
-    print(f"{len(found)} broken link(s) in docs/, .github/, .design/ and the root")
+    print(f"{len(found)} broken link(s) in docs/, .github/ and the root")
     return 1 if found else 0
 
 

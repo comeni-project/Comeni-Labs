@@ -1,6 +1,6 @@
 # The living pipeline — the design canvas
 
-Eleven artboards for [Task 1](../../docs/superpowers/plans/2026-09-07-the-living-pipeline.md) of
+Eleven artboards for [Task 1](../../superpowers/plans/2026-09-07-the-living-pipeline.md) of
 the living-pipeline plan: a researcher describes an analysis, and Comeni hands the pipeline
 back one typed decision at a time on a canvas and a conversation that are two views of **one
 draft**.
@@ -10,14 +10,14 @@ plan's own checkpoint, and it is the 2026-09-01 lesson written as a gate — *re
 strings; it does not find wrong pictures.*
 
 ```bash
-cd .design && python3 living-pipeline/build_living.py     # rebuild every board from one fixture
-cd .design && python3 _prev.py --dir living-pipeline --glob 'Living*'
+cd docs/boards && python3 living-pipeline/build_living.py     # rebuild every board from one fixture
+cd docs/boards && python3 _prev.py --dir living-pipeline --glob 'Living*'
 # renders at 1400 and 900 into build/prev/. THE 900 PASS IS NOT OPTIONAL.
 ```
 
 `--dir` is new. It exists because this canvas lives in a subdirectory and `_prev.py` globbed
-`.design/` only — three flat canvases at the root is already one more than
-[`.design/README.md`](../README.md) is comfortable with, and a canvas nothing cites yet has no
+`docs/boards/` only — three flat canvases at the root is already one more than
+[`docs/boards/README.md`](../README.md) is comfortable with, and a canvas nothing cites yet has no
 paths to rot.
 
 ---
@@ -61,7 +61,7 @@ specification for it.
 
 ### The palette and the type were not this canvas's to choose
 
-Observatory, from [`frontend/src/tokens.css`](../../frontend/src/tokens.css), lifted **by
+Observatory, from [`frontend/src/tokens.css`](../../../frontend/src/tokens.css), lifted **by
 value**. Geist and Geist Mono. One curve, `cubic-bezier(.32,.72,0,1)`. `tokens.css` is
 **unchanged by this design and no hue is added** — that is a deliberate constraint, not an
 omission. A canvas that invents a colour for a new idea is how a product ends up with two
@@ -230,7 +230,7 @@ Visible only in the 900 shot.
 | `Living*.dc.html` | the eleven artboards. **Generated — edit the generator, not these** |
 | `canvas.json` | artboard placement and the thirteen notes arguing the decisions |
 
-`.gitignore` carries `/.design/living-pipeline/living-pipeline.html` for the seeded canvas, one
+`.gitignore` carries `/docs/boards/living-pipeline/living-pipeline.html` for the seeded canvas, one
 line, anchored and literal — the same rule the others follow, and for the same reason. **The
 seed is a build output; these sources are the artifact.** One of the five canvases this
 repository has published already lost its URL, which is the whole argument for that rule.

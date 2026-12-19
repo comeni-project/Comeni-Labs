@@ -13,7 +13,7 @@
 #   7. Named volumes: persistent databases, telemetry, and model files
 #
 # The Python services share the root Dockerfile; the web service uses frontend/Dockerfile.
-# Use docker-compose.prod.yml alongside this file for the production overrides.
+# Use ops/compose/prod.yml alongside this file for the production overrides.
 #
 # `make dev` prepares a writable registry clone at .run/registry. Mendel services mount
 # it at /app/registry so they can read declarations and commit accepted registry changes.
@@ -226,7 +226,7 @@ services:
   # -----------------------------------------------------------------------------
   # Serve local AI models for Mendel through Ollama's HTTP API.
   ollama:
-    # Use a ROCm image with docker-compose.ollama-rocm.yml for AMD GPU access.
+    # Use a ROCm image with ops/compose/ollama-rocm.yml for AMD GPU access.
     image: ${OLLAMA_IMAGE:-ollama/ollama:0.34.4}
     container_name: ${OLLAMA_CONTAINER_NAME:-mendel-ollama}
     # Start with make ai-up or --profile ai when you need local models.
@@ -264,7 +264,7 @@ services:
     restart: unless-stopped
     ports: ["127.0.0.1:${WEB_HOST_PORT:-80}:80"]
     # The proxy presents Wiener's token, so the browser never asks for it (issue 498). Only here,
-    # where the port is loopback-bound; docker-compose.prod.yml empties it.
+    # where the port is loopback-bound; ops/compose/prod.yml empties it.
     environment:
       WIENER_PROXY_AUTHORIZATION: "Bearer ${WIENER_API_TOKEN:-}"
 

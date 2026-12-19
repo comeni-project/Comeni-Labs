@@ -79,7 +79,7 @@
       "x": 0,
       "y": -230,
       "w": 460,
-      "text": "Forge MVP \u00a78 \u2014 six boards, one fixture.\n\nEvery count, status and revision comes from one dict in .design/build_forge.py, so the overview's \"5 ready for review\" and the work queue's five rows cannot disagree.\n\nObservatory palette lifted by value from frontend/src/tokens.css \u2014 no second Forge theme."
+      "text": "Forge MVP \u00a78 \u2014 six boards, one fixture.\n\nEvery count, status and revision comes from one dict in docs/boards/build_forge.py, so the overview's \"5 ready for review\" and the work queue's five rows cannot disagree.\n\nObservatory palette lifted by value from frontend/src/tokens.css \u2014 no second Forge theme."
     },
     {
       "id": "status-rule",

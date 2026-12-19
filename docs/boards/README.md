@@ -6,7 +6,7 @@ arguing each decision.
 
 **The current canvas is flat at the root of this directory; a superseded one lives in a named
 subdirectory.** That asymmetry is deliberate rather than untidy: `packages/wiener-core` cites
-`.design/canvas.json` page 5 by path as the authority for the timeline rules, and nine in-flight
+`docs/boards/canvas.json` page 5 by path as the authority for the timeline rules, and nine in-flight
 Plan 4 and Plan 6 documents point at these paths. Moving the live canvas to tidy the shape would
 rot references that are still being read.
 
@@ -57,11 +57,9 @@ and the published Artifact above is the copy you open. **A new canvas adds a lin
 patterns are anchored and literal on purpose, because `*.html` here would also swallow the
 artboards and the `_*.html` partials.
 
-**Why this is not under `docs/`.** These moved out of `docs/design/` on 2026-09-02. That
-directory is the design *record* — prose written to be argued with — and it had accumulated
-5.5 MB of generated payload and three executable generators, which is why `ruff.toml` carried a
-per-file lint exemption pointing into the documentation tree. It now holds markdown and one
-self-contained mockup (`dashboard.html`, 58 KB, cited by path from five source files).
+**These are not published.** `mkdocs.yml` leaves this directory out of the documentation site, and
+`pyproject.toml` relaxes line length for its generators. The boards sat in `docs/design/` until
+2026-09-02 and in `.design/` until 2026-12-19, so older notes and plans cite those paths.
 
 **Links in `notes/` to the old `docs/design/*-mockups/` paths were left as they were.** They
 were correct when written, `make links` deliberately does not check `notes/`, and a record gets

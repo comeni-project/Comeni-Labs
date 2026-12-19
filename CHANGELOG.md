@@ -218,6 +218,10 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 ### Documentation
 
+- **A smaller repository root**: the Compose variants are `ops/compose/prod.yml`, `forget.yml` and
+  `ollama-rocm.yml`, the design boards are in `docs/boards/` (not published), and Ruff's settings are
+  in `pyproject.toml`. Make targets are unchanged; anyone passing `-f docker-compose.prod.yml` by
+  hand must use the new path.
 - [Use data in cloud storage](docs/how-to/pipelines/cloud-data.md) and the three runner how-tos
   drop 0.0.2's limits (no cloud data on a cluster, references from this machine only, one set of
   keys per cloud) and say how each place reads cloud data, references from a cloud `refs/`

@@ -123,7 +123,7 @@ compliance, call data anonymised, or promise cloud data handling that has not be
 | Shared graph layout / browser application | `packages/dag-core/`, `frontend/` |
 | The pipeline report: facts, one class per section, HTML and Markdown | `packages/comeni-report/` |
 | Architecture diagrams (LikeC4, C4 levels; `make architecture`) | `architecture/`, `packages/*/architecture.yml`, `tools/archmodel/` |
-| Services, images and developer commands | `docker-compose.yml`, `docker-compose.prod.yml`, `Dockerfile`, `Makefile` |
+| Services, images and developer commands | `docker-compose.yml`, `ops/compose/prod.yml`, `Dockerfile`, `Makefile` |
 
 The registry is the `registry/` submodule, with its own releases and licence. Initialize it
 with `git submodule update --init`. Land registry changes in a writable checkout of that

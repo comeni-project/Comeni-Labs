@@ -11,9 +11,10 @@ use_directory_urls: true
 # -----------------------------------------------------------------------------
 # Page inclusion
 # -----------------------------------------------------------------------------
-# Keep internal notes and plans out of the published site.
+# Keep internal notes, plans and design boards out of the published site.
 # /README.md also excludes the retired top-level documentation entry point if it reappears.
 exclude_docs: |
+  boards/
   notes/
   superpowers/
   assets/vendor/**/README.md

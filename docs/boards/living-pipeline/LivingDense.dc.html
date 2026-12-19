@@ -187,7 +187,7 @@
            background:#0B1013; border:1px solid #1E3A4E; }
 
     /* ── THE STACK, AND WHY IT IS IN THE ARTBOARDS ───────────────────────────────────────
-       The 900 render is not optional (`.design/README.md`), and without this every board just
+       The 900 render is not optional (`docs/boards/README.md`), and without this every board just
        squeezed: 480px of canvas with the graph clipped, which is the exact failure the runs
        rail hit on 2026-09-05. A board that cannot be rendered narrow cannot be checked narrow.
 
@@ -241,7 +241,7 @@
           <span style="font-size:26px; font-weight:600; letter-spacing:-.03em;">rnaseq-counts</span>
           <span class="m" style="font-size:9.5px; letter-spacing:.12em; text-transform:uppercase;
                 color:#67757A; border:1px solid #1E282C; padding:3px 7px;">Build</span>
-          <span class="m" style="font-size:10.5px; color:#455257;"><span style="color:#C1B508;">waiting</span> &middot; saved 2m ago</span>
+          <span class="m" style="font-size:10.5px; color:#455257;">building &middot; 11 of 15 steps &middot; <span style="color:#E3674E;">1 needs you</span></span>
         </div>
         <div style="display:flex; align-items:center; gap:14px;">
           <div style="display:flex; border:1px solid #1E282C;">
@@ -250,13 +250,13 @@
             <span class="m lift" style="font-size:10px; letter-spacing:.09em;
                   text-transform:uppercase; padding:7px 15px; color:#67757A; cursor:pointer;">Artifact</span>
           </div>
-          <span style="font-size:13.5px; font-weight:600; color:#2A3438; background:#0D1316; padding:9px 26px;">Run</span>
+          <span class="lift" style="font-size:13.5px; font-weight:600; color:#080B0D; background:#6CB7FF; padding:9px 26px; cursor:pointer;">Run</span>
         </div>
       </div>
     </div>
     <div class="split" style="flex:1; display:grid; grid-template-columns:1fr 420px; min-height:0;">
       <div class="cv" style="position:relative; overflow:hidden; border-top:1px solid #141C20;">
-        <div style="position:absolute; inset:0; opacity:.34;">
+        <div style="position:absolute; inset:0;">
         <svg style="position:absolute; inset:0;" width="100%" height="100%"
              viewBox="0 0 1100 660" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
           <defs>
@@ -294,44 +294,193 @@
         <div style="position:absolute; right:16px; top:16px; width:16px; height:16px; border-right:1px solid #28353C; border-top:1px solid #28353C;"></div>
         <div style="position:absolute; left:16px; bottom:16px; width:16px; height:16px; border-left:1px solid #28353C; border-bottom:1px solid #28353C;"></div>
         <div style="position:absolute; right:16px; bottom:16px; width:16px; height:16px; border-right:1px solid #28353C; border-bottom:1px solid #28353C;"></div>
-        <div style="position:absolute; inset:0;">
-        <svg style="position:absolute; inset:0;" width="100%" height="100%" aria-hidden="true">
+        <div style="position:absolute; inset:0; left:-940px;">
+        <svg style="position:absolute; inset:0;" width="3000" height="100%" aria-hidden="true">
           <g fill="none" stroke="#2C3E45" stroke-width="1.5" stroke-linejoin="miter">
-            <path d="M136 190.0 H260"/><path d="M136 196.0 H260"/><path d="M136 202.0 H260"/>
-            <path d="M432 190.0 H484"/><path d="M432 196.0 H484"/><path d="M432 202.0 H484"/>
+            <path d="M232 200.0 H284"/><path d="M232 206.0 H284"/><path d="M232 212.0 H284"/>
+            <path d="M456 200.0 H508"/><path d="M456 206.0 H508"/><path d="M456 212.0 H508"/>
+            <path d="M680 200.0 H732"/><path d="M680 206.0 H732"/><path d="M680 212.0 H732"/>
+            <path d="M904 200.0 H956"/><path d="M904 206.0 H956"/><path d="M904 212.0 H956"/>
+            <path d="M1128 200.0 H1180"/><path d="M1128 206.0 H1180"/><path d="M1128 212.0 H1180"/>
+            <path d="M1352 200.0 H1404"/><path d="M1352 206.0 H1404"/><path d="M1352 212.0 H1404"/>
+            <path d="M1576 200.0 H1628"/><path d="M1576 206.0 H1628"/><path d="M1576 212.0 H1628"/>
+            <path d="M1800 200.0 H1852"/><path d="M1800 206.0 H1852"/><path d="M1800 212.0 H1852"/>
+            <path d="M2024 200.0 H1998 V206.0 H2009"/><path d="M2024 206.0 H2004 V206.0 H2009"/><path d="M2024 212.0 H2010 V206.0 H2009"/><path d="M2009 206.0 H2076"/>
+            <path d="M232 200.0 H20 V450.0 H60"/><path d="M232 206.0 H26 V456.0 H60"/><path d="M232 212.0 H32 V462.0 H60"/>
+            <path d="M680 200.0 H468 V450.0 H508"/><path d="M680 206.0 H474 V456.0 H508"/><path d="M680 212.0 H480 V462.0 H508"/>
+            <path d="M1576 200.0 H1364 V450.0 H1404"/><path d="M1576 206.0 H1370 V456.0 H1404"/><path d="M1576 212.0 H1376 V462.0 H1404"/>
+            <path d="M2024 200.0 H1812 V450.0 H1852"/><path d="M2024 206.0 H1818 V456.0 H1852"/><path d="M2024 212.0 H1824 V462.0 H1852"/>
+            <path d="M1800 200.0 H2036 V450.0 H2076"/><path d="M1800 206.0 H2042 V456.0 H2076"/><path d="M1800 212.0 H2048 V462.0 H2076"/>
           </g>
         </svg>
-        <div class="src settle" style="left:16px; top:156.0px;">
-          <div class="port many" style="right:-4px; top:27.5px;"><i style="top:6px;"></i><i style="top:12px;"></i><i style="top:18px;"></i></div>
-          <div class="lb" style="color:#6CB7FF; font-size:8px;">Input</div>
-          <div class="m" style="font-size:11px; padding-top:4px;">reads</div>
-          <div class="m" style="font-size:8.5px; color:#5D6C71; padding-top:3px;">fastq.reads[paired]</div>
-          <div class="m" style="font-size:8.5px; color:#6CB7FF; padding-top:3px;">&times;12 samples</div>
+        <div class="node settle" style="left:60px; top:150px;">
+          <div class="port many" style="left:-4px; top:43.5px;"><i style="top:6px;"></i><i style="top:12px;"></i><i style="top:18px;"></i></div>
+          <div class="port many" style="right:-4px; top:43.5px;"><i style="top:6px;"></i><i style="top:12px;"></i><i style="top:18px;"></i></div>
+          <div class="hd"><span class="m" style="font-size:11px; font-weight:500;">CAT_FASTQ</span></div>
+          <div class="rows">
+            <div class="pr"><span style="color:#4A5C64;">&#9666;</span><span style="color:#7E8F95;">&hellip;</span></div>
+            <div class="pr"><span style="color:#3E5058;">&#9656;</span><span style="color:#6B7C82;">&hellip;</span></div>
+          </div>
+          <div class="ft">settled</div>
         </div>
-        <div class="node settle" style="left:260px; top:140px;">
+        <div class="node settle" style="left:60px; top:400px;">
+          <div class="port many" style="left:-4px; top:43.5px;"><i style="top:6px;"></i><i style="top:12px;"></i><i style="top:18px;"></i></div>
+          <div class="port many" style="right:-4px; top:43.5px;"><i style="top:6px;"></i><i style="top:12px;"></i><i style="top:18px;"></i></div>
+          <div class="hd"><span class="m" style="font-size:11px; font-weight:500;">FASTQC_RAW</span></div>
+          <div class="rows">
+            <div class="pr"><span style="color:#4A5C64;">&#9666;</span><span style="color:#7E8F95;">&hellip;</span></div>
+            <div class="pr"><span style="color:#3E5058;">&#9656;</span><span style="color:#6B7C82;">&hellip;</span></div>
+          </div>
+          <div class="ft">settled</div>
+        </div>
+        <div class="node settle" style="left:284px; top:150px;">
+          <div class="port many" style="left:-4px; top:43.5px;"><i style="top:6px;"></i><i style="top:12px;"></i><i style="top:18px;"></i></div>
+          <div class="port many" style="right:-4px; top:43.5px;"><i style="top:6px;"></i><i style="top:12px;"></i><i style="top:18px;"></i></div>
+          <div class="hd"><span class="m" style="font-size:11px; font-weight:500;">UMITOOLS_EXTRACT</span></div>
+          <div class="rows">
+            <div class="pr"><span style="color:#4A5C64;">&#9666;</span><span style="color:#7E8F95;">&hellip;</span></div>
+            <div class="pr"><span style="color:#3E5058;">&#9656;</span><span style="color:#6B7C82;">&hellip;</span></div>
+          </div>
+          <div class="ft">settled</div>
+        </div>
+        <div class="node settle" style="left:508px; top:150px;">
           <div class="port many" style="left:-4px; top:43.5px;"><i style="top:6px;"></i><i style="top:12px;"></i><i style="top:18px;"></i></div>
           <div class="port many" style="right:-4px; top:43.5px;"><i style="top:6px;"></i><i style="top:12px;"></i><i style="top:18px;"></i></div>
           <div class="hd"><span class="m" style="font-size:11px; font-weight:500;">TRIMGALORE</span></div>
           <div class="rows">
-            <div class="pr"><span style="color:#4A5C64;">&#9666;</span><span style="color:#7E8F95;">fastq.reads</span></div>
-            <div class="pr"><span style="color:#3E5058;">&#9656;</span><span style="color:#6B7C82;">fastq.reads[trimmed]</span></div>
+            <div class="pr"><span style="color:#4A5C64;">&#9666;</span><span style="color:#7E8F95;">&hellip;</span></div>
+            <div class="pr"><span style="color:#3E5058;">&#9656;</span><span style="color:#6B7C82;">&hellip;</span></div>
           </div>
-          <div class="ft">9 settled</div>
+          <div class="ft">settled</div>
         </div>
-        <div class="node settle meas" style="left:484px; top:140px;">
+        <div class="node settle" style="left:508px; top:400px;">
+          <div class="port many" style="left:-4px; top:43.5px;"><i style="top:6px;"></i><i style="top:12px;"></i><i style="top:18px;"></i></div>
+          <div class="port many" style="right:-4px; top:43.5px;"><i style="top:6px;"></i><i style="top:12px;"></i><i style="top:18px;"></i></div>
+          <div class="hd"><span class="m" style="font-size:11px; font-weight:500;">FASTQC_TRIM</span></div>
+          <div class="rows">
+            <div class="pr"><span style="color:#4A5C64;">&#9666;</span><span style="color:#7E8F95;">&hellip;</span></div>
+            <div class="pr"><span style="color:#3E5058;">&#9656;</span><span style="color:#6B7C82;">&hellip;</span></div>
+          </div>
+          <div class="ft">settled</div>
+        </div>
+        <div class="node settle" style="left:732px; top:150px;">
+          <div class="port many" style="left:-4px; top:43.5px;"><i style="top:6px;"></i><i style="top:12px;"></i><i style="top:18px;"></i></div>
+          <div class="port many" style="right:-4px; top:43.5px;"><i style="top:6px;"></i><i style="top:12px;"></i><i style="top:18px;"></i></div>
+          <div class="notch"></div>
+          <div class="hd"><span class="m" style="font-size:11px; font-weight:500;">BBMAP_BBSPLIT</span></div>
+          <div class="rows">
+            <div class="pr"><span style="color:#4A5C64;">&#9666;</span><span style="color:#7E8F95;">&hellip;</span></div>
+            <div class="pr"><span style="color:#3E5058;">&#9656;</span><span style="color:#6B7C82;">&hellip;</span></div>
+          </div>
+          <div class="ft">settled</div>
+        </div>
+        <div class="node settle meas by-model" style="left:956px; top:150px;">
+          <div class="port many" style="left:-4px; top:43.5px;"><i style="top:6px;"></i><i style="top:12px;"></i><i style="top:18px;"></i></div>
+          <div class="port many" style="right:-4px; top:43.5px;"><i style="top:6px;"></i><i style="top:12px;"></i><i style="top:18px;"></i></div>
+          <div class="hd"><span class="m" style="font-size:11px; font-weight:500;">SORTMERNA</span></div>
+          <div class="rows">
+            <div class="pr"><span style="color:#4A5C64;">&#9666;</span><span style="color:#7E8F95;">&hellip;</span></div>
+            <div class="pr"><span style="color:#3E5058;">&#9656;</span><span style="color:#6B7C82;">&hellip;</span></div>
+          </div>
+          <div class="ft">settled</div>
+        </div>
+        <div class="node settle meas" style="left:1180px; top:150px;">
           <div class="port many" style="left:-4px; top:43.5px;"><i style="top:6px;"></i><i style="top:12px;"></i><i style="top:18px;"></i></div>
           <div class="port many" style="right:-4px; top:43.5px;"><i style="top:6px;"></i><i style="top:12px;"></i><i style="top:18px;"></i></div>
           <div class="hd"><span class="m" style="font-size:11px; font-weight:500;">STAR_ALIGN</span></div>
           <div class="rows">
-            <div class="pr"><span style="color:#4A5C64;">&#9666;</span><span style="color:#7E8F95;">fastq.reads[trimmed]</span></div>
-            <div class="pr"><span style="color:#3E5058;">&#9656;</span><span style="color:#6B7C82;">alignment.bam</span></div>
+            <div class="pr"><span style="color:#4A5C64;">&#9666;</span><span style="color:#7E8F95;">&hellip;</span></div>
+            <div class="pr"><span style="color:#3E5058;">&#9656;</span><span style="color:#6B7C82;">&hellip;</span></div>
           </div>
-          <div class="ft">14 settled</div>
+          <div class="ft">settled</div>
         </div>
-        <div style="position:absolute; left:22px; top:22px; max-width:430px; background:rgba(12,18,22,.62); border:1px solid #172025; padding:13px 16px;">
-          <div class="lb" style="letter-spacing:.12em; padding-bottom:8px;">A catalogue, not a session</div>
-          <div style="font-size:12px; color:#889699; line-height:1.6;">Four stops drawn together so they can be compared. Only one is ever on screen at a time, and none of them is a panel &mdash; a refusal that wears the same border as a question reads as something you can answer.</div>
+        <div class="node settle" style="left:1404px; top:150px;">
+          <div class="port many" style="left:-4px; top:43.5px;"><i style="top:6px;"></i><i style="top:12px;"></i><i style="top:18px;"></i></div>
+          <div class="port many" style="right:-4px; top:43.5px;"><i style="top:6px;"></i><i style="top:12px;"></i><i style="top:18px;"></i></div>
+          <div class="hd"><span class="m" style="font-size:11px; font-weight:500;">SAMTOOLS_SORT</span></div>
+          <div class="rows">
+            <div class="pr"><span style="color:#4A5C64;">&#9666;</span><span style="color:#7E8F95;">&hellip;</span></div>
+            <div class="pr"><span style="color:#3E5058;">&#9656;</span><span style="color:#6B7C82;">&hellip;</span></div>
+          </div>
+          <div class="ft">settled</div>
         </div>
+        <div class="node settle" style="left:1404px; top:400px;">
+          <div class="port many" style="left:-4px; top:43.5px;"><i style="top:6px;"></i><i style="top:12px;"></i><i style="top:18px;"></i></div>
+          <div class="port many" style="right:-4px; top:43.5px;"><i style="top:6px;"></i><i style="top:12px;"></i><i style="top:18px;"></i></div>
+          <div class="hd"><span class="m" style="font-size:11px; font-weight:500;">SAMTOOLS_INDEX</span></div>
+          <div class="rows">
+            <div class="pr"><span style="color:#4A5C64;">&#9666;</span><span style="color:#7E8F95;">&hellip;</span></div>
+            <div class="pr"><span style="color:#3E5058;">&#9656;</span><span style="color:#6B7C82;">&hellip;</span></div>
+          </div>
+          <div class="ft">settled</div>
+        </div>
+        <div class="node settle" style="left:1628px; top:150px;">
+          <div class="port many" style="left:-4px; top:43.5px;"><i style="top:6px;"></i><i style="top:12px;"></i><i style="top:18px;"></i></div>
+          <div class="port many" style="right:-4px; top:43.5px;"><i style="top:6px;"></i><i style="top:12px;"></i><i style="top:18px;"></i></div>
+          <div class="hd"><span class="m" style="font-size:11px; font-weight:500;">UMITOOLS_DEDUP</span></div>
+          <div class="rows">
+            <div class="pr"><span style="color:#4A5C64;">&#9666;</span><span style="color:#7E8F95;">&hellip;</span></div>
+            <div class="pr"><span style="color:#3E5058;">&#9656;</span><span style="color:#6B7C82;">&hellip;</span></div>
+          </div>
+          <div class="ft">settled</div>
+        </div>
+        <div class="node settle open" style="left:1852px; top:150px;">
+          <div class="port many" style="left:-4px; top:43.5px;"><i style="top:6px;"></i><i style="top:12px;"></i><i style="top:18px;"></i></div>
+          <div class="port many" style="right:-4px; top:43.5px;"><i style="top:6px;"></i><i style="top:12px;"></i><i style="top:18px;"></i></div>
+          <div class="hd"><span class="m" style="font-size:11px; font-weight:500;">SUBREAD_FEATURECOUNTS</span></div>
+          <div class="rows">
+            <div class="pr"><span style="color:#4A5C64;">&#9666;</span><span style="color:#7E8F95;">&hellip;</span></div>
+            <div class="pr"><span style="color:#3E5058;">&#9656;</span><span style="color:#6B7C82;">&hellip;</span></div>
+          </div>
+          <div class="ft">settled</div>
+        </div>
+        <div class="node settle" style="left:1852px; top:400px;">
+          <div class="port many" style="left:-4px; top:43.5px;"><i style="top:6px;"></i><i style="top:12px;"></i><i style="top:18px;"></i></div>
+          <div class="port many" style="right:-4px; top:43.5px;"><i style="top:6px;"></i><i style="top:12px;"></i><i style="top:18px;"></i></div>
+          <div class="hd"><span class="m" style="font-size:11px; font-weight:500;">STRINGTIE_STRINGTIE</span></div>
+          <div class="rows">
+            <div class="pr"><span style="color:#4A5C64;">&#9666;</span><span style="color:#7E8F95;">&hellip;</span></div>
+            <div class="pr"><span style="color:#3E5058;">&#9656;</span><span style="color:#6B7C82;">&hellip;</span></div>
+          </div>
+          <div class="ft">settled</div>
+        </div>
+        <div class="node settle" style="left:2076px; top:400px;">
+          <div class="port many" style="left:-4px; top:43.5px;"><i style="top:6px;"></i><i style="top:12px;"></i><i style="top:18px;"></i></div>
+          <div class="port many" style="right:-4px; top:43.5px;"><i style="top:6px;"></i><i style="top:12px;"></i><i style="top:18px;"></i></div>
+          <div class="hd"><span class="m" style="font-size:11px; font-weight:500;">QUALIMAP_RNASEQ</span></div>
+          <div class="rows">
+            <div class="pr"><span style="color:#4A5C64;">&#9666;</span><span style="color:#7E8F95;">&hellip;</span></div>
+            <div class="pr"><span style="color:#3E5058;">&#9656;</span><span style="color:#6B7C82;">&hellip;</span></div>
+          </div>
+          <div class="ft">settled</div>
+        </div>
+        <div class="node settle ghost" style="left:2076px; top:150px;">
+          <div class="port many" style="left:-4px; top:43.5px;"><i style="top:6px;"></i><i style="top:12px;"></i><i style="top:18px;"></i></div>
+          <div class="port gather" style="right:-6px; top:41.5px;"></div>
+          <div class="hd"><span class="m" style="font-size:11px; font-weight:500;">MULTIQC</span></div>
+          <div class="rows">
+            <div class="pr"><span style="color:#4A5C64;">&#9666;</span><span style="color:#7E8F95;">&hellip;</span></div>
+            <div class="pr"><span style="color:#3E5058;">&#9656;</span><span style="color:#6B7C82;">&hellip;</span></div>
+          </div>
+        </div>
+        </div>
+        <div style="position:absolute; right:18px; bottom:18px; width:146px; height:58px; border:1px solid #1B262B; background:rgba(8,13,16,.82); z-index:3;">
+          <div style="position:absolute; left:8px; top:14px; width:9px; height:5px; border:1px solid #3E525A;"></div>
+          <div style="position:absolute; left:8px; top:28px; width:9px; height:5px; border:1px solid #3E525A;"></div>
+          <div style="position:absolute; left:21px; top:14px; width:9px; height:5px; border:1px solid #3E525A;"></div>
+          <div style="position:absolute; left:34px; top:14px; width:9px; height:5px; border:1px solid #3E525A;"></div>
+          <div style="position:absolute; left:34px; top:28px; width:9px; height:5px; border:1px solid #3E525A;"></div>
+          <div style="position:absolute; left:47px; top:14px; width:9px; height:5px; border:1px solid #3E525A;"></div>
+          <div style="position:absolute; left:60px; top:14px; width:9px; height:5px; border:1px solid #C1B508;"></div>
+          <div style="position:absolute; left:73px; top:14px; width:9px; height:5px; border:1px solid #C1B508;"></div>
+          <div style="position:absolute; left:86px; top:14px; width:9px; height:5px; border:1px solid #3E525A;"></div>
+          <div style="position:absolute; left:86px; top:28px; width:9px; height:5px; border:1px solid #3E525A;"></div>
+          <div style="position:absolute; left:99px; top:14px; width:9px; height:5px; border:1px solid #3E525A;"></div>
+          <div style="position:absolute; left:112px; top:14px; width:9px; height:5px; border:1px solid #E3674E;"></div>
+          <div style="position:absolute; left:112px; top:28px; width:9px; height:5px; border:1px solid #253239;"></div>
+          <div style="position:absolute; left:125px; top:28px; width:9px; height:5px; border:1px solid #253239;"></div>
+          <div style="position:absolute; left:125px; top:14px; width:9px; height:5px; border:1px dashed #253239;"></div>
+          <div style="position:absolute; left:47px; top:6px; width:57px; height:46px; border:1px solid #6CB7FF; background:rgba(108,183,255,.06);"></div>
         </div>
         <div style="position:absolute; left:22px; bottom:18px; display:flex; gap:8px; z-index:3;">
           <span class="m lift" style="font-size:10px; color:#67757A; border:1px solid #1E282C;
@@ -346,30 +495,48 @@
         <div style="flex:1; overflow:hidden; padding:20px 18px 0;">
           <div class="log">
             <div class="turn settle">
-              <div class="tick wait"></div>
-              <div style="display:flex; gap:9px;"><span style="color:#6CB7FF; font-size:9px; padding-top:4px;">&#9675;</span><div><div style="font-size:12.5px; color:#DFE6E6; padding-bottom:5px;">Working on it</div><div style="font-size:12px; color:#889699; line-height:1.55;">Sent to <span class="m" style="font-size:11px;">qwen2.5-coder:14b</span>. The canvas is still yours &mdash; move things, open a step, nothing is locked.<span class="m cur" style="color:#6CB7FF; padding-left:4px;">&#9608;</span></div></div></div>
-              <div style="display:flex; gap:8px; padding-top:10px;"><span class="no">Stop waiting</span></div>
+              <div class="tick res"></div>
+              <div class="rcpt">six steps above &mdash; scroll up, or click a step on the canvas</div>
             </div>
-            <div class="turn settle" style="animation-delay:50ms;">
+            <div class="turn settle">
+              <div class="tick hum"></div>
+              <div class="done"><span class="nm">BBMAP_BBSPLIT</span><span style="font-size:11px; color:#455257;">step 6</span><span class="by">you chose</span></div>
+            </div>
+            <div class="turn settle">
+              <div class="tick model"></div>
+              <div class="done"><span class="nm">SORTMERNA</span><span style="font-size:11px; color:#455257;">step 7</span><span class="by">model chose</span></div>
+            </div>
+            <div class="turn settle">
+              <div class="tick res"></div>
+              <div class="done"><span class="nm">STAR_ALIGN</span><span style="font-size:11px; color:#455257;">step 8</span><span class="by">settled</span></div>
+            </div>
+            <div class="turn settle">
+              <div class="tick res"></div>
+              <div class="done"><span class="nm">SAMTOOLS_SORT</span><span style="font-size:11px; color:#455257;">step 9</span><span class="by">settled</span></div>
+            </div>
+            <div class="turn settle">
+              <div class="tick res"></div>
+              <div class="done"><span class="nm">SAMTOOLS_INDEX</span><span style="font-size:11px; color:#455257;">step 10</span><span class="by">settled</span></div>
+            </div>
+            <div class="turn settle">
+              <div class="tick res"></div>
+              <div class="done"><span class="nm">UMITOOLS_DEDUP</span><span style="font-size:11px; color:#455257;">step 11</span><span class="by">settled</span></div>
+            </div>
+            <div class="turn settle" style="animation-delay:60ms;">
               <div class="tick open"></div>
-              <div style="display:flex; gap:9px;"><span style="color:#E3674E; font-size:9px; padding-top:4px;">&#9679;</span><div><div style="font-size:12.5px; color:#DFE6E6; padding-bottom:5px;">It would not answer, and it was right not to</div><div style="font-size:12px; color:#889699; line-height:1.55;">No role in the registry describes <span class="m" style="font-size:11px;">convert FASTQ to FASTA</span>. Nothing was guessed. You can name the role yourself, or propose it as a new one for a curator to approve.</div></div></div>
-              <div style="display:flex; gap:8px; padding-top:10px;"><span class="go">Choose a role</span><span class="no">Propose a new role</span></div>
+              <div class="blk">
+          <div class="hd"><span class="lb">Step 12 &mdash; count the reads per gene</span><span class="m" style="font-size:9.5px; color:#455257;">tier 4</span></div>
+          <div class="bd"><div class="m" style="font-size:10px; color:#455257; line-height:1.5; padding-bottom:10px; overflow-wrap:anywhere;">nf-core/subread/featurecounts@2.0.6+build3.rnaseq-longname</div><div style="font-size:12.5px; color:#889699; line-height:1.5; padding-bottom:10px;">Two tools produce a counts matrix and no tier-3 rule separates them on anything I have measured, so this is a real choice rather than a default dressed up as one.</div><div style="display:flex; gap:7px; padding-bottom:3px;"><span class="m" style="font-size:9.5px; color:#4A5C64;">&#9666;</span><span class="m" style="font-size:10.5px; color:#7E8F95;">alignment.bam[sorted]</span></div><div style="display:flex; gap:7px; padding-bottom:3px;"><span class="m" style="font-size:9.5px; color:#4A5C64;">&#9666;</span><span class="m" style="font-size:10.5px; color:#7E8F95;">genome.annotation.gtf</span></div><div style="display:flex; gap:7px; padding-bottom:3px;"><span class="m" style="font-size:9.5px; color:#4A5C64;">&#9666;</span><span class="m" style="font-size:10.5px; color:#7E8F95;">alignment.bam.bai</span></div><div style="display:flex; gap:7px; padding-bottom:3px;"><span class="m" style="font-size:9.5px; color:#3E5058;">&#9656;</span><span class="m" style="font-size:10.5px; color:#7E8F95;">counts.matrix</span></div><div style="display:flex; gap:7px; padding-bottom:3px;"><span class="m" style="font-size:9.5px; color:#3E5058;">&#9656;</span><span class="m" style="font-size:10.5px; color:#7E8F95;">counts.summary</span></div></div>
+          <div class="ft"><span class="go">Add it</span><span class="no">Show 2 alternatives</span></div>
+              </div>
             </div>
-            <div class="turn settle" style="animation-delay:100ms;">
-              <div class="tick wait"></div>
-              <div style="display:flex; gap:9px;"><span style="color:#C1B508; font-size:9px; padding-top:4px;">&#9633;</span><div><div style="font-size:12.5px; color:#DFE6E6; padding-bottom:5px;">This answer is out of date</div><div style="font-size:12px; color:#889699; line-height:1.55;">The registry moved while the question was open &mdash; <span class="m" style="font-size:11px;">comeni-registry@v0.2.0</span> is not what these two candidates came from. Nothing was applied.</div></div></div>
-              <div style="display:flex; gap:8px; padding-top:10px;"><span class="go">Ask again</span><span class="no">Show what changed</span></div>
-            </div>
-            <div class="turn settle" style="animation-delay:150ms;">
-              <div class="tick open"></div>
-              <div style="display:flex; gap:9px;"><span style="color:#E3674E; font-size:9px; padding-top:4px;">&#9679;</span><div><div style="font-size:12.5px; color:#DFE6E6; padding-bottom:5px;">The model did not come back</div><div style="font-size:12px; color:#889699; line-height:1.55;">The turn failed and nothing changed. Your pipeline is exactly as it was four steps ago, and it is saved.</div></div></div>
-              <div style="display:flex; gap:8px; padding-top:10px;"><span class="go">Try again</span><span class="no">Carry on by hand</span></div>
-            </div>
-            <div class="turn settle" style="animation-delay:200ms;">
-              <div class="tick "></div>
-              <div style="display:flex; gap:9px;"><span style="color:#67757A; font-size:9px; padding-top:4px;">&#9675;</span><div><div style="font-size:12.5px; color:#DFE6E6; padding-bottom:5px;">No model is configured here</div><div style="font-size:12px; color:#889699; line-height:1.55;">Build and Spawn need one. Everything else works: draw the pipeline yourself, and the engine settles every step it can prove.</div></div></div>
-              <div style="display:flex; gap:8px; padding-top:10px;"><span class="no">How to configure one</span></div>
-            </div>
+          </div>
+        </div>
+        <div style="padding:14px 18px 18px; border-top:1px solid #141C20;">
+          <div class="cmp">
+            <span class="m" style="font-size:13px; color:#6CB7FF;">&rsaquo;</span>
+            <span style="font-size:12.5px; color:#455257;">Ask about a step, or say what to change</span>
+            <span class="m cur" style="font-size:13px; color:#6CB7FF; margin-left:-4px;">&#9608;</span>
           </div>
         </div>
       </div>

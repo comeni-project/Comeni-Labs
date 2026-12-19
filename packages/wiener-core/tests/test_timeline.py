@@ -1,6 +1,6 @@
 """The timeline's rules are the artboard's, and each of these names the one it holds.
 
-`.design/canvas.json`, `page-5`, *"THE TIMELINE, RULE BY RULE"*. That annotation records that
+`docs/boards/canvas.json`, `page-5`, *"THE TIMELINE, RULE BY RULE"*. That annotation records that
 each rule was arrived at by drawing the wrong thing first, so each is a defect somebody already
 paid for once.
 """

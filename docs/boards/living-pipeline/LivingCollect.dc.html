@@ -187,7 +187,7 @@
            background:#0B1013; border:1px solid #1E3A4E; }
 
     /* ── THE STACK, AND WHY IT IS IN THE ARTBOARDS ───────────────────────────────────────
-       The 900 render is not optional (`.design/README.md`), and without this every board just
+       The 900 render is not optional (`docs/boards/README.md`), and without this every board just
        squeezed: 480px of canvas with the graph clipped, which is the exact failure the runs
        rail hit on 2026-09-05. A board that cannot be rendered narrow cannot be checked narrow.
 
@@ -241,7 +241,7 @@
           <span style="font-size:26px; font-weight:600; letter-spacing:-.03em;">rnaseq-counts</span>
           <span class="m" style="font-size:9.5px; letter-spacing:.12em; text-transform:uppercase;
                 color:#67757A; border:1px solid #1E282C; padding:3px 7px;">Build</span>
-          <span class="m" style="font-size:10.5px; color:#455257;">building &middot; 5 of 7 steps &middot; <span style="color:#E3674E;">1 value needs you</span></span>
+          <span class="m" style="font-size:10.5px; color:#455257;">12 paired samples &middot; 24 files</span>
         </div>
         <div style="display:flex; align-items:center; gap:14px;">
           <div style="display:flex; border:1px solid #1E282C;">
@@ -297,85 +297,77 @@
         <div style="position:absolute; inset:0;">
         <svg style="position:absolute; inset:0;" width="100%" height="100%" aria-hidden="true">
           <g fill="none" stroke="#2C3E45" stroke-width="1.5" stroke-linejoin="miter">
-            <path d="M432 190.0 H484"/><path d="M432 196.0 H484"/><path d="M432 202.0 H484"/>
-            <path d="M656 190.0 H708"/><path d="M656 196.0 H708"/><path d="M656 202.0 H708"/>
+            <path d="M370 182.0 H465.0 V186.0 H560"/>
+            <path d="M370 376.0 H465.0 V380.0 H560"/><path d="M370 382.0 H465.0 V386.0 H560"/><path d="M370 388.0 H465.0 V392.0 H560"/>
+            <path d="M412 610.0 H522 V616.0 H533"/><path d="M412 616.0 H528 V616.0 H533"/><path d="M412 622.0 H534 V616.0 H533"/><path d="M533 616.0 H600"/>
           </g>
         </svg>
-        <div class="node settle meas" style="left:260px; top:140px;">
-          <div class="port many" style="left:-4px; top:43.5px;"><i style="top:6px;"></i><i style="top:12px;"></i><i style="top:18px;"></i></div>
-          <div class="port many" style="right:-4px; top:43.5px;"><i style="top:6px;"></i><i style="top:12px;"></i><i style="top:18px;"></i></div>
+        <div class="src settle" style="left:250px; top:142px;">
+          <div class="port" style="right:-4px; top:36.5px;"></div>
+          <div class="lb" style="color:#6CB7FF; font-size:8px;">Input</div>
+          <div class="m" style="font-size:11px; padding-top:4px;">reference</div>
+          <div class="m" style="font-size:8.5px; color:#5D6C71; padding-top:3px;">genome.index.star</div>
+        </div>
+        <div class="node settle" style="left:560px; top:130px;">
+          <div class="port" style="left:-4px; top:52.5px;"></div>
+          <div class="port" style="right:-4px; top:52.5px;"></div>
           <div class="hd"><span class="m" style="font-size:11px; font-weight:500;">STAR_ALIGN</span></div>
           <div class="rows">
-            <div class="pr"><span style="color:#4A5C64;">&#9666;</span><span style="color:#7E8F95;">fastq.reads[trimmed]</span></div>
+            <div class="pr"><span style="color:#4A5C64;">&#9666;</span><span style="color:#7E8F95;">genome.index.star</span></div>
             <div class="pr"><span style="color:#3E5058;">&#9656;</span><span style="color:#6B7C82;">alignment.bam</span></div>
           </div>
-          <div class="ft">14 settled</div>
+          <div class="ft">1 value</div>
         </div>
-        <div class="node settle" style="left:484px; top:140px;">
+        <div class="src settle" style="left:250px; top:342px;">
+          <div class="port many" style="right:-4px; top:27.5px;"><i style="top:6px;"></i><i style="top:12px;"></i><i style="top:18px;"></i></div>
+          <div class="lb" style="color:#6CB7FF; font-size:8px;">Input</div>
+          <div class="m" style="font-size:11px; padding-top:4px;">reads</div>
+          <div class="m" style="font-size:8.5px; color:#5D6C71; padding-top:3px;">fastq.reads[paired]</div>
+          <div class="m" style="font-size:8.5px; color:#6CB7FF; padding-top:3px;">&times;12 samples</div>
+        </div>
+        <div class="node settle" style="left:560px; top:330px;">
           <div class="port many" style="left:-4px; top:43.5px;"><i style="top:6px;"></i><i style="top:12px;"></i><i style="top:18px;"></i></div>
           <div class="port many" style="right:-4px; top:43.5px;"><i style="top:6px;"></i><i style="top:12px;"></i><i style="top:18px;"></i></div>
-          <div class="hd"><span class="m" style="font-size:11px; font-weight:500;">SAMTOOLS_SORT</span></div>
+          <div class="hd"><span class="m" style="font-size:11px; font-weight:500;">TRIMGALORE</span></div>
           <div class="rows">
-            <div class="pr"><span style="color:#4A5C64;">&#9666;</span><span style="color:#7E8F95;">alignment.bam</span></div>
-            <div class="pr"><span style="color:#3E5058;">&#9656;</span><span style="color:#6B7C82;">alignment.bam[sorted]</span></div>
+            <div class="pr"><span style="color:#4A5C64;">&#9666;</span><span style="color:#7E8F95;">fastq.reads</span></div>
+            <div class="pr"><span style="color:#3E5058;">&#9656;</span><span style="color:#6B7C82;">fastq.reads[trimmed]</span></div>
           </div>
-          <div class="ft">6 settled</div>
+          <div class="ft">runs 12&times;</div>
         </div>
-        <div class="node settle open sel" style="left:708px; top:140px;">
-          <div class="port many on" style="left:-4px; top:43.5px;"><i style="top:6px;"></i><i style="top:12px;"></i><i style="top:18px;"></i></div>
-          <div class="port many on" style="right:-4px; top:43.5px;"><i style="top:6px;"></i><i style="top:12px;"></i><i style="top:18px;"></i></div>
-          <div class="port on" style="left:-4px; top:74.5px;"></div>
-          <div class="hd"><span class="m" style="font-size:11px; font-weight:500;">SUBREAD_FEATURECOUNTS</span><span class="m" style="font-size:9px; color:#455257; margin-left:auto; cursor:pointer;">&#8943;</span></div>
+        <div class="node settle" style="left:240px; top:560px;">
+          <div class="port many" style="left:-4px; top:43.5px;"><i style="top:6px;"></i><i style="top:12px;"></i><i style="top:18px;"></i></div>
+          <div class="port many" style="right:-4px; top:43.5px;"><i style="top:6px;"></i><i style="top:12px;"></i><i style="top:18px;"></i></div>
+          <div class="hd"><span class="m" style="font-size:11px; font-weight:500;">FASTQC</span></div>
           <div class="rows">
-            <div class="pr"><span style="color:#4A5C64;">&#9666;</span><span style="color:#7E8F95;">alignment.bam[sorted]</span></div>
-            <div class="pr"><span style="color:#4A5C64;">&#9666;</span><span style="color:#7E8F95;">genome.annotation.gtf</span></div>
-            <div class="pr"><span style="color:#3E5058;">&#9656;</span><span style="color:#6B7C82;">counts.matrix</span></div>
+            <div class="pr"><span style="color:#4A5C64;">&#9666;</span><span style="color:#7E8F95;">fastq.reads</span></div>
+            <div class="pr"><span style="color:#3E5058;">&#9656;</span><span style="color:#6B7C82;">qc.report</span></div>
           </div>
-          <div class="ft"><span style="color:#E3674E;">1 needs you</span> &middot; 12 settled</div>
+          <div class="ft">runs 12&times;</div>
         </div>
-        </div>
-        <div style="position:absolute; right:18px; bottom:18px; width:146px; height:58px;
-                    border:1px solid #1B262B; background:rgba(8,13,16,.82); z-index:3;">
-          <div style="position:absolute; left:8px; top:18px; width:11px; height:5px; border:1px solid #33454C;"></div>
-          <div style="position:absolute; left:8px; top:38px; width:11px; height:5px; border:1px solid #33454C;"></div>
-          <div style="position:absolute; left:31px; top:18px; width:15px; height:5px; border:1px solid #3E525A;"></div>
-          <div style="position:absolute; left:31px; top:32px; width:15px; height:5px; border:1px solid #3E525A;"></div>
-          <div style="position:absolute; left:58px; top:18px; width:15px; height:5px; border:1px solid #6CB7FF;"></div>
-          <div style="position:absolute; left:85px; top:18px; width:15px; height:5px; border:1px dashed #3E525A;"></div>
-        </div>
-        <div style="position:absolute; left:22px; bottom:18px; display:flex; gap:8px; z-index:3;">
-          <span class="m lift" style="font-size:10px; color:#67757A; border:1px solid #1E282C;
-                padding:6px 11px; cursor:pointer;">Fit</span>
-          <span class="m lift" style="font-size:10px; color:#6CB7FF; border:1px solid #1E3A4E;
-                padding:6px 11px; cursor:pointer;">+ Add step</span>
-        </div>
-        </div>
-        <div class="pop" style="position:absolute; left:548px; top:398px; width:382px;
-                    background:#0A1014; border:1px solid #22333B; box-shadow:0 20px 50px -24px #000; z-index:4;">
-          <div style="padding:12px 14px 10px; border-bottom:1px solid #162025; display:flex;
-                      align-items:baseline; justify-content:space-between;">
-            <span class="m" style="font-size:11px;">SUBREAD_FEATURECOUNTS</span>
-            <span class="m" style="font-size:9.5px; color:#455257;">13 values</span></div>
-          <div style="padding:12px 14px;">
-            <div style="display:flex; align-items:baseline; gap:8px; padding-bottom:5px;">
-              <span style="color:#E3674E; font-size:8px;">&#9679;</span>
-              <span class="m" style="font-size:11px;">-t &nbsp;feature type</span>
-              <span class="m" style="font-size:9.5px; color:#E3674E; margin-left:auto;">needs you</span></div>
-            <div style="font-size:11.5px; color:#889699; line-height:1.45; padding:0 0 10px 16px;">
-              No rule covers it. Asked on the right.</div>
-            <div style="display:flex; align-items:baseline; gap:8px; padding-bottom:5px;">
-              <span style="color:#C1B508; font-size:8px;">&#9679;</span>
-              <span class="m" style="font-size:11px;">-s &nbsp;strandedness</span>
-              <span class="m" style="font-size:9.5px; color:#C1B508; margin-left:auto;">measured</span></div>
-            <div style="font-size:11.5px; color:#889699; line-height:1.45; padding:0 0 10px 16px;">
-              The module reads it from <span class="m" style="font-size:10.5px;">meta</span>.
-              Premise: reverse-stranded, from 400k sampled reads.</div>
-            <div style="display:flex; align-items:baseline; gap:8px;">
-              <span style="color:#10AA91; font-size:8px;">&#9679;</span>
-              <span class="m" style="font-size:11px; color:#889699;">11 settled</span>
-              <span class="m lift" style="font-size:9.5px; color:#6CB7FF; margin-left:auto;
-                    cursor:pointer;">show</span></div>
+        <div class="node settle" style="left:600px; top:560px;">
+          <div class="port gather" style="left:-6px; top:41.5px;"></div>
+          <div class="port" style="right:-4px; top:52.5px;"></div>
+          <div class="hd"><span class="m" style="font-size:11px; font-weight:500;">MULTIQC</span></div>
+          <div class="rows">
+            <div class="pr"><span style="color:#4A5C64;">&#9666;</span><span style="color:#7E8F95;">qc.report</span></div>
+            <div class="pr"><span style="color:#3E5058;">&#9656;</span><span style="color:#6B7C82;">qc.summary</span></div>
           </div>
+          <div class="ft">runs once</div>
+        </div>
+        <div class="chan" style="left:382px; top:160.0px;">one value<b> &middot; read once per task</b></div>
+        <div class="chan" style="left:382px; top:360.0px;">&times;12 samples<b> &middot; once per sample</b></div>
+        <div class="chan" style="left:426px; top:594.0px;">&times;12<b> &middot; collect all</b></div>
+        <div class="m" style="position:absolute; left:22px; top:138px; font-size:10px; letter-spacing:.1em; color:#67757A;">1 &rarr; 1</div>
+        <div style="position:absolute; left:22px; top:155px; width:190px; font-size:11.5px; color:#889699; line-height:1.45;">A run-scoped value.</div>
+        <div class="m" style="position:absolute; left:22px; top:196px; font-size:9px; color:#455257; width:200px; line-height:1.5;">ONE STROKE. The reference is read once per task and never consumed.</div>
+        <div class="m" style="position:absolute; left:22px; top:338px; font-size:10px; letter-spacing:.1em; color:#67757A;">N &rarr; N</div>
+        <div style="position:absolute; left:22px; top:355px; width:190px; font-size:11.5px; color:#889699; line-height:1.45;">A per-item channel.</div>
+        <div class="m" style="position:absolute; left:22px; top:396px; font-size:9px; color:#455257; width:200px; line-height:1.5;">A THREE-STRAND RIBBON. Three strands whether N is 12 or 12,000 &mdash; the count is on the source, never on the wire.</div>
+        <div class="m" style="position:absolute; left:22px; top:568px; font-size:10px; letter-spacing:.1em; color:#67757A;">N &rarr; 1</div>
+        <div style="position:absolute; left:22px; top:585px; width:190px; font-size:11.5px; color:#889699; line-height:1.45;">A gathering input.</div>
+        <div class="m" style="position:absolute; left:22px; top:626px; font-size:9px; color:#455257; width:200px; line-height:1.5;">THE RIBBON CONVERGES. That shape is <b>.collect()</b>, and the port it arrives at is drawn wide because it accepts all of them at once.</div>
+        </div>
         </div>
       </div>
       <div class="tk" style="border-left:1px solid #141C20; border-top:1px solid #141C20;
@@ -383,27 +375,23 @@
         <div style="flex:1; overflow:hidden; padding:20px 18px 0;">
           <div class="log">
             <div class="turn settle">
-              <div class="tick hum"></div>
-              <div class="rcpt">you opened the values card on SUBREAD_FEATURECOUNTS</div>
-            </div>
-            <div class="turn settle" style="animation-delay:30ms;">
               <div class="tick "></div>
-              <div class="says">Twelve of its thirteen values are settled. This is the one that is not.</div>
+              <div class="says">You have 24 files. I read them as 12 paired samples, so most of this pipeline runs 12 times &mdash; the canvas says which parts.</div>
             </div>
-            <div class="turn settle" style="animation-delay:90ms;">
-              <div class="tick open"></div>
+            <div class="turn settle" style="animation-delay:60ms;">
+              <div class="tick "></div>
               <div class="blk">
-          <div class="hd"><span class="lb" style="color:#E3674E;">Which features should it count?</span><span class="m" style="font-size:9.5px; color:#455257;">tier 4</span></div>
-          <div class="bd"><div style="font-size:12.5px; color:#889699; line-height:1.55; padding-bottom:6px;">featureCounts needs to know which rows of the GTF to count against. No rule in the registry covers this and I will not pick for you.</div><div class="m" style="font-size:10px; color:#455257; padding-bottom:12px;">-t &nbsp;&middot;&nbsp; reaches the tool through task.ext.args</div><div class="opt pick lift"><span class="dot"></span><span style="flex:1;"><span class="m" style="font-size:11px; color:#DFE6E6;">exon</span><span style="display:block; font-size:11.5px; color:#889699; line-height:1.45; padding-top:4px;">Count reads landing in exons, summarised per gene. What an RNA-seq counts matrix normally means.</span></span><span class="m" style="font-size:9px; color:#6CB7FF; margin-left:auto; white-space:nowrap;">conventional</span></div><div class="opt lift"><span class="dot"></span><span style="flex:1;"><span class="m" style="font-size:11px; color:#DFE6E6;">gene</span><span style="display:block; font-size:11.5px; color:#889699; line-height:1.45; padding-top:4px;">Count against the whole gene body, introns included.</span></span></div><div class="opt lift"><span class="dot"></span><span style="flex:1;"><span class="m" style="font-size:11px; color:#DFE6E6;">transcript</span><span style="display:block; font-size:11.5px; color:#889699; line-height:1.45; padding-top:4px;">One row per transcript rather than per gene.</span></span></div></div>
-          <div class="ft"><span class="go">Use exon</span><span class="no">Type a value</span></div>
+          <div class="hd"><span class="lb">How your data moves</span><span class="m" style="font-size:9.5px; color:#455257;">this run</span></div>
+          <div class="bd"><div style="font-size:12.5px; color:#889699; line-height:1.6;">Three shapes, and no step is drawn twelve times. A pipeline with one node per file would be 60 boxes describing five decisions.</div><div style="border-top:1px solid #162025; margin:12px -12px 0; padding:12px 12px 0;"><div style="display:grid; grid-template-columns:66px 1fr; gap:9px; align-items:start; padding-bottom:9px;"><span class="lb" style="letter-spacing:.1em; padding-top:2px;">Reference</span><div><span class="m" style="font-size:11px;" style="color:#6CB7FF;">1 value</span><div style="font-size:11.5px; color:#889699; padding-top:4px; line-height:1.45;">Read once per task.</div></div></div><div style="display:grid; grid-template-columns:66px 1fr; gap:9px; align-items:start; padding-bottom:9px;"><span class="lb" style="letter-spacing:.1em; padding-top:2px;">Reads</span><div><span class="m" style="font-size:11px;" style="color:#6CB7FF;">&times;12</span><div style="font-size:11.5px; color:#889699; padding-top:4px; line-height:1.45;">Once per sample, all the way to counts.</div></div></div><div style="display:grid; grid-template-columns:66px 1fr; gap:9px; align-items:start; padding-bottom:9px;"><span class="lb" style="letter-spacing:.1em; padding-top:2px;">Reports</span><div><span class="m" style="font-size:11px;" style="color:#6CB7FF;">&times;12 &rarr; 1</span><div style="font-size:11.5px; color:#889699; padding-top:4px; line-height:1.45;">MULTIQC waits for all twelve and emits one summary.</div></div></div></div></div>
               </div>
             </div>
-            <div class="turn settle" style="animation-delay:140ms;">
-              <div class="tick wait"></div>
-              <div class="blk">
-          <div class="hd"><span class="lb" style="color:#C1B508;">One finding</span><span class="m" style="font-size:9.5px; color:#455257;">does not block</span></div>
-          <div class="bd"><div style="display:flex; gap:10px; padding-bottom:12px;"><span style="color:#C1B508; font-size:8px; padding-top:5px;">&#9679;</span><div style="flex:1;"><div class="m" style="font-size:11.5px;">MD0512 &middot; genome.annotation.gtf is unbound</div><div style="font-size:11.5px; color:#889699; padding-top:4px; line-height:1.45;">The pipeline is valid. A reference is data, so this is a question on the run sheet.</div></div></div></div>
-              </div>
+            <div class="turn settle" style="animation-delay:120ms;">
+              <div class="tick "></div>
+              <div class="says">The twelve is measured, not assumed &mdash; you told me the files are paired. Where I have no count the canvas says <span class="m" style="font-size:11px;">&times;N items</span> and nothing more.</div>
+            </div>
+            <div class="turn settle">
+              <div class="tick res"></div>
+              <div class="rcpt">no filename or sample id is in this pipeline &mdash; the binding belongs to the run</div>
             </div>
           </div>
         </div>
