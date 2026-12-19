@@ -37,6 +37,11 @@ a model's contribution must remain visible and reviewable.
 - Specs and plans live in `docs/superpowers/specs/` and `docs/superpowers/plans/`.
   Ground them in existing code. Tick completed steps, record deviations, and archive finished
   documents beside them. Do not backfill old plans.
+- Abstract by default and follow good object-oriented design. Where something comes in kinds, or
+  will gain more, give each kind a class behind a shared interface and list it in one registry.
+  Callers loop over the registry and never branch on a kind. Keep each class to one
+  responsibility, prefer composition to deep inheritance, and extend an existing abstraction
+  before adding another. Audit a plan's abstractions before building it.
 - Execute the agreed plan yourself. Subagents are for review or design when requested,
   rather than the default implementation workflow.
 - If the work grows to roughly twice the estimate, explain the cause and revised cost.
