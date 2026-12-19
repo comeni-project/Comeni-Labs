@@ -43,6 +43,10 @@ MODULES = "modules"
 points. Named once so the archive and `services/drafts.py` cannot disagree about it."""
 
 
+WORKFLOW = "main.nf"
+"""The workflow's name in the archive."""
+
+
 def _directory(draft_id: str) -> Path:
     """The source seam. Server-chosen, never client-supplied — invariant 15, and the same
     derivation `drafts._output_root` and `gates._directory` already make."""
@@ -57,16 +61,33 @@ def of(draft_id: str) -> bytes:
     pipeline must produce the same digest. A zip carries timestamps; these entries are written
     with a fixed one, in sorted order, so the archive says nothing the tree does not.
     """
+    return archive(*kept(draft_id))
+
+
+def kept(draft_id: str) -> tuple[str, Pipeline, list[tuple[str, Path]]]:
+    """What `keep` wrote under this id: the file's text, its pipeline, and the module files by
+    their names in an archive. Raises `KeyError` when nothing has been kept."""
     directory = _directory(draft_id)
     artifact = directory / pipeline_file.FILENAME
     if not artifact.is_file():
         raise KeyError(draft_id)
-
     modules = directory / MODULES
-    return archive(artifact.read_text(), pipeline_file.load(artifact), [
+    return artifact.read_text(), pipeline_file.load(artifact), [
         (f"{MODULES}/{path.relative_to(modules)}", path)
         for path in sorted(p for p in modules.rglob("*") if p.is_file())
-    ])
+    ]
+
+
+def runnable(artifact: str, pipeline: Pipeline, modules: Iterable[tuple[str, Path | bytes]],
+             beside: Iterable[tuple[str, str]] = ()) -> list[tuple[str, str | bytes | Path]]:
+    """What Nextflow needs, by name: the pipeline's file, what it emits, its test's samplesheet and
+    its modules. `beside` goes after the emitted files: a run's zip has always had its README and
+    report there, and the order is part of its bytes."""
+    # Pinned public URLs, never anybody's samples: the file the `test` profile names, which
+    # only the gate used to write, so a downloaded zip could not run its own test.
+    tests = {} if test_profile_missing(pipeline) else form_of(pipeline).test_files(pipeline)
+    return [(pipeline_file.FILENAME, artifact), (WORKFLOW, emit(pipeline)),
+            ("nextflow.config", emit_config(pipeline)), *beside, *tests.items(), *modules]
 
 
 def report_of(artifact: str, pipeline: Pipeline, *, name: str = "", made_on: date | None = None,
@@ -95,18 +116,10 @@ def archive(artifact: str, pipeline: Pipeline,
     (name, bytes) for a module that is generated rather than vendored (#487)."""
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as zipped:
-        _write(zipped, pipeline_file.FILENAME, artifact)
-        _write(zipped, "main.nf", emit(pipeline))
-        _write(zipped, "nextflow.config", emit_config(pipeline))
-        _write(zipped, "README.md", readme.render(pipeline))
-        _write(zipped, readme.REPORT, report_of(artifact, pipeline))
-        # Pinned public URLs, never anybody's samples: the file the `test` profile names, which
-        # only the gate used to write, so a downloaded zip could not run its own test.
-        if not test_profile_missing(pipeline):
-            for name, text in form_of(pipeline).test_files(pipeline).items():
-                _write(zipped, name, text)
-        for name, source in modules:
-            _write(zipped, name, source if isinstance(source, bytes) else source.read_bytes())
+        beside = [("README.md", readme.render(pipeline)),
+                  (readme.REPORT, report_of(artifact, pipeline))]
+        for name, source in runnable(artifact, pipeline, modules, beside):
+            _write(zipped, name, source.read_bytes() if isinstance(source, Path) else source)
     return buffer.getvalue()
 
 

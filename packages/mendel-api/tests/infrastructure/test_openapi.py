@@ -147,6 +147,8 @@ def test_every_operation_is_named_by_hand():
         # serves a zip, so the generated client's return type is not a schema; `client.ts`
         # has a `blob()` for exactly this one and nothing else.
         ("/api/pipeline/drafts/{draft_id}/bundle", "get"): "downloadBundle",
+        ("/api/pipeline/drafts/{draft_id}/download", "get"): "downloadPipeline",
+        ("/api/pipeline/drafts/{draft_id}/download/options", "get"): "readDownloadOptions",
         # A page, not a schema: the browser opens it in a tab (#619).
         ("/api/pipeline/drafts/{draft_id}/report", "get"): "pipelineReport",
         ("/api/pipeline/drafts/{draft_id}/emitted", "get"): "emittedPipeline",

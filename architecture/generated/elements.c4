@@ -1030,7 +1030,7 @@ model {
             color mendel
           }
           metadata {
-            modules 'mendel_api.routes.build, mendel_api.services.build, mendel_api.services.validate, mendel_api.services.candidates, mendel_api.services.bundle, mendel_api.services.lookup, mendel_api.services.module_page'
+            modules 'mendel_api.routes.build, mendel_api.services.build, mendel_api.services.validate, mendel_api.services.candidates, mendel_api.services.bundle, mendel_api.services.download, mendel_api.routes.download, mendel_api.services.lookup, mendel_api.services.module_page'
           }
         }
         data = component 'Your data' {

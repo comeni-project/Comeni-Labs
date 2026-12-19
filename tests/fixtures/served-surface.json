@@ -457,6 +457,16 @@
   ],
   [
    "GET",
+   "/api/pipeline/drafts/{draft_id}/download",
+   "downloadPipeline"
+  ],
+  [
+   "GET",
+   "/api/pipeline/drafts/{draft_id}/download/options",
+   "readDownloadOptions"
+  ],
+  [
+   "GET",
    "/api/pipeline/drafts/{draft_id}/emitted",
    "emittedPipeline"
   ],
