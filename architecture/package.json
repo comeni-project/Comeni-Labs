@@ -4,6 +4,6 @@
   "description": "The LikeC4 model of Comeni: structure and flows, checked against the code",
   "license": "Apache-2.0",
   "devDependencies": {
-    "likec4": "1.61.1"
+    "likec4": "1.62.0"
   }
 }
