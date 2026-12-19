@@ -7,17 +7,21 @@ when an input type declares no public example it says which, and the config's ow
 says the same.
 """
 
+from collections.abc import Collection, Sequence
+
 from comeni_core.artifact.pipeline import Pipeline
 
 from mendel_compiler.emit import test_profile_missing
-from mendel_compiler.inputs import form_of
+from mendel_compiler.inputs import SAMPLESHEET_TEMPLATE, form_of
 
 REPORT = "report.html"
 """The pipeline report beside this README in the bundle."""
 
 
-def render(pipeline: Pipeline) -> str:
-    """The README's Markdown."""
+def render(pipeline: Pipeline, *, files: Collection[str] = (REPORT,),
+           sections: Sequence[str] = ()) -> str:
+    """The README's Markdown. `files` are the names beside it, so it mentions only what is
+    there; `sections` are more of it, each Markdown with its own heading, before the test."""
     produces = ", ".join(f"`{t}`" for t in pipeline.intent.want) or "nothing named"
     lines = [
         "# A pipeline built with Comeni Labs",
@@ -26,10 +30,9 @@ def render(pipeline: Pipeline) -> str:
         "",
         *[f"- `{step.id}`: `{step.module.contract_id}`" for step in pipeline.steps],
         "",
-        "What it does, every choice behind it with who made it and why, and what to cite are in",
-        f"`{REPORT}`: open it in a browser, and print it to keep a PDF. `pipeline.yml` is the",
-        "same record as data.",
+        *_record(files),
         "",
+        *[line for section in sections for line in (section, "")],
         "## Run its test",
         "",
         *_test(pipeline),
@@ -40,11 +43,29 @@ def render(pipeline: Pipeline) -> str:
         f"nextflow run . -profile docker {_your_inputs(pipeline)} --outdir results",
         "```",
         "",
+        *_template(files),
         "You need Nextflow and Docker. The curated tools are reference material for a laboratory",
         "to validate; this pipeline is not a validated clinical test.",
         "",
     ]
     return "\n".join(lines)
+
+
+def _record(files: Collection[str]) -> list[str]:
+    if REPORT not in files:
+        return ["`pipeline.yml` records every choice behind it, with who made it and why."]
+    return [
+        "What it does, every choice behind it with who made it and why, and what to cite are in",
+        f"`{REPORT}`: open it in a browser, and print it to keep a PDF. `pipeline.yml` is the",
+        "same record as data.",
+    ]
+
+
+def _template(files: Collection[str]) -> list[str]:
+    if SAMPLESHEET_TEMPLATE not in files:
+        return []
+    return [f"`{SAMPLESHEET_TEMPLATE}` has the samplesheet's columns: add one row for each "
+            "sample.", ""]
 
 
 def _test(pipeline: Pipeline) -> list[str]:
