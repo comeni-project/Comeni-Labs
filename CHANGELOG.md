@@ -15,6 +15,8 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 ## [Unreleased]
 
+## [0.0.4] - 2026-12-19
+
 ### comeni-ai
 
 - **An agent core** (`comeni_ai.agent`): a closed set of typed events (what was said, text,
@@ -149,6 +151,15 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
   startup) opens updates. Settings → Forge: wait before proposing (3 days), proposals at once (3),
   tools never proposed, tools held.
 
+### mendel-compiler
+
+- **`run.sh`**: a downloaded pipeline runs with only Docker, Nextflow included, at the version
+  Comeni runs and pinned by digest.
+
+### wiener-api
+
+- **A finished run's results as a zip**: `GET /api/runs/{id}/results.zip`, with the run's report.
+
 ### frontend
 
 - **Download** replaces Zip and Report beside the pipeline file: tick the pipeline, a Docker-only
@@ -170,6 +181,13 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
   step before it, in a taller panel. It opened at full size on one step, so a ten-step pipeline
   showed two cards and the lit path ran off screen.
 
+### Documentation and repository
+
+- **A smaller repository root**: the Compose variants are `ops/compose/prod.yml`, `forget.yml` and
+  `ollama-rocm.yml`, the design boards are in `docs/boards/` (not published), and Ruff's settings are
+  in `pyproject.toml`. Make targets are unchanged; anyone passing `-f docker-compose.prod.yml` by
+  hand must use the new path.
+
 ## [0.0.3] - 2026-12-08
 
 ### comeni-core
@@ -182,9 +200,6 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 ### mendel-compiler
 
-- **`run.sh`**: a downloaded pipeline runs with only Docker, Nextflow included, at the version
-  Comeni runs and pinned by digest.
-
 - The input form is a strategy (#648): `inputs.SampleInput` with `DirectInput` and
   `SheetInput`, chosen from `FORMS`. The emitter, gates, README and bundle ask it instead of
   comparing `input_form`, which a guard refuses. The sample-sheet Groovy moved to `sheet.py` and
@@ -192,12 +207,6 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
   channels' examples, whatever their parameters are called.
 
 ### wiener-api
-
-- **A finished run's results as a zip**: `GET /api/runs/{id}/results.zip`, with the run's report.
-
-- **`/runs/{id}/report`** (`runReport`, `?format=md`): the pipeline report for a run, made from
-  the artifact the run used and its folded state, with how each step went. 404 when the
-  artifact's `pipeline.yml` cannot be read.
 
 - **Cloud files reach Nextflow as signed links** (#651): `DataSource.signed_link` (an S3
   presigned GET or a read-only blob SAS, for `LINK_TTL`, seven days) and
@@ -221,10 +230,6 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 ### Documentation
 
-- **A smaller repository root**: the Compose variants are `ops/compose/prod.yml`, `forget.yml` and
-  `ollama-rocm.yml`, the design boards are in `docs/boards/` (not published), and Ruff's settings are
-  in `pyproject.toml`. Make targets are unchanged; anyone passing `-f docker-compose.prod.yml` by
-  hand must use the new path.
 - [Use data in cloud storage](docs/how-to/pipelines/cloud-data.md) and the three runner how-tos
   drop 0.0.2's limits (no cloud data on a cluster, references from this machine only, one set of
   keys per cloud) and say how each place reads cloud data, references from a cloud `refs/`

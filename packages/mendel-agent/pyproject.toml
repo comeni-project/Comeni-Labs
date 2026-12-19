@@ -1,6 +1,6 @@
 [project]
 name = "mendel-agent"
-version = "0.0.3"
+version = "0.0.4"
 requires-python = ">=3.12"
 description = "Mendel's agents: the engine's tools, the builder and forge agents that use them, and MCP"
 license = "Apache-2.0"
@@ -22,13 +22,13 @@ classifiers = [
 # The agent depends on mendel-api (its drafts, decisions and database); mendel-api never imports
 # it back, and reaches it only through `mendel_api.agent_hook`.
 dependencies = [
-  "mendel-api>=0.0.3",
-  "comeni-ai>=0.0.1",
-  "comeni-core>=0.0.2",
+  "mendel-api>=0.0.4",
+  "comeni-ai>=0.0.4",
+  "comeni-core>=0.0.4",
   "mendel-authoring>=0.0.1",
   "mendel-resolver>=0.0.1",
-  "mendel-compiler>=0.0.3",
-  "mendel-forge>=0.0.1",
+  "mendel-compiler>=0.0.4",
+  "mendel-forge>=0.0.4",
   "fastapi>=0.115",
   "arq>=0.26",
   # The engine's tools served to other agents over MCP (#463).
