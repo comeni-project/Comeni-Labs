@@ -8,7 +8,7 @@ import { factsOf, useBuildCanvas, useReferences } from "./useRuns";
 /** **The run, drawn on Build's canvas** (#511, `Run.dc.html`): the same steps where Build put them,
  *  each with how far it has got. Every run is drawn here, an earlier one too: a step it did not
  *  run shows as waiting. The one other drawing is of a run whose pipeline file is gone (#613). */
-export function RunCanvas({ draftId, nodes, inferred = false, samples, live, selected, onSelect, lit = null, focus = null, fit = true }: {
+export function RunCanvas({ draftId, nodes, inferred = false, samples, live, selected, onSelect, lit = null, focus = null, fit = true, fitTo = null }: {
   draftId: string;
   runId: string;
   nodes: RunNode[];
@@ -22,8 +22,10 @@ export function RunCanvas({ draftId, nodes, inferred = false, samples, live, sel
   lit?: string[] | null;
   /** The step brought on screen when it changes. */
   focus?: string | null;
-  /** Fit the whole drawing when it opens (Overview); Outputs opens at size, on `focus`. */
+  /** Fit the whole drawing when it opens (Overview); Outputs fits a file's path with `fitTo`. */
   fit?: boolean;
+  /** Steps fitted in view when they change (Outputs: the lit path). */
+  fitTo?: string[] | null;
 }) {
   const canvas = useBuildCanvas(draftId);
   const given = useReferences(draftId);
@@ -51,6 +53,7 @@ export function RunCanvas({ draftId, nodes, inferred = false, samples, live, sel
       lit={lit}
       focus={focus}
       fitOnOpen={fit}
+      fitTo={fitTo}
     />
   );
 }
