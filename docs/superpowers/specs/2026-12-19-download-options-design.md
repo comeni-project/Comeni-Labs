@@ -1,6 +1,6 @@
 # Download options: design
 
-**Status:** approved with three additions (run results, a blank samplesheet, checksums), 2026-12-19. Stacked on the pipeline report (PR #669). Follows #619.
+**Status:** built (deviations are in the plan); approved with three additions (run results, a blank samplesheet, checksums), 2026-12-19. Stacked on the pipeline report (PR #669). Follows #619.
 
 ## Intent
 
