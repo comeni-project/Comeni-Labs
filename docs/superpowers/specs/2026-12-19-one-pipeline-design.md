@@ -45,8 +45,22 @@ Separately, **"what is still open" is worked out in at least five places** (the 
 tools, the drafts list, the builder page, the run sheet), each by its own rule. None counts an open
 fact, so the agent truthfully repeated "no unresolved settings".
 
-After the file there is one representation: the download, Wiener and the report all read
-`pipeline.yml`. That part is sound.
+### The run's canvas
+
+The Run page has the same fault on the other side. Wiener holds the exact pipeline each run used, and
+serves it. The page takes only the progress from it and draws **today's analysis** underneath, with
+today's samples and references (`useBuildCanvas`, `useSamples`, `useReferences`). Change the
+pipeline or the data after a run, and the old run is shown with steps, tools, samples and
+references it never had; a new step reads as *waiting* on a run that finished.
+
+### The drawing itself
+
+Five places work out a pipeline's connections from its steps: the copy into the drawing, the build
+canvas, Wiener's graph, the report's diagram and the layout. Only the code that writes Nextflow
+knows about branches that join again (`mixed`). Every picture of the yeast pipeline therefore leaves
+out the line from HISAT2 to the sort step, which is how a person could have noticed the fault.
+
+The download, Wiener and the report do share one `pipeline.yml` and read it without changing it.
 
 ## Why nothing stopped it
 
@@ -69,6 +83,8 @@ decisions + data facts + registry ─► engine ─► BUILD (immutable, named b
                                                  ├─► drawing (a view, never read back)
                                                  └─► open questions ─► agent, canvas, run sheet, report
 canvas edit ─► decisions
+
+run ─► its own copy of the file ─► the same drawing + progress
 ```
 
 ## Design
@@ -82,7 +98,14 @@ was built from (the goal with the data's facts, the registry, the AI points).
 - *Changed since saved* is `current.digest != kept.digest`.
 - *Out of date* is a build whose inputs digest is not today's. It is built again or refused, as now.
 
-**The drawing** becomes `drawing_of(build)`, a pure one-way view for the canvas.
+**The drawing** becomes one pure view, `drawing_of(pipeline)`: steps, connections (joins included),
+inputs and places. It lives in a shared package, so every picture is the same function of a
+pipeline: Build's canvas, the Run page, the report's diagram and layout. No other code reads
+connections out of steps. The browser has one canvas component, given a drawing.
+
+**A run is drawn from its own pipeline.** Wiener serves the drawing of the file the run used, with
+the run's progress, samples and references, which it already keeps with the run. The Run page asks
+Mendel for nothing about a run. Past runs then never change, whatever happens to the analysis.
 
 **Open questions** are one abstraction. Each kind is a class that finds itself in a `Pipeline`, says
 what is open, why, and what would answer it, listed in one registry: a setting nobody decided, a
@@ -102,7 +125,9 @@ the draw and compare routes the app no longer calls.
    silent. This alone would have caught the lost value.
 3. **The same bytes everywhere.** One test walks varied goals through the app and requires the file,
    the preview, the compiled Nextflow, the download and the run's copy to come from one build.
-4. **Every kind of decision is shown.** A new kind of decision or question fails a test until the
+4. **One drawing.** A guard fails if anything but `drawing_of` derives connections from steps. A test
+   changes an analysis after a run and requires the run's page data to stay the same.
+5. **Every kind of decision is shown.** A new kind of decision or question fails a test until the
    agent's view, the canvas and the report handle it.
 
 ## Alternatives
@@ -118,8 +143,10 @@ the draw and compare routes the app no longer calls.
 1. **Stop the harm.** Keep, preview and compile use the stored build; *changed since saved* compares
    builds. Guards 2 and 3 first, failing. Release as 0.0.5.
 2. **One store.** `BuildStore`, the one-way drawing, and the old path deleted. Guard 1.
-3. **Open questions.** The shared list, and the agent raising what is on it. Guard 4.
-4. **Prove it.** Run the yeast analysis again: each sample through one aligner, strandedness asked,
+3. **One drawing.** `drawing_of` for Build, Run, report and layout; runs drawn from their own file.
+   Guard 4.
+4. **Open questions.** The shared list, and the agent raising what is on it. Guard 5.
+5. **Prove it.** Run the yeast analysis again: each sample through one aligner, strandedness asked,
    a hand-set value in the output.
 
 ## Pipelines already saved
@@ -133,7 +160,7 @@ aligner.
 
 - **The yeast run may stop** once per-sample routing works. Read length is measured in the run after
   trimming, where lengths vary and the measurer answers "undetermined". The app measures it on the
-  raw reads, so the samplesheet should carry that value. Step 4 checks it.
+  raw reads, so the samplesheet should carry that value. Step 5 checks it.
 - **Test fixtures** build pipelines from drawings in about ten files, some with per-sample inputs a
   goal cannot state. They need a test-only builder, or the goal needs to state it.
 
