@@ -130,6 +130,7 @@ model {
   comeni.app.mendel_api.data -[uses]-> comeni.app.mendel_api.persistence 'imports AnalysisData, PipelineDraft, session_scope'
   comeni.app.mendel_api.data -[uses]-> comeni.app.mendel_api.registry 'imports decisions, inspect, registry and 1 more'
   comeni.app.mendel_api.data -[uses]-> comeni.app.mendel_api.settings 'imports active_registry, installation, settings'
+  comeni.app.mendel_api.data -[uses]-> comeni.lib.comeni_core.archive 'imports Entry'
   comeni.app.mendel_api.data -[uses]-> comeni.lib.comeni_core.artifact 'imports digest_of_directory, InputForm, Pipeline'
   comeni.app.mendel_api.data -[uses]-> comeni.lib.comeni_core.declared 'imports CodecPiece, FormatPiece, InspectionCatalogue and 1 more'
   comeni.app.mendel_api.data -[uses]-> comeni.lib.comeni_core.diagnostics 'imports coded, yaml_strict'

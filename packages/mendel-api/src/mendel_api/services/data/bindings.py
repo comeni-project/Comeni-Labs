@@ -202,3 +202,22 @@ def bind(pipeline: Pipeline | None, samples: list[dict], references: list[dict],
         words.append(_plural(len(used_refs), "reference"))
     return Bindings(params=params if not missing else {}, missing=missing,
                     summary=", ".join(words))
+
+
+def for_draft(draft_id: str) -> tuple[Pipeline | None, Bindings]:
+    """The kept pipeline of this analysis, if there is one, and its inputs from the data now."""
+    from comeni_core import yaml_strict
+
+    from mendel_api.db import session_scope
+    from mendel_api.models import AnalysisData
+    from mendel_api.services import drafts as draft_service
+
+    with session_scope() as db:
+        row = db.get(AnalysisData, draft_id)
+        samples = list(row.samples or []) if row else []
+        references = list(row.references or []) if row else []
+        columns = dict(row.columns or {}) if row else {}
+    path = draft_service.artifact_path(draft_id)
+    pipeline = (Pipeline.model_validate(yaml_strict.load(path))
+                if path is not None and path.is_file() else None)
+    return pipeline, bind(pipeline, samples, references, columns)
