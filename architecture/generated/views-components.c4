@@ -76,9 +76,9 @@ views {
       include comeni.app.mendel_agent.conversations, comeni.app.mendel_agent.forge_agent, comeni.app.mendel_api.agent_seam, comeni.app.mendel_api.gates
     }
     group 'Libraries it uses' {
-      include comeni.lib.comeni_ai, comeni.lib.comeni_core, comeni.lib.comeni_flow, comeni.lib.comeni_inspect, comeni.lib.comeni_vendor, comeni.lib.dag_core, comeni.lib.mendel_authoring, comeni.lib.mendel_compiler, comeni.lib.mendel_forge, comeni.lib.mendel_resolver
+      include comeni.lib.comeni_ai, comeni.lib.comeni_core, comeni.lib.comeni_flow, comeni.lib.comeni_inspect, comeni.lib.comeni_report, comeni.lib.comeni_vendor, comeni.lib.dag_core, comeni.lib.mendel_authoring, comeni.lib.mendel_compiler, comeni.lib.mendel_forge, comeni.lib.mendel_resolver
     }
-    style comeni.lib.comeni_ai, comeni.lib.comeni_core, comeni.lib.comeni_flow, comeni.lib.comeni_inspect, comeni.lib.comeni_vendor, comeni.lib.dag_core, comeni.lib.mendel_authoring, comeni.lib.mendel_compiler, comeni.lib.mendel_forge, comeni.lib.mendel_resolver {
+    style comeni.lib.comeni_ai, comeni.lib.comeni_core, comeni.lib.comeni_flow, comeni.lib.comeni_inspect, comeni.lib.comeni_report, comeni.lib.comeni_vendor, comeni.lib.dag_core, comeni.lib.mendel_authoring, comeni.lib.mendel_compiler, comeni.lib.mendel_forge, comeni.lib.mendel_resolver {
       size xsmall
     }
     exclude comeni.app.mendel_agent -> comeni.app.mendel_api, comeni.app.mendel_agent -> comeni.app.mendel_api.*, comeni.app.mendel_agent.* -> comeni.app.mendel_api, comeni.app.mendel_agent.* -> comeni.app.mendel_api.*
@@ -86,6 +86,7 @@ views {
     exclude comeni.app.mendel_agent -> comeni.lib.comeni_core, comeni.app.mendel_agent -> comeni.lib.comeni_core.*, comeni.app.mendel_agent.* -> comeni.lib.comeni_core, comeni.app.mendel_agent.* -> comeni.lib.comeni_core.*
     exclude comeni.app.mendel_agent -> comeni.lib.comeni_flow, comeni.app.mendel_agent -> comeni.lib.comeni_flow.*, comeni.app.mendel_agent.* -> comeni.lib.comeni_flow, comeni.app.mendel_agent.* -> comeni.lib.comeni_flow.*
     exclude comeni.app.mendel_agent -> comeni.lib.comeni_inspect, comeni.app.mendel_agent -> comeni.lib.comeni_inspect.*, comeni.app.mendel_agent.* -> comeni.lib.comeni_inspect, comeni.app.mendel_agent.* -> comeni.lib.comeni_inspect.*
+    exclude comeni.app.mendel_agent -> comeni.lib.comeni_report, comeni.app.mendel_agent -> comeni.lib.comeni_report.*, comeni.app.mendel_agent.* -> comeni.lib.comeni_report, comeni.app.mendel_agent.* -> comeni.lib.comeni_report.*
     exclude comeni.app.mendel_agent -> comeni.lib.comeni_vendor, comeni.app.mendel_agent -> comeni.lib.comeni_vendor.*, comeni.app.mendel_agent.* -> comeni.lib.comeni_vendor, comeni.app.mendel_agent.* -> comeni.lib.comeni_vendor.*
     exclude comeni.app.mendel_agent -> comeni.lib.dag_core, comeni.app.mendel_agent -> comeni.lib.dag_core.*, comeni.app.mendel_agent.* -> comeni.lib.dag_core, comeni.app.mendel_agent.* -> comeni.lib.dag_core.*
     exclude comeni.app.mendel_agent -> comeni.lib.mendel_authoring, comeni.app.mendel_agent -> comeni.lib.mendel_authoring.*, comeni.app.mendel_agent.* -> comeni.lib.mendel_authoring, comeni.app.mendel_agent.* -> comeni.lib.mendel_authoring.*
@@ -97,6 +98,7 @@ views {
     exclude comeni.app.mendel_api -> comeni.lib.comeni_core, comeni.app.mendel_api -> comeni.lib.comeni_core.*, comeni.app.mendel_api.* -> comeni.lib.comeni_core, comeni.app.mendel_api.* -> comeni.lib.comeni_core.*
     exclude comeni.app.mendel_api -> comeni.lib.comeni_flow, comeni.app.mendel_api -> comeni.lib.comeni_flow.*, comeni.app.mendel_api.* -> comeni.lib.comeni_flow, comeni.app.mendel_api.* -> comeni.lib.comeni_flow.*
     exclude comeni.app.mendel_api -> comeni.lib.comeni_inspect, comeni.app.mendel_api -> comeni.lib.comeni_inspect.*, comeni.app.mendel_api.* -> comeni.lib.comeni_inspect, comeni.app.mendel_api.* -> comeni.lib.comeni_inspect.*
+    exclude comeni.app.mendel_api -> comeni.lib.comeni_report, comeni.app.mendel_api -> comeni.lib.comeni_report.*, comeni.app.mendel_api.* -> comeni.lib.comeni_report, comeni.app.mendel_api.* -> comeni.lib.comeni_report.*
     exclude comeni.app.mendel_api -> comeni.lib.comeni_vendor, comeni.app.mendel_api -> comeni.lib.comeni_vendor.*, comeni.app.mendel_api.* -> comeni.lib.comeni_vendor, comeni.app.mendel_api.* -> comeni.lib.comeni_vendor.*
     exclude comeni.app.mendel_api -> comeni.lib.dag_core, comeni.app.mendel_api -> comeni.lib.dag_core.*, comeni.app.mendel_api.* -> comeni.lib.dag_core, comeni.app.mendel_api.* -> comeni.lib.dag_core.*
     exclude comeni.app.mendel_api -> comeni.lib.mendel_authoring, comeni.app.mendel_api -> comeni.lib.mendel_authoring.*, comeni.app.mendel_api.* -> comeni.lib.mendel_authoring, comeni.app.mendel_api.* -> comeni.lib.mendel_authoring.*
@@ -108,6 +110,7 @@ views {
     exclude comeni.lib.comeni_ai -> comeni.lib.comeni_core, comeni.lib.comeni_ai -> comeni.lib.comeni_core.*, comeni.lib.comeni_ai.* -> comeni.lib.comeni_core, comeni.lib.comeni_ai.* -> comeni.lib.comeni_core.*
     exclude comeni.lib.comeni_ai -> comeni.lib.comeni_flow, comeni.lib.comeni_ai -> comeni.lib.comeni_flow.*, comeni.lib.comeni_ai.* -> comeni.lib.comeni_flow, comeni.lib.comeni_ai.* -> comeni.lib.comeni_flow.*
     exclude comeni.lib.comeni_ai -> comeni.lib.comeni_inspect, comeni.lib.comeni_ai -> comeni.lib.comeni_inspect.*, comeni.lib.comeni_ai.* -> comeni.lib.comeni_inspect, comeni.lib.comeni_ai.* -> comeni.lib.comeni_inspect.*
+    exclude comeni.lib.comeni_ai -> comeni.lib.comeni_report, comeni.lib.comeni_ai -> comeni.lib.comeni_report.*, comeni.lib.comeni_ai.* -> comeni.lib.comeni_report, comeni.lib.comeni_ai.* -> comeni.lib.comeni_report.*
     exclude comeni.lib.comeni_ai -> comeni.lib.comeni_vendor, comeni.lib.comeni_ai -> comeni.lib.comeni_vendor.*, comeni.lib.comeni_ai.* -> comeni.lib.comeni_vendor, comeni.lib.comeni_ai.* -> comeni.lib.comeni_vendor.*
     exclude comeni.lib.comeni_ai -> comeni.lib.dag_core, comeni.lib.comeni_ai -> comeni.lib.dag_core.*, comeni.lib.comeni_ai.* -> comeni.lib.dag_core, comeni.lib.comeni_ai.* -> comeni.lib.dag_core.*
     exclude comeni.lib.comeni_ai -> comeni.lib.mendel_authoring, comeni.lib.comeni_ai -> comeni.lib.mendel_authoring.*, comeni.lib.comeni_ai.* -> comeni.lib.mendel_authoring, comeni.lib.comeni_ai.* -> comeni.lib.mendel_authoring.*
@@ -119,6 +122,7 @@ views {
     exclude comeni.lib.comeni_core -> comeni.lib.comeni_ai, comeni.lib.comeni_core -> comeni.lib.comeni_ai.*, comeni.lib.comeni_core.* -> comeni.lib.comeni_ai, comeni.lib.comeni_core.* -> comeni.lib.comeni_ai.*
     exclude comeni.lib.comeni_core -> comeni.lib.comeni_flow, comeni.lib.comeni_core -> comeni.lib.comeni_flow.*, comeni.lib.comeni_core.* -> comeni.lib.comeni_flow, comeni.lib.comeni_core.* -> comeni.lib.comeni_flow.*
     exclude comeni.lib.comeni_core -> comeni.lib.comeni_inspect, comeni.lib.comeni_core -> comeni.lib.comeni_inspect.*, comeni.lib.comeni_core.* -> comeni.lib.comeni_inspect, comeni.lib.comeni_core.* -> comeni.lib.comeni_inspect.*
+    exclude comeni.lib.comeni_core -> comeni.lib.comeni_report, comeni.lib.comeni_core -> comeni.lib.comeni_report.*, comeni.lib.comeni_core.* -> comeni.lib.comeni_report, comeni.lib.comeni_core.* -> comeni.lib.comeni_report.*
     exclude comeni.lib.comeni_core -> comeni.lib.comeni_vendor, comeni.lib.comeni_core -> comeni.lib.comeni_vendor.*, comeni.lib.comeni_core.* -> comeni.lib.comeni_vendor, comeni.lib.comeni_core.* -> comeni.lib.comeni_vendor.*
     exclude comeni.lib.comeni_core -> comeni.lib.dag_core, comeni.lib.comeni_core -> comeni.lib.dag_core.*, comeni.lib.comeni_core.* -> comeni.lib.dag_core, comeni.lib.comeni_core.* -> comeni.lib.dag_core.*
     exclude comeni.lib.comeni_core -> comeni.lib.mendel_authoring, comeni.lib.comeni_core -> comeni.lib.mendel_authoring.*, comeni.lib.comeni_core.* -> comeni.lib.mendel_authoring, comeni.lib.comeni_core.* -> comeni.lib.mendel_authoring.*
@@ -130,6 +134,7 @@ views {
     exclude comeni.lib.comeni_flow -> comeni.lib.comeni_ai, comeni.lib.comeni_flow -> comeni.lib.comeni_ai.*, comeni.lib.comeni_flow.* -> comeni.lib.comeni_ai, comeni.lib.comeni_flow.* -> comeni.lib.comeni_ai.*
     exclude comeni.lib.comeni_flow -> comeni.lib.comeni_core, comeni.lib.comeni_flow -> comeni.lib.comeni_core.*, comeni.lib.comeni_flow.* -> comeni.lib.comeni_core, comeni.lib.comeni_flow.* -> comeni.lib.comeni_core.*
     exclude comeni.lib.comeni_flow -> comeni.lib.comeni_inspect, comeni.lib.comeni_flow -> comeni.lib.comeni_inspect.*, comeni.lib.comeni_flow.* -> comeni.lib.comeni_inspect, comeni.lib.comeni_flow.* -> comeni.lib.comeni_inspect.*
+    exclude comeni.lib.comeni_flow -> comeni.lib.comeni_report, comeni.lib.comeni_flow -> comeni.lib.comeni_report.*, comeni.lib.comeni_flow.* -> comeni.lib.comeni_report, comeni.lib.comeni_flow.* -> comeni.lib.comeni_report.*
     exclude comeni.lib.comeni_flow -> comeni.lib.comeni_vendor, comeni.lib.comeni_flow -> comeni.lib.comeni_vendor.*, comeni.lib.comeni_flow.* -> comeni.lib.comeni_vendor, comeni.lib.comeni_flow.* -> comeni.lib.comeni_vendor.*
     exclude comeni.lib.comeni_flow -> comeni.lib.dag_core, comeni.lib.comeni_flow -> comeni.lib.dag_core.*, comeni.lib.comeni_flow.* -> comeni.lib.dag_core, comeni.lib.comeni_flow.* -> comeni.lib.dag_core.*
     exclude comeni.lib.comeni_flow -> comeni.lib.mendel_authoring, comeni.lib.comeni_flow -> comeni.lib.mendel_authoring.*, comeni.lib.comeni_flow.* -> comeni.lib.mendel_authoring, comeni.lib.comeni_flow.* -> comeni.lib.mendel_authoring.*
@@ -141,18 +146,32 @@ views {
     exclude comeni.lib.comeni_inspect -> comeni.lib.comeni_ai, comeni.lib.comeni_inspect -> comeni.lib.comeni_ai.*, comeni.lib.comeni_inspect.* -> comeni.lib.comeni_ai, comeni.lib.comeni_inspect.* -> comeni.lib.comeni_ai.*
     exclude comeni.lib.comeni_inspect -> comeni.lib.comeni_core, comeni.lib.comeni_inspect -> comeni.lib.comeni_core.*, comeni.lib.comeni_inspect.* -> comeni.lib.comeni_core, comeni.lib.comeni_inspect.* -> comeni.lib.comeni_core.*
     exclude comeni.lib.comeni_inspect -> comeni.lib.comeni_flow, comeni.lib.comeni_inspect -> comeni.lib.comeni_flow.*, comeni.lib.comeni_inspect.* -> comeni.lib.comeni_flow, comeni.lib.comeni_inspect.* -> comeni.lib.comeni_flow.*
+    exclude comeni.lib.comeni_inspect -> comeni.lib.comeni_report, comeni.lib.comeni_inspect -> comeni.lib.comeni_report.*, comeni.lib.comeni_inspect.* -> comeni.lib.comeni_report, comeni.lib.comeni_inspect.* -> comeni.lib.comeni_report.*
     exclude comeni.lib.comeni_inspect -> comeni.lib.comeni_vendor, comeni.lib.comeni_inspect -> comeni.lib.comeni_vendor.*, comeni.lib.comeni_inspect.* -> comeni.lib.comeni_vendor, comeni.lib.comeni_inspect.* -> comeni.lib.comeni_vendor.*
     exclude comeni.lib.comeni_inspect -> comeni.lib.dag_core, comeni.lib.comeni_inspect -> comeni.lib.dag_core.*, comeni.lib.comeni_inspect.* -> comeni.lib.dag_core, comeni.lib.comeni_inspect.* -> comeni.lib.dag_core.*
     exclude comeni.lib.comeni_inspect -> comeni.lib.mendel_authoring, comeni.lib.comeni_inspect -> comeni.lib.mendel_authoring.*, comeni.lib.comeni_inspect.* -> comeni.lib.mendel_authoring, comeni.lib.comeni_inspect.* -> comeni.lib.mendel_authoring.*
     exclude comeni.lib.comeni_inspect -> comeni.lib.mendel_compiler, comeni.lib.comeni_inspect -> comeni.lib.mendel_compiler.*, comeni.lib.comeni_inspect.* -> comeni.lib.mendel_compiler, comeni.lib.comeni_inspect.* -> comeni.lib.mendel_compiler.*
     exclude comeni.lib.comeni_inspect -> comeni.lib.mendel_forge, comeni.lib.comeni_inspect -> comeni.lib.mendel_forge.*, comeni.lib.comeni_inspect.* -> comeni.lib.mendel_forge, comeni.lib.comeni_inspect.* -> comeni.lib.mendel_forge.*
     exclude comeni.lib.comeni_inspect -> comeni.lib.mendel_resolver, comeni.lib.comeni_inspect -> comeni.lib.mendel_resolver.*, comeni.lib.comeni_inspect.* -> comeni.lib.mendel_resolver, comeni.lib.comeni_inspect.* -> comeni.lib.mendel_resolver.*
+    exclude comeni.lib.comeni_report -> comeni.app.mendel_agent, comeni.lib.comeni_report -> comeni.app.mendel_agent.*, comeni.lib.comeni_report.* -> comeni.app.mendel_agent, comeni.lib.comeni_report.* -> comeni.app.mendel_agent.*
+    exclude comeni.lib.comeni_report -> comeni.app.mendel_api, comeni.lib.comeni_report -> comeni.app.mendel_api.*, comeni.lib.comeni_report.* -> comeni.app.mendel_api, comeni.lib.comeni_report.* -> comeni.app.mendel_api.*
+    exclude comeni.lib.comeni_report -> comeni.lib.comeni_ai, comeni.lib.comeni_report -> comeni.lib.comeni_ai.*, comeni.lib.comeni_report.* -> comeni.lib.comeni_ai, comeni.lib.comeni_report.* -> comeni.lib.comeni_ai.*
+    exclude comeni.lib.comeni_report -> comeni.lib.comeni_core, comeni.lib.comeni_report -> comeni.lib.comeni_core.*, comeni.lib.comeni_report.* -> comeni.lib.comeni_core, comeni.lib.comeni_report.* -> comeni.lib.comeni_core.*
+    exclude comeni.lib.comeni_report -> comeni.lib.comeni_flow, comeni.lib.comeni_report -> comeni.lib.comeni_flow.*, comeni.lib.comeni_report.* -> comeni.lib.comeni_flow, comeni.lib.comeni_report.* -> comeni.lib.comeni_flow.*
+    exclude comeni.lib.comeni_report -> comeni.lib.comeni_inspect, comeni.lib.comeni_report -> comeni.lib.comeni_inspect.*, comeni.lib.comeni_report.* -> comeni.lib.comeni_inspect, comeni.lib.comeni_report.* -> comeni.lib.comeni_inspect.*
+    exclude comeni.lib.comeni_report -> comeni.lib.comeni_vendor, comeni.lib.comeni_report -> comeni.lib.comeni_vendor.*, comeni.lib.comeni_report.* -> comeni.lib.comeni_vendor, comeni.lib.comeni_report.* -> comeni.lib.comeni_vendor.*
+    exclude comeni.lib.comeni_report -> comeni.lib.dag_core, comeni.lib.comeni_report -> comeni.lib.dag_core.*, comeni.lib.comeni_report.* -> comeni.lib.dag_core, comeni.lib.comeni_report.* -> comeni.lib.dag_core.*
+    exclude comeni.lib.comeni_report -> comeni.lib.mendel_authoring, comeni.lib.comeni_report -> comeni.lib.mendel_authoring.*, comeni.lib.comeni_report.* -> comeni.lib.mendel_authoring, comeni.lib.comeni_report.* -> comeni.lib.mendel_authoring.*
+    exclude comeni.lib.comeni_report -> comeni.lib.mendel_compiler, comeni.lib.comeni_report -> comeni.lib.mendel_compiler.*, comeni.lib.comeni_report.* -> comeni.lib.mendel_compiler, comeni.lib.comeni_report.* -> comeni.lib.mendel_compiler.*
+    exclude comeni.lib.comeni_report -> comeni.lib.mendel_forge, comeni.lib.comeni_report -> comeni.lib.mendel_forge.*, comeni.lib.comeni_report.* -> comeni.lib.mendel_forge, comeni.lib.comeni_report.* -> comeni.lib.mendel_forge.*
+    exclude comeni.lib.comeni_report -> comeni.lib.mendel_resolver, comeni.lib.comeni_report -> comeni.lib.mendel_resolver.*, comeni.lib.comeni_report.* -> comeni.lib.mendel_resolver, comeni.lib.comeni_report.* -> comeni.lib.mendel_resolver.*
     exclude comeni.lib.comeni_vendor -> comeni.app.mendel_agent, comeni.lib.comeni_vendor -> comeni.app.mendel_agent.*, comeni.lib.comeni_vendor.* -> comeni.app.mendel_agent, comeni.lib.comeni_vendor.* -> comeni.app.mendel_agent.*
     exclude comeni.lib.comeni_vendor -> comeni.app.mendel_api, comeni.lib.comeni_vendor -> comeni.app.mendel_api.*, comeni.lib.comeni_vendor.* -> comeni.app.mendel_api, comeni.lib.comeni_vendor.* -> comeni.app.mendel_api.*
     exclude comeni.lib.comeni_vendor -> comeni.lib.comeni_ai, comeni.lib.comeni_vendor -> comeni.lib.comeni_ai.*, comeni.lib.comeni_vendor.* -> comeni.lib.comeni_ai, comeni.lib.comeni_vendor.* -> comeni.lib.comeni_ai.*
     exclude comeni.lib.comeni_vendor -> comeni.lib.comeni_core, comeni.lib.comeni_vendor -> comeni.lib.comeni_core.*, comeni.lib.comeni_vendor.* -> comeni.lib.comeni_core, comeni.lib.comeni_vendor.* -> comeni.lib.comeni_core.*
     exclude comeni.lib.comeni_vendor -> comeni.lib.comeni_flow, comeni.lib.comeni_vendor -> comeni.lib.comeni_flow.*, comeni.lib.comeni_vendor.* -> comeni.lib.comeni_flow, comeni.lib.comeni_vendor.* -> comeni.lib.comeni_flow.*
     exclude comeni.lib.comeni_vendor -> comeni.lib.comeni_inspect, comeni.lib.comeni_vendor -> comeni.lib.comeni_inspect.*, comeni.lib.comeni_vendor.* -> comeni.lib.comeni_inspect, comeni.lib.comeni_vendor.* -> comeni.lib.comeni_inspect.*
+    exclude comeni.lib.comeni_vendor -> comeni.lib.comeni_report, comeni.lib.comeni_vendor -> comeni.lib.comeni_report.*, comeni.lib.comeni_vendor.* -> comeni.lib.comeni_report, comeni.lib.comeni_vendor.* -> comeni.lib.comeni_report.*
     exclude comeni.lib.comeni_vendor -> comeni.lib.dag_core, comeni.lib.comeni_vendor -> comeni.lib.dag_core.*, comeni.lib.comeni_vendor.* -> comeni.lib.dag_core, comeni.lib.comeni_vendor.* -> comeni.lib.dag_core.*
     exclude comeni.lib.comeni_vendor -> comeni.lib.mendel_authoring, comeni.lib.comeni_vendor -> comeni.lib.mendel_authoring.*, comeni.lib.comeni_vendor.* -> comeni.lib.mendel_authoring, comeni.lib.comeni_vendor.* -> comeni.lib.mendel_authoring.*
     exclude comeni.lib.comeni_vendor -> comeni.lib.mendel_compiler, comeni.lib.comeni_vendor -> comeni.lib.mendel_compiler.*, comeni.lib.comeni_vendor.* -> comeni.lib.mendel_compiler, comeni.lib.comeni_vendor.* -> comeni.lib.mendel_compiler.*
@@ -164,6 +183,7 @@ views {
     exclude comeni.lib.dag_core -> comeni.lib.comeni_core, comeni.lib.dag_core -> comeni.lib.comeni_core.*, comeni.lib.dag_core.* -> comeni.lib.comeni_core, comeni.lib.dag_core.* -> comeni.lib.comeni_core.*
     exclude comeni.lib.dag_core -> comeni.lib.comeni_flow, comeni.lib.dag_core -> comeni.lib.comeni_flow.*, comeni.lib.dag_core.* -> comeni.lib.comeni_flow, comeni.lib.dag_core.* -> comeni.lib.comeni_flow.*
     exclude comeni.lib.dag_core -> comeni.lib.comeni_inspect, comeni.lib.dag_core -> comeni.lib.comeni_inspect.*, comeni.lib.dag_core.* -> comeni.lib.comeni_inspect, comeni.lib.dag_core.* -> comeni.lib.comeni_inspect.*
+    exclude comeni.lib.dag_core -> comeni.lib.comeni_report, comeni.lib.dag_core -> comeni.lib.comeni_report.*, comeni.lib.dag_core.* -> comeni.lib.comeni_report, comeni.lib.dag_core.* -> comeni.lib.comeni_report.*
     exclude comeni.lib.dag_core -> comeni.lib.comeni_vendor, comeni.lib.dag_core -> comeni.lib.comeni_vendor.*, comeni.lib.dag_core.* -> comeni.lib.comeni_vendor, comeni.lib.dag_core.* -> comeni.lib.comeni_vendor.*
     exclude comeni.lib.dag_core -> comeni.lib.mendel_authoring, comeni.lib.dag_core -> comeni.lib.mendel_authoring.*, comeni.lib.dag_core.* -> comeni.lib.mendel_authoring, comeni.lib.dag_core.* -> comeni.lib.mendel_authoring.*
     exclude comeni.lib.dag_core -> comeni.lib.mendel_compiler, comeni.lib.dag_core -> comeni.lib.mendel_compiler.*, comeni.lib.dag_core.* -> comeni.lib.mendel_compiler, comeni.lib.dag_core.* -> comeni.lib.mendel_compiler.*
@@ -175,6 +195,7 @@ views {
     exclude comeni.lib.mendel_authoring -> comeni.lib.comeni_core, comeni.lib.mendel_authoring -> comeni.lib.comeni_core.*, comeni.lib.mendel_authoring.* -> comeni.lib.comeni_core, comeni.lib.mendel_authoring.* -> comeni.lib.comeni_core.*
     exclude comeni.lib.mendel_authoring -> comeni.lib.comeni_flow, comeni.lib.mendel_authoring -> comeni.lib.comeni_flow.*, comeni.lib.mendel_authoring.* -> comeni.lib.comeni_flow, comeni.lib.mendel_authoring.* -> comeni.lib.comeni_flow.*
     exclude comeni.lib.mendel_authoring -> comeni.lib.comeni_inspect, comeni.lib.mendel_authoring -> comeni.lib.comeni_inspect.*, comeni.lib.mendel_authoring.* -> comeni.lib.comeni_inspect, comeni.lib.mendel_authoring.* -> comeni.lib.comeni_inspect.*
+    exclude comeni.lib.mendel_authoring -> comeni.lib.comeni_report, comeni.lib.mendel_authoring -> comeni.lib.comeni_report.*, comeni.lib.mendel_authoring.* -> comeni.lib.comeni_report, comeni.lib.mendel_authoring.* -> comeni.lib.comeni_report.*
     exclude comeni.lib.mendel_authoring -> comeni.lib.comeni_vendor, comeni.lib.mendel_authoring -> comeni.lib.comeni_vendor.*, comeni.lib.mendel_authoring.* -> comeni.lib.comeni_vendor, comeni.lib.mendel_authoring.* -> comeni.lib.comeni_vendor.*
     exclude comeni.lib.mendel_authoring -> comeni.lib.dag_core, comeni.lib.mendel_authoring -> comeni.lib.dag_core.*, comeni.lib.mendel_authoring.* -> comeni.lib.dag_core, comeni.lib.mendel_authoring.* -> comeni.lib.dag_core.*
     exclude comeni.lib.mendel_authoring -> comeni.lib.mendel_compiler, comeni.lib.mendel_authoring -> comeni.lib.mendel_compiler.*, comeni.lib.mendel_authoring.* -> comeni.lib.mendel_compiler, comeni.lib.mendel_authoring.* -> comeni.lib.mendel_compiler.*
@@ -186,6 +207,7 @@ views {
     exclude comeni.lib.mendel_compiler -> comeni.lib.comeni_core, comeni.lib.mendel_compiler -> comeni.lib.comeni_core.*, comeni.lib.mendel_compiler.* -> comeni.lib.comeni_core, comeni.lib.mendel_compiler.* -> comeni.lib.comeni_core.*
     exclude comeni.lib.mendel_compiler -> comeni.lib.comeni_flow, comeni.lib.mendel_compiler -> comeni.lib.comeni_flow.*, comeni.lib.mendel_compiler.* -> comeni.lib.comeni_flow, comeni.lib.mendel_compiler.* -> comeni.lib.comeni_flow.*
     exclude comeni.lib.mendel_compiler -> comeni.lib.comeni_inspect, comeni.lib.mendel_compiler -> comeni.lib.comeni_inspect.*, comeni.lib.mendel_compiler.* -> comeni.lib.comeni_inspect, comeni.lib.mendel_compiler.* -> comeni.lib.comeni_inspect.*
+    exclude comeni.lib.mendel_compiler -> comeni.lib.comeni_report, comeni.lib.mendel_compiler -> comeni.lib.comeni_report.*, comeni.lib.mendel_compiler.* -> comeni.lib.comeni_report, comeni.lib.mendel_compiler.* -> comeni.lib.comeni_report.*
     exclude comeni.lib.mendel_compiler -> comeni.lib.comeni_vendor, comeni.lib.mendel_compiler -> comeni.lib.comeni_vendor.*, comeni.lib.mendel_compiler.* -> comeni.lib.comeni_vendor, comeni.lib.mendel_compiler.* -> comeni.lib.comeni_vendor.*
     exclude comeni.lib.mendel_compiler -> comeni.lib.dag_core, comeni.lib.mendel_compiler -> comeni.lib.dag_core.*, comeni.lib.mendel_compiler.* -> comeni.lib.dag_core, comeni.lib.mendel_compiler.* -> comeni.lib.dag_core.*
     exclude comeni.lib.mendel_compiler -> comeni.lib.mendel_authoring, comeni.lib.mendel_compiler -> comeni.lib.mendel_authoring.*, comeni.lib.mendel_compiler.* -> comeni.lib.mendel_authoring, comeni.lib.mendel_compiler.* -> comeni.lib.mendel_authoring.*
@@ -197,6 +219,7 @@ views {
     exclude comeni.lib.mendel_forge -> comeni.lib.comeni_core, comeni.lib.mendel_forge -> comeni.lib.comeni_core.*, comeni.lib.mendel_forge.* -> comeni.lib.comeni_core, comeni.lib.mendel_forge.* -> comeni.lib.comeni_core.*
     exclude comeni.lib.mendel_forge -> comeni.lib.comeni_flow, comeni.lib.mendel_forge -> comeni.lib.comeni_flow.*, comeni.lib.mendel_forge.* -> comeni.lib.comeni_flow, comeni.lib.mendel_forge.* -> comeni.lib.comeni_flow.*
     exclude comeni.lib.mendel_forge -> comeni.lib.comeni_inspect, comeni.lib.mendel_forge -> comeni.lib.comeni_inspect.*, comeni.lib.mendel_forge.* -> comeni.lib.comeni_inspect, comeni.lib.mendel_forge.* -> comeni.lib.comeni_inspect.*
+    exclude comeni.lib.mendel_forge -> comeni.lib.comeni_report, comeni.lib.mendel_forge -> comeni.lib.comeni_report.*, comeni.lib.mendel_forge.* -> comeni.lib.comeni_report, comeni.lib.mendel_forge.* -> comeni.lib.comeni_report.*
     exclude comeni.lib.mendel_forge -> comeni.lib.comeni_vendor, comeni.lib.mendel_forge -> comeni.lib.comeni_vendor.*, comeni.lib.mendel_forge.* -> comeni.lib.comeni_vendor, comeni.lib.mendel_forge.* -> comeni.lib.comeni_vendor.*
     exclude comeni.lib.mendel_forge -> comeni.lib.dag_core, comeni.lib.mendel_forge -> comeni.lib.dag_core.*, comeni.lib.mendel_forge.* -> comeni.lib.dag_core, comeni.lib.mendel_forge.* -> comeni.lib.dag_core.*
     exclude comeni.lib.mendel_forge -> comeni.lib.mendel_authoring, comeni.lib.mendel_forge -> comeni.lib.mendel_authoring.*, comeni.lib.mendel_forge.* -> comeni.lib.mendel_authoring, comeni.lib.mendel_forge.* -> comeni.lib.mendel_authoring.*
@@ -208,13 +231,14 @@ views {
     exclude comeni.lib.mendel_resolver -> comeni.lib.comeni_core, comeni.lib.mendel_resolver -> comeni.lib.comeni_core.*, comeni.lib.mendel_resolver.* -> comeni.lib.comeni_core, comeni.lib.mendel_resolver.* -> comeni.lib.comeni_core.*
     exclude comeni.lib.mendel_resolver -> comeni.lib.comeni_flow, comeni.lib.mendel_resolver -> comeni.lib.comeni_flow.*, comeni.lib.mendel_resolver.* -> comeni.lib.comeni_flow, comeni.lib.mendel_resolver.* -> comeni.lib.comeni_flow.*
     exclude comeni.lib.mendel_resolver -> comeni.lib.comeni_inspect, comeni.lib.mendel_resolver -> comeni.lib.comeni_inspect.*, comeni.lib.mendel_resolver.* -> comeni.lib.comeni_inspect, comeni.lib.mendel_resolver.* -> comeni.lib.comeni_inspect.*
+    exclude comeni.lib.mendel_resolver -> comeni.lib.comeni_report, comeni.lib.mendel_resolver -> comeni.lib.comeni_report.*, comeni.lib.mendel_resolver.* -> comeni.lib.comeni_report, comeni.lib.mendel_resolver.* -> comeni.lib.comeni_report.*
     exclude comeni.lib.mendel_resolver -> comeni.lib.comeni_vendor, comeni.lib.mendel_resolver -> comeni.lib.comeni_vendor.*, comeni.lib.mendel_resolver.* -> comeni.lib.comeni_vendor, comeni.lib.mendel_resolver.* -> comeni.lib.comeni_vendor.*
     exclude comeni.lib.mendel_resolver -> comeni.lib.dag_core, comeni.lib.mendel_resolver -> comeni.lib.dag_core.*, comeni.lib.mendel_resolver.* -> comeni.lib.dag_core, comeni.lib.mendel_resolver.* -> comeni.lib.dag_core.*
     exclude comeni.lib.mendel_resolver -> comeni.lib.mendel_authoring, comeni.lib.mendel_resolver -> comeni.lib.mendel_authoring.*, comeni.lib.mendel_resolver.* -> comeni.lib.mendel_authoring, comeni.lib.mendel_resolver.* -> comeni.lib.mendel_authoring.*
     exclude comeni.lib.mendel_resolver -> comeni.lib.mendel_compiler, comeni.lib.mendel_resolver -> comeni.lib.mendel_compiler.*, comeni.lib.mendel_resolver.* -> comeni.lib.mendel_compiler, comeni.lib.mendel_resolver.* -> comeni.lib.mendel_compiler.*
     exclude comeni.lib.mendel_resolver -> comeni.lib.mendel_forge, comeni.lib.mendel_resolver -> comeni.lib.mendel_forge.*, comeni.lib.mendel_resolver.* -> comeni.lib.mendel_forge, comeni.lib.mendel_resolver.* -> comeni.lib.mendel_forge.*
     rank sink {
-      comeni.lib.comeni_ai, comeni.lib.comeni_core, comeni.lib.comeni_flow, comeni.lib.comeni_inspect, comeni.lib.comeni_vendor, comeni.lib.dag_core, comeni.lib.mendel_authoring, comeni.lib.mendel_compiler, comeni.lib.mendel_forge, comeni.lib.mendel_resolver
+      comeni.lib.comeni_ai, comeni.lib.comeni_core, comeni.lib.comeni_flow, comeni.lib.comeni_inspect, comeni.lib.comeni_report, comeni.lib.comeni_vendor, comeni.lib.dag_core, comeni.lib.mendel_authoring, comeni.lib.mendel_compiler, comeni.lib.mendel_forge, comeni.lib.mendel_resolver
     }
     autoLayout TopBottom 110 50
   }
@@ -227,7 +251,7 @@ views {
       group 'What it starts' {
         include comeni.app.mendel_api.agent_seam, comeni.app.mendel_api.data, comeni.app.mendel_api.forge, comeni.app.mendel_api.gates, comeni.app.mendel_api.registry, comeni.app.mendel_api.retention, comeni.lib.comeni_core.settings, comeni.lib.mendel_forge.catalogue
       }
-      include comeni.app.mendel_api.drafts, comeni.app.mendel_api.pipeline_build, comeni.lib.comeni_core.artifact, comeni.lib.comeni_core.declared, comeni.lib.comeni_core.egress, comeni.lib.comeni_core.plan, comeni.lib.mendel_forge.pieces, comeni.lib.mendel_forge.proposals, comeni.lib.mendel_forge.publishing, comeni.lib.mendel_forge.state, comeni.lib.mendel_forge.testing, comeni.lib.mendel_forge.workshop
+      include comeni.app.mendel_api.drafts, comeni.app.mendel_api.pipeline_build, comeni.lib.comeni_core.archive, comeni.lib.comeni_core.artifact, comeni.lib.comeni_core.declared, comeni.lib.comeni_core.egress, comeni.lib.comeni_core.plan, comeni.lib.mendel_forge.pieces, comeni.lib.mendel_forge.proposals, comeni.lib.mendel_forge.publishing, comeni.lib.mendel_forge.state, comeni.lib.mendel_forge.testing, comeni.lib.mendel_forge.workshop
     }
     group 'Libraries it uses' {
       include comeni.lib.comeni_ai, comeni.lib.comeni_flow, comeni.lib.comeni_inspect, comeni.lib.comeni_vendor, comeni.lib.mendel_authoring, comeni.lib.mendel_compiler, comeni.lib.mendel_resolver
@@ -355,25 +379,33 @@ views {
       include comeni.app.wiener_api.artifacts, comeni.app.wiener_api.event_intake, comeni.app.wiener_api.launcher, comeni.app.wiener_api.live_stream
     }
     group 'Libraries it uses' {
-      include comeni.lib.comeni_core, comeni.lib.dag_core, comeni.lib.wiener_core
+      include comeni.lib.comeni_core, comeni.lib.comeni_report, comeni.lib.dag_core, comeni.lib.wiener_core
     }
-    style comeni.lib.comeni_core, comeni.lib.dag_core, comeni.lib.wiener_core {
+    style comeni.lib.comeni_core, comeni.lib.comeni_report, comeni.lib.dag_core, comeni.lib.wiener_core {
       size xsmall
     }
     exclude comeni.app.wiener_api -> comeni.lib.comeni_core, comeni.app.wiener_api -> comeni.lib.comeni_core.*, comeni.app.wiener_api.* -> comeni.lib.comeni_core, comeni.app.wiener_api.* -> comeni.lib.comeni_core.*
+    exclude comeni.app.wiener_api -> comeni.lib.comeni_report, comeni.app.wiener_api -> comeni.lib.comeni_report.*, comeni.app.wiener_api.* -> comeni.lib.comeni_report, comeni.app.wiener_api.* -> comeni.lib.comeni_report.*
     exclude comeni.app.wiener_api -> comeni.lib.dag_core, comeni.app.wiener_api -> comeni.lib.dag_core.*, comeni.app.wiener_api.* -> comeni.lib.dag_core, comeni.app.wiener_api.* -> comeni.lib.dag_core.*
     exclude comeni.app.wiener_api -> comeni.lib.wiener_core, comeni.app.wiener_api -> comeni.lib.wiener_core.*, comeni.app.wiener_api.* -> comeni.lib.wiener_core, comeni.app.wiener_api.* -> comeni.lib.wiener_core.*
     exclude comeni.lib.comeni_core -> comeni.app.wiener_api, comeni.lib.comeni_core -> comeni.app.wiener_api.*, comeni.lib.comeni_core.* -> comeni.app.wiener_api, comeni.lib.comeni_core.* -> comeni.app.wiener_api.*
+    exclude comeni.lib.comeni_core -> comeni.lib.comeni_report, comeni.lib.comeni_core -> comeni.lib.comeni_report.*, comeni.lib.comeni_core.* -> comeni.lib.comeni_report, comeni.lib.comeni_core.* -> comeni.lib.comeni_report.*
     exclude comeni.lib.comeni_core -> comeni.lib.dag_core, comeni.lib.comeni_core -> comeni.lib.dag_core.*, comeni.lib.comeni_core.* -> comeni.lib.dag_core, comeni.lib.comeni_core.* -> comeni.lib.dag_core.*
     exclude comeni.lib.comeni_core -> comeni.lib.wiener_core, comeni.lib.comeni_core -> comeni.lib.wiener_core.*, comeni.lib.comeni_core.* -> comeni.lib.wiener_core, comeni.lib.comeni_core.* -> comeni.lib.wiener_core.*
+    exclude comeni.lib.comeni_report -> comeni.app.wiener_api, comeni.lib.comeni_report -> comeni.app.wiener_api.*, comeni.lib.comeni_report.* -> comeni.app.wiener_api, comeni.lib.comeni_report.* -> comeni.app.wiener_api.*
+    exclude comeni.lib.comeni_report -> comeni.lib.comeni_core, comeni.lib.comeni_report -> comeni.lib.comeni_core.*, comeni.lib.comeni_report.* -> comeni.lib.comeni_core, comeni.lib.comeni_report.* -> comeni.lib.comeni_core.*
+    exclude comeni.lib.comeni_report -> comeni.lib.dag_core, comeni.lib.comeni_report -> comeni.lib.dag_core.*, comeni.lib.comeni_report.* -> comeni.lib.dag_core, comeni.lib.comeni_report.* -> comeni.lib.dag_core.*
+    exclude comeni.lib.comeni_report -> comeni.lib.wiener_core, comeni.lib.comeni_report -> comeni.lib.wiener_core.*, comeni.lib.comeni_report.* -> comeni.lib.wiener_core, comeni.lib.comeni_report.* -> comeni.lib.wiener_core.*
     exclude comeni.lib.dag_core -> comeni.app.wiener_api, comeni.lib.dag_core -> comeni.app.wiener_api.*, comeni.lib.dag_core.* -> comeni.app.wiener_api, comeni.lib.dag_core.* -> comeni.app.wiener_api.*
     exclude comeni.lib.dag_core -> comeni.lib.comeni_core, comeni.lib.dag_core -> comeni.lib.comeni_core.*, comeni.lib.dag_core.* -> comeni.lib.comeni_core, comeni.lib.dag_core.* -> comeni.lib.comeni_core.*
+    exclude comeni.lib.dag_core -> comeni.lib.comeni_report, comeni.lib.dag_core -> comeni.lib.comeni_report.*, comeni.lib.dag_core.* -> comeni.lib.comeni_report, comeni.lib.dag_core.* -> comeni.lib.comeni_report.*
     exclude comeni.lib.dag_core -> comeni.lib.wiener_core, comeni.lib.dag_core -> comeni.lib.wiener_core.*, comeni.lib.dag_core.* -> comeni.lib.wiener_core, comeni.lib.dag_core.* -> comeni.lib.wiener_core.*
     exclude comeni.lib.wiener_core -> comeni.app.wiener_api, comeni.lib.wiener_core -> comeni.app.wiener_api.*, comeni.lib.wiener_core.* -> comeni.app.wiener_api, comeni.lib.wiener_core.* -> comeni.app.wiener_api.*
     exclude comeni.lib.wiener_core -> comeni.lib.comeni_core, comeni.lib.wiener_core -> comeni.lib.comeni_core.*, comeni.lib.wiener_core.* -> comeni.lib.comeni_core, comeni.lib.wiener_core.* -> comeni.lib.comeni_core.*
+    exclude comeni.lib.wiener_core -> comeni.lib.comeni_report, comeni.lib.wiener_core -> comeni.lib.comeni_report.*, comeni.lib.wiener_core.* -> comeni.lib.comeni_report, comeni.lib.wiener_core.* -> comeni.lib.comeni_report.*
     exclude comeni.lib.wiener_core -> comeni.lib.dag_core, comeni.lib.wiener_core -> comeni.lib.dag_core.*, comeni.lib.wiener_core.* -> comeni.lib.dag_core, comeni.lib.wiener_core.* -> comeni.lib.dag_core.*
     rank sink {
-      comeni.lib.comeni_core, comeni.lib.dag_core, comeni.lib.wiener_core
+      comeni.lib.comeni_core, comeni.lib.comeni_report, comeni.lib.dag_core, comeni.lib.wiener_core
     }
     autoLayout TopBottom 110 50
   }
@@ -487,17 +519,18 @@ views {
     exclude * where tag is #crosscutting or tag is #test_support or tag is #migrations
     include comeni.lib.comeni_core, comeni.lib.comeni_core.*
     group 'Used by' {
-      include comeni.app.mendel_agent, comeni.app.mendel_api, comeni.app.wiener_api, comeni.lib.comeni_vendor, comeni.lib.mendel_authoring, comeni.lib.mendel_compiler, comeni.lib.mendel_forge, comeni.lib.mendel_resolver
+      include comeni.app.mendel_agent, comeni.app.mendel_api, comeni.app.wiener_api, comeni.lib.comeni_report, comeni.lib.comeni_vendor, comeni.lib.mendel_authoring, comeni.lib.mendel_compiler, comeni.lib.mendel_forge, comeni.lib.mendel_resolver
     }
     rank source {
-      comeni.app.mendel_agent, comeni.app.mendel_api, comeni.app.wiener_api, comeni.lib.comeni_vendor, comeni.lib.mendel_authoring, comeni.lib.mendel_compiler, comeni.lib.mendel_forge, comeni.lib.mendel_resolver
+      comeni.app.mendel_agent, comeni.app.mendel_api, comeni.app.wiener_api, comeni.lib.comeni_report, comeni.lib.comeni_vendor, comeni.lib.mendel_authoring, comeni.lib.mendel_compiler, comeni.lib.mendel_forge, comeni.lib.mendel_resolver
     }
-    style comeni.app.mendel_agent, comeni.app.mendel_api, comeni.app.wiener_api, comeni.lib.comeni_vendor, comeni.lib.mendel_authoring, comeni.lib.mendel_compiler, comeni.lib.mendel_forge, comeni.lib.mendel_resolver {
+    style comeni.app.mendel_agent, comeni.app.mendel_api, comeni.app.wiener_api, comeni.lib.comeni_report, comeni.lib.comeni_vendor, comeni.lib.mendel_authoring, comeni.lib.mendel_compiler, comeni.lib.mendel_forge, comeni.lib.mendel_resolver {
       size xsmall
     }
     exclude comeni.lib.comeni_core -> comeni.app.mendel_agent, comeni.lib.comeni_core -> comeni.app.mendel_agent.*, comeni.lib.comeni_core.* -> comeni.app.mendel_agent, comeni.lib.comeni_core.* -> comeni.app.mendel_agent.*
     exclude comeni.lib.comeni_core -> comeni.app.mendel_api, comeni.lib.comeni_core -> comeni.app.mendel_api.*, comeni.lib.comeni_core.* -> comeni.app.mendel_api, comeni.lib.comeni_core.* -> comeni.app.mendel_api.*
     exclude comeni.lib.comeni_core -> comeni.app.wiener_api, comeni.lib.comeni_core -> comeni.app.wiener_api.*, comeni.lib.comeni_core.* -> comeni.app.wiener_api, comeni.lib.comeni_core.* -> comeni.app.wiener_api.*
+    exclude comeni.lib.comeni_core -> comeni.lib.comeni_report, comeni.lib.comeni_core -> comeni.lib.comeni_report.*, comeni.lib.comeni_core.* -> comeni.lib.comeni_report, comeni.lib.comeni_core.* -> comeni.lib.comeni_report.*
     exclude comeni.lib.comeni_core -> comeni.lib.comeni_vendor, comeni.lib.comeni_core -> comeni.lib.comeni_vendor.*, comeni.lib.comeni_core.* -> comeni.lib.comeni_vendor, comeni.lib.comeni_core.* -> comeni.lib.comeni_vendor.*
     exclude comeni.lib.comeni_core -> comeni.lib.mendel_authoring, comeni.lib.comeni_core -> comeni.lib.mendel_authoring.*, comeni.lib.comeni_core.* -> comeni.lib.mendel_authoring, comeni.lib.comeni_core.* -> comeni.lib.mendel_authoring.*
     exclude comeni.lib.comeni_core -> comeni.lib.mendel_compiler, comeni.lib.comeni_core -> comeni.lib.mendel_compiler.*, comeni.lib.comeni_core.* -> comeni.lib.mendel_compiler, comeni.lib.comeni_core.* -> comeni.lib.mendel_compiler.*
@@ -506,6 +539,7 @@ views {
     exclude comeni.app.mendel_agent -> comeni.lib.comeni_core, comeni.app.mendel_agent -> comeni.lib.comeni_core.*, comeni.app.mendel_agent.* -> comeni.lib.comeni_core, comeni.app.mendel_agent.* -> comeni.lib.comeni_core.*
     exclude comeni.app.mendel_agent -> comeni.app.mendel_api, comeni.app.mendel_agent -> comeni.app.mendel_api.*, comeni.app.mendel_agent.* -> comeni.app.mendel_api, comeni.app.mendel_agent.* -> comeni.app.mendel_api.*
     exclude comeni.app.mendel_agent -> comeni.app.wiener_api, comeni.app.mendel_agent -> comeni.app.wiener_api.*, comeni.app.mendel_agent.* -> comeni.app.wiener_api, comeni.app.mendel_agent.* -> comeni.app.wiener_api.*
+    exclude comeni.app.mendel_agent -> comeni.lib.comeni_report, comeni.app.mendel_agent -> comeni.lib.comeni_report.*, comeni.app.mendel_agent.* -> comeni.lib.comeni_report, comeni.app.mendel_agent.* -> comeni.lib.comeni_report.*
     exclude comeni.app.mendel_agent -> comeni.lib.comeni_vendor, comeni.app.mendel_agent -> comeni.lib.comeni_vendor.*, comeni.app.mendel_agent.* -> comeni.lib.comeni_vendor, comeni.app.mendel_agent.* -> comeni.lib.comeni_vendor.*
     exclude comeni.app.mendel_agent -> comeni.lib.mendel_authoring, comeni.app.mendel_agent -> comeni.lib.mendel_authoring.*, comeni.app.mendel_agent.* -> comeni.lib.mendel_authoring, comeni.app.mendel_agent.* -> comeni.lib.mendel_authoring.*
     exclude comeni.app.mendel_agent -> comeni.lib.mendel_compiler, comeni.app.mendel_agent -> comeni.lib.mendel_compiler.*, comeni.app.mendel_agent.* -> comeni.lib.mendel_compiler, comeni.app.mendel_agent.* -> comeni.lib.mendel_compiler.*
@@ -514,6 +548,7 @@ views {
     exclude comeni.app.mendel_api -> comeni.lib.comeni_core, comeni.app.mendel_api -> comeni.lib.comeni_core.*, comeni.app.mendel_api.* -> comeni.lib.comeni_core, comeni.app.mendel_api.* -> comeni.lib.comeni_core.*
     exclude comeni.app.mendel_api -> comeni.app.mendel_agent, comeni.app.mendel_api -> comeni.app.mendel_agent.*, comeni.app.mendel_api.* -> comeni.app.mendel_agent, comeni.app.mendel_api.* -> comeni.app.mendel_agent.*
     exclude comeni.app.mendel_api -> comeni.app.wiener_api, comeni.app.mendel_api -> comeni.app.wiener_api.*, comeni.app.mendel_api.* -> comeni.app.wiener_api, comeni.app.mendel_api.* -> comeni.app.wiener_api.*
+    exclude comeni.app.mendel_api -> comeni.lib.comeni_report, comeni.app.mendel_api -> comeni.lib.comeni_report.*, comeni.app.mendel_api.* -> comeni.lib.comeni_report, comeni.app.mendel_api.* -> comeni.lib.comeni_report.*
     exclude comeni.app.mendel_api -> comeni.lib.comeni_vendor, comeni.app.mendel_api -> comeni.lib.comeni_vendor.*, comeni.app.mendel_api.* -> comeni.lib.comeni_vendor, comeni.app.mendel_api.* -> comeni.lib.comeni_vendor.*
     exclude comeni.app.mendel_api -> comeni.lib.mendel_authoring, comeni.app.mendel_api -> comeni.lib.mendel_authoring.*, comeni.app.mendel_api.* -> comeni.lib.mendel_authoring, comeni.app.mendel_api.* -> comeni.lib.mendel_authoring.*
     exclude comeni.app.mendel_api -> comeni.lib.mendel_compiler, comeni.app.mendel_api -> comeni.lib.mendel_compiler.*, comeni.app.mendel_api.* -> comeni.lib.mendel_compiler, comeni.app.mendel_api.* -> comeni.lib.mendel_compiler.*
@@ -522,15 +557,26 @@ views {
     exclude comeni.app.wiener_api -> comeni.lib.comeni_core, comeni.app.wiener_api -> comeni.lib.comeni_core.*, comeni.app.wiener_api.* -> comeni.lib.comeni_core, comeni.app.wiener_api.* -> comeni.lib.comeni_core.*
     exclude comeni.app.wiener_api -> comeni.app.mendel_agent, comeni.app.wiener_api -> comeni.app.mendel_agent.*, comeni.app.wiener_api.* -> comeni.app.mendel_agent, comeni.app.wiener_api.* -> comeni.app.mendel_agent.*
     exclude comeni.app.wiener_api -> comeni.app.mendel_api, comeni.app.wiener_api -> comeni.app.mendel_api.*, comeni.app.wiener_api.* -> comeni.app.mendel_api, comeni.app.wiener_api.* -> comeni.app.mendel_api.*
+    exclude comeni.app.wiener_api -> comeni.lib.comeni_report, comeni.app.wiener_api -> comeni.lib.comeni_report.*, comeni.app.wiener_api.* -> comeni.lib.comeni_report, comeni.app.wiener_api.* -> comeni.lib.comeni_report.*
     exclude comeni.app.wiener_api -> comeni.lib.comeni_vendor, comeni.app.wiener_api -> comeni.lib.comeni_vendor.*, comeni.app.wiener_api.* -> comeni.lib.comeni_vendor, comeni.app.wiener_api.* -> comeni.lib.comeni_vendor.*
     exclude comeni.app.wiener_api -> comeni.lib.mendel_authoring, comeni.app.wiener_api -> comeni.lib.mendel_authoring.*, comeni.app.wiener_api.* -> comeni.lib.mendel_authoring, comeni.app.wiener_api.* -> comeni.lib.mendel_authoring.*
     exclude comeni.app.wiener_api -> comeni.lib.mendel_compiler, comeni.app.wiener_api -> comeni.lib.mendel_compiler.*, comeni.app.wiener_api.* -> comeni.lib.mendel_compiler, comeni.app.wiener_api.* -> comeni.lib.mendel_compiler.*
     exclude comeni.app.wiener_api -> comeni.lib.mendel_forge, comeni.app.wiener_api -> comeni.lib.mendel_forge.*, comeni.app.wiener_api.* -> comeni.lib.mendel_forge, comeni.app.wiener_api.* -> comeni.lib.mendel_forge.*
     exclude comeni.app.wiener_api -> comeni.lib.mendel_resolver, comeni.app.wiener_api -> comeni.lib.mendel_resolver.*, comeni.app.wiener_api.* -> comeni.lib.mendel_resolver, comeni.app.wiener_api.* -> comeni.lib.mendel_resolver.*
+    exclude comeni.lib.comeni_report -> comeni.lib.comeni_core, comeni.lib.comeni_report -> comeni.lib.comeni_core.*, comeni.lib.comeni_report.* -> comeni.lib.comeni_core, comeni.lib.comeni_report.* -> comeni.lib.comeni_core.*
+    exclude comeni.lib.comeni_report -> comeni.app.mendel_agent, comeni.lib.comeni_report -> comeni.app.mendel_agent.*, comeni.lib.comeni_report.* -> comeni.app.mendel_agent, comeni.lib.comeni_report.* -> comeni.app.mendel_agent.*
+    exclude comeni.lib.comeni_report -> comeni.app.mendel_api, comeni.lib.comeni_report -> comeni.app.mendel_api.*, comeni.lib.comeni_report.* -> comeni.app.mendel_api, comeni.lib.comeni_report.* -> comeni.app.mendel_api.*
+    exclude comeni.lib.comeni_report -> comeni.app.wiener_api, comeni.lib.comeni_report -> comeni.app.wiener_api.*, comeni.lib.comeni_report.* -> comeni.app.wiener_api, comeni.lib.comeni_report.* -> comeni.app.wiener_api.*
+    exclude comeni.lib.comeni_report -> comeni.lib.comeni_vendor, comeni.lib.comeni_report -> comeni.lib.comeni_vendor.*, comeni.lib.comeni_report.* -> comeni.lib.comeni_vendor, comeni.lib.comeni_report.* -> comeni.lib.comeni_vendor.*
+    exclude comeni.lib.comeni_report -> comeni.lib.mendel_authoring, comeni.lib.comeni_report -> comeni.lib.mendel_authoring.*, comeni.lib.comeni_report.* -> comeni.lib.mendel_authoring, comeni.lib.comeni_report.* -> comeni.lib.mendel_authoring.*
+    exclude comeni.lib.comeni_report -> comeni.lib.mendel_compiler, comeni.lib.comeni_report -> comeni.lib.mendel_compiler.*, comeni.lib.comeni_report.* -> comeni.lib.mendel_compiler, comeni.lib.comeni_report.* -> comeni.lib.mendel_compiler.*
+    exclude comeni.lib.comeni_report -> comeni.lib.mendel_forge, comeni.lib.comeni_report -> comeni.lib.mendel_forge.*, comeni.lib.comeni_report.* -> comeni.lib.mendel_forge, comeni.lib.comeni_report.* -> comeni.lib.mendel_forge.*
+    exclude comeni.lib.comeni_report -> comeni.lib.mendel_resolver, comeni.lib.comeni_report -> comeni.lib.mendel_resolver.*, comeni.lib.comeni_report.* -> comeni.lib.mendel_resolver, comeni.lib.comeni_report.* -> comeni.lib.mendel_resolver.*
     exclude comeni.lib.comeni_vendor -> comeni.lib.comeni_core, comeni.lib.comeni_vendor -> comeni.lib.comeni_core.*, comeni.lib.comeni_vendor.* -> comeni.lib.comeni_core, comeni.lib.comeni_vendor.* -> comeni.lib.comeni_core.*
     exclude comeni.lib.comeni_vendor -> comeni.app.mendel_agent, comeni.lib.comeni_vendor -> comeni.app.mendel_agent.*, comeni.lib.comeni_vendor.* -> comeni.app.mendel_agent, comeni.lib.comeni_vendor.* -> comeni.app.mendel_agent.*
     exclude comeni.lib.comeni_vendor -> comeni.app.mendel_api, comeni.lib.comeni_vendor -> comeni.app.mendel_api.*, comeni.lib.comeni_vendor.* -> comeni.app.mendel_api, comeni.lib.comeni_vendor.* -> comeni.app.mendel_api.*
     exclude comeni.lib.comeni_vendor -> comeni.app.wiener_api, comeni.lib.comeni_vendor -> comeni.app.wiener_api.*, comeni.lib.comeni_vendor.* -> comeni.app.wiener_api, comeni.lib.comeni_vendor.* -> comeni.app.wiener_api.*
+    exclude comeni.lib.comeni_vendor -> comeni.lib.comeni_report, comeni.lib.comeni_vendor -> comeni.lib.comeni_report.*, comeni.lib.comeni_vendor.* -> comeni.lib.comeni_report, comeni.lib.comeni_vendor.* -> comeni.lib.comeni_report.*
     exclude comeni.lib.comeni_vendor -> comeni.lib.mendel_authoring, comeni.lib.comeni_vendor -> comeni.lib.mendel_authoring.*, comeni.lib.comeni_vendor.* -> comeni.lib.mendel_authoring, comeni.lib.comeni_vendor.* -> comeni.lib.mendel_authoring.*
     exclude comeni.lib.comeni_vendor -> comeni.lib.mendel_compiler, comeni.lib.comeni_vendor -> comeni.lib.mendel_compiler.*, comeni.lib.comeni_vendor.* -> comeni.lib.mendel_compiler, comeni.lib.comeni_vendor.* -> comeni.lib.mendel_compiler.*
     exclude comeni.lib.comeni_vendor -> comeni.lib.mendel_forge, comeni.lib.comeni_vendor -> comeni.lib.mendel_forge.*, comeni.lib.comeni_vendor.* -> comeni.lib.mendel_forge, comeni.lib.comeni_vendor.* -> comeni.lib.mendel_forge.*
@@ -539,6 +585,7 @@ views {
     exclude comeni.lib.mendel_authoring -> comeni.app.mendel_agent, comeni.lib.mendel_authoring -> comeni.app.mendel_agent.*, comeni.lib.mendel_authoring.* -> comeni.app.mendel_agent, comeni.lib.mendel_authoring.* -> comeni.app.mendel_agent.*
     exclude comeni.lib.mendel_authoring -> comeni.app.mendel_api, comeni.lib.mendel_authoring -> comeni.app.mendel_api.*, comeni.lib.mendel_authoring.* -> comeni.app.mendel_api, comeni.lib.mendel_authoring.* -> comeni.app.mendel_api.*
     exclude comeni.lib.mendel_authoring -> comeni.app.wiener_api, comeni.lib.mendel_authoring -> comeni.app.wiener_api.*, comeni.lib.mendel_authoring.* -> comeni.app.wiener_api, comeni.lib.mendel_authoring.* -> comeni.app.wiener_api.*
+    exclude comeni.lib.mendel_authoring -> comeni.lib.comeni_report, comeni.lib.mendel_authoring -> comeni.lib.comeni_report.*, comeni.lib.mendel_authoring.* -> comeni.lib.comeni_report, comeni.lib.mendel_authoring.* -> comeni.lib.comeni_report.*
     exclude comeni.lib.mendel_authoring -> comeni.lib.comeni_vendor, comeni.lib.mendel_authoring -> comeni.lib.comeni_vendor.*, comeni.lib.mendel_authoring.* -> comeni.lib.comeni_vendor, comeni.lib.mendel_authoring.* -> comeni.lib.comeni_vendor.*
     exclude comeni.lib.mendel_authoring -> comeni.lib.mendel_compiler, comeni.lib.mendel_authoring -> comeni.lib.mendel_compiler.*, comeni.lib.mendel_authoring.* -> comeni.lib.mendel_compiler, comeni.lib.mendel_authoring.* -> comeni.lib.mendel_compiler.*
     exclude comeni.lib.mendel_authoring -> comeni.lib.mendel_forge, comeni.lib.mendel_authoring -> comeni.lib.mendel_forge.*, comeni.lib.mendel_authoring.* -> comeni.lib.mendel_forge, comeni.lib.mendel_authoring.* -> comeni.lib.mendel_forge.*
@@ -547,6 +594,7 @@ views {
     exclude comeni.lib.mendel_compiler -> comeni.app.mendel_agent, comeni.lib.mendel_compiler -> comeni.app.mendel_agent.*, comeni.lib.mendel_compiler.* -> comeni.app.mendel_agent, comeni.lib.mendel_compiler.* -> comeni.app.mendel_agent.*
     exclude comeni.lib.mendel_compiler -> comeni.app.mendel_api, comeni.lib.mendel_compiler -> comeni.app.mendel_api.*, comeni.lib.mendel_compiler.* -> comeni.app.mendel_api, comeni.lib.mendel_compiler.* -> comeni.app.mendel_api.*
     exclude comeni.lib.mendel_compiler -> comeni.app.wiener_api, comeni.lib.mendel_compiler -> comeni.app.wiener_api.*, comeni.lib.mendel_compiler.* -> comeni.app.wiener_api, comeni.lib.mendel_compiler.* -> comeni.app.wiener_api.*
+    exclude comeni.lib.mendel_compiler -> comeni.lib.comeni_report, comeni.lib.mendel_compiler -> comeni.lib.comeni_report.*, comeni.lib.mendel_compiler.* -> comeni.lib.comeni_report, comeni.lib.mendel_compiler.* -> comeni.lib.comeni_report.*
     exclude comeni.lib.mendel_compiler -> comeni.lib.comeni_vendor, comeni.lib.mendel_compiler -> comeni.lib.comeni_vendor.*, comeni.lib.mendel_compiler.* -> comeni.lib.comeni_vendor, comeni.lib.mendel_compiler.* -> comeni.lib.comeni_vendor.*
     exclude comeni.lib.mendel_compiler -> comeni.lib.mendel_authoring, comeni.lib.mendel_compiler -> comeni.lib.mendel_authoring.*, comeni.lib.mendel_compiler.* -> comeni.lib.mendel_authoring, comeni.lib.mendel_compiler.* -> comeni.lib.mendel_authoring.*
     exclude comeni.lib.mendel_compiler -> comeni.lib.mendel_forge, comeni.lib.mendel_compiler -> comeni.lib.mendel_forge.*, comeni.lib.mendel_compiler.* -> comeni.lib.mendel_forge, comeni.lib.mendel_compiler.* -> comeni.lib.mendel_forge.*
@@ -555,6 +603,7 @@ views {
     exclude comeni.lib.mendel_forge -> comeni.app.mendel_agent, comeni.lib.mendel_forge -> comeni.app.mendel_agent.*, comeni.lib.mendel_forge.* -> comeni.app.mendel_agent, comeni.lib.mendel_forge.* -> comeni.app.mendel_agent.*
     exclude comeni.lib.mendel_forge -> comeni.app.mendel_api, comeni.lib.mendel_forge -> comeni.app.mendel_api.*, comeni.lib.mendel_forge.* -> comeni.app.mendel_api, comeni.lib.mendel_forge.* -> comeni.app.mendel_api.*
     exclude comeni.lib.mendel_forge -> comeni.app.wiener_api, comeni.lib.mendel_forge -> comeni.app.wiener_api.*, comeni.lib.mendel_forge.* -> comeni.app.wiener_api, comeni.lib.mendel_forge.* -> comeni.app.wiener_api.*
+    exclude comeni.lib.mendel_forge -> comeni.lib.comeni_report, comeni.lib.mendel_forge -> comeni.lib.comeni_report.*, comeni.lib.mendel_forge.* -> comeni.lib.comeni_report, comeni.lib.mendel_forge.* -> comeni.lib.comeni_report.*
     exclude comeni.lib.mendel_forge -> comeni.lib.comeni_vendor, comeni.lib.mendel_forge -> comeni.lib.comeni_vendor.*, comeni.lib.mendel_forge.* -> comeni.lib.comeni_vendor, comeni.lib.mendel_forge.* -> comeni.lib.comeni_vendor.*
     exclude comeni.lib.mendel_forge -> comeni.lib.mendel_authoring, comeni.lib.mendel_forge -> comeni.lib.mendel_authoring.*, comeni.lib.mendel_forge.* -> comeni.lib.mendel_authoring, comeni.lib.mendel_forge.* -> comeni.lib.mendel_authoring.*
     exclude comeni.lib.mendel_forge -> comeni.lib.mendel_compiler, comeni.lib.mendel_forge -> comeni.lib.mendel_compiler.*, comeni.lib.mendel_forge.* -> comeni.lib.mendel_compiler, comeni.lib.mendel_forge.* -> comeni.lib.mendel_compiler.*
@@ -563,6 +612,7 @@ views {
     exclude comeni.lib.mendel_resolver -> comeni.app.mendel_agent, comeni.lib.mendel_resolver -> comeni.app.mendel_agent.*, comeni.lib.mendel_resolver.* -> comeni.app.mendel_agent, comeni.lib.mendel_resolver.* -> comeni.app.mendel_agent.*
     exclude comeni.lib.mendel_resolver -> comeni.app.mendel_api, comeni.lib.mendel_resolver -> comeni.app.mendel_api.*, comeni.lib.mendel_resolver.* -> comeni.app.mendel_api, comeni.lib.mendel_resolver.* -> comeni.app.mendel_api.*
     exclude comeni.lib.mendel_resolver -> comeni.app.wiener_api, comeni.lib.mendel_resolver -> comeni.app.wiener_api.*, comeni.lib.mendel_resolver.* -> comeni.app.wiener_api, comeni.lib.mendel_resolver.* -> comeni.app.wiener_api.*
+    exclude comeni.lib.mendel_resolver -> comeni.lib.comeni_report, comeni.lib.mendel_resolver -> comeni.lib.comeni_report.*, comeni.lib.mendel_resolver.* -> comeni.lib.comeni_report, comeni.lib.mendel_resolver.* -> comeni.lib.comeni_report.*
     exclude comeni.lib.mendel_resolver -> comeni.lib.comeni_vendor, comeni.lib.mendel_resolver -> comeni.lib.comeni_vendor.*, comeni.lib.mendel_resolver.* -> comeni.lib.comeni_vendor, comeni.lib.mendel_resolver.* -> comeni.lib.comeni_vendor.*
     exclude comeni.lib.mendel_resolver -> comeni.lib.mendel_authoring, comeni.lib.mendel_resolver -> comeni.lib.mendel_authoring.*, comeni.lib.mendel_resolver.* -> comeni.lib.mendel_authoring, comeni.lib.mendel_resolver.* -> comeni.lib.mendel_authoring.*
     exclude comeni.lib.mendel_resolver -> comeni.lib.mendel_compiler, comeni.lib.mendel_resolver -> comeni.lib.mendel_compiler.*, comeni.lib.mendel_resolver.* -> comeni.lib.mendel_compiler, comeni.lib.mendel_resolver.* -> comeni.lib.mendel_compiler.*
@@ -612,6 +662,59 @@ views {
     autoLayout TopBottom 110 50
   }
 
+  view library_comeni_report of comeni.lib.comeni_report {
+    title 'Library: comeni-report'
+    description 'Turns a saved pipeline, and a run if there is one, into one readable report page.'
+    exclude * where tag is #crosscutting or tag is #test_support or tag is #migrations
+    include comeni.lib.comeni_report, comeni.lib.comeni_report.*
+    group 'Used by' {
+      include comeni.app.mendel_api, comeni.app.wiener_api
+    }
+    rank source {
+      comeni.app.mendel_api, comeni.app.wiener_api
+    }
+    group 'Uses' {
+      include comeni.lib.comeni_core, comeni.lib.dag_core, comeni.lib.wiener_core
+    }
+    rank sink {
+      comeni.lib.comeni_core, comeni.lib.dag_core, comeni.lib.wiener_core
+    }
+    style comeni.app.mendel_api, comeni.app.wiener_api, comeni.lib.comeni_core, comeni.lib.dag_core, comeni.lib.wiener_core {
+      size xsmall
+    }
+    exclude comeni.lib.comeni_report -> comeni.app.mendel_api, comeni.lib.comeni_report -> comeni.app.mendel_api.*, comeni.lib.comeni_report.* -> comeni.app.mendel_api, comeni.lib.comeni_report.* -> comeni.app.mendel_api.*
+    exclude comeni.lib.comeni_report -> comeni.app.wiener_api, comeni.lib.comeni_report -> comeni.app.wiener_api.*, comeni.lib.comeni_report.* -> comeni.app.wiener_api, comeni.lib.comeni_report.* -> comeni.app.wiener_api.*
+    exclude comeni.lib.comeni_report -> comeni.lib.comeni_core, comeni.lib.comeni_report -> comeni.lib.comeni_core.*, comeni.lib.comeni_report.* -> comeni.lib.comeni_core, comeni.lib.comeni_report.* -> comeni.lib.comeni_core.*
+    exclude comeni.lib.comeni_report -> comeni.lib.dag_core, comeni.lib.comeni_report -> comeni.lib.dag_core.*, comeni.lib.comeni_report.* -> comeni.lib.dag_core, comeni.lib.comeni_report.* -> comeni.lib.dag_core.*
+    exclude comeni.lib.comeni_report -> comeni.lib.wiener_core, comeni.lib.comeni_report -> comeni.lib.wiener_core.*, comeni.lib.comeni_report.* -> comeni.lib.wiener_core, comeni.lib.comeni_report.* -> comeni.lib.wiener_core.*
+    exclude comeni.app.mendel_api -> comeni.lib.comeni_report, comeni.app.mendel_api -> comeni.lib.comeni_report.*, comeni.app.mendel_api.* -> comeni.lib.comeni_report, comeni.app.mendel_api.* -> comeni.lib.comeni_report.*
+    exclude comeni.app.mendel_api -> comeni.app.wiener_api, comeni.app.mendel_api -> comeni.app.wiener_api.*, comeni.app.mendel_api.* -> comeni.app.wiener_api, comeni.app.mendel_api.* -> comeni.app.wiener_api.*
+    exclude comeni.app.mendel_api -> comeni.lib.comeni_core, comeni.app.mendel_api -> comeni.lib.comeni_core.*, comeni.app.mendel_api.* -> comeni.lib.comeni_core, comeni.app.mendel_api.* -> comeni.lib.comeni_core.*
+    exclude comeni.app.mendel_api -> comeni.lib.dag_core, comeni.app.mendel_api -> comeni.lib.dag_core.*, comeni.app.mendel_api.* -> comeni.lib.dag_core, comeni.app.mendel_api.* -> comeni.lib.dag_core.*
+    exclude comeni.app.mendel_api -> comeni.lib.wiener_core, comeni.app.mendel_api -> comeni.lib.wiener_core.*, comeni.app.mendel_api.* -> comeni.lib.wiener_core, comeni.app.mendel_api.* -> comeni.lib.wiener_core.*
+    exclude comeni.app.wiener_api -> comeni.lib.comeni_report, comeni.app.wiener_api -> comeni.lib.comeni_report.*, comeni.app.wiener_api.* -> comeni.lib.comeni_report, comeni.app.wiener_api.* -> comeni.lib.comeni_report.*
+    exclude comeni.app.wiener_api -> comeni.app.mendel_api, comeni.app.wiener_api -> comeni.app.mendel_api.*, comeni.app.wiener_api.* -> comeni.app.mendel_api, comeni.app.wiener_api.* -> comeni.app.mendel_api.*
+    exclude comeni.app.wiener_api -> comeni.lib.comeni_core, comeni.app.wiener_api -> comeni.lib.comeni_core.*, comeni.app.wiener_api.* -> comeni.lib.comeni_core, comeni.app.wiener_api.* -> comeni.lib.comeni_core.*
+    exclude comeni.app.wiener_api -> comeni.lib.dag_core, comeni.app.wiener_api -> comeni.lib.dag_core.*, comeni.app.wiener_api.* -> comeni.lib.dag_core, comeni.app.wiener_api.* -> comeni.lib.dag_core.*
+    exclude comeni.app.wiener_api -> comeni.lib.wiener_core, comeni.app.wiener_api -> comeni.lib.wiener_core.*, comeni.app.wiener_api.* -> comeni.lib.wiener_core, comeni.app.wiener_api.* -> comeni.lib.wiener_core.*
+    exclude comeni.lib.comeni_core -> comeni.lib.comeni_report, comeni.lib.comeni_core -> comeni.lib.comeni_report.*, comeni.lib.comeni_core.* -> comeni.lib.comeni_report, comeni.lib.comeni_core.* -> comeni.lib.comeni_report.*
+    exclude comeni.lib.comeni_core -> comeni.app.mendel_api, comeni.lib.comeni_core -> comeni.app.mendel_api.*, comeni.lib.comeni_core.* -> comeni.app.mendel_api, comeni.lib.comeni_core.* -> comeni.app.mendel_api.*
+    exclude comeni.lib.comeni_core -> comeni.app.wiener_api, comeni.lib.comeni_core -> comeni.app.wiener_api.*, comeni.lib.comeni_core.* -> comeni.app.wiener_api, comeni.lib.comeni_core.* -> comeni.app.wiener_api.*
+    exclude comeni.lib.comeni_core -> comeni.lib.dag_core, comeni.lib.comeni_core -> comeni.lib.dag_core.*, comeni.lib.comeni_core.* -> comeni.lib.dag_core, comeni.lib.comeni_core.* -> comeni.lib.dag_core.*
+    exclude comeni.lib.comeni_core -> comeni.lib.wiener_core, comeni.lib.comeni_core -> comeni.lib.wiener_core.*, comeni.lib.comeni_core.* -> comeni.lib.wiener_core, comeni.lib.comeni_core.* -> comeni.lib.wiener_core.*
+    exclude comeni.lib.dag_core -> comeni.lib.comeni_report, comeni.lib.dag_core -> comeni.lib.comeni_report.*, comeni.lib.dag_core.* -> comeni.lib.comeni_report, comeni.lib.dag_core.* -> comeni.lib.comeni_report.*
+    exclude comeni.lib.dag_core -> comeni.app.mendel_api, comeni.lib.dag_core -> comeni.app.mendel_api.*, comeni.lib.dag_core.* -> comeni.app.mendel_api, comeni.lib.dag_core.* -> comeni.app.mendel_api.*
+    exclude comeni.lib.dag_core -> comeni.app.wiener_api, comeni.lib.dag_core -> comeni.app.wiener_api.*, comeni.lib.dag_core.* -> comeni.app.wiener_api, comeni.lib.dag_core.* -> comeni.app.wiener_api.*
+    exclude comeni.lib.dag_core -> comeni.lib.comeni_core, comeni.lib.dag_core -> comeni.lib.comeni_core.*, comeni.lib.dag_core.* -> comeni.lib.comeni_core, comeni.lib.dag_core.* -> comeni.lib.comeni_core.*
+    exclude comeni.lib.dag_core -> comeni.lib.wiener_core, comeni.lib.dag_core -> comeni.lib.wiener_core.*, comeni.lib.dag_core.* -> comeni.lib.wiener_core, comeni.lib.dag_core.* -> comeni.lib.wiener_core.*
+    exclude comeni.lib.wiener_core -> comeni.lib.comeni_report, comeni.lib.wiener_core -> comeni.lib.comeni_report.*, comeni.lib.wiener_core.* -> comeni.lib.comeni_report, comeni.lib.wiener_core.* -> comeni.lib.comeni_report.*
+    exclude comeni.lib.wiener_core -> comeni.app.mendel_api, comeni.lib.wiener_core -> comeni.app.mendel_api.*, comeni.lib.wiener_core.* -> comeni.app.mendel_api, comeni.lib.wiener_core.* -> comeni.app.mendel_api.*
+    exclude comeni.lib.wiener_core -> comeni.app.wiener_api, comeni.lib.wiener_core -> comeni.app.wiener_api.*, comeni.lib.wiener_core.* -> comeni.app.wiener_api, comeni.lib.wiener_core.* -> comeni.app.wiener_api.*
+    exclude comeni.lib.wiener_core -> comeni.lib.comeni_core, comeni.lib.wiener_core -> comeni.lib.comeni_core.*, comeni.lib.wiener_core.* -> comeni.lib.comeni_core, comeni.lib.wiener_core.* -> comeni.lib.comeni_core.*
+    exclude comeni.lib.wiener_core -> comeni.lib.dag_core, comeni.lib.wiener_core -> comeni.lib.dag_core.*, comeni.lib.wiener_core.* -> comeni.lib.dag_core, comeni.lib.wiener_core.* -> comeni.lib.dag_core.*
+    autoLayout TopBottom 110 50
+  }
+
   view library_comeni_vendor of comeni.lib.comeni_vendor {
     title 'Library: comeni-vendor'
     description 'Fetches a tool\'s source into a registry layer, checks it still matches its pin, and pins container images by digest.'
@@ -653,33 +756,43 @@ views {
     exclude * where tag is #crosscutting or tag is #test_support or tag is #migrations
     include comeni.lib.dag_core, comeni.lib.dag_core.*
     group 'Used by' {
-      include comeni.app.mendel_api, comeni.app.wiener_api, comeni.lib.mendel_compiler, comeni.lib.wiener_core
+      include comeni.app.mendel_api, comeni.app.wiener_api, comeni.lib.comeni_report, comeni.lib.mendel_compiler, comeni.lib.wiener_core
     }
     rank source {
-      comeni.app.mendel_api, comeni.app.wiener_api, comeni.lib.mendel_compiler, comeni.lib.wiener_core
+      comeni.app.mendel_api, comeni.app.wiener_api, comeni.lib.comeni_report, comeni.lib.mendel_compiler, comeni.lib.wiener_core
     }
-    style comeni.app.mendel_api, comeni.app.wiener_api, comeni.lib.mendel_compiler, comeni.lib.wiener_core {
+    style comeni.app.mendel_api, comeni.app.wiener_api, comeni.lib.comeni_report, comeni.lib.mendel_compiler, comeni.lib.wiener_core {
       size xsmall
     }
     exclude comeni.lib.dag_core -> comeni.app.mendel_api, comeni.lib.dag_core -> comeni.app.mendel_api.*, comeni.lib.dag_core.* -> comeni.app.mendel_api, comeni.lib.dag_core.* -> comeni.app.mendel_api.*
     exclude comeni.lib.dag_core -> comeni.app.wiener_api, comeni.lib.dag_core -> comeni.app.wiener_api.*, comeni.lib.dag_core.* -> comeni.app.wiener_api, comeni.lib.dag_core.* -> comeni.app.wiener_api.*
+    exclude comeni.lib.dag_core -> comeni.lib.comeni_report, comeni.lib.dag_core -> comeni.lib.comeni_report.*, comeni.lib.dag_core.* -> comeni.lib.comeni_report, comeni.lib.dag_core.* -> comeni.lib.comeni_report.*
     exclude comeni.lib.dag_core -> comeni.lib.mendel_compiler, comeni.lib.dag_core -> comeni.lib.mendel_compiler.*, comeni.lib.dag_core.* -> comeni.lib.mendel_compiler, comeni.lib.dag_core.* -> comeni.lib.mendel_compiler.*
     exclude comeni.lib.dag_core -> comeni.lib.wiener_core, comeni.lib.dag_core -> comeni.lib.wiener_core.*, comeni.lib.dag_core.* -> comeni.lib.wiener_core, comeni.lib.dag_core.* -> comeni.lib.wiener_core.*
     exclude comeni.app.mendel_api -> comeni.lib.dag_core, comeni.app.mendel_api -> comeni.lib.dag_core.*, comeni.app.mendel_api.* -> comeni.lib.dag_core, comeni.app.mendel_api.* -> comeni.lib.dag_core.*
     exclude comeni.app.mendel_api -> comeni.app.wiener_api, comeni.app.mendel_api -> comeni.app.wiener_api.*, comeni.app.mendel_api.* -> comeni.app.wiener_api, comeni.app.mendel_api.* -> comeni.app.wiener_api.*
+    exclude comeni.app.mendel_api -> comeni.lib.comeni_report, comeni.app.mendel_api -> comeni.lib.comeni_report.*, comeni.app.mendel_api.* -> comeni.lib.comeni_report, comeni.app.mendel_api.* -> comeni.lib.comeni_report.*
     exclude comeni.app.mendel_api -> comeni.lib.mendel_compiler, comeni.app.mendel_api -> comeni.lib.mendel_compiler.*, comeni.app.mendel_api.* -> comeni.lib.mendel_compiler, comeni.app.mendel_api.* -> comeni.lib.mendel_compiler.*
     exclude comeni.app.mendel_api -> comeni.lib.wiener_core, comeni.app.mendel_api -> comeni.lib.wiener_core.*, comeni.app.mendel_api.* -> comeni.lib.wiener_core, comeni.app.mendel_api.* -> comeni.lib.wiener_core.*
     exclude comeni.app.wiener_api -> comeni.lib.dag_core, comeni.app.wiener_api -> comeni.lib.dag_core.*, comeni.app.wiener_api.* -> comeni.lib.dag_core, comeni.app.wiener_api.* -> comeni.lib.dag_core.*
     exclude comeni.app.wiener_api -> comeni.app.mendel_api, comeni.app.wiener_api -> comeni.app.mendel_api.*, comeni.app.wiener_api.* -> comeni.app.mendel_api, comeni.app.wiener_api.* -> comeni.app.mendel_api.*
+    exclude comeni.app.wiener_api -> comeni.lib.comeni_report, comeni.app.wiener_api -> comeni.lib.comeni_report.*, comeni.app.wiener_api.* -> comeni.lib.comeni_report, comeni.app.wiener_api.* -> comeni.lib.comeni_report.*
     exclude comeni.app.wiener_api -> comeni.lib.mendel_compiler, comeni.app.wiener_api -> comeni.lib.mendel_compiler.*, comeni.app.wiener_api.* -> comeni.lib.mendel_compiler, comeni.app.wiener_api.* -> comeni.lib.mendel_compiler.*
     exclude comeni.app.wiener_api -> comeni.lib.wiener_core, comeni.app.wiener_api -> comeni.lib.wiener_core.*, comeni.app.wiener_api.* -> comeni.lib.wiener_core, comeni.app.wiener_api.* -> comeni.lib.wiener_core.*
+    exclude comeni.lib.comeni_report -> comeni.lib.dag_core, comeni.lib.comeni_report -> comeni.lib.dag_core.*, comeni.lib.comeni_report.* -> comeni.lib.dag_core, comeni.lib.comeni_report.* -> comeni.lib.dag_core.*
+    exclude comeni.lib.comeni_report -> comeni.app.mendel_api, comeni.lib.comeni_report -> comeni.app.mendel_api.*, comeni.lib.comeni_report.* -> comeni.app.mendel_api, comeni.lib.comeni_report.* -> comeni.app.mendel_api.*
+    exclude comeni.lib.comeni_report -> comeni.app.wiener_api, comeni.lib.comeni_report -> comeni.app.wiener_api.*, comeni.lib.comeni_report.* -> comeni.app.wiener_api, comeni.lib.comeni_report.* -> comeni.app.wiener_api.*
+    exclude comeni.lib.comeni_report -> comeni.lib.mendel_compiler, comeni.lib.comeni_report -> comeni.lib.mendel_compiler.*, comeni.lib.comeni_report.* -> comeni.lib.mendel_compiler, comeni.lib.comeni_report.* -> comeni.lib.mendel_compiler.*
+    exclude comeni.lib.comeni_report -> comeni.lib.wiener_core, comeni.lib.comeni_report -> comeni.lib.wiener_core.*, comeni.lib.comeni_report.* -> comeni.lib.wiener_core, comeni.lib.comeni_report.* -> comeni.lib.wiener_core.*
     exclude comeni.lib.mendel_compiler -> comeni.lib.dag_core, comeni.lib.mendel_compiler -> comeni.lib.dag_core.*, comeni.lib.mendel_compiler.* -> comeni.lib.dag_core, comeni.lib.mendel_compiler.* -> comeni.lib.dag_core.*
     exclude comeni.lib.mendel_compiler -> comeni.app.mendel_api, comeni.lib.mendel_compiler -> comeni.app.mendel_api.*, comeni.lib.mendel_compiler.* -> comeni.app.mendel_api, comeni.lib.mendel_compiler.* -> comeni.app.mendel_api.*
     exclude comeni.lib.mendel_compiler -> comeni.app.wiener_api, comeni.lib.mendel_compiler -> comeni.app.wiener_api.*, comeni.lib.mendel_compiler.* -> comeni.app.wiener_api, comeni.lib.mendel_compiler.* -> comeni.app.wiener_api.*
+    exclude comeni.lib.mendel_compiler -> comeni.lib.comeni_report, comeni.lib.mendel_compiler -> comeni.lib.comeni_report.*, comeni.lib.mendel_compiler.* -> comeni.lib.comeni_report, comeni.lib.mendel_compiler.* -> comeni.lib.comeni_report.*
     exclude comeni.lib.mendel_compiler -> comeni.lib.wiener_core, comeni.lib.mendel_compiler -> comeni.lib.wiener_core.*, comeni.lib.mendel_compiler.* -> comeni.lib.wiener_core, comeni.lib.mendel_compiler.* -> comeni.lib.wiener_core.*
     exclude comeni.lib.wiener_core -> comeni.lib.dag_core, comeni.lib.wiener_core -> comeni.lib.dag_core.*, comeni.lib.wiener_core.* -> comeni.lib.dag_core, comeni.lib.wiener_core.* -> comeni.lib.dag_core.*
     exclude comeni.lib.wiener_core -> comeni.app.mendel_api, comeni.lib.wiener_core -> comeni.app.mendel_api.*, comeni.lib.wiener_core.* -> comeni.app.mendel_api, comeni.lib.wiener_core.* -> comeni.app.mendel_api.*
     exclude comeni.lib.wiener_core -> comeni.app.wiener_api, comeni.lib.wiener_core -> comeni.app.wiener_api.*, comeni.lib.wiener_core.* -> comeni.app.wiener_api, comeni.lib.wiener_core.* -> comeni.app.wiener_api.*
+    exclude comeni.lib.wiener_core -> comeni.lib.comeni_report, comeni.lib.wiener_core -> comeni.lib.comeni_report.*, comeni.lib.wiener_core.* -> comeni.lib.comeni_report, comeni.lib.wiener_core.* -> comeni.lib.comeni_report.*
     exclude comeni.lib.wiener_core -> comeni.lib.mendel_compiler, comeni.lib.wiener_core -> comeni.lib.mendel_compiler.*, comeni.lib.wiener_core.* -> comeni.lib.mendel_compiler, comeni.lib.wiener_core.* -> comeni.lib.mendel_compiler.*
     autoLayout TopBottom 110 50
   }
@@ -922,10 +1035,10 @@ views {
     exclude * where tag is #crosscutting or tag is #test_support or tag is #migrations
     include comeni.lib.wiener_core, comeni.lib.wiener_core.*
     group 'Used by' {
-      include comeni.app.wiener_api
+      include comeni.app.wiener_api, comeni.lib.comeni_report
     }
     rank source {
-      comeni.app.wiener_api
+      comeni.app.wiener_api, comeni.lib.comeni_report
     }
     group 'Uses' {
       include comeni.lib.dag_core
@@ -933,15 +1046,21 @@ views {
     rank sink {
       comeni.lib.dag_core
     }
-    style comeni.app.wiener_api, comeni.lib.dag_core {
+    style comeni.app.wiener_api, comeni.lib.comeni_report, comeni.lib.dag_core {
       size xsmall
     }
     exclude comeni.lib.wiener_core -> comeni.app.wiener_api, comeni.lib.wiener_core -> comeni.app.wiener_api.*, comeni.lib.wiener_core.* -> comeni.app.wiener_api, comeni.lib.wiener_core.* -> comeni.app.wiener_api.*
+    exclude comeni.lib.wiener_core -> comeni.lib.comeni_report, comeni.lib.wiener_core -> comeni.lib.comeni_report.*, comeni.lib.wiener_core.* -> comeni.lib.comeni_report, comeni.lib.wiener_core.* -> comeni.lib.comeni_report.*
     exclude comeni.lib.wiener_core -> comeni.lib.dag_core, comeni.lib.wiener_core -> comeni.lib.dag_core.*, comeni.lib.wiener_core.* -> comeni.lib.dag_core, comeni.lib.wiener_core.* -> comeni.lib.dag_core.*
     exclude comeni.app.wiener_api -> comeni.lib.wiener_core, comeni.app.wiener_api -> comeni.lib.wiener_core.*, comeni.app.wiener_api.* -> comeni.lib.wiener_core, comeni.app.wiener_api.* -> comeni.lib.wiener_core.*
+    exclude comeni.app.wiener_api -> comeni.lib.comeni_report, comeni.app.wiener_api -> comeni.lib.comeni_report.*, comeni.app.wiener_api.* -> comeni.lib.comeni_report, comeni.app.wiener_api.* -> comeni.lib.comeni_report.*
     exclude comeni.app.wiener_api -> comeni.lib.dag_core, comeni.app.wiener_api -> comeni.lib.dag_core.*, comeni.app.wiener_api.* -> comeni.lib.dag_core, comeni.app.wiener_api.* -> comeni.lib.dag_core.*
+    exclude comeni.lib.comeni_report -> comeni.lib.wiener_core, comeni.lib.comeni_report -> comeni.lib.wiener_core.*, comeni.lib.comeni_report.* -> comeni.lib.wiener_core, comeni.lib.comeni_report.* -> comeni.lib.wiener_core.*
+    exclude comeni.lib.comeni_report -> comeni.app.wiener_api, comeni.lib.comeni_report -> comeni.app.wiener_api.*, comeni.lib.comeni_report.* -> comeni.app.wiener_api, comeni.lib.comeni_report.* -> comeni.app.wiener_api.*
+    exclude comeni.lib.comeni_report -> comeni.lib.dag_core, comeni.lib.comeni_report -> comeni.lib.dag_core.*, comeni.lib.comeni_report.* -> comeni.lib.dag_core, comeni.lib.comeni_report.* -> comeni.lib.dag_core.*
     exclude comeni.lib.dag_core -> comeni.lib.wiener_core, comeni.lib.dag_core -> comeni.lib.wiener_core.*, comeni.lib.dag_core.* -> comeni.lib.wiener_core, comeni.lib.dag_core.* -> comeni.lib.wiener_core.*
     exclude comeni.lib.dag_core -> comeni.app.wiener_api, comeni.lib.dag_core -> comeni.app.wiener_api.*, comeni.lib.dag_core.* -> comeni.app.wiener_api, comeni.lib.dag_core.* -> comeni.app.wiener_api.*
+    exclude comeni.lib.dag_core -> comeni.lib.comeni_report, comeni.lib.dag_core -> comeni.lib.comeni_report.*, comeni.lib.dag_core.* -> comeni.lib.comeni_report, comeni.lib.dag_core.* -> comeni.lib.comeni_report.*
     autoLayout TopBottom 110 50
   }
 }

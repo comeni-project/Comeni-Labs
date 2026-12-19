@@ -260,8 +260,9 @@ def test_every_required_frame_path_names_a_file_that_exists():
 
 def test_the_runtime_guard_watches_every_pure_package_a_build_runs():
     """Every closed package a build runs is watched here, or a package moved out of a watched
-    one (the flow engine out of mendel-authoring, #364) runs unwatched. `wiener-core` and
-    `dag-core` are closed too, and no build path reaches them."""
+    one (the flow engine out of mendel-authoring, #364) runs unwatched. `wiener-core`,
+    `dag-core` and `comeni-report` are closed too, and no build path reaches them: the report is
+    made from a pipeline after it is built."""
     from support.purity import CLOSED_PACKAGES
 
-    assert set(CLOSED_PACKAGES) - {"wiener-core", "dag-core"} <= set(_PACKAGES)
+    assert set(CLOSED_PACKAGES) - {"wiener-core", "dag-core", "comeni-report"} <= set(_PACKAGES)

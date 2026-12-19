@@ -105,7 +105,7 @@ def test_frontend_paths_cover_its_files(tmp_path):
 
 def test_the_repository_is_fully_covered():
     files = load_all(ROOT)
-    assert len(files) == 15, sorted(files)
+    assert len(files) == 16, sorted(files)
     assert coverage(ROOT, files) == []
 
 

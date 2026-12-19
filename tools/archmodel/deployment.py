@@ -18,7 +18,7 @@ from comeni_flow.likec4 import quote
 
 ENVIRONMENTS = {
     "development": ("Development", ["docker-compose.yml"]),
-    "production": ("Production", ["docker-compose.yml", "docker-compose.prod.yml"]),
+    "production": ("Production", ["docker-compose.yml", "ops/compose/prod.yml"]),
 }
 """Each environment and the Compose files merged for it. The `forget` and `ollama-rocm` overlays
 change storage and the GPU, not what runs where, so they are not environments."""

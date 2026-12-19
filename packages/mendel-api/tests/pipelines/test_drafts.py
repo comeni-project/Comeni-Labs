@@ -164,6 +164,22 @@ def test_a_kept_draft_reads_back_as_a_pipeline(client, tmp_path):
     assert len(doc["steps"]) == 4
 
 
+def test_a_kept_draft_records_its_tools_and_registry_release(client, monkeypatch):
+    """The report reads `about` from the kept file alone: the tools as the registry describes
+    them, and the release the server follows with what its signature showed."""
+    from mendel_api.services import registry_releases
+
+    monkeypatch.setattr(registry_releases, "status", lambda: registry_releases.FollowStatus(
+        using="v0.9.1", signature="verified"))
+    draft_id = client.post("/api/pipeline/drafts", json={"graph": SPINE}).json()["id"]
+    path = Path(client.post(f"/api/pipeline/drafts/{draft_id}/keep").json()["path"])
+    about = yaml.safe_load(path.read_text())["about"]
+    assert about["tools"]
+    assert all(tool["description"] for tool in about["tools"])
+    assert about["registry"] == {"release": "v0.9.1", "signature": "verified"}
+    assert about["goal"]
+
+
 def test_a_kept_draft_names_the_commit_of_each_layer(client):
     """Plan B, spec §8.2: what is kept says where its registry is fetched, as a CLI build does.
     The stack here is the `registry/` checkout, so its commit is known."""
@@ -407,9 +423,42 @@ def test_a_file_kept_by_an_older_mendel_does_not_empty_the_list(client):
     made = client.post("/api/pipeline/drafts", json={"graph": SPINE}).json()
     client.post(f"/api/pipeline/drafts/{made['id']}/keep")
     kept = drafts._output_root() / made["id"] / "pipeline.yml"
-    kept.write_text(kept.read_text().replace("version: 10\n", "version: 9\n", 1))
+    kept.write_text(kept.read_text().replace("version: 11\n", "version: 10\n", 1))
 
     listed = client.get("/api/pipeline/drafts")
     assert listed.status_code == 200, listed.text
     row = _row(client, made["id"])
     assert row["kept"] is True and row["changed_since_kept"] is True
+
+
+def test_a_download_keeps_a_new_or_changed_draft_and_leaves_a_kept_one_alone(client):
+    """A download is of a kept pipeline, as a run is. One that is as it was kept is not written
+    again: a file somebody opened downloads exactly as it was."""
+    from mendel_api.services import drafts
+
+    made = client.post("/api/pipeline/drafts", json={"graph": SPINE}).json()
+    at = f"/api/pipeline/drafts/{made['id']}"
+    assert client.get(f"{at}/download").status_code == 404
+    assert client.post(f"{at}/download/options").status_code == 200
+    artifact = drafts.artifact_path(made["id"])
+    artifact.write_text(artifact.read_text() + "# as opened\n")
+    assert client.post(f"{at}/download/options").status_code == 200
+    assert artifact.read_text().endswith("# as opened\n")
+
+    shorter = {"nodes": SPINE["nodes"][:3], "edges": SPINE["edges"][:2]}
+    client.put(at, json={"graph": shorter, "expected_revision": 0})
+    assert client.post(f"{at}/download/options").status_code == 200
+    assert not artifact.read_text().endswith("# as opened\n")
+    assert _row(client, made["id"])["changed_since_kept"] is False
+
+
+def test_a_kept_file_this_version_cannot_read_is_kept_again(client):
+    from mendel_api.services import drafts
+
+    made = client.post("/api/pipeline/drafts", json={"graph": SPINE}).json()
+    at = f"/api/pipeline/drafts/{made['id']}"
+    client.post(f"{at}/keep")
+    artifact = drafts.artifact_path(made["id"])
+    artifact.write_text("version: 1\n")
+    assert client.post(f"{at}/download/options").status_code == 200
+    assert artifact.read_text() != "version: 1\n"

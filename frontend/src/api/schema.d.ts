@@ -564,7 +564,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/pipeline/drafts/{draft_id}/decisions": {
+    "/api/pipeline/drafts/{draft_id}/report": {
         parameters: {
             query?: never;
             header?: never;
@@ -572,11 +572,11 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The kept pipeline's decisions, who made them and why, as a printable page
-         * @description The page the bundle carries as `decisions.html` (#619), on its own so the Build page can
-         *     open it. From the kept `pipeline.yml` alone, like the bundle: 404 when nothing is kept.
+         * The kept pipeline's report: what it does, every choice and who made it, what to cite
+         * @description The page the bundle carries as `report.html`, on its own so the Build page can open it,
+         *     with today's date. From the kept `pipeline.yml` alone: 404 when nothing is kept.
          */
-        get: operations["decisionsReport"];
+        get: operations["pipelineReport"];
         put?: never;
         post?: never;
         delete?: never;
@@ -671,6 +671,53 @@ export interface paths {
          * @description Poll one gate. The browser stops asking once `state` leaves `queued`/`running`.
          */
         get: operations["readGate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pipeline/drafts/{draft_id}/download/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * What a download of this pipeline may hold
+         * @description Each choice in the menu's order, with what it would add here or why it cannot.
+         *
+         *     **A `POST`, because it may keep the pipeline.** A download is of a kept one, as a run is: a
+         *     draft never kept, or changed since, is kept now, or refused as `keep` refuses. One that is as it
+         *     was kept is not written again, so a file somebody opened downloads exactly as it was.
+         */
+        post: operations["readDownloadOptions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pipeline/drafts/{draft_id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The kept pipeline as a zip, holding what was chosen
+         * @description `include` repeats, one option each; without it, the options that are on by default.
+         *
+         *     Written as it is sent, so its size costs no disk and little memory. Every file is found and
+         *     checked first: a choice that cannot be met is a 422, never half a zip.
+         */
+        get: operations["downloadPipeline"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3540,6 +3587,30 @@ export interface components {
             minimum?: number | null;
             /** Maximum */
             maximum?: number | null;
+        };
+        /**
+         * DownloadOptionView
+         * @description One choice, as the menu draws it.
+         */
+        DownloadOptionView: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** About */
+            about: string;
+            /** Default */
+            default: boolean;
+            /** Requires */
+            requires: string | null;
+            /** Notice */
+            notice: string;
+            /** Detail */
+            detail: string;
+            /** Bytes */
+            bytes: number;
+            /** Refused */
+            refused: string | null;
         };
         /**
          * DraftChannel
@@ -7646,9 +7717,11 @@ export interface operations {
             };
         };
     };
-    decisionsReport: {
+    pipelineReport: {
         parameters: {
-            query?: never;
+            query?: {
+                format?: "html" | "md";
+            };
             header?: never;
             path: {
                 draft_id: string;
@@ -7663,7 +7736,8 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/html": string;
+                    "text/html": unknown;
+                    "text/markdown": unknown;
                 };
             };
             /** @description The id in the path names nothing. */
@@ -7672,7 +7746,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/html": components["schemas"]["Refusal"];
+                    "application/json": components["schemas"]["Refusal"];
                 };
             };
             /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
@@ -7681,7 +7755,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/html": components["schemas"]["Refusal"];
+                    "application/json": components["schemas"]["Refusal"];
                 };
             };
         };
@@ -7841,6 +7915,88 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    readDownloadOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draft_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownloadOptionView"][];
+                };
+            };
+            /** @description The id in the path names nothing. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    downloadPipeline: {
+        parameters: {
+            query?: {
+                include?: string[] | null;
+            };
+            header?: never;
+            path: {
+                draft_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": unknown;
+                };
+            };
+            /** @description The id in the path names nothing. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
                 };
             };
         };

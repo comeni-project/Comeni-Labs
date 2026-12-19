@@ -63,7 +63,7 @@ def test_a_file_whose_values_moved_is_opened_rebuilt_and_says_what_moved(saved, 
     assert drafts.artifact_path(body["draft_id"]) is None
 
 
-@pytest.mark.parametrize("text", ["- a list\n- not a pipeline\n", "intent: [", "version: 10\n"])
+@pytest.mark.parametrize("text", ["- a list\n- not a pipeline\n", "intent: [", "version: 11\n"])
 def test_what_is_not_a_pipeline_file_is_refused_with_a_reason(clean, client, text):
     refused = client.post("/api/pipeline/drafts/import", json={"text": text})
     assert refused.status_code == 422

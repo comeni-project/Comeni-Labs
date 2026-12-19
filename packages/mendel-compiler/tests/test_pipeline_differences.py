@@ -4,7 +4,7 @@ from comeni_core.artifact.pipeline import Pipeline
 from mendel_compiler import pipeline_file
 from support.paths import FIXTURES
 
-SAVED = FIXTURES / "pipeline-v10" / "pipeline.yml"
+SAVED = FIXTURES / "pipeline-v11" / "pipeline.yml"
 
 
 def _saved() -> Pipeline:

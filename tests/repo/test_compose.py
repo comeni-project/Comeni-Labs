@@ -67,14 +67,14 @@ for _tag in ("!reset", "!override"):
 
 @pytest.fixture(scope="module")
 def prod() -> dict:
-    parsed = yaml.load((ROOT / "docker-compose.prod.yml").read_text(), Loader=_TolerantLoader)
-    assert parsed.get("services"), "docker-compose.prod.yml parsed to no services"
+    parsed = yaml.load((ROOT / "ops/compose/prod.yml").read_text(), Loader=_TolerantLoader)
+    assert parsed.get("services"), "ops/compose/prod.yml parsed to no services"
     return parsed
 
 
 @pytest.fixture(scope="module")
 def prod_text() -> str:
-    return (ROOT / "docker-compose.prod.yml").read_text()
+    return (ROOT / "ops/compose/prod.yml").read_text()
 
 
 def _default_stack(base) -> dict:
@@ -92,7 +92,7 @@ def _overlay_names() -> set[str]:
     Read from the file rather than passed in, because it is asked for inside one assertion and
     a fixture would put it in every signature that does not need it.
     """
-    parsed = yaml.load((ROOT / "docker-compose.prod.yml").read_text(), Loader=_TolerantLoader)
+    parsed = yaml.load((ROOT / "ops/compose/prod.yml").read_text(), Loader=_TolerantLoader)
     return set(parsed["services"])
 
 
@@ -173,7 +173,7 @@ def test_production_runs_every_service_nginx_proxies_to(effective_prod):
 def test_the_telemetry_backend_is_opt_in(base):
     """**`make dev` must not grow a ClickHouse** for somebody working on the forge, and the
     backend must not be a second compose file either — two files drift, which is the argument
-    `docker-compose.prod.yml`'s own header makes about overlays.
+    `ops/compose/prod.yml`'s own header makes about overlays.
 
     A profile is the third option: defined here, started when asked for. `make telemetry`."""
     profiled = {name for name, svc in base["services"].items() if svc.get("profiles")}
@@ -356,7 +356,7 @@ def _database_owners(services: dict) -> dict[str, list[str]]:
 def test_every_database_in_the_base_stack_is_migrated_by_exactly_one_service(base):
     """A database nobody migrates is a stack that comes up green and 500s on the first request.
 
-    `wiener-api` ran `alembic upgrade head` in `docker-compose.prod.yml` **and nowhere else**,
+    `wiener-api` ran `alembic upgrade head` in `ops/compose/prod.yml` **and nowhere else**,
     so `make prod` came up migrated and `make dev` came up with no `run` table. Nothing in the
     stack looked wrong — nine containers healthy — and `/runs` answered with a traceback naming
     `relation "run" does not exist`. The fix is one line of compose; the reason it survived is
@@ -684,7 +684,7 @@ def test_forget_keeps_the_installation(stacks):
 
 
 def test_forget_names_only_services_the_base_has(base):
-    parsed = yaml.load((ROOT / "docker-compose.forget.yml").read_text(), Loader=_TolerantLoader)
+    parsed = yaml.load((ROOT / "ops/compose/forget.yml").read_text(), Loader=_TolerantLoader)
     assert parsed.get("services")
     assert set(parsed["services"]) <= set(base["services"])
 

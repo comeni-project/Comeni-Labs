@@ -37,6 +37,8 @@ components:
       - mendel_api.services.validate
       - mendel_api.services.candidates
       - mendel_api.services.bundle
+      - mendel_api.services.download
+      - mendel_api.routes.download
       - mendel_api.services.lookup
       - mendel_api.services.module_page
   data:

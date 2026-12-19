@@ -11,7 +11,6 @@ import zipfile
 
 import pytest
 from comeni_core.artifact.pipeline import Pipeline
-from comeni_core.plan.draft import DraftChannel, DraftEdge, DraftGraph, DraftNode
 from comeni_core.plan.tiers import InputForm
 from mendel_api.services import bundle
 from mendel_compiler import pipeline_file, readme
@@ -21,11 +20,9 @@ from mendel_compiler.emit import TEST_SAMPLESHEET
 from mendel_compiler.emit import test_profile_missing as missing_examples
 from mendel_compiler.emit import test_samplesheet as samplesheet_of
 from mendel_resolver import layers
-from mendel_resolver.materialise import goal_of, ir_of
 from support.paths import ROOT
+from support.star_pipeline import star_pipeline
 
-STAR = "nf-core/star/align@2.7.11b"
-GENOME = "nf-core/star/genomegenerate@2.7.11b"
 RUN_TEST = "nextflow run . -profile test,docker"
 
 
@@ -34,27 +31,9 @@ def stack():
     return layers.load(ROOT / "registry")
 
 
-def _graph(with_index: bool) -> DraftGraph:
-    """STAR with a per-sample GTF, so the pipeline takes a samplesheet. Built with its index,
-    every input has a public example; given a prebuilt index, `genome.index.star` has none."""
-    nodes = [DraftNode(id="align", contract_id=STAR)]
-    edges = []
-    if with_index:
-        nodes.insert(0, DraftNode(id="index", contract_id=GENOME))
-        edges = [DraftEdge(from_node="index", from_port="index", to_node="align",
-                           to_port="index")]
-    return DraftGraph(nodes=nodes, edges=edges, channels=[
-        DraftChannel(ports=("align.gtf",), grain="sample", why="each sample has its own GTF")])
-
-
-def _built(graph: DraftGraph, stack) -> Pipeline:
-    return Pipeline.of(ir_of(graph, stack), stack.registry, stack.vocabulary,
-                       stack.measurements, stack.paths, goal=goal_of(graph, stack))
-
-
 @pytest.fixture(scope="module")
 def runnable(stack) -> Pipeline:
-    pipeline = _built(_graph(with_index=True), stack)
+    pipeline = star_pipeline(stack, with_index=True)
     assert pipeline.input_form is InputForm.SAMPLESHEET
     assert missing_examples(pipeline) == []
     return pipeline
@@ -62,7 +41,7 @@ def runnable(stack) -> Pipeline:
 
 @pytest.fixture(scope="module")
 def untestable(stack) -> Pipeline:
-    pipeline = _built(_graph(with_index=False), stack)
+    pipeline = star_pipeline(stack, with_index=False)
     assert pipeline.input_form is InputForm.SAMPLESHEET
     assert missing_examples(pipeline), "a prebuilt index was expected to lack test data"
     return pipeline

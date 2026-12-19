@@ -177,7 +177,10 @@ constructor of a `DataProfile`, and `tests/guards/test_construction.py` holds th
 builds one: delete that call and `profile: {sample_name: ...}` builds cleanly, which is how it was
 watched failing.
 
-**A person's files are read where they are, never copied** (#511). Comeni reads only under the
+**A person's files are read where they are: Comeni never copies them into itself** (#511), which
+would only cost time and disk. A download the person asks for may carry them, if they tick the data
+([choose what to download](../how-to/pipelines/build.md#download-the-pipeline)); it is streamed from
+where the files lie, and nothing is written on the server. Comeni reads only under the
 installation's data roots, mounted read-only, and every path is resolved and checked (`MI0221`).
 To measure a sample it reads at most the first 4 MB of each file. An analysis's data
 (`analysis_data`) keeps the folders ticked, the files by path, the samples by name and what was

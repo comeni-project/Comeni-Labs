@@ -29,10 +29,10 @@ def configuration(tmp_path, production=False, token="", extra_env=None, forget=F
     env.update(extra_env or {})
     cmd = ["docker", "compose", "--env-file", str(dotenv), "-f", str(ROOT / "docker-compose.yml")]
     if production:
-        cmd += ["-f", str(ROOT / "docker-compose.prod.yml")]
+        cmd += ["-f", str(ROOT / "ops/compose/prod.yml")]
     if forget:
         # Last, as the Makefile passes it: `COMENI_MEMORY=forget` (#619).
-        cmd += ["-f", str(ROOT / "docker-compose.forget.yml")]
+        cmd += ["-f", str(ROOT / "ops/compose/forget.yml")]
     return subprocess.run(
         cmd + ["--profile", "*", "config", "--format", "json"],
         env=env,

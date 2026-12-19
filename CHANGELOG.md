@@ -15,6 +15,8 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 ## [Unreleased]
 
+## [0.0.4] - 2026-12-19
+
 ### comeni-ai
 
 - **An agent core** (`comeni_ai.agent`): a closed set of typed events (what was said, text,
@@ -34,13 +36,38 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
   `arq mendel_agent.ai_worker.AIWorkerSettings`. Compose and the image use them. URLs, operations
   and stored data are unchanged.
 
+### comeni-report
+
+- **The pipeline report** (new, pure): one page per pipeline for a reader who is not in
+  informatics — heads-ups, the data, a diagram of the steps, every choice grouped by who made
+  it, tools and versions, a methods paragraph, references and the saved pipeline attached. HTML
+  that prints to PDF, or Markdown. It replaces the decisions page (#619) and keeps its
+  guarantees.
+
 ### comeni-core
+
+- **A streaming zip** (`comeni_core.zipstream`): an archive written as it is sent, the same bytes for
+  the same files, with a `SHA256SUMS`. A file that changes on the way breaks the download.
+
+- **`pipeline.yml` is version 11**: a descriptive `about` block records each tool as the
+  registry describes it, the registry release and its signature, and the goal and data in
+  words, so the file alone explains itself. Nothing emitted changes. Files at version 10 are
+  refused: build them again.
 
 - **The registry layer manifest** (`comeni_core.registry_manifest`, #661): the layer's digest and
   one per piece of code, as the canonical bytes a registry release signs; `mendel manifest
   --registry <layer> --tag <tag> --commit <sha>` writes it.
 
 ### mendel-api
+
+- **Choose what a download holds**: `GET /api/pipeline/drafts/{id}/download?include=…`, and its
+  choices at `POST …/download/options`. Each choice is one `DownloadOption` class. Samples and
+  references can travel with the pipeline, named by relative path. The zip a run is sent is unchanged.
+
+- **`/pipeline/drafts/{id}/report`** (`pipelineReport`, `?format=md`) serves the kept
+  pipeline's report, and the bundle carries it as `report.html`. `/drafts/{id}/decisions` and
+  `decisions.html` are gone. A kept pipeline records `about`, with the release followed and its
+  signature.
 
 - **The builder runs on the agent core**, prompt `builder.agent.v8`: the answer is plain text,
   so it streams, and the `reply` tool is gone. A conversation is recorded as `agent_event` rows,
@@ -124,7 +151,23 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
   startup) opens updates. Settings → Forge: wait before proposing (3 days), proposals at once (3),
   tools never proposed, tools held.
 
+### mendel-compiler
+
+- **`run.sh`**: a downloaded pipeline runs with only Docker, Nextflow included, at the version
+  Comeni runs and pinned by digest.
+
+### wiener-api
+
+- **A finished run's results as a zip**: `GET /api/runs/{id}/results.zip`, with the run's report.
+
 ### frontend
+
+- **Download** replaces Zip and Report beside the pipeline file: tick the pipeline, a Docker-only
+  script, samples, references, the report, or a run's results. It is there whenever the pipeline
+  builds; before, a kept pipeline lost it when the page was reloaded.
+
+- **Report** beside a kept pipeline's file and in a run's header open the pipeline report in a
+  new tab; it replaces **Decisions**.
 
 - **The forge's screen**: a dashboard of proposals by state, and a proposal page with what changed
   upstream, the contract (each AI or registry choice marked with its reason; Accept, Change,
@@ -134,6 +177,16 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
   permission, failure and *changed the pipeline* cards (with the file's diff and Revoke); an input
   with `@` for steps and settings, `/` commands, the model, the mode and a ring for how full the
   context is; messages waiting to be sent, with Withdraw and Send now.
+- **Run → Outputs shows a file's whole path again**: the map fits the chosen file's step and every
+  step before it, in a taller panel. It opened at full size on one step, so a ten-step pipeline
+  showed two cards and the lit path ran off screen.
+
+### Documentation and repository
+
+- **A smaller repository root**: the Compose variants are `ops/compose/prod.yml`, `forget.yml` and
+  `ollama-rocm.yml`, the design boards are in `docs/boards/` (not published), and Ruff's settings are
+  in `pyproject.toml`. Make targets are unchanged; anyone passing `-f docker-compose.prod.yml` by
+  hand must use the new path.
 
 ## [0.0.3] - 2026-12-08
 

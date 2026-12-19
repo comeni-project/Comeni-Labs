@@ -21,7 +21,7 @@ simple flags rather than a help parser; follow their documented commands.
 
 | Tool | Entry point | Reads or checks | Writes and limitations |
 |---|---|---|---|
-| [check_links.py](check_links.py) | `make links` | Local Markdown links in docs, repository entry points, `.github/` and `.design/`. | Reports missing targets; excludes historical notes/plans and exempts ignored generated docs. It does not check external URLs or anchors. |
+| [check_links.py](check_links.py) | `make links` | Local Markdown links in docs, repository entry points and `.github/`. | Reports missing targets; excludes historical notes/plans and exempts ignored generated docs. It does not check external URLs or anchors. |
 | [check_doc_paths.py](check_doc_paths.py) | `make doc-paths` | Backticked source paths in the agent brief, current-work note and invariants. | Reports unresolved paths; recognizes the documentation location map. It does not scan every document. |
 | [check_doc_sizes.py](check_doc_sizes.py) | `make doc-sizes` | Line budgets for `CLAUDE.md` and `docs/notes/now.md`. | Reports over-budget files without modifying them. |
 | [check_reference.py](check_reference.py) | `make docs` | Documented model fields, CLI coverage, egress counts and executable rule examples. | Reports disagreements with code. Requires the registry and workspace dependencies; it does not verify every architecture claim. |

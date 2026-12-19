@@ -2,7 +2,7 @@
 
 These files configure the browser's reverse proxy and the optional local telemetry backend.
 Service definitions and mounts live in [docker-compose.yml](../docker-compose.yml);
-[docker-compose.prod.yml](../docker-compose.prod.yml) supplies production overrides.
+[compose/](compose/) holds the variants added to it: production, forget mode and AMD GPUs.
 
 | Configuration | Consumer | Responsibility |
 |---|---|---|

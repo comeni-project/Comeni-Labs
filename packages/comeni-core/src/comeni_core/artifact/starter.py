@@ -16,7 +16,7 @@ class Starter(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    version: Literal[10] = 10
+    version: Literal[11] = 11
     intent: Intent
     facts: Facts
 

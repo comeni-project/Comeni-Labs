@@ -39,7 +39,7 @@ frontend/dist/
 # Editor settings and agent-created worktrees.
 .vscode
 # Prevent nested agent repositories from being added as gitlinks.
-.claude/worktrees/
+/.claude/
 
 # Mendel's local workspace and Compose runtime state.
 /workspace/
@@ -48,12 +48,12 @@ frontend/dist/
 
 # Generated design previews. Keep .dc.html artboards, partials, and canvas metadata.
 # Add each preview explicitly; a broad HTML pattern would also hide authored sources.
-/.design/comeni-visual-directions.html
-/.design/w2-mockups/wiener-w2-screens.html
-/.design/runs-board/runs-board.html
-/.design/forge-registry-boards.html
-/.design/living-pipeline/living-pipeline.html
-/.design/hybrid/comeni-labs-hybrid.html
+/docs/boards/comeni-visual-directions.html
+/docs/boards/w2-mockups/wiener-w2-screens.html
+/docs/boards/runs-board/runs-board.html
+/docs/boards/forge-registry-boards.html
+/docs/boards/living-pipeline/living-pipeline.html
+/docs/boards/hybrid/comeni-labs-hybrid.html
 
 # JetBrains checkout settings.
 .idea/

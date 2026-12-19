@@ -33,9 +33,9 @@ describe("OpenFile", () => {
     const posted = vi.fn();
     const router = at({ status: 201, body: { draft_id: "d1", session_id: "s1", kept: false,
                                              differences: ["align.threads: 4 in the file, 8 now"] } }, posted);
-    choose("version: 10\n");
+    choose("version: 11\n");
     await waitFor(() => expect(router.state.location.pathname).toBe("/a/d1/build"));
-    expect(posted).toHaveBeenCalledWith({ text: "version: 10\n", name: "" });
+    expect(posted).toHaveBeenCalledWith({ text: "version: 11\n", name: "" });
     expect(router.state.location.state).toEqual({ differences: ["align.threads: 4 in the file, 8 now"] });
   });
 

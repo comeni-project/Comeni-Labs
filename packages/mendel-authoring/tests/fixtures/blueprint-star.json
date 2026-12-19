@@ -30,7 +30,7 @@
   ]
  },
  "pipeline": {
-  "version": 10,
+  "version": 11,
   "intent": {
    "want": [
     "counts.matrix"

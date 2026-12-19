@@ -51,13 +51,13 @@ make dev-down
 ## Forget mode
 
 `COMENI_MEMORY=forget` in `.env` makes `make dev`, `make prod` and their `-down` targets add
-`docker-compose.forget.yml` last. PostgreSQL, Redis and ClickHouse keep their data in `tmpfs`.
+`ops/compose/forget.yml` last. PostgreSQL, Redis and ClickHouse keep their data in `tmpfs`.
 Mendel's drafts, forge and workspace, and Wiener's run directory, move to `.run/forget/`, which
 Make empties before start and after stop. Named volumes are not referenced, so kept data
 survives a switch. Wiener's run directory stays a host path, at the same absolute path inside
 and outside the container, because the host Docker daemon mounts task folders by that path.
 Plain `docker compose` does not read the setting: pass `-f docker-compose.yml -f
-docker-compose.forget.yml` yourself. [Install and open the app](../install.md) describes this
+ops/compose/forget.yml` yourself. [Install and open the app](../install.md) describes this
 for users.
 
 ## Safety
@@ -78,7 +78,7 @@ make prod
 make prod-down
 ```
 
-`docker-compose.prod.yml` overlays the development compose file. Set a nonempty
+`ops/compose/prod.yml` overlays the development compose file. Set a nonempty
 `WIENER_API_TOKEN` before startup. The proxy does not present it here, because the web port is
 public: a person enters it in the browser. Only the web port is published; application source comes
 from the image while registry, drafts and workspace remain writable. See the

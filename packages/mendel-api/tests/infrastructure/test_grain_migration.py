@@ -2,7 +2,6 @@
 
 import importlib.util
 
-import pytest
 from support.paths import ROOT
 
 _PATH = ROOT / "packages/mendel-api/migrations/versions/e6c4a2f8b913_grain.py"
@@ -52,37 +51,31 @@ tenth = importlib.util.module_from_spec(_spec_10)
 _spec_10.loader.exec_module(tenth)
 
 
-def test_a_session_saved_at_version_9_still_opens():
+def test_a_session_saved_at_version_9_moves_to_10():
     """Version 10 adds only `CallArg.pad`, left out when 0 (#507): the version moves, nothing
-    else does, and a blueprint at another version is left for its reader to refuse."""
+    else does, and a blueprint at another version is left for its reader to refuse. Checked on
+    the JSON: version 11 (the report's `about`) has no upgrader — nobody had sessions to carry,
+    so a version-10 session no longer opens, which is what version 11 decided."""
     import json
-
-    from mendel_authoring.blueprint import Blueprint
 
     current = json.loads((ROOT / "packages/mendel-authoring/tests/fixtures/blueprint-star.json")
                          .read_text())
+    at_10 = {**current, "pipeline": {**current["pipeline"], "version": 10}}
     saved = {**current, "pipeline": {**current["pipeline"], "version": 9}}
-    with pytest.raises(ValueError, match="MD0207"):
-        Blueprint.model_validate(saved)
-    assert Blueprint.model_validate(tenth.upgrade_blueprint_9_to_10(saved)) == (
-        Blueprint.model_validate(current))
+    assert tenth.upgrade_blueprint_9_to_10(saved) == at_10
     eighth = {**current, "pipeline": {**current["pipeline"], "version": 8}}
     assert tenth.upgrade_blueprint_9_to_10(eighth) is eighth
     assert tenth.upgrade_blueprint_9_to_10({}) == {}
 
 
-def test_a_session_saved_before_grain_still_opens():
-    """A blueprint is a whole `pipeline.yml`; one at version 8 is refused by today's reader, so
-    the session holding it would not open (Task 1 review)."""
+def test_a_session_saved_before_grain_takes_grain():
+    """A blueprint is a whole `pipeline.yml`; the grain upgrader gives every channel a grain
+    (Task 1 review). Checked on the JSON, for the reason above."""
     import json
 
-    from mendel_authoring.blueprint import Blueprint
-
     old = json.loads((ROOT / "packages/mendel-api/tests/fixtures/blueprint-v8.json").read_text())
-    upgraded = tenth.upgrade_blueprint_9_to_10(
-        second.upgrade_pipeline_authoring_session_1_to_2(old))
-    blueprint = Blueprint.model_validate(upgraded)
-    assert {c.grain.value for c in blueprint.pipeline.channels} == {"study", "sample"}
+    upgraded = second.upgrade_pipeline_authoring_session_1_to_2(old)
+    assert {c["grain"] for c in upgraded["pipeline"]["channels"]} == {"study", "sample"}
 
 
 def test_a_forged_type_and_port_take_grain():

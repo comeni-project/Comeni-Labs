@@ -1,0 +1,26 @@
+# comeni-report in the architecture model (architecture/). Plain words; every module in one component.
+kind: library
+part: shared
+title: comeni-report
+description: Turns a saved pipeline, and a run if there is one, into one readable report page.
+pure: true
+components:
+  facts:
+    title: Facts
+    description: Everything the report states, worked out once, with internal ideas in plain words.
+    modules: [comeni_report.facts, comeni_report.wording]
+  sections:
+    title: Sections
+    description: One class per heading; each says what it has to say, or nothing, and numbers its tables.
+    modules: [comeni_report.sections, comeni_report.sections.base, comeni_report.sections.heads_up,
+              comeni_report.sections.inputs, comeni_report.sections.steps,
+              comeni_report.sections.choices, comeni_report.sections.changes,
+              comeni_report.sections.settings, comeni_report.sections.tools,
+              comeni_report.sections.run, comeni_report.sections.methods,
+              comeni_report.sections.references, comeni_report.sections.rerun,
+              comeni_report.sections.closing]
+  render:
+    title: Renderers
+    description: Lays the sections out as one self-contained HTML page or as Markdown.
+    modules: [comeni_report.build, comeni_report.render, comeni_report.render.html,
+              comeni_report.render.markdown]

@@ -17,6 +17,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import NamedTuple
 
+from comeni_core.artifact.about import RegistryNote, about_of
 from comeni_core.artifact.pipeline import AiChoice, AiProvenance, Pipeline, Why
 from comeni_core.diagnostics import coded
 from comeni_core.goal.asked import Goal
@@ -577,6 +578,24 @@ def keep(draft_id: str, *, by: str = "", ai: AiProvenance | None = None) -> Path
     return out / "pipeline.yml"
 
 
+def up_to_date(draft_id: str) -> bool:
+    """Whether what `keep` wrote is this draft as it stands, and can still be read. Raises
+    `KeyError` for an unknown draft."""
+    with session_scope() as session:
+        row = session.get(PipelineDraft, draft_id)
+        if row is None:
+            raise KeyError(draft_id)
+        kept, graph = row.kept_graph, DraftGraph.model_validate(row.graph)
+    artifact = artifact_path(draft_id)
+    if artifact is None or kept != fingerprint(graph):
+        return False
+    try:
+        pipeline_file.load(artifact)
+    except ValueError:
+        return False  # kept by an older Mendel (MD0207): keeping it again rewrites it
+    return True
+
+
 def fingerprint(graph: DraftGraph) -> str:
     """The graph's content, as a digest: what *changed since kept* compares (issue 277)."""
     canonical = canonical_json(graph.model_dump(mode="json"))
@@ -697,6 +716,19 @@ def _materialised(draft_id: str, stored: "Stored", stack, *, by: str,
     from mendel_api.services import session as authoring_session
 
     chosen = authoring_session.ai_choices_for_draft(draft_id)
-    return pipeline.model_copy(update={"ai_choices": [
+    pipeline = pipeline.model_copy(update={"ai_choices": [
         AiChoice(node=c["node"], what=c["what"], reviewed=c["reviewed"]) for c in chosen]}) \
         if chosen else pipeline
+    # **What the report needs, recorded in the file** (the pipeline report): the tools as this
+    # registry describes them and the release followed, so a later report needs no registry.
+    return pipeline.model_copy(update={"about": about_of(
+        pipeline, stack.tools, stack.vocabulary, _registry_note())})
+
+
+def _registry_note() -> RegistryNote:
+    """The release this server follows and what its signature showed; a checkout that is not
+    a release has none to show."""
+    from mendel_api.services import registry_releases
+
+    followed = registry_releases.status()
+    return RegistryNote(release=followed.using, signature=followed.signature or "not applicable")

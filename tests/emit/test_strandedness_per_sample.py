@@ -9,7 +9,7 @@ from support.paths import ROOT
 
 pytestmark = pytest.mark.slow
 
-STARTER = """version: 10
+STARTER = """version: 11
 intent:
   want: [counts.matrix]
   constraints: {varies: [strandedness]}

@@ -457,8 +457,13 @@
   ],
   [
    "GET",
-   "/api/pipeline/drafts/{draft_id}/decisions",
-   "decisionsReport"
+   "/api/pipeline/drafts/{draft_id}/download",
+   "downloadPipeline"
+  ],
+  [
+   "POST",
+   "/api/pipeline/drafts/{draft_id}/download/options",
+   "readDownloadOptions"
   ],
   [
    "GET",
@@ -474,6 +479,11 @@
    "POST",
    "/api/pipeline/drafts/{draft_id}/keep",
    "keepDraft"
+  ],
+  [
+   "GET",
+   "/api/pipeline/drafts/{draft_id}/report",
+   "pipelineReport"
   ],
   [
    "POST",

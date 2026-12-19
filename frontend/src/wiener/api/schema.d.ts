@@ -181,6 +181,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run_id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The pipeline report for this run, with how the run went
+         * @description The report Mendel serves for a kept pipeline, made here from the artifact this run used
+         *     (Wiener's own copy, §12) and the run's folded state. **404 when the artifact's
+         *     `pipeline.yml` cannot be read** — unlike `/overview` (A192): a report is the pipeline
+         *     explained, and without the pipeline there is nothing to explain.
+         */
+        get: operations["runReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run_id}/tasks": {
         parameters: {
             query?: never;
@@ -326,6 +349,27 @@ export interface paths {
          *     filter you can forget is a leak.
          */
         get: operations["readResults"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/results.zip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Everything a finished run published, and its report, as a zip
+         * @description Written as it is sent, so its size costs no disk. A run that has not finished is a 409: its
+         *     files may still be changing, and a half-written one would break the zip.
+         */
+        get: operations["downloadResults"];
         put?: never;
         post?: never;
         delete?: never;
@@ -730,7 +774,10 @@ export interface components {
         };
         /** Body_uploadArtifact */
         Body_uploadArtifact: {
-            /** Bundle */
+            /**
+             * Bundle
+             * Format: binary
+             */
             bundle: string;
             /**
              * Name
@@ -1327,6 +1374,11 @@ export interface components {
              * @default 0
              */
             total: number;
+            /**
+             * Bytes
+             * @default 0
+             */
+            bytes: number;
             /** Published */
             published: boolean;
         };
@@ -2158,6 +2210,40 @@ export interface operations {
             };
         };
     };
+    runReport: {
+        parameters: {
+            query?: {
+                format?: "html" | "md";
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": unknown;
+                    "text/markdown": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     readTasks: {
         parameters: {
             query?: {
@@ -2316,6 +2402,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ResultsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    downloadResults: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": unknown;
                 };
             };
             /** @description Validation Error */

@@ -17,6 +17,7 @@ runtime import or establish that every module is placed well.
 |---|---|---|---|
 | `comeni-core` | Declared contracts and vocabularies, goals, decisions, IR, saved artifacts, egress shapes and settings declarations. Interfaces are the typed models and their validators. | None. | AI, vendor, resolver, compiler, authoring, both API packages and Wiener core. |
 | `dag-core` | Domain-neutral graph nodes, edges and layout arithmetic in `dag_core/graph.py` and `layout.py`. | None. | Compiler, both APIs and Wiener core. |
+| `comeni-report` | The pipeline report: facts from a saved pipeline (and a run), one class per section, HTML and Markdown renderers. | `comeni-core`, `wiener-core`, `dag-core`, Jinja2. | Mendel API (kept pipeline, bundle) and Wiener API (a run). |
 | `comeni-inspect` | Record/outcome shapes, bounded codec reading, inspection runner, wire format and conformance harness. `comeni-inspect` is the subprocess entry point. | None. | Mendel API; registry codec, format and measure pieces also import its record/outcome shapes. |
 | `comeni-ai` | Provider configuration and transport, response validation, closed choices, chat, prompt-file loading and recorded transports. Callers supply domain prompts and reply models. Calls go **out** to a model. | Core. | Mendel API, Mendel agent and the deprecated compatibility wrapper. |
 | `comeni-vendor` | Fetching module source and checking content pins through `ops.py`; `cli.py` exposes `comeni-vendor`. | Core. | Its own CLI; no other package in this workspace yet. |

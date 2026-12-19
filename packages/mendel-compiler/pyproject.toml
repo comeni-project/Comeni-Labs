@@ -1,6 +1,6 @@
 [project]
 name = "mendel-compiler"
-version = "0.0.3"
+version = "0.0.4"
 requires-python = ">=3.12"
 description = "Pipeline IR to Nextflow DSL2, validation gates, and the mendel CLI"
 license = "Apache-2.0"
@@ -21,7 +21,7 @@ classifiers = [
 # Lower bounds, no caps — see mendel-resolver's manifest and docs/guides/releasing.md.
 dependencies = [
   "dag-core>=0.0.1",
-  "comeni-core>=0.0.1",
+  "comeni-core>=0.0.4",
   "mendel-resolver>=0.0.1",
   "comeni-inspect>=0.0.1",
   "pydantic>=2.9",

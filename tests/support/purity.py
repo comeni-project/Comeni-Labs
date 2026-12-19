@@ -62,6 +62,10 @@ CLOSED_PACKAGES = {
         # The settings codec (#618, operator 2026-12-07): Fernet seals secrets in memory and does
         # no network or file I/O. Shared here so Wiener and Mendel seal with one implementation.
         "cryptography",
+        # The download archive (`zipstream`, 2026-12-19): a zip built in memory from bytes and
+        # files already named to it. Neither opens a connection. Shared here for the same reason.
+        "io",
+        "zipfile",
     },
     "mendel-resolver": {
         "collections",
@@ -110,6 +114,27 @@ CLOSED_PACKAGES = {
         "mendel_authoring",
         "hashlib",
         "json",
+    },
+    # The pipeline report (2026-12-18). `jinja2` and `markupsafe` render the page from templates
+    # shipped in the package, with autoescape on, as `mendel-compiler`'s pages already do; `base64`
+    # embeds the pipeline file in the page; `html` and `re` escape and shape text. Stdlib or
+    # template engines, no transport and no clock: the report is made from its inputs alone.
+    "comeni-report": {
+        "base64",
+        "collections",
+        "collections.abc",
+        "datetime",
+        "html",
+        "pathlib",
+        "re",
+        "typing",
+        "pydantic",
+        "jinja2",
+        "markupsafe",
+        "comeni_core",
+        "wiener_core",
+        "dag_core",
+        "comeni_report",
     },
     # The flow engine both of Mendel's conversations are declared on (forge MVP 3, #364).
     "comeni-flow": {

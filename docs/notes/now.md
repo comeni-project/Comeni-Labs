@@ -8,12 +8,12 @@ cites its entry; the long form is in [the archive](journal/archive/).
 
 ## Where the work is
 
-- **Released:** 0.0.1, 0.0.2 and 0.0.3 (12-06 to 12-08). Unreleased on `main`: the forge
-  rework (#524), the `mendel-agent` package (#660), signed registry releases (#661). (12-18)
+- **Released:** 0.0.1 to 0.0.4 (12-06 to 12-19). 0.0.4 holds the forge rework (#524), the
+  `mendel-agent` package (#660), signed registry releases (#661), the pipeline report
+  (`comeni-report`, schema 11), and the Download menu, whose `run.sh` needs only Docker. (12-19)
 - **Next: case studies.** The operator uses the app on real analyses to find where it is hard;
   each hardship becomes an issue. (12-18)
-- **The PI's requests (#619) are built** (forget mode, a testable zip, a decisions report); the
-  walk is not done. Remote runs (#618) shipped in 0.0.2; their real walks wait on budget (#645).
+- **The PI's requests (#619) are built** (forget mode, a testable zip, the report, a Docker-only download); the download is walked. Remote runs (#618) shipped in 0.0.2; their real walks wait on budget (#645).
 - **Open:** the builder chat's quality (#497, #501–#503), the redesign's phone walk (#521–#523),
   one overview instead of the LikeC4 model (#659); later #599, #579, #83.
 - **Walks run on GPT** through the ChatGPT subscription (#457), not local models. (11-10)

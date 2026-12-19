@@ -12,6 +12,7 @@ model {
   comeni.app.mendel_api -[imports]-> comeni.lib.comeni_core
   comeni.app.mendel_api -[imports]-> comeni.lib.comeni_flow
   comeni.app.mendel_api -[imports]-> comeni.lib.comeni_inspect
+  comeni.app.mendel_api -[imports]-> comeni.lib.comeni_report
   comeni.app.mendel_api -[imports]-> comeni.lib.comeni_vendor
   comeni.app.mendel_api -[imports]-> comeni.lib.dag_core
   comeni.app.mendel_api -[imports]-> comeni.lib.mendel_authoring
@@ -19,10 +20,14 @@ model {
   comeni.app.mendel_api -[imports]-> comeni.lib.mendel_forge
   comeni.app.mendel_api -[imports]-> comeni.lib.mendel_resolver
   comeni.app.wiener_api -[imports]-> comeni.lib.comeni_core
+  comeni.app.wiener_api -[imports]-> comeni.lib.comeni_report
   comeni.app.wiener_api -[imports]-> comeni.lib.dag_core
   comeni.app.wiener_api -[imports]-> comeni.lib.wiener_core
   comeni.lib.comeni_ai -[imports]-> comeni.lib.comeni_core
   comeni.lib.comeni_flow -[imports]-> comeni.lib.comeni_core
+  comeni.lib.comeni_report -[imports]-> comeni.lib.comeni_core
+  comeni.lib.comeni_report -[imports]-> comeni.lib.dag_core
+  comeni.lib.comeni_report -[imports]-> comeni.lib.wiener_core
   comeni.lib.comeni_vendor -[imports]-> comeni.lib.comeni_core
   comeni.lib.mendel_authoring -[imports]-> comeni.lib.comeni_core
   comeni.lib.mendel_compiler -[imports]-> comeni.lib.comeni_core

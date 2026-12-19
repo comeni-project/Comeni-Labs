@@ -48,7 +48,7 @@ resolves differently as it changes.
 ## The file
 
 ```yaml
-version: 10
+version: 11
 
 intent:                        # what was wanted
   want: [counts.matrix]
@@ -155,6 +155,7 @@ Model: `comeni_core.artifact.pipeline.Pipeline`
 | `ai_choices` | what the builder agent chose, by step (`chose <tool>`, `set <setting> to <value>`), and whether a person reviewed it as it stands; left out when the agent chose nothing. Never a reason to refuse keeping; a reviewed choice counts as a person's answer when rules are learned |
 | `emitted` | the files that were written, each by digest |
 | `gate` | the strongest gate this pipeline actually passed |
+| `about` | what the pipeline report needs from the registry: each tool's name, description, homepage and citation, the registry release and its signature, and the goal in words; left out when the pipeline was built without it |
 | `input_form` | what a laboratory must supply at run time |
 
 Each is described below.
@@ -460,6 +461,15 @@ Only `--gate test` runs the tools on data. Conformance, `nextflow lint`, `-previ
 Requiring `test` to publish was considered and rejected — minutes, Docker and network per
 publish is too high a floor — so the file carries the evidence instead and a curator may
 decline a pipeline that never ran the gate which checks wiring.
+
+### `about`
+
+**What the report reads, so the file explains itself.** Written when the pipeline is built: each
+tool a step uses, as the registry describes it (name, description, homepage, citation), the
+registry release with what its signature showed, and what was asked for in words. Nothing
+reads it to build or run the pipeline, and editing it changes no generated file. It is a
+snapshot, like the layer digests: a report made later, even by a server with no registry,
+describes the tools this pipeline was built with.
 
 ### `ai`
 

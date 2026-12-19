@@ -15,7 +15,7 @@ from mendel_api.db import session_scope
 from mendel_api.models import AnalysisData, PipelineDraft
 from mendel_api.refusals import REFUSES
 from mendel_api.services.data import roots, rule, sheet, standard
-from mendel_api.services.data.bindings import Bindings, bind
+from mendel_api.services.data.bindings import Bindings, for_draft
 from mendel_api.services.data.kinds import Reader
 from mendel_api.services.data.rule import Fix, Rule
 from mendel_api.services.data.summary import summary
@@ -586,21 +586,9 @@ def join_sheet(draft_id: str, body: SheetIn) -> SheetJoined:
 def read_bindings(draft_id: str) -> Bindings:
     """Each input the kept pipeline declares, answered by type from the samples and references,
     or `missing` with why. Built now, never stored: the browser sends it to Wiener."""
-    from comeni_core import yaml_strict
-    from comeni_core.artifact.pipeline import Pipeline
-
-    from mendel_api.services import drafts as draft_service
-
     with session_scope() as db:
         _draft(db, draft_id)
-        row = db.get(AnalysisData, draft_id)
-        samples = list(row.samples or []) if row else []
-        references = list(row.references or []) if row else []
-        columns = dict(row.columns or {}) if row else {}
-    path = draft_service.artifact_path(draft_id)
-    pipeline = (Pipeline.model_validate(yaml_strict.load(path))
-                if path is not None and path.is_file() else None)
-    return bind(pipeline, samples, references, columns)
+    return for_draft(draft_id)[1]
 
 
 @router.delete("/{draft_id}/fixes/{index}", operation_id="undoDataFix",

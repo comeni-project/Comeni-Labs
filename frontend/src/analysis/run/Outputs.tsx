@@ -92,6 +92,8 @@ export function Outputs({ draftId, runId, live }: { draftId: string; runId: stri
   const filtered = kinds.size + steps.size + only.size > 0 || resultsOnly || !!q;
   const clear = () => { setKinds(new Set()); setSteps(new Set()); setOnly(new Set()); setResultsOnly(false); setFind(""); };
   const cur = files.find((f) => keyOf(f) === picked) ?? made[0] ?? files[0];
+  /** The chosen file's way through the pipeline: its step and every step its inputs came from. */
+  const path = cur ? [...upstream(stepOf(cur), edges), stepOf(cur)] : null;
 
   const groups = useMemo(() => {
     if (by === "step") {
@@ -227,7 +229,7 @@ export function Outputs({ draftId, runId, live }: { draftId: string; runId: stri
                    canvas={<RunCanvas draftId={draftId} runId={runId} nodes={run.graph.data?.nodes ?? []} inferred={run.graph.data?.inferred} samples={samples.length}
                                       live={live} selected={stepOf(cur)}
                                       onSelect={(id) => id && setSteps((was) => toggle(was, id))}
-                                      lit={[...upstream(stepOf(cur), edges), stepOf(cur)]} focus={stepOf(cur)} fit={false} />}
+                                      lit={path} fitTo={path} fit={false} />}
                    onPick={(f) => setPicked(keyOf(f))} />
         )}
       </div>
@@ -315,7 +317,7 @@ function Preview({ runId, file, step, nameOf, sample, edges, files, stepOf, samp
         </span>
       </div>
       <div className="flex flex-col gap-[10px] px-4 py-3 border-b border-line-soft">
-        <div data-testid="outputs-pipeline" className="relative h-[260px] flex flex-col rounded-panel border border-line-soft overflow-hidden">{canvas}</div>
+        <div data-testid="outputs-pipeline" className="relative h-[360px] flex flex-col rounded-panel border border-line-soft overflow-hidden">{canvas}</div>
         <div className="grid grid-cols-[74px_minmax(0,1fr)] gap-x-[10px] gap-y-1 text-[12px]">
           <span className="text-ink-3">Made from</span>
           <span className="flex flex-wrap gap-1">

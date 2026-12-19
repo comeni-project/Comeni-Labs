@@ -1,0 +1,913 @@
+# This pipeline, in full. Read it; edit it; then rebuild the Nextflow from it:
+#
+#     mendel emit pipeline.yml --out .
+#
+# Every value carries a `why:` — the tier it exited at, who settled it, which registry layer
+# it came from, and the citation behind it. That is the point of the file: one place that
+# answers "what settings does this pipeline use, and why".
+#
+# `intent:` and `facts:` are INERT to `mendel emit`. They are the input to *resolution*, and
+# the facts emission needs are already materialised into `channels[].meta`, so editing `want:`
+# or a measurement changes nothing until `mendel upgrade` re-resolves against a registry.
+#
+# `emitted.from_digest` is the digest of everything above it. Nextflow runs `main.nf`, not
+# this file — that digest is what notices if you edit here and forget to re-emit.
+
+version: 11
+intent:
+  want:
+  - counts.matrix
+  constraints:
+    required_states:
+    - type_id: counts.matrix
+      states:
+      - gene_level
+    params: []
+facts:
+  inputs:
+  - type_id: fastq.reads
+    name: null
+    states: []
+  - type_id: annotation.gtf
+    name: null
+    states: []
+  - type_id: genome.fasta
+    name: null
+    states: []
+  measurements:
+  - measurement: n_samples
+    value: 12
+    source: said
+    by: null
+  - measurement: paired
+    value: true
+    source: said
+    by: null
+  - measurement: read_length
+    value: 150
+    source: said
+    by: null
+  - measurement: strandedness
+    value: reverse
+    source: said
+    by: null
+registry:
+  layers:
+  - name: comeni-registry-examples
+    digest: sha256:b9357ea8ddcccc4869b9155e98b7463a6f52c8aafb2476386a46d8dc97c176d7
+    source: https://github.com/comeni-project/comeni-registry
+    commit: 47f1a51c61e832be3f8e548b33985e7ee5b30b4b
+    dirty: false
+  displaced: []
+  unverified: []
+ai:
+  available: []
+  used: []
+steps:
+- id: trimgalore
+  module:
+    contract_id: nf-core/trimgalore@2.3.0
+    digest: sha256:a37b4765e36b8d50c6ef39fcb3dc714a95fc3f28ca1f1588be3125044ba6823b
+    container: community.wave.seqera.io/library/trim-galore:2.3.0--6a38a479b4972363@sha256:51c7ccb48048e4b08bcbc60796d9be8e41cda648dba02e8710f71c1b74f008d8
+  process: TRIMGALORE
+  include: modules/nf-core/trimgalore/main
+  why:
+    tier: 2
+    source: resolver
+    reason: uncontested — nothing else in this stack fills trimming
+    premise: []
+    for_value: nf-core/trimgalore@2.3.0
+    axis_reason: ''
+    from_layer: comeni-registry-examples
+    displaced_layer: null
+    review_level: none
+  presence:
+    tier: 1
+    source: resolver
+    reason: nf-core/star/align@2.7.11b requires 'fastq.reads' here
+    premise: []
+    for_value: null
+    axis_reason: ''
+    from_layer: null
+    displaced_layer: null
+    review_level: none
+  ext_args:
+    template: ''
+    why:
+      tier: 1
+      source: resolver
+      reason: this contract declares no flags its module always needs
+      premise: []
+      for_value: ''
+      axis_reason: ''
+      from_layer: null
+      displaced_layer: null
+      review_level: none
+  inputs:
+  - port: reads
+    source: null
+    channel: reads
+    gather: false
+    states: []
+  call:
+  - ports:
+    - reads
+    literal: null
+    empty_width: null
+    from_setting: null
+    join: null
+    why: null
+  settings: []
+- id: star_genomegenerate
+  module:
+    contract_id: nf-core/star/genomegenerate@2.7.11b
+    digest: sha256:21fe5fb4665f95fcc042c7486bbd95b5a5ac1851da4ae2bdda81ac63f4ebbffc
+    container: community.wave.seqera.io/library/htslib_samtools_star_gawk:ae438e9a604351a4@sha256:4a468118dbd7491a69bf9813c68233afa8558d1f3380fd8cab03e0e3d3135190
+  process: STAR_GENOMEGENERATE
+  include: modules/nf-core/star/genomegenerate/main
+  why:
+    tier: 2
+    source: resolver
+    reason: uncontested — nothing else in this stack fills index_building
+    premise: []
+    for_value: nf-core/star/genomegenerate@2.7.11b
+    axis_reason: ''
+    from_layer: comeni-registry-examples
+    displaced_layer: null
+    review_level: none
+  presence:
+    tier: 1
+    source: resolver
+    reason: nf-core/star/align@2.7.11b requires 'genome.index.star' here
+    premise: []
+    for_value: null
+    axis_reason: ''
+    from_layer: null
+    displaced_layer: null
+    review_level: none
+  ext_args:
+    template: ''
+    why:
+      tier: 1
+      source: resolver
+      reason: this contract declares no flags its module always needs
+      premise: []
+      for_value: ''
+      axis_reason: ''
+      from_layer: null
+      displaced_layer: null
+      review_level: none
+  inputs:
+  - port: fasta
+    source: null
+    channel: fasta
+    gather: false
+    states: []
+  - port: gtf
+    source: null
+    channel: gtf
+    gather: false
+    states: []
+  call:
+  - ports:
+    - fasta
+    literal: null
+    empty_width: null
+    from_setting: null
+    join: null
+    why: null
+  - ports:
+    - gtf
+    literal: null
+    empty_width: null
+    from_setting: null
+    join: null
+    why: null
+  settings:
+  - name: memory
+    value: null
+    via: directive
+    key: null
+    template: '{value} GB'
+    why:
+      tier: 3
+      source: resolver
+      reason: decided at run time by rule param:index_building:memory from genome_length measured
+        in the pipeline by comeni/measure/genome_length_fai@1.0.0; where no row applies, the tool's
+        own value
+      premise:
+      - id: genome_length
+        value: null
+        origin: unmeasured
+        by: comeni/measure/genome_length_fai@1.0.0
+      for_value: null
+      axis_reason: ''
+      from_layer: null
+      displaced_layer: null
+      review_level: advisory
+    at_run:
+      facts:
+      - measurement: genome_length
+        meta_key: genome_length
+        source: measured
+        measured_by: comeni/measure/genome_length_fai@1.0.0
+      rule: param:index_building:memory
+      rows:
+      - then: null
+        takes: genome_length
+        transform:
+        - op: multiply
+          by: 1.0e-08
+        - op: add
+          by: 1.0
+        - op: round
+        - op: at_least
+          by: 2.0
+        integer: true
+      fallback: null
+      fallback_reason: 'left to the tool: without a value it uses its own'
+      fallback_is: tool
+  - name: sa_index_nbases
+    value: null
+    via: ext
+    key: args
+    template: --genomeSAindexNbases {value}
+    why:
+      tier: 3
+      source: resolver
+      reason: decided at run time by rule param:index_building:sa_index_nbases from genome_length
+        measured in the pipeline by comeni/measure/genome_length_fai@1.0.0; where no row applies,
+        the tool's own value
+      premise:
+      - id: genome_length
+        value: null
+        origin: unmeasured
+        by: comeni/measure/genome_length_fai@1.0.0
+      for_value: null
+      axis_reason: ''
+      from_layer: null
+      displaced_layer: null
+      review_level: advisory
+    at_run:
+      facts:
+      - measurement: genome_length
+        meta_key: genome_length
+        source: measured
+        measured_by: comeni/measure/genome_length_fai@1.0.0
+      rule: param:index_building:sa_index_nbases
+      rows:
+      - then: null
+        takes: genome_length
+        transform:
+        - op: log2
+        - op: divide
+          by: 2.0
+        - op: subtract
+          by: 1.0
+        - op: at_most
+          by: 14.0
+        - op: round
+        integer: true
+      fallback: null
+      fallback_reason: 'left to the tool: without a value it uses its own'
+      fallback_is: tool
+- id: star_align
+  module:
+    contract_id: nf-core/star/align@2.7.11b
+    digest: sha256:431e3c2bb1985887497d72a5dc35ec12bad4775063ece7e0ba86a30098eb2fb6
+    container: community.wave.seqera.io/library/htslib_samtools_star_gawk:ae438e9a604351a4@sha256:4a468118dbd7491a69bf9813c68233afa8558d1f3380fd8cab03e0e3d3135190
+  process: STAR_ALIGN
+  include: modules/nf-core/star/align/main
+  why:
+    tier: 3
+    source: resolver
+    reason: 'rule implementation:alignment where read_length is 150, asserted, not measured: STAR''s
+      seed-and-extend search is built for long reads and is nf-core/rnaseq''s default aligner; the
+      index cost it pays back over reads this length; Dobin et al. 2013, doi:10.1093/bioinformatics/bts635'
+    premise:
+    - id: read_length
+      value: 150
+      origin: asserted
+    for_value: nf-core/star/align@2.7.11b
+    axis_reason: read length determines which aligner is appropriate; Dobin et al. 2013, doi:10.1093/bioinformatics/bts635
+    from_layer: comeni-registry-examples
+    displaced_layer: null
+    review_level: advisory
+  presence:
+    tier: 1
+    source: resolver
+    reason: nf-core/samtools/sort@1.24 requires 'alignment.bam' here
+    premise: []
+    for_value: null
+    axis_reason: ''
+    from_layer: null
+    displaced_layer: null
+    review_level: none
+  ext_args:
+    template: --readFilesCommand zcat
+    why:
+      tier: 1
+      source: resolver
+      reason: 'The reads reaching STAR in this registry are gzipped, and STAR reads plain text unless
+        told otherwise. Stated as a premise about the *reads* rather than as a fact about TrimGalore,
+        which is how it was written before: one goal edit — declaring the reads already trimmed —
+        removes TrimGalore from the pipeline while this flag survives, and the old reason then named
+        a module that was not there. Audit A82. **Where this is false it is actively wrong and nothing
+        here will catch it**: a laboratory supplying uncompressed trimmed reads needs this removed.
+        Expressing that as a condition is issue #39''s `when`-expressiveness problem, not this field''s.'
+      premise: []
+      for_value: --readFilesCommand zcat
+      axis_reason: ''
+      from_layer: null
+      displaced_layer: null
+      review_level: none
+  inputs:
+  - port: reads
+    source: trimgalore.reads
+    channel: null
+    gather: false
+    states:
+    - trimmed
+  - port: index
+    source: star_genomegenerate.index
+    channel: null
+    gather: false
+    states: []
+  - port: gtf
+    source: null
+    channel: gtf
+    gather: false
+    states: []
+  call:
+  - ports:
+    - reads
+    literal: null
+    empty_width: null
+    from_setting: null
+    join: null
+    why: null
+  - ports:
+    - index
+    literal: null
+    empty_width: null
+    from_setting: null
+    join: null
+    why: null
+  - ports:
+    - gtf
+    literal: null
+    empty_width: null
+    from_setting: null
+    join: null
+    why: null
+  - ports: []
+    literal: null
+    empty_width: null
+    from_setting: star_ignore_sjdbgtf
+    join: null
+    why: null
+  settings:
+  - name: memory
+    value: null
+    via: directive
+    key: null
+    template: '{value} GB'
+    why:
+      tier: 3
+      source: resolver
+      reason: decided at run time by rule param:alignment:memory from genome_length measured in the
+        pipeline by comeni/measure/genome_length_fai@1.0.0; where no row applies, the tool's own value
+      premise:
+      - id: genome_length
+        value: null
+        origin: unmeasured
+        by: comeni/measure/genome_length_fai@1.0.0
+      for_value: null
+      axis_reason: ''
+      from_layer: null
+      displaced_layer: null
+      review_level: advisory
+    at_run:
+      facts:
+      - measurement: genome_length
+        meta_key: genome_length
+        source: measured
+        measured_by: comeni/measure/genome_length_fai@1.0.0
+      rule: param:alignment:memory
+      rows:
+      - then: null
+        takes: genome_length
+        transform:
+        - op: multiply
+          by: 1.0e-08
+        - op: add
+          by: 1.0
+        - op: round
+        - op: at_least
+          by: 2.0
+        integer: true
+      fallback: null
+      fallback_reason: 'left to the tool: without a value it uses its own'
+      fallback_is: tool
+      meta: meta2
+  - name: seq_platform
+    value: null
+    via: ext
+    key: args
+    template: --outSAMattrRGline 'ID:${meta.id}' 'SM:${meta.id}' 'PL:{value}'
+    why:
+      tier: 4
+      source: resolver
+      reason: nothing decided 'seq_platform'; selected the first of 1 candidates without judgement
+        — please review
+      premise: []
+      for_value: null
+      axis_reason: ''
+      from_layer: null
+      displaced_layer: null
+      review_level: required
+  - name: star_ignore_sjdbgtf
+    value: false
+    via: positional
+    key: null
+    template: null
+    why:
+      tier: 2
+      source: resolver
+      reason: 'Align *with* the annotation. The GTF is routed into this module, and ignoring it would
+        discard the splice-junction information a spliced aligner exists to use. A laboratory aligning
+        against a genome whose annotation it does not trust wants this true. Audit A91: it was a hardcoded
+        `false` in the call, outside the tier ladder and answerable by nobody, because no route reached
+        a bare `val`.'
+      premise: []
+      for_value: false
+      axis_reason: ''
+      from_layer: comeni-registry-examples
+      displaced_layer: null
+      review_level: none
+- id: samtools_sort
+  module:
+    contract_id: nf-core/samtools/sort@1.24
+    digest: sha256:0d2289d475a91da36dcf0d916f33813e5713637117dd7f8469c057f1554d83a6
+    container: community.wave.seqera.io/library/htslib_samtools:1.24--d697cfb9dce007cd@sha256:a55ddea590e567a91df592300a960aa534cfc1bd16e7623e3938ec21f4f3df15
+  process: SAMTOOLS_SORT
+  include: modules/nf-core/samtools/sort/main
+  why:
+    tier: 2
+    source: resolver
+    reason: uncontested — nothing else in this stack fills bam_sorting
+    premise: []
+    for_value: nf-core/samtools/sort@1.24
+    axis_reason: ''
+    from_layer: comeni-registry-examples
+    displaced_layer: null
+    review_level: none
+  presence:
+    tier: 1
+    source: resolver
+    reason: nf-core/subread/featurecounts@2.1.1 requires 'alignment.bam' here
+    premise: []
+    for_value: null
+    axis_reason: ''
+    from_layer: null
+    displaced_layer: null
+    review_level: none
+  ext_args:
+    template: ''
+    why:
+      tier: 1
+      source: resolver
+      reason: this contract declares no flags its module always needs
+      premise: []
+      for_value: ''
+      axis_reason: ''
+      from_layer: null
+      displaced_layer: null
+      review_level: none
+  inputs:
+  - port: bam
+    source: star_align.bam
+    channel: null
+    gather: false
+    states: []
+  call:
+  - ports:
+    - bam
+    literal: null
+    empty_width: null
+    from_setting: null
+    join: null
+    why: null
+  - ports: []
+    literal: null
+    empty_width: 3
+    from_setting: null
+    join: null
+    why:
+      tier: 1
+      source: resolver
+      reason: the reference is only needed to write CRAM; this emits BAM
+      premise: []
+      for_value: null
+      axis_reason: ''
+      from_layer: null
+      displaced_layer: null
+      review_level: none
+  - ports: []
+    literal: null
+    empty_width: null
+    from_setting: index_format
+    join: null
+    why: null
+  settings:
+  - name: index_format
+    value: bai
+    via: positional
+    key: null
+    template: null
+    why:
+      tier: 2
+      source: resolver
+      reason: BAI, not CSI. Every downstream tool in this spine reads BAI and it is nf-core's own
+        default; CSI is required only for chromosomes above 512 Mbp, which no reference this registry
+        supports has. A laboratory working on such a genome must change this, which is why it is a
+        decision somebody can answer rather than a string in the call. Audit A91.
+      premise: []
+      for_value: bai
+      axis_reason: ''
+      from_layer: comeni-registry-examples
+      displaced_layer: null
+      review_level: none
+- id: subread_featurecounts
+  module:
+    contract_id: nf-core/subread/featurecounts@2.1.1
+    digest: sha256:858123594e33cd57e5cc778974cb2e0ea94f0b0b991f2103705cf47c580106db
+    container: quay.io/biocontainers/subread:2.1.1--h577a1d6_0@sha256:a0f7ea960dd0f55240b330b5c4515388a493e266a7b427d6a59a39164bc14865
+  process: SUBREAD_FEATURECOUNTS
+  include: modules/nf-core/subread/featurecounts/main
+  why:
+    tier: 2
+    source: resolver
+    reason: uncontested — nothing else in this stack fills quantification
+    premise: []
+    for_value: nf-core/subread/featurecounts@2.1.1
+    axis_reason: ''
+    from_layer: comeni-registry-examples
+    displaced_layer: null
+    review_level: none
+  presence:
+    tier: 1
+    source: resolver
+    reason: the goal asks for counts.matrix
+    premise: []
+    for_value: null
+    axis_reason: ''
+    from_layer: null
+    displaced_layer: null
+    review_level: none
+  ext_args:
+    template: ''
+    why:
+      tier: 1
+      source: resolver
+      reason: this contract declares no flags its module always needs
+      premise: []
+      for_value: ''
+      axis_reason: ''
+      from_layer: null
+      displaced_layer: null
+      review_level: none
+  inputs:
+  - port: bam
+    source: samtools_sort.bam
+    channel: null
+    gather: false
+    states:
+    - coordinate_sorted
+  - port: annotation
+    source: null
+    channel: gtf
+    gather: false
+    states: []
+  call:
+  - ports:
+    - bam
+    - annotation
+    literal: null
+    empty_width: null
+    from_setting: null
+    join: broadcast
+    why: null
+  settings:
+  - name: min_mqs
+    value: 0
+    via: ext
+    key: args
+    template: -Q {value}
+    why:
+      tier: 2
+      source: resolver
+      reason: featureCounts' own documented default, so declaring it changes no number — it makes
+        the mapping-quality threshold part of the record instead of part of the tool. featureCounts
+        discards reads below it, so a laboratory comparing two runs needs it written down, and a laboratory
+        that raises it is making a real change to which reads are counted.
+      premise: []
+      for_value: 0
+      axis_reason: ''
+      from_layer: comeni-registry-examples
+      displaced_layer: null
+      review_level: none
+- id: samtools_faidx
+  module:
+    contract_id: nf-core/samtools/faidx@1.24
+    digest: sha256:dc5bfc9d2ebff37efd761c730561aea2143ee5114b8e4d01fe22e9019d79091e
+    container: community.wave.seqera.io/library/htslib_samtools:1.24--d697cfb9dce007cd@sha256:a55ddea590e567a91df592300a960aa534cfc1bd16e7623e3938ec21f4f3df15
+  process: SAMTOOLS_FAIDX
+  include: modules/nf-core/samtools/faidx/main
+  why:
+    tier: 2
+    source: resolver
+    reason: uncontested — nothing else in this stack fills fasta_indexing
+    premise: []
+    for_value: nf-core/samtools/faidx@1.24
+    axis_reason: ''
+    from_layer: comeni-registry-examples
+    displaced_layer: null
+    review_level: none
+  presence:
+    tier: 1
+    source: resolver
+    reason: comeni/measure/genome_length_fai@1.0.0 requires 'genome.fai' here
+    premise: []
+    for_value: null
+    axis_reason: ''
+    from_layer: null
+    displaced_layer: null
+    review_level: none
+  ext_args:
+    template: ''
+    why:
+      tier: 1
+      source: resolver
+      reason: this contract declares no flags its module always needs
+      premise: []
+      for_value: ''
+      axis_reason: ''
+      from_layer: null
+      displaced_layer: null
+      review_level: none
+  inputs:
+  - port: fasta
+    source: null
+    channel: fasta
+    gather: false
+    states: []
+  call:
+  - ports:
+    - fasta
+    - fai
+    literal: null
+    empty_width: null
+    from_setting: null
+    join: broadcast
+    why: null
+  - ports: []
+    literal: null
+    empty_width: null
+    from_setting: get_sizes
+    join: null
+    why: null
+  settings:
+  - name: get_sizes
+    value: false
+    via: positional
+    key: null
+    template: null
+    why:
+      tier: 2
+      source: resolver
+      reason: The chromosome sizes file is a by-product nothing in this registry reads; the .fai carries
+        the same lengths in its second column.
+      premise: []
+      for_value: false
+      axis_reason: ''
+      from_layer: comeni-registry-examples
+      displaced_layer: null
+      review_level: none
+  input_states:
+  - port: fai
+    state: 'off'
+    reason: 'off: not switched on'
+    by: router
+- id: measure_genome_length_fai
+  module:
+    contract_id: comeni/measure/genome_length_fai@1.0.0
+    digest: sha256:81e72094af6460b0a33296939f575705364b27d064af568416df7085a294525a
+    container: quay.io/biocontainers/python:3.12.12@sha256:4cc84261c4b7a77a23cfbaa5b5316416a507b42ac8cde330b002631666d99ca2
+  process: MEASURE_GENOME_LENGTH_FAI
+  include: modules/comeni/measure/genome_length_fai/main
+  why:
+    tier: 2
+    source: resolver
+    reason: uncontested — nothing else in this stack fills measurement
+    premise: []
+    for_value: comeni/measure/genome_length_fai@1.0.0
+    axis_reason: ''
+    from_layer: null
+    displaced_layer: null
+    review_level: none
+  presence:
+    tier: 1
+    source: resolver
+    reason: measures genome_length in the run, for star_align.memory; measures genome_length in the
+      run, for star_genomegenerate.memory; measures genome_length in the run, for star_genomegenerate.sa_index_nbases
+    premise: []
+    for_value: null
+    axis_reason: ''
+    from_layer: null
+    displaced_layer: null
+    review_level: none
+  ext_args:
+    template: ''
+    why:
+      tier: 1
+      source: resolver
+      reason: this contract declares no flags its module always needs
+      premise: []
+      for_value: ''
+      axis_reason: ''
+      from_layer: null
+      displaced_layer: null
+      review_level: none
+  inputs:
+  - port: data
+    source: samtools_faidx.fai
+    channel: null
+    gather: false
+    states: []
+  call:
+  - ports:
+    - data
+    literal: null
+    empty_width: null
+    from_setting: null
+    join: null
+    why: null
+  settings: []
+channels:
+- name: gtf
+  param: gtf
+  why: null
+  grain: study
+  columns:
+  - gtf
+  type_id: annotation.gtf
+  params:
+  - gtf
+  expression: 'Channel.fromPath(params.gtf, checkIfExists: true).map { gtf -> [ [id: gtf.baseName],
+    gtf ] }'
+  meta: []
+  test_data:
+  - https://raw.githubusercontent.com/nf-core/test-datasets/72a702d346833d5523bc40d032323ea548603b00/reference/genes.gtf
+- name: reads
+  param: input
+  why: null
+  grain: sample
+  columns:
+  - reads_1
+  - reads_2
+  type_id: fastq.reads
+  params:
+  - input
+  expression: '( params.input instanceof List ? Channel.of([ [id: ''test''], params.input.collect
+    { file(it, checkIfExists: true) } ]) : Channel.fromFilePairs(params.input, checkIfExists: true).map
+    { id, reads -> [ [id: id], reads ] } )'
+  meta:
+  - key: single_end
+    value: false
+    why:
+      tier: 1
+      source: said
+      reason: asserted in the goal; no profiling run established it; Conesa et al. 2016, doi:10.1186/s13059-016-0881-8
+        — Whether the library was sequenced paired-end
+      premise: []
+      for_value: false
+      axis_reason: ''
+      from_layer: null
+      displaced_layer: null
+      review_level: none
+  - key: strandedness
+    value: reverse
+    why:
+      tier: 1
+      source: said
+      reason: asserted in the goal; no profiling run established it; Signal et al. 2022, doi:10.1186/s12859-022-04572-7
+        — Library strandedness
+      premise: []
+      for_value: reverse
+      axis_reason: ''
+      from_layer: null
+      displaced_layer: null
+      review_level: none
+  test_data:
+  - https://raw.githubusercontent.com/nf-core/test-datasets/72a702d346833d5523bc40d032323ea548603b00/testdata/GSE110004/SRR6357070_1.fastq.gz
+  - https://raw.githubusercontent.com/nf-core/test-datasets/72a702d346833d5523bc40d032323ea548603b00/testdata/GSE110004/SRR6357070_2.fastq.gz
+- name: fasta
+  param: fasta
+  why: null
+  grain: study
+  columns:
+  - fasta
+  type_id: genome.fasta
+  params:
+  - fasta
+  expression: 'Channel.fromPath(params.fasta, checkIfExists: true).map { f -> [ [id: f.baseName],
+    f ] }'
+  meta: []
+  test_data:
+  - https://raw.githubusercontent.com/nf-core/test-datasets/72a702d346833d5523bc40d032323ea548603b00/reference/genome.fasta
+  meta_at_run:
+  - measurement: genome_length
+    meta_key: genome_length
+    type_id: genome.fasta
+    measured_at: measure_genome_length_fai
+    measured_port: genome_length
+decisions:
+- key: star_align.seq_platform
+  subject: seq_platform
+  reason: nothing decided 'seq_platform'; selected the first of 1 candidates without judgement — please
+    review
+  confidence: 0.0
+  resolved_by: flag-only
+  tier: 4
+  model_override_by: ''
+  kind: param
+  candidates:
+  - null
+  chosen: null
+  model_override: null
+  human_override: null
+  override_reason: ''
+emitted:
+  schema_version: 11
+  files:
+  - name: main.nf
+    digest: sha256:3dbcf9feaf32d06f74c92d28f5076e6c5d5e04b2539f919af7c1c73b8dae7f94
+  - name: modules/comeni/measure/genome_length_fai/main.nf
+    digest: sha256:559e1db8765af6245c19512147fe51080d45573ca000f5b852f02d915de5ee26
+  - name: modules/comeni/measure/genome_length_fai/resources/usr/bin/comeni-measure-genome-length-fai
+    digest: sha256:35e4b49462172a1d10b627cab4d2ddc1f3a493622fc0135550507ea68de10167
+  - name: modules/comeni/measure/genome_length_fai/resources/usr/bin/comeni_measure/comeni_inspect/__init__.py
+    digest: sha256:d5506f886a68fea749dd7689b726d77462b8ffd0303664606e771267efd7767b
+  - name: modules/comeni/measure/genome_length_fai/resources/usr/bin/comeni_measure/comeni_inspect/core.py
+    digest: sha256:6710ea72f0fc97344e309ff9649e11ff0b2823dc4a6ba715107bb36c76ce2ac9
+  - name: modules/comeni/measure/genome_length_fai/resources/usr/bin/comeni_measure/comeni_inspect/measure_cli.py
+    digest: sha256:155149752da48156ae322d14603e743adf930d374ec18a288962e8de42e26a65
+  - name: modules/comeni/measure/genome_length_fai/resources/usr/bin/comeni_measure/comeni_inspect/outcome.py
+    digest: sha256:3842d4a20541c0b043740adc26a697aa6f910d785d5732d2f19aeb1a132d6881
+  - name: modules/comeni/measure/genome_length_fai/resources/usr/bin/comeni_measure/comeni_inspect/records.py
+    digest: sha256:4813df42a7af1f3b348bde6ddcd3e904f336bf798d361e4b1b8a50f52ca904c2
+  - name: modules/comeni/measure/genome_length_fai/resources/usr/bin/comeni_measure/comeni_inspect/stream.py
+    digest: sha256:da8a53c7052514057429d424815000619a4596f052407a12c451a9799ed12564
+  - name: modules/comeni/measure/genome_length_fai/resources/usr/bin/comeni_measure/pieces/measures/genome_length_fai/fai.py
+    digest: sha256:84ca06b02950cd0e9ae063704879962755c8c2b807da2911940a9ce6da21392a
+  - name: nextflow.config
+    digest: sha256:8108ef592302040e4d16fff8f5ba32bcdbdc8487fecfbdb7d2ac08b81f087dbe
+  from_digest: sha256:295560fc2ebe31d6f284c375fcd455cdbebefcb80a5be13b1e3099cb23b4bb15
+gate: null
+about:
+  tools:
+  - id: nf-core/samtools
+    name: SAMtools
+    description: Utilities for working with read alignments in SAM, BAM and CRAM. Here it sorts and
+      indexes the alignments an aligner produces, and indexes the reference genome.
+    homepage: http://www.htslib.org/
+    cite: doi:10.1093/bioinformatics/btp352
+  - id: nf-core/star
+    name: STAR
+    description: An aligner that maps sequencing reads to a large reference genome, such as the human
+      genome. Here it builds the genome index and aligns RNA-seq reads to it.
+    homepage: https://github.com/alexdobin/STAR
+    cite: doi:10.1093/bioinformatics/bts635
+  - id: nf-core/subread
+    name: Subread (featureCounts)
+    description: featureCounts counts the mapped reads that fall on genomic features such as genes
+      and exons, turning RNA-seq or DNA-seq alignments into a table of counts per feature.
+    homepage: http://bioinf.wehi.edu.au/featureCounts/
+    cite: doi:10.1093/bioinformatics/btt656
+  - id: nf-core/trimgalore
+    name: Trim Galore
+    description: Trims adapters and low-quality bases from FASTQ reads, wrapping Cutadapt and FastQC,
+      with extra handling for MspI-digested RRBS libraries.
+    homepage: https://www.bioinformatics.babraham.ac.uk/projects/trim_galore/
+    cite: null
+  registry:
+    signature: not applicable
+  goal:
+  - 'gene counts matrix: A table with one row per gene or transcript and one column per sample, where
+    each cell is the number of reads counted. This is the usual starting point for differential expression.'
+  inputs:
+  - sequencing reads (FASTQ)
+  - gene annotation (GTF)
+  - reference genome (FASTA)
+input_form: samplesheet

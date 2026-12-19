@@ -37,6 +37,11 @@ a model's contribution must remain visible and reviewable.
 - Specs and plans live in `docs/superpowers/specs/` and `docs/superpowers/plans/`.
   Ground them in existing code. Tick completed steps, record deviations, and archive finished
   documents beside them. Do not backfill old plans.
+- Abstract by default and follow good object-oriented design. Where something comes in kinds, or
+  will gain more, give each kind a class behind a shared interface and list it in one registry.
+  Callers loop over the registry and never branch on a kind. Keep each class to one
+  responsibility, prefer composition to deep inheritance, and extend an existing abstraction
+  before adding another. Audit a plan's abstractions before building it.
 - Execute the agreed plan yourself. Subagents are for review or design when requested,
   rather than the default implementation workflow.
 - If the work grows to roughly twice the estimate, explain the cause and revised cost.
@@ -54,7 +59,7 @@ Read [the invariants](docs/explanation/invariants.md) for rationale; verify impl
 claims in source and guards before repeating them.
 
 - Pure packages (`comeni-core`, `comeni-flow`, `mendel-resolver`, `mendel-compiler`,
-  `mendel-authoring`, `wiener-core`, `dag-core`) do not perform network I/O. Keep adapters outside them.
+  `mendel-authoring`, `wiener-core`, `dag-core`, `comeni-report`) do not perform network I/O. Keep adapters outside them.
   Static and runtime purity guards provide partial coverage, not a security sandbox.
   Wiener receives time as an event rather than reading the clock inside its fold.
 - Registry proposals require human approval. Runtime resolution reads declared data;
@@ -75,9 +80,10 @@ claims in source and guards before repeating them.
 - Models are reached by API key, local endpoint or subscription sign-in. Self-hosting must retain the same
   construction capabilities and reproducible output. Telemetry is opt-in and off by default.
 - Data reaches a model only through declared payloads. A pipeline never holds a path, sample
-  name or file content. Files are read in place under the data roots and never copied; facts
-  about them are derived, not logged. The agent's model may read sample names, and stored model
-  replies are kept: inspect egress and retention code before making privacy claims.
+  name or file content. Files are read in place under the data roots, never copied into Comeni;
+  only a download the person asked for may carry them. Facts about them are derived, not logged.
+  The agent's model may read sample names, and stored model replies are kept: inspect egress and
+  retention code before making privacy claims.
 
 ## Documentation and public claims
 
@@ -115,8 +121,9 @@ compliance, call data anonymised, or promise cloud data handling that has not be
 | Sample inspection subprocesses | `packages/comeni-inspect/` |
 | Run-state fold / execution API and worker | `packages/wiener-core/`, `packages/wiener-api/` |
 | Shared graph layout / browser application | `packages/dag-core/`, `frontend/` |
+| The pipeline report: facts, one class per section, HTML and Markdown | `packages/comeni-report/` |
 | Architecture diagrams (LikeC4, C4 levels; `make architecture`) | `architecture/`, `packages/*/architecture.yml`, `tools/archmodel/` |
-| Services, images and developer commands | `docker-compose.yml`, `docker-compose.prod.yml`, `Dockerfile`, `Makefile` |
+| Services, images and developer commands | `docker-compose.yml`, `ops/compose/prod.yml`, `Dockerfile`, `Makefile` |
 
 The registry is the `registry/` submodule, with its own releases and licence. Initialize it
 with `git submodule update --init`. Land registry changes in a writable checkout of that

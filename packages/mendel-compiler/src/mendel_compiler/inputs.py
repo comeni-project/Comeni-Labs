@@ -30,6 +30,9 @@ from mendel_compiler.sheet import (
     test_samplesheet,
 )
 
+SAMPLESHEET_TEMPLATE = "samplesheet-template.csv"
+"""A samplesheet with its header and no rows, for a download."""
+
 STUB_PAIRS = ("sampleA", "sampleB")
 """**Two pairs, not one, and that is the whole reason a live bug survived.**
 
@@ -84,6 +87,11 @@ class SampleInput(ABC):
     def write_stub_fixtures(self, workdir: Path, data: Path, pipeline: Pipeline | None,
                             params: list[str]) -> set[str]:
         """Write this form's stub inputs; the entry params it covered."""
+
+    def template_files(self, pipeline: Pipeline) -> dict[str, str]:
+        """Files a person fills in with their own samples, by name; none when there is nothing
+        to fill in."""
+        return {}
 
     @abstractmethod
     def readme_inputs(self, pipeline: Pipeline) -> str:
@@ -170,6 +178,10 @@ class SheetInput(SampleInput):
 
     def readme_inputs(self, pipeline: Pipeline) -> str:
         return "--input <your-samplesheet.csv>"
+
+    def template_files(self, pipeline: Pipeline) -> dict[str, str]:
+        header = stub_samplesheet(pipeline, "")[0].splitlines()[0]
+        return {SAMPLESHEET_TEMPLATE: header + "\n"}
 
     def readme_test_note(self) -> str:
         return f" `{TEST_SAMPLESHEET}` lists them, one sample."

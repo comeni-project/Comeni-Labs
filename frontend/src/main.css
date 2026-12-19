@@ -162,7 +162,7 @@ body {
 /* ═══ FIVE MOVEMENTS, ONE CURVE. NOTHING ELSE MOVES. ═══════════════════════════════════════
 
    Plan 4 phase 0. The reference implementation is the `<style>` block in
-   `.design/runs_boards.py`; this is that block lifted, not re-derived, and the redesign canvas
+   `docs/boards/runs_boards.py`; this is that block lifted, not re-derived, and the redesign canvas
    carries the same note on all three of its pages.
 
    `var(--ease)` everywhere. A second easing curve is a second personality — and there were

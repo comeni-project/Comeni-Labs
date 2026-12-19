@@ -85,6 +85,14 @@ it("a run on this machine says so and wears no runner chip", async () => {
   expect(screen.queryByTestId("run-where")).toBeNull();
 });
 
+it("a run offers its report, which opens in a new tab", async () => {
+  stubRunServers({ runs: [RUN("r1", DIGEST, "2026-11-16T09:00:00Z")] });
+  at("/a/d1/run/r1");
+  const report = await screen.findByRole("link", { name: "Open this run's report" });
+  expect(report).toHaveAttribute("href", "/api/runs/r1/report");
+  expect(report).toHaveAttribute("target", "_blank");
+});
+
 it("the console of a remote run offers no shell, and says why", async () => {
   stubRunServers({ runner: "lab-hpc", runs: [{ ...RUN("r1", DIGEST, "2026-11-16T09:00:00Z"), runner: "lab-hpc", executor: "ssh" }] });
   at("/a/d1/run/r1/console");

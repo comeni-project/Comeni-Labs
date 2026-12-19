@@ -25,6 +25,7 @@ from mendel_api.routes import attention as attention_routes
 from mendel_api.routes import authoring as authoring_routes
 from mendel_api.routes import build as build_routes
 from mendel_api.routes import data as data_routes
+from mendel_api.routes import download as download_routes
 from mendel_api.routes import forge as forge_routes
 from mendel_api.routes import forge_proposals as forge_proposal_routes
 from mendel_api.routes import health as health_routes
@@ -132,6 +133,7 @@ def create_app(extra_routers: Sequence[APIRouter] = (),
     app.include_router(registry_routes.router, prefix="/api")
     app.include_router(tool_tests.router, prefix="/api")
     app.include_router(build_routes.router, prefix="/api")
+    app.include_router(download_routes.router, prefix="/api")
     app.include_router(attention_routes.router, prefix="/api")
     # The living pipeline. `/pipeline/authoring` sits under the build router's own prefix and
     # declares no path parameter at its root, so it cannot be swallowed by anything above it.

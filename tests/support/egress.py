@@ -145,6 +145,16 @@ FREE_TEXT_FIELDS = {
     # What the agent chose at a step, as the engine words it (`chose <contract>`, `set <name>
     # to <value>`): registry identifiers and a resolved value, nothing a person typed.
     ("AiChoice", "what"),
+    # The report's `about` block: the registry's own public words about each tool (`tool.yml`
+    # name, description, homepage, citation), what the release's signature check said, and the
+    # vocabulary's words for what was asked. Registry- and engine-written, never a person's.
+    ("ToolNote", "name"),
+    ("ToolNote", "description"),
+    ("ToolNote", "homepage"),
+    ("ToolNote", "cite"),
+    ("RegistryNote", "signature"),
+    ("About", "goal"),
+    ("About", "inputs"),
     # The builder agent's door (#463): a tool's name, the engine's sentence about what it did,
     # and the coded refusal it gave. Engine-written; the agent's own words never cross back.
     ("AgentToolResult", "tool"),

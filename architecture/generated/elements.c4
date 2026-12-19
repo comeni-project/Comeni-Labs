@@ -125,6 +125,16 @@ model {
             modules 'comeni_core.artifact, comeni_core.registry_manifest'
           }
         }
+        archive = component 'Download archive' {
+          description 'A zip written as it is sent, with a checksum for every file in it.'
+          technology 'Component · Python'
+          style {
+            color shared
+          }
+          metadata {
+            modules 'comeni_core.zipstream'
+          }
+        }
         settings = component 'Installation settings' {
           description 'Every setting declared once, where its value comes from, and why it may be locked.'
           technology 'Component · Python'
@@ -287,6 +297,47 @@ model {
           }
           metadata {
             modules 'comeni_inspect.harness'
+          }
+        }
+      }
+      comeni_report = library 'comeni-report' {
+        #pure
+        description 'Turns a saved pipeline, and a run if there is one, into one readable report page.'
+        technology 'Library · Python'
+        style {
+          color shared
+        }
+        metadata {
+          package 'comeni-report'
+        }
+        facts = component 'Facts' {
+          description 'Everything the report states, worked out once, with internal ideas in plain words.'
+          technology 'Component · Python'
+          style {
+            color shared
+          }
+          metadata {
+            modules 'comeni_report.facts, comeni_report.wording'
+          }
+        }
+        sections = component 'Sections' {
+          description 'One class per heading; each says what it has to say, or nothing, and numbers its tables.'
+          technology 'Component · Python'
+          style {
+            color shared
+          }
+          metadata {
+            modules 'comeni_report.sections, comeni_report.sections.base, comeni_report.sections.heads_up, comeni_report.sections.inputs, comeni_report.sections.steps, comeni_report.sections.choices, comeni_report.sections.changes, comeni_report.sections.settings, comeni_report.sections.tools, comeni_report.sections.run, comeni_report.sections.methods, comeni_report.sections.references, comeni_report.sections.rerun, comeni_report.sections.closing'
+          }
+        }
+        render = component 'Renderers' {
+          description 'Lays the sections out as one self-contained HTML page or as Markdown.'
+          technology 'Component · Python'
+          style {
+            color shared
+          }
+          metadata {
+            modules 'comeni_report.build, comeni_report.render, comeni_report.render.html, comeni_report.render.markdown'
           }
         }
       }
@@ -463,13 +514,13 @@ model {
           }
         }
         documents = component 'Documents' {
-          description 'The decisions report, the README a downloaded pipeline carries, and the tool pages.'
+          description 'The README and the Docker-only script a downloaded pipeline carries, and the tool pages.'
           technology 'Component · Python'
           style {
             color mendel
           }
           metadata {
-            modules 'mendel_compiler.report, mendel_compiler.readme, mendel_compiler.tool_docs'
+            modules 'mendel_compiler.readme, mendel_compiler.docker_run, mendel_compiler.tool_docs'
           }
         }
         cli = component 'Command line' {
@@ -979,7 +1030,7 @@ model {
             color mendel
           }
           metadata {
-            modules 'mendel_api.routes.build, mendel_api.services.build, mendel_api.services.validate, mendel_api.services.candidates, mendel_api.services.bundle, mendel_api.services.lookup, mendel_api.services.module_page'
+            modules 'mendel_api.routes.build, mendel_api.services.build, mendel_api.services.validate, mendel_api.services.candidates, mendel_api.services.bundle, mendel_api.services.download, mendel_api.routes.download, mendel_api.services.lookup, mendel_api.services.module_page'
           }
         }
         data = component 'Your data' {
@@ -1145,7 +1196,7 @@ model {
             color wiener
           }
           metadata {
-            modules 'wiener_api.routes.runs, wiener_api.services.verbs, wiener_api.services.deletion, wiener_api.services.measured'
+            modules 'wiener_api.routes.runs, wiener_api.services.verbs, wiener_api.services.deletion, wiener_api.services.measured, wiener_api.services.results_zip'
           }
         }
         live_stream = component 'Live stream' {

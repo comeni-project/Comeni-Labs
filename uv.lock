@@ -16,6 +16,7 @@ members = [
     "comeni-flow",
     "comeni-inspect",
     "comeni-labs",
+    "comeni-report",
     "comeni-vendor",
     "dag-core",
     "mendel-agent",
@@ -557,7 +558,7 @@ wheels = [
 
 [[package]]
 name = "comeni-ai"
-version = "0.0.3"
+version = "0.0.4"
 source = { editable = "packages/comeni-ai" }
 dependencies = [
     { name = "comeni-core" },
@@ -574,7 +575,7 @@ requires-dist = [
 
 [[package]]
 name = "comeni-core"
-version = "0.0.3"
+version = "0.0.4"
 source = { editable = "packages/comeni-core" }
 dependencies = [
     { name = "cryptography" },
@@ -591,7 +592,7 @@ requires-dist = [
 
 [[package]]
 name = "comeni-flow"
-version = "0.0.3"
+version = "0.0.4"
 source = { editable = "packages/comeni-flow" }
 dependencies = [
     { name = "comeni-core" },
@@ -606,7 +607,7 @@ requires-dist = [
 
 [[package]]
 name = "comeni-inspect"
-version = "0.0.3"
+version = "0.0.4"
 source = { editable = "packages/comeni-inspect" }
 dependencies = [
     { name = "pydantic" },
@@ -621,7 +622,7 @@ requires-dist = [
 
 [[package]]
 name = "comeni-labs"
-version = "0.0.3"
+version = "0.0.4"
 source = { virtual = "." }
 default-groups = ["dev", "docs"]
 dependencies = [
@@ -629,6 +630,7 @@ dependencies = [
     { name = "comeni-core" },
     { name = "comeni-flow" },
     { name = "comeni-inspect" },
+    { name = "comeni-report" },
     { name = "comeni-vendor" },
     { name = "dag-core" },
     { name = "mendel-agent" },
@@ -664,6 +666,7 @@ requires-dist = [
     { name = "comeni-core", editable = "packages/comeni-core" },
     { name = "comeni-flow", editable = "packages/comeni-flow" },
     { name = "comeni-inspect", editable = "packages/comeni-inspect" },
+    { name = "comeni-report", editable = "packages/comeni-report" },
     { name = "comeni-vendor", editable = "packages/comeni-vendor" },
     { name = "dag-core", editable = "packages/dag-core" },
     { name = "mendel-agent", editable = "packages/mendel-agent" },
@@ -694,8 +697,29 @@ docs = [
 ]
 
 [[package]]
+name = "comeni-report"
+version = "0.0.4"
+source = { editable = "packages/comeni-report" }
+dependencies = [
+    { name = "comeni-core" },
+    { name = "dag-core" },
+    { name = "jinja2" },
+    { name = "pydantic" },
+    { name = "wiener-core" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "comeni-core", editable = "packages/comeni-core" },
+    { name = "dag-core", editable = "packages/dag-core" },
+    { name = "jinja2", specifier = ">=3.1" },
+    { name = "pydantic", specifier = ">=2.12" },
+    { name = "wiener-core", editable = "packages/wiener-core" },
+]
+
+[[package]]
 name = "comeni-vendor"
-version = "0.0.3"
+version = "0.0.4"
 source = { editable = "packages/comeni-vendor" }
 dependencies = [
     { name = "comeni-core" },
@@ -853,7 +877,7 @@ wheels = [
 
 [[package]]
 name = "dag-core"
-version = "0.0.3"
+version = "0.0.4"
 source = { editable = "packages/dag-core" }
 
 [[package]]
@@ -1882,7 +1906,7 @@ wheels = [
 
 [[package]]
 name = "mendel-agent"
-version = "0.0.3"
+version = "0.0.4"
 source = { editable = "packages/mendel-agent" }
 dependencies = [
     { name = "arq" },
@@ -1913,7 +1937,7 @@ requires-dist = [
 
 [[package]]
 name = "mendel-api"
-version = "0.0.3"
+version = "0.0.4"
 source = { editable = "packages/mendel-api" }
 dependencies = [
     { name = "alembic" },
@@ -1922,6 +1946,7 @@ dependencies = [
     { name = "comeni-core" },
     { name = "comeni-flow" },
     { name = "comeni-inspect" },
+    { name = "comeni-report" },
     { name = "cryptography" },
     { name = "fastapi" },
     { name = "httpx" },
@@ -1946,6 +1971,7 @@ requires-dist = [
     { name = "comeni-core", editable = "packages/comeni-core" },
     { name = "comeni-flow", editable = "packages/comeni-flow" },
     { name = "comeni-inspect", editable = "packages/comeni-inspect" },
+    { name = "comeni-report", editable = "packages/comeni-report" },
     { name = "cryptography", specifier = ">=42" },
     { name = "fastapi", specifier = ">=0.115" },
     { name = "httpx", specifier = ">=0.27" },
@@ -1964,7 +1990,7 @@ requires-dist = [
 
 [[package]]
 name = "mendel-authoring"
-version = "0.0.3"
+version = "0.0.4"
 source = { editable = "packages/mendel-authoring" }
 dependencies = [
     { name = "comeni-core" },
@@ -1981,7 +2007,7 @@ requires-dist = [
 
 [[package]]
 name = "mendel-compiler"
-version = "0.0.3"
+version = "0.0.4"
 source = { editable = "packages/mendel-compiler" }
 dependencies = [
     { name = "comeni-core" },
@@ -2006,7 +2032,7 @@ requires-dist = [
 
 [[package]]
 name = "mendel-forge"
-version = "0.0.3"
+version = "0.0.4"
 source = { editable = "packages/mendel-forge" }
 dependencies = [
     { name = "comeni-core" },
@@ -2033,7 +2059,7 @@ requires-dist = [
 
 [[package]]
 name = "mendel-resolver"
-version = "0.0.3"
+version = "0.0.4"
 source = { editable = "packages/mendel-resolver" }
 dependencies = [
     { name = "comeni-core" },
@@ -3933,7 +3959,7 @@ wheels = [
 
 [[package]]
 name = "wiener-api"
-version = "0.0.3"
+version = "0.0.4"
 source = { editable = "packages/wiener-api" }
 dependencies = [
     { name = "alembic" },
@@ -3942,6 +3968,7 @@ dependencies = [
     { name = "azure-storage-blob" },
     { name = "boto3" },
     { name = "comeni-core" },
+    { name = "comeni-report" },
     { name = "fastapi" },
     { name = "opentelemetry-exporter-otlp-proto-grpc" },
     { name = "opentelemetry-sdk" },
@@ -3962,6 +3989,7 @@ requires-dist = [
     { name = "azure-storage-blob", specifier = ">=12.20" },
     { name = "boto3", specifier = ">=1.35" },
     { name = "comeni-core", editable = "packages/comeni-core" },
+    { name = "comeni-report", editable = "packages/comeni-report" },
     { name = "fastapi", specifier = ">=0.115" },
     { name = "opentelemetry-exporter-otlp-proto-grpc", specifier = ">=1.27" },
     { name = "opentelemetry-sdk", specifier = ">=1.27" },
@@ -3976,7 +4004,7 @@ requires-dist = [
 
 [[package]]
 name = "wiener-core"
-version = "0.0.3"
+version = "0.0.4"
 source = { editable = "packages/wiener-core" }
 dependencies = [
     { name = "comeni-core" },
