@@ -12,20 +12,20 @@ const DIGEST = "sha256:" + "a".repeat(64);
 const COUNTS = {
   id: "aaaa1111", name: "Liver RNA-seq counts", who: "R. Correia",
   updated_at: "2026-11-16T10:00:00Z", steps: 4, makes: ["counts.matrix"],
-  kept: true, changed_since_kept: false, digest: DIGEST,
+  kept: true, changed_since_kept: false, run_identity: DIGEST,
   provenance: { settled: 9, measured: 1, open: 0, optional: 0, by_person: 4, by_model: 0 },
   open_values: [], open_not_named: 0,
   data: { samples: 24, checks: 0, scan: "done", folders: 1 },
 };
 const ISOLATES = {
-  ...COUNTS, id: "bbbb2222", name: "E. coli isolate assembly QC", digest: null, kept: false,
+  ...COUNTS, id: "bbbb2222", name: "E. coli isolate assembly QC", run_identity: null, kept: false,
   open_values: [{ step: "nf-core/quast@5.2.0", setting: "min_contig" }], open_not_named: 1,
   data: { samples: 3, checks: 2, scan: "done", folders: 1 },
 };
 const RUNNING = {
   id: "cccc3333", phase: "running", executor: "local", name: null, submitted_by: "operator",
   submitted_at: "2026-11-16T09:00:00Z", ended_at: null,
-  tasks_done: 14, tasks_seen: 24, pipeline_digest: DIGEST,
+  tasks_done: 14, tasks_seen: 24, run_identity: DIGEST,
 };
 
 function at({ drafts = [COUNTS, ISOLATES] as unknown[], runs = [RUNNING] as unknown[], model = true,
@@ -174,7 +174,7 @@ describe("Home", () => {
 
 describe("Home's runs", () => {
   it("a run that is not an analysis's (a Forge test) is not running now", async () => {
-    at({ runs: [{ ...RUNNING, id: "f1", name: "forge test: nf-core/quast@5.3.0", pipeline_digest: "sha256:" + "f".repeat(64) }] });
+    at({ runs: [{ ...RUNNING, id: "f1", name: "forge test: nf-core/quast@5.3.0", run_identity: "sha256:" + "f".repeat(64) }] });
     await screen.findByRole("region", { name: "Analyses" });
     expect(screen.queryByRole("region", { name: "Running now" })).toBeNull();
     expect(document.body.textContent).not.toContain("nf-core/quast");

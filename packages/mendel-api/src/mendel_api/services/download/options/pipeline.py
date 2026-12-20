@@ -14,7 +14,7 @@ class PipelineOption(DownloadOption):
     default = True
 
     def entries(self, subject: Subject, context: Context) -> list[Entry]:
-        files = [*bundle.runnable(subject.text, subject.pipeline, subject.modules),
+        files = [*bundle.runnable(*subject.kept),
                  *form_of(subject.pipeline).template_files(subject.pipeline).items()]
         return [Entry(name, source.encode() if isinstance(source, str) else source)
                 for name, source in files]

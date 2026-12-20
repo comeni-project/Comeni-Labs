@@ -6,15 +6,15 @@ import { type Draft, LIVE, type RunRow, elapsed, latestRuns, openChoices } from 
 
 /** *Running now*: every live run, with how far it has got. Absent when nothing runs. */
 export function RunningNow({ runs, drafts }: { runs: RunRow[]; drafts: Draft[] }) {
-  const byDigest = new Map(drafts.filter((d) => d.digest).map((d) => [d.digest!, d]));
+  const byDigest = new Map(drafts.filter((d) => d.run_identity).map((d) => [d.run_identity!, d]));
   // Only the analyses' runs: a Forge test run belongs to the Forge, and names a tool, not a question.
-  const live = runs.filter((r) => LIVE.has(r.phase) && r.pipeline_digest && byDigest.has(r.pipeline_digest));
+  const live = runs.filter((r) => LIVE.has(r.phase) && r.run_identity && byDigest.has(r.run_identity));
   if (!live.length) return null;
   return (
     <Region title="Running now" count={live.length}>
       <ul className="list-none m-0 p-0 flex flex-col">
         {live.map((run) => {
-          const draft = byDigest.get(run.pipeline_digest!)!;
+          const draft = byDigest.get(run.run_identity!)!;
           const share = run.tasks_seen ? run.tasks_done / run.tasks_seen : 0;
           const to = analysisAddress(draft.id, "run", run.id);
           return (
@@ -51,7 +51,7 @@ export function NeedsYou({ runs, drafts }: { runs: RunRow[]; drafts: Draft[] }) 
     if (d.data?.checks) reasons.push({ text: `${d.data.checks} to check in Data`, to: analysisAddress(d.id, "data") });
     const open = openChoices(d);
     if (open) reasons.push({ text: `${open} ${open === 1 ? "choice" : "choices"} to review in Build`, to: analysisAddress(d.id, "build") });
-    const run = d.digest ? latest.get(d.digest) : undefined;
+    const run = d.run_identity ? latest.get(d.run_identity) : undefined;
     if (run && (run.phase === "failed" || run.phase === "lost")) {
       reasons.push({ text: `the last run ${run.phase === "lost" ? "was lost" : "failed"}`,
                      to: analysisAddress(d.id, "run", run.id), bad: true });

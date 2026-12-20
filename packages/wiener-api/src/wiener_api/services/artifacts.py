@@ -11,6 +11,11 @@ import secrets
 import zipfile
 from pathlib import Path
 
+from comeni_core import yaml_strict
+from comeni_core.artifact.bundle import Bundle
+from comeni_core.artifact.pipeline import Pipeline
+from comeni_core.diagnostics import coded
+
 from wiener_api.settings import settings
 
 
@@ -49,47 +54,33 @@ def store(bundle: bytes) -> tuple[str, str, int]:
     return artifact_id, digest, size
 
 
-def pipeline_digest(artifact_id: str) -> str | None:
-    """Which *pipeline* this artifact is — **the join key between the two halves.**
+class Altered(ValueError):
+    """The files that would run are not the ones the pipeline was saved with."""
 
-    `RunArtifact.pipeline_digest` was declared in W1 and **never written**: a column with the
-    right type, the right nullability, and no assignment anywhere in the repository. Plan 4
-    phase 2 is what needed it, twice — *runs per pipeline* on the front door and *vs usual* on
-    the board — and both are impossible without a key that survives the trip.
 
-    **Not the tree digest.** `store()` already returns one, and it covers the whole uploaded
-    directory including the vendored `modules/` tree — so re-vendoring a module makes the same
-    pipeline look like a different one. `Pipeline.content_digest()` is over the artifact's own
-    document, which is what *the same pipeline* means.
+def run_identity(artifact_id: str) -> str:
+    """Which pipeline this artifact runs: the key that puts runs beside pipelines, worked out from
+    the files held here (`comeni_core.artifact.bundle`). Mendel reports the same for what it saved,
+    so the browser joins the two and neither server learns the other exists.
 
-    **This is deliberately the opposite of what a LAYER digest does, and both are right.**
-    `comeni_core.artifact.digest.digest_of_directory` covers a layer's `module/` trees since
-    Plan 5A, so a byte of a vendored `main.nf` *does* move the layer digest — a `pipeline.yml`
-    pins a layer, and a digest covering the declarations but not the code they describe would
-    read as a guarantee and not be one.
+    **Refused when its `pipeline.yml` names another** (`MW0109`): the workflow or a tool's code
+    was changed after the pipeline was saved, and it is not what the file says it is. A file that
+    names none, such as a tool's test or a pipeline from before 0.0.5, is taken as it is."""
+    root = settings.artifact_root / artifact_id
+    held = Bundle.in_directory(root)
+    pipeline = _pipeline(artifact_id)
+    said = pipeline.emitted.runs if pipeline is not None and pipeline.emitted is not None else None
+    if said is not None and said != held.identity:
+        raise Altered(coded("MW0109", "the workflow or a tool's code was changed after this "
+                                      "pipeline was saved; save it again and send that"))
+    return held.identity
 
-    The two answer different questions. *Is this the same layer* has to move when the code
-    moves; *is this the same pipeline* must not. Written down here as well as in
-    `docs/design/federation.md` §3.6, so that nobody reconciles one into the other on the
-    reasonable-sounding grounds that two digests over the same subject ought to agree.
 
-    **Neither server has to learn the other's identifiers.** Mendel reports the same value in
-    `GET /api/pipeline/drafts`, computed by the same method over the same file, so the browser
-    joins them on content alone — `wiener.md` §12's whole shape, and the reason `useSubmit.ts`
-    can be the only place that touches both.
-
-    `None` when the artifact carries no readable `pipeline.yml`. **A wrong key is worse than an
-    absent one**, and the column is already nullable: a run that cannot be attributed to a
-    pipeline shows under *every run* without one, which is true, rather than under somebody
-    else's, which is not.
-    """
-    from comeni_core import yaml_strict
-    from comeni_core.artifact.pipeline import Pipeline
-
-    path = settings.artifact_root / artifact_id / "pipeline.yml"
+def _pipeline(artifact_id: str) -> Pipeline | None:
     try:
-        return Pipeline.model_validate(yaml_strict.load(path)).content_digest()
-    except Exception:  # noqa: BLE001 — an unreadable artifact is not a reason to refuse a run
+        return Pipeline.model_validate(
+            yaml_strict.load(settings.artifact_root / artifact_id / "pipeline.yml"))
+    except Exception:  # noqa: BLE001 — an unreadable file is not a reason to refuse a run
         return None
 
 
@@ -126,7 +117,7 @@ def input_shape(artifact_id: str) -> tuple[str, list[str]]:
     one place that could have said so is the form that asked.
 
     `wiener_api.services.artifacts` already loads the artifact with `Pipeline.model_validate`
-    for `pipeline_digest`, so this is **one field access away** — small precisely because
+    for `run_identity`, so this is **one field access away** — small precisely because
     `docs/design/wiener.md` §12's design already put the artifact in the right place: the
     browser posts it and Wiener reads its holes back out.
 
@@ -147,7 +138,7 @@ def input_shape(artifact_id: str) -> tuple[str, list[str]]:
     try:
         pipeline = Pipeline.model_validate(yaml_strict.load(path))
     except Exception:
-        # Same posture as `pipeline_digest`: an artifact with no readable `pipeline.yml` is a
+        # Same posture as `run_identity`: an artifact with no readable `pipeline.yml` is a
         # thing somebody uploaded, and refusing to describe it is worse than saying nothing.
         return ("direct", [])
     columns = sorted(

@@ -39,7 +39,7 @@ const task = (id: number, process: string, tag: string, status: string) => ({
 
 export const RUN = (id: string, digest: string, at: string, phase = "succeeded") => ({
   id, phase, executor: "local", name: "Yeast counts", submitted_by: "operator", submitted_at: at,
-  ended_at: phase === "running" ? null : at, tasks_done: 4, tasks_seen: 4, pipeline_digest: digest,
+  ended_at: phase === "running" ? null : at, tasks_done: 4, tasks_seen: 4, run_identity: digest,
 });
 
 type Answers = {
@@ -75,7 +75,7 @@ export function stubRunServers({ runs = [], bindings, posted = () => {}, graph, 
     const body =
       path.includes("/bindings") ? bindings
       : path.endsWith("/bundle") ? {}
-      : path.endsWith("/pipeline/drafts") ? { drafts: [{ id: "d1", name: "Yeast counts", digest: DIGEST, kept: true,
+      : path.endsWith("/pipeline/drafts") ? { drafts: [{ id: "d1", name: "Yeast counts", run_identity: DIGEST, kept: true,
                                                          changed_since_kept: false, steps: 2, who: "", updated_at: "" }], total: 1 }
       : path.includes("/pipeline/drafts/d1") ? { id: "d1", name: "Yeast counts", graph: { nodes: [], edges: [] }, revision: 3 }
       : path.includes("/pipeline/authoring/") ? CANVAS_SESSION

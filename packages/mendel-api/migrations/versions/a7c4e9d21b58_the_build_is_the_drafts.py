@@ -21,6 +21,7 @@ def upgrade() -> None:
         "build", postgresql.JSONB(), nullable=False, server_default="{}"))
     op.add_column("pipeline_draft", sa.Column("build_identity", sa.String(80), nullable=True))
     op.add_column("pipeline_draft", sa.Column("kept_build", sa.String(80), nullable=True))
+    op.add_column("pipeline_draft", sa.Column("kept_runs", sa.String(80), nullable=True))
     op.execute("""
         UPDATE pipeline_draft d SET build = s.blueprint::jsonb
         FROM pipeline_authoring_session s

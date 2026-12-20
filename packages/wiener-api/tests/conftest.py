@@ -143,7 +143,7 @@ def a_bundle() -> bytes:
 def a_real_bundle() -> bytes:
     """A bundle whose `pipeline.yml` is an actual `Pipeline`, so it has a content digest.
 
-    Needed once `RunArtifact.pipeline_digest` started being written (2026-08-30): the key is
+    Needed once `RunArtifact.run_identity` started being written (2026-08-30): the key is
     `Pipeline.content_digest()` over the artifact's own document, so an artifact whose document
     does not parse honestly has none.
     """

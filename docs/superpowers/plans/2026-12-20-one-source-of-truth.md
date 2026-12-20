@@ -66,9 +66,9 @@ clean and the operator says so.
 - Create `mendel_compiler/bundle.py`: `Bundle.of(build, modules)`, `.files`, `.run_digest`, `.verify()`.
 - Opening a file compares run digests. Its explanation walks every field, so it cannot be silent.
   Wiener verifies on arrival and before launch, and stores the run digest.
-- [ ] Tests: the run digest changes exactly when the bytes do, over the 158 changes; a review changes
+- [x] Tests: the run digest changes exactly when the bytes do, over the 158 changes; a review changes
   nothing; altered tool code is refused in both places.
-- [ ] Implement; delete `differences` as a test of equality; commit.
+- [x] Implement; delete `differences` as a test of equality; commit.
 
 ### Task 5: `DataFile`, `Sample`, `Dataset` (D2, D3, D5, D10, I1, I6)
 - Create `comeni_core/data/`: the three classes, `SampleKey`, `stamp`. The scan makes a `Dataset`;
@@ -133,3 +133,8 @@ Then #672, which needs a record that can be trusted, and the first case study.
 - **Task 2.** When the tools changed since a build, saving builds again rather than refusing.
 - **Task 2.** The engine now records a value the AI set as a decision. Only the old save path did, so
   the count of the AI's choices would have been lost with it.
+- **Task 4.** `Bundle` is in `comeni_core/artifact/bundle.py`, because Wiener works out the same
+  identity and does not depend on the compiler. Saving writes the workflow and config too, and what
+  was saved is what is sent; it used to be emitted again on the way.
+- **Task 4.** `differences` stays, as the words for a difference. Whether there is one is asked of
+  the emitted bytes.

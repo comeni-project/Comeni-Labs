@@ -28,7 +28,7 @@ export const TERMINAL = new Set(["succeeded", "failed", "cancelled", "lost"]);
  *  analysis that sent them** (#536), so a change to the pipeline after a run keeps it listed; a run
  *  sent before runs carried their analysis is placed by its digest, as before. */
 export function numbered(runs: RunRow[], digest: string | null | undefined, draftId: string): { run: RunRow; n: number }[] {
-  const mine = runs.filter((r) => (r.analysis ? r.analysis === draftId : !!digest && r.pipeline_digest === digest))
+  const mine = runs.filter((r) => (r.analysis ? r.analysis === draftId : !!digest && r.run_identity === digest))
     .sort((a, b) => a.submitted_at.localeCompare(b.submitted_at));
   return mine.map((run, i) => ({ run, n: i + 1 })).reverse();
 }

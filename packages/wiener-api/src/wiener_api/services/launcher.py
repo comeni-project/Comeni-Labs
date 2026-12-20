@@ -30,7 +30,7 @@ from wiener_api import db, repository
 from wiener_api.models import Run
 from wiener_api.runners.base import Runner
 from wiener_api.runners.local import LocalRunner
-from wiener_api.services.artifacts import declared_holes
+from wiener_api.services.artifacts import Altered, declared_holes, run_identity
 from wiener_api.settings import settings
 
 log = logging.getLogger(__name__)
@@ -396,6 +396,17 @@ def launch(run_id: str) -> bool:
             # with nothing to fill it would run with every one of them null. An observation
             # written on the row, as the heartbeat writes `lost`; no event will come.
             log.error(coded("MW0102", f"run {run_id} has no parameters to launch with"))
+            run.phase = RunPhase.FAILED
+            run.ended_at = datetime.now(UTC)
+            return False
+        # **Again, now that it is about to run**: the folder may have changed since it arrived.
+        try:
+            arrived = artifact.run_identity or ""
+            if run_identity(artifact.id) != arrived and arrived.startswith("run:"):
+                raise Altered(coded("MW0109", "the pipeline's files changed here after it was "
+                                              "sent"))
+        except Altered as altered:
+            log.error(str(altered))
             run.phase = RunPhase.FAILED
             run.ended_at = datetime.now(UTC)
             return False

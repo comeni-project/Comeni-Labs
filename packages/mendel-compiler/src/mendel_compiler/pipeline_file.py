@@ -8,6 +8,7 @@ from pathlib import Path
 
 import yaml
 from comeni_core import yaml_strict
+from comeni_core.artifact.bundle import Bundle
 from comeni_core.artifact.digest import digest_of_bytes
 from comeni_core.artifact.emitted import Emitted
 from comeni_core.artifact.pipeline import SCHEMA_VERSION, Pipeline
@@ -140,6 +141,7 @@ def stamp(directory: Path, pipeline: Pipeline, gate=None) -> Pipeline:
                 from_digest=stamped.content_digest(),
                 # The version the digest was taken under. Only this version is read.
                 schema_version=SCHEMA_VERSION,
+                runs=Bundle.in_directory(directory).identity,
             )
         }
     )
@@ -232,9 +234,10 @@ def differences(saved: Pipeline, rebuilt: Pipeline) -> list[str]:
     """What a pipeline built again from a saved file's decisions does differently, in plain
     words, sorted (#521). Empty means the file can be kept as it is.
 
-    **Only what would run differently**: each step's tool, its contract digest and its setting
-    values, and the channels. A changed `why:` or an order is not a difference here; the file's
-    own text is what is kept, so its reasons stay as written.
+    **Everything that would run differently, and nothing else.** A step's tool, its contract, its
+    values and the inputs are said in words. Whether anything else differs is asked of the emitted
+    workflow and config, never of a list of fields: such a list missed 51 that change a run (audit
+    3, 2026-12-20). A changed `why:` is no difference; the file's own text is what is kept.
     """
     said: list[str] = []
     before = {step.id: step for step in saved.steps}
@@ -267,4 +270,55 @@ def differences(saved: Pipeline, rebuilt: Pipeline) -> list[str]:
     said += [f"input {name} is no longer asked for"
              for name in sorted(channels_before - channels_after)]
     said += [f"input {name} is asked for now" for name in sorted(channels_after - channels_before)]
+    rebuilt = _in_the_order_of(saved, rebuilt)
+    if not said and _runs_differently(saved, rebuilt):
+        said = _fields(saved.model_dump(mode="json"), rebuilt.model_dump(mode="json"))
     return said
+
+
+def _in_the_order_of(saved: Pipeline, rebuilt: Pipeline) -> Pipeline:
+    """`rebuilt` with its steps and inputs in the order `saved` has them: the order they are
+    written in is no difference. **Neither is sorted**: where two steps share a routing rule the
+    workflow is made from the first, so sorting can hide a difference in the other."""
+    steps = {step.id: n for n, step in enumerate(saved.steps)}
+    channels = {channel.name: n for n, channel in enumerate(saved.channels)}
+    return rebuilt.model_copy(update={
+        "steps": sorted(rebuilt.steps, key=lambda step: steps.get(step.id, len(steps))),
+        "channels": sorted(rebuilt.channels,
+                           key=lambda channel: channels.get(channel.name, len(channels)))})
+
+
+def _runs_differently(one: Pipeline, other: Pipeline) -> bool:
+    """Whether the two make another workflow or config: the bytes are compared, so nothing that
+    changes a run can be missed, whatever field it is in."""
+    from mendel_compiler.emit import emit, emit_config
+
+    return emit(one) != emit(other) or emit_config(one) != emit_config(other)
+
+
+_REASONS = frozenset({"why", "presence"})
+"""Why something is as it is, wherever it stands: never emitted."""
+_BESIDE = frozenset({"about", "ai_choices", "ai", "decisions", "emitted", "gate", "intent", "facts",
+                     "registry", "confirms"})
+"""What is recorded at the top of a pipeline beside its steps: never emitted. **At the top only**:
+the rule sending each sample to a tool has `facts` of its own, and they run."""
+
+
+def _fields(saved: object, rebuilt: object, where: str = "") -> list[str]:
+    """Each field that differs, by where it is, for a difference nothing above has words for."""
+    if isinstance(saved, dict) and isinstance(rebuilt, dict):
+        skipped = _REASONS if where else _REASONS | _BESIDE
+        return [line for key in sorted(saved.keys() | rebuilt.keys()) if key not in skipped
+                for line in _fields(saved.get(key), rebuilt.get(key),
+                                    f"{where}.{key}" if where else key)]
+    if isinstance(saved, list) and isinstance(rebuilt, list) and len(saved) == len(rebuilt):
+        return [line for n, (was, now) in enumerate(zip(saved, rebuilt, strict=True))
+                for line in _fields(was, now, f"{where}.{_label(was, n)}")]
+    return [] if saved == rebuilt else [f"{where} is not as it was in the file"]
+
+
+def _label(item: object, n: int) -> str:
+    """A list's entry by its name, where it has one."""
+    if isinstance(item, dict):
+        return next((str(item[k]) for k in ("id", "name", "port", "key") if item.get(k)), str(n))
+    return str(n)

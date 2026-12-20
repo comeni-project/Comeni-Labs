@@ -274,7 +274,7 @@ class RunArtifact(Base):
     uploaded_by: Mapped[str] = mapped_column(String(200))
     uploaded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     digest: Mapped[str] = mapped_column(String(71))
-    pipeline_digest: Mapped[str | None] = mapped_column(String(71), nullable=True)
+    run_identity: Mapped[str | None] = mapped_column(String(80), nullable=True)
     size_bytes: Mapped[int] = mapped_column(BigInteger)
     note: Mapped[str] = mapped_column(Text, default="")
     analysis: Mapped[str] = mapped_column(String(64), default="", server_default="")

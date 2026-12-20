@@ -271,7 +271,7 @@ def test_an_unkept_draft_has_no_provenance(client):
 
     assert row["kept"] is False
     assert row["provenance"] is None
-    assert row["digest"] is None
+    assert row["run_identity"] is None
     assert row["open_values"] == []
 
 
@@ -286,7 +286,7 @@ def test_a_kept_draft_carries_its_provenance_and_its_join_key(client):
     )
 
     assert row["kept"] is True
-    assert row["digest"] and row["digest"].startswith("sha256:")
+    assert row["run_identity"].startswith("run:sha256:")
     assert row["provenance"]["settled"] > 0
 
 
@@ -349,7 +349,7 @@ def test_kept_is_recorded_on_the_draft_not_read_off_a_file(client):
     (target / "pipeline.yml").write_text(path.read_text())
 
     row = _row(client, stray["id"])
-    assert row["kept"] is False and row["digest"] is None
+    assert row["kept"] is False and row["run_identity"] is None
 
 
 def test_the_listing_never_resolves(client, monkeypatch):

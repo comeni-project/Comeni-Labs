@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from comeni_core.artifact.build import Build
+from comeni_core.artifact.bundle import CONFIG, WORKFLOW, Bundle
 from comeni_core.artifact.pipeline import AiProvenance, Pipeline, Why
 from comeni_core.diagnostics import coded
 from comeni_core.goal.asked import Goal
@@ -36,6 +37,7 @@ from comeni_core.spell.marks import NodeId, PortName
 from comeni_core.spell.routes import OMITTABLE
 from mendel_authoring.canonical import canonical_json
 from mendel_compiler import locate, pipeline_file, staging
+from mendel_compiler.emit import emit, emit_config
 from pydantic import BaseModel, ConfigDict, Field
 
 from mendel_api import agent_hook
@@ -160,20 +162,10 @@ class DraftRow(BaseModel):
     changed_since_kept: bool = False
     """Whether the graph differs from the one that was kept (issue 277), compared by content, so
     the digest and outputs beside it describe an older state. Always false for an unkept draft."""
-    digest: str | None = None
-    """`Pipeline.content_digest()` of the kept artifact — **the join key to a run.**
-
-    Wiener computes the same digest from the same file when the bundle is uploaded, so the
-    browser can put runs beside pipelines **without either server learning the other exists**
-    (`wiener.md` §12, and `useSubmit.ts`'s header). Content-addressed is what makes that work:
-    neither half has to know the other's identifiers, only the bytes they both hold.
-
-    `content_digest()` rather than `emitted.from_digest`: the recorded one is only present once
-    a pipeline has been emitted, and a kept draft that has never been gated still deserves to be
-    matched to its runs. The two agree by construction — `from_digest` records this value.
-
-    `None` until the draft is kept.
-    """
+    run_identity: str | None = None
+    """What the kept pipeline runs: **the join key to a run.** Wiener works out the same from the
+    files it was sent, so the browser puts runs beside pipelines without either server learning the
+    other exists. `None` until the draft is kept."""
 
     provenance: Provenance | None = None
     """**Absent, not three zeroes**, for a draft that has never been kept.
@@ -294,7 +286,7 @@ def list_drafts(*, after: int = 0, limit: int = 50) -> tuple[list[DraftRow], int
              row.kept_at is not None, _changed(
                  build=row.build_identity, kept_build=row.kept_build,
                  graph=DraftGraph.model_validate(row.graph), kept_graph=row.kept_graph),
-             row.kept_digest)
+             row.kept_digest, row.kept_runs)
             for row in rows
         ]
         # Each listed analysis's data, without its file list (#511).
@@ -322,7 +314,7 @@ def list_drafts(*, after: int = 0, limit: int = 50) -> tuple[list[DraftRow], int
         )
 
     out: list[DraftRow] = []
-    for draft_id, name, who, updated_at, graph, was_kept, changed, digest in listed:
+    for draft_id, name, who, updated_at, graph, was_kept, changed, digest, runs in listed:
         row = DraftRow(id=draft_id, name=name, who=who, updated_at=updated_at,
                        steps=len(graph.nodes), kept=False, session=conversations.get(draft_id),
                        data=data.get(draft_id))
@@ -338,12 +330,12 @@ def list_drafts(*, after: int = 0, limit: int = 50) -> tuple[list[DraftRow], int
                 log.warning("draft %s: its kept pipeline.yml cannot be read: %s", draft_id,
                             str(refused).splitlines()[0])
                 out.append(row.model_copy(update={"kept": True, "changed_since_kept": True,
-                                                  "digest": digest}))
+                                                  "run_identity": runs}))
                 continue
             row = row.model_copy(update={
                 "kept": True,
                 "changed_since_kept": changed,
-                "digest": digest,
+                "run_identity": runs,
                 "provenance": provenance,
                 "open_values": list(named),
                 "open_not_named": unnamed,
@@ -481,7 +473,7 @@ class Stored(NamedTuple):
     build: Build | None = None
 
 
-def _record_kept(draft_id: str, graph: str, build: str, digest: str) -> None:
+def _record_kept(draft_id: str, graph: str, build: str, digest: str, runs: str) -> None:
     """The storage seam `keep` writes through, beside `_load`: what was kept, and when."""
     with session_scope() as session:
         row = session.get(PipelineDraft, draft_id)
@@ -491,6 +483,7 @@ def _record_kept(draft_id: str, graph: str, build: str, digest: str) -> None:
         row.kept_graph = graph
         row.kept_build = build
         row.kept_digest = digest
+        row.kept_runs = runs
 
 
 def _load(draft_id: str) -> Stored:
@@ -578,7 +571,11 @@ def keep(draft_id: str, *, by: str = "", ai: AiProvenance | None = None) -> Path
     # The compiler's writer, not a second one: it reads the file back and refuses a difference.
     pipeline = pipeline_file.write(out, builds.document(draft_id, build))
     stage_modules(pipeline, stack, out)
-    _record_kept(draft_id, fingerprint(stored.graph), build.identity, pipeline.content_digest())
+    (out / WORKFLOW).write_text(emit(pipeline))
+    (out / CONFIG).write_text(emit_config(pipeline))
+    pipeline = pipeline_file.stamp(out, pipeline)
+    _record_kept(draft_id, fingerprint(stored.graph), build.identity, pipeline.content_digest(),
+                 pipeline.emitted.runs)
     return out / "pipeline.yml"
 
 
@@ -621,10 +618,12 @@ def up_to_date(draft_id: str) -> bool:
     if artifact is None or changed or not current:
         return False
     try:
-        pipeline_file.load(artifact)
+        saved = pipeline_file.load(artifact)
     except ValueError:
         return False  # kept by an older Mendel (MD0207): keeping it again rewrites it
-    return True
+    # The folder beside it still holds what it was saved with: otherwise it is saved again.
+    return saved.emitted is not None and saved.emitted.runs == Bundle.in_directory(
+        artifact.parent).identity
 
 
 def fingerprint(graph: DraftGraph) -> str:
@@ -706,8 +705,6 @@ def emitted(draft_id: str, *, ai: AiProvenance | None = None) -> Emitted:
     **The preview's materialisation and the bundle's emission**, so what is compiled is what the
     file shows and what a run would ship. A draft whose preview is not ready has no pipeline to
     emit, and says why (`MI0219`) rather than answering with an empty workflow."""
-    from mendel_compiler.emit import emit, emit_config
-
     revision, state, pipeline, findings = _previewed(draft_id, ai=ai)
     if pipeline is None:
         why = findings[0] if findings else state

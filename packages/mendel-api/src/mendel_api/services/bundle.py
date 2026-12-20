@@ -6,12 +6,10 @@ artifact from here and posts it to Wiener, so `mendel-api` never learns Wiener e
 bending. Nothing in this module knows a Wiener URL, a Wiener id, or that a run is what happens
 next.
 
-**The Nextflow is re-emitted rather than copied**, which is the one decision here worth stating.
-A gate writes `main.nf` and `nextflow.config` into the draft directory as a side effect of
-running, so copying them would make the bundle's contents depend on whether somebody had gated —
-and an un-gated draft would ship a directory with no workflow in it. Emitting from `pipeline.yml`
-is exactly what `mendel emit` does: no registry, no network, byte-identical for the same
-artifact. **The artifact is the pipeline**, and everything else in the zip is derived from it.
+**What was saved is what is sent.** `keep` writes the workflow, its config and the tool code, and
+records the identity of all three in `pipeline.yml` (`emitted.runs`); they are copied here as they
+are. Emitting again would send what this version of Comeni makes of the file, which need not be
+what was saved.
 
 **An allowlist, not a sweep.** The draft directory accumulates `work/`, `.nextflow.log` and
 whatever a stub gate materialised, none of which is the pipeline. The archive holds the four
@@ -23,12 +21,13 @@ grows things nobody chose. Each added entry is derived from `pipeline.yml`, like
 
 import io
 import zipfile
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from datetime import date
 from importlib import metadata
 from pathlib import Path
-from typing import Literal
+from typing import Literal, NamedTuple
 
+from comeni_core.artifact.bundle import CONFIG, WORKFLOW
 from comeni_core.artifact.pipeline import Pipeline
 from comeni_report.build import build_report
 from comeni_report.facts import ReportInputs
@@ -41,10 +40,6 @@ from mendel_api.settings import settings
 MODULES = "modules"
 """Where `keep` puts the vendored source, and where every `include` in the emitted workflow
 points. Named once so the archive and `services/drafts.py` cannot disagree about it."""
-
-
-WORKFLOW = "main.nf"
-"""The workflow's name in the archive."""
 
 
 def _directory(draft_id: str) -> Path:
@@ -64,30 +59,44 @@ def of(draft_id: str) -> bytes:
     return archive(*kept(draft_id))
 
 
-def kept(draft_id: str) -> tuple[str, Pipeline, list[tuple[str, Path]]]:
-    """What `keep` wrote under this id: the file's text, its pipeline, and the module files by
-    their names in an archive. Raises `KeyError` when nothing has been kept."""
+class Kept(NamedTuple):
+    """What `keep` wrote: the file's text, its pipeline, the module files by their names in an
+    archive, and the workflow and config beside them."""
+
+    text: str
+    pipeline: Pipeline
+    modules: list[tuple[str, Path]]
+    written: dict[str, str]
+    """Empty for a pipeline kept before they were written with it."""
+
+
+def kept(draft_id: str) -> Kept:
+    """What was kept under this id. Raises `KeyError` when nothing has been."""
     directory = _directory(draft_id)
     artifact = directory / pipeline_file.FILENAME
     if not artifact.is_file():
         raise KeyError(draft_id)
     modules = directory / MODULES
-    return artifact.read_text(), pipeline_file.load(artifact), [
+    return Kept(artifact.read_text(), pipeline_file.load(artifact), [
         (f"{MODULES}/{path.relative_to(modules)}", path)
         for path in sorted(p for p in modules.rglob("*") if p.is_file())
-    ]
+    ], {name: (directory / name).read_text() for name in (WORKFLOW, CONFIG)
+        if (directory / name).is_file()})
 
 
 def runnable(artifact: str, pipeline: Pipeline, modules: Iterable[tuple[str, Path | bytes]],
+             written: Mapping[str, str] | None = None,
              beside: Iterable[tuple[str, str]] = ()) -> list[tuple[str, str | bytes | Path]]:
-    """What Nextflow needs, by name: the pipeline's file, what it emits, its test's samplesheet and
-    its modules. `beside` goes after the emitted files: a run's zip has always had its README and
-    report there, and the order is part of its bytes."""
+    """What Nextflow needs, by name: the pipeline's file, its workflow and config, its test's
+    samplesheet and its modules. **The workflow that was saved is the one sent** (`written`); one
+    is emitted here only for a pipeline nobody saved, such as a tool's test. `beside` goes after
+    them: a run's zip has always had its README and report there."""
     # Pinned public URLs, never anybody's samples: the file the `test` profile names, which
     # only the gate used to write, so a downloaded zip could not run its own test.
     tests = {} if test_profile_missing(pipeline) else form_of(pipeline).test_files(pipeline)
-    return [(pipeline_file.FILENAME, artifact), (WORKFLOW, emit(pipeline)),
-            ("nextflow.config", emit_config(pipeline)), *beside, *tests.items(), *modules]
+    written = written or {WORKFLOW: emit(pipeline), CONFIG: emit_config(pipeline)}
+    return [(pipeline_file.FILENAME, artifact), (WORKFLOW, written[WORKFLOW]),
+            (CONFIG, written[CONFIG]), *beside, *tests.items(), *modules]
 
 
 def report_of(artifact: str, pipeline: Pipeline, *, name: str = "", made_on: date | None = None,
@@ -110,15 +119,15 @@ def report(draft_id: str, *, name: str = "", made_on: date | None = None,
     return report_of(text, pipeline_file.load(artifact), name=name, made_on=made_on, fmt=fmt)
 
 
-def archive(artifact: str, pipeline: Pipeline,
-            modules: Iterable[tuple[str, Path | bytes]]) -> bytes:
+def archive(artifact: str, pipeline: Pipeline, modules: Iterable[tuple[str, Path | bytes]],
+            written: Mapping[str, str] | None = None) -> bytes:
     """The zip of one pipeline: its file, what it emits, and `modules` as (name, file), or
     (name, bytes) for a module that is generated rather than vendored (#487)."""
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as zipped:
         beside = [("README.md", readme.render(pipeline)),
                   (readme.REPORT, report_of(artifact, pipeline))]
-        for name, source in runnable(artifact, pipeline, modules, beside):
+        for name, source in runnable(artifact, pipeline, modules, written, beside):
             _write(zipped, name, source.read_bytes() if isinstance(source, Path) else source)
     return buffer.getvalue()
 

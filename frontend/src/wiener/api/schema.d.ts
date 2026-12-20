@@ -1462,8 +1462,8 @@ export interface components {
              * @default
              */
             analysis: string;
-            /** Pipeline Digest */
-            pipeline_digest?: string | null;
+            /** Run Identity */
+            run_identity?: string | null;
         };
         /**
          * RunRuleView

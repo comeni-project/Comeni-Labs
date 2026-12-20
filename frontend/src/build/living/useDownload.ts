@@ -58,7 +58,7 @@ export function useDownloadResults(draftId: string) {
   const done = list.filter(({ run }) => TERMINAL.has(run.phase));
   const runs: FinishedRun[] = [...done.filter(({ run }) => run.phase === "succeeded"),
                                ...done.filter(({ run }) => run.phase !== "succeeded")]
-    .map((r) => ({ ...r, earlier: !!row?.digest && r.run.pipeline_digest !== row.digest }));
+    .map((r) => ({ ...r, earlier: !!row?.run_identity && r.run.run_identity !== row.run_identity }));
   const chosen = runs.find(({ run }) => run.id === picked) ?? runs[0] ?? null;
   const results = useQuery({
     queryKey: ["download-results", chosen?.run.id],

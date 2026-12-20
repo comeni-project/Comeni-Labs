@@ -23,7 +23,7 @@ export function useAnalysisRuns(draftId: string) {
     retry: false,
   });
   const row = drafts.data?.drafts?.find((d) => d.id === draftId);
-  const list = numbered(runs.data?.runs ?? [], row?.digest, draftId);
+  const list = numbered(runs.data?.runs ?? [], row?.run_identity, draftId);
   return {
     list,
     row,

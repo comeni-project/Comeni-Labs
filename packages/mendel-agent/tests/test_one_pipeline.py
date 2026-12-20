@@ -152,7 +152,8 @@ def test_what_is_shown_and_compiled_is_what_is_saved(app):
     preview = one.client.get(f"{BASE}/{one.session}/preview").json()
     compiled = drafts.emitted(one.draft)
     one.save()
-    assert preview["text"] == one.text()
+    # All of it but the stamp, which is made of the files as they are written.
+    assert preview["text"].split("\nemitted:")[0] == one.text().split("\nemitted:")[0]
     saved = pipeline_file.load(drafts.artifact_path(one.draft))
     assert (compiled.main_nf, compiled.config) == (emit(saved), emit_config(saved))
 

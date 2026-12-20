@@ -41,7 +41,7 @@ from wiener_api.services.artifacts import (
     input_tables,
     optional_columns,
     optional_holes,
-    pipeline_digest,
+    run_identity,
     run_rules,
     store,
 )
@@ -223,7 +223,7 @@ class RunRow(BaseModel):
     analysis: str = ""
     """Which analysis sent it (#536): how a page lists an analysis's runs, its pipeline changed
     since or not. `""` for a hand upload, which only its digest can place."""
-    pipeline_digest: str | None = None
+    run_identity: str | None = None
     """Which pipeline this run is of — **the join key the browser reads.**
 
     Mendel reports the same value for every pipeline it holds, computed by the same method over
@@ -259,7 +259,7 @@ class BoardSummary(BaseModel):
     p95_ms: int | None
     days: list[DayCount]
     by_pipeline: dict[str, int] = {}
-    """`{pipeline_digest: median_ms}` — what *vs usual* is measured against.
+    """`{run_identity: median_ms}` — what *vs usual* is measured against.
 
     **A median in the abstract is trivia; the same median beside a run is a judgement.** That is
     `rn-board`'s argument for why this is the board's best number and why it only earned a place
@@ -292,6 +292,7 @@ async def upload_artifact(
     """
     try:
         artifact_id, digest, size = store(await bundle.read())
+        runs_as = run_identity(artifact_id)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
@@ -303,7 +304,7 @@ async def upload_artifact(
             # **The column stopped being decoration here.** Declared in W1 and never assigned;
             # it is the key that lets the browser put runs beside pipelines without either
             # server learning the other exists.
-            pipeline_digest=pipeline_digest(artifact_id),
+            run_identity=runs_as,
         ))
     form, columns = input_shape(artifact_id)
     facts = [FactColumnView(**f) for f in input_facts(artifact_id)]
@@ -414,7 +415,7 @@ def board(phase: RunPhase | None = None, who: str | None = None, executor: str |
                                            executor=executor, after=after, limit=limit)
         counts = repository.task_counts(session, settings.lab_id, [r.id for r in page])
         # One statement for the page, like the tallies above — never one lookup per row.
-        digests = repository.pipeline_digests(
+        digests = repository.run_identities(
             session, settings.lab_id, [r.artifact_id for r in page]
         )
         names = repository.artifact_names(
@@ -430,7 +431,7 @@ def board(phase: RunPhase | None = None, who: str | None = None, executor: str |
                        ended_at=r.ended_at,
                        tasks_done=counts.get(r.id, (0, 0))[0],
                        tasks_seen=counts.get(r.id, (0, 0))[1],
-                       pipeline_digest=digests.get(r.artifact_id),
+                       run_identity=digests.get(r.artifact_id),
                        name=names.get(r.artifact_id, ""),
                        analysis=analyses.get(r.artifact_id, ""))
                 for r in page

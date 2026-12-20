@@ -152,6 +152,7 @@ decline to curate one.
 | `MD0330` | a setting decided at run time cannot be carried: it routes outside `ext` and a sized directive, or its template does not hold `{value}` once |
 | `MD0335` | a fact that differs between samples has no samplesheet column to carry it |
 | `MD0337` | every sample breaks a tool's rule, their facts known before the build |
+| `MW0109` | the files that would run are not the ones the pipeline was saved with |
 
 ## Routing and resolution
 

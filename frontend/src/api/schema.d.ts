@@ -3754,8 +3754,8 @@ export interface components {
              * @default false
              */
             changed_since_kept: boolean;
-            /** Digest */
-            digest?: string | null;
+            /** Run Identity */
+            run_identity?: string | null;
             provenance?: components["schemas"]["Provenance"] | null;
             /** Open Values */
             open_values?: components["schemas"]["OpenValue"][];

@@ -4254,3 +4254,17 @@ MW0108:
     into the run's folder under its sample's name. A cloud object cannot be renamed without being
     copied, and cloud data is read in place (#516). So the files must already be named so, in one
     folder that holds nothing else the pattern would also read.
+MW0109:
+  emitted_by: wiener-api
+  concern: pipeline-file
+  says: "the files that would run are not the ones the pipeline was saved with"
+  fires_on: [run]
+  refuses: true
+  fix: |
+    Save the pipeline again and run that. If you changed a tool's code on purpose, put the change in
+    the registry, where it has a version of its own.
+  explanation: |
+    A saved `pipeline.yml` carries the identity of everything that runs: the workflow, its config
+    and the code of every tool (`emitted.runs`). It is worked out again from the files when they
+    arrive and before they start. Until 0.0.5 nothing compared them, so altered tool code ran under
+    the name of the pipeline that had been reviewed.

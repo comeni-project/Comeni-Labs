@@ -9,6 +9,9 @@ import io
 import zipfile
 
 import pytest
+import yaml
+from comeni_core.artifact.bundle import Bundle
+from comeni_core.artifact.pipeline import Pipeline
 from mendel_api.services import bundle
 from mendel_api_tests.kept import kept as kept  # noqa: F401
 
@@ -26,13 +29,20 @@ def test_the_bundle_is_a_runnable_pipeline_directory(kept):
     assert any(name.startswith("modules/") for name in names)
 
 
-def test_the_nextflow_is_emitted_rather_than_copied(kept, tmp_path):
-    """**A gate is what writes `main.nf` into the draft directory**, so copying would make the
-    bundle depend on whether somebody had gated — and an un-gated draft would ship a directory
-    with no workflow in it. Nothing has gated here, and the workflow is present."""
-    assert not (tmp_path / kept / "main.nf").exists()
+def test_what_was_saved_is_what_is_sent(kept, tmp_path):
+    """The workflow, its config and the tool code as they were saved, whatever this version of
+    Comeni would make of the file now; the file names their identity, and they have it."""
+    saved = (tmp_path / kept / "main.nf").read_text() + "// as saved\n"
+    (tmp_path / kept / "main.nf").write_text(saved)
     with zipfile.ZipFile(io.BytesIO(bundle.of(kept))) as zf:
-        assert "workflow" in zf.read("main.nf").decode()
+        assert zf.read("main.nf").decode() == saved
+
+
+def test_the_archive_runs_what_its_file_names(kept):
+    with zipfile.ZipFile(io.BytesIO(bundle.of(kept))) as zf:
+        held = Bundle.of((name, zf.read(name)) for name in zf.namelist())
+        said = Pipeline.model_validate(yaml.safe_load(zf.read("pipeline.yml"))).emitted.runs
+    assert held.identity == said and len(held.files) > 5
 
 
 def test_only_the_pipeline_travels(kept, tmp_path):

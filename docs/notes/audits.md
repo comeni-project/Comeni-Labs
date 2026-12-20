@@ -43,7 +43,7 @@ something untrue), **fragile** (right today, with nothing keeping it so).
 | P3 Open facts (strandedness) are never asked or recorded | wrong result | yeast run | recorded, Task 2; not asked yet |
 | P4 Alternatives, premises and layers are missing from the file | misleading | comparison, 13 goals | Task 2 |
 | P5 *Changed since saved* misses a changed value | wrong result | app routes | Task 2 |
-| P6 Reopening a file reports no difference when values are gone | misleading | app routes | values kept, Task 2; see I2 |
+| P6 Reopening a file reports no difference when values are gone | misleading | app routes | Tasks 2 and 4 |
 | P7 The Run page draws today's pipeline, samples and references | misleading | code | no |
 | P8 Pictures leave out branches that join again | misleading | yeast canvas | no |
 
@@ -71,9 +71,9 @@ Details and evidence are in the design, under the same numbers.
 | Finding | Severity | Evidence | Fixed |
 |---|---|---|---|
 | I1 A sample's name is run as a command; a space stops the run | wrong result, unsafe | real Nextflow | no |
-| I2 Opening a file misses 51 fields that change what runs | wrong result | field by field | no |
-| I3 102 fields that run nothing make another pipeline | misleading | field by field | no |
-| I4 Changed tool code counts as the same pipeline and is not checked | wrong result, unsafe | Wiener's routes | no |
+| I2 Opening a file misses 51 fields that change what runs | wrong result | field by field | Task 4 |
+| I3 102 fields that run nothing make another pipeline | misleading | field by field | Task 4 |
+| I4 Changed tool code counts as the same pipeline and is not checked | wrong result, unsafe | Wiener's routes | Task 4 |
 | I5 Outputs guess their sample from the file name | misleading | read | no |
 | I6 A hash of a path looks like a hash of a file | fragile | read | no |
 | I7 Many classes for one thing | fragile | counted | no |

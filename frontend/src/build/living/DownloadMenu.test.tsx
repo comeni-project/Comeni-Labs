@@ -18,8 +18,8 @@ const OPTIONS = [
   option("report", "Report", { default: true }),
   option("letter", "A letter", { detail: "1 page", bytes: 2 * GB }),
 ];
-const run = (id: string, phase: string, day: number, pipeline_digest = "now") => ({
-  id, phase, submitted_at: `2026-12-${day}T10:00:00Z`, analysis: "d1", pipeline_digest });
+const run = (id: string, phase: string, day: number, run_identity = "now") => ({
+  id, phase, submitted_at: `2026-12-${day}T10:00:00Z`, analysis: "d1", run_identity });
 
 let options: unknown[];
 let runs: unknown[];
@@ -39,7 +39,7 @@ beforeEach(() => {
     const body = url.includes("/download/options") ? options
       : url.includes("/results") ? { files: [], total: 214, bytes: 3 * GB, published: true }
         : url.includes("/api/runs") ? { runs }
-          : url.includes("/pipeline/drafts") ? { drafts: [{ id: "d1", digest: "now" }] } : {};
+          : url.includes("/pipeline/drafts") ? { drafts: [{ id: "d1", run_identity: "now" }] } : {};
     return { ok: true, status: 200, json: async () => body };
   }));
   vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {

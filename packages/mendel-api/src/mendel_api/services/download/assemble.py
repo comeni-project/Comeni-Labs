@@ -41,12 +41,12 @@ class DownloadOptionView(BaseModel):
 
 def subject(draft_id: str) -> Subject:
     """The kept pipeline under this id. `KeyError` when nothing is kept."""
-    text, pipeline, modules = bundle.kept(draft_id)
+    kept = bundle.kept(draft_id)
     try:
         name = draft_service.read(draft_id).name
     except KeyError:
         name = ""
-    return Subject(draft_id, name, text, pipeline, modules, date.today())
+    return Subject(draft_id, name, kept, date.today())
 
 
 def listing(subject: Subject) -> list[DownloadOptionView]:

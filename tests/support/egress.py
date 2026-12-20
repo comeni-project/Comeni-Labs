@@ -10,6 +10,7 @@ from collections import abc
 from comeni_core import egress as egress_package
 from comeni_core.egress import boundaries as egress
 from comeni_core.egress.base import EgressPayload
+from comeni_core.identity import Identity
 from comeni_core.spell.marks import Mark
 from pydantic import BaseModel
 
@@ -394,7 +395,8 @@ def _fields(model: type[BaseModel], marker: object) -> set[tuple[str, str]]:
     }
 
 
-_PERMITTED_TERMINALS = (int, float, bool, type(None))
+_PERMITTED_TERMINALS = (int, float, bool, type(None), Identity)
+"""`Identity` is a digest with its kind, and refuses any other text when it is made."""
 
 
 _PERMITTED_CONTAINERS = (list, frozenset)

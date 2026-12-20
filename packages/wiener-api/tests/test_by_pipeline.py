@@ -2,7 +2,7 @@
 
 `rn-board`: *a median in the abstract is trivia; the same median beside a run is a judgement.*
 It earned its place only by moving onto a row, and it needs a key that survives the trip between
-the two halves — which is what `RunArtifact.pipeline_digest` is for.
+the two halves — which is what `RunArtifact.run_identity` is for.
 """
 
 from datetime import UTC, datetime, timedelta
@@ -19,7 +19,7 @@ def _artifact(session, digest: str | None) -> str:
     session.add(RunArtifact(
         id=artifact_id, lab_id=settings.lab_id, uploaded_by="test",
         uploaded_at=datetime.now(UTC), digest="sha256:" + "0" * 64,
-        pipeline_digest=digest, size_bytes=1, note="",
+        run_identity=digest, size_bytes=1, note="",
     ))
     session.commit()
     return artifact_id

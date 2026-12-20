@@ -13,7 +13,7 @@ afterEach(() => vi.unstubAllGlobals());
 function visit(run: object) {
   vi.stubGlobal("fetch", vi.fn(async (url: string) => {
     const body = String(url).includes("/api/runs") ? { runs: [run] }
-      : { drafts: [{ id: "other", digest: "sha256:same" }, { id: "mine", digest: "sha256:same" }] };
+      : { drafts: [{ id: "other", run_identity: "sha256:same" }, { id: "mine", run_identity: "sha256:same" }] };
     return { ok: true, status: 200, json: async () => body };
   }));
   const router = createMemoryRouter([
@@ -25,11 +25,11 @@ function visit(run: object) {
 }
 
 it("opens a run under the analysis it records", async () => {
-  const router = visit({ id: "r1", pipeline_digest: "sha256:same", analysis: "mine" });
+  const router = visit({ id: "r1", run_identity: "sha256:same", analysis: "mine" });
   await waitFor(() => expect(router.state.location.pathname).toBe("/a/mine/run/r1"));
 });
 
 it("falls back to the digest for a run that records no analysis", async () => {
-  const router = visit({ id: "r1", pipeline_digest: "sha256:same", analysis: null });
+  const router = visit({ id: "r1", run_identity: "sha256:same", analysis: null });
   await waitFor(() => expect(router.state.location.pathname).toBe("/a/other/run/r1"));
 });

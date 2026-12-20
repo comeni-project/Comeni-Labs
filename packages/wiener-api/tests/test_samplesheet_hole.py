@@ -86,7 +86,7 @@ def test_a_run_scoped_channel_contributes_no_column(tmp_path):
 
 
 def test_an_unreadable_artifact_says_direct_rather_than_failing(tmp_path):
-    """Same posture as `pipeline_digest`: an artifact with no readable `pipeline.yml` is a thing
+    """Same posture as `run_identity`: an artifact with no readable `pipeline.yml` is a thing
     somebody uploaded, and refusing to describe it is worse than saying nothing."""
     settings.artifact_root = tmp_path
     (tmp_path / "gone").mkdir()

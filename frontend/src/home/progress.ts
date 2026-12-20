@@ -14,9 +14,9 @@ export const LIVE = new Set(["queued", "launching", "running"]);
 export function latestRuns(runs: RunRow[]): Map<string, RunRow> {
   const latest = new Map<string, RunRow>();
   for (const run of runs) {
-    if (!run.pipeline_digest) continue;
-    const seen = latest.get(run.pipeline_digest);
-    if (!seen || run.submitted_at > seen.submitted_at) latest.set(run.pipeline_digest, run);
+    if (!run.run_identity) continue;
+    const seen = latest.get(run.run_identity);
+    if (!seen || run.submitted_at > seen.submitted_at) latest.set(run.run_identity, run);
   }
   return latest;
 }
