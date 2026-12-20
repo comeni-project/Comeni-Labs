@@ -1,6 +1,7 @@
 """Everything the page needs to draw a builder session, in one read (#463): the agent's thread,
 the canvas, what was understood, and what the AI chose that nobody has reviewed."""
 
+from comeni_core.artifact.build import Build
 from comeni_core.plan.draft import DraftGraph, DraftProvenance
 from mendel_api.authoring.canvas import OfferContext
 from mendel_api.authoring.types import TurnState
@@ -13,17 +14,22 @@ from mendel_api.models import (
     PipelineDraft,
 )
 from mendel_api.services import agent_record as record
-from mendel_api.services import authoring_canvas, authoring_decisions, decisions, registry
-from mendel_authoring.blueprint import Blueprint
+from mendel_api.services import (
+    authoring_canvas,
+    authoring_decisions,
+    builds,
+    decisions,
+    registry,
+)
 from sqlalchemy import func, select
 
 from mendel_agent import chat
 
 
-def _placement(blueprint: dict | None, graph: dict | None) -> dict:
+def _placement(build: Build | None, graph: dict | None) -> dict:
     """Where each step on the canvas sits in the built pipeline, so nothing moves as it grows."""
-    placed = (blueprint or {}).get("placed") or {}
     visible = {n["id"] for n in (graph or {}).get("nodes", [])}
+    placed = build.placed if build is not None else {}
     return {node: {"x": at[0], "y": at[1]} for node, at in placed.items() if node in visible}
 
 
@@ -35,21 +41,22 @@ def tidy(session_id: str) -> None:
         row = db.get(PipelineAuthoringSession, session_id)
         if row is None:
             raise KeyError(session_id)
-        if not row.blueprint:
-            return  # drawn by hand: its layout is computed fresh on every read
         draft = db.get(PipelineDraft, row.draft_id)
+        build = builds.stored(draft)
+        if build is None:
+            return  # drawn by hand: its layout is computed fresh on every read
         frame = authoring_canvas.frame_of(
-            blueprint=Blueprint.model_validate(row.blueprint),
+            blueprint=build,
             graph=DraftGraph.model_validate(draft.graph or {}),
             provenance=DraftProvenance.model_validate(draft.provenance or {}),
             context=OfferContext(
                 draft_revision=draft.revision, decision_revision=draft.decision_revision,
-                session_version=row.row_version, registry=row.registry_digest or ""),
+                session_version=row.row_version, registry=build.registry),
             current=draft.projection_current, placement={}, layers=registry.stack())
         if frame is None:
             return
         placed = {node: [at["x"], at["y"]] for node, at in sorted(frame.placement.items())}
-        row.blueprint = {**row.blueprint, "placed": placed}
+        draft.build = {**draft.build, "placed": placed}
 
 
 def read(session_id: str) -> dict:
@@ -72,16 +79,17 @@ def read(session_id: str) -> dict:
             decisions.PipelineEvidenceAccess,
             decisions.PipelineEvidenceAccess.observation_id == decisions.PipelineObservation.id
         ).where(decisions.PipelineEvidenceAccess.draft_id == row.draft_id).distinct()).all()
-        blueprint_json, graph_json = row.blueprint or None, draft.graph or {}
-        placement = _placement(blueprint_json, graph_json)
+        build, graph_json = builds.stored(draft), draft.graph or {}
+        placement = _placement(build, graph_json)
         try:
             canvas = authoring_canvas.frame_of(
-                blueprint=Blueprint.model_validate(blueprint_json) if blueprint_json else None,
+                blueprint=build,
                 graph=DraftGraph.model_validate(graph_json),
                 provenance=DraftProvenance.model_validate(draft.provenance or {}),
                 context=OfferContext(
                     draft_revision=draft.revision, decision_revision=draft.decision_revision,
-                    session_version=row.row_version, registry=row.registry_digest or ""),
+                    session_version=row.row_version,
+                    registry=build.registry if build is not None else ""),
                 current=draft.projection_current, placement=placement, layers=registry.stack())
         except (KeyError, ValueError):
             canvas = None
@@ -107,7 +115,7 @@ def read(session_id: str) -> dict:
             "graph": graph_json,
             "canvas": canvas.model_dump(mode="json") if canvas is not None else None,
             "placement": placement,
-            "steps_total": len((blueprint_json or {}).get("order") or []),
+            "steps_total": len(build.order) if build is not None else 0,
             "row_version": row.row_version,
             "conversation_version": conversation.row_version,
             "usage": {"input": int(spent[0]), "output": int(spent[1]), "cached": int(spent[2]),

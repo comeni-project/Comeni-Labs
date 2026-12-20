@@ -8,8 +8,7 @@ from comeni_core.diagnostics import coded
 from comeni_core.plan.draft import DraftGraph
 from mendel_api.db import session_scope
 from mendel_api.models import PipelineAuthoringSession, PipelineDraft
-from mendel_api.services import changes, decisions, registry
-from mendel_authoring.blueprint import Blueprint
+from mendel_api.services import builds, changes, decisions, registry
 from mendel_authoring.intent import read_edit
 from mendel_authoring.payloads import DecisionChange
 
@@ -78,8 +77,8 @@ def edit(session_id: str, graph: DraftGraph, *, who: str, expected_revision: int
         if draft.revision != expected_revision:
             raise ValueError(coded("MI0201", "the pipeline changed since you last saw it"))
         before = DraftGraph.model_validate(draft.graph or {})
-        stored = db.get(PipelineAuthoringSession, session_id).blueprint
-    sites = Blueprint.model_validate(stored).sites if stored else {}
+        build = builds.stored(draft)
+    sites = build.sites if build is not None else {}
     readings = read_edit(before, graph, sites, registry.stack().registry)
     moved = False
     for change in [r.change() for r in readings] + _values(before, graph):

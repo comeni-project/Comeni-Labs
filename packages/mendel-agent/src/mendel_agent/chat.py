@@ -3,13 +3,13 @@ turn, and what the AI chose that nobody has reviewed yet."""
 
 import logging
 
+from comeni_core.artifact.build import Build
 from comeni_core.plan.draft import DraftGraph
 from mendel_api.authoring.types import TurnRole
 from mendel_api.db import session_scope
 from mendel_api.models import AgentTurn, PipelineAuthoringSession
 from mendel_api.services import agent_record as record
-from mendel_api.services import decisions, drafts
-from mendel_authoring.blueprint import Blueprint
+from mendel_api.services import builds, decisions, drafts
 from mendel_authoring.reviews import fingerprint
 from sqlalchemy import select
 
@@ -172,14 +172,13 @@ async def sweep(session_id: str) -> None:
 working = service.working
 
 
-def _blueprint(session_id: str) -> tuple[str, Blueprint | None]:
+def _blueprint(session_id: str) -> tuple[str, Build | None]:
     with session_scope() as db:
-        row = db.get(PipelineAuthoringSession, session_id)
-        stored = row.blueprint or None
-        return row.draft_id, Blueprint.model_validate(stored) if stored else None
+        draft_id = db.get(PipelineAuthoringSession, session_id).draft_id
+    return draft_id, builds.current(draft_id)
 
 
-def _ai_steps(blueprint: Blueprint) -> list[dict]:
+def _ai_steps(blueprint: Build) -> list[dict]:
     out = []
     for step in blueprint.pipeline.steps:
         # Each with the reason the AI gave (walk 2026-11-15): the card says why, not only what.

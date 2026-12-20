@@ -238,8 +238,6 @@ def test_an_authoring_row_carries_no_sample_no_path_and_no_credential():
         "pipeline_authoring_session": {
             "id",
             "draft_id",
-            "blueprint",
-            "registry_digest",
             "row_version",
             "who",
             "created_at",

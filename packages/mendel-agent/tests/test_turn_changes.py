@@ -182,12 +182,12 @@ def _built_then_failing_switch(monkeypatch):
 
 
 def test_a_failed_turn_that_changed_the_pipeline_rebuilds_it(clean, monkeypatch):
-    from mendel_api.models import PipelineAuthoringSession
+    from mendel_api.services import builds
 
     draft, session_id, seq = _built_then_failing_switch(monkeypatch)
-    with session_scope() as db:
-        built = db.get(PipelineAuthoringSession, session_id).blueprint
-    assert "hisat2" in json.dumps(built).lower(), "the canvas shows what the decisions say"
+    built = builds.current(draft).pipeline
+    said = json.dumps(built.model_dump(mode="json")).lower()
+    assert "hisat2" in said, "the canvas shows what the decisions say"
 
 
 def test_retry_goes_on_from_a_failed_turn_that_changed_something(clean, monkeypatch):

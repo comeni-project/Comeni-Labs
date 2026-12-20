@@ -226,11 +226,10 @@ def test_a_value_the_ai_set_stays_the_ais_when_a_person_rebuilds(clean, monkeypa
     person's rebuild (a canvas change, a Data scan) re-stamped the AI's ILLUMINA as theirs."""
     from types import SimpleNamespace
 
-    from comeni_core.plan.draft import DraftProvenance
+    from comeni_core.plan.tiers import ValueSource
     from mendel_agent.loop import start_session
     from mendel_api import settings as mendel_settings
-    from mendel_api.db import session_scope
-    from mendel_api.models import PipelineDraft
+    from mendel_api.services import builds
 
     monkeypatch.setattr(mendel_settings, "model_access",
                         lambda *a, **k: SimpleNamespace(model="chatgpt/gpt", base_url=None))
@@ -245,38 +244,34 @@ def test_a_value_the_ai_set_stays_the_ais_when_a_person_rebuilds(clean, monkeypa
     assert call(as_("builder-agent"), "set_value", {"name": "seq_platform", "value": "ILLUMINA",
                                                      "because": "looks like Illumina"}).ok
     assert call(as_("ana"), "resolve", {}).ok
-    with session_scope() as db:
-        stored = db.get(PipelineDraft, first.draft_id).provenance
-    provenance = DraftProvenance.model_validate(stored)
-    [entry] = [p for p in provenance.params if p.key.endswith(".seq_platform")]
-    assert entry.settled.by == "builder-agent"
+    pipeline = builds.current(first.draft_id).pipeline
+    [value] = [x for step in pipeline.steps for x in step.settings if x.name == "seq_platform"]
+    assert value.why.source is ValueSource.MODEL
+    [entry] = [d for d in pipeline.decisions if d.key.endswith(".seq_platform")]
+    assert entry.model_override_by == "builder-agent"
 
 
-def test_compiling_materialises_the_pipeline_once(clean, monkeypatch):
-    """#547. `drafts.emitted` previewed the draft (materialising it and dumping `pipeline.yml`)
-    only to learn it was ready, then materialised it again to emit. It emits the preview's own
-    materialisation now: one `Pipeline.of`, no throwaway dump."""
-    from mendel_api.services import drafts
+def test_compiling_emits_the_build_and_makes_no_other(clean, monkeypatch):
+    """#547, and audit 1: what is compiled is the stored build. Nothing resolves the drawing, and
+    no `pipeline.yml` is written only to be thrown away."""
+    from mendel_api.services import builds, drafts
 
     ctx = _rnaseq()
     assert call(ctx, "resolve", {}).ok
-    made, real = [0], drafts._materialised
     dumped, dump = [0], drafts.pipeline_file.dump
-
-    def counted(*args, **kwargs):
-        made[0] += 1
-        return real(*args, **kwargs)
 
     def dumping(*args, **kwargs):
         dumped[0] += 1
         return dump(*args, **kwargs)
 
-    monkeypatch.setattr(drafts, "_materialised", counted)
+    def redrawn(*args, **kwargs):
+        raise AssertionError("a pipeline was made from a drawing")
+
+    monkeypatch.setattr(builds, "from_drawing", redrawn)
     monkeypatch.setattr(drafts.pipeline_file, "dump", dumping)
     compiled = call(ctx, "compile", {})
     assert compiled.ok, compiled.refusal
-    assert compiled.view.main_nf_lines > 0
-    assert (made[0], dumped[0]) == (1, 0)
+    assert compiled.view.main_nf_lines > 0 and dumped[0] == 0
 
 
 def test_a_turn_resolves_each_state_of_the_decisions_once(clean, monkeypatch):

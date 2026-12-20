@@ -181,6 +181,14 @@ class PipelineDraft(Base):
     kept_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     """When `keep` last wrote this draft's `pipeline.yml`; null if it never has. **The one record
     of keeping** (issue 277): the file is the artifact, and its existence alone says nothing."""
+    build: Mapped[dict] = mapped_column(Json, default=dict, server_default=text("'{}'"),
+                                        deferred=True)
+    """What the engine built from the decisions, whole (`comeni_core.artifact.build.Build`): **the
+    pipeline**. The drawing in `graph` is made from it. Reached through `services.builds` only."""
+    build_identity: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    """That build's identity, so a list can compare it without reading the build."""
+    kept_build: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    """The identity of the build that was saved: *changed since saved* is the two differing."""
     kept_graph: Mapped[str | None] = mapped_column(String(71), nullable=True)
     """The fingerprint of the graph that was kept (`drafts.fingerprint`), so the listing can say
     *changed since kept* by content — whichever path edited the graph, and not for a rename."""
@@ -392,9 +400,6 @@ class PipelineAuthoringSession(Base):
     error text (`failure_code` on `ai_invocation` carries a declared code instead); and any
     runtime sample data, which is invariant 15: an analysis's samples are `AnalysisData`'s.
 
-    `blueprint` is what the **resolver** produced when the pipeline was last built, stored
-    whole, so the canvas draws one resolution rather than a fresh one per read.
-
     `row_version` is optimistic concurrency on the session itself: two tabs on one conversation
     is the ordinary case.
     """
@@ -413,15 +418,6 @@ class PipelineAuthoringSession(Base):
     """**Unique**, because the MVP does not support several sessions on one draft.
 
     One conversation per draft: a second conversation is a second draft."""
-    blueprint: Mapped[dict] = mapped_column(Json, default=dict)
-    registry_digest: Mapped[str] = mapped_column(String(80), default="")
-    """Which layer stack the blueprint was resolved against. A blueprint outlives the registry
-    that produced it, and `MF0301`'s lesson one product over: a green answer about a layer that
-    has since moved is a statement about something that no longer exists.
-
-    **80, not 64.** It was 64 for a commit, which is a hex digest's length — and a `Digest` is
-    `sha256:` plus 64 hex, seventy-one characters. Postgres would have refused the first
-    blueprint ever stored, and nothing wrote one until Task 6."""
     row_version: Mapped[int] = mapped_column(Integer, default=1)
     who: Mapped[str] = mapped_column(String(200), index=True)
     """ATTRIBUTION, not authentication, exactly as on `PipelineDraft` and `GateRun`."""

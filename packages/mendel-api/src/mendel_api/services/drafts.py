@@ -12,13 +12,14 @@ only a developer machine could check.
 import hashlib
 import logging
 import secrets
+import shutil
 from datetime import UTC, datetime
 from functools import lru_cache
 from pathlib import Path
 from typing import NamedTuple
 
-from comeni_core.artifact.about import RegistryNote, about_of
-from comeni_core.artifact.pipeline import AiChoice, AiProvenance, Pipeline, Why
+from comeni_core.artifact.build import Build
+from comeni_core.artifact.pipeline import AiProvenance, Pipeline, Why
 from comeni_core.diagnostics import coded
 from comeni_core.goal.asked import Goal
 from comeni_core.plan.draft import (
@@ -35,12 +36,12 @@ from comeni_core.spell.marks import NodeId, PortName
 from comeni_core.spell.routes import OMITTABLE
 from mendel_authoring.canonical import canonical_json
 from mendel_compiler import locate, pipeline_file, staging
-from mendel_resolver.materialise import goal_of, ir_of
 from pydantic import BaseModel, ConfigDict, Field
 
+from mendel_api import agent_hook
 from mendel_api.db import session_scope
 from mendel_api.models import PipelineAuthoringSession, PipelineDraft
-from mendel_api.services import decisions, registry
+from mendel_api.services import builds, decisions, registry
 from mendel_api.services import validate as validation
 from mendel_api.settings import settings
 
@@ -290,7 +291,10 @@ def list_drafts(*, after: int = 0, limit: int = 50) -> tuple[list[DraftRow], int
         )
         listed = [
             (row.id, row.name, row.who, row.updated_at, DraftGraph.model_validate(row.graph),
-             row.kept_at is not None, row.kept_graph, row.kept_digest)
+             row.kept_at is not None, _changed(
+                 build=row.build_identity, kept_build=row.kept_build,
+                 graph=DraftGraph.model_validate(row.graph), kept_graph=row.kept_graph),
+             row.kept_digest)
             for row in rows
         ]
         # Each listed analysis's data, without its file list (#511).
@@ -318,7 +322,7 @@ def list_drafts(*, after: int = 0, limit: int = 50) -> tuple[list[DraftRow], int
         )
 
     out: list[DraftRow] = []
-    for draft_id, name, who, updated_at, graph, was_kept, kept_graph, digest in listed:
+    for draft_id, name, who, updated_at, graph, was_kept, changed, digest in listed:
         row = DraftRow(id=draft_id, name=name, who=who, updated_at=updated_at,
                        steps=len(graph.nodes), kept=False, session=conversations.get(draft_id),
                        data=data.get(draft_id))
@@ -338,7 +342,7 @@ def list_drafts(*, after: int = 0, limit: int = 50) -> tuple[list[DraftRow], int
                 continue
             row = row.model_copy(update={
                 "kept": True,
-                "changed_since_kept": fingerprint(graph) != kept_graph,
+                "changed_since_kept": changed,
                 "digest": digest,
                 "provenance": provenance,
                 "open_values": list(named),
@@ -474,9 +478,10 @@ class Stored(NamedTuple):
     provenance: DraftProvenance | None
     goal: Goal | None
     projection_current: bool = True
+    build: Build | None = None
 
 
-def _record_kept(draft_id: str, graph: str, digest: str) -> None:
+def _record_kept(draft_id: str, graph: str, build: str, digest: str) -> None:
     """The storage seam `keep` writes through, beside `_load`: what was kept, and when."""
     with session_scope() as session:
         row = session.get(PipelineDraft, draft_id)
@@ -484,6 +489,7 @@ def _record_kept(draft_id: str, graph: str, digest: str) -> None:
             raise KeyError(draft_id)
         row.kept_at = datetime.now(UTC)
         row.kept_graph = graph
+        row.kept_build = build
         row.kept_digest = digest
 
 
@@ -502,6 +508,7 @@ def _load(draft_id: str) -> Stored:
             provenance=DraftProvenance.model_validate(row.provenance) if row.provenance else None,
             goal=decisions.confirmed_goal(draft_id),
             projection_current=row.projection_current,
+            build=builds.stored(row),
         )
 
 
@@ -528,54 +535,76 @@ def update(draft_id: str, graph: DraftGraph, *, name: str | None = None,
 
 
 
+def _build_of(draft_id: str, *, by: str = "", ai: AiProvenance | None = None) -> Build | None:
+    """The draft's build; a drawn draft's is made from its drawing. `None` when it has neither."""
+    stored = _load(draft_id)
+    if not stored.projection_current:
+        raise ValueError(builds.outdated())
+    if stored.build is not None:
+        return stored.build
+    if not stored.graph.nodes:
+        return None
+    return builds.from_drawing(stored.graph, provenance=stored.provenance, goal=stored.goal,
+                               by=by, ai=ai)
+
+
 def keep(draft_id: str, *, by: str = "", ai: AiProvenance | None = None) -> Path:
-    """Validate, refuse anything illegal, write the artifact.
+    """Write the draft's build as its `pipeline.yml`, with the code of its tools beside it.
 
-    **`validate` reports and this refuses.** That split is the spec's, and it is the whole of
-    why `validate` answers 200 on a broken graph: a person mid-gesture wants three problems at
-    once, and a person pressing *keep* wants one answer.
-
-    An `unmet` port is **not** refused. A half-drawn graph is a legal thing to hold, and the
-    emitted Nextflow will simply have an input nothing fills — which the gates catch, loudly,
-    at the point where that actually costs something.
+    **Nothing is resolved here**: the build the canvas shows is the one written. When the tools
+    changed since it was built it is built again first, so the file never names one version of a
+    tool and sits beside another. A drawing is refused when it is illegal; an unmet port is not.
     """
     stored = _load(draft_id)
-    graph = stored.graph
-    verdict = validation.of(graph)
-    if verdict.illegal:
-        first = verdict.illegal[0]
-        raise ValueError(
-            coded(
-                first.code,
-                f"this graph cannot be kept: {first.message}. "
-                f"{len(verdict.illegal)} illegal finding(s) in total.",
+    if stored.build is None:
+        verdict = validation.of(stored.graph)
+        if verdict.illegal:
+            first = verdict.illegal[0]
+            raise ValueError(
+                coded(
+                    first.code,
+                    f"this graph cannot be kept: {first.message}. "
+                    f"{len(verdict.illegal)} illegal finding(s) in total.",
+                )
             )
-        )
-
+    elif stored.projection_current and builds.moved(stored.build):
+        _built_again(draft_id)
+    build = _build_of(draft_id, by=by, ai=ai)
+    if build is None:
+        raise ValueError(coded("MI0219", "there is no pipeline to keep yet"))
     stack = registry.stack()
     out = _output_root() / draft_id
     out.mkdir(parents=True, exist_ok=True)
-    pipeline = _materialised(draft_id, stored, stack, by=by, ai=ai)
-    # The compiler's writer, not a second one: `mendel build` writes through this and a
-    # kept draft must produce the same file, or `mendel emit` is only true of pipelines
-    # the resolver wrote.
-    pipeline_file.write(out, pipeline)
+    # The compiler's writer, not a second one: it reads the file back and refuses a difference.
+    pipeline = pipeline_file.write(out, builds.document(draft_id, build))
+    stage_modules(pipeline, stack, out)
+    _record_kept(draft_id, fingerprint(stored.graph), build.identity, pipeline.content_digest())
+    return out / "pipeline.yml"
 
-    # **MD0210 found this.** `mendel build` copies the vendored modules beside the artifact and
-    # `keep` did not, so every `include` in the emitted workflow pointed at nothing and
-    # `mendel emit` refused the file this had just written. A kept draft that cannot be emitted
-    # is not a pipeline, whatever the header says.
-    #
-    # `nf_include` is where a module lands in the GENERATED pipeline; the layer is where the
-    # source lives. Deliberately not the same path, and since Plan 5A the layer carries both —
-    # so `staging.stage` is one implementation shared with `mendel build` rather than a second
-    # `copytree` that can go missing again.
+
+def stage_modules(pipeline: Pipeline, stack, out: Path) -> None:
+    """The code of the pipeline's tools, and only theirs: a tool it no longer uses leaves nothing
+    behind to be run or sent."""
     from mendel_resolver.measure_steps import steps_for
 
+    shutil.rmtree(out / "modules", ignore_errors=True)
     staging.stage(pipeline, stack.modules, out,
                   measuring=steps_for(stack.inspection, stack.registry))
-    _record_kept(draft_id, fingerprint(graph), pipeline.content_digest())
-    return out / "pipeline.yml"
+
+
+def _built_again(draft_id: str) -> None:
+    with session_scope() as db:
+        owned = db.query(PipelineAuthoringSession.id).filter_by(draft_id=draft_id).scalar()
+        who = db.get(PipelineDraft, draft_id).who
+    if owned:
+        agent_hook.agent().rebuilt_view(draft_id, owned, who)
+
+
+def _changed(*, build: str | None, kept_build: str | None, graph: DraftGraph,
+             kept_graph: str | None) -> bool:
+    """Whether a kept draft moved since: its build is another one. A drawn draft has no stored
+    build, so its drawing is compared."""
+    return build != kept_build if build is not None else fingerprint(graph) != kept_graph
 
 
 def up_to_date(draft_id: str) -> bool:
@@ -585,9 +614,11 @@ def up_to_date(draft_id: str) -> bool:
         row = session.get(PipelineDraft, draft_id)
         if row is None:
             raise KeyError(draft_id)
-        kept, graph = row.kept_graph, DraftGraph.model_validate(row.graph)
+        changed = _changed(build=row.build_identity, kept_build=row.kept_build,
+                           graph=DraftGraph.model_validate(row.graph), kept_graph=row.kept_graph)
+        current = row.projection_current
     artifact = artifact_path(draft_id)
-    if artifact is None or kept != fingerprint(graph):
+    if artifact is None or changed or not current:
         return False
     try:
         pipeline_file.load(artifact)
@@ -649,11 +680,12 @@ def _previewed(draft_id: str, *, ai: AiProvenance | None
             "the selected facts changed; resolve the corrected pipeline before keeping it")]
     if not stored.graph.nodes:
         return revision, "empty", None, []
-    verdict = validation.of(stored.graph)
-    if verdict.illegal:
+    verdict = validation.of(stored.graph) if stored.build is None else None
+    if verdict is not None and verdict.illegal:
         return revision, "illegal", None, [f"{f.code}: {f.message}" for f in verdict.illegal[:5]]
     try:
-        pipeline = _materialised(draft_id, stored, registry.stack(), by="", ai=ai)
+        build = _build_of(draft_id, ai=ai)
+        pipeline = builds.document(draft_id, build)
     except ValueError as refused:
         return revision, "unavailable", None, [str(refused).splitlines()[0]]
     # What the file cannot do on its own is said beside it (review #3 of Plan B).
@@ -681,54 +713,3 @@ def emitted(draft_id: str, *, ai: AiProvenance | None = None) -> Emitted:
         why = findings[0] if findings else state
         raise ValueError(coded("MI0219", f"there is no pipeline to compile yet: {why}"))
     return Emitted(revision, emit(pipeline), emit_config(pipeline))
-
-
-def _materialised(draft_id: str, stored: "Stored", stack, *, by: str,
-                  ai: AiProvenance | None) -> Pipeline:
-    """A stored draft as a `Pipeline`, for `keep` and `preview` alike."""
-    if not stored.projection_current:
-        raise ValueError(coded("MI0201",
-            "the selected facts changed; resolve the corrected pipeline before keeping it"))
-    graph = stored.graph
-    pipeline = Pipeline.of(
-        ir_of(graph, stack, by=by, provenance=stored.provenance, goal=stored.goal),
-        # **Stated by the caller, never derived from the sidecar.** `MD0225` refuses a setting
-        # that claims a model settled it in a build recording that no AI point was available —
-        # and deriving `available` from the very values it checks would make that circular: a
-        # value claiming a model settled it would certify that a model was there to settle it.
-        # So a Spawn draft kept without this is *refused*, which is the check working. Task 6's
-        # authoring service is what knows the configuration and supplies it.
-        stack.routing,
-        stack.vocabulary,
-        stack.measurements,
-        stack.paths,
-        # **The confirmed goal when there is one** — §1.9. A conversational draft was built from
-        # what the researcher asked for; `goal_of` derives a goal from whichever nodes happen to
-        # be on the canvas, which is narrower and drifts as the graph grows. An old or manual
-        # draft has no stored goal and keeps deriving one, exactly as it always has.
-        goal=stored.goal or goal_of(graph, stack),
-        ai=ai,
-        # Where each layer is fetched from (Plan B, spec §8.2): kept and previewed files say it.
-        locators=locate.locators(stack.paths),
-    )
-    # **What the builder agent chose, and whether anyone reviewed it** (#463): recorded, never a
-    # reason to refuse. Read here so the preview and the kept file say the same.
-    from mendel_api.services import session as authoring_session
-
-    chosen = authoring_session.ai_choices_for_draft(draft_id)
-    pipeline = pipeline.model_copy(update={"ai_choices": [
-        AiChoice(node=c["node"], what=c["what"], reviewed=c["reviewed"]) for c in chosen]}) \
-        if chosen else pipeline
-    # **What the report needs, recorded in the file** (the pipeline report): the tools as this
-    # registry describes them and the release followed, so a later report needs no registry.
-    return pipeline.model_copy(update={"about": about_of(
-        pipeline, stack.tools, stack.vocabulary, _registry_note())})
-
-
-def _registry_note() -> RegistryNote:
-    """The release this server follows and what its signature showed; a checkout that is not
-    a release has none to show."""
-    from mendel_api.services import registry_releases
-
-    followed = registry_releases.status()
-    return RegistryNote(release=followed.using, signature=followed.signature or "not applicable")

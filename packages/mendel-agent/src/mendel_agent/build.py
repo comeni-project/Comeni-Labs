@@ -4,30 +4,11 @@ modules; the agent never writes pipeline code."""
 
 from comeni_core.diagnostics import coded
 from comeni_core.egress.agent import CompiledView, FiredLine, ResolvedView
-from mendel_api.db import session_scope
-from mendel_api.models import PipelineDraft
-from mendel_api.services import decisions, draft_mutations, drafts
-from mendel_authoring.blueprint import committed
-from mendel_authoring.decisions import ActorKind
+from mendel_api.services import builds, decisions, drafts
 from mendel_authoring.diff import diff_of
 
 from mendel_agent.read import built, read_pipeline, what_is_needed
 from mendel_agent.tools import Nothing, Tool, ToolContext
-
-
-def _project(ctx: ToolContext, blueprint, resolved_from: int) -> None:
-    """Every step of the resolved pipeline into the draft, so the canvas and the compiler read
-    it. The engine's steps are the AI's to have built: it holds them, and the person reviews."""
-    from comeni_core.plan.draft import DraftGraph, DraftProvenance
-
-    graph, provenance = DraftGraph(profile=decisions.goal(ctx.draft_id).profile), DraftProvenance()
-    for node in blueprint.order:
-        graph, provenance = committed(blueprint, graph, provenance, node, by=ctx.who,
-                                      actor_kind=ActorKind.MODEL)
-    with session_scope() as db:
-        draft = db.get(PipelineDraft, ctx.draft_id, with_for_update=True)
-        draft_mutations.project(db, draft, graph, provenance=provenance.model_dump(mode="json"),
-                                resolved_from=resolved_from)
 
 
 def _fired(blueprint) -> list[FiredLine]:
@@ -51,20 +32,10 @@ def resolve(ctx: ToolContext, _: Nothing) -> ResolvedView:
     if blueprint is None:
         return ResolvedView(unbuilt=unbuilt or "nothing is wanted yet",
                             needs=what_is_needed(ctx, Nothing()).needs)
-    _project(ctx, blueprint, resolved_from)
-    before = None
-    if ctx.session_id is not None:
-        # **Kept on the session**: what the page draws and marks as the AI's comes from it,
-        # without resolving again on every poll; the one it replaces is what changed.
-        from mendel_api.models import PipelineAuthoringSession
-        from mendel_authoring.blueprint import Blueprint
-
-        with session_scope() as db:
-            row = db.get(PipelineAuthoringSession, ctx.session_id)
-            if row.blueprint:
-                before = Blueprint.model_validate(row.blueprint)
-            row.blueprint = blueprint.model_dump(mode="json")
-            row.registry_digest = blueprint.registry
+    # What it replaces is what changed; the page draws the new one without resolving again.
+    before = builds.current(ctx.draft_id)
+    builds.put(ctx.draft_id, blueprint, resolved_from=resolved_from,
+               profile=decisions.goal(ctx.draft_id).profile)
     pipeline = read_pipeline(ctx, Nothing())
     said = diff_of(before, blueprint).sentence() if before is not None else "built the pipeline"
     return ResolvedView(
@@ -81,7 +52,8 @@ def compile_(ctx: ToolContext, _: Nothing) -> CompiledView:
     blueprint, unbuilt = built(ctx)
     if blueprint is None:
         raise ValueError(coded("MI0219", f"there is no pipeline to compile yet: {unbuilt}"))
-    _project(ctx, blueprint, resolved_from)
+    builds.put(ctx.draft_id, blueprint, resolved_from=resolved_from,
+               profile=decisions.goal(ctx.draft_id).profile)
     # **With the draft's AI provenance**, as the build route keeps it: without it a value the
     # agent set (a tier-4 choice) met a build saying no model was there, and `MD0225` refused it.
     from mendel_api.services import session

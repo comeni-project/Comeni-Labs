@@ -803,7 +803,17 @@ def _resolve_param(
             overrode=(Overrode(rule=ruled.reason, value=ruled.value, cite=ruled.axis_reason)
                       if ruled.tier is Tier.DATA_PROFILED
                       or any(p.contradicted for p in ruled.premise) else None),
-        ), None
+        ), ParamDecision(
+            # Recorded where it is made, as the router records the AI's tools: a value the AI set
+            # that no decision names is one nobody can count or review from the file.
+            key=f"{context.node_id}.{param.name}",
+            subject=param.name,
+            chosen=override.value,
+            reason=f"the AI set {param.name} to {override.value}{because}",
+            resolved_by="model",
+            model_override=override.value,
+            model_override_by="builder-agent",
+        )
     if override is not None:
         return ResolvedValue(
             value=override.value,

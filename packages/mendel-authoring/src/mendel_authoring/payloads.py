@@ -2,10 +2,9 @@
 
 from typing import Literal
 
+from comeni_core.artifact.build import Build
 from comeni_core.spell.marks import HumanParamValue
 from pydantic import BaseModel, ConfigDict, Field
-
-from mendel_authoring.blueprint import Blueprint
 
 
 class _Payload(BaseModel):
@@ -92,8 +91,8 @@ class Correction(_Payload):
     observation_id: str | None = None
     states: list[str] = Field(default_factory=list)
     continuation: Literal["gather", "goal", "build", "complete", "stopped"]
-    before: Blueprint | None = None
-    after: Blueprint | None = None
+    before: Build | None = None
+    after: Build | None = None
     missing: str | None = None
     missing_states: list[str] = Field(default_factory=list)
     pin_blocked: bool = False

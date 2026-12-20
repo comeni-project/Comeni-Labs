@@ -130,7 +130,7 @@ def test_no_foreign_key_cascades(ddl):
 
 
 def test_stored_blueprints_lose_their_mode(ddl):
-    """14.7.8.2: `Blueprint` has no `mode`, so a stored one holding it would fail to load."""
+    """14.7.8.2: `Build` has no `mode`, so a stored one holding it would fail to load."""
     assert "blueprint::jsonb - 'mode'" in ddl
 
 

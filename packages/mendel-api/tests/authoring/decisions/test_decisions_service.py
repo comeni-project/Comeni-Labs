@@ -185,8 +185,8 @@ def test_reordering_selected_inputs_updates_goal_and_decision_revision():
 def test_reviews_are_retained_rows_with_real_actor_kind():
     import json
 
+    from comeni_core.artifact.build import Build
     from mendel_api.models import PipelineReviewRevision
-    from mendel_authoring.blueprint import Blueprint
     from mendel_authoring.decisions import ActorKind
     from sqlalchemy import select
     from support.paths import PACKAGES
@@ -194,7 +194,7 @@ def test_reviews_are_retained_rows_with_real_actor_kind():
     service = _service()
     draft = drafts.create(DraftGraph(), "reviews", "ana")
     fixture = PACKAGES / "mendel-authoring/tests/fixtures/blueprint-star.json"
-    before = Blueprint.model_validate(json.loads(fixture.read_text()))
+    before = Build.model_validate(json.loads(fixture.read_text()))
     node = before.order[0]
     service.record_review(draft, before, node, who="engine", actor_kind=ActorKind.RESOLVER)
     [reviewed] = service.reviews(draft)

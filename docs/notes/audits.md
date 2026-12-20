@@ -38,12 +38,12 @@ something untrue), **fragile** (right today, with nothing keeping it so).
 
 | Finding | Severity | Evidence | Fixed |
 |---|---|---|---|
-| P1 A value the person sets is not saved or run | wrong result | app routes | no |
-| P2 A tool chosen per sample runs on every sample | wrong result | yeast run | no |
-| P3 Open facts (strandedness) are never asked or recorded | wrong result | yeast run | no |
-| P4 Alternatives, premises and layers are missing from the file | misleading | comparison, 13 goals | no |
-| P5 *Changed since saved* misses a changed value | wrong result | app routes | no |
-| P6 Reopening a file reports no difference when values are gone | misleading | app routes | no |
+| P1 A value the person sets is not saved or run | wrong result | app routes | Task 2 |
+| P2 A tool chosen per sample runs on every sample | wrong result | yeast run | Task 2 |
+| P3 Open facts (strandedness) are never asked or recorded | wrong result | yeast run | recorded, Task 2; not asked yet |
+| P4 Alternatives, premises and layers are missing from the file | misleading | comparison, 13 goals | Task 2 |
+| P5 *Changed since saved* misses a changed value | wrong result | app routes | Task 2 |
+| P6 Reopening a file reports no difference when values are gone | misleading | app routes | values kept, Task 2; see I2 |
 | P7 The Run page draws today's pipeline, samples and references | misleading | code | no |
 | P8 Pictures leave out branches that join again | misleading | yeast canvas | no |
 

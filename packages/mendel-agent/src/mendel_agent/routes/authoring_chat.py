@@ -17,8 +17,7 @@ from datetime import datetime
 from typing import Annotated, Literal
 
 from comeni_ai.agent import events
-from comeni_core.artifact.pipeline import AiProvenance
-from comeni_core.plan.draft import DraftGraph, DraftProvenance
+from comeni_core.plan.draft import DraftGraph
 from comeni_core.spell.marks import HumanParamValue
 from fastapi import APIRouter, HTTPException, status
 from fastapi.responses import StreamingResponse
@@ -26,7 +25,7 @@ from mendel_api import identity
 from mendel_api.authoring.canvas import CanvasFrame
 from mendel_api.authoring.types import Fact, Prose, TurnState
 from mendel_api.db import session_scope
-from mendel_api.models import PipelineAuthoringSession, PipelineDraft
+from mendel_api.models import PipelineAuthoringSession
 from mendel_api.refusals import REFUSES
 from mendel_api.services import agent_record as record
 from mendel_api.services import changes, drafts, session
@@ -578,19 +577,13 @@ def preview(session_id: str) -> AuthoringPreview:
         if row is None:
             raise KeyError(session_id)
         draft_id = row.draft_id
-        stored = db.get(PipelineDraft, draft_id)
-        provenance = DraftProvenance.model_validate(stored.provenance or {})
-    shown = drafts.preview(draft_id, ai=_ai_for(provenance))
+    shown = drafts.preview(draft_id, ai=session.ai_available())
     return AuthoringPreview(
         revision=shown.revision, state=shown.state, text=shown.text, findings=shown.findings
     )
 
 
 # ── helpers ───────────────────────────────────────────────────────────────────────────────
-
-
-def _ai_for(provenance: DraftProvenance) -> AiProvenance:
-    return session.ai_for(provenance)
 
 
 def _view(session_id: str) -> AuthoringSessionView:

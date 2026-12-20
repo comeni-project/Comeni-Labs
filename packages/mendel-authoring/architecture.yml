@@ -16,7 +16,7 @@ components:
   blueprint:
     title: Blueprint
     description: The resolved pipeline in reveal order, each step's card, and what changed between two.
-    modules: [mendel_authoring.blueprint, mendel_authoring.diff, mendel_authoring.brief]
+    modules: [mendel_authoring.drawing, mendel_authoring.diff, mendel_authoring.brief]
   reviews:
     title: Reviews
     description: A review applies to what a step means; changing a producer invalidates what depends on it.

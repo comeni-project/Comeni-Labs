@@ -5,8 +5,9 @@ from importlib import import_module
 import pytest
 from comeni_core.plan.draft import DraftGraph, DraftNode
 from mendel_api.db import session_scope, transaction
-from mendel_api.services import drafts
+from mendel_api.services import blueprint, drafts
 from mendel_api_tests.database import reachable
+from support.goals import GOALS
 
 pytestmark = pytest.mark.skipif(not reachable(), reason="needs throwaway Postgres")
 
@@ -32,10 +33,11 @@ def test_an_ordinary_save_bumps_once_and_cannot_replace_a_newer_graph():
 def test_two_internal_writes_in_an_action_stamp_the_revision_once():
     service = _service()
     draft = drafts.create(DraftGraph(), "draft", "ana")
+    build, _ = blueprint.resolve(GOALS["alignments only"])
     with transaction(), session_scope() as db:
         row = service.lock(db, draft)
         service.touch(db, row)
-        service.project(db, row, _graph(), provenance={})
+        service.project(db, row, _graph(), build=build)
     assert drafts.read(draft).revision == 1
 
 

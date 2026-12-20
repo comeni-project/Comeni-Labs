@@ -60,17 +60,14 @@ class DraftSubject:
             return db.get(PipelineDraft, self.draft_id).decision_sequence
 
     def file(self) -> str:
-        """`pipeline.yml` as the pipeline last built reads (the session's blueprint, which the
-        canvas draws); empty before anything was built or when it cannot be read."""
-        from mendel_authoring.blueprint import Blueprint
+        """`pipeline.yml` as the pipeline last built reads (the build the canvas
+        draws); empty before anything was built or when it cannot be read."""
+        from mendel_api.services import builds
         from mendel_compiler import pipeline_file
 
-        with session_scope() as db:
-            stored = db.get(PipelineAuthoringSession, self.session_id).blueprint
-        if not stored:
-            return ""
         try:
-            return pipeline_file.dump(Blueprint.model_validate(stored).pipeline)
+            build = builds.current(self.draft_id)
+            return pipeline_file.dump(build.pipeline) if build is not None else ""
         except Exception:  # noqa: BLE001 — a file that cannot be read is shown as nothing
             log.warning("no pipeline.yml to show for %s", self.session_id, exc_info=True)
             return ""

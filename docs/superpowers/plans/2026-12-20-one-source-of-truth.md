@@ -49,10 +49,10 @@ the objects, not where they show.
 - Create `comeni_core/artifact/build.py`: `Build(pipeline, placed, sites, made_from)`, `.record_digest`.
 - Create `mendel_api/services/builds.py`: `BuildStore.current / keep / kept`; a migration stores builds.
 - `drafts.keep`, `preview`, `emitted`, `up_to_date` and the drafts list read the store.
-- [ ] Tests, failing today: the audit's 13 goals, saved file equal to the build field by field; a
+- [x] Tests, failing today: the audit's 13 goals, saved file equal to the build field by field; a
   person's value reaches the file, the config and a reopened file; a per-sample tool runs only on its
   samples; a changed value reads as changed since saved; a registry that moved is refused.
-- [ ] Implement; delete `_materialised`, `committed`, `_restamped`, `DraftProvenance`; commit.
+- [x] Implement; delete `_materialised`, `committed`, `_restamped`, `DraftProvenance`; commit.
 
 ### Task 3: Every choice lands (P1)
 - `Build` checks each value, tool, exclusion and source in `Decisions` against its pipeline.
@@ -124,4 +124,9 @@ Then #672, which needs a record that can be trusted, and the first case study.
 
 ## Deviations
 
-None yet.
+- **Task 2.** A draft drawn through the API, with no conversation, is still resolved from its drawing,
+  in one place (`builds.from_drawing`). It needs `DraftProvenance` and `_restamped`, so those go with
+  drawn drafts in Task 13. Nothing the app makes takes that path.
+- **Task 2.** When the tools changed since a build, saving builds again rather than refusing.
+- **Task 2.** The engine now records a value the AI set as a decision. Only the old save path did, so
+  the count of the AI's choices would have been lost with it.

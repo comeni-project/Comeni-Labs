@@ -25,7 +25,7 @@ from comeni_core.egress.agent import (
 from comeni_core.spell.marks import Mark
 from mendel_api.authoring.types import AgentName
 from mendel_api.db import session_scope
-from mendel_api.models import PipelineAuthoringSession
+from mendel_api.models import PipelineAuthoringSession, PipelineDraft
 from pydantic import BaseModel
 
 from mendel_agent import ask, build, change, console, data, read
@@ -93,7 +93,8 @@ def node_of(session_id: str, arguments: dict) -> str | None:
         # Nothing to find a step by: the stored blueprint is not read (#552).
         return None
     with session_scope() as db:
-        stored = db.get(PipelineAuthoringSession, session_id).blueprint
+        stored = db.get(
+            PipelineDraft, db.get(PipelineAuthoringSession, session_id).draft_id).build
     pipeline = (stored or {}).get("pipeline") or {}
     steps = [s for s in pipeline.get("steps") or [] if isinstance(s, dict)]
     ids = {s.get("id") for s in steps}
