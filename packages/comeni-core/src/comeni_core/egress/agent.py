@@ -289,6 +289,8 @@ class ResolvedView(EgressPayload):
     rules: list[FiredLine] = Field(default_factory=list)
     needs: list[NeedLine] = Field(default_factory=list)
     """What is still needed (walk 2026-11-15), so a build is one round, not two."""
+    not_applied: list[Line] = Field(default_factory=list)
+    """Choices made that this pipeline does not show, each with why (`MD0349`)."""
     changed: Line = ""
     unbuilt: Line = ""
 

@@ -2,6 +2,7 @@
 canvas then draws, and compile it to Nextflow. The engine routes, applies the rules and wires the
 modules; the agent never writes pipeline code."""
 
+from comeni_core.artifact.landed import not_applied
 from comeni_core.diagnostics import coded
 from comeni_core.egress.agent import CompiledView, FiredLine, ResolvedView
 from mendel_api.services import builds, decisions, drafts
@@ -43,6 +44,7 @@ def resolve(ctx: ToolContext, _: Nothing) -> ResolvedView:
         open_values=[f"{s.node}.{v}" for s in pipeline.steps for v in s.open_values],
         rules=_fired(blueprint),
         needs=what_is_needed(ctx, Nothing()).needs,
+        not_applied=[left.said() for left in not_applied(blueprint)],
         changed=said,
     )
 

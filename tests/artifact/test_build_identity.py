@@ -2,12 +2,9 @@
 it is another build."""
 
 import pytest
-from comeni_core.artifact.pipeline import AiPoint, AiProvenance
 from mendel_api.services import blueprint
 from support.contracts import every_field_counts, survives_storage
-from support.goals import GOALS
-
-MODEL_THERE = AiProvenance(available=[AiPoint.PROMPT, AiPoint.TIER_4], used=[AiPoint.PROMPT])
+from support.goals import GOALS, MODEL_THERE
 
 
 @pytest.fixture(scope="module")

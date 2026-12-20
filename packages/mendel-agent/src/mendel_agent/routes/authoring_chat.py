@@ -210,6 +210,16 @@ AgentEventView = Annotated[
 """One event of the conversation as the page reads it: the record's event and its `seq`."""
 
 
+class NotAppliedView(BaseModel):
+    """A choice somebody made that the pipeline does not show, and why."""
+
+    model_config = _FROZEN
+
+    choice: str
+    why: str
+    by: Literal["person", "model"]
+
+
 class AuthoringSessionView(BaseModel):
     """Everything needed to restore the page, from one read."""
 
@@ -231,6 +241,8 @@ class AuthoringSessionView(BaseModel):
     """The draft as the server holds it — the canvas restores from this."""
     canvas: CanvasFrame | None = None
     steps_total: int = 0
+    not_applied: list[NotAppliedView] = []
+    """Choices made that the pipeline now does not show."""
     placement: dict[str, AuthoringPosition] = {}
     row_version: int
     model_configured: bool

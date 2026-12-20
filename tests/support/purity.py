@@ -46,6 +46,7 @@ def _declared(path, body: str) -> str:
 # whose shape implies there is none. An honest banlist is better than a dishonest allowlist.
 CLOSED_PACKAGES = {
     "comeni-core": {
+        "abc",  # an interface with one class per kind, such as each kind of choice (Task 3)
         "collections",
         "collections.abc",
         "datetime",

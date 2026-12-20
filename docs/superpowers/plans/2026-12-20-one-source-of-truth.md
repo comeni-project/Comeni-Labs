@@ -34,7 +34,10 @@ the objects, not where they show.
 
 ---
 
-## Part 1: right results (0.0.5)
+**Everything here is 0.0.5** (operator, 2026-12-20). It is not published until the audit in Task 14 is
+clean and the operator says so.
+
+## Part 1: right results
 
 ### Task 1: Identities
 - Create `comeni_core/identity.py`: `Identity` (a digest that says what it is of), `Kind`, and
@@ -56,8 +59,8 @@ the objects, not where they show.
 
 ### Task 3: Every choice lands (P1)
 - `Build` checks each value, tool, exclusion and source in `Decisions` against its pipeline.
-- [ ] Tests: a choice that cannot apply is reported with its reason to the person and the agent.
-- [ ] Implement with a new diagnostic, commit.
+- [x] Tests: a choice that cannot apply is reported with its reason to the person and the agent.
+- [x] Implement with a new diagnostic, commit.
 
 ### Task 4: `Bundle` and the run digest (I2, I3, I4)
 - Create `mendel_compiler/bundle.py`: `Bundle.of(build, modules)`, `.files`, `.run_digest`, `.verify()`.
@@ -94,9 +97,9 @@ the objects, not where they show.
   identities at each handover.
 - [ ] Run the yeast analysis: each sample through one aligner, RAP1_IAA_REP2 through HISAT2, a
   hand-set value in the output. Check that per-sample routing does not stop on trimmed reads.
-- [ ] `make check`, guards, slow tests. Release 0.0.5; its notes say which earlier runs to repeat.
+- [ ] `make check`, guards, slow tests. The notes for 0.0.5 say which earlier runs to repeat.
 
-## Part 2: one view of everything (0.0.6)
+## Part 2: one view of everything
 
 ### Task 9: `Drawing` (P8)
 - [ ] One `drawing_of(pipeline)` for Build, Run, report and layout, joins included. Guard.
@@ -118,7 +121,7 @@ the objects, not where they show.
 
 ### Task 14: Audit again
 - [ ] Run audits 1 to 3 again with the same probes, on every destination. Anything found is fixed, and
-  gets the contract that should have caught it, before 0.0.6 is released.
+  gets the contract that should have caught it. Then the version bump, ready to publish.
 
 Then #672, which needs a record that can be trusted, and the first case study.
 

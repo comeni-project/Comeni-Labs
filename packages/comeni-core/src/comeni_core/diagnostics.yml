@@ -3338,6 +3338,21 @@ MD0348:
     row (#466). A join by sample expects one item per sample on each side and would pair the
     other input with only one of those results.
 
+MD0349:
+  emitted_by: core
+  concern: routing
+  says: "a choice you or the AI made has no effect on this pipeline"
+  fires_on: [build]
+  refuses: false
+  fix: |
+    Read why beside the choice. Usually the step it was for is no longer needed: withdraw the
+    choice, or ask for the result that step makes.
+  explanation: |
+    **A choice is never dropped in silence.** Until 0.0.5 a value a person set could be lost on its
+    way to the saved pipeline while the screen still showed it. Every value, tool, exclusion and
+    connection chosen is now looked for in the finished pipeline, and one that is not there is named
+    with the reason. It stops nothing, because a choice for a step that went away is harmless, and
+    it applies again if the step comes back.
 MD0501:
   emitted_by: resolver
   concern: validation

@@ -207,6 +207,8 @@ FREE_TEXT_FIELDS = {
     ("FiredLine", "cite"),
     ("ResolvedView", "open_values"),
     ("ResolvedView", "changed"),
+    # A choice and why it does not apply: ids, values and our own words.
+    ("ResolvedView", "not_applied"),
     ("ResolvedView", "unbuilt"),
     ("CompiledView", "processes"),
     ("AskedView", "id"),

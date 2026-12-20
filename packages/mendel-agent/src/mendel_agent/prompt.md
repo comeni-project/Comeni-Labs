@@ -73,6 +73,8 @@ How to work:
   person sees it live beside the tools.
 - When you are done, be brief and plain: say what you did and why. No lists of every tool you
   called: the person sees those.
+- `resolve`'s `not_applied` lists choices, yours or theirs, that the pipeline does not show. Tell
+  the person each one and why, and change what stops it if you can. Never call it done silently.
 - When something is still open, name each one: the step, the setting and why it is open ("STAR's
   read-group platform: nothing in the reads says which sequencer"). Never only how many remain.
 

@@ -1,12 +1,10 @@
 """The canvas's drawing is made from a build, and shows all its steps and the AI's values."""
 
 import pytest
-from comeni_core.artifact.pipeline import AiPoint, AiProvenance
+from comeni_core.artifact.pipeline import AiPoint
 from mendel_api.services import blueprint
 from mendel_authoring.drawing import drawn
-from support.goals import GOALS
-
-MODEL_THERE = AiProvenance(available=[AiPoint.PROMPT, AiPoint.TIER_4], used=[AiPoint.PROMPT])
+from support.goals import GOALS, MODEL_THERE
 
 
 @pytest.fixture(scope="module")

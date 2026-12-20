@@ -1,7 +1,11 @@
 """Goals that differ in what the engine has to decide: the ones audit 1 sent through both routes
 (2026-12-19). A test of what happens to a pipeline after it is built uses them all."""
 
+from comeni_core.artifact.pipeline import AiPoint, AiProvenance
 from mendel_resolver.goal import Goal
+
+MODEL_THERE = AiProvenance(available=[AiPoint.PROMPT, AiPoint.TIER_4], used=[AiPoint.PROMPT])
+"""A build that a model could take part in, which a goal holding the AI's values needs."""
 
 READS, GTF, GENOME = "fastq.reads", "annotation.gtf", "genome.fasta"
 KNOWN = {"n_samples": 5, "paired": True, "read_length": 150, "strandedness": "reverse"}
@@ -40,8 +44,7 @@ GOALS: dict[str, Goal] = {
     "the AI's value": _counts(**_set("seq_platform", "ILLUMINA", "model")),
     "the AI over a rule": _counts(**_set("sa_index_nbases", 9, "model")),
     "a person's tool": _counts(producers=[
-        {"site": {"type_id": "alignment.bam", "states": states}, "contract": HISAT}
-        for states in (["coordinate_sorted"], [])]),
+        {"site": {"type_id": "alignment.bam", "states": []}, "contract": HISAT}]),
     "several rows a sample": _counts(units=[READS]),
     "a quality report": _goal(["qc.report"], have=(READS,)),
     "alignments only": _goal(["alignment.bam"]),

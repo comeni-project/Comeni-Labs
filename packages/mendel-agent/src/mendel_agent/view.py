@@ -2,6 +2,7 @@
 the canvas, what was understood, and what the AI chose that nobody has reviewed."""
 
 from comeni_core.artifact.build import Build
+from comeni_core.artifact.landed import not_applied
 from comeni_core.plan.draft import DraftGraph, DraftProvenance
 from mendel_api.authoring.canvas import OfferContext
 from mendel_api.authoring.types import TurnState
@@ -115,6 +116,8 @@ def read(session_id: str) -> dict:
             "graph": graph_json,
             "canvas": canvas.model_dump(mode="json") if canvas is not None else None,
             "placement": placement,
+            "not_applied": ([{"choice": n.choice, "why": n.why, "by": n.by.value}
+                             for n in not_applied(build)] if build is not None else []),
             "steps_total": len(build.order) if build is not None else 0,
             "row_version": row.row_version,
             "conversation_version": conversation.row_version,

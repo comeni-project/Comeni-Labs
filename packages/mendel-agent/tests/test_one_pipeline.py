@@ -115,6 +115,14 @@ def test_a_sample_goes_through_the_one_tool_its_reads_call_for(app):
     assert {sort.inputs[0].source, *sort.inputs[0].mixed} == {"star_align.bam", "hisat2_align.bam"}
 
 
+def test_a_choice_with_no_effect_is_told_to_the_person(app):
+    one = app("alignments only")
+    shown = one.change(kind="parameter", subject="min_mqs", value=10)
+    assert shown["not_applied"] == [
+        {"choice": "min_mqs = 10", "why": "no step in it has that setting", "by": "person"}]
+    assert app().change(kind="parameter", subject="min_mqs", value=10)["not_applied"] == []
+
+
 def test_an_open_question_is_in_the_file(app):
     saved = app("strandedness unknown").save()
     [asked] = [d for d in saved.decisions if d.key == "subread_featurecounts.fact.strandedness"]

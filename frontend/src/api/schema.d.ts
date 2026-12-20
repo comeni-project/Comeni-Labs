@@ -2748,6 +2748,11 @@ export interface components {
              */
             steps_total: number;
             /**
+             * Not Applied
+             * @default []
+             */
+            not_applied: components["schemas"]["NotAppliedView"][];
+            /**
              * Placement
              * @default {}
              */
@@ -4914,6 +4919,21 @@ export interface components {
              * @default []
              */
             datasets: string[];
+        };
+        /**
+         * NotAppliedView
+         * @description A choice somebody made that the pipeline does not show, and why.
+         */
+        NotAppliedView: {
+            /** Choice */
+            choice: string;
+            /** Why */
+            why: string;
+            /**
+             * By
+             * @enum {string}
+             */
+            by: "person" | "model";
         };
         /**
          * OfferContext
