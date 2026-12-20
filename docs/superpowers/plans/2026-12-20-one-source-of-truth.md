@@ -109,7 +109,7 @@ clean and the operator says so.
   the analysis after a run; the run's page does not change.
 
 ### Task 11: `Question` (P3)
-- [ ] One list for the agent, canvas, run sheet, drafts list and report. The agent raises
+- [x] One list for the agent, canvas, run sheet, drafts list and report. The agent raises
   strandedness. Delete the five definitions.
 
 ### Task 12: `Fact` (I7)
@@ -157,17 +157,6 @@ Then #672, which needs a record that can be trusted, and the first case study.
 - **Task 10.** Found on the way: a run refused with one plain sentence showed *refused, with no reason
   given*.
 
-## Where to pick up (2026-12-20)
-
-Tasks 1 to 10 are committed. Task 11 is designed and not started:
-
-- `comeni_core/artifact/questions.py`: `OpenQuestion(Question)` with `key`, `kind` and `step`, and one
-  `open_questions(pipeline)`. Open means tier 4, answered by the resolver, not optional
-  (`OMITTABLE`), and not a fact the samplesheet carries (`sheet_facts`). A producer question is the
-  same one as its step's tool.
-- The server marks each setting open; `useBuilder.open`, `Send.tsx`, `read.py`, `drafts._provenance_of`
-  and `attention.py` ask it instead of each working it out. The run sheet shows an open fact as
-  something to look at, not a block.
-- The agent is told the open facts after `resolve`, and asks. Strandedness is the case to test.
-
-Not yet done anywhere: the changed pages have not been looked at in a browser.
+- **Task 11.** `OpenQuestion` is its own class rather than a `review.Question`: that one is a question
+  put to a reviewer with candidates, and served beside it, two classes named `Candidate` clashed in the
+  API. The report now counts what the app counts: an optional setting no longer reads as undecided.

@@ -66,17 +66,16 @@ def _waiting_on_a_person() -> list[Call]:
         return []
     calls: list[Call] = []
     for row in rows:
-        if not row.open_values and not row.open_not_named:
+        if not row.questions and not row.questions_not_named:
             continue
-        named = ", ".join(value.setting for value in row.open_values)
-        if row.open_not_named:
-            named += f" and {row.open_not_named} more"
-        verb = "has" if len(row.open_values) + row.open_not_named == 1 else "have"
+        named = ", ".join(q.what for q in row.questions)
+        if row.questions_not_named:
+            named += f" and {row.questions_not_named} more"
         calls.append(
             Call(
-                what=f"{row.name or row.id[:8]}: {named} {verb} no rule",
+                what=f"{row.name or row.id[:8]} needs you: {named}",
                 where=f"/build?draft={row.id}",
-                count=len(row.open_values) + row.open_not_named,
+                count=len(row.questions) + row.questions_not_named,
                 urgency=Urgency.WAITING,
             )
         )

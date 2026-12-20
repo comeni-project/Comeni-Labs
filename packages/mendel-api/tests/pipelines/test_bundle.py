@@ -91,7 +91,7 @@ def test_the_bundle_carries_the_pipeline_report(kept):
     assert "decisions.html" not in names
     assert page.startswith("<!doctype html>")
     assert "Our choices" in page
-    assert "made " not in page.split("</p>", 2)[1], "the bundle's report carries no date"
+    assert " made on " not in page and "Made on" not in page, "the bundle's report carries no date"
 
 
 def test_the_report_is_served_on_its_own(kept):

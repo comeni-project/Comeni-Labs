@@ -15,7 +15,7 @@ const TIERS = [
 
 const setting = (name: string, tier: number, value: string | null, reason: string, premise: string[] = [],
                  answered = false) =>
-  ({ name, value, via: "ext", tier, reason, because: "", axis_reason: "", optional: false, premise, answered });
+  ({ name, value, via: "ext", tier, reason, because: "", axis_reason: "", optional: false, premise, answered, open: tier === 4 && !answered && value === null });
 
 const STEPS = [
   { id: "star_align", process: "STAR_ALIGN", contract_id: "nf-core/star/align@2.7.11a", runs: "per_item",

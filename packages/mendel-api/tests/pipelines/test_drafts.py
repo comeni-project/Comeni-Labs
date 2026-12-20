@@ -272,7 +272,7 @@ def test_an_unkept_draft_has_no_provenance(client):
     assert row["kept"] is False
     assert row["provenance"] is None
     assert row["run_identity"] is None
-    assert row["open_values"] == []
+    assert row["questions"] == []
 
 
 def test_a_kept_draft_carries_its_provenance_and_its_join_key(client):
@@ -298,7 +298,7 @@ def test_an_optional_open_value_is_counted_and_not_named_as_waiting_on_you(clien
 
     row = _row(client, made["id"])
 
-    assert row["open_values"] == []
+    assert row["questions"] == []
     # `seq_platform`, STAR's index size and STAR's memory at both steps: the drawn spine does not
     # measure the genome (#217, #509, #601).
     assert row["provenance"]["optional"] == 4

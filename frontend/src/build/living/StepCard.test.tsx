@@ -35,7 +35,7 @@ describe("a step's Settings card (issue 499)", () => {
   });
 
   it("asks what still needs the person first", () => {
-    const open = { name: "strandedness", value: null, via: "ext", tier: 4, reason: "", because: "",
+    const open = { name: "strandedness", value: null, via: "ext", tier: 4, open: true, reason: "", because: "",
       axis_reason: "", optional: false, premise: [] };
     sheet({ step: { ...FAKE_STEPS.star_align, settings: [...FAKE_STEPS.star_align.settings, open] } });
     expect(screen.getByRole("region", { name: "Needs you" })).toHaveTextContent("strandedness");

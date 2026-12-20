@@ -3840,13 +3840,13 @@ export interface components {
             /** Run Identity */
             run_identity?: string | null;
             provenance?: components["schemas"]["Provenance"] | null;
-            /** Open Values */
-            open_values?: components["schemas"]["OpenValue"][];
+            /** Questions */
+            questions?: components["schemas"]["OpenQuestion"][];
             /**
-             * Open Not Named
+             * Questions Not Named
              * @default 0
              */
-            open_not_named: number;
+            questions_not_named: number;
         };
         /**
          * DraftSave
@@ -5103,14 +5103,29 @@ export interface components {
             } | null;
         };
         /**
-         * OpenValue
-         * @description One tier-4 value nobody has answered, named.
+         * OpenQuestion
+         * @description One thing only a person can settle, and where it is asked.
          */
-        OpenValue: {
+        OpenQuestion: {
+            /** Key */
+            key: string;
+            kind: components["schemas"]["QuestionKind"];
             /** Step */
-            step: string;
-            /** Setting */
-            setting: string;
+            step?: string | null;
+            /** Subject */
+            subject: string;
+            /** What */
+            what: string;
+            /**
+             * Why Open
+             * @default
+             */
+            why_open: string;
+            /**
+             * Choices
+             * @default []
+             */
+            choices: string[];
         };
         /**
          * OpenedFile
@@ -5579,6 +5594,11 @@ export interface components {
              */
             no_own_data: boolean;
         };
+        /**
+         * QuestionKind
+         * @enum {string}
+         */
+        QuestionKind: "tool" | "setting" | "fact";
         /**
          * ReadOnlyHere
          * @description Reported here, set somewhere else.
@@ -6215,6 +6235,11 @@ export interface components {
             /** Axis Reason */
             axis_reason: string;
             /**
+             * Open
+             * @default false
+             */
+            open: boolean;
+            /**
              * Premise
              * @default []
              */
@@ -6459,6 +6484,11 @@ export interface components {
             tier: number;
             /** Reason */
             reason: string;
+            /**
+             * Open
+             * @default false
+             */
+            open: boolean;
             /** Ports */
             ports: components["schemas"]["PortView"][];
             /**

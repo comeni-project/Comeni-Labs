@@ -21,6 +21,7 @@ from typing import NamedTuple
 from comeni_core.artifact.build import Build
 from comeni_core.artifact.bundle import CONFIG, WORKFLOW, Bundle
 from comeni_core.artifact.pipeline import AiProvenance, Pipeline, Why
+from comeni_core.artifact.questions import OpenQuestion, open_questions
 from comeni_core.diagnostics import coded
 from comeni_core.goal.asked import Goal
 from comeni_core.plan.draft import (
@@ -33,7 +34,6 @@ from comeni_core.plan.draft import (
 )
 from comeni_core.plan.ir import ValueSource
 from comeni_core.plan.tiers import Tier
-from comeni_core.spell.marks import NodeId, PortName
 from comeni_core.spell.routes import OMITTABLE
 from mendel_authoring.canonical import canonical_json
 from mendel_compiler import locate, pipeline_file, staging
@@ -100,15 +100,6 @@ class Provenance(BaseModel):
     """
 
 
-class OpenValue(BaseModel):
-    """One tier-4 value nobody has answered, named."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    step: NodeId
-    setting: PortName
-
-
 class DataSummary(BaseModel):
     """An analysis's data at a glance, for its card on Home (#511)."""
 
@@ -173,13 +164,10 @@ class DraftRow(BaseModel):
     A bar of three empty segments claims a pipeline with nothing open, which is the opposite of
     *we have not looked*. Same rule as `ProcessRow.reported_resources`: a dash never means zero.
     """
-    open_values: list[OpenValue] = Field(default_factory=list)
-    """Which tier-4 values are unanswered, **named rather than counted**.
-
-    `ov-settled`: *waiting on a person names the values — 'strandedness and fragment size', not
-    '2 items'. A count is what you write when you have not looked.*
-    """
-    open_not_named: int = 0
+    questions: list[OpenQuestion] = Field(default_factory=list)
+    """What the kept pipeline still needs the person for, **named rather than counted**
+    (`ov-settled`: *'strandedness and fragment size', not '2 items'*). At most a few."""
+    questions_not_named: int = 0
     """How many more there are than `open_values` lists, so a cap never reads as the total."""
 
 
@@ -190,59 +178,36 @@ carried as a number so the page can say *and four more* rather than silently tru
 
 log = logging.getLogger(__name__)
 
-def _provenance_of(pipeline: Pipeline) -> tuple[Provenance, list[OpenValue], int]:
-    """Count tiers over every decision the artifact records — steps **and** settings.
-
-    Both carry a tier and both can be tier 4. `services/build.py` makes the same argument at
-    length: counting steps only reported *0 needing your decision* on a pipeline whose
-    `seq_platform` exits at tier 4, understating on the one element that carries the claim.
-    """
+def _provenance_of(pipeline: Pipeline) -> tuple[Provenance, list[OpenQuestion], int]:
+    """Count tiers over every decision the artifact records, steps **and** settings, and name the
+    open questions (`open_questions`): the same list the canvas and the agent ask."""
     tally = {"settled": 0, "measured": 0, "open": 0, "optional": 0, "by_person": 0, "by_model": 0}
-    named: list[OpenValue] = []
-    unnamed = 0
+    asked = open_questions(pipeline)
+    keys = {q.key for q in asked}
 
-    def count(
-        why: Why, step: str | None = None, setting: str | None = None, optional: bool = False
-    ) -> None:
-        nonlocal unnamed
+    def count(why: Why, key: str, optional: bool = False) -> None:
         tier = int(why.tier)
         if tier in (1, 2):
             tally["settled"] += 1
-            return
-        if tier == 3:
+        elif tier == 3:
             tally["measured"] += 1
-            return
-        # **Tier 4 is three different facts and only one of them needs a person.**
-        # `why.source` is the discriminator the artifact already uses: `MD0220` says
-        # `source: human` is what CLEARS a review, and it must be backed by a decision
-        # recording the answer. Reading the tier alone reports every hand-drawn step as open.
-        if why.source is ValueSource.HUMAN:
+        elif why.source is ValueSource.HUMAN:
             tally["by_person"] += 1
-            return
-        if why.source is ValueSource.MODEL:
+        elif why.source is ValueSource.MODEL:
             tally["by_model"] += 1
-            return
-        if optional:
+        elif key in keys:
+            tally["open"] += 1
+        elif optional:
             tally["optional"] += 1
-            return
-        tally["open"] += 1
-        if step is None or setting is None:
-            return
-        if len(named) < _NAMED_AT_MOST:
-            named.append(OpenValue(step=step, setting=setting))
         else:
-            unnamed += 1
+            tally["settled"] += 1  # decided in the run, or by a fact the sheet gives
 
     for step in pipeline.steps:
-        # A tier-4 *step* is an unanswered module choice rather than an unanswered value, so it
-        # is counted and never named — the page's sentence is about values, and naming a step
-        # there would read as a value called nothing.
-        count(step.why)
+        count(step.why, step.id)
         for setting in step.settings:
-            count(setting.why, step=step.id, setting=setting.name,
-                  optional=setting.via in OMITTABLE)
-
-    return Provenance(**tally), named, unnamed
+            count(setting.why, f"{step.id}.{setting.name}", optional=setting.via in OMITTABLE)
+    tally["open"] += sum(1 for q in asked if q.step is None)
+    return Provenance(**tally), asked[:_NAMED_AT_MOST], max(0, len(asked) - _NAMED_AT_MOST)
 
 
 LIMIT = 200
@@ -340,8 +305,8 @@ def list_drafts(*, after: int = 0, limit: int = 50) -> tuple[list[DraftRow], int
                 "changed_since_kept": changed,
                 "run_identity": runs,
                 "provenance": provenance,
-                "open_values": list(named),
-                "open_not_named": unnamed,
+                "questions": list(named),
+                "questions_not_named": unnamed,
                 "makes": list(makes),
             })
         out.append(row)

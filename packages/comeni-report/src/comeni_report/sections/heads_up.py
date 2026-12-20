@@ -3,7 +3,7 @@
 from comeni_report.facts import ReportFacts
 from comeni_report.sections.base import Items, Numbering, SectionModel, Text, plural
 from comeni_report.sections.choices import what_words
-from comeni_report.wording import AI, IN_THE_RUN, UNDECIDED
+from comeni_report.wording import AI, IN_THE_RUN
 
 STOPPED = {"failed": "The run failed.", "cancelled": "The run was stopped.",
            "lost": "The run stopped reporting."}
@@ -33,9 +33,10 @@ class HeadsUp:
                 which = plural(replaced, "of them replaces", "of them replace")
                 line += f" {which} a rule's value."
             lines.append(line)
-        if undecided := [d for d in facts.decisions if d.group == UNDECIDED]:
-            lines.append(f"{plural(len(undecided), 'choice still needs', 'choices still need')} "
-                         "your decision. See Our choices.")
+        if facts.questions:
+            asked = ", ".join(facts.questions[:6])
+            needs = plural(len(facts.questions), "choice still needs", "choices still need")
+            lines.append(f"{needs} your decision: {asked}. See Our choices.")
         if facts.run is not None:
             if facts.run.phase in STOPPED:
                 lines.append(f"{STOPPED[facts.run.phase]} See How the run went.")

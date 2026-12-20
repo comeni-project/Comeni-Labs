@@ -45,7 +45,7 @@ const STEPS = {
   ...FAKE_STEPS,
   star_align: {
     ...FAKE_STEPS.star_align,
-    settings: [{ name: "seq_platform", value: null, via: "ext", tier: 4, reason: "no rule matched",
+    settings: [{ name: "seq_platform", value: null, via: "ext", tier: 4, open: true, reason: "no rule matched",
       axis_reason: "", optional: false, premise: [], because: "" }],
   },
   fastqc_1: { id: "fastqc_1", process: "FASTQC_1", contract_id: "nf-core/fastqc@0.12.1", tier: 2,

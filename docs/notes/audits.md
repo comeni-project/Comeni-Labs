@@ -40,7 +40,7 @@ something untrue), **fragile** (right today, with nothing keeping it so).
 |---|---|---|---|
 | P1 A value the person sets is not saved or run | wrong result | app routes | Task 2 |
 | P2 A tool chosen per sample runs on every sample | wrong result | yeast run | Task 2 |
-| P3 Open facts (strandedness) are never asked or recorded | wrong result | yeast run | recorded, Task 2; not asked yet |
+| P3 Open facts (strandedness) are never asked or recorded | wrong result | yeast run | recorded, Task 2; asked, Task 11 |
 | P4 Alternatives, premises and layers are missing from the file | misleading | comparison, 13 goals | Task 2 |
 | P5 *Changed since saved* misses a changed value | wrong result | app routes | Task 2 |
 | P6 Reopening a file reports no difference when values are gone | misleading | app routes | Tasks 2 and 4 |

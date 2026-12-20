@@ -19,6 +19,7 @@ from mendel_api_tests.database import reachable
 from mendel_compiler import pipeline_file
 from mendel_compiler.emit import emit, emit_config
 from support.goals import GOALS
+from support.paths import ROOT
 
 pytestmark = pytest.mark.skipif(not reachable(), reason="no database")
 
@@ -189,3 +190,20 @@ def test_yaml_holds_the_same_pipeline(app):
     one = app("read length varies")
     saved = one.save()
     assert yaml.safe_load(one.text())["steps"] == saved.model_dump(mode="json")["steps"]
+
+
+def test_the_agent_is_told_a_fact_nobody_knows_and_asked_to_ask_it(app):
+    """P3: strandedness was in the file as undecided, and the agent built on without asking."""
+    from mendel_agent.build import resolve
+    from mendel_agent.tools import Nothing, ToolContext
+
+    one = app("strandedness unknown")
+    seen = resolve(ToolContext(draft_id=one.draft, session_id=one.session, who="ana",
+                               expected_revision=None), Nothing())
+    [said] = seen.open_values
+    assert said.startswith("strandedness: ") and "featurecounts" in said
+    assert "strandedness of their library" in (ROOT / "packages/mendel-agent/src/mendel_agent/"
+                                               "prompt.md").read_text()
+    assert [q["what"] for q in one.row["questions"]] == []  # not saved yet
+    one.save()
+    assert [q["what"] for q in one.row["questions"]] == ["strandedness"]

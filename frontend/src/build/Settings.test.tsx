@@ -34,6 +34,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 const setting = (name: string, tier: number, value: string | null) => ({
   name, value, via: "ext", tier, reason: `because ${name}`, axis_reason: "", optional: false, premise: [], because: "", explain: "",
+  open: tier === 4 && value === null,
 });
 
 const STEP = {
@@ -41,6 +42,7 @@ const STEP = {
   process: "STAR_ALIGN",
   contract_id: "nf-core/star/align@2.7.11b",
   tier: 3,
+  open: false,
   runs: "per_item" as const,
   reason: "a rule matched",
   ports: [],
@@ -129,7 +131,7 @@ describe("answering a parameter", () => {
     domain: { kind: "enum", values: ["bai", "csi"], minimum: null, maximum: null },
   };
   const freeSetting = {
-    name: "seq_platform", value: null, via: "ext", tier: 4,
+    name: "seq_platform", value: null, via: "ext", tier: 4, open: true,
     reason: "no rule matched", axis_reason: "", optional: false, premise: [], because: "", explain: "",
     domain: null,
   };

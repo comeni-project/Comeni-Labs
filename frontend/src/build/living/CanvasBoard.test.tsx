@@ -89,7 +89,7 @@ describe("a step on the canvas", () => {
   it("marks a step with a value that needs the person", () => {
     const open = { ...FAKE_STEPS.star_align, settings: [
       ...FAKE_STEPS.star_align.settings,
-      { name: "strandedness", value: null, via: "ext", tier: 4, reason: "", because: "", axis_reason: "", optional: false, premise: [] },
+      { name: "strandedness", value: null, via: "ext", tier: 4, open: true, reason: "", because: "", axis_reason: "", optional: false, premise: [] },
     ] } as Step;
     fake({ steps: { ...FAKE_STEPS, star_align: open } });
     expect(screen.getByTestId("node-open-star_align")).toHaveTextContent("1 open");
@@ -139,7 +139,7 @@ describe("the minimap (issue 389)", () => {
   it("marks a step with a value that needs the person in its colour", () => {
     const open = { ...FAKE_STEPS.star_align, settings: [
       ...FAKE_STEPS.star_align.settings,
-      { name: "strandedness", value: null, via: "meta", tier: 4, reason: "", because: "", axis_reason: "",
+      { name: "strandedness", value: null, via: "meta", tier: 4, open: true, reason: "", because: "", axis_reason: "",
         premise: [], optional: false },
     ] } as Step;
     fake({ steps: { ...FAKE_STEPS, star_align: open } });

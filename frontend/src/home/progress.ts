@@ -29,7 +29,7 @@ export function dataStage(d: Draft): Stage {
 }
 
 export function openChoices(d: Draft): number {
-  return (d.open_values ?? []).length + d.open_not_named;
+  return (d.questions ?? []).length + d.questions_not_named;
 }
 
 export function buildStage(d: Draft): Stage {

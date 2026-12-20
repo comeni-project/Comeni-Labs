@@ -4,7 +4,7 @@ _Pipeline report · made 18 December 2026 · Comeni 0.0.3 · before any run_
 
 ## Heads-ups
 
-- 1 choice still needs your decision. See Our choices.
+- Nothing here needs checking: every choice was made by a rule, by your inputs, or by a person.
 
 ## What you gave us
 

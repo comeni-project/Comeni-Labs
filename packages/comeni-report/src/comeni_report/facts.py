@@ -10,6 +10,7 @@ from datetime import date
 
 from comeni_core.artifact.about import RegistryNote, ToolNote, tool_of
 from comeni_core.artifact.pipeline import AiChoice, Pipeline, Why
+from comeni_core.artifact.questions import open_questions
 from comeni_core.artifact.wiring import last_steps
 from comeni_core.goal.premise import PremiseOrigin
 from comeni_core.plan.at_run import AtRun
@@ -142,6 +143,8 @@ class ReportFacts(BaseModel):
     """Tools whose source could not be checked against what the registry declares."""
     terminal: list[str]
     """Steps nothing else reads from: where the results are."""
+    questions: list[str] = []
+    """What the pipeline still needs a person for (`open_questions`), in words."""
     diagram: Diagram
     pipeline_text: str | None
     run: RunFacts | None
@@ -309,6 +312,7 @@ def facts_of(inputs: ReportInputs) -> ReportFacts:
         steps=steps, decisions=_named(_decisions(pipeline), steps),
         tools=list(about.tools) if about else [], registry=about.registry if about else None,
         has_about=about is not None, unverified=unverified, terminal=_terminal(pipeline),
+        questions=[q.what for q in open_questions(pipeline)],
         diagram=_diagram(pipeline, steps),
         pipeline_text=inputs.pipeline_text, run=inputs.run,
     )

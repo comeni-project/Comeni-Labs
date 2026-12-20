@@ -9,7 +9,7 @@ import { type InputFrom, ToolForm } from "./ToolForm";
 
 const setting = (name: string, extra: Record<string, unknown> = {}) => ({
   name, value: null, via: "ext", tier: 2, reason: "", because: "", explain: "", axis_reason: "", optional: false,
-  premise: [], ...extra,
+  premise: [], ...extra, open: extra.tier === 4 && !extra.optional && !extra.answered,
 });
 
 const STEP = {

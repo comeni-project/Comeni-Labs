@@ -3,6 +3,7 @@ canvas then draws, and compile it to Nextflow. The engine routes, applies the ru
 modules; the agent never writes pipeline code."""
 
 from comeni_core.artifact.landed import not_applied
+from comeni_core.artifact.questions import open_questions
 from comeni_core.diagnostics import coded
 from comeni_core.egress.agent import CompiledView, FiredLine, ResolvedView
 from mendel_api.services import builds, decisions, drafts
@@ -41,7 +42,8 @@ def resolve(ctx: ToolContext, _: Nothing) -> ResolvedView:
     said = diff_of(before, blueprint).sentence() if before is not None else "built the pipeline"
     return ResolvedView(
         steps=list(pipeline.steps),
-        open_values=[f"{s.node}.{v}" for s in pipeline.steps for v in s.open_values],
+        # Every open question: a fact nobody knows too, which the agent then asks (P3).
+        open_values=[f"{q.what}: {q.why_open}"[:300] for q in open_questions(blueprint.pipeline)],
         rules=_fired(blueprint),
         needs=what_is_needed(ctx, Nothing()).needs,
         not_applied=[left.said() for left in not_applied(blueprint)],

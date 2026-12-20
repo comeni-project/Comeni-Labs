@@ -5,6 +5,7 @@ Every view names types in words beside their ids. Reading the pipeline resolves 
 as they stand, so the agent always reads what the engine would build now.
 """
 
+from comeni_core.artifact.questions import open_questions
 from comeni_core.diagnostics import coded
 from comeni_core.egress.agent import (
     ChoiceLine,
@@ -125,6 +126,7 @@ def read_pipeline(ctx: ToolContext, _: Nothing) -> PipelineView:
     # What the person has not yet reviewed, as the page counts it (#505): a step whose AI
     # choice they accepted is no longer unreviewed, whoever made it.
     reviewed = _unreviewed_nodes(ctx)
+    asked = {q.key for q in open_questions(pipeline)}
     steps = []
     for step in pipeline.steps:
         contract = stack.routing.get(step.module.contract_id)
@@ -135,7 +137,7 @@ def read_pipeline(ctx: ToolContext, _: Nothing) -> PipelineView:
             reads=sorted({p.type_id for p in contract.consumes if p.type_id}),
             makes=sorted({p.type_id for p in contract.produces if p.type_id}),
             chosen_by=step.why.source.value,
-            open_values=[s.name for s in step.settings if s.value is None and s.at_run is None],
+            open_values=[s.name for s in step.settings if f"{step.id}.{s.name}" in asked],
             ai_unreviewed=(step.id in reviewed if reviewed is not None
                            else step.why.source.value == "model"
                            or any(s.why.source.value == "model" for s in step.settings)),

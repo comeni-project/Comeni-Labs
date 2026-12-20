@@ -14,12 +14,12 @@ const COUNTS = {
   updated_at: "2026-11-16T10:00:00Z", steps: 4, makes: ["counts.matrix"],
   kept: true, changed_since_kept: false, run_identity: DIGEST,
   provenance: { settled: 9, measured: 1, open: 0, optional: 0, by_person: 4, by_model: 0 },
-  open_values: [], open_not_named: 0,
+  questions: [], questions_not_named: 0,
   data: { samples: 24, checks: 0, scan: "done", folders: 1 },
 };
 const ISOLATES = {
   ...COUNTS, id: "bbbb2222", name: "E. coli isolate assembly QC", run_identity: null, kept: false,
-  open_values: [{ step: "nf-core/quast@5.2.0", setting: "min_contig" }], open_not_named: 1,
+  questions: [{ key: "quast.min_contig", kind: "setting", step: "quast", subject: "min_contig", what: "min_contig for quast", why_open: "", candidates: [], closed: true, evidence: [] }], questions_not_named: 1,
   data: { samples: 3, checks: 2, scan: "done", folders: 1 },
 };
 const RUNNING = {

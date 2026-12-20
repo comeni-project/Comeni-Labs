@@ -7,6 +7,7 @@ defend.
 """
 
 import pytest
+from comeni_core.artifact import questions
 from comeni_core.plan.draft import DraftGraph
 from mendel_api.services import drafts
 
@@ -185,7 +186,7 @@ def test_a_choice_a_person_made_is_not_a_choice_waiting_on_one(monkeypatch, tmp_
     # counted apart, and nothing waits on a person.
     assert provenance.optional == 4
     assert provenance.open == 0, (
-        f"nothing waits on a person; got {provenance.open} ({[(v.step, v.setting) for v in named]})"
+        f"nothing waits on a person; got {provenance.open} ({[(q.step, q.subject) for q in named]})"
     )
 
 
@@ -206,7 +207,7 @@ def test_waiting_on_a_person_names_the_values(monkeypatch, tmp_path):
     `star_align.seq_platform`, and the page must be able to say its name. It is optional on its
     `ext` route (#384), so no route is treated as optional here: this is about naming."""
     pipeline = _kept(monkeypatch, tmp_path)
-    monkeypatch.setattr(drafts, "OMITTABLE", frozenset())
+    monkeypatch.setattr(questions, "OMITTABLE", frozenset())
     provenance, named, unnamed = drafts._provenance_of(pipeline)
 
     assert provenance.open, "the spine has an unanswered value; the fixture stopped being one"
@@ -214,14 +215,14 @@ def test_waiting_on_a_person_names_the_values(monkeypatch, tmp_path):
     assert unnamed == 0, "nothing was capped, so nothing may be reported as unnamed"
     # The step id is the one DRAWN, not the one the resolver would have invented — a hand-drawn
     # graph names its own nodes, and this assertion said `star_align` until it was run.
-    assert ("align", "seq_platform") in [(v.step, v.setting) for v in named]
+    assert ("align", "seq_platform") in [(q.step, q.subject) for q in named]
 
 
 def test_naming_open_values_is_capped_and_says_how_many_it_did_not_name(monkeypatch, tmp_path):
     """A cap that truncates silently is a count wearing a list's clothes. No route is treated as
     optional (#384), so the spine's `seq_platform` is a value to name."""
     pipeline = _kept(monkeypatch, tmp_path)
-    monkeypatch.setattr(drafts, "OMITTABLE", frozenset())
+    monkeypatch.setattr(questions, "OMITTABLE", frozenset())
     monkeypatch.setattr(drafts, "_NAMED_AT_MOST", 0)
     provenance, named, unnamed = drafts._provenance_of(pipeline)
 

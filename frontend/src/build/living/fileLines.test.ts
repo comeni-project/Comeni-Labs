@@ -60,7 +60,7 @@ const setting = (over: Partial<Answered>) => ({ name: "x", value: "1", via: "ext
 
 describe("the mark on a value's line, named by its evidence (issue 397)", () => {
   it.each([
-    [{ tier: 4, value: null }, "needs you", "open"],
+    [{ tier: 4, open: true, value: null }, "needs you", "open"],
     [{ tier: 4, value: null, optional: true }, "optional", "plain"],
     [{ tier: 4, value: "x", answered: true }, "your answer", "yours"],
     [{ tier: 3, evidence: "measured" }, "tier-3", "measured"],

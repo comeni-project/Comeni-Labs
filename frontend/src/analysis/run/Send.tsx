@@ -66,7 +66,7 @@ export function Send({ draftId, kept }: { draftId: string; kept: boolean }) {
   });
 
   // ── Pre-flight checks ────────────────────────────────────────────────────────────────────
-  const open = steps.flatMap((s) => s.settings.filter((x) => x.tier === 4 && x.value == null && !x.optional)
+  const open = steps.flatMap((s) => s.settings.filter((x) => x.open)
     .map((x) => ({ step: s.does ?? s.process, name: x.name })));
   const unreviewed = canvas.data?.ai_unreviewed ?? [];
   const files = kept_.reduce((n, s) => n + s.files.length, 0) + refs.length;

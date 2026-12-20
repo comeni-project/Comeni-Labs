@@ -19,6 +19,7 @@ from functools import lru_cache
 from typing import Literal
 
 from comeni_core.artifact.pipeline import Pipeline
+from comeni_core.artifact.questions import open_questions
 from comeni_core.declared.constraints import (
     Setup,
     condition_words,
@@ -252,6 +253,9 @@ class SettingView(BaseModel):
     Plan 1.14 split them because one field was answering both, which is how the registry came to
     cite the STAR paper as the reason HISAT2 was chosen."""
 
+    open: bool = False
+    """Whether it still needs the person (`comeni_core.artifact.questions`): what the canvas,
+    the run sheet and the agent all ask, so none of them works it out again."""
     premise: list[str] = []
     """The facts this decision rested on, each as its own sentence.
 
@@ -397,6 +401,8 @@ class StepView(BaseModel):
     """
     tier: int
     reason: str
+    open: bool = False
+    """Whether which tool it runs still needs the person."""
     ports: list[PortView]
     """**Every port, not only the connected ones.** A wire is drawn from the layout; a port is
     drawn on the node whether anything reaches it or not — an unmet input is exactly the thing a
@@ -594,6 +600,8 @@ def step_views(pipeline, layers, *, ids=None, fed=None, entered=None) -> list[St
     entered = entered if entered is not None else {c.type_id for c in pipeline.channels}
     gathered = {(s.id, i.port) for s in pipeline.steps for i in s.inputs if i.gather}
     runs = _runs(pipeline)
+    asked = {q.key for q in open_questions(pipeline)}
+
     def ports_of(node_id: str) -> list[PortView]:
         step = by_id.get(node_id)
         if step is None:
@@ -636,6 +644,7 @@ def step_views(pipeline, layers, *, ids=None, fed=None, entered=None) -> list[St
                  does=_does(layers, step.module.contract_id),
                  measures=_measures(layers, step.module.contract_id),
                  tier=int(step.why.tier), runs=runs[step.id], reason=step.why.reason,
+                 open=step.id in asked,
                  ports=ports_of(step.id),
                  checked_per_sample=[rule.says for rule in step.sample_rules],
                  takes_samples=guard_view(step.guard),
@@ -648,6 +657,7 @@ def step_views(pipeline, layers, *, ids=None, fed=None, entered=None) -> list[St
                     via=str(setting.via),
                     tier=int(setting.why.tier),
                     reason=setting.why.reason,
+                    open=f"{step.id}.{setting.name}" in asked,
                     axis_reason=setting.why.axis_reason,
                     domain=_domain(layers, step.module.contract_id, setting.name),
                     because=_because(layers, step.module.contract_id, setting.name),

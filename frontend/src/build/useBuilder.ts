@@ -24,9 +24,10 @@ export function unanswered(steps: AnsweredStep[]): number {
   return steps.flatMap((step) => step.settings).filter(open).length;
 }
 
-/** Whether one value still **needs the person**: tier 4, not answered here, and not optional. */
+/** Whether one value still **needs the person**, as the server says (`open_questions`, the one
+ *  list the agent, the run sheet and the analyses list read too), and not answered here since. */
 export function open(setting: Answered): boolean {
-  return setting.tier === 4 && !setting.answered && !setting.optional;
+  return !!setting.open && !setting.answered;
 }
 
 /** Whether one value is open but **optional**: left unset, the tool keeps its own behaviour, so it
