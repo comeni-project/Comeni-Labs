@@ -406,11 +406,6 @@
    "listCandidates"
   ],
   [
-   "POST",
-   "/api/pipeline/compare",
-   "comparePipeline"
-  ],
-  [
    "GET",
    "/api/pipeline/compatibility",
    "compatibilityIndex"
@@ -489,11 +484,6 @@
    "POST",
    "/api/pipeline/drafts/{draft_id}/session",
    "openDraftSession"
-  ],
-  [
-   "POST",
-   "/api/pipeline/draw",
-   "drawPipeline"
   ],
   [
    "POST",

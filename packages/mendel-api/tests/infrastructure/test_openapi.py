@@ -99,8 +99,6 @@ def test_every_operation_is_named_by_hand():
         # Every landed contract, for the builder's picker.
         ("/api/pipeline/modules", "get"): "listModules",
         ("/api/pipeline/validate", "post"): "validatePipeline",
-        ("/api/pipeline/compare", "post"): "comparePipeline",
-        ("/api/pipeline/draw", "post"): "drawPipeline",
         # **The builder agent** (#463). Saying something and answering its question are answered
         # by the AI worker and return before the answer exists; the person's own changes answer
         # in the response, because a click is not put behind the slow queue.

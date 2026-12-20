@@ -965,17 +965,42 @@ export interface components {
          * Dataset
          * @description Everything an analysis reads, as it was when it was read.
          */
-        Dataset: {
+        "Dataset-Input": {
             /**
              * Samples
              * @default []
              */
-            samples: components["schemas"]["Sample"][];
+            samples: components["schemas"]["Sample-Input"][];
             /**
              * References
              * @default []
              */
-            references: components["schemas"]["Reference"][];
+            references: components["schemas"]["Reference-Input"][];
+            /**
+             * Labels
+             * @default {}
+             */
+            labels: {
+                [key: string]: {
+                    [key: string]: string;
+                };
+            };
+        };
+        /**
+         * Dataset
+         * @description Everything an analysis reads, as it was when it was read.
+         */
+        "Dataset-Output": {
+            /**
+             * Samples
+             * @default []
+             */
+            samples: components["schemas"]["Sample-Output"][];
+            /**
+             * References
+             * @default []
+             */
+            references: components["schemas"]["Reference-Output"][];
             /**
              * Labels
              * @default {}
@@ -1115,11 +1140,36 @@ export interface components {
          * Fact
          * @description One thing measured on one sample or reference.
          */
-        Fact: {
+        "Fact-Input": {
             /** Measurement */
             measurement: string;
             /** Value */
             value?: number | boolean | string | null;
+            /** Undetermined */
+            undetermined?: string | null;
+            /** Evidence */
+            evidence?: {
+                [key: string]: unknown;
+            };
+            /** Coverage */
+            coverage?: ("head" | "all") | null;
+            /**
+             * Pieces
+             * @default []
+             */
+            pieces: string[];
+        };
+        /**
+         * Fact
+         * @description One thing measured on one sample or reference.
+         */
+        "Fact-Output": {
+            /** Measurement */
+            measurement: string;
+            /** Value */
+            value?: number | boolean | string | null;
+            /** Undetermined */
+            undetermined?: string | null;
             /** Coverage */
             coverage?: ("head" | "all") | null;
             /**
@@ -1247,7 +1297,7 @@ export interface components {
         };
         /** Manifest */
         Manifest: {
-            data?: components["schemas"]["Dataset"] | null;
+            data?: components["schemas"]["Dataset-Output"] | null;
             /**
              * Delivered
              * @default []
@@ -1517,7 +1567,7 @@ export interface components {
          * Reference
          * @description A file of the whole study, such as a genome, with its type.
          */
-        Reference: {
+        "Reference-Input": {
             file: components["schemas"]["DataFile"];
             /** Type Id */
             type_id: string;
@@ -1533,7 +1583,34 @@ export interface components {
              * Facts
              * @default []
              */
-            facts: components["schemas"]["Fact"][];
+            facts: components["schemas"]["Fact-Input"][];
+            /**
+             * Measured
+             * @default true
+             */
+            measured: boolean;
+        };
+        /**
+         * Reference
+         * @description A file of the whole study, such as a genome, with its type.
+         */
+        "Reference-Output": {
+            file: components["schemas"]["DataFile"];
+            /** Type Id */
+            type_id: string;
+            /**
+             * Origin
+             * @default you
+             * @enum {string}
+             */
+            origin: "you" | "ai";
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Facts
+             * @default []
+             */
+            facts: components["schemas"]["Fact-Output"][];
             /**
              * Measured
              * @default true
@@ -1756,7 +1833,7 @@ export interface components {
          * Sample
          * @description One sample: its files, read 1 first, and what is known of it.
          */
-        Sample: {
+        "Sample-Input": {
             /** Files */
             files: components["schemas"]["DataFile"][];
             /** Name */
@@ -1774,7 +1851,38 @@ export interface components {
              * Facts
              * @default []
              */
-            facts: components["schemas"]["Fact"][];
+            facts: components["schemas"]["Fact-Input"][];
+            /**
+             * Left Out
+             * @default false
+             */
+            left_out: boolean;
+            /** Measured Under */
+            measured_under?: string | null;
+        };
+        /**
+         * Sample
+         * @description One sample: its files, read 1 first, and what is known of it.
+         */
+        "Sample-Output": {
+            /** Files */
+            files: components["schemas"]["DataFile"][];
+            /** Name */
+            name: string;
+            /** Key */
+            key: string;
+            /**
+             * Outcome
+             * @default
+             */
+            outcome: string;
+            /** Type Id */
+            type_id?: string | null;
+            /**
+             * Facts
+             * @default []
+             */
+            facts: components["schemas"]["Fact-Output"][];
             /**
              * Left Out
              * @default false
@@ -1954,7 +2062,7 @@ export interface components {
                     [key: string]: string;
                 }[] | components["schemas"]["Staged"];
             };
-            data?: components["schemas"]["Dataset"] | null;
+            data?: components["schemas"]["Dataset-Input"] | null;
             /**
              * Executor
              * @default local

@@ -22,7 +22,6 @@ components:
       - mendel_api.services.authoring_decisions
       - mendel_api.services.authoring_canvas
       - mendel_api.services.blueprint
-      - mendel_api.services.compare
       - mendel_api.services.gaps
       - mendel_api.services.explain
       - mendel_api.services.deletion

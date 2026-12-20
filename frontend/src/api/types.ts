@@ -32,8 +32,6 @@ export type Module = S["ModuleView"];
 export type Verdict = S["Verdict"];
 export type Finding = S["Finding"];
 export type Compatibility = S["Compatibility"];
-export type Comparison = S["Comparison"];
-export type AlignedStep = S["AlignedStep"];
 
 export type DraftOut = S["DraftOut"];
 export type Kept = S["Kept"];

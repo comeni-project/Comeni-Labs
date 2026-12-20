@@ -4,6 +4,7 @@ from comeni_core.artifact.pipeline import Pipeline
 from dag_core import Edge, Graph, Node
 from dag_core.layout import of as layout_of
 from mendel_authoring.drawing import drawing_of
+from mendel_resolver.materialise import goal_of, ir_of
 
 from mendel_api.authoring.canvas import CanvasFrame, Drawing
 from mendel_api.services import build
@@ -58,9 +59,9 @@ def frame_of(*, blueprint, graph, provenance, context, current, placement,
         kept = {n.id for n in graph.nodes}
         graph = graph.model_copy(update={"edges": [
             e for e in graph.edges if e.from_node in kept and e.to_node in kept]})
-        ir = build.ir_of(graph, layers, provenance=provenance)
+        ir = ir_of(graph, layers, provenance=provenance)
         pipeline = Pipeline.of(ir, layers.routing, layers.vocabulary, layers.measurements,
-                               layers.paths, goal=build.goal_of(graph, layers))
+                               layers.paths, goal=goal_of(graph, layers))
         shown = build._view(ir, pipeline, layers)
         return CanvasFrame(context=context, current=current, graph=graph,
                            steps=shown.steps, channels=[c for c in shown.channels if c.ports],

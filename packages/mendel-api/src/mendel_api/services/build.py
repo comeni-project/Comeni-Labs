@@ -18,7 +18,6 @@ expiry to get wrong — the same shape `services/registry.py` uses.
 from functools import lru_cache
 from typing import Literal
 
-from comeni_core.artifact.pipeline import Pipeline
 from comeni_core.artifact.questions import open_questions
 from comeni_core.declared.constraints import (
     Setup,
@@ -28,12 +27,10 @@ from comeni_core.declared.constraints import (
     sentence,
 )
 from comeni_core.goal.premise import PremiseRecord
-from comeni_core.plan.draft import DraftGraph
 from comeni_core.plan.tiers import PremiseOrigin
 from comeni_core.spell.routes import OMITTABLE
 from mendel_compiler import layout, orchestrate, pipeline_file
 from mendel_resolver.goal import Goal
-from mendel_resolver.materialise import goal_of, ir_of
 from pydantic import BaseModel
 
 from mendel_api.services import registry
@@ -804,26 +801,6 @@ def _built(goal_json: str, registry_digest: str) -> BuiltPipeline:
 
 def of(goal: Goal) -> BuiltPipeline:
     return _built(goal.model_dump_json(), registry.digest())
-
-
-def drawn(graph: DraftGraph, *, by: str = "") -> BuiltPipeline:
-    """A hand-drawn graph, laid out, in the shape the canvas already renders.
-
-    **No new view and no new canvas.** `materialise.ir_of` makes a `PipelineIR` and `layout.of`
-    takes one, so the whole of Plan 3C's canvas — nodes, ports, tier rails, the provenance bar —
-    draws a drawn graph without a component changing. The tiers it shows will be honest about
-    what a drawing is: every module choice exits at 4, because a person who picked had a choice.
-
-    Not cached. A draft changes on every save and a cache keyed on its JSON would hold one entry
-    per keystroke-batch, which is a memory leak wearing a cache's clothes.
-    """
-    stack = registry.stack()
-    ir = ir_of(graph, stack, by=by)
-    pipeline = Pipeline.of(
-        ir, stack.routing, stack.vocabulary, stack.measurements, stack.paths,
-        goal=goal_of(graph, stack),
-    )
-    return _view(ir, pipeline, stack)
 
 
 def modules() -> list[ModuleView]:

@@ -606,54 +606,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/pipeline/compare": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Your graph beside the one the resolver would build
-         * @description **One call, not two.** Deciding what counts as the same step is a judgement — HISAT2
-         *     where Mendel put STAR fills one slot rather than being two unrelated steps — and a judgement
-         *     made in the browser is one the agent driving this API cannot reach.
-         */
-        post: operations["comparePipeline"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/pipeline/draw": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Lay out a hand-drawn graph, in the shape the canvas already renders
-         * @description **Layout stays in Python.** `CLAUDE.md`: the DAG layout is computed server-side so the
-         *     canvas is as deterministic as the emitted `.nf`. A drawn graph gets the same treatment — a
-         *     browser laying out its own nodes would be the one part of the picture that could differ
-         *     between two people looking at the same pipeline.
-         *
-         *     Returns a `BuiltPipeline`, which is what `/pipeline` already returns, so Plan 3C's canvas
-         *     draws a hand-drawn graph without a component changing.
-         */
-        post: operations["drawPipeline"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/pipeline/drafts/{draft_id}/gate": {
         parameters: {
             query?: never;
@@ -2439,28 +2391,6 @@ export interface components {
              */
             concurrency: number;
         };
-        /** AlignedStep */
-        AlignedStep: {
-            state: components["schemas"]["Alignment"];
-            /** Yours Node */
-            yours_node?: string | null;
-            /** Yours Contract */
-            yours_contract?: string | null;
-            /** Mendel Node */
-            mendel_node?: string | null;
-            /** Mendel Contract */
-            mendel_contract?: string | null;
-            /**
-             * Why
-             * @default
-             */
-            why: string;
-        };
-        /**
-         * Alignment
-         * @enum {string}
-         */
-        Alignment: "same" | "differs" | "yours-only" | "mendel-only";
         /**
          * AnalysisDataView
          * @description An analysis's data as the Data pages read it: everything but the file list, which is paged
@@ -3260,18 +3190,6 @@ export interface components {
             /** Median */
             median: number;
         };
-        /** CompareIn */
-        CompareIn: {
-            graph: components["schemas"]["DraftGraph"];
-            goal: components["schemas"]["Goal-Input"];
-        };
-        /** Comparison */
-        Comparison: {
-            yours: components["schemas"]["Verdict"];
-            mendel: components["schemas"]["BuiltPipeline"];
-            /** Alignment */
-            alignment: components["schemas"]["AlignedStep"][];
-        };
         /**
          * Compatibility
          * @description Serializable lookup tables for interactive port compatibility checks.
@@ -3974,6 +3892,8 @@ export interface components {
             measurement: string;
             /** Value */
             value?: number | boolean | string | null;
+            /** Undetermined */
+            undetermined?: string | null;
             /** Coverage */
             coverage?: ("head" | "all") | null;
             /**
@@ -8004,90 +7924,6 @@ export interface operations {
                 content: {
                     "text/html": unknown;
                     "text/markdown": unknown;
-                };
-            };
-            /** @description The id in the path names nothing. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-        };
-    };
-    comparePipeline: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CompareIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Comparison"];
-                };
-            };
-            /** @description The id in the path names nothing. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-        };
-    };
-    drawPipeline: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DraftGraph"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BuiltPipeline"];
                 };
             };
             /** @description The id in the path names nothing. */

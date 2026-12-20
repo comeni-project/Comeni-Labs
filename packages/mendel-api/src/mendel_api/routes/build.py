@@ -28,7 +28,6 @@ from mendel_api.refusals import REFUSES, Refusal
 from mendel_api.services import authoring_canvas, candidates, deletion, draft_mutations, registry
 from mendel_api.services import build as service
 from mendel_api.services import bundle as bundle_service
-from mendel_api.services import compare as compare_service
 from mendel_api.services import drafts as draft_service
 from mendel_api.services import gates as gate_service
 from mendel_api.services import validate as validation
@@ -499,37 +498,6 @@ def pipeline_report(draft_id: str, format: Literal["html", "md"] = "html") -> Re
         content=page, media_type=f"{kind}; charset=utf-8",
         headers={"Content-Disposition": f'inline; filename="report-{draft_id[:8]}.{suffix}"'},
     )
-
-
-@router.post(
-    "/compare",
-    operation_id="comparePipeline",
-    summary="Your graph beside the one the resolver would build",
-    responses=REFUSES,
-)
-def compare_pipeline(body: compare_service.CompareIn) -> compare_service.Comparison:
-    """**One call, not two.** Deciding what counts as the same step is a judgement — HISAT2
-    where Mendel put STAR fills one slot rather than being two unrelated steps — and a judgement
-    made in the browser is one the agent driving this API cannot reach."""
-    return compare_service.of(body.graph, body.goal)
-
-
-@router.post(
-    "/draw",
-    operation_id="drawPipeline",
-    summary="Lay out a hand-drawn graph, in the shape the canvas already renders",
-    responses=REFUSES,
-)
-def draw(graph: DraftGraph) -> BuiltPipeline:
-    """**Layout stays in Python.** `CLAUDE.md`: the DAG layout is computed server-side so the
-    canvas is as deterministic as the emitted `.nf`. A drawn graph gets the same treatment — a
-    browser laying out its own nodes would be the one part of the picture that could differ
-    between two people looking at the same pipeline.
-
-    Returns a `BuiltPipeline`, which is what `/pipeline` already returns, so Plan 3C's canvas
-    draws a hand-drawn graph without a component changing.
-    """
-    return service.drawn(graph)
 
 
 class GateIn(BaseModel):

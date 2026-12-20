@@ -116,7 +116,7 @@ clean and the operator says so.
 - [x] One class; stores and views use it. Guard on makers.
 
 ### Task 13: Remove what is left
-- [ ] Delete drawn-graph saving, the draw and compare routes, and the drawing's engine route. Move
+- [x] Delete drawn-graph saving, the draw and compare routes, and the drawing's engine route. Move
   test fixtures to a test-only builder.
 
 ### Task 14: Audit again
@@ -164,3 +164,9 @@ Then #672, which needs a record that can be trusted, and the first case study.
   analysis's fact, the wire to the measuring process, a run's event, a page's line. The one duplicate,
   what a measurer found in one sample, is now `Fact` alone. `test_one_fact.py` lists the other things
   with why, and fails on a new class holding a measurement and a value.
+- **Task 13, ruling for the operator.** The draw and compare routes are gone, with the service and
+  view behind them. **A draft handed to the API as a drawing is still built from it**, in one place
+  (`builds.from_drawing`, called once, from `drafts._build_of`), which `test_one_builder.py` holds.
+  Building it once when it arrives, as opening a file does, means rewriting 27 tests and how a saved
+  drawing is stamped (`DraftProvenance`, `_restamped`): about twice this task. Nothing the app makes
+  takes that path, so it was left as one guarded place. Say if it should go too.
