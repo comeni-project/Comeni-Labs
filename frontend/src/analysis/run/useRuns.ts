@@ -96,6 +96,8 @@ export type RunState = {
   executor?: string;
   /** Which runner launched it (#618): `local`, or a name from Settings → Running. */
   runner?: string;
+  /** Why it ended before Nextflow could say; empty otherwise. */
+  stopped?: string;
   name?: string;
   work_cleared?: boolean;
   last_activity_ms?: number | null;

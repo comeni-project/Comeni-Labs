@@ -16,6 +16,12 @@ from comeni_core.data.key import SampleKey
 from comeni_core.identity import Identified, Identity, Kind
 
 
+def stamp(size: int, version: object) -> str:
+    """A file's stamp from its size and what changes with its bytes: the time it was last written,
+    or a bucket's ETag. **The one way to make one**, as Mendel measures and Wiener compares."""
+    return f"{size}:{version}"
+
+
 class DataFile(Identified):
     """One file, where it is, and which bytes it held when it was read."""
 

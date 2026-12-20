@@ -370,7 +370,7 @@ def test_staging_hands_each_cloud_cell_and_file_as_its_places_input(tmp_path):
                    "reads_2": "s3://lab-data/runs/2026/S1_R2.fq.gz"}],
         "fasta": "s3://lab-data/runs/readme.txt",
         "reads": {"pattern": "s3://lab-data/runs/2026/*_R{1,2}.fq.gz"},
-    }, tmp_path, built)
+    }, tmp_path, built).params
     sheet = (tmp_path / "input.csv").read_text()
     assert "https://memory.invalid/" in sheet and "s3://" not in sheet
     assert staged["fasta"].startswith("https://memory.invalid/")

@@ -34,6 +34,9 @@ class Missing(BaseModel):
 
 class Bindings(BaseModel):
     params: dict[str, Any] = {}
+    data: Dataset | None = None
+    """The dataset `params` is answered from, sent with it: the run keeps it, and refuses to start
+    on a file that is not the one it describes."""
     missing: list[Missing] = []
     summary: str = ""
 
@@ -199,7 +202,14 @@ def bind(pipeline: Pipeline | None, data: Dataset) -> Bindings:
     words = [_plural(sample_count, "sample")]
     if used_refs:
         words.append(_plural(len(used_refs), "reference"))
+    # What the run is given and no more: a sample left out, or of a kind this pipeline does not
+    # read, is not part of it.
+    sent = data.model_copy(update={
+        "samples": [s for s in kept if s.key in used_samples
+                    or any(params.get(c.param) == s.files[0].at for c in pipeline.channels)],
+        "references": [r for r in data.references if r.file.at in used_refs]})
     return Bindings(params=params if not missing else {}, missing=missing,
+                    data=sent if not missing else None,
                     summary=", ".join(words))
 
 

@@ -357,6 +357,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run_id}/results/fetch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Copy a finished run's results home again
+         * @description For a run on a cluster whose results did not all arrive: they are still there until the
+         *     run's working files are cleared.
+         */
+        post: operations["fetchResults"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/manifest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The data a run read, and where each file went
+         * @description As it was when the run was sent, whatever the analysis holds now. A 404 for a run from before
+         *     0.0.5, which kept none.
+         */
+        get: operations["readRunManifest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run_id}/results.zip": {
         parameters: {
             query?: never;
@@ -874,6 +916,56 @@ export interface components {
              */
             points: components["schemas"]["Point"][];
         };
+        /**
+         * DataFile
+         * @description One file, where it is, and which bytes it held when it was read.
+         */
+        DataFile: {
+            /** At */
+            at: string;
+            /** Name */
+            name: string;
+            /**
+             * Folder
+             * @default
+             */
+            folder: string;
+            /**
+             * Size
+             * @default 0
+             */
+            size: number;
+            /**
+             * Stamp
+             * @default
+             */
+            stamp: string;
+        };
+        /**
+         * Dataset
+         * @description Everything an analysis reads, as it was when it was read.
+         */
+        Dataset: {
+            /**
+             * Samples
+             * @default []
+             */
+            samples: components["schemas"]["Sample"][];
+            /**
+             * References
+             * @default []
+             */
+            references: components["schemas"]["Reference"][];
+            /**
+             * Labels
+             * @default {}
+             */
+            labels: {
+                [key: string]: {
+                    [key: string]: string;
+                };
+            };
+        };
         /** DayCount */
         DayCount: {
             /** Day */
@@ -913,6 +1005,22 @@ export interface components {
             value: string;
             /** Facts */
             facts?: components["schemas"]["DecidedFact"][];
+        };
+        /**
+         * Delivered
+         * @description One file the run was given.
+         */
+        Delivered: {
+            /** At */
+            at: string;
+            /** Name */
+            name: string;
+            /** Param */
+            param: string;
+            /** Sample */
+            sample?: string | null;
+            /** Read At */
+            read_at: string;
         };
         /**
          * Designed
@@ -984,6 +1092,23 @@ export interface components {
             stream_id: string;
         };
         /**
+         * Fact
+         * @description One thing measured on one sample or reference.
+         */
+        Fact: {
+            /** Measurement */
+            measurement: string;
+            /** Value */
+            value?: number | boolean | string | null;
+            /** Coverage */
+            coverage?: ("head" | "all") | null;
+            /**
+             * Pieces
+             * @default []
+             */
+            pieces: string[];
+        };
+        /**
          * FactColumnView
          * @description A samplesheet column each row states a fact in (#466).
          */
@@ -1038,6 +1163,30 @@ export interface components {
             /** Size */
             size: number;
         };
+        /** Homecoming */
+        Homecoming: {
+            /**
+             * State
+             * @default home
+             * @enum {string}
+             */
+            state: "away" | "home" | "incomplete";
+            /**
+             * Problem
+             * @default
+             */
+            problem: string;
+            /**
+             * Missing
+             * @default 0
+             */
+            missing: number;
+            /**
+             * Published
+             * @default 0
+             */
+            published: number;
+        };
         JsonValue: unknown;
         /**
          * Lane
@@ -1075,6 +1224,15 @@ export interface components {
             removed: {
                 [key: string]: number;
             };
+        };
+        /** Manifest */
+        Manifest: {
+            data?: components["schemas"]["Dataset"] | null;
+            /**
+             * Delivered
+             * @default []
+             */
+            delivered: components["schemas"]["Delivered"][];
         };
         /**
          * MeasuredOut
@@ -1336,6 +1494,33 @@ export interface components {
             readonly says: string;
         };
         /**
+         * Reference
+         * @description A file of the whole study, such as a genome, with its type.
+         */
+        Reference: {
+            file: components["schemas"]["DataFile"];
+            /** Type Id */
+            type_id: string;
+            /**
+             * Origin
+             * @default you
+             * @enum {string}
+             */
+            origin: "you" | "ai";
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Facts
+             * @default []
+             */
+            facts: components["schemas"]["Fact"][];
+            /**
+             * Measured
+             * @default true
+             */
+            measured: boolean;
+        };
+        /**
          * ResultFile
          * @description One published file. Every field is read off the filesystem; nothing is inferred.
          */
@@ -1381,6 +1566,15 @@ export interface components {
             bytes: number;
             /** Published */
             published: boolean;
+            /**
+             * @default {
+             *       "state": "home",
+             *       "problem": "",
+             *       "missing": 0,
+             *       "published": 0
+             *     }
+             */
+            home: components["schemas"]["Homecoming"];
         };
         /** RunAccepted */
         RunAccepted: {
@@ -1537,6 +1731,37 @@ export interface components {
             runs: components["schemas"]["RunRow"][];
             /** Total */
             total: number;
+        };
+        /**
+         * Sample
+         * @description One sample: its files, read 1 first, and what is known of it.
+         */
+        Sample: {
+            /** Files */
+            files: components["schemas"]["DataFile"][];
+            /** Name */
+            name: string;
+            /** Key */
+            key: string;
+            /**
+             * Outcome
+             * @default
+             */
+            outcome: string;
+            /** Type Id */
+            type_id?: string | null;
+            /**
+             * Facts
+             * @default []
+             */
+            facts: components["schemas"]["Fact"][];
+            /**
+             * Left Out
+             * @default false
+             */
+            left_out: boolean;
+            /** Measured Under */
+            measured_under?: string | null;
         };
         /**
          * Series
@@ -1709,6 +1934,7 @@ export interface components {
                     [key: string]: string;
                 }[] | components["schemas"]["Staged"];
             };
+            data?: components["schemas"]["Dataset"] | null;
             /**
              * Executor
              * @default local
@@ -2402,6 +2628,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ResultsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    fetchResults: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Homecoming"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    readRunManifest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Manifest"];
                 };
             };
             /** @description Validation Error */

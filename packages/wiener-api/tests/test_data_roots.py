@@ -3,7 +3,8 @@ the run's own folder so exactly they are read."""
 
 import os
 
-from wiener_api.services.launcher import _materialise_tables, paths_outside
+from wiener_api.services.launcher import paths_outside
+from wiener_files import staged
 
 
 def files(tmp_path, *names):
@@ -21,21 +22,21 @@ def test_staged_pairs_become_links_and_one_pattern(tmp_path):
     work.mkdir()
     y1 = files(data, "Y1_R1.fastq.gz", "Y1_R2.fastq.gz")
     y4 = files(data, "Y4_R1.fastq.gz", "Y4_2.fq.gz")
-    written = _materialise_tables({"input": {"stage": [{"sample": "Y1", "files": y1},
-                                                       {"sample": "Y4", "files": y4}]}}, work)
-    staged = work / "input"
-    assert written["input"] == f"{staged}/*_R{{1,2}}.*"
-    assert sorted(os.listdir(staged)) == ["Y1_R1.fastq.gz", "Y1_R2.fastq.gz",
+    written = staged({"input": {"stage": [{"sample": "Y1", "files": y1},
+                                         {"sample": "Y4", "files": y4}]}}, work)
+    folder = work / "input"
+    assert written["input"] == f"{folder}/*_R{{1,2}}.*"
+    assert sorted(os.listdir(folder)) == ["Y1_R1.fastq.gz", "Y1_R2.fastq.gz",
                                           "Y4_R1.fastq.gz", "Y4_R2.fq.gz"]
-    assert os.readlink(staged / "Y4_R2.fq.gz") == y4[1]
+    assert os.readlink(folder / "Y4_R2.fq.gz") == y4[1]
 
 
 def test_staged_single_files_become_one_pattern_each(tmp_path):
     work = tmp_path / "work"
     work.mkdir()
     a, b = files(tmp_path, "a.fasta", "b.fasta")
-    written = _materialise_tables({"assemblies": {"stage": [{"sample": "a", "files": [a]},
-                                                            {"sample": "b", "files": [b]}]}}, work)
+    written = staged({"assemblies": {"stage": [{"sample": "a", "files": [a]},
+                                              {"sample": "b", "files": [b]}]}}, work)
     assert written["assemblies"] == f"{work / 'assemblies'}/*"
     assert sorted(os.listdir(work / "assemblies")) == ["a.fasta", "b.fasta"]
 
@@ -140,7 +141,7 @@ def test_a_relative_staged_file_is_refused(tmp_path):
 
 def test_the_csv_header_is_every_rows_columns_in_first_seen_order(tmp_path):
     """Checkpoint B, I9: a short first row drops no column for the rest."""
-    written = _materialise_tables({"input": [{"sample": "a", "reads_1": "/d/a.fq"},
+    written = staged({"input": [{"sample": "a", "reads_1": "/d/a.fq"},
                                              {"sample": "b", "reads_1": "/d/b1.fq",
                                               "reads_2": "/d/b2.fq"}]}, tmp_path)
     lines = (tmp_path / "input.csv").read_text().splitlines()

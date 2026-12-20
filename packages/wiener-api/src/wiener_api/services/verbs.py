@@ -48,7 +48,7 @@ def cancel(run_id: str, *, who: str, why: str = "") -> tuple[str, str]:
     one that looks decisive and leaves the mess.
     """
     with db.session_scope() as session:
-        run = repository.run(session, settings.lab_id, run_id)
+        run = repository.run(session, settings.lab_id, run_id, lock=True)
         if run is None:
             raise Refused(f"no run {run_id}")
 
@@ -58,7 +58,8 @@ def cancel(run_id: str, *, who: str, why: str = "") -> tuple[str, str]:
             # from *cannot cancel*, and the second sends somebody looking for a bug.
             raise Refused(f"this run is already {prior}; there is nothing to cancel")
 
-        if run.pid is None:
+        starting = run.pid is None and prior in (RunPhase.QUEUED, RunPhase.LAUNCHING)
+        if run.pid is None and not starting:
             raise Refused(
                 "this run has no recorded process — it was launched before Wiener kept one, "
                 "or it never reached the launcher"
@@ -74,7 +75,10 @@ def cancel(run_id: str, *, who: str, why: str = "") -> tuple[str, str]:
                 f"cancel it there, or stop the process by hand"
             )
 
-        outcome = _signal(run.pid, run.pid_started_at)
+        # Not started yet: its files may be on their way. The launcher looks again, under this
+        # row's lock, before it starts anything.
+        outcome = (Outcome.ALREADY_GONE if starting
+                   else _signal(run.pid, run.pid_started_at))
 
         session.add(RunIntent(
             id=secrets.token_hex(16), lab_id=settings.lab_id, run_id=run_id,
@@ -102,6 +106,8 @@ def cancel(run_id: str, *, who: str, why: str = "") -> tuple[str, str]:
             kind=EventKind.CANCELLED, at_ms=now_ms,
         ))
 
+    if starting:
+        return outcome, "the run had not started, and will not"
     if outcome == Outcome.ALREADY_GONE:
         return outcome, "the process was already gone; the run is recorded as cancelled"
     return outcome, "asked the run to stop; its containers come down with it"

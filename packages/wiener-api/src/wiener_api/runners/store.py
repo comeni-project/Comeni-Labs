@@ -55,8 +55,12 @@ class ObjectStore(ABC):
         """Copy a local file to `key`, replacing what is there."""
 
     @abstractmethod
+    def size(self, key: str) -> int | None:
+        """How many bytes `key` holds; `None` when there is no such object."""
+
     def exists(self, key: str) -> bool:
         """Whether `key` holds an object."""
+        return self.size(key) is not None
 
     @abstractmethod
     def delete(self, prefix: str) -> int:
@@ -107,8 +111,8 @@ class MemoryStore(ObjectStore):
     def put(self, path: Path, key: str) -> None:
         self.objects[key] = Path(path).read_bytes()
 
-    def exists(self, key: str) -> bool:
-        return key in self.objects
+    def size(self, key: str) -> int | None:
+        return len(self.objects[key]) if key in self.objects else None
 
     def delete(self, prefix: str) -> int:
         gone = [k for k in self.objects if k == prefix or k.startswith(prefix.rstrip("/") + "/")]

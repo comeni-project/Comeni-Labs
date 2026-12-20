@@ -151,6 +151,12 @@ def record(session: Session, lab_id: str, run_id: str, payload: dict) -> RunStat
     return state
 
 
+def read_measured(session: Session, lab_id: str, run_id: str) -> None:
+    """Again, once a cluster's results are home: they were not when `completed` arrived."""
+    if (run := repository.run(session, lab_id, run_id)) is not None and run.ended_at is not None:
+        _read_measured(session, lab_id, run_id, round(run.ended_at.timestamp() * 1000))
+
+
 def _read_measured(session: Session, lab_id: str, run_id: str, at_ms: int) -> RunState | None:
     """Each fact and decided value the run published, as Wiener's own `MEASURED` events.
     Once: a redelivered `completed` finds them recorded and adds none."""

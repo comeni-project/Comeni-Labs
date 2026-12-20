@@ -17,6 +17,7 @@ from pathlib import Path
 
 from wiener_api.models import Run
 from wiener_api.runners.base import Problem, Runner
+from wiener_api.runners.destination import InStore
 from wiener_api.runners.store import ObjectStore
 
 
@@ -34,16 +35,8 @@ class BatchRunner(Runner):
     def work_uri(self, run: Run, workdir: Path) -> str:
         return self.store.uri(self._under(run, "work"))
 
-    def place_file(self, run: Run, path: str, key: str) -> str:
-        where = self._under(run, f"inputs/{key}")
-        self.store.put(Path(path), where)
-        return self.store.uri(where)
-
-    def place_sample(self, run: Run, path: str, key: str, workdir: Path) -> None:
-        self.store.put(Path(path), self._under(run, f"inputs/{key}"))
-
-    def sample_folder(self, run: Run, name: str, workdir: Path) -> str:
-        return self.store.uri(self._under(run, f"inputs/{name}"))
+    def destination(self, run: Run, workdir: Path, sources=None) -> InStore:
+        return InStore(self, run, workdir, sources, self.store)
 
     def clean(self, run: Run) -> None:
         self.store.delete(self._under(run, ""))

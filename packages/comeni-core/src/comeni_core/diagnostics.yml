@@ -4268,3 +4268,40 @@ MW0109:
     and the code of every tool (`emitted.runs`). It is worked out again from the files when they
     arrive and before they start. Until 0.0.5 nothing compared them, so altered tool code ran under
     the name of the pipeline that had been reviewed.
+MW0110:
+  emitted_by: wiener-api
+  concern: storage
+  says: "a file this run would read is not the one that was measured"
+  fires_on: [run]
+  refuses: true
+  fix: |
+    Press **Read again** on the analysis's Data page, look at what changed, and run it again.
+  explanation: |
+    Every file is stamped when it is read: its size and the time it was last written, or a bucket's
+    ETag. Before a run starts the stamps are compared. A file that changed since would be analysed
+    with facts measured on the old one, such as its read length.
+MW0111:
+  emitted_by: wiener-api
+  concern: storage
+  says: "a run could not be started"
+  fires_on: [run]
+  refuses: true
+  fix: |
+    Read the reason on the run's page. Where it names the place the run was sent to, check that place
+    in Settings → Running, then run it again.
+  explanation: |
+    Something failed before Nextflow started, such as an upload or a connection. The run ends as
+    failed with the reason, and whatever had been sent is deleted. Until 0.0.5 it stayed *queued*, and
+    started by itself when the service was next restarted.
+MW0112:
+  emitted_by: wiener-api
+  concern: storage
+  says: "Nextflow stopped without saying how the run ended"
+  fires_on: [run]
+  refuses: false
+  fix: |
+    Open the run's Console: the last lines say what Nextflow or the connection to the cluster reported.
+  explanation: |
+    Nextflow reports a run's start and end. When its process ends and neither arrives within fifteen
+    seconds, it died first: the config could not be read, the cluster could not be reached, or it was
+    killed. Until 0.0.5 such a run read *launching* for good.

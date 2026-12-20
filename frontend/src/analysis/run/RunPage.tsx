@@ -136,6 +136,12 @@ function RunView({ draftId, runId, n, sub, base }: {
             {!run.live && <DeleteRun runId={runId} phase={state.phase} />}
           </span>
         </header>
+        {state.stopped && (
+          <p role="alert" data-testid="run-stopped"
+             className="m-0 px-4 py-3 rounded-panel bg-needs-you-soft text-[13px] text-needs-you-ink">
+            {state.stopped.replace(/^M[A-Z]\d{4}: /, "")}.
+          </p>
+        )}
         {sub === "steps" ? <Steps draftId={draftId} runId={runId} live={run.live} />
           : sub === "outputs" ? <Outputs draftId={draftId} runId={runId} live={run.live} />
           : sub === "console" ? <ConsolePage draftId={draftId} runId={runId} phase={state.phase}

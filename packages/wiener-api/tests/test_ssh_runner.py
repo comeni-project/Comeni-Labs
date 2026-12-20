@@ -54,6 +54,10 @@ def test_the_scheduler_is_named_and_events_come_through_the_tunnel():
     assert runner.environment() == {KEY_ENV: KEY + "\n"}
 
 
+def _copies(workdir) -> list:
+    return json.loads((workdir / "ssh-inputs.json").read_text())
+
+
 def test_shared_files_are_read_in_place_and_only_the_rest_is_copied(tmp_path):
     workdir = tmp_path / "run"
     workdir.mkdir()
@@ -65,7 +69,7 @@ def test_shared_files_are_read_in_place_and_only_the_rest_is_copied(tmp_path):
         "fasta": "/refs/r64/genome.fa",
         "input": [{"sample": "S1", "fastq_1": "/mnt/lab/reads/S1_R1.fq.gz"}],
         "n": 3,
-    }, workdir)
+    }, workdir).params
     assert staged["reads"] == f"{remote}/reads/*_R{{1,2}}.*"
     assert os.readlink(workdir / "reads" / "S1_R1.fq.gz") == "/shared/lab/reads/S1_R1.fq.gz"
     assert staged["fasta"] == f"{remote}/inputs/fasta/genome.fa"
@@ -73,13 +77,13 @@ def test_shared_files_are_read_in_place_and_only_the_rest_is_copied(tmp_path):
     sheet = (workdir / "input.csv").read_text().splitlines()
     assert sheet[1] == "S1,/shared/lab/reads/S1_R1.fq.gz"
     assert staged["n"] == 3
-    assert runner._copies == [("/refs/r64/genome.fa", "fasta/genome.fa")]
+    assert _copies(workdir) == [["/refs/r64/genome.fa", "fasta/genome.fa"]]
 
 
 def test_without_a_shared_folder_every_input_is_copied(tmp_path):
     runner = _runner(shared_here=None, shared_there=None)
     runner.stage(RUN, {"fasta": "/mnt/lab/genome.fa"}, tmp_path)
-    assert runner._copies == [("/mnt/lab/genome.fa", "fasta/genome.fa")]
+    assert _copies(tmp_path) == [["/mnt/lab/genome.fa", "fasta/genome.fa"]]
 
 
 def test_wrap_sends_nextflow_with_the_clusters_paths_and_no_key(tmp_path, monkeypatch):
@@ -162,7 +166,8 @@ def test_the_session_sends_runs_and_brings_home_in_order_with_the_key_only_on_st
     assert ssh_session.main(workdir) == 0
     calls = standins()
     names = [c["argv"][0] for c in calls]
-    assert names == ["ssh-agent", "ssh-add", "ssh", "rsync", "rsync", "ssh", "rsync", "ssh-agent"]
+    assert names == ["ssh-agent", "ssh-add", "ssh", "rsync", "rsync", "ssh", "rsync", "ssh",
+                     "ssh-agent"]
     assert calls[1]["stdin"].strip() == KEY, "the key goes to the agent on stdin"
     remote = runner.remote_dir(RUN)
     send = calls[3]["argv"]
@@ -176,7 +181,8 @@ def test_the_session_sends_runs_and_brings_home_in_order_with_the_key_only_on_st
     assert "StrictHostKeyChecking=yes" in run and f"UserKnownHostsFile={workdir}/known_hosts" in run
     assert calls[6]["argv"][-2:] == [f"ana@login.hpc.example.org:{remote}/results/",
                                      f"{workdir}/results/"]
-    assert calls[7]["argv"][1:] == ["-k"], "the agent is stopped"
+    assert "find -L results" in calls[7]["argv"][-1], "what was published is asked for"
+    assert calls[8]["argv"][1:] == ["-k"], "the agent is stopped"
     for call in calls:
         assert not any("SECRETSECRET" in arg for arg in call["argv"]), call
     assert KEY_ENV not in os.environ
@@ -248,7 +254,7 @@ def test_a_cluster_reads_a_sheets_cloud_cells_through_links_and_copies_none(tmp_
                  tmp_path, built)
     sheet = (tmp_path / "input.csv").read_text()
     assert sheet.count("https://memory.invalid/") == 2 and "s3://" not in sheet
-    assert runner._copies == []
+    assert _copies(tmp_path) == []
 
 
 def test_a_launched_cloud_run_on_a_cluster_sends_no_cloud_key(a_run, session, tmp_path,

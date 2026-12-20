@@ -6,6 +6,7 @@ from typing import ClassVar
 
 from wiener_api.models import Run
 from wiener_api.runners.base import Runner
+from wiener_api.runners.destination import InPlace
 
 
 def resource_limits() -> str:
@@ -68,15 +69,5 @@ class LocalRunner(Runner):
                            AZURE_STORAGE_ACCOUNT_KEY=c.storage_account_key.get_secret_value())
         return env
 
-    def place_file(self, run: Run, path: str, key: str) -> str:
-        return path
-
-    def place_sample(self, run: Run, path: str, key: str, workdir: Path) -> None:
-        link = workdir / key
-        link.parent.mkdir(parents=True, exist_ok=True)
-        link.symlink_to(path)
-
-    def sample_folder(self, run: Run, name: str, workdir: Path) -> str:
-        folder = workdir / name
-        folder.mkdir(parents=True, exist_ok=True)
-        return str(folder)
+    def destination(self, run: Run, workdir: Path, sources=None) -> InPlace:
+        return InPlace(self, run, workdir, sources)

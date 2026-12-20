@@ -3,6 +3,7 @@
 import io
 import zipfile
 from pathlib import Path
+from types import SimpleNamespace
 
 from wiener_api.services import launcher
 
@@ -26,3 +27,10 @@ def bundle() -> bytes:
         archive.writestr("main.nf", "workflow {}\n")
         archive.writestr("nextflow.config", "params {\n    input = null\n}\n")
     return buffer.getvalue()
+
+
+def staged(params: dict, workdir: Path) -> dict:
+    """The parameters as a run on this machine reads them, its files delivered."""
+    from wiener_api.runners.local import LocalRunner
+
+    return LocalRunner().stage(SimpleNamespace(id="r1"), params, workdir).params

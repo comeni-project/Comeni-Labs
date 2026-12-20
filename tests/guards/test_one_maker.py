@@ -21,6 +21,7 @@ MAKERS = {
     "DataFile": {
         "mendel-api/src/mendel_api/services/data/files.py",
         "mendel-api/src/mendel_api/routes/data.py",  # a cloud file the API may not read yet
+        "comeni-core/src/comeni_core/data/placement.py",  # one a run sent by hand names
     },
 }
 SOURCES = [p for p in (ROOT / "packages").glob("*/src/**/*.py")]

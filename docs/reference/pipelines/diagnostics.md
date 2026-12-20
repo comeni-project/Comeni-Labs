@@ -284,6 +284,9 @@ decline to curate one.
 | `MW0101` | a run's parameters could not be written; nothing was queued |
 | `MW0102` | a run had no parameters to launch with, so it was failed rather than started empty |
 | `MW0103` | a run's input is outside the folders runs read from |
+| `MW0110` | a file this run would read is not the one that was measured |
+| `MW0111` | a run could not be started |
+| `MW0112` | Nextflow stopped without saying how the run ended |
 
 ## Wiener — what may enter
 

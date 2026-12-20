@@ -5,6 +5,7 @@ import { Panel } from "../../ui/Panel";
 import { get as fromWiener } from "../../wiener/api/client";
 import type { components as wiener } from "../../wiener/api/schema";
 import { Measured } from "./Measured";
+import { ResultsHome } from "./ResultsHome";
 import { RunCanvas } from "./RunCanvas";
 import { bytes } from "./units";
 import { factsOf, useBuildCanvas, useRun, useSamples } from "./useRuns";
@@ -54,7 +55,8 @@ export function Outputs({ draftId, runId, live }: { draftId: string; runId: stri
     queryKey: ["results", runId, limit],
     queryFn: () => fromWiener<Results>(`/api/runs/${runId}/results?limit=${limit}`),
     placeholderData: (previous) => previous,
-    refetchInterval: live ? 6_000 : false,
+    // Until a cluster's results are home, which is after the run has ended.
+    refetchInterval: (q) => (live || q.state.data?.home?.state === "away" ? 6_000 : false),
   });
   const canvas = useBuildCanvas(draftId);
   const facts = factsOf(canvas.data);
@@ -125,6 +127,7 @@ export function Outputs({ draftId, runId, live }: { draftId: string; runId: stri
 
   return (
     <div className="flex flex-col gap-3 min-w-0">
+      <ResultsHome runId={runId} home={results.data?.home} live={live} />
       {results.error && <p role="alert" className="m-0 text-[13px] text-needs-you-ink">The outputs could not be listed.</p>}
       {madeBySteps.length > 0 && (
         <Panel title="Your results">

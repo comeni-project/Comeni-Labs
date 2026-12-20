@@ -14,13 +14,8 @@ from abc import ABC, abstractmethod
 from pathlib import Path, PurePosixPath
 
 import httpx
-from comeni_core.data.dataset import DataFile
-
-CLOUD = ("s3://", "az://")
-
-
-def is_cloud(uri: str) -> bool:
-    return uri.startswith(CLOUD)
+from comeni_core.data.dataset import DataFile, stamp
+from comeni_core.data.placement import is_cloud
 
 
 class CloudError(OSError):
@@ -71,7 +66,7 @@ class FileReader(ABC):
 
 
 def local_stamp(found: os.stat_result) -> str:
-    return f"{found.st_size}:{found.st_mtime_ns}"
+    return stamp(found.st_size, found.st_mtime_ns)
 
 
 class LocalFile(FileReader):
@@ -122,7 +117,7 @@ class CloudFile(FileReader):
         return self._size
 
     def stamp(self) -> str:
-        return f"{self._size}:{self.version}"
+        return stamp(self._size, self.version)
 
     def key_part(self) -> list:
         return [self.uri, self._size, self.version]

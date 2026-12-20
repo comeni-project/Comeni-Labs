@@ -53,18 +53,18 @@ Details and evidence are in the design, under the same numbers.
 
 | Finding | Severity | Evidence | Fixed |
 |---|---|---|---|
-| D1 Samples read each other's files on AWS, Azure and SSH | wrong result | staging code | no |
+| D1 Samples read each other's files on AWS, Azure and SSH | wrong result | staging code | Task 6 |
 | D2 Labels and left-out marks move to another sample | wrong result | app routes | Task 5 |
-| D3 A file changed after measuring is run with the old facts | wrong result | app routes | Task 5; again before launch, Task 6 |
+| D3 A file changed after measuring is run with the old facts | wrong result | app routes | Tasks 5, 7 |
 | D4 A stated fact hides samples that measure otherwise | wrong result | merge code | Task 5 |
 | D5 A linked file is named after its target | misleading | app routes | Task 5 |
-| D6 Results lost on the way home read as success | misleading | session code | no |
-| D7 A run does not record which data it used | misleading | yeast run | no |
-| D8 A failed upload leaves the run queued, until a restart starts it again | misleading | launch code | no |
-| D9 Renamed files are not found on a cluster (older pipelines) | fails | staging code | no |
+| D6 Results lost on the way home read as success | misleading | session code | Task 7 |
+| D7 A run does not record which data it used | misleading | yeast run | Task 7 (kept); Task 10 shows it |
+| D8 A failed upload leaves the run queued, until a restart starts it again | misleading | launch code | Task 7 |
+| D9 Renamed files are not found on a cluster (older pipelines) | fails | staging code | Task 6 |
 | D10 One failed scan empties the samples | misleading | app routes | Task 5 |
-| D11 Uploads hold a database lock, one file at a time | fragile | read | no |
-| D12 Two rules decide which cells are files | fragile | read | no |
+| D11 Uploads hold a database lock, one file at a time | fragile | read | Tasks 6, 7 |
+| D12 Two rules decide which cells are files | fragile | read | Task 6 |
 
 ## 3. Identity
 

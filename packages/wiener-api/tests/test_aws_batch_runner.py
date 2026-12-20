@@ -69,15 +69,15 @@ def test_inputs_are_uploaded_and_the_parameters_rewritten(tmp_path):
         "input": [{"sample": "S1", "fastq_1": str(reads / "S1_R1.fq.gz"), "strand": "auto"}],
         "fasta": str(reads / "ref.fa"),
         "min_len": 20,
-    }, workdir)
+    }, workdir).params
     assert staged["reads"] == "s3://lab-bucket/comeni/runs/r1/inputs/reads/*_R{1,2}.*"
     assert staged["fasta"] == "s3://lab-bucket/comeni/runs/r1/inputs/fasta/ref.fa"
     assert staged["min_len"] == 20
     sheet = (workdir / "input.csv").read_text().splitlines()
     assert sheet == ["sample,fastq_1,strand",
-                     "S1,s3://lab-bucket/comeni/runs/r1/inputs/input/S1_R1.fq.gz,auto"]
+                     "S1,s3://lab-bucket/comeni/runs/r1/inputs/input/S1/S1_R1.fq.gz,auto"]
     assert sorted(store.objects) == [
-        "runs/r1/inputs/fasta/ref.fa", "runs/r1/inputs/input/S1_R1.fq.gz",
+        "runs/r1/inputs/fasta/ref.fa", "runs/r1/inputs/input/S1/S1_R1.fq.gz",
         "runs/r1/inputs/reads/S1_R1.fq.gz", "runs/r1/inputs/reads/S1_R2.fq.gz"]
     assert not list(workdir.glob("reads*")), "nothing is linked here: the tasks read the store"
 

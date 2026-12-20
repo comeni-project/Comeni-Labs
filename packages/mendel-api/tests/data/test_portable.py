@@ -62,11 +62,11 @@ def test_sheet_and_answers_name_files_relatively(root, refs):
     assert got.answers == {"input": "data/samplesheet.csv"}
     [row] = csv.DictReader(io.StringIO(_read(held["data/samplesheet.csv"])))
     assert row["sample"] == "Y1"
-    assert row["reads_1"] == "data/samples/Y1_R1.fq.gz"
+    assert row["reads_1"] == "data/samples/Y1/Y1_R1.fq.gz"
     assert _read(held[row["reads_2"]]) == "a2"
     others = references(RNASEQ, bound, [root])
-    assert others.answers == {"gtf": "data/references/genes.gtf",
-                              "fasta": "data/references/genome.fasta"}
+    assert others.answers == {"gtf": "data/references/gtf/genes.gtf",
+                              "fasta": "data/references/fasta/genome.fasta"}
     assert others.count == 2
     for entry in [*got.entries, *others.entries]:
         assert str(root) not in entry.name
@@ -77,8 +77,8 @@ def test_sheet_and_answers_name_files_relatively(root, refs):
 def test_same_named_files_are_both_kept(root, refs):
     bound = bind(RNASEQ, [sample("A", _pair(root, "one")), sample("B", _pair(root, "two"))], refs)
     held = _by_name(samples(RNASEQ, bound, [root]))
-    assert _read(held["data/samples/reads_R1.fq.gz"]) == "one1"
-    assert _read(held["data/samples/B_reads_R1.fq.gz"]) == "two1"
+    assert _read(held["data/samples/A/reads_R1.fq.gz"]) == "one1"
+    assert _read(held["data/samples/B/reads_R1.fq.gz"]) == "two1"
     rows = list(csv.DictReader(io.StringIO(_read(held["data/samplesheet.csv"]))))
     assert [_read(held[r["reads_2"]]) for r in rows] == ["one2", "two2"]
 

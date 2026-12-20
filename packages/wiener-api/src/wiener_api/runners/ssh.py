@@ -10,8 +10,8 @@ tunnel to the ingest app alone (safety audit D2).
 **Read in place, copy only what the cluster cannot see** (operator, 2026-12-07): sequencing data
 is large. A file under the shared folder (`shared_here`, visible on the cluster as
 `shared_there`) is referenced at its remote path and never copied. Any other file is `rsync`ed to
-the run's `inputs/` folder. A sample's file is a symlink in the run's folder to its remote path,
-which `rsync -a` carries as a link.
+the run's `inputs/` folder, to the place planned for it. A file that must have another name is a
+symlink in the run's folder to its remote path, which `rsync -a` carries as a link.
 
 The private key reaches the session through its environment and goes into a per-run
 `ssh-agent`, never a file; the host key is pinned (audit D3). Every value written into a config
@@ -28,9 +28,11 @@ from urllib.parse import urlsplit
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator, model_validator
 
 from wiener_api.models import Run
-from wiener_api.runners.base import Problem, Runner
+from wiener_api.runners.base import Problem, Runner, Staged
+from wiener_api.runners.destination import OnCluster
+from wiener_api.runners.home import Homecoming
 
-SESSION, INPUTS, KNOWN_HOSTS = "ssh-session.json", "ssh-inputs.json", "known_hosts"
+SESSION, INPUTS, KNOWN_HOSTS = "ssh-session.json", OnCluster.LIST, "known_hosts"
 KEY_ENV = "COMENI_SSH_KEY"
 SUBMIT = {"slurm": "sbatch", "pbspro": "qsub", "lsf": "bsub", "sge": "qsub", "local": None}
 """Each scheduler, Nextflow's own executor name, and the command that submits to it."""
@@ -89,7 +91,6 @@ class SshRunner(Runner):
     def __init__(self, config: SshConfig):
         super().__init__(config.name, config.label)
         self.config = config
-        self._copies: list[tuple[str, str]] = []
 
     # ---- where things are ---------------------------------------------------------------------
 
@@ -124,6 +125,10 @@ class SshRunner(Runner):
 
     # ---- the inputs: read in place, copy the rest ---------------------------------------------
 
+    def shared(self, path: str) -> str | None:
+        """Where the cluster sees this file, when it is in the shared folder."""
+        return self._shared(os.path.realpath(path)) or self._shared(path)
+
     def _shared(self, path: str) -> str | None:
         here, there = self.config.shared_here, self.config.shared_there
         if here and there and (path == here or path.startswith(here.rstrip("/") + "/")):
@@ -141,36 +146,21 @@ class SshRunner(Runner):
                 f"cluster; rebuild it so {self.label} reads them through links")
 
     def reads_in_place(self, path: str) -> bool:
-        return (self._shared(os.path.realpath(path)) or self._shared(path)) is not None
+        return self.shared(path) is not None
 
-    def _remote_of(self, run: Run, path: str, key: str) -> str:
-        shared = self._shared(os.path.realpath(path)) or self._shared(path)
-        if shared is not None:
-            return shared
-        self._copies.append((path, key))
-        return f"{self.remote_dir(run)}/inputs/{key}"
+    def destination(self, run: Run, workdir: Path, sources=None) -> OnCluster:
+        return OnCluster(self, run, workdir, sources, self.remote_dir(run))
 
-    def place_file(self, run: Run, path: str, key: str) -> str:
-        return self._remote_of(run, path, key)
-
-    def place_sample(self, run: Run, path: str, key: str, workdir: Path) -> None:
-        link = workdir / key
-        link.parent.mkdir(parents=True, exist_ok=True)
-        link.symlink_to(self._remote_of(run, path, key))
-
-    def sample_folder(self, run: Run, name: str, workdir: Path) -> str:
-        (workdir / name).mkdir(parents=True, exist_ok=True)
-        return f"{self.remote_dir(run)}/{name}"
-
-    def stage(self, run: Run, params: dict[str, object], workdir: Path,
-              sources=None) -> dict[str, object]:
+    def stage(self, run: Run, params: dict[str, object], workdir: Path, sources=None,
+              known=()) -> Staged:
         """As every runner stages, then any path into the run's own folder (a samplesheet the
         template wrote) named as the cluster sees it."""
-        staged = super().stage(run, params, workdir, sources)
+        staged = super().stage(run, params, workdir, sources, known)
         local, remote = str(workdir), self.remote_dir(run)
-        return {name: (remote + value[len(local):] if isinstance(value, str)
-                       and value.startswith(local) else value)
-                for name, value in staged.items()}
+        return staged._replace(params={
+            name: (remote + value[len(local):] if isinstance(value, str)
+                   and value.startswith(local + "/") else value)
+            for name, value in staged.params.items()})
 
     # ---- the session --------------------------------------------------------------------------
 
@@ -183,7 +173,9 @@ class SshRunner(Runner):
         there = [remote + a[len(local):] if a.startswith(local) else a for a in argv]
         ingest = urlsplit(settings.ingest_base_url)
         (workdir / KNOWN_HOSTS).write_text(self._known_hosts_line() + "\n")
-        (workdir / INPUTS).write_text(json.dumps(sorted(set(self._copies)), indent=2))
+        if not (workdir / INPUTS).exists():  # a run with no inputs delivers none
+            (workdir / INPUTS).write_text("[]")
+        Homecoming(state="away").write(workdir)
         (workdir / SESSION).write_text(json.dumps({
             "host": self.config.host, "port": self.config.port, "user": self.config.user,
             "remote_dir": remote, "tunnel_port": self.tunnel_port(run),
@@ -208,6 +200,12 @@ class SshRunner(Runner):
         return ssh_session.once(self.config.host, self.config.port, self.config.user,
                                 self._known_hosts_line(),
                                 self.config.private_key.get_secret_value(), command)
+
+    def fetch_results(self, run: Run, workdir: Path) -> None:
+        from wiener_api.runners import ssh_session
+
+        self.wrap(["true"], run, workdir)  # the session's facts, as they are now
+        ssh_session.fetch(workdir, self.config.private_key.get_secret_value())
 
     def clean(self, run: Run) -> None:
         from wiener_api.runners.store import StoreError

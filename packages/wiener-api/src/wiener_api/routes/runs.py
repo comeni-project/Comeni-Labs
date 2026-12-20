@@ -10,6 +10,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Literal
 
+from comeni_core.data.dataset import Dataset
+from comeni_core.data.placement import Unplaceable, plan
 from comeni_core.diagnostics import coded
 from comeni_core.zipstream import stream as zip_stream
 from fastapi import (
@@ -33,6 +35,7 @@ from wiener_core.timeline import Timeline, lanes
 
 from wiener_api import db, jobs, repository
 from wiener_api.models import Run, RunArtifact
+from wiener_api.runners.home import Homecoming
 from wiener_api.services import deletion, launcher, results_zip, stream, verbs
 from wiener_api.services.artifacts import (
     declared_holes,
@@ -45,6 +48,7 @@ from wiener_api.services.artifacts import (
     run_rules,
     store,
 )
+from wiener_api.services.manifest import Manifest
 from wiener_api.services.projection import restored
 from wiener_api.settings import settings
 from wiener_api.task_query import TaskQuery
@@ -88,6 +92,10 @@ class SubmitRequest(BaseModel):
     still gives its path — the table editor is a convenience over that, not a gate in front of
     it.
     """
+    data: Dataset | None = None
+    """The dataset these parameters name, as it was measured: what each sample and file is, and the
+    stamp that says a file has not changed. Kept with the run (`manifest.json`), never in a table.
+    Absent from a run sent by hand."""
     executor: Literal["local"] = "local"
     """Kept for clients that send it; where a run executes is `runner` now (#618)."""
     runner: str = Field(default="local", pattern=r"^[a-z0-9][a-z0-9-]{0,39}$")
@@ -355,6 +363,15 @@ async def submit(body: SubmitRequest) -> RunAccepted:
             if outside:
                 raise HTTPException(status_code=422, detail=coded(
                     "MW0103", f"{outside[0]} is outside the folders runs read from"))
+        # One plan, and one description of the data: every file named has a place of its own, and is
+        # one the dataset describes.
+        try:
+            named = {placed.file.at for placed in plan(given).files}
+        except Unplaceable as two:
+            raise HTTPException(status_code=422, detail=str(two)) from two
+        if body.data is not None and named - {f.at for f in body.data.files}:
+            raise HTTPException(status_code=422, detail="this run names a file its data does not "
+                                                        "describe; send it again from the analysis")
         # **Cloud data is read in place** (#516): by a place that can read it, never copied.
         if launcher.staged_cloud(given):
             _, why = launcher.cloud_patterns(given, known)
@@ -385,6 +402,8 @@ async def submit(body: SubmitRequest) -> RunAccepted:
         try:
             launcher.write_params(run_id, {k: v.model_dump() if isinstance(v, Staged) else v
                                            for k, v in body.params.items()})
+            if body.data is not None:
+                Manifest(data=body.data).write(launcher.work_dir(run_id))
         except OSError as exc:
             raise HTTPException(status_code=507, detail=coded(
                 "MW0101", f"the run's parameters could not be written: {exc.strerror}",
@@ -496,6 +515,8 @@ def read(run_id: str, request: Request, response: Response) -> dict:
         state["runner"] = row.runner
         # Part H: retention deleted its working files; results and record stay.
         state["work_cleared"] = row.work_cleared_at is not None
+        # Why it ended before Nextflow could say (audit 2, D8).
+        state["stopped"] = launcher.stopped_because(run_id)
     return state
 
 
@@ -1018,6 +1039,8 @@ class ResultsOut(BaseModel):
     published: bool
     """Whether this run has a results directory at all. `False` means the run was launched
     before `publishDir` existed, or has not reached `launch()` — never that it made nothing."""
+    home: Homecoming = Homecoming()
+    """Whether everything published is here: a cluster's results are copied home afterwards."""
 
 
 @router.get("/runs/{run_id}/results", operation_id="readResults",
@@ -1059,7 +1082,42 @@ def run_results(run_id: str, after: int = 0, limit: int = 200) -> ResultsOut:
         total=len(found),
         bytes=sum(path.stat().st_size for path in found),
         published=True,
+        home=Homecoming.of(launcher.work_dir(run_id)),
     )
+
+
+@router.post("/runs/{run_id}/results/fetch", status_code=202, operation_id="fetchResults",
+             summary="Copy a finished run's results home again")
+async def fetch_results(run_id: str) -> Homecoming:
+    """For a run on a cluster whose results did not all arrive: they are still there until the
+    run's working files are cleared."""
+    with db.session_scope() as session:
+        row = repository.run(session, settings.lab_id, run_id)
+        if row is None:
+            raise HTTPException(status_code=404)
+        phase, cleared = row.phase, row.work_cleared_at is not None
+    home = Homecoming.of(launcher.work_dir(run_id))
+    if phase not in TERMINAL or home.state != "incomplete" or cleared:
+        raise HTTPException(status_code=409, detail=(
+            "this run's files on the cluster were cleared" if cleared
+            else "this run's results are not waiting to be fetched"))
+    Homecoming(state="away").write(launcher.work_dir(run_id))
+    await jobs.enqueue("fetch_results_job", run_id)
+    return Homecoming(state="away")
+
+
+@router.get("/runs/{run_id}/manifest", operation_id="readRunManifest",
+            summary="The data a run read, and where each file went")
+def run_manifest(run_id: str) -> Manifest:
+    """As it was when the run was sent, whatever the analysis holds now. A 404 for a run from before
+    0.0.5, which kept none."""
+    with db.session_scope() as session:
+        if repository.run(session, settings.lab_id, run_id) is None:
+            raise HTTPException(status_code=404)
+    found = Manifest.of(launcher.work_dir(run_id))
+    if found is None:
+        raise HTTPException(status_code=404, detail="this run kept no record of its data")
+    return found
 
 
 @router.get("/runs/{run_id}/results.zip", operation_id="downloadResults",
@@ -1077,6 +1135,9 @@ def download_results(run_id: str) -> StreamingResponse:
     if phase not in TERMINAL:
         raise HTTPException(status_code=409, detail="this run has not finished, so its results "
                                                     "may still change")
+    if Homecoming.of(launcher.work_dir(run_id)).state == "away":
+        raise HTTPException(status_code=409, detail="this run's results are still being copied "
+                                                    "home")
     root = launcher.results_dir(run_id)
     if not root.is_dir() or not results_zip.published(root):
         raise HTTPException(status_code=404, detail="this run published no results")

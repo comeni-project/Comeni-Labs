@@ -6,9 +6,9 @@ milliseconds, and the work that can take three days happens somewhere a browser 
 
 import asyncio
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
-from arq import cron
+from arq import cron, func
 from arq.connections import RedisSettings
 from redis.exceptions import RedisError
 from wiener_core.policy import IntentKind, Policy, Reason, decide
@@ -33,6 +33,12 @@ async def launch_job(ctx: dict, run_id: str, params: dict | None = None) -> str:
     # In a thread (#568): `launch` is blocking work, and on the worker's event loop it held
     # every other job, the heartbeat included, until the run had started.
     await asyncio.to_thread(launch, run_id)
+    return run_id
+
+
+async def fetch_results_job(ctx: dict, run_id: str) -> str:
+    """Bring a run's results home again, when the first copy did not arrive whole."""
+    await asyncio.to_thread(launcher.fetch_results, run_id)
     return run_id
 
 
@@ -125,11 +131,16 @@ async def warn_about_the_pairing(ctx: dict) -> None:
 
 async def on_startup(ctx: dict) -> None:
     await warn_about_the_pairing(ctx)
+    await asyncio.to_thread(launcher.end_interrupted)
     await requeue_queued(ctx)
 
 
 class WorkerSettings:
-    functions = [launch_job]
+    functions = [
+        # No limit of minutes: a launch uploads its run's files to where it runs (audit 2, D11).
+        func(launch_job, timeout=timedelta(days=7)),
+        func(fetch_results_job, timeout=timedelta(days=1)),
+    ]
     on_startup = on_startup
     cron_jobs = [
         # Every five minutes. The interval only has to be finer than the coarsest thing that

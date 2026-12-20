@@ -82,15 +82,15 @@ clean and the operator says so.
 ### Task 6: `Placement` (D1, D9, D11, D12)
 - Create `wiener_core/placement.py`: the plan. Each runner becomes a `Destination` that delivers one
   planned file and confirms it. The download uses the same plan.
-- [ ] Tests: one contract for local, SSH, AWS, Azure and the zip, with the awkward data; every cell
+- [x] Tests: one contract for local, SSH, AWS, Azure and the zip, with the awkward data; every cell
   holds its own sample's bytes; two files in one place cannot be planned; uploads hold no lock.
-- [ ] Implement, commit.
+- [x] Implement, commit.
 
 ### Task 7: A run ends truthfully (D6, D7, D8)
 - The manifest is written at launch. A failure before launch ends the run with its reason. Results
   are compared with what the run published.
-- [ ] Tests: a failed upload, a lost results copy and a half copy each read as what they are.
-- [ ] Implement, commit.
+- [x] Tests: a failed upload, a lost results copy and a half copy each read as what they are.
+- [x] Implement, commit.
 
 ### Task 8: The relay, and the yeast run
 - [ ] One test takes an analysis from folders to results for every destination and compares the
@@ -144,3 +144,8 @@ Then #672, which needs a record that can be trusted, and the first case study.
   again.
 - **Task 5.** The one `Fact` of a sample is `comeni_core.data.fact.Fact`, made here because `Sample`
   holds it. Task 12 has the other fact classes.
+- **Task 6.** `Placement` is in `comeni_core/data/`, because the download in Mendel uses it too.
+- **Task 7, found on the way.** A run whose Nextflow died before it spoke read *launching* for good,
+  and a run on a cluster never recorded what it measured, because that was read before the results
+  came home. Both are fixed. A run can be cancelled while its files are being sent.
+- **Task 7.** A run sent by hand, without a dataset, still runs; its manifest lists its files alone.

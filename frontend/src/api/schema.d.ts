@@ -2911,6 +2911,7 @@ export interface components {
             params: {
                 [key: string]: unknown;
             };
+            data?: components["schemas"]["Dataset"] | null;
             /**
              * Missing
              * @default []
@@ -3423,6 +3424,31 @@ export interface components {
          */
         Coverage: "head" | "all";
         /**
+         * DataFile
+         * @description One file, where it is, and which bytes it held when it was read.
+         */
+        DataFile: {
+            /** At */
+            at: string;
+            /** Name */
+            name: string;
+            /**
+             * Folder
+             * @default
+             */
+            folder: string;
+            /**
+             * Size
+             * @default 0
+             */
+            size: number;
+            /**
+             * Stamp
+             * @default
+             */
+            stamp: string;
+        };
+        /**
          * DataProfile
          * @description Measured properties of the input data.
          *
@@ -3478,6 +3504,31 @@ export interface components {
             scan: string;
             /** Folders */
             folders: number;
+        };
+        /**
+         * Dataset
+         * @description Everything an analysis reads, as it was when it was read.
+         */
+        Dataset: {
+            /**
+             * Samples
+             * @default []
+             */
+            samples: components["schemas"]["Sample"][];
+            /**
+             * References
+             * @default []
+             */
+            references: components["schemas"]["Reference"][];
+            /**
+             * Labels
+             * @default {}
+             */
+            labels: {
+                [key: string]: {
+                    [key: string]: string;
+                };
+            };
         };
         /** DecideForgeItem */
         DecideForgeItem: {
@@ -5547,6 +5598,33 @@ export interface components {
             tests: string[];
         };
         /**
+         * Reference
+         * @description A file of the whole study, such as a genome, with its type.
+         */
+        Reference: {
+            file: components["schemas"]["DataFile"];
+            /** Type Id */
+            type_id: string;
+            /**
+             * Origin
+             * @default you
+             * @enum {string}
+             */
+            origin: "you" | "ai";
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Facts
+             * @default []
+             */
+            facts: components["schemas"]["Fact"][];
+            /**
+             * Measured
+             * @default true
+             */
+            measured: boolean;
+        };
+        /**
          * ReferenceView
          * @description A study-wide file (a genome, an annotation) as the Data pages show it.
          */
@@ -5855,6 +5933,37 @@ export interface components {
             extra?: {
                 [key: string]: unknown;
             };
+        };
+        /**
+         * Sample
+         * @description One sample: its files, read 1 first, and what is known of it.
+         */
+        Sample: {
+            /** Files */
+            files: components["schemas"]["DataFile"][];
+            /** Name */
+            name: string;
+            /** Key */
+            key: string;
+            /**
+             * Outcome
+             * @default
+             */
+            outcome: string;
+            /** Type Id */
+            type_id?: string | null;
+            /**
+             * Facts
+             * @default []
+             */
+            facts: components["schemas"]["Fact"][];
+            /**
+             * Left Out
+             * @default false
+             */
+            left_out: boolean;
+            /** Measured Under */
+            measured_under?: string | null;
         };
         /** SampleValue */
         SampleValue: {

@@ -46,5 +46,7 @@ def test_every_operation_is_named_by_hand():
         ("/api/runs/{run_id}/timeline", "get"): "readTimeline",
         ("/api/runs/{run_id}/cancel", "post"): "cancelRun",
         ("/api/runs/{run_id}", "delete"): "deleteRun",
+        ("/api/runs/{run_id}/manifest", "get"): "readRunManifest",
+        ("/api/runs/{run_id}/results/fetch", "post"): "fetchResults",
         ("/api/health", "get"): "health",
     }
