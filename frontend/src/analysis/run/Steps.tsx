@@ -8,7 +8,7 @@ import { get as fromWiener } from "../../wiener/api/client";
 import { ganttOf, progressOf, taskWords, type RunNode, type Task, type TimelineData } from "./model";
 import { RunCanvas } from "./RunCanvas";
 import { bytes, seconds } from "./units";
-import { factsOf, useBuildCanvas, useRun, useSamples } from "./useRuns";
+import { factsOf, nameOfSample, useRun, useRunData, useRunDrawing, type RunSample } from "./useRuns";
 
 const VIEWS = [{ id: "graph", label: "Graph" }, { id: "timeline", label: "Timeline" }] as const;
 
@@ -18,7 +18,7 @@ export function Steps({ draftId, runId, live }: { draftId: string; runId: string
   const [view, setView] = useUrlState<"graph" | "timeline">("view", "graph");
   const [step, setStep] = useUrlState("step", "");
   const run = useRun(runId);
-  const samples = useSamples(draftId);
+  const { samples } = useRunData(runId, draftId);
   const nodes = run.graph.data?.nodes ?? [];
 
   return (
@@ -36,14 +36,14 @@ export function Steps({ draftId, runId, live }: { draftId: string; runId: string
         <span className="text-[12.5px] text-ink-3">Pick a step in either view to see its tasks below</span>
       </div>
       {view === "timeline" ? (
-        <Gantt runId={runId} draftId={draftId} nodes={nodes} live={live} selected={step} onSelect={setStep} />
+        <Gantt runId={runId} nodes={nodes} live={live} selected={step} onSelect={setStep} />
       ) : (
         <section aria-label="Pipeline" className="relative h-[min(60vh,620px)] min-h-[380px] flex flex-col bg-surface border border-line rounded-panel overflow-hidden">
           <RunCanvas draftId={draftId} runId={runId} nodes={nodes} inferred={run.graph.data?.inferred} samples={samples.length} live={live}
                      selected={step || null} onSelect={(id) => setStep(id ?? "")} />
         </section>
       )}
-      {step ? <StepTasks draftId={draftId} runId={runId} node={nodes.find((n) => n.id === step)} step={step}
+      {step ? <StepTasks runId={runId} node={nodes.find((n) => n.id === step)} step={step}
                          samples={samples} live={live} />
         : <p className="m-0 text-[13px] text-ink-3">No step picked yet.</p>}
     </>
@@ -51,15 +51,15 @@ export function Steps({ draftId, runId, live }: { draftId: string; runId: string
 }
 
 /** *When each step ran*: one bar a step, from its first sample starting to its last finishing. */
-function Gantt({ runId, draftId, nodes, live, selected, onSelect }: {
-  runId: string; draftId: string; nodes: RunNode[]; live: boolean; selected: string; onSelect: (step: string) => void;
+function Gantt({ runId, nodes, live, selected, onSelect }: {
+  runId: string; nodes: RunNode[]; live: boolean; selected: string; onSelect: (step: string) => void;
 }) {
   const timeline = useQuery({
     queryKey: ["timeline", runId],
     queryFn: () => fromWiener<TimelineData>(`/api/runs/${runId}/timeline`),
     refetchInterval: live ? 5_000 : false,
   });
-  const facts = factsOf(useBuildCanvas(draftId).data);
+  const facts = factsOf(useRunDrawing(runId).data);
   if (timeline.error) return <Panel title="When each step ran"><p role="alert" className="m-0 px-5 pb-4 text-[13px] text-needs-you-ink">The timeline could not be read.</p></Panel>;
   if (!timeline.data) return <Panel title="When each step ran"><p className="m-0 px-5 pb-4 text-[13px] text-ink-3">{timeline.isPending ? "Reading…" : "Nothing has run yet."}</p></Panel>;
   const g = ganttOf(timeline.data, Date.now());
@@ -115,15 +115,15 @@ function Gantt({ runId, draftId, nodes, live, selected, onSelect }: {
 type Filter = "all" | "running" | "waiting" | "failed" | "retried";
 
 /** The picked step's tasks: one row a sample, with how it went, and a search. */
-function StepTasks({ draftId, runId, node, step, samples, live }: {
-  draftId: string; runId: string; node?: RunNode; step: string; samples: string[]; live: boolean;
+function StepTasks({ runId, node, step, samples, live }: {
+  runId: string; node?: RunNode; step: string; samples: RunSample[]; live: boolean;
 }) {
   const navigate = useNavigate();
   const [filter, setFilter] = useState<Filter>("all");
   const [find, setFind] = useState("");
-  const canvas = useBuildCanvas(draftId);
-  const facts = factsOf(canvas.data)[step];
-  const built = canvas.data?.canvas?.steps.find((s) => s.id === step);
+  const drawing = useRunDrawing(runId);
+  const facts = factsOf(drawing.data)[step];
+  const built = drawing.data?.steps.find((s) => s.id === step);
   const tasks = useQuery({
     queryKey: ["step-tasks", runId, node?.process],
     queryFn: () => fromWiener<{ tasks: Task[] }>(`/api/runs/${runId}/tasks?process=${encodeURIComponent(node!.process)}&limit=500`),
@@ -133,9 +133,9 @@ function StepTasks({ draftId, runId, node, step, samples, live }: {
   const seen = tasks.data?.tasks ?? [];
   const byTag = new Map(seen.map((t) => [t.tag ?? "", t]));
   const rows = facts?.perSample
-    ? [...samples.map((sample) => ({ sample, task: byTag.get(sample) })),
-       ...seen.filter((t) => !samples.includes(t.tag ?? "")).map((t) => ({ sample: t.tag ?? `task ${t.task_id}`, task: t }))]
-    : seen.length ? seen.map((t) => ({ sample: t.tag ?? `task ${t.task_id}`, task: t as Task | undefined }))
+    ? [...samples.map((s) => ({ sample: s.name, task: byTag.get(s.key) })),
+       ...seen.filter((t) => !samples.some((s) => s.key === t.tag)).map((t) => ({ sample: t.tag ?? `task ${t.task_id}`, task: t }))]
+    : seen.length ? seen.map((t) => ({ sample: t.tag ? nameOfSample(samples, t.tag) : `task ${t.task_id}`, task: t as Task | undefined }))
     : [{ sample: facts?.gathers ? "all samples" : "reference", task: undefined as Task | undefined }];
   const words = (task?: Task) => (task ? taskWords(task.status) : "waiting");
   const count = (f: Filter) => rows.filter((r) => f === "all" || (f === "retried" ? (r.task?.attempts ?? 1) > 1 : words(r.task) === f)).length;

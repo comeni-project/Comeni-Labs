@@ -93,6 +93,7 @@ def test_every_operation_is_named_by_hand():
         # document — profile, wants, producer pins — and a URL is the wrong place for one.
         ("/api/pipeline", "post"): "buildPipeline",
         ("/api/pipeline/example", "get"): "examplePipeline",
+        ("/api/pipeline/drawing", "post"): "drawPipelineFile",
         ("/api/pipeline/compatibility", "get"): "compatibilityIndex",
         ("/api/pipeline/candidates", "get"): "listCandidates",
         # Every landed contract, for the builder's picker.

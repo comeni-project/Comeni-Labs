@@ -10,7 +10,7 @@ import { overAsked, progressOf, retryWhy, samplesOf, type ProcessRow, type RunNo
 import { Measured } from "./Measured";
 import { RunCanvas } from "./RunCanvas";
 import { bytes, seconds } from "./units";
-import { factsOf, useBuildCanvas, useRun, usePipelineSamples, type RunState } from "./useRuns";
+import { factsOf, nameOfSample, useRun, useRunData, useRunDrawing, type RunState } from "./useRuns";
 
 type Machine = components["schemas"]["Machine"];
 
@@ -23,9 +23,8 @@ export function Overview({ draftId, runId, base, state, live, stop, where = "thi
 }) {
   const navigate = useNavigate();
   const run = useRun(runId);
-  const canvas = useBuildCanvas(draftId);
-  const samples = usePipelineSamples(draftId);
-  const facts = factsOf(canvas.data);
+  const { samples } = useRunData(runId, draftId);
+  const facts = factsOf(useRunDrawing(runId).data);
   const nodes = run.graph.data?.nodes ?? [];
   const rows = run.overview.data?.rows ?? [];
   const perSample = new Set(nodes.filter((n) => facts[n.id]?.perSample).map((n) => n.process));
@@ -109,12 +108,12 @@ export function Overview({ draftId, runId, base, state, live, stop, where = "thi
             items={[
               ...(failed.data?.tasks ?? []).map((t) => ({
                 key: `f${t.task_id}`, mark: "FAILED", tone: "needs-you" as const,
-                what: <><b>{nameOf(t.process)}</b>{t.tag ? ` · ${t.tag}` : ""} stopped{t.latest_exit != null ? ` (exit ${t.latest_exit})` : ""}.</>,
+                what: <><b>{nameOf(t.process)}</b>{t.tag ? ` · ${nameOfSample(samples, t.tag)}` : ""} stopped{t.latest_exit != null ? ` (exit ${t.latest_exit})` : ""}.</>,
                 to: stepLink(t.process),
               })),
               ...(retried.data?.tasks ?? []).map((t) => ({
                 key: `r${t.task_id}`, mark: "RETRIED", tone: "measured" as const,
-                what: <><b>{nameOf(t.process)}</b>{t.tag ? ` · ${t.tag}` : ""} {retryWhy(t, bytes)}.</>,
+                what: <><b>{nameOf(t.process)}</b>{t.tag ? ` · ${nameOfSample(samples, t.tag)}` : ""} {retryWhy(t, bytes)}.</>,
                 to: stepLink(t.process),
               })),
               ...overAsked(rows).map((m) => ({
@@ -130,7 +129,7 @@ export function Overview({ draftId, runId, base, state, live, stop, where = "thi
       </div>
       {/* What the run measured beside what it was built on (issue 465): a disagreement flags the
           decisions that rested on the estimate. */}
-      <Measured runId={runId} live={live} />
+      <Measured runId={runId} live={live} samples={samples} />
     </>
   );
 }

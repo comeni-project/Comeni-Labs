@@ -496,6 +496,11 @@
    "drawPipeline"
   ],
   [
+   "POST",
+   "/api/pipeline/drawing",
+   "drawPipelineFile"
+  ],
+  [
    "GET",
    "/api/pipeline/example",
    "examplePipeline"

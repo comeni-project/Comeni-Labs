@@ -43,6 +43,15 @@ def tail(monkeypatch):
     return fake
 
 
+@pytest.fixture(autouse=True)
+def nobody_watches(monkeypatch):
+    """No thread waits for a process a test stood in for. `head_ended`, which it would call, is
+    tested by itself (`test_run_ends.py`)."""
+    from wiener_api.services import launcher
+
+    monkeypatch.setattr(launcher, "_watch", lambda run_id, spawned: None)
+
+
 @pytest.fixture
 def session(monkeypatch):
     # `StaticPool` and one connection: a bare `sqlite://` gives every connection its own empty

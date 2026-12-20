@@ -8,7 +8,7 @@ import { Measured } from "./Measured";
 import { ResultsHome } from "./ResultsHome";
 import { RunCanvas } from "./RunCanvas";
 import { bytes } from "./units";
-import { factsOf, useBuildCanvas, useRun, useSamples } from "./useRuns";
+import { factsOf, nameOfSample, useRun, useRunData, useRunDrawing } from "./useRuns";
 
 type Results = wiener["schemas"]["ResultsOut"];
 type File = wiener["schemas"]["ResultFile"];
@@ -38,7 +38,8 @@ export function kindOf(name: string): Kind {
   return "other";
 }
 
-/** The sample a file belongs to: the longest kept sample name it starts with. */
+/** The sample a file belongs to: the longest of **this run's** sample keys its name starts with. Tools
+ *  were given the keys, so that is what they named their files with. */
 export function sampleOf(name: string, samples: string[]): string | null {
   const base = name.split("/").pop() ?? name;
   const hits = samples.filter((s) => base.startsWith(s) && !/[A-Za-z0-9]/.test(base.charAt(s.length)));
@@ -58,12 +59,14 @@ export function Outputs({ draftId, runId, live }: { draftId: string; runId: stri
     // Until a cluster's results are home, which is after the run has ended.
     refetchInterval: (q) => (live || q.state.data?.home?.state === "away" ? 6_000 : false),
   });
-  const canvas = useBuildCanvas(draftId);
-  const facts = factsOf(canvas.data);
-  const samples = useSamples(draftId);
+  const drawing = useRunDrawing(runId);
+  const facts = factsOf(drawing.data);
+  const { samples: read } = useRunData(runId, draftId);
+  const samples = useMemo(() => read.map((s) => s.key), [read]);
+  const called = (key: string | null) => (key === null ? "" : nameOfSample(read, key));
   const run = useRun(runId);
-  const edges = canvas.data?.canvas?.graph.edges ?? [];
-  const stepIds = (canvas.data?.canvas?.steps ?? []).map((s) => s.id);
+  const edges = drawing.data?.graph.edges ?? [];
+  const stepIds = (drawing.data?.steps ?? []).map((s) => s.id);
 
   const [by, setBy] = useState<"sample" | "step">("sample");
   const [kinds, setKinds] = useState<Set<Kind>>(new Set());
@@ -89,7 +92,7 @@ export function Outputs({ draftId, runId, live }: { draftId: string; runId: stri
     && (!steps.size || steps.has(stepOf(f)))
     && (!only.size || only.has(sampleOf(f.name, samples) ?? "_shared"))
     && (!resultsOnly || isResult(f))
-    && (!q || f.name.toLowerCase().includes(q) || (sampleOf(f.name, samples) ?? "").toLowerCase().includes(q)));
+    && (!q || f.name.toLowerCase().includes(q) || called(sampleOf(f.name, samples)).toLowerCase().includes(q)));
   const toggle = <T,>(set: Set<T>, value: T) => { const next = new Set(set); if (next.has(value)) next.delete(value); else next.add(value); return next; };
   const filtered = kinds.size + steps.size + only.size > 0 || resultsOnly || !!q;
   const clear = () => { setKinds(new Set()); setSteps(new Set()); setOnly(new Set()); setResultsOnly(false); setFind(""); };
@@ -107,7 +110,7 @@ export function Outputs({ draftId, runId, live }: { draftId: string; runId: stri
     // (walk 2026-11-17: by process name, a sample's counts sat between its alignments and trims).
     const rank = (f: File) => (isResult(f) ? -1 : (i => (i < 0 ? stepIds.length : i))(stepIds.indexOf(stepOf(f))));
     const ordered = (list: File[]) => [...list].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
-    return [...samples.map((s) => ({ key: s, title: s, files: ordered(shown.filter((f) => sampleOf(f.name, samples) === s)) })),
+    return [...samples.map((s) => ({ key: s, title: called(s), files: ordered(shown.filter((f) => sampleOf(f.name, samples) === s)) })),
             { key: "_shared", title: "Shared", files: ordered(shown.filter((f) => !sampleOf(f.name, samples))) }]
       .filter((g) => g.files.length);
   }, [by, shown, samples, stepIds]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -154,7 +157,7 @@ export function Outputs({ draftId, runId, live }: { draftId: string; runId: stri
           </ul>
         </Panel>
       )}
-      <Measured runId={runId} live={live} />
+      <Measured runId={runId} live={live} samples={read} />
 
       <div className="flex flex-wrap gap-4 items-start">
         <section aria-label="All files" className="flex-[1_1_520px] min-w-0 bg-surface border border-line rounded-panel overflow-clip">
@@ -182,7 +185,7 @@ export function Outputs({ draftId, runId, live }: { draftId: string; runId: stri
                        kinds={KINDS.filter((k) => files.some((f) => kindOf(f.name) === k.kind))
                          .map((k) => ({ id: k.kind, label: k.label, count: files.filter((f) => kindOf(f.name) === k.kind).length, on: kinds.has(k.kind) }))}
                        onKind={(id) => setKinds((was) => toggle(was, id as Kind))}
-                       samples={[...samples, "_shared"].map((id) => ({ id, label: id === "_shared" ? "Shared" : id,
+                       samples={[...samples, "_shared"].map((id) => ({ id, label: id === "_shared" ? "Shared" : called(id),
                          count: files.filter((f) => (sampleOf(f.name, samples) ?? "_shared") === id).length, on: only.has(id) }))
                          .filter((x) => x.count > 0)}
                        onSample={(id) => setOnly((was) => toggle(was, id))} />
@@ -206,7 +209,7 @@ export function Outputs({ draftId, runId, live }: { draftId: string; runId: stri
                                       ${on ? "bg-now-soft border-l-now" : "bg-surface border-l-transparent hover:bg-hover"}`}>
                     <span className={`w-[30px] h-[22px] shrink-0 rounded-xs grid place-items-center text-[9.5px] font-bold ${k.tone}`}>{k.badge}</span>
                     <span className="flex flex-col min-w-0">
-                      <span className="text-[13px] font-semibold text-ink truncate">{by === "step" ? sampleOf(f.name, samples) ?? f.name : nameOf(stepOf(f))}</span>
+                      <span className="text-[13px] font-semibold text-ink truncate">{by === "step" ? called(sampleOf(f.name, samples)) || f.name : nameOf(stepOf(f))}</span>
                       <span className="font-data text-[11px] text-ink-3 truncate">{f.name}</span>
                     </span>
                     <span className="ml-auto font-data text-[11.5px] text-ink-3">{bytes(f.size_bytes)}</span>

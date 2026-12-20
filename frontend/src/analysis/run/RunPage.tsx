@@ -14,7 +14,7 @@ import { Outputs } from "./Outputs";
 import { Overview } from "./Overview";
 import { Send } from "./Send";
 import { Steps } from "./Steps";
-import { useAnalysisRuns, useRun } from "./useRuns";
+import { useAnalysisRuns, useRun, useRunData } from "./useRuns";
 
 const SUBS = new Set(["steps", "outputs", "console"]);
 
@@ -142,6 +142,7 @@ function RunView({ draftId, runId, n, sub, base }: {
             {state.stopped.replace(/^M[A-Z]\d{4}: /, "")}.
           </p>
         )}
+        <NotKept runId={runId} draftId={draftId} />
         {sub === "steps" ? <Steps draftId={draftId} runId={runId} live={run.live} />
           : sub === "outputs" ? <Outputs draftId={draftId} runId={runId} live={run.live} />
           : sub === "console" ? <ConsolePage draftId={draftId} runId={runId} phase={state.phase}
@@ -151,6 +152,16 @@ function RunView({ draftId, runId, n, sub, base }: {
                       stop={run.live ? <Cancel runId={runId} /> : null} />}
       </div>
     </div>
+  );
+}
+
+/** A run from before 0.0.5 kept no record of its data: what is shown may not be what it read. */
+function NotKept({ runId, draftId }: { runId: string; draftId: string }) {
+  if (useRunData(runId, draftId).kept) return null;
+  return (
+    <p data-testid="data-not-kept" className="m-0 text-[12.5px] text-ink-3">
+      This run kept no record of its data. The samples shown are the analysis's now.
+    </p>
   );
 }
 

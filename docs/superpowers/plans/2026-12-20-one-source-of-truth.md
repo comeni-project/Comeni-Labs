@@ -97,15 +97,15 @@ clean and the operator says so.
   identities at each handover.
 - [x] Run the yeast analysis: each sample through one aligner, RAP1_IAA_REP2 through HISAT2, a
   hand-set value in the output. Check that per-sample routing does not stop on trimmed reads.
-- [ ] `make check`, guards, slow tests. The notes for 0.0.5 say which earlier runs to repeat.
+- [x] `make check`, guards, slow tests. The notes for 0.0.5 say which earlier runs to repeat.
 
 ## Part 2: one view of everything
 
 ### Task 9: `Drawing` (P8)
-- [ ] One `drawing_of(pipeline)` for Build, Run, report and layout, joins included. Guard.
+- [x] One `drawing_of(pipeline)` for Build, Run, report and layout, joins included. Guard.
 
 ### Task 10: The Run page reads its run (P7, I5, D7)
-- [ ] Wiener serves the run's own drawing, samples and data. Outputs find samples by key. Test: change
+- [x] Wiener serves the run's own drawing, samples and data. Outputs find samples by key. Test: change
   the analysis after a run; the run's page does not change.
 
 ### Task 11: `Question` (P3)
@@ -149,3 +149,10 @@ Then #672, which needs a record that can be trusted, and the first case study.
   and a run on a cluster never recorded what it measured, because that was read before the results
   came home. Both are fixed. A run can be cancelled while its files are being sent.
 - **Task 7.** A run sent by hand, without a dataset, still runs; its manifest lists its files alone.
+- **Task 8, found on the way.** `test_the_refusal_actually_fires_and_names_the_id` imported a name that
+  had moved, and was skipped wherever Nextflow is not installed, so nobody saw it.
+- **Task 10.** Wiener serves the file a run used and Mendel draws it (`POST /pipeline/drawing`), so there
+  is one drawing code and neither service learns the other. A run is drawn where the layout puts its
+  steps, not where a person dragged them on Build since.
+- **Task 10.** Found on the way: a run refused with one plain sentence showed *refused, with no reason
+  given*.

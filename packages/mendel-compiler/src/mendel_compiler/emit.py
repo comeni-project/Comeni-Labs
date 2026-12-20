@@ -10,6 +10,7 @@ from comeni_core.artifact.pipeline import (
     Step,
     crossed_steps,
 )
+from comeni_core.artifact.wiring import sources
 from comeni_core.diagnostics import coded
 from comeni_core.goal.asked import InputState
 from comeni_core.plan.at_run import AtRun, AtRunFallback, AtRunSource
@@ -374,8 +375,7 @@ def _measuring_branch(pipeline: Pipeline) -> set[str]:
         if node in branch:
             continue
         branch.add(node)
-        wanted |= {i.source.partition(".")[0] for i in by_id[node].inputs if i.source}
-        wanted |= {m.partition(".")[0] for i in by_id[node].inputs for m in i.mixed}
+        wanted |= {maker for i in by_id[node].inputs for maker, _ in sources(i)}
     return branch
 
 
@@ -722,8 +722,7 @@ def _branched(pipeline: Pipeline, calls: dict[str, str], measuring: set[str]
     waiting = [s for s in pipeline.steps if s.id in calls]
     while waiting:
         for step in waiting:
-            needs = {i.source.partition(".")[0] for i in step.inputs if i.source}
-            needs |= {m.partition(".")[0] for i in step.inputs for m in i.mixed}
+            needs = {maker for i in step.inputs for maker, _ in sources(i)}
             needs |= after.get(step.id, set())
             if not (needs & {s.id for s in waiting}):
                 # A tool's per-sample rules read only the samples its branch admits (I1).

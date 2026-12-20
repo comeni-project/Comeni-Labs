@@ -44,8 +44,8 @@ something untrue), **fragile** (right today, with nothing keeping it so).
 | P4 Alternatives, premises and layers are missing from the file | misleading | comparison, 13 goals | Task 2 |
 | P5 *Changed since saved* misses a changed value | wrong result | app routes | Task 2 |
 | P6 Reopening a file reports no difference when values are gone | misleading | app routes | Tasks 2 and 4 |
-| P7 The Run page draws today's pipeline, samples and references | misleading | code | no |
-| P8 Pictures leave out branches that join again | misleading | yeast canvas | no |
+| P7 The Run page draws today's pipeline, samples and references | misleading | code | Task 10 |
+| P8 Pictures leave out branches that join again | misleading | yeast canvas | Task 9 |
 
 ## 2. Data
 
@@ -59,7 +59,7 @@ Details and evidence are in the design, under the same numbers.
 | D4 A stated fact hides samples that measure otherwise | wrong result | merge code | Task 5 |
 | D5 A linked file is named after its target | misleading | app routes | Task 5 |
 | D6 Results lost on the way home read as success | misleading | session code | Task 7 |
-| D7 A run does not record which data it used | misleading | yeast run | Task 7 (kept); Task 10 shows it |
+| D7 A run does not record which data it used | misleading | yeast run | Tasks 7, 10 |
 | D8 A failed upload leaves the run queued, until a restart starts it again | misleading | launch code | Task 7 |
 | D9 Renamed files are not found on a cluster (older pipelines) | fails | staging code | Task 6 |
 | D10 One failed scan empties the samples | misleading | app routes | Task 5 |
@@ -74,7 +74,7 @@ Details and evidence are in the design, under the same numbers.
 | I2 Opening a file misses 51 fields that change what runs | wrong result | field by field | Task 4 |
 | I3 102 fields that run nothing make another pipeline | misleading | field by field | Task 4 |
 | I4 Changed tool code counts as the same pipeline and is not checked | wrong result, unsafe | Wiener's routes | Task 4 |
-| I5 Outputs guess their sample from the file name | misleading | read | no |
+| I5 Outputs guess their sample from the file name | misleading | read | Task 10 |
 | I6 A hash of a path looks like a hash of a file | fragile | read | Task 5 |
 | I7 Many classes for one thing | fragile | counted | no |
 

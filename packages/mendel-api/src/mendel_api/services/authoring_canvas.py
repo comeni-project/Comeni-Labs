@@ -3,8 +3,9 @@
 from comeni_core.artifact.pipeline import Pipeline
 from dag_core import Edge, Graph, Node
 from dag_core.layout import of as layout_of
+from mendel_authoring.drawing import drawing_of
 
-from mendel_api.authoring.canvas import CanvasFrame
+from mendel_api.authoring.canvas import CanvasFrame, Drawing
 from mendel_api.services import build
 
 
@@ -18,8 +19,11 @@ def _placed(graph, steps):
     return {n.id: {"x": n.x, "y": n.y} for n in layout_of(neutral).nodes}
 
 
-def _blueprint_frame(blueprint, graph, context, current, placement, layers):
-    pipeline = blueprint.pipeline
+def drawing(pipeline: Pipeline, layers, graph=None, placement=None) -> Drawing:
+    """`pipeline` drawn: one being built, or the file a run used, which no draft need still have.
+    `graph` is the part of it on the canvas, when that is not all of it."""
+    graph = graph if graph is not None else drawing_of(pipeline)
+    placement = placement or {}
     ids = {n.id for n in graph.nodes}
     feeds = {channel.name: [] for channel in pipeline.channels}
     for step in pipeline.steps:
@@ -35,13 +39,12 @@ def _blueprint_frame(blueprint, graph, context, current, placement, layers):
     states = {f"{s.id}.{p.name}": p.states for s in steps for p in s.ports if p.side == "in"}
     channels = [build.ChannelView(
         name=c.name, grain=c.grain.value, param=c.param, type_id=c.type_id,
-        count=build._counted(pipeline) if c.grain.value == "sample" else None,
+        count=build.counted(pipeline) if c.grain.value == "sample" else None,
         states=states[feeds[c.name][0]], ports=feeds[c.name],
     ) for c in pipeline.channels if feeds[c.name]]
     if set(placement) != ids:
         placement = {**_placed(graph, steps), **placement}
-    return CanvasFrame(context=context, current=current,
-                       graph=graph, steps=steps, channels=channels, placement=placement)
+    return Drawing(graph=graph, steps=steps, channels=channels, placement=placement)
 
 
 def frame_of(*, blueprint, graph, provenance, context, current, placement,
@@ -65,5 +68,7 @@ def frame_of(*, blueprint, graph, provenance, context, current, placement,
     visible = {n.id for n in graph.nodes}
     drawn = graph.model_copy(update={"edges": [
         e for e in graph.edges if e.from_node in visible and e.to_node in visible]})
-    return _blueprint_frame(blueprint, drawn, context, current,
-                            {n: at for n, at in placement.items() if n in visible}, layers)
+    made = drawing(blueprint.pipeline, layers, drawn,
+                   {n: at for n, at in placement.items() if n in visible})
+    return CanvasFrame(context=context, current=current, graph=made.graph, steps=made.steps,
+                       channels=made.channels, placement=made.placement)

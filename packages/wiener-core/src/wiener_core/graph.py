@@ -5,6 +5,7 @@ the saved artifact directly and the colouring reports folded task counts without
 durations or transfer rates.
 """
 
+from comeni_core.artifact.wiring import wires
 from dag_core import Edge, Graph, Node
 from dag_core.layout import Layout
 from pydantic import BaseModel, ConfigDict
@@ -24,21 +25,12 @@ def graph_of(pipeline) -> Graph:
     it is correct whenever the graph is fully wired — which an emitted pipeline is, by
     construction: it would not have emitted otherwise.
     """
+    edges = [Edge(from_node=w.from_step, from_port=w.from_port, to_node=w.to_step,
+                  to_port=w.to_port, type_id=w.from_port) for w in wires(pipeline)]
     produced: dict[str, list[str]] = {step.id: [] for step in pipeline.steps}
-    edges: list[Edge] = []
-
-    for step in pipeline.steps:
-        for wired in step.inputs:
-            if not wired.source:
-                continue
-            from_node, _, from_port = wired.source.rpartition(".")
-            if from_node not in produced:
-                continue
-            if from_port not in produced[from_node]:
-                produced[from_node].append(from_port)
-            edges.append(Edge(from_node=from_node, from_port=from_port,
-                              to_node=step.id, to_port=wired.port,
-                              type_id=from_port))
+    for edge in edges:
+        if edge.from_port not in produced[edge.from_node]:
+            produced[edge.from_node].append(edge.from_port)
 
     return Graph(
         nodes=tuple(

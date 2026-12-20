@@ -485,9 +485,18 @@ class BuiltPipeline(BaseModel):
     """Step ids that exited at tier 4. Invariant 6 — flagged always."""
 
 
+def _contract(layers, contract_id: str):
+    """A tool's contract; `None` for one this registry no longer has, which the file of an earlier
+    run may name."""
+    try:
+        return layers.routing.get(contract_id)
+    except KeyError:
+        return None
+
+
 def _param(layers, contract_id: str, name: str):
-    contract = layers.routing.get(contract_id)
-    return next((p for p in contract.params if p.name == name), None)
+    contract = _contract(layers, contract_id)
+    return next((p for p in contract.params if p.name == name), None) if contract else None
 
 
 def _domain(layers, contract_id: str, name: str) -> DomainView | None:
@@ -532,8 +541,9 @@ def _connected_type(pipeline, layers, step, port) -> str:
         node, _, output = wiring.source.partition(".")
         upstream = next((s for s in pipeline.steps if s.id == node), None)
         if upstream is not None:
-            made = layers.routing.get(upstream.module.contract_id).produces
-            return next((o.type_id for o in made if o.name == output), "")
+            maker = _contract(layers, upstream.module.contract_id)
+            return next((o.type_id for o in (maker.produces if maker else [])
+                         if o.name == output), "")
     return ""
 
 
@@ -544,7 +554,7 @@ def _plain(said: str) -> str:
 def rules_of(step, contract) -> list[InputRule]:
     """Each of the tool's rows and groups, evaluated alone over this step's setup: required inputs
     and those switched on are given, an input each run may leave empty is unknown."""
-    if not contract.constraints and not contract.groups:
+    if contract is None or not (contract.constraints or contract.groups):
         return []
     states = {r.port: r.state.value for r in step.input_states}
     setup = Setup(
@@ -588,7 +598,11 @@ def step_views(pipeline, layers, *, ids=None, fed=None, entered=None) -> list[St
         step = by_id.get(node_id)
         if step is None:
             return []
-        contract = layers.routing.get(step.module.contract_id)
+        contract = _contract(layers, step.module.contract_id)
+        if contract is None:
+            # A tool this registry no longer has, in the file of an earlier run: the ports it was
+            # wired by are what is known of it.
+            return [PortView(name=i.port, type_id="", side="in", met=True) for i in step.inputs]
         states = {r.port: r for r in step.input_states}
         connected = {port.name: _connected_type(pipeline, layers, step, port)
                      for port in contract.consumes}
@@ -626,7 +640,7 @@ def step_views(pipeline, layers, *, ids=None, fed=None, entered=None) -> list[St
                  checked_per_sample=[rule.says for rule in step.sample_rules],
                  takes_samples=guard_view(step.guard),
                  parts=parts_view(step.parts),
-                 rules=rules_of(step, layers.routing.get(step.module.contract_id)),
+                 rules=rules_of(step, _contract(layers, step.module.contract_id)),
             settings=[
                 SettingView(
                     name=setting.name,
@@ -653,13 +667,13 @@ def step_views(pipeline, layers, *, ids=None, fed=None, entered=None) -> list[St
 
 def _does(layers, contract_id: str) -> str | None:
     """The first of a contract's roles that has a label, in the stack's words."""
-    contract = layers.routing.get(contract_id)
+    contract = _contract(layers, contract_id)
     labels = layers.roles.labels
     return next((labels[r] for r in (contract.roles if contract else []) if r in labels), None)
 
 
 def _measures(layers, contract_id: str) -> bool:
-    contract = layers.routing.get(contract_id)
+    contract = _contract(layers, contract_id)
     return contract is not None and "measurement" in contract.roles
 
 
@@ -681,7 +695,7 @@ def _view(ir, pipeline, layers) -> BuiltPipeline:
     # node was fully wired. Found by the operator dragging.
     declared: dict[str, tuple[list[str], list[str]]] = {}
     for step in pipeline.steps:
-        contract = layers.routing.get(step.module.contract_id)
+        contract = _contract(layers, step.module.contract_id)
         declared[step.id] = (
             [port.name for port in contract.consumes],
             [port.name for port in contract.produces],
@@ -725,7 +739,7 @@ def _view(ir, pipeline, layers) -> BuiltPipeline:
         ChannelView(
             name=channel.name,
             grain=channel.grain.value,
-            count=_counted(pipeline) if channel.grain.value == "sample" else None,
+            count=counted(pipeline) if channel.grain.value == "sample" else None,
             param=channel.param,
             type_id=channel.type_id,
             states=port_states.get(feeds[channel.name][0], []) if feeds[channel.name] else [],
@@ -857,7 +871,7 @@ def _runs(pipeline) -> dict[str, str]:
     return {step.id: ("per_item" if step.id in per_item else "once") for step in pipeline.steps}
 
 
-def _counted(pipeline) -> int | None:
+def counted(pipeline) -> int | None:
     """`n_samples`, when the profile carries it as a whole number. **Never a guess.**"""
     for measured in pipeline.goal.profile.measurements:
         value = measured.value

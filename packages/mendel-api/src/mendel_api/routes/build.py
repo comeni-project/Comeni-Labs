@@ -23,10 +23,11 @@ from mendel_resolver.goal import Goal
 from pydantic import BaseModel, ConfigDict, Field
 
 from mendel_api import agent_hook, identity, jobs
+from mendel_api.authoring.canvas import Drawing
 from mendel_api.refusals import REFUSES, Refusal
+from mendel_api.services import authoring_canvas, candidates, deletion, draft_mutations, registry
 from mendel_api.services import build as service
 from mendel_api.services import bundle as bundle_service
-from mendel_api.services import candidates, deletion, draft_mutations, registry
 from mendel_api.services import compare as compare_service
 from mendel_api.services import drafts as draft_service
 from mendel_api.services import gates as gate_service
@@ -50,6 +51,22 @@ def example() -> BuiltPipeline:
     goal, not a fixture: if the registry changes underneath it, this changes.
     """
     return service.example()
+
+
+class PipelineText(BaseModel):
+    """A `pipeline.yml`, as text."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    text: str
+
+
+@router.post("/drawing", operation_id="drawPipelineFile",
+             summary="Draw a saved pipeline file", responses=REFUSES)
+def draw_file(body: PipelineText) -> Drawing:
+    """**Any file, whoever has it**: a run's page draws the pipeline that run used, which the
+    analysis may have changed since. Nothing is stored, and nothing is resolved again."""
+    return authoring_canvas.drawing(pipeline_file.loads(body.text), registry.stack())
 
 
 @router.get(

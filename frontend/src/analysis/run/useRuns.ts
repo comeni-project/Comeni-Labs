@@ -5,12 +5,14 @@ import { get, post } from "../../api/client";
 import type { components } from "../../api/schema";
 import type { AuthoringSession } from "../../api/types";
 import type { AnalysisData } from "../data/types";
-import { get as fromWiener } from "../../wiener/api/client";
+import { get as fromWiener, text } from "../../wiener/api/client";
 import type { components as wiener } from "../../wiener/api/schema";
 import { numbered, TERMINAL, type ProcessRow, type RunNode, type StepFacts } from "./model";
 
 type DraftsPage = components["schemas"]["DraftsPage"];
 type RunsPage = wiener["schemas"]["RunsPage"];
+type Manifest = wiener["schemas"]["Manifest"];
+export type Drawing = components["schemas"]["Drawing"];
 
 /** **Runs of this analysis**: the runs it sent (by analysis, #536), newest first.
  *  The same query key as `LegacyRun`, so one request answers both. */
@@ -33,8 +35,9 @@ export function useAnalysisRuns(draftId: string) {
   };
 }
 
-/** The analysis's pipeline as Build draws it — its steps, inputs and where each sits — so Run's
- *  graph is Build's canvas with the run drawn on it. Opens the draft's one conversation, as Build. */
+/** The analysis's pipeline **as it is now**, as Build draws it: for Data, and for what a new run
+ *  would use. A run's own page draws the run's own file (`useRunDrawing`). Opens the draft's one
+ *  conversation, as Build. */
 export function useBuildCanvas(draftId: string) {
   return useQuery({
     queryKey: ["run-canvas", draftId],
@@ -47,13 +50,24 @@ export function useBuildCanvas(draftId: string) {
   });
 }
 
-/** What Run needs of each step from Build, by step id. */
-export function factsOf(session: AuthoringSession | undefined): Record<string, StepFacts> {
-  const steps = session?.canvas?.steps ?? [];
-  return Object.fromEntries(steps.map((s) => [s.id, {
-    does: (s as { does?: string | null }).does,
+/** **The pipeline this run used**, drawn from its own file: the analysis may have been changed, or
+ *  built again, since. Mendel draws it as it draws Build's, and stores nothing; the browser carries
+ *  the file between the two services, as it does for a run. */
+export function useRunDrawing(runId: string) {
+  return useQuery({
+    queryKey: ["run-drawing", runId],
+    queryFn: async () => post<Drawing>("/pipeline/drawing", { text: await text(`/api/runs/${runId}/pipeline`) }),
+    staleTime: Infinity,  // a run's file never changes
+    retry: false,
+  });
+}
+
+/** What Run needs of each step, by step id. */
+export function factsOf(drawing: Drawing | undefined): Record<string, StepFacts> {
+  return Object.fromEntries((drawing?.steps ?? []).map((s) => [s.id, {
+    does: s.does,
     perSample: s.runs === "per_item",
-    gathers: s.ports.some((p) => p.side === "in" && (p as { gathers?: boolean }).gathers),
+    gathers: s.ports.some((p) => p.side === "in" && p.gathers),
   }]));
 }
 
@@ -103,27 +117,64 @@ export type RunState = {
   last_activity_ms?: number | null;
 };
 
-/** Kept samples matching this pipeline's sample inputs, as run submission selects them. */
-export function useSamples(draftId: string): string[] {
-  return usePipelineSamples(draftId).map((sample) => sample.name);
-}
+/** One sample of a run. Its tasks and output files are named by `key`; a person knows its `name`. */
+export type RunSample = { key: string; name: string; files: { name: string }[] };
 
-export function usePipelineSamples(draftId: string): AnalysisData["samples"] {
-  const canvas = useBuildCanvas(draftId);
-  const data = useQuery({
+type RunData = {
+  samples: RunSample[];
+  /** A reference's file name, by type. */
+  references: Record<string, string>;
+  /** False for a run from before 0.0.5: what is shown is the analysis's data now, and says so. */
+  kept: boolean;
+};
+
+/** **The data this run read** (its manifest), whatever the analysis holds now: a renamed or removed
+ *  sample does not change a finished run. */
+export function useRunData(runId: string, draftId: string): RunData {
+  const manifest = useQuery({
+    queryKey: ["run-manifest", runId],
+    queryFn: () => fromWiener<Manifest>(`/api/runs/${runId}/manifest`),
+    staleTime: Infinity,
+    retry: false,
+  });
+  const before = manifest.isError;
+  const now = useQuery({
     queryKey: ["analysis-data", draftId],
     queryFn: () => get<AnalysisData>(`/data/${encodeURIComponent(draftId)}`),
+    enabled: before,
   });
-  const types = new Set((canvas.data?.canvas?.channels ?? [])
-    .filter((channel) => channel.grain === "sample").map((channel) => channel.type_id));
-  return (data.data?.samples ?? []).filter((s) => !s.left_out && types.has(s.type_id ?? ""));
+  const drawing = useRunDrawing(runId);
+  if (before) {
+    const types = new Set((drawing.data?.channels ?? []).filter((c) => c.grain === "sample").map((c) => c.type_id));
+    const read = (now.data?.samples ?? []).filter((s) => !s.left_out && types.has(s.type_id ?? ""));
+    return {
+      kept: false,
+      // Such a run named its samples by their names.
+      samples: read.map((s) => ({ key: s.name, name: s.name, files: s.files.map((f) => ({ name: f })) })),
+      references: Object.fromEntries((now.data?.references ?? []).map((r) => [r.type_id, r.name])),
+    };
+  }
+  const data = manifest.data?.data;
+  return {
+    kept: true,
+    samples: data ? (data.samples ?? []).filter((s) => !s.left_out) : sent(manifest.data),
+    references: Object.fromEntries((data?.references ?? []).map((r) => [r.type_id, r.file.name])),
+  };
 }
 
-/** What Data answers each input type with: a reference's file name, by type. */
-export function useReferences(draftId: string): Record<string, string> {
-  const data = useQuery({
-    queryKey: ["analysis-data", draftId],
-    queryFn: () => get<AnalysisData>(`/data/${encodeURIComponent(draftId)}`),
-  });
-  return Object.fromEntries((data.data?.references ?? []).map((r) => [r.type_id, r.name]));
+/** A run sent by hand describes no samples, only which files it gave each. */
+function sent(manifest: Manifest | undefined): RunSample[] {
+  const found = new Map<string, RunSample>();
+  for (const file of manifest?.delivered ?? []) {
+    if (!file.sample) continue;
+    const sample = found.get(file.sample) ?? { key: file.sample, name: file.sample, files: [] };
+    sample.files.push({ name: file.name });
+    found.set(file.sample, sample);
+  }
+  return [...found.values()];
+}
+
+/** What a person calls a sample, from the key its tasks and files carry. */
+export function nameOfSample(samples: RunSample[], key: string | null | undefined): string {
+  return samples.find((s) => s.key === key)?.name ?? key ?? "";
 }

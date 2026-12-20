@@ -89,6 +89,11 @@ def load(path: Path) -> Pipeline:
     return Pipeline.model_validate(yaml_strict.load(path))
 
 
+def loads(text: str) -> Pipeline:
+    """The same, for a file's text."""
+    return Pipeline.model_validate(yaml_strict.loads(text))
+
+
 def write(directory: Path, pipeline: Pipeline) -> Pipeline:
     """Write it, read it back, and hand back **the copy that was read**. `MD0206`.
 

@@ -86,7 +86,7 @@ def analysis(clean, client, root, monkeypatch, tmp_path):
     change(kind="want", subject="counts.matrix")
     change(kind="require", subject="counts.matrix", states=["gene_level"])
     change(kind="measurement", subject="strandedness", value=KNOWN["strandedness"])
-    return SimpleNamespace(client=client, draft=d, session=at)
+    return SimpleNamespace(client=client, draft=d, session=at, change=change)
 
 
 @pytest.fixture
@@ -235,3 +235,48 @@ def test_a_download_is_the_same_relay(analysis):
     assert Bundle.of(held.items()).identity == saved.emitted.runs
     rows = list(csv.DictReader(io.StringIO(held["data/samplesheet.csv"].decode())))
     assert _held(rows, held.__getitem__) == _measured(data)
+
+
+def _in_any_order(drawn: list[dict]) -> list[str]:
+    return sorted(json.dumps(one, sort_keys=True) for one in drawn)
+
+
+def test_a_run_is_shown_as_it_was_after_its_analysis_changes(analysis, wiener):
+    """P7, I5: a run's page drew the pipeline and samples the analysis has today."""
+    def drawn(run_id: str) -> dict:
+        text = wiener.get(f"/api/runs/{run_id}/pipeline").text
+        answer = analysis.client.post("/api/pipeline/drawing", json={"text": text})
+        assert answer.status_code == 200, answer.text
+        return answer.json()
+
+    _saved(analysis)
+    d = analysis.draft
+    bound = analysis.client.get(f"/api/data/{d}/bindings").json()
+    archive = analysis.client.get(f"/api/pipeline/drafts/{d}/bundle").content
+    stored = wiener.post("/api/artifacts", files={"bundle": ("p.zip", archive)}).json()
+    run_id = wiener.post("/api/runs", json={
+        "artifact_id": stored["artifact_id"], "params": bound["params"],
+        "data": bound["data"]}).json()["run_id"]
+    before, kept = drawn(run_id), wiener.get(f"/api/runs/{run_id}/manifest").json()
+    on_canvas = analysis.client.get(f"/api/pipeline/authoring/{analysis.session}").json()["canvas"]
+    for part in (lambda c: c["graph"]["edges"], lambda c: c["steps"], lambda c: c["channels"]):
+        assert _in_any_order(part(before)) == _in_any_order(part(on_canvas)), "as Build drew it"
+
+    analysis.change(kind="want", subject="qc.report")
+    sample = view(analysis.client, d)["samples"][0]
+    analysis.client.post(f"/api/data/{d}/fixes", json={"kind": "leave_out", "sample": sample["id"]})
+    now = analysis.client.get(f"/api/pipeline/authoring/{analysis.session}").json()["canvas"]
+    assert now["graph"] != on_canvas["graph"], "the analysis is another pipeline now"
+    assert drawn(run_id) == before
+    assert wiener.get(f"/api/runs/{run_id}/manifest").json() == kept
+
+
+def test_a_file_naming_a_tool_this_registry_lost_is_still_drawn(analysis):
+    saved = _saved(analysis)
+    text = analysis.client.get(f"/api/pipeline/drafts/{analysis.draft}/artifact").json()["text"]
+    sort = next(s for s in saved.steps if s.id == "samtools_sort")
+    old = text.replace(sort.module.contract_id, sort.module.contract_id.split("@")[0] + "@0.1")
+    got = analysis.client.post("/api/pipeline/drawing", json={"text": old})
+    assert got.status_code == 200, got.text
+    [step] = [s for s in got.json()["steps"] if s["id"] == "samtools_sort"]
+    assert [p["name"] for p in step["ports"] if p["side"] == "in"] == ["bam"]

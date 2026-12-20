@@ -10,6 +10,7 @@ from datetime import date
 
 from comeni_core.artifact.about import RegistryNote, ToolNote, tool_of
 from comeni_core.artifact.pipeline import AiChoice, Pipeline, Why
+from comeni_core.artifact.wiring import last_steps
 from comeni_core.goal.premise import PremiseOrigin
 from comeni_core.plan.at_run import AtRun
 from comeni_core.plan.decision import DecisionKind
@@ -262,10 +263,9 @@ def _named(decisions: list[DecisionFact], steps: list[StepFact]) -> list[Decisio
 
 
 def _terminal(pipeline: Pipeline) -> list[str]:
-    fed = {i.source.rpartition(".")[0] for s in pipeline.steps for i in s.inputs
-           if i.source is not None}
+    last = set(last_steps(pipeline))
     # A measuring step hands a fact to a setting at run time, not a result to anybody.
-    return [s.id for s in pipeline.steps if s.id not in fed
+    return [s.id for s in pipeline.steps if s.id in last
             and not s.module.contract_id.startswith(MEASURER_PREFIX)]
 
 

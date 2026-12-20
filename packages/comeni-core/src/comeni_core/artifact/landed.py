@@ -15,6 +15,7 @@ from typing import ClassVar
 from pydantic import BaseModel, ConfigDict
 
 from comeni_core.artifact.build import Build
+from comeni_core.artifact.wiring import wires
 from comeni_core.diagnostics import coded
 from comeni_core.goal.asked import Author
 
@@ -93,10 +94,8 @@ class Source(Choice):
     def missing(self, build: Build) -> Iterator[NotApplied]:
         made_by = {step.id: step.module.contract_id for step in build.pipeline.steps}
         for wire in build.pipeline.intent.constraints.sources:
-            fed = {made_by.get(source.partition(".")[0])
-                   for step in build.pipeline.steps if step.module.contract_id == wire.consumer
-                   for given in step.inputs if given.port == wire.port
-                   for source in (given.source or "", *given.mixed)}
+            fed = {made_by[w.from_step] for w in wires(build.pipeline)
+                   if made_by[w.to_step] == wire.consumer and w.to_port == wire.port}
             if wire.producer not in fed:
                 yield NotApplied(
                     choice=f"{wire.producer} feeding {wire.consumer}'s {wire.port}",

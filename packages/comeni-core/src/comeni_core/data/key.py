@@ -40,7 +40,8 @@ def keys(names: Sequence[str]) -> list[str]:
         key, n = base, 1
         while key.lower() in taken:
             n += 1
-            key = f"{base[:_LONGEST - 10]}_{n}"
+            # A dash: tools name a pair's second file `S1_2`, which must not read as a sample's.
+            key = f"{base[:_LONGEST - 10]}-{n}"
         taken.add(key.lower())
         found[at] = key
     return [found[at] for at in range(len(names))]

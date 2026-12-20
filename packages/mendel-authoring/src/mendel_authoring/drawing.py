@@ -5,7 +5,11 @@ An edit on the canvas is compared with the drawing and read as a change to the d
 (`intent.read_edit`).
 """
 
+from collections.abc import Sequence
+
 from comeni_core.artifact.build import Build
+from comeni_core.artifact.pipeline import Pipeline
+from comeni_core.artifact.wiring import wires
 from comeni_core.plan.draft import DraftEdge, DraftGraph, DraftNode, DraftParam
 from comeni_core.plan.tiers import ValueSource
 
@@ -15,15 +19,19 @@ ENGINE = "engine"
 
 def drawn(build: Build, profile=None) -> DraftGraph:
     """`build` as the canvas draws it."""
-    ids = set(build.order)
-    steps = [build.step(node) for node in build.order]
-    edges = []
-    for consumer in steps:
-        for wired in consumer.inputs:
-            producer, _, port = (wired.source or "").partition(".")
-            if producer in ids:
-                edges.append(DraftEdge(from_node=producer, from_port=port,
-                                       to_node=consumer.id, to_port=wired.port))
+    return drawing_of(build.pipeline, build.order, profile)
+
+
+def drawing_of(pipeline: Pipeline, order: Sequence[str] | None = None,
+               profile=None) -> DraftGraph:
+    """Any pipeline as the canvas draws it: one being built, or the file a run used."""
+    by_id = {step.id: step for step in pipeline.steps}
+    order = list(by_id) if order is None else order
+    steps = [by_id[node] for node in order]
+    at = {node: n for n, node in enumerate(order)}
+    edges = [DraftEdge(from_node=w.from_step, from_port=w.from_port, to_node=w.to_step,
+                       to_port=w.to_port)
+             for w in sorted(wires(pipeline, at), key=lambda w: at[w.to_step])]
     return DraftGraph(
         **({"profile": profile} if profile is not None else {}),
         nodes=[DraftNode(id=step.id, contract_id=step.module.contract_id, params=[

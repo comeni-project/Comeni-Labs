@@ -24,7 +24,7 @@ from fastapi import (
     WebSocket,
     WebSocketDisconnect,
 )
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, PlainTextResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 from wiener_core.events import EventKind, RunEvent, TaskStatus
 from wiener_core.measured import DecidedValue, MeasuredView
@@ -1104,6 +1104,23 @@ async def fetch_results(run_id: str) -> Homecoming:
     Homecoming(state="away").write(launcher.work_dir(run_id))
     await jobs.enqueue("fetch_results_job", run_id)
     return Homecoming(state="away")
+
+
+@router.get("/runs/{run_id}/pipeline", operation_id="readRunPipeline",
+            summary="The pipeline file a run used", response_class=PlainTextResponse)
+def run_pipeline(run_id: str) -> PlainTextResponse:
+    """The file itself: what ran, whatever its analysis has become since."""
+    with db.session_scope() as session:
+        row = repository.run(session, settings.lab_id, run_id)
+        if row is None:
+            raise HTTPException(status_code=404)
+        artifact_id = row.artifact_id
+    try:
+        text = (settings.artifact_root / artifact_id / "pipeline.yml").read_text()
+    except OSError:
+        raise HTTPException(status_code=404,
+                            detail="this run's pipeline file is no longer kept") from None
+    return PlainTextResponse(text)
 
 
 @router.get("/runs/{run_id}/manifest", operation_id="readRunManifest",

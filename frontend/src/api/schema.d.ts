@@ -237,6 +237,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/pipeline/drawing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Draw a saved pipeline file
+         * @description **Any file, whoever has it**: a run's page draws the pipeline that run used, which the
+         *     analysis may have changed since. Nothing is stored, and nothing is resolved again.
+         */
+        post: operations["drawPipelineFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/pipeline/modules": {
         parameters: {
             query?: never;
@@ -2985,11 +3006,11 @@ export interface components {
              */
             total: number;
         };
-        /** CanvasFrame */
+        /**
+         * CanvasFrame
+         * @description The drawing of a pipeline being built, and what it was drawn against.
+         */
         CanvasFrame: {
-            context: components["schemas"]["OfferContext"];
-            /** Current */
-            current: boolean;
             graph: components["schemas"]["DraftGraph"];
             /** Steps */
             steps: components["schemas"]["StepView"][];
@@ -3001,6 +3022,9 @@ export interface components {
                     [key: string]: number;
                 };
             };
+            context: components["schemas"]["OfferContext"];
+            /** Current */
+            current: boolean;
         };
         /** CardEvent */
         CardEvent: {
@@ -3849,6 +3873,24 @@ export interface components {
             drafts: components["schemas"]["DraftRow"][];
             /** Total */
             total: number;
+        };
+        /**
+         * Drawing
+         * @description A pipeline as a page draws it: its steps, the wires between them, and where each sits. The
+         *     same for one being built and for the file a run used.
+         */
+        Drawing: {
+            graph: components["schemas"]["DraftGraph"];
+            /** Steps */
+            steps: components["schemas"]["StepView"][];
+            /** Channels */
+            channels: components["schemas"]["ChannelView"][];
+            /** Placement */
+            placement: {
+                [key: string]: {
+                    [key: string]: number;
+                };
+            };
         };
         /**
          * EditAuthoringDraft
@@ -5190,6 +5232,14 @@ export interface components {
              * @default
              */
             name: string;
+        };
+        /**
+         * PipelineText
+         * @description A `pipeline.yml`, as text.
+         */
+        PipelineText: {
+            /** Text */
+            text: string;
         };
         /** PlacedNode */
         PlacedNode: {
@@ -7264,6 +7314,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BuiltPipeline"];
+                };
+            };
+        };
+    };
+    drawPipelineFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PipelineText"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Drawing"];
+                };
+            };
+            /** @description The id in the path names nothing. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
                 };
             };
         };

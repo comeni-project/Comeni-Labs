@@ -21,12 +21,13 @@ vi.mock("./RunCanvas", () => ({
   },
 }));
 vi.mock("./useRuns", () => ({
-  useBuildCanvas: () => ({ data: { canvas: {
+  useRunDrawing: () => ({ data: {
     steps: [{ id: "samtools_sort" }, { id: "subread_featurecounts" }, { id: "multiqc" }],
     graph: { edges: [{ from_node: "samtools_sort", to_node: "subread_featurecounts" }] },
-  } } }),
+  } }),
+  useRunData: () => ({ kept: true, references: {}, samples: ["WT_REP1", "WT_REP2"].map((key) => ({ key, name: key, files: [] })) }),
+  nameOfSample: (_: unknown, key: string) => key,
   factsOf: () => ({ samtools_sort: { does: "Sort alignments" }, subread_featurecounts: { does: "Count reads" } }),
-  useSamples: () => ["WT_REP1", "WT_REP2"],
   useRun: () => ({ graph: { data: { nodes: [] } } }),
   useAnalysisRuns: () => ({ list: [] }),
 }));
