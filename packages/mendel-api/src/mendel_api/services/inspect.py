@@ -18,6 +18,7 @@ import threading
 from pathlib import Path
 from typing import Literal
 
+from comeni_core.data.fact import Fact
 from comeni_core.declared.inspection import CodecPiece, FormatPiece, InspectionCatalogue
 from comeni_inspect import wire
 from pydantic import BaseModel, ConfigDict, Field
@@ -37,25 +38,12 @@ to `MEMORY_BYTES`, and an inspection takes well under a second, so waiting is sh
 _TURNS = threading.BoundedSemaphore(AT_ONCE)
 
 
-class InspectedFact(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    measurement: str
-    value: int | float | bool | str | None = None
-    undetermined: str | None = None
-    pieces: list[str] = Field(default_factory=list)
-    evidence: dict = Field(default_factory=dict)
-    coverage: Literal["head", "all"] | None = None
-    """How much of the data the measurer read (#465): `all` only for a whole file read to its
-    end."""
-
-
 class Inspection(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     outcome: Literal["measured", "unreadable", "no_inspector", "tie"]
     type_id: str | None = None
-    facts: list[InspectedFact] = Field(default_factory=list)
+    facts: list[Fact] = Field(default_factory=list)
     reason: str | None = None
     steps: list[str] = Field(default_factory=list)
     """What was done, in order, for the card: returned with the answer, not streamed (an
@@ -166,20 +154,15 @@ def _ref(kind: str, piece) -> wire.PieceRef:
     )
 
 
-def _facts(report: wire.Report, pieces: InspectionCatalogue) -> list[InspectedFact]:
+def _facts(report: wire.Report, pieces: InspectionCatalogue) -> list[Fact]:
     """The report's facts, keyed by the measurement each measure produces, not the measure."""
     found = []
     for measure_id, fact in sorted(report.facts.items()):
         measure = pieces.measurers[measure_id]
         found.append(
-            InspectedFact(
-                measurement=measure.measures,
-                value=fact.value,
-                undetermined=fact.undetermined,
-                pieces=list(fact.by),
-                evidence=dict(fact.evidence),
-                coverage=fact.coverage,
-            )
+            Fact(measurement=measure.measures, value=fact.value,
+                 undetermined=fact.undetermined, pieces=list(fact.by), coverage=fact.coverage,
+                 evidence=dict(fact.evidence))
         )
     return found
 

@@ -51,5 +51,4 @@ def group(folders: Iterable[Sequence[DataFile]], reading: Rule, fixes: Iterable[
 
 def facts(inspection) -> list[Fact]:
     """What an inspection measured, without what it could not."""
-    return [Fact(measurement=f.measurement, value=f.value, coverage=f.coverage,
-                 pieces=list(f.pieces)) for f in inspection.facts if f.undetermined is None]
+    return [f for f in inspection.facts if f.undetermined is None]
