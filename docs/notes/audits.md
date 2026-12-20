@@ -76,7 +76,7 @@ Details and evidence are in the design, under the same numbers.
 | I4 Changed tool code counts as the same pipeline and is not checked | wrong result, unsafe | Wiener's routes | Task 4 |
 | I5 Outputs guess their sample from the file name | misleading | read | Task 10 |
 | I6 A hash of a path looks like a hash of a file | fragile | read | Task 5 |
-| I7 Many classes for one thing | fragile | counted | no |
+| I7 Many classes for one thing | fragile | counted | Task 12 |
 
 ## What the audits have in common
 

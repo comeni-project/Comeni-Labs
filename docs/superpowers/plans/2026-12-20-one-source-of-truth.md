@@ -113,7 +113,7 @@ clean and the operator says so.
   strandedness. Delete the five definitions.
 
 ### Task 12: `Fact` (I7)
-- [ ] One class; stores and views use it. Guard on makers.
+- [x] One class; stores and views use it. Guard on makers.
 
 ### Task 13: Remove what is left
 - [ ] Delete drawn-graph saving, the draw and compare routes, and the drawing's engine route. Move
@@ -160,3 +160,7 @@ Then #672, which needs a record that can be trusted, and the first case study.
 - **Task 11.** `OpenQuestion` is its own class rather than a `review.Question`: that one is a question
   put to a reviewer with candidates, and served beside it, two classes named `Candidate` clashed in the
   API. The report now counts what the app counts: an optional setting no longer reads as undecided.
+- **Task 12.** The audit counted ten classes for a fact; most are other things: a decision about the
+  analysis's fact, the wire to the measuring process, a run's event, a page's line. The one duplicate,
+  what a measurer found in one sample, is now `Fact` alone. `test_one_fact.py` lists the other things
+  with why, and fails on a new class holding a measurement and a value.
