@@ -24,11 +24,15 @@ export function Overview({ draftId, runId, base, state, live, stop, where = "thi
   const navigate = useNavigate();
   const run = useRun(runId);
   const { samples } = useRunData(runId, draftId);
-  const facts = factsOf(useRunDrawing(runId).data);
+  const facts = factsOf(useRunDrawing(runId).data);  // the run's own steps
   const nodes = run.graph.data?.nodes ?? [];
   const rows = run.overview.data?.rows ?? [];
   const perSample = new Set(nodes.filter((n) => facts[n.id]?.perSample).map((n) => n.process));
-  const counted = samplesOf(rows, perSample, samples.length);
+  const drawing = useRunDrawing(runId);
+  const read = new Set((drawing.data?.graph.edges ?? []).map((e) => e.from_node));
+  const ends = new Set(nodes.filter((n) => facts[n.id]?.perSample && !read.has(n.id)
+    && !drawing.data?.steps.find((s) => s.id === n.id)?.measures).map((n) => n.process));
+  const counted = samplesOf(rows, perSample, samples.length, ends);
   const retried = useQuery({
     queryKey: ["retried-tasks", runId],
     queryFn: () => fromWiener<{ tasks: Task[]; total: number }>(`/api/runs/${runId}/tasks?retried_only=true&limit=20`),

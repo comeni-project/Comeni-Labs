@@ -170,3 +170,8 @@ Then #672, which needs a record that can be trusted, and the first case study.
   Building it once when it arrives, as opening a file does, means rewriting 27 tests and how a saved
   drawing is stamped (`DraftProvenance`, `_restamped`): about twice this task. Nothing the app makes
   takes that path, so it was left as one guarded place. Say if it should go too.
+- **Task 14.** The audits again: every field of all 13 kinds of pipeline changed alone (1,614 changes
+  that run differently, every one named when a file is opened); the relay at every destination and
+  the download; the yeast analysis through both apps and real Nextflow; the pages in a browser at
+  desktop and phone width. Found and fixed: a finished run read *0 of 5 samples finished* when its
+  samples went through different aligners. Version set to 0.0.5, not tagged.

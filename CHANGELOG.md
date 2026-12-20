@@ -15,6 +15,8 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 ## [Unreleased]
 
+## [0.0.5] - 2026-12-20
+
 **Runs to repeat.** Until this release the app saved and ran its drawing of a pipeline, not the
 pipeline it had built. Repeat a run made in the app with 0.0.4 or earlier if a person or the AI had
 set a value, if its samples differ in read length, or if a question about the pipeline was open. Also

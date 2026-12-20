@@ -41,11 +41,17 @@ export function phaseWords(phase: string): string {
 
 /** How the samples stand: finished every per-sample step, started one, or not started. A sample
  *  is finished once the slowest per-sample step has done it; the counts never exceed `total`. */
-export function samplesOf(rows: ProcessRow[], perSample: Set<string>, total: number) {
+/** How many samples are finished, going and waiting. `ends` are the per-sample steps a sample
+ *  leaves the pipeline through: a sample is finished when they have it. **Not every per-sample
+ *  step**: a sample goes through one of two aligners, and a measuring step is skipped when its
+ *  samplesheet gives the value, so a minimum over them all read 0 of 5 on a finished run. */
+export function samplesOf(rows: ProcessRow[], perSample: Set<string>, total: number,
+                          ends: Set<string> = perSample) {
   const mine = rows.filter((r) => perSample.has(r.process));
   if (!total || perSample.size === 0) return { finished: 0, inProgress: 0, waiting: total, total };
-  const doneOf = (p: string) => mine.find((r) => r.process === p)?.done ?? 0;
-  const finished = Math.min(total, ...[...perSample].map(doneOf));
+  const doneOf = (p: string) => rows.find((r) => r.process === p)?.done ?? 0;
+  const last = [...ends].filter((p) => perSample.has(p));
+  const finished = Math.min(total, ...(last.length ? last : [...perSample]).map(doneOf));
   const started = Math.min(total, Math.max(0, ...mine.map((r) => r.done + r.running + r.failed)));
   const inProgress = Math.max(0, started - finished);
   return { finished, inProgress, waiting: Math.max(0, total - finished - inProgress), total };

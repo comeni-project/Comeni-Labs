@@ -1,6 +1,6 @@
 [project]
 name = "mendel-agent"
-version = "0.0.4"
+version = "0.0.5"
 requires-python = ">=3.12"
 description = "Mendel's agents: the engine's tools, the builder and forge agents that use them, and MCP"
 license = "Apache-2.0"
@@ -24,7 +24,7 @@ classifiers = [
 dependencies = [
   "mendel-api>=0.0.4",
   "comeni-ai>=0.0.4",
-  "comeni-core>=0.0.4",
+  "comeni-core>=0.0.5",
   "mendel-authoring>=0.0.1",
   "mendel-resolver>=0.0.1",
   "mendel-compiler>=0.0.4",
