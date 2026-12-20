@@ -30,7 +30,7 @@ configured bucket; a sample sheet is the only file a person uploads.
 | D5 | **A linked file is named after its target.** A folder of links called `patientA_R1.fq.gz` becomes sample `L7_0001` | misleading | app routes |
 | D6 | **Results that fail to copy home from a cluster are reported as a success** | misleading | real session code, stand-in SSH |
 | D7 | **A run does not record which data it used.** It keeps paths, rewritten for where it ran; no size, date or checksum. Nobody can show later what was analysed | misleading | yeast run |
-| D8 | **A failed upload leaves the run *queued* for ever**, with the reason only in a log | misleading | launch code |
+| D8 | **A failed upload leaves the run *queued***, with the reason only in a log. Restarting the service starts the run again, unasked | misleading | launch code |
 | D9 | On a cluster, a saved pipeline that reads a folder looks for renamed files, but they are copied under their old names, so it finds none | fails | real staging code |
 | D10 | One failed scan empties the list of samples | misleading | app routes |
 | D11 | Uploads happen one at a time while the run's database row is locked; the job's time limit is five minutes | fragile | read |

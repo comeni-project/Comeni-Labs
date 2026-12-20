@@ -56,7 +56,7 @@ Details and evidence are in the design, under the same numbers.
 | D5 A linked file is named after its target | misleading | app routes | no |
 | D6 Results lost on the way home read as success | misleading | session code | no |
 | D7 A run does not record which data it used | misleading | yeast run | no |
-| D8 A failed upload leaves the run queued for ever | misleading | launch code | no |
+| D8 A failed upload leaves the run queued, until a restart starts it again | misleading | launch code | no |
 | D9 Renamed files are not found on a cluster (older pipelines) | fails | staging code | no |
 | D10 One failed scan empties the samples | misleading | app routes | no |
 | D11 Uploads hold a database lock, one file at a time | fragile | read | no |
