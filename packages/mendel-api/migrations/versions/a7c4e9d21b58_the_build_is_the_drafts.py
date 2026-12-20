@@ -25,6 +25,9 @@ def upgrade() -> None:
         UPDATE pipeline_draft d SET build = s.blueprint::jsonb
         FROM pipeline_authoring_session s
         WHERE s.draft_id = d.id AND s.blueprint::jsonb <> '{}'::jsonb""")
+    # What was saved came from the drawing, which had not changed: compared with it, a file saved
+    # wrong would still read as up to date, and Run would go on using it.
+    op.execute("UPDATE pipeline_draft SET kept_graph = NULL WHERE build <> '{}'::jsonb")
     op.drop_column("pipeline_authoring_session", "blueprint")
     op.drop_column("pipeline_authoring_session", "registry_digest")
 
