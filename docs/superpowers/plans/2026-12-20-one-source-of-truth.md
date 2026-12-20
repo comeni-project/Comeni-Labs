@@ -1,0 +1,121 @@
+# One Source of Truth Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Every thing on the pipeline and data paths is one immutable object with one identity, and
+every screen, file, run and destination reads it.
+
+**Architecture:** The objects live in `comeni-core`. The engine makes a `Build`, the scan makes a
+`Dataset`, and everything else is a view of one of them. Faults are fixed by moving their code onto
+the objects, not where they show.
+
+**Tech Stack:** Pydantic, FastAPI, SQLAlchemy/Alembic, Nextflow, React.
+
+**Spec:** [identity](../specs/2026-12-20-one-identity-design.md), which governs;
+[pipeline](../specs/2026-12-19-one-pipeline-design.md); [data](../specs/2026-12-20-one-dataset-design.md).
+
+## Global Constraints
+
+- The faulty behaviour is written as a failing test before its code changes. Guards go in
+  `tests/fixtures/guard-ledger.md`.
+- A view is made by a function of its object and is never an input. No path, sample name or file
+  content enters a pipeline, a log or a table other than the analysis's data.
+- Objects and digests are pure: no network, no clock. Reading stamps is an adapter's work.
+- `pipeline.yml` stays at version 11.
+- Finding numbers (P, D, I) are those in `docs/notes/audits.md`. Tick them there when fixed.
+
+## Review Focus
+
+1. A registry update between building and saving: saving refuses or builds again, never mixes.
+2. Two browser tabs on one analysis: the second save does not overwrite a newer build.
+3. A sample re-paired after labels were typed: the labels follow.
+4. A dataset of thousands of files: checking stamps before launch stays quick.
+5. A run started on 0.0.4 and opened on 0.0.5: it is shown, and says what it does not know.
+
+---
+
+## Part 1: right results (0.0.5)
+
+### Task 1: Identities
+- Create `comeni_core/identity.py`: `Digest` kinds `dataset`, `record`, `run`, `file`; `identify(kind, parts)`.
+- Create `tests/support/awkward.py` (the shared data) and `tests/support/contracts.py`:
+  `every_field_counts(obj, identity, exempt)`, `survives_storage(obj)`.
+- [ ] Tests: two kinds never compare equal or raise; the contracts catch a planted uncounted field.
+- [ ] Implement, guards, commit.
+
+### Task 2: `Build`, and saving it (P1–P6)
+- Create `comeni_core/artifact/build.py`: `Build(pipeline, placed, sites, made_from)`, `.record_digest`.
+- Create `mendel_api/services/builds.py`: `BuildStore.current / keep / kept`; a migration stores builds.
+- `drafts.keep`, `preview`, `emitted`, `up_to_date` and the drafts list read the store.
+- [ ] Tests, failing today: 14 goals from the audit, saved file equal to the build field by field; a
+  person's value reaches the file, the config and a reopened file; a per-sample tool runs only on its
+  samples; a changed value reads as changed since saved; a registry that moved is refused.
+- [ ] Implement; delete `_materialised`, `committed`, `_restamped`, `DraftProvenance`; commit.
+
+### Task 3: Every choice lands (P1)
+- `Build` checks each value, tool, exclusion and source in `Decisions` against its pipeline.
+- [ ] Tests: a choice that cannot apply is reported with its reason to the person and the agent.
+- [ ] Implement with a new diagnostic, commit.
+
+### Task 4: `Bundle` and the run digest (I2, I3, I4)
+- Create `mendel_compiler/bundle.py`: `Bundle.of(build, modules)`, `.files`, `.run_digest`, `.verify()`.
+- Opening a file compares run digests. Its explanation walks every field, so it cannot be silent.
+  Wiener verifies on arrival and before launch, and stores the run digest.
+- [ ] Tests: the run digest changes exactly when the bytes do, over the 158 changes; a review changes
+  nothing; altered tool code is refused in both places.
+- [ ] Implement; delete `differences` as a test of equality; commit.
+
+### Task 5: `DataFile`, `Sample`, `Dataset` (D2, D3, D5, D10, I1, I6)
+- Create `comeni_core/data/`: the three classes, `SampleKey`, `stamp`. The scan makes a `Dataset`;
+  labels, fixes and left-out marks hold sample identities. A migration moves today's labels.
+- The samplesheet carries keys; `main.nf` refuses an unsafe one.
+- [ ] Tests with the awkward data: labels follow when folders change; a link keeps its own name; a
+  failed scan keeps the last dataset; no name reaches a script; a changed file is named and stops the
+  run; stated and measured values compared for each sample (D4).
+- [ ] Implement, commit.
+
+### Task 6: `Placement` (D1, D9, D11, D12)
+- Create `wiener_core/placement.py`: the plan. Each runner becomes a `Destination` that delivers one
+  planned file and confirms it. The download uses the same plan.
+- [ ] Tests: one contract for local, SSH, AWS, Azure and the zip, with the awkward data; every cell
+  holds its own sample's bytes; two files in one place cannot be planned; uploads hold no lock.
+- [ ] Implement, commit.
+
+### Task 7: A run ends truthfully (D6, D7, D8)
+- The manifest is written at launch. A failure before launch ends the run with its reason. Results
+  are compared with what the run published.
+- [ ] Tests: a failed upload, a lost results copy and a half copy each read as what they are.
+- [ ] Implement, commit.
+
+### Task 8: The relay, and the yeast run
+- [ ] One test takes an analysis from folders to results for every destination and compares the
+  identities at each handover.
+- [ ] Run the yeast analysis: each sample through one aligner, RAP1_IAA_REP2 through HISAT2, a
+  hand-set value in the output. Check that per-sample routing does not stop on trimmed reads.
+- [ ] `make check`, guards, slow tests. Release 0.0.5; its notes say which earlier runs to repeat.
+
+## Part 2: one view of everything (0.0.6)
+
+### Task 9: `Drawing` (P8)
+- [ ] One `drawing_of(pipeline)` for Build, Run, report and layout, joins included. Guard.
+
+### Task 10: The Run page reads its run (P7, I5, D7)
+- [ ] Wiener serves the run's own drawing, samples and data. Outputs find samples by key. Test: change
+  the analysis after a run; the run's page does not change.
+
+### Task 11: `Question` (P3)
+- [ ] One list for the agent, canvas, run sheet, drafts list and report. The agent raises
+  strandedness. Delete the five definitions.
+
+### Task 12: `Fact` (I7)
+- [ ] One class; stores and views use it. Guard on makers.
+
+### Task 13: Remove what is left
+- [ ] Delete drawn-graph saving, the draw and compare routes, and the drawing's engine route. Move
+  test fixtures to a test-only builder.
+
+Then #672, which needs a record that can be trusted, and the first case study.
+
+## Deviations
+
+None yet.

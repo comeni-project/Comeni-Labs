@@ -18,30 +18,34 @@ engine built. One question, asked of each part of Comeni:
 Severity: **wrong result** (a person gets a wrong answer), **misleading** (the screen or record says
 something untrue), **fragile** (right today, with nothing keeping it so).
 
+**The plan** for what audits 1 to 3 found:
+[One source of truth](../superpowers/plans/2026-12-20-one-source-of-truth.md).
+
 ## The series
 
 | # | Part | State | Where |
 |---|---|---|---|
 | 1 | The pipeline: decisions → engine → file → run, and its drawings | audited; design approved 2026-12-19; not fixed | [design](../superpowers/specs/2026-12-19-one-pipeline-design.md) |
-| 2 | Data: files on the machine and in buckets → local, SSH, AWS, Azure → results home | audited 2026-12-20; design proposed; not fixed | [design](../superpowers/specs/2026-12-20-one-dataset-design.md) |
-| 3 | The forge: draft → registry | proposed | |
-| 4 | Runs: events → state → pages, report, telemetry | proposed | |
-| 5 | What the agent is told, against what is true | proposed | |
-| 6 | Settings: where each value comes from, and who reads it | proposed | |
-| 7 | Registry layers, releases and signatures: what is in force where | proposed | |
+| 2 | Data: files on the machine and in buckets → local, SSH, AWS, Azure → results home | audited; design approved 2026-12-20; not fixed | [design](../superpowers/specs/2026-12-20-one-dataset-design.md) |
+| 3 | Identity: one object and one digest for each thing on paths 1 and 2 | audited 2026-12-20; design proposed | [design](../superpowers/specs/2026-12-20-one-identity-design.md) |
+| 4 | The forge: draft → registry | proposed | |
+| 5 | Runs: events → state → pages, report, telemetry | proposed | |
+| 6 | What the agent is told, against what is true | proposed | |
+| 7 | Settings: where each value comes from, and who reads it | proposed | |
+| 8 | Registry layers, releases and signatures: what is in force where | proposed | |
 
 ## 1. The pipeline
 
 | Finding | Severity | Evidence | Fixed |
 |---|---|---|---|
-| A value the person sets is not saved or run | wrong result | app routes | no |
-| A tool chosen per sample runs on every sample | wrong result | yeast run | no |
-| Open facts (strandedness) are never asked or recorded | wrong result | yeast run | no |
-| Alternatives, premises and layers are missing from the file | misleading | comparison, 13 goals | no |
-| *Changed since saved* misses a changed value | wrong result | app routes | no |
-| Reopening a file reports no difference when values are gone | misleading | app routes | no |
-| The Run page draws today's pipeline, samples and references | misleading | code | no |
-| Pictures leave out branches that join again | misleading | yeast canvas | no |
+| P1 A value the person sets is not saved or run | wrong result | app routes | no |
+| P2 A tool chosen per sample runs on every sample | wrong result | yeast run | no |
+| P3 Open facts (strandedness) are never asked or recorded | wrong result | yeast run | no |
+| P4 Alternatives, premises and layers are missing from the file | misleading | comparison, 13 goals | no |
+| P5 *Changed since saved* misses a changed value | wrong result | app routes | no |
+| P6 Reopening a file reports no difference when values are gone | misleading | app routes | no |
+| P7 The Run page draws today's pipeline, samples and references | misleading | code | no |
+| P8 Pictures leave out branches that join again | misleading | yeast canvas | no |
 
 ## 2. Data
 
@@ -61,6 +65,18 @@ Details and evidence are in the design, under the same numbers.
 | D10 One failed scan empties the samples | misleading | app routes | no |
 | D11 Uploads hold a database lock, one file at a time | fragile | read | no |
 | D12 Two rules decide which cells are files | fragile | read | no |
+
+## 3. Identity
+
+| Finding | Severity | Evidence | Fixed |
+|---|---|---|---|
+| I1 A sample's name is run as a command; a space stops the run | wrong result, unsafe | real Nextflow | no |
+| I2 Opening a file misses 51 fields that change what runs | wrong result | field by field | no |
+| I3 102 fields that run nothing make another pipeline | misleading | field by field | no |
+| I4 Changed tool code counts as the same pipeline and is not checked | wrong result, unsafe | Wiener's routes | no |
+| I5 Outputs guess their sample from the file name | misleading | read | no |
+| I6 A hash of a path looks like a hash of a file | fragile | read | no |
+| I7 Many classes for one thing | fragile | counted | no |
 
 ## What the audits have in common
 
