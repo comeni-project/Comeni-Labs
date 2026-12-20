@@ -78,8 +78,8 @@ it("columns follow the data: paired reads get read 1 and read 2, assemblies one 
 });
 
 it("to check filter shows only flagged samples", () => {
-  const data = analysis({ checks: [{ sample: "L02", kind: "odd_fact", detail: "Read length is 50",
-                                     fixes: [{ kind: "leave_out", sample: "L02", file: null, by: "you", reason: null }] }] });
+  const data = analysis({ checks: [{ sample: "id-L02", name: "L02", kind: "odd_fact", detail: "Read length is 50",
+                                     fixes: [{ kind: "leave_out", sample: "id-L02", name: "L02", file: null, by: "you", reason: null }] }] });
   samples(data);
   fireEvent.click(screen.getByRole("button", { name: /To check/ }));
   const names = screen.getAllByRole("row").slice(1).map((r) => r.querySelector("[role=cell]")?.textContent);
@@ -89,7 +89,7 @@ it("to check filter shows only flagged samples", () => {
 it("a left-out sample says so and can be brought back", () => {
   const data = analysis({
     samples: [{ ...analysis().samples[0], left_out: true }, analysis().samples[1]],
-    fixes: [{ kind: "leave_out", sample: "L01", file: null, by: "you", reason: null }],
+    fixes: [{ kind: "leave_out", sample: "id-L01", name: "L01", file: null, by: "you", reason: null }],
   });
   const act = samples(data);
   fireEvent.click(screen.getByRole("button", { name: "Bring L01 back" }));
@@ -97,11 +97,11 @@ it("a left-out sample says so and can be brought back", () => {
 });
 
 it("add column prompts for a name and stores values", () => {
-  const act = samples(analysis({ columns: { condition: { L01: "treated" } } }));
+  const act = samples(analysis({ columns: { condition: { "id-L01": "treated" } } }));
   expect(screen.getByRole("columnheader", { name: "condition" })).toBeTruthy();
   fireEvent.change(screen.getByRole("textbox", { name: "condition for L02" }), { target: { value: "control" } });
   fireEvent.blur(screen.getByRole("textbox", { name: "condition for L02" }));
-  expect(act.setCell).toHaveBeenCalledWith("condition", "L02", "control");
+  expect(act.setCell).toHaveBeenCalledWith("condition", "id-L02", "control");
   fireEvent.click(screen.getByRole("button", { name: "+ Add column" }));
   fireEvent.change(screen.getByRole("textbox", { name: "New column" }), { target: { value: "batch" } });
   fireEvent.click(screen.getByRole("button", { name: "Add" }));
@@ -111,7 +111,7 @@ it("add column prompts for a name and stores values", () => {
 it("assemblies: lengths read in Mb by their unit, counts with separators, one sample per file (issue 532)", () => {
   const base = analysis();
   samples(analysis({
-    samples: [{ name: "BAC47", files: ["/d/BAC47.fna"], outcome: "measured", type_id: "assembly.fasta", left_out: false,
+    samples: [{ id: "id-BAC47", key: "BAC47", name: "BAC47", files: ["/d/BAC47.fna"], outcome: "measured", type_id: "assembly.fasta", left_out: false,
                 facts: [{ measurement: "assembly_length", value: 2837243, coverage: "all", pieces: [] },
                         { measurement: "contigs", value: 12065, coverage: "all", pieces: [] },
                         { measurement: "n50", value: 85010, coverage: "all", pieces: [] }] }],
@@ -130,11 +130,11 @@ it("assemblies: lengths read in Mb by their unit, counts with separators, one sa
 it("a number column draws a bar, amber only where that measurement is flagged (board 2026-11-16)", () => {
   const fact = (measurement: string, value: number) => ({ measurement, value, coverage: "all" as const, pieces: [] });
   const asm = (name: string, contigs: number, length: number) => ({
-    name, files: [`/d/${name}.fna`], outcome: "measured" as const, type_id: "assembly.fasta", left_out: false,
+    id: `id-${name}`, key: name, name, files: [`/d/${name}.fna`], outcome: "measured" as const, type_id: "assembly.fasta", left_out: false,
     facts: [fact("contigs", contigs), fact("assembly_length", length)] });
   samples(analysis({
     samples: [asm("N315", 2, 2839469), asm("BAC47", 65, 2837243)],
-    checks: [{ sample: "BAC47", kind: "odd_fact", measurement: "contigs", detail: "Contigs is 65; the median is 4", fixes: [] }],
+    checks: [{ sample: "id-BAC47", name: "BAC47", kind: "odd_fact", measurement: "contigs", detail: "Contigs is 65; the median is 4", fixes: [] }],
     rule_result: { samples: 2, unfit: 0, examples: [] },
   }));
   const amber = screen.getAllByTestId("fact-bar").filter((b) => b.className.includes("bg-measured"));
@@ -145,7 +145,7 @@ it("a number column draws a bar, amber only where that measurement is flagged (b
 it("two kinds of data get one table each, both in view, with that kind's columns (demo 2026-11-17)", async () => {
   const base = analysis();
   samples(analysis({
-    samples: [...base.samples, { name: "ASM1", files: ["/d/ASM1.fna"], outcome: "measured", type_id: "assembly.fasta", left_out: false,
+    samples: [...base.samples, { id: "id-ASM1", key: "ASM1", name: "ASM1", files: ["/d/ASM1.fna"], outcome: "measured", type_id: "assembly.fasta", left_out: false,
                                  facts: [{ measurement: "contigs", value: 3, coverage: "all", pieces: [] }] }],
   }));
   const tables = await screen.findAllByRole("table");
@@ -191,4 +191,11 @@ it("a sample sheet dropped on the samples is joined the same way", async () => {
   fireEvent.drop(screen.getByTestId("samples-drop"), { dataTransfer: { files: [file], types: ["Files"] } });
   await screen.findByRole("status", { name: "Sample sheet joined" });
   expect(joinSheet).toHaveBeenCalledTimes(1);
+});
+
+it("says what results will be called when a name cannot be given to a tool", () => {
+  const base = analysis();
+  samples(analysis({ samples: [base.samples[0], { ...base.samples[1], name: "S1$(id -u)", key: "S1__id_-u_" }] }));
+  expect(screen.getByText("S1__id_-u_")).toBeTruthy();
+  expect(screen.getAllByText("L01")).toHaveLength(1);
 });

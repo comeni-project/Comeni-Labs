@@ -10,8 +10,9 @@ pass for another's. **A path is never an identity**: where a file is says nothin
 """
 
 import hashlib
+from collections.abc import Iterable
 from enum import StrEnum
-from typing import Annotated, Any, ClassVar, Self
+from typing import Annotated, Any, ClassVar, Self, get_args
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, GetCoreSchemaHandler, TypeAdapter
 
@@ -73,6 +74,32 @@ def identify(kind: Kind, content: Any) -> Identity:
     return Identity(f"{kind}:sha256:{hashlib.sha256(text).hexdigest()}")
 
 
+def _has(model: type[BaseModel], path: str) -> bool:
+    """Whether `path` is a field of `model`, or of the things a field of it holds."""
+    first, _, rest = path.partition(".")
+    field = model.model_fields.get(first)
+    if field is None or not rest:
+        return field is not None
+    held = [t for t in (field.annotation, *get_args(field.annotation))
+            if isinstance(t, type) and issubclass(t, BaseModel)]
+    return any(_has(one, rest) for one in held)
+
+
+def _without(value: Any, paths: Iterable[str]) -> Any:
+    """A document with the fields at `paths` gone, in every entry of a list on the way."""
+    if isinstance(value, list):
+        return [_without(item, paths) for item in value]
+    if not isinstance(value, dict):
+        return value
+    gone = {path for path in paths if "." not in path}
+    below: dict[str, list[str]] = {}
+    for path in set(paths) - gone:
+        first, _, rest = path.partition(".")
+        below.setdefault(first, []).append(rest)
+    return {key: _without(item, below[key]) if key in below else item
+            for key, item in value.items() if key not in gone}
+
+
 class Identified(BaseModel):
     """A thing with one identity. A subclass names its `kind`, and nothing else is needed."""
 
@@ -80,18 +107,19 @@ class Identified(BaseModel):
 
     kind: ClassVar[Kind]
     not_identity: ClassVar[dict[str, str]] = {}
-    """Fields that do not change which thing this is, each with the reason."""
+    """Fields that do not change which thing this is, each with the reason. `files.size` is a field
+    of each thing in `files`."""
 
     @classmethod
     def __pydantic_init_subclass__(cls, **kwargs: Any) -> None:
         super().__pydantic_init_subclass__(**kwargs)
         if not isinstance(getattr(cls, "kind", None), Kind):
             raise TypeError(f"{cls.__name__} does not name its kind")
-        if unknown := sorted(set(cls.not_identity) - set(cls.model_fields)):
+        if unknown := sorted(path for path in cls.not_identity if not _has(cls, path)):
             raise TypeError(f"{cls.__name__} leaves out {', '.join(unknown)}, which it has not")
         if silent := sorted(n for n, why in cls.not_identity.items() if not why.strip()):
             raise TypeError(f"{cls.__name__} leaves out {', '.join(silent)} with no reason")
 
     @property
     def identity(self) -> Identity:
-        return identify(self.kind, self.model_dump(exclude=set(self.not_identity)))
+        return identify(self.kind, _without(self.model_dump(), self.not_identity))

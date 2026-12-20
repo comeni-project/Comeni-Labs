@@ -11,37 +11,41 @@ or the AI said, which stands over what the data measured, and is marked whose it
 - Each kind of data the kept samples are is an input the analysis has.
 """
 
+from collections.abc import Iterable
+
+from comeni_core.data.dataset import Reference, Sample
+from comeni_core.data.fact import Fact
 from mendel_authoring.decisions import FactDecision, FactOrigin, InputDecision
 
 
-def derive(samples: list[dict]) -> tuple[list[FactDecision], list[InputDecision]]:
-    """The facts and inputs the kept `samples` (as `analysis_data` stores them) establish.
+def derive(samples: list[Sample]) -> tuple[list[FactDecision], list[InputDecision]]:
+    """The facts and inputs the kept samples establish.
 
     **Each fact over the samples of the kinds that measure it** (Checkpoint B): a genome among
     reads does not erase the reads' read length. A fact keeps the pieces that measured it, so the
     pipeline file says which measurer answered."""
-    kept = [s for s in samples if not s.get("left_out")]
+    kept = [s for s in samples if not s.left_out]
     if not kept:
         return [], []
-    measured: dict[str, list[tuple[str | None, dict]]] = {}
+    measured: dict[str, list[tuple[str | None, Fact]]] = {}
     for s in kept:
-        for fact in s.get("facts", []):
-            if fact.get("value") is not None:
-                measured.setdefault(fact["measurement"], []).append((s.get("type_id"), fact))
+        for fact in s.facts:
+            if fact.value is not None:
+                measured.setdefault(fact.measurement, []).append((s.type_id, fact))
     facts = []
     for subject in sorted(measured):
         found = measured[subject]
         kinds = {kind for kind, _ in found}
-        among = [s for s in kept if s.get("type_id") in kinds]
+        among = [s for s in kept if s.type_id in kinds]
         if len(found) != len(among):
             continue  # some sample of these kinds did not measure it: open, to be asked
-        values = {repr(f["value"]) for _, f in found}
-        pieces = sorted({p for _, f in found for p in f.get("pieces", [])})
-        facts.append(FactDecision(subject=subject, value=found[0][1]["value"],
+        values = {repr(f.value) for _, f in found}
+        pieces = sorted({p for _, f in found for p in f.pieces})
+        facts.append(FactDecision(subject=subject, value=found[0][1].value,
                                   origin=FactOrigin.MEASURED, pieces=pieces)
                      if len(values) == 1
                      else FactDecision(subject=subject, origin=FactOrigin.VARIES))
-    kinds = sorted({s["type_id"] for s in kept if s.get("type_id")})
+    kinds = sorted({s.type_id for s in kept if s.type_id})
     inputs = [InputDecision(key=kind, type_id=kind, present=True, origin=FactOrigin.MEASURED)
               for kind in kinds]
     return facts, inputs
@@ -53,29 +57,35 @@ _SAID = (FactOrigin.PERSON_SAID, FactOrigin.MODEL_READ, FactOrigin.VARIES)
 again (Checkpoint B). Scans write no decision, so a decided `varies` is always someone's word."""
 
 
-def _beside(said: FactDecision, data: FactDecision | None) -> FactDecision:
-    """A said fact with what the data measured beside it, when the two disagree (#510). Only a
-    person's word: the AI may not contradict the data (`changes`, MI0228), and a `varies` has
-    no value to compare."""
-    if (data is None or data.origin is not FactOrigin.MEASURED
-            or said.origin is not FactOrigin.PERSON_SAID or data.value == said.value):
+def _beside(said: FactDecision, samples: list[Sample]) -> FactDecision:
+    """A said fact with what the samples measured beside it, when any measured otherwise (#510).
+    **Each sample is asked**: the samples disagreeing with each other is no reason to say nothing
+    (audit 2, D4). Only a person's word: the AI may not contradict the data (`changes`, MI0228),
+    and a `varies` has no value to compare."""
+    if said.origin is not FactOrigin.PERSON_SAID:
         return said
-    return said.model_copy(update={"measured": data.value})
+    found = {repr(v): v for s in samples if not s.left_out
+             if (v := s.value(said.subject)) is not None}
+    if not found or set(found) == {repr(said.value)}:
+        return said
+    values = [found[key] for key in sorted(found)]
+    return said.model_copy(update={"measured": values[0] if len(values) == 1 else values})
 
 
-def merge(decided_facts, decided_inputs, samples, references=()):
+def merge(decided_facts, decided_inputs, samples: list[Sample],
+          references: Iterable[Reference] = ()):
     """Decided facts and inputs with the data's beside them: a fact someone said stands; one the
     data measured replaces an older measured one; an input decided either way stands."""
     facts, inputs = derive(samples)
     have = {i.type_id for i in inputs}
-    for kind in sorted({r["type_id"] for r in references} - have):
+    for kind in sorted({r.type_id for r in references} - have):
         inputs.append(InputDecision(key=kind, type_id=kind, present=True,
                                     origin=FactOrigin.MEASURED))
         have.add(kind)
     said = {f.subject: f for f in decided_facts if f.origin in _SAID}
     derived = {f.subject: f for f in facts}
     # A person's word stands over the data's, and when they disagree both are kept (#510).
-    decided_facts = [_beside(f, derived.get(f.subject)) if f.subject in said else f
+    decided_facts = [_beside(f, samples) if f.subject in said else f
                      for f in decided_facts]
     merged = [f for f in decided_facts if f.subject in said or f.subject not in derived]
     merged += [f for s, f in derived.items() if s not in said]

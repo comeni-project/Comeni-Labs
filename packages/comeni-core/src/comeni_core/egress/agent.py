@@ -13,9 +13,9 @@ from typing import Annotated, Literal
 from pydantic import Field
 
 from comeni_core.egress.base import EgressPayload
+from comeni_core.identity import Identity
 from comeni_core.spell.marks import (
     ContractId,
-    Digest,
     Line,
     MeasurementId,
     NodeId,
@@ -223,6 +223,7 @@ class SamplesView(EgressPayload):
 class CheckKind(StrEnum):
     MISSING_MATE = "missing_mate"
     ODD_FACT = "odd_fact"
+    SAID_OTHERWISE = "said_otherwise"
 
 
 class RuleBy(StrEnum):
@@ -233,7 +234,8 @@ class RuleBy(StrEnum):
 
 class DataCheckLine(EgressPayload):
     """Something *Check these* found (#511): a sample missing its mate, with the file that looks
-    like it, or a sample whose measured value differs from the one most share."""
+    like it, a sample whose measured value differs from the one most share, or from the
+    one the person said."""
 
     sample: SampleName
     kind: CheckKind
@@ -244,7 +246,7 @@ class DataCheckLine(EgressPayload):
 class ReferenceCandidate(EgressPayload):
     """A file already in the analysis, addressed without exposing its filesystem path."""
 
-    id: Digest
+    id: Identity
     name: SampleName
     collection: SampleName
     types: list[TypeId] = Field(default_factory=list)

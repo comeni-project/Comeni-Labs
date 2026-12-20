@@ -11,7 +11,7 @@ from typing import NamedTuple
 from mendel_resolver.layers import Layers
 from mendel_resolver.rules.format import Decision, FactRef
 
-from mendel_api.authoring.types import Fact, FactKind
+from mendel_api.authoring.types import FactKind, KnownFact
 
 
 class Gap(NamedTuple):
@@ -94,7 +94,7 @@ def _carried_by(measurement, leaves: list[str], consumers: dict[str, list[str]]
     return ()
 
 
-def gaps(want: list[str], facts: list[Fact], stack: Layers,
+def gaps(want: list[str], facts: list[KnownFact], stack: Layers,
          required: Mapping[str, Iterable[str]] | None = None,
          absent: Iterable[str] = ()) -> list[Gap] | Unreachable:
     """Every input and measurement the want needs that no fact settles yet, inputs first.

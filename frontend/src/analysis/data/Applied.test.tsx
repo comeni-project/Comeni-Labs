@@ -8,8 +8,8 @@ it("every fix is listed with whose it is and why, and the AI's can be kept or un
   const keep = vi.fn();
   const undo = vi.fn();
   render(<Applied data={analysis({ fixes: [
-    { kind: "use_file", sample: "Y4_R1", file: "Y4_2.fq.gz", measurement: null, by: "ai", reason: "same stem" },
-    { kind: "leave_out", sample: "Y3", file: null, measurement: null, by: "you", reason: null },
+    { kind: "use_file", sample: "id-Y4_R1", name: "Y4_R1", file: "Y4_2.fq.gz", measurement: null, by: "ai", reason: "same stem" },
+    { kind: "leave_out", sample: "id-Y3", name: "Y3", file: null, measurement: null, by: "you", reason: null },
   ] })} onKeep={keep} onUndo={undo} />);
   expect(screen.getByText("Y4_2.fq.gz used as Y4_R1's mate")).toBeTruthy();
   expect(screen.getByText("same stem")).toBeTruthy();

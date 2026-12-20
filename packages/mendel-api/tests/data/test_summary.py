@@ -4,7 +4,7 @@ from mendel_api.services import decisions
 from mendel_api.services.data import scan as scanning
 from mendel_api.services.data.summary import summary
 from mendel_api_tests.building import clean as clean  # noqa: F401
-from mendel_api_tests.data import draft, pairs, tick, view
+from mendel_api_tests.data import draft, ids, pairs, sample, tick, view
 
 
 def a_reference(root):
@@ -37,11 +37,6 @@ def test_a_reference_of_an_undeclared_type_is_refused(clean, client, root):
     refused = client.post(f"/api/data/{draft(client)}/references",
                           json={"path": str(a_reference(root)), "type_id": "no.such"})
     assert refused.status_code in (400, 422)
-
-
-def sample(name, files, type_id="fastq.reads", **facts):
-    return {"name": name, "files": files, "outcome": "measured", "type_id": type_id,
-            "left_out": False, "facts": [{"measurement": k, "value": v} for k, v in facts.items()]}
 
 
 def file(path, size):
@@ -80,10 +75,14 @@ def test_a_column_is_kept_per_sample(clean, client, root):
     d = draft(client)
     tick(client, d, pairs(root / "a", "Y1", "Y2"))
     scanning.scan(d, who="ana")
-    got = client.put(f"/api/data/{d}/columns",
-                     json={"name": "condition", "values": {"Y1": "treated", "Y2": "control"}})
+    who = ids(client, d)
+    values = {who["Y1"]: "treated", who["Y2"]: "control"}
+    got = client.put(f"/api/data/{d}/columns", json={"name": "condition", "values": values})
     assert got.status_code == 200, got.text
-    assert got.json()["columns"] == {"condition": {"Y1": "treated", "Y2": "control"}}
+    assert got.json()["columns"] == {"condition": values}
+    stray = client.put(f"/api/data/{d}/columns",
+                       json={"name": "batch", "values": {"sample:gone": "1"}})
+    assert stray.status_code == 422 and "MI0226" in stray.text
 
 
 def test_a_column_cannot_shadow_a_measured_fact(clean, client, root):
@@ -100,7 +99,7 @@ def test_a_column_may_give_a_fact_nothing_measured(clean, client, root):
     tick(client, d, pairs(root / "a", "Y1"))
     scanning.scan(d, who="ana")
     got = client.put(f"/api/data/{d}/columns",
-                     json={"name": "strandedness", "values": {"Y1": "reverse"}})
+                     json={"name": "strandedness", "values": {ids(client, d)["Y1"]: "reverse"}})
     assert got.status_code == 200, got.text
 
 
@@ -141,7 +140,7 @@ def test_data_changes_mark_the_drawn_pipeline_outdated(clean, client, root):
                 json={"path": str(a_reference(root)), "type_id": "genome.fasta"})
     assert _current(d) is False
     _set_current(d)
-    client.put(f"/api/data/{d}/columns", json={"name": "condition", "values": {"Y1": "x"}})
+    client.put(f"/api/data/{d}/columns", json={"name": "condition", "values": {}})
     assert _current(d) is False
 
 

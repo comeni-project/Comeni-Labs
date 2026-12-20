@@ -22,14 +22,14 @@ it("check these lists checks with their fixes, and a fix posts it", () => {
   const checks = screen.getByRole("region", { name: "Check these" });
   expect(within(checks).getByText("L17_R1")).toBeTruthy();
   fireEvent.click(within(checks).getByRole("button", { name: "Use L17_2.fq.gz as L17_R1's mate" }));
-  expect(onFix).toHaveBeenCalledWith({ kind: "use_file", sample: "L17_R1", file: "L17_2.fq.gz", by: "you", reason: null });
+  expect(onFix).toHaveBeenCalledWith({ kind: "use_file", sample: "id-L17_R1", name: "L17_R1", file: "L17_2.fq.gz", by: "you", reason: null });
 });
 
 it("a sample odd in two measurements is one row, kept once for both (board 2026-11-16)", () => {
   const onFix = vi.fn();
   mount(<Checks onFix={onFix} data={analysis({ checks: [
-    { sample: "BAC47", kind: "odd_fact", measurement: "contigs", detail: "Contigs is 65; the median is 4", fixes: [] },
-    { sample: "BAC47", kind: "odd_fact", measurement: "n50", detail: "N50 is 85,010; the median is 2,814,816", fixes: [] }] })} />);
+    { sample: "id-BAC47", name: "BAC47", kind: "odd_fact", measurement: "contigs", detail: "Contigs is 65; the median is 4", fixes: [] },
+    { sample: "id-BAC47", name: "BAC47", kind: "odd_fact", measurement: "n50", detail: "N50 is 85,010; the median is 2,814,816", fixes: [] }] })} />);
   const [row] = screen.getAllByTestId("check");
   expect(row).toHaveTextContent("Contigs is 65; the median is 4 · N50 is 85,010");
   fireEvent.click(within(row).getByRole("button", { name: "Keep BAC47 as it is" }));

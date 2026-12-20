@@ -54,15 +54,15 @@ Details and evidence are in the design, under the same numbers.
 | Finding | Severity | Evidence | Fixed |
 |---|---|---|---|
 | D1 Samples read each other's files on AWS, Azure and SSH | wrong result | staging code | no |
-| D2 Labels and left-out marks move to another sample | wrong result | app routes | no |
-| D3 A file changed after measuring is run with the old facts | wrong result | app routes | no |
-| D4 A stated fact hides samples that measure otherwise | wrong result | merge code | no |
-| D5 A linked file is named after its target | misleading | app routes | no |
+| D2 Labels and left-out marks move to another sample | wrong result | app routes | Task 5 |
+| D3 A file changed after measuring is run with the old facts | wrong result | app routes | Task 5; again before launch, Task 6 |
+| D4 A stated fact hides samples that measure otherwise | wrong result | merge code | Task 5 |
+| D5 A linked file is named after its target | misleading | app routes | Task 5 |
 | D6 Results lost on the way home read as success | misleading | session code | no |
 | D7 A run does not record which data it used | misleading | yeast run | no |
 | D8 A failed upload leaves the run queued, until a restart starts it again | misleading | launch code | no |
 | D9 Renamed files are not found on a cluster (older pipelines) | fails | staging code | no |
-| D10 One failed scan empties the samples | misleading | app routes | no |
+| D10 One failed scan empties the samples | misleading | app routes | Task 5 |
 | D11 Uploads hold a database lock, one file at a time | fragile | read | no |
 | D12 Two rules decide which cells are files | fragile | read | no |
 
@@ -70,12 +70,12 @@ Details and evidence are in the design, under the same numbers.
 
 | Finding | Severity | Evidence | Fixed |
 |---|---|---|---|
-| I1 A sample's name is run as a command; a space stops the run | wrong result, unsafe | real Nextflow | no |
+| I1 A sample's name is run as a command; a space stops the run | wrong result, unsafe | real Nextflow | Task 5 |
 | I2 Opening a file misses 51 fields that change what runs | wrong result | field by field | Task 4 |
 | I3 102 fields that run nothing make another pipeline | misleading | field by field | Task 4 |
 | I4 Changed tool code counts as the same pipeline and is not checked | wrong result, unsafe | Wiener's routes | Task 4 |
 | I5 Outputs guess their sample from the file name | misleading | read | no |
-| I6 A hash of a path looks like a hash of a file | fragile | read | no |
+| I6 A hash of a path looks like a hash of a file | fragile | read | Task 5 |
 | I7 Many classes for one thing | fragile | counted | no |
 
 ## What the audits have in common

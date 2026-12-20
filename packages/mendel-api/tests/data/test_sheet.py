@@ -6,8 +6,8 @@ from mendel_api.services.data import sheet
 SAMPLES = ["S1", "S2", "S3"]
 
 
-def _join(text, *, samples=SAMPLES, measured=(), columns=None):
-    return sheet.join(text, samples=samples, measured=set(measured), columns=columns or {})
+def _join(text, *, samples=SAMPLES, measured=()):
+    return sheet.join(text, samples=samples, measured=set(measured))
 
 
 def test_a_csv_joins_its_columns_by_the_sample_header():
@@ -60,9 +60,9 @@ def test_measured_repeated_and_empty_columns_are_skipped_with_a_reason():
     ]
 
 
-def test_an_existing_column_is_merged_and_a_bom_is_dropped():
-    joined = _join("﻿sample,condition\nS2,b\n", columns={"condition": {"S1": "a", "S2": "x"}})
-    assert joined.columns == {"condition": {"S1": "a", "S2": "b"}}
+def test_a_bom_is_dropped():
+    joined = _join("﻿sample,condition\nS2,b\n")
+    assert joined.columns == {"condition": {"S2": "b"}}
     assert joined.report.sample_column == "sample"
 
 
@@ -99,8 +99,9 @@ def test_the_route_joins_a_sheet_in_one_rebuild(clean, client, root, monkeypatch
                       json={"text": "sample,condition,batch\nY1,wt,1\nY2,ko,1\nZ9,ko,2\n"})
     assert got.status_code == 200, got.text
     body = got.json()
-    assert body["data"]["columns"] == {"condition": {"Y1": "wt", "Y2": "ko"},
-                                       "batch": {"Y1": "1", "Y2": "1"}}
+    who = {s["name"]: s["id"] for s in body["data"]["samples"]}
+    assert body["data"]["columns"] == {"condition": {who["Y1"]: "wt", who["Y2"]: "ko"},
+                                       "batch": {who["Y1"]: "1", who["Y2"]: "1"}}
     assert body["report"]["matched"] == 2 and body["report"]["unmatched"] == ["Z9"]
     assert rebuilds == [d]
 

@@ -1,85 +1,60 @@
 """Apply data choices to saved measurements, reading only files whose pairing changes."""
 
-from pathlib import Path
-
+from comeni_core.data.dataset import Sample
 from fastapi import HTTPException
 
-from mendel_api.authoring.types import SampleFact
 from mendel_api.db import session_scope
 from mendel_api.models import AnalysisData
 from mendel_api.services import decisions, inspect, registry
-from mendel_api.services.data import rule
-from mendel_api.services.data.files import file_of
-from mendel_api.services.data.rule import Fix, Rule
-from mendel_api.services.data.types import DataSample
+from mendel_api.services.data import grouping, rule, stored
+from mendel_api.services.data.files import reader
+from mendel_api.services.data.rule import Fix
 from mendel_api.settings import settings
 
 
+def _measured(planned: grouping.Planned) -> Sample | None:
+    """A newly paired or split sample, measured now; `None` for files nothing reads. No directory
+    is listed and no other sample is read; each path is checked again before it is opened."""
+    readers = [reader(f, settings.data_roots) for f in planned.files]
+    files = [r.record() for r in readers]
+    found = inspect.inspect_sample([(r.name, r.head(inspect.HEAD_BYTES)) for r in readers],
+                                   registry.stack(), None, sizes=tuple(f.size for f in files))
+    if found.type_id is None:
+        return None
+    return Sample(name=planned.name, key="unkeyed", files=files, outcome=found.outcome,
+                  type_id=found.type_id, facts=grouping.facts(found))
+
+
 def _regroup(row: AnalysisData) -> None:
-    """Use the saved inventory; unchanged file groups retain their measured facts."""
-    cached = {tuple(s["files"]): s for s in row.samples or []}
-    files = {f["path"]: dict(f) for f in row.files or []}
-    unreadable = {path for path, f in files.items() if not f.get("recognised")}
-    folders: dict[str, list[str]] = {}
-    for path, found in files.items():
-        if found.get("used_as"):
-            continue
-        found.update(sample=None, recognised=None)
-        folders.setdefault(str(Path(path).parent), []).append(path)
-    reading = Rule(**row.rule) if row.rule else Rule()
-    fixes = [Fix(**f) for f in row.fixes or []]
-    left_out = {f.sample for f in fixes if f.kind == "leave_out"}
-    taken: set[str] = set()
-    samples, unfit, examples = [], [], []
-    for paths in folders.values():
-        paths.sort(key=lambda p: Path(p).name)
-        grouped = rule.group([Path(p).name for p in paths], reading, fixes, taken)
-        examples.extend(grouped.examples[: 3 - len(examples)])
-        unfit.extend(Path(paths[i]).name for i in grouped.unfit)
-        for name, indexes in grouped.samples:
-            chosen = [paths[i] for i in indexes]
-            prior = cached.get(tuple(chosen))
-            if prior is None and len(chosen) == 1 and chosen[0] in unreadable:
-                unfit.append(Path(chosen[0]).name)
-                continue
-            if prior is not None:
-                sample = {**prior, "name": name, "left_out": name in left_out}
-            else:
-                # Only a newly paired/split sample needs measuring. No directory traversal or
-                # reads of other samples; paths are rechecked before opening affected files.
-                safe = [file_of(path, settings.data_roots) for path in chosen]
-                sizes = tuple(p.size() for p in safe)
-                found = inspect.inspect_sample(
-                    [(p.name, p.head(inspect.HEAD_BYTES)) for p in safe],
-                    registry.stack(),
-                    None,
-                    sizes=sizes,
-                )
-                if found.type_id is None:
-                    unfit.extend(p.name for p in safe)
-                    continue
-                sample = DataSample(
-                    name=name,
-                    files=chosen,
-                    outcome=found.outcome,
-                    type_id=found.type_id,
-                    left_out=name in left_out,
-                    facts=[
-                        SampleFact(
-                            measurement=f.measurement,
-                            value=f.value,
-                            coverage=f.coverage,
-                            pieces=list(f.pieces),
-                        )
-                        for f in found.facts
-                        if f.undetermined is None
-                    ],
-                ).model_dump(mode="json")
-            samples.append(sample)
-            for path in chosen:
-                files[path].update(sample=name, recognised=sample["type_id"])
-    row.samples, row.files, row.unfit = samples, list(files.values()), unfit
-    row.scan = {**row.scan, "examples": examples}
+    """Pair the saved files again; a sample whose files stay together keeps what it measured."""
+    before = {s.identity: s for s in stored.samples(row.samples)}
+    listed = stored.files(row)
+    unreadable = {f.file.at for f in listed if not f.recognised}
+    folders: dict[str, list] = {}
+    for found in listed:
+        if not found.used_as:
+            folders.setdefault(found.file.folder, []).append(found.file)
+    grouped = grouping.group([sorted(files, key=lambda f: f.name) for files in folders.values()],
+                             stored.reading(row), stored.fixes(row.fixes))
+    samples, unfit = [], [f.name for f in grouped.unfit]
+    for planned in grouped.samples:
+        identity = stored.identity_of(planned.files)
+        if identity in before:
+            samples.append(before[identity].model_copy(update={"name": planned.name}))
+        elif len(planned.files) == 1 and planned.files[0].at in unreadable:
+            unfit.append(planned.files[0].name)
+        elif (made := _measured(planned)) is not None:
+            samples.append(made)
+        else:
+            unfit += [f.name for f in planned.files]
+    stored.put_samples(row, samples)
+    holds = {(f.at, f.name): s for s in samples for f in s.files}
+    stored.put_files(row, [
+        f if f.used_as else f.model_copy(update={
+            "sample": (s := holds.get((f.file.at, f.file.name))) and str(s.identity),
+            "recognised": s and s.type_id}) for f in listed])
+    row.unfit = unfit
+    row.scan = {**row.scan, "examples": grouped.examples}
 
 
 def change(draft_id: str, *, fix: Fix | None = None, undo: int | None = None) -> AnalysisData:
@@ -88,7 +63,7 @@ def change(draft_id: str, *, fix: Fix | None = None, undo: int | None = None) ->
         row = db.get(AnalysisData, draft_id, with_for_update=True)
         if row is None:
             raise HTTPException(404, f"no data for {draft_id}")
-        fixes = [Fix(**f) for f in row.fixes or []]
+        fixes = stored.fixes(row.fixes)
         if fix is not None and any(
             (f.kind, f.sample, f.file, f.measurement)
             == (fix.kind, fix.sample, fix.file, fix.measurement)
@@ -100,9 +75,11 @@ def change(draft_id: str, *, fix: Fix | None = None, undo: int | None = None) ->
                 409, "Wait for the current file read to finish before changing samples."
             )
         if fix is not None:
-            rule.validate(fix, list(row.samples or []), list(row.unfit or []))
-            changed = fix
-            fixes.append(fix)
+            samples = stored.samples(row.samples)
+            rule.validate(fix, samples, list(row.unfit or []))
+            changed = fix.model_copy(update={
+                "name": next(s.name for s in samples if s.identity == fix.sample)})
+            fixes.append(changed)
         else:
             if undo is None or not 0 <= undo < len(fixes):
                 raise HTTPException(404, f"no fix {undo}")
@@ -110,12 +87,9 @@ def change(draft_id: str, *, fix: Fix | None = None, undo: int | None = None) ->
             # Old versions could append an identical choice repeatedly. Undo that logical
             # choice once, including those retries, while preserving other changes.
             fixes = [f for f in fixes if f != changed]
-        row.fixes = [f.model_dump() for f in fixes]
+        stored.put_fixes(row, fixes)
         if changed.kind == "use_file":
             _regroup(row)
-        else:
-            left_out = {f.sample for f in fixes if f.kind == "leave_out"}
-            row.samples = [{**s, "left_out": s["name"] in left_out} for s in row.samples or []]
         row.revision = (row.revision or 0) + 1
         db.flush()
     decisions.data_changed(draft_id)

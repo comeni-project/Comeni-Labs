@@ -3,6 +3,7 @@ one of its columns (#466, #484). The Groovy that reads it, and the test and stub
 gates and a bundle write."""
 
 from comeni_core.artifact.pipeline import Grain, Pipeline
+from comeni_core.data.key import PATTERN
 
 from mendel_compiler.groovy import _channel_name, _study, _with_meta
 from mendel_compiler.groovy_lookup import literal
@@ -44,6 +45,7 @@ def _from_samplesheet(pipeline: Pipeline) -> list[tuple[str, str]]:
             SAMPLESHEET,
             f"Channel.fromPath(params.input, checkIfExists: true)"
             f".splitCsv(header: true)"
+            f"{_safe_names()}"
             f"{_no_duplicate_ids(any(c.units for c in pipeline.channels))}{_cells(pipeline)}",
         )
     ]
@@ -280,6 +282,20 @@ def _merging(pipeline: Pipeline) -> tuple[Pipeline, list[str]]:
 def _outputs_read(pipeline: Pipeline, step_id: str) -> list[str]:
     return sorted({i.source.partition(".")[2] for s in pipeline.steps for i in s.inputs
                    if i.source and i.source.partition(".")[0] == step_id})
+
+
+def _safe_names() -> str:
+    """Refuse a sample whose name is not a key (`comeni_core.data.key`): nf-core's modules write it
+    into a shell script as it is, so `S1$(id -u)` ran as a command. Comeni sends keys; this holds a
+    samplesheet somebody wrote to the same rule."""
+    return (
+        ".map { row ->\n"
+        f"        if (!(row.{SAMPLE_COLUMN} ==~ /{PATTERN}/)) {{\n"
+        f"            error \"samplesheet sample '${{row.{SAMPLE_COLUMN}}}': a sample's name may "
+        "hold only letters, digits, '_', '.' and '-', and may not start with '.' or '-'\"\n"
+        "        }\n"
+        "        row\n"
+        "    }")
 
 
 def _no_duplicate_ids(units: bool = False) -> str:

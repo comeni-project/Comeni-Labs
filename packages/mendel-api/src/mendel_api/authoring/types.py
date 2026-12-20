@@ -118,16 +118,6 @@ class FactKind(StrEnum):
     MEASUREMENT = "measurement"
 
 
-class SampleFact(_Shape):
-    """One fact measured on one uploaded sample (#466)."""
-
-    measurement: str = Field(min_length=1, max_length=128)
-    value: HumanParamValue | None = None
-    coverage: Literal["head", "all"] | None = None
-    pieces: list[str] = []
-    """The inspector pieces that measured it, so the pipeline file says which answered."""
-
-
 class FactSource(StrEnum):
     """Where a fact came from, which is what the goal card and the tier-3 premise show."""
 
@@ -138,7 +128,7 @@ class FactSource(StrEnum):
     VARIES = "varies"  # the person said it differs between samples (#466)
 
 
-class Fact(_Shape):
+class KnownFact(_Shape):
     """One thing gathering learned, and who it came from. Nothing is guessed (protocol rule 5)."""
 
     kind: FactKind

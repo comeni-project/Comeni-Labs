@@ -235,12 +235,12 @@ def read_facts(ctx: ToolContext, _: Nothing) -> FactsView:
     current = decisions.read(ctx.draft_id)
     from mendel_api.db import session_scope
     from mendel_api.models import AnalysisData
+    from mendel_api.services.data import stored
 
     # The analysis's samples, from its data (#511): the one place samples live.
     with session_scope() as db:
         row = db.get(AnalysisData, ctx.draft_id)
-        kept = row.samples if row else []
-        samples = [str(s["name"]) for s in kept if not s.get("left_out")]
+        samples = [s.name for s in stored.dataset(row).kept]
     return FactsView(
         facts=[FactLine(measurement=f.subject, value=f.value, source=f.origin.value)
                for f in current.facts],

@@ -13,10 +13,12 @@ AI) applied, and what *Check these* finds.
 import re
 import statistics
 from collections import Counter
+from collections.abc import Iterable, Mapping
 from typing import Literal
 
+from comeni_core.data.dataset import Sample
 from comeni_core.diagnostics import coded
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 from mendel_api.services.data import pairing
 
@@ -32,8 +34,13 @@ class Rule(BaseModel):
 
 
 class Fix(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
     kind: Literal["use_file", "leave_out", "keep"]
     sample: str
+    """The sample's identity, so the choice stays with its files."""
+    name: str = ""
+    """What the sample was called when it was made, to show once it is joined to another."""
     file: str | None = None
     """For `use_file`: the file's name in the same folder."""
     measurement: str | None = None
@@ -42,19 +49,18 @@ class Fix(BaseModel):
     reason: str | None = None
 
 
-def validate(fix: Fix, samples: list[dict], unfit: list[str]) -> None:
+def validate(fix: Fix, samples: list[Sample], unfit: list[str]) -> None:
     """A fix that would do nothing is refused here (CLAUDE.md: validate offered ids at the
     receiving boundary): the sample must be one of this data's, and a mate must be a file that
     stands alone beside it."""
-    names = {s["name"]: s for s in samples}
-    if fix.sample not in names:
-        raise ValueError(coded("MI0226", f"there is no sample {fix.sample!r} in this data"))
+    chosen = next((s for s in samples if s.identity == fix.sample), None)
+    if chosen is None:
+        raise ValueError(coded("MI0226", "there is no such sample in this data"))
     if fix.kind == "use_file":
-        lone = {_name(s["files"][0]) for s in samples
-                if len(s["files"]) == 1 and s["name"] != fix.sample}
-        if fix.file not in lone | set(unfit) or len(names[fix.sample]["files"]) != 1:
+        lone = {s.files[0].name for s in samples if len(s.files) == 1 and s is not chosen}
+        if fix.file not in lone | set(unfit) or len(chosen.files) != 1:
             raise ValueError(coded("MI0226", f"{fix.file!r} is not a file standing alone that "
-                                             f"could be {fix.sample}'s mate"))
+                                             f"could be {chosen.name}'s mate"))
     if fix.kind == "keep" and not fix.measurement:
         raise ValueError(coded("MI0226", "say which measured value to keep"))
 
@@ -67,11 +73,13 @@ class Grouped(BaseModel):
 
 class Check(BaseModel):
     sample: str
-    kind: Literal["missing_mate", "odd_fact"]
+    """The sample's identity."""
+    name: str
+    kind: Literal["missing_mate", "odd_fact", "said_otherwise"]
     detail: str
     fixes: list[Fix]
     measurement: str | None = None
-    """For an odd fact: which measurement differs."""
+    """For an odd fact, or one that is not what was said: which measurement differs."""
 
 
 def _compile(pattern: str) -> re.Pattern:
@@ -119,31 +127,34 @@ def _by_default(names: list[str], taken: set[str]) -> Grouped:
     return Grouped(samples=grouped, unfit=[], examples=examples)
 
 
-def group(names: list[str], rule: Rule, fixes: list[Fix],
+def group(names: list[str], rule: Rule, mates: Iterable[tuple[str, str]] = (),
           taken: set[str] | None = None) -> Grouped:
     """One folder's `names` as samples (indexes into `names`, read 1 first), with the files the
-    rule does not fit and the first three fits as examples, and `fixes` applied."""
+    rule does not fit and the first three fits as examples. `mates` are the pairs a person or the AI
+    made: a file standing alone, and the file that is its mate."""
     taken = set() if taken is None else taken
     found = (_by_default(names, taken) if rule.pattern is None
              else _by_pattern(names, rule.pattern, taken))
     samples = dict(found.samples)
     unfit = list(found.unfit)
-    for fix in fixes:
-        if fix.kind != "use_file" or fix.sample not in samples or fix.file not in names:
+    for first, second in mates:
+        if first not in names or second not in names:
             continue
-        extra = names.index(fix.file)
-        donor = next((s for s, files in samples.items() if extra in files and s != fix.sample),
-                     None)
+        extra = names.index(second)
+        to = next((s for s, files in samples.items() if files == [names.index(first)]), None)
+        if to is None or first == second:
+            continue
+        donor = next((s for s, files in samples.items() if extra in files and s != to), None)
         if donor is not None:
             samples[donor] = [i for i in samples[donor] if i != extra]
             if not samples[donor]:
                 del samples[donor]
         unfit = [i for i in unfit if i != extra]
-        files = sorted({*samples.pop(fix.sample), extra}, key=lambda i: _read_order(names[i]))
+        files = sorted({*samples.pop(to), extra}, key=lambda i: _read_order(names[i]))
         stem = pairing._MATE.match(names[files[0]])
         # The pair takes its shared stem, unless another sample here or in another folder has it.
         free = stem and stem["stem"] not in samples and stem["stem"] not in taken
-        name = stem["stem"] if free else fix.sample
+        name = stem["stem"] if free else to
         taken.add(name)
         samples[name] = files
     return Grouped(samples=list(samples.items()), unfit=unfit, examples=found.examples)
@@ -168,11 +179,17 @@ def _read_order(name: str) -> tuple[str, str]:
     return (found["mate"][-1] if found else "", name)
 
 
-def _name(path: str) -> str:
-    return path.rsplit("/", 1)[-1]
+def _leave_out(sample: Sample) -> Fix:
+    return Fix(kind="leave_out", sample=sample.identity, name=sample.name)
 
 
-def _far_from_median(measurement: str, values: list[tuple[str, object]],
+def _odd(sample: Sample, measurement: str, detail: str,
+         kind: Literal["odd_fact", "said_otherwise"] = "odd_fact") -> Check:
+    return Check(sample=sample.identity, name=sample.name, kind=kind, measurement=measurement,
+                 detail=f"{_words(measurement)} is {detail}", fixes=[_leave_out(sample)])
+
+
+def _far_from_median(measurement: str, values: list[tuple[Sample, object]],
                      kept: set[tuple[str, str]]) -> list[Check]:
     numbers = [(s, v) for s, v in values if isinstance(v, int | float) and not isinstance(v, bool)]
     if len(numbers) < 3 or len(numbers) != len(values):
@@ -180,12 +197,10 @@ def _far_from_median(measurement: str, values: list[tuple[str, object]],
     median = statistics.median(v for _, v in numbers)
     if median <= 0:
         return []
-    return [Check(sample=sample, kind="odd_fact", measurement=measurement,
-                  detail=f"{_words(measurement)} is {_plain(value)}; the median is "
-                         f"{_plain(int(median) if median == int(median) else median)}",
-                  fixes=[Fix(kind="leave_out", sample=sample)])
+    shown = _plain(int(median) if median == int(median) else median)
+    return [_odd(sample, measurement, f"{_plain(value)}; the median is {shown}")
             for sample, value in numbers
-            if (sample, measurement) not in kept
+            if (sample.identity, measurement) not in kept
             and (value > median * 10 or value * 10 < median)]
 
 
@@ -194,50 +209,63 @@ def to_check(found: list[Check]) -> int:
     return len({c.sample for c in found})
 
 
-def checks(samples: list[dict], unfit: list[str], fixes: list[Fix] = ()) -> list[Check]:
+def checks(samples: list[Sample], unfit: list[str], fixes: Iterable[Fix] = (),
+           said: Mapping[str, object] | None = None) -> list[Check]:
     """What *Check these* lists: a sample without its mate where most files are in pairs, with
-    the nearby file that looks like it; and a sample whose measured value differs from the one
-    most samples share. Left-out samples are not checked again."""
-    kept = [s for s in samples if not s.get("left_out")]
+    the nearby file that looks like it; a sample whose measured value differs from the one most
+    samples share; and one that measures otherwise than a person said (`said`, by measurement),
+    whose word is used. Left-out samples are not checked again."""
+    said = said or {}
+    kept = [s for s in samples if not s.left_out]
     found: list[Check] = []
     # Paired data: more of its files sit in pairs than alone.
-    paired = sum(len(s["files"]) for s in kept if len(s["files"]) == 2) > sum(
-        len(s["files"]) == 1 for s in kept)
+    paired = sum(len(s.files) for s in kept if len(s.files) == 2) > sum(
+        len(s.files) == 1 for s in kept)
     # Only the kind of data that comes in pairs is missing a mate: a genome among reads is not.
-    paired_kinds = {s.get("type_id") for s in kept if len(s["files"]) == 2}
+    paired_kinds = {s.type_id for s in kept if len(s.files) == 2}
+    offered: set[str] = set()
     if paired:
-        lone = {s["name"]: _name(s["files"][0]) for s in kept
-                if len(s["files"]) == 1 and s.get("type_id") in paired_kinds}
+        lone = [(s, s.files[0].name) for s in kept
+                if len(s.files) == 1 and s.type_id in paired_kinds]
         claimed: set[str] = set()
         # Read 1 first, so two lone halves of one pair are one check, raised on read 1.
-        for sample, file in sorted(lone.items(), key=lambda item: _read_order(item[1])):
+        for sample, file in sorted(lone, key=lambda item: _read_order(item[1])):
             if file in claimed:
                 continue
             mate = pairing._MATE.match(file)
-            nearby = [f for s, f in lone.items() if s != sample and mate
+            nearby = [f for s, f in lone if s is not sample and mate
                       and (other := pairing._MATE.match(f)) and other["stem"] == mate["stem"]
                       and other["mate"][-1] != mate["mate"][-1]]
             nearby += [f for f in unfit if mate and (other := pairing._MATE.match(f))
                        and other["stem"] == mate["stem"]]
             claimed.update(nearby[:1])
-            fixes = [Fix(kind="use_file", sample=sample, file=f) for f in nearby[:1]]
-            found.append(Check(sample=sample, kind="missing_mate",
+            offered.update(nearby[:1])
+            found.append(Check(sample=sample.identity, name=sample.name, kind="missing_mate",
                                detail=f"{file} has no mate" + (f"; {nearby[0]} looks like it"
                                                                if nearby else ""),
-                               fixes=[*fixes, Fix(kind="leave_out", sample=sample)]))
+                               fixes=[*(Fix(kind="use_file", sample=sample.identity,
+                                            name=sample.name, file=f) for f in nearby[:1]),
+                                      _leave_out(sample)]))
     # A lone half, and the file suggested as its mate, differ because they are halves: that is the
     # missing mate, said once, not again as odd facts.
     flagged = {c.sample for c in found} | {
-        s["name"] for s in kept if len(s["files"]) == 1
-        and any(f.file == _name(s["files"][0]) for c in found for f in c.fixes)}
-    measured: dict[str, list[tuple[str, object]]] = {}
+        s.identity for s in kept if len(s.files) == 1 and s.files[0].name in offered}
+    measured: dict[str, list[tuple[Sample, object]]] = {}
     for s in kept:
-        if s["name"] in flagged:
+        if s.identity in flagged:
             continue
-        for fact in s.get("facts", []):
-            measured.setdefault(fact["measurement"], []).append((s["name"], fact.get("value")))
+        for fact in s.facts:
+            measured.setdefault(fact.measurement, []).append((s, fact.value))
     kept_values = {(f.sample, f.measurement) for f in fixes if f.kind == "keep"}
     for measurement, values in sorted(measured.items()):
+        if said.get(measurement) is not None:
+            word = _plain(said[measurement])
+            found += [_odd(sample, measurement, f"{_plain(value)}; you said {word}",
+                           "said_otherwise")
+                      for sample, value in values
+                      if value is not None and _plain(value) != word
+                      and (sample.identity, measurement) not in kept_values]
+            continue
         common, count = Counter(_plain(v) for _, v in values).most_common(1)[0]
         if count <= len(values) / 2:
             # No value most samples share, as with counts: a number ten times above or below
@@ -246,13 +274,8 @@ def checks(samples: list[dict], unfit: list[str], fixes: list[Fix] = ()) -> list
             continue
         if count == len(values):
             continue
-        for sample, value in values:
-            if (sample, measurement) in kept_values:
-                continue  # the person decided this value is fine
-            if _plain(value) != common:
-                found.append(Check(sample=sample, kind="odd_fact", measurement=measurement,
-                                   detail=f"{_words(measurement)} is {_plain(value)}; most "
-                                          f"samples have {common}",
-                                   fixes=[Fix(kind="leave_out", sample=sample)]))
+        found += [_odd(sample, measurement, f"{_plain(value)}; most samples have {common}")
+                  for sample, value in values
+                  # The person decided a kept value is fine.
+                  if (sample.identity, measurement) not in kept_values and _plain(value) != common]
     return found
-

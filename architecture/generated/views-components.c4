@@ -251,7 +251,7 @@ views {
       group 'What it starts' {
         include comeni.app.mendel_api.agent_seam, comeni.app.mendel_api.data, comeni.app.mendel_api.forge, comeni.app.mendel_api.gates, comeni.app.mendel_api.registry, comeni.app.mendel_api.retention, comeni.lib.comeni_core.settings, comeni.lib.mendel_forge.catalogue
       }
-      include comeni.app.mendel_api.drafts, comeni.app.mendel_api.pipeline_build, comeni.lib.comeni_core.archive, comeni.lib.comeni_core.artifact, comeni.lib.comeni_core.declared, comeni.lib.comeni_core.egress, comeni.lib.comeni_core.plan, comeni.lib.mendel_forge.pieces, comeni.lib.mendel_forge.proposals, comeni.lib.mendel_forge.publishing, comeni.lib.mendel_forge.state, comeni.lib.mendel_forge.testing, comeni.lib.mendel_forge.workshop
+      include comeni.app.mendel_api.drafts, comeni.app.mendel_api.pipeline_build, comeni.lib.comeni_core.archive, comeni.lib.comeni_core.artifact, comeni.lib.comeni_core.data, comeni.lib.comeni_core.declared, comeni.lib.comeni_core.egress, comeni.lib.comeni_core.plan, comeni.lib.mendel_forge.pieces, comeni.lib.mendel_forge.proposals, comeni.lib.mendel_forge.publishing, comeni.lib.mendel_forge.state, comeni.lib.mendel_forge.testing, comeni.lib.mendel_forge.workshop
     }
     group 'Libraries it uses' {
       include comeni.lib.comeni_ai, comeni.lib.comeni_flow, comeni.lib.comeni_inspect, comeni.lib.comeni_vendor, comeni.lib.mendel_authoring, comeni.lib.mendel_compiler, comeni.lib.mendel_resolver

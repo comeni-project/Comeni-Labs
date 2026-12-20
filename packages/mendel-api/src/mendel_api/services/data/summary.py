@@ -4,6 +4,7 @@ comes from what this data measured, never from a list kept for reads."""
 
 from statistics import median
 
+from comeni_core.data.dataset import Sample
 from pydantic import BaseModel
 
 from mendel_api.services.data.facts import derive
@@ -63,11 +64,11 @@ def _size(total: int) -> str:
     return f"{total:.1f} TB"
 
 
-def summary(samples: list[dict], files: int, size: int) -> Summary:
+def summary(samples: list[Sample], files: int, size: int) -> Summary:
     """The analysis at a glance. `files` and `size` are the listed files' count and total size,
     counted where they are stored rather than read in here (#592)."""
-    kept = [s for s in samples if not s.get("left_out")]
-    kinds = {s.get("type_id") for s in kept if s.get("type_id")}
+    kept = [s for s in samples if not s.left_out]
+    kinds = {s.type_id for s in kept if s.type_id}
     tiles = [
         Tile(label="Samples", value=str(len(kept)),
              hint=f"{len(samples) - len(kept)} left out" if len(samples) > len(kept) else None),
@@ -77,11 +78,11 @@ def summary(samples: list[dict], files: int, size: int) -> Summary:
     ]
     numeric: dict[str, list[SampleValue]] = {}
     for s in kept:
-        for fact in s.get("facts", []):
-            value = fact.get("value")
+        for fact in s.facts:
+            value = fact.value
             if isinstance(value, (int, float)) and not isinstance(value, bool):
-                numeric.setdefault(fact["measurement"], []).append(
-                    SampleValue(sample=s["name"], value=value))
+                numeric.setdefault(fact.measurement, []).append(
+                    SampleValue(sample=s.name, value=value))
     compare = [CompareBy(measurement=m, label=label(m), unit=_unit(m), values=values,
                          median=median(v.value for v in values))
                for m, values in sorted(numeric.items()) if len(values) == len(kept)]

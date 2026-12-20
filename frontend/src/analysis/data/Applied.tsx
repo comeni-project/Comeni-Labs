@@ -39,7 +39,7 @@ export function Applied({ data, onKeep, onUndo, busy = false, pendingFix }: {
 }
 
 function describe(fix: DataFix): string {
-  if (fix.kind === "use_file") return `${fix.file} used as ${fix.sample}'s mate`;
-  if (fix.kind === "keep") return `${fix.sample}'s ${fix.measurement} kept as it is`;
-  return `${fix.sample} left out`;
+  if (fix.kind === "use_file") return `${fix.file} used as ${fix.name}'s mate`;
+  if (fix.kind === "keep") return `${fix.name}'s ${fix.measurement} kept as it is`;
+  return `${fix.name} left out`;
 }

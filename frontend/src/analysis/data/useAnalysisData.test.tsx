@@ -16,10 +16,10 @@ it("blocks twenty rapid clicks until the first choice is saved, then unlocks", a
   const { result } = renderHook(() => useAnalysisData("d"), { wrapper: ({ children }: { children: ReactNode }) =>
     <QueryClientProvider client={client}>{children}</QueryClientProvider> });
   await waitFor(() => expect(result.current.data).toBeTruthy());
-  act(() => { for (let i = 0; i < 20; i++) result.current.fix({ kind: "leave_out", sample: "L17_R1", by: "you", reason: null, file: null, measurement: null }); });
+  act(() => { for (let i = 0; i < 20; i++) result.current.fix({ kind: "leave_out", sample: "id-L17_R1", name: "L17_R1", by: "you", reason: null, file: null, measurement: null }); });
   await waitFor(() => expect(fetch.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(1));
   expect(result.current.busy).toBe(true);
-  expect(result.current.pendingFix).toBe("sample:L17_R1");
+  expect(result.current.pendingFix).toBe("sample:id-L17_R1");
   await act(async () => finish(response(1)));
   await waitFor(() => expect(result.current.busy).toBe(false));
   expect(result.current.pendingFix).toBeNull();

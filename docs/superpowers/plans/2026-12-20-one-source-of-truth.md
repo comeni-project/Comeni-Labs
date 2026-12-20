@@ -74,10 +74,10 @@ clean and the operator says so.
 - Create `comeni_core/data/`: the three classes, `SampleKey`, `stamp`. The scan makes a `Dataset`;
   labels, fixes and left-out marks hold sample identities. A migration moves today's labels.
 - The samplesheet carries keys; `main.nf` refuses an unsafe one.
-- [ ] Tests with the awkward data: labels follow when folders change; a link keeps its own name; a
+- [x] Tests with the awkward data: labels follow when folders change; a link keeps its own name; a
   failed scan keeps the last dataset; no name reaches a script; a changed file is named and stops the
   run; stated and measured values compared for each sample (D4).
-- [ ] Implement, commit.
+- [x] Implement, commit.
 
 ### Task 6: `Placement` (D1, D9, D11, D12)
 - Create `wiener_core/placement.py`: the plan. Each runner becomes a `Destination` that delivers one
@@ -138,3 +138,9 @@ Then #672, which needs a record that can be trusted, and the first case study.
   was saved is what is sent; it used to be emitted again on the way.
 - **Task 4.** `differences` stays, as the words for a difference. Whether there is one is asked of
   the emitted bytes.
+- **Task 5.** A sample's identity is where its files are and what they were found as, without their
+  stamps: a sequencing run repeated into the same file is the same sample, and another dataset.
+- **Task 5.** A label whose sample is only absent is kept, so it returns when its folder is ticked
+  again.
+- **Task 5.** The one `Fact` of a sample is `comeni_core.data.fact.Fact`, made here because `Sample`
+  holds it. Task 12 has the other fact classes.

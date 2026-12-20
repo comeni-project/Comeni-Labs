@@ -4,49 +4,59 @@ params, never in a pipeline** (invariant 15)."""
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from comeni_core.data.dataset import DataFile, Reference, Sample
+from comeni_core.data.fact import Fact
+from pydantic import BaseModel
 
-from mendel_api.authoring.types import SampleFact
 from mendel_api.services.data.rule import Check, Fix, Rule
 from mendel_api.services.data.summary import Summary
 
 
-class ScannedFile(BaseModel):
-    """One file in a ticked folder, and what it turned out to be."""
+class ListedFile(BaseModel):
+    """One file in a ticked folder, as the scan stores it, and what it turned out to be."""
 
-    path: str
-    name: str
-    size: int
+    file: DataFile
     sample: str | None = None
-    """The sample it was paired into."""
+    """The identity of the sample it was paired into."""
     recognised: str | None = None
     """The data type measuring recognised it as; `None` when nothing read it."""
     used_as: Literal["reference", "candidate"] | None = None
     """What it is for when it is not a sample's: a reference, or a candidate for one (it sits in
     a folder named for references, so it is offered on Data → References, not made a sample)."""
+
+
+class ScannedFile(BaseModel):
+    """A listed file as the Files page shows it."""
+
+    path: str
+    name: str
+    size: int
+    sample: str | None = None
+    """The name of the sample it was paired into."""
+    recognised: str | None = None
+    used_as: Literal["reference", "candidate"] | None = None
     left_out: bool = False
     """Its sample is left out of the analysis, so nothing uses it (#535)."""
 
 
 class DataSample(BaseModel):
-    """One sample: its files (paths, read 1 first) and what was measured on it."""
+    """One sample as the Data pages show it: its files (paths, read 1 first) and what was measured
+    on it. Choices and labels are sent back by `id`, which is its files; its name is only shown."""
 
-    name: str = Field(min_length=1, max_length=200)
-    """At most 200, as `SampleName`: a longer name could reach no door a sample may cross (#505)."""
+    id: str
+    name: str
+    key: str
+    """What the pipeline and its output files call it."""
     files: list[str]
     outcome: str
     type_id: str | None = None
-    facts: list[SampleFact] = []
+    facts: list[Fact] = []
     left_out: bool = False
 
-
-class StoredSample(DataSample):
-    """A sample as the scan stores it: with the key its facts were measured under (#570).
-
-    **Never shown.** Views build `DataSample` from the stored row, which drops `key`; it is a
-    digest, not the stats it was made from, and it is not logged."""
-
-    key: str | None = None
+    @classmethod
+    def of(cls, sample: Sample) -> "DataSample":
+        return cls(id=sample.identity, files=sample.paths, **sample.model_dump(
+            include={"name", "key", "outcome", "type_id", "facts", "left_out"}))
 
 
 class Scan(BaseModel):
@@ -57,21 +67,27 @@ class Scan(BaseModel):
     examples: list[tuple[str, str, str | None]] = []
     """The first three files the rule fitted: file, sample, read."""
     finished_at: str | None = None
-    """When the scan finished, so the page can say how fresh the data is."""
+    """When the last scan that finished well did, so the page can say how fresh the data is. A scan
+    that failed leaves it, and the samples, as they were."""
+    read: list[str] | None = None
+    """The folders that scan read. `None` before 0.0.5."""
 
 
-class Reference(BaseModel):
-    """A study-wide file (a genome, an annotation), named with its type by the person."""
+class ReferenceView(BaseModel):
+    """A study-wide file (a genome, an annotation) as the Data pages show it."""
 
     path: str
     name: str
     type_id: str
     origin: Literal["you", "ai"] = "you"
     reason: str | None = None
-    facts: list[SampleFact] = []
+    facts: list[Fact] = []
     measured: bool = True
-    """`False` for a cloud reference added by hand (#653): Mendel's API never calls Wiener, so
-    the scan the route starts measures it in the worker."""
+
+    @classmethod
+    def of(cls, reference: Reference) -> "ReferenceView":
+        return cls(path=reference.file.at, name=reference.file.name,
+                   **reference.model_dump(exclude={"file"}))
 
 
 class RuleResult(BaseModel):
@@ -94,8 +110,9 @@ class AnalysisDataView(BaseModel):
     rule_result: RuleResult = RuleResult()
     checks: list[Check] = []
     fixes: list[Fix] = []
-    references: list[Reference] = []
+    references: list[ReferenceView] = []
     columns: dict[str, dict[str, str]] = {}
+    """A person's columns: `{column: {sample id: value}}`."""
     summary: Summary = Summary()
 
 

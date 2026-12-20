@@ -72,7 +72,7 @@ export function Send({ draftId, kept }: { draftId: string; kept: boolean }) {
   const files = kept_.reduce((n, s) => n + s.files.length, 0) + refs.length;
   const gone = missing.filter((x) => x.why.startsWith("file not found"));
   // One entry a sample: a sample odd in two measurements is one to check.
-  const odd = [...new Map((data.data?.checks ?? []).filter((c) => !out.some((s) => s.name === c.sample))
+  const odd = [...new Map((data.data?.checks ?? []).filter((c) => !out.some((s) => s.id === c.sample))
     .map((c) => [c.sample, c])).values()];
   const length = kept_[0]?.facts.find((f) => f.measurement === "read_length")?.value;
   const asked = Math.max(0, ...(before.data?.rows ?? []).map((r) => r.memory_asked_bytes ?? 0));
@@ -90,7 +90,7 @@ export function Send({ draftId, kept }: { draftId: string; kept: boolean }) {
         }))),
     gone.length ? { key: "files", state: "fail", title: "Some files are gone", detail: gone.map((g) => g.why.replace("file not found: ", "")).join(", "), fix: { to: `${base}/data/files`, words: "Open Files" } }
       : { key: "files", state: "ok", title: `All ${files} files are there`, detail: "Read just now, where they are" },
-    odd.length ? { key: "agree", state: "warn", title: `${odd.length} ${odd.length === 1 ? "sample" : "samples"} to check`, detail: odd.map((c) => c.sample).join(", "), fix: { to: `${base}/data`, words: "Check in Data" } }
+    odd.length ? { key: "agree", state: "warn", title: `${odd.length} ${odd.length === 1 ? "sample" : "samples"} to check`, detail: odd.map((c) => c.name).join(", "), fix: { to: `${base}/data`, words: "Check in Data" } }
       : { key: "agree", state: "ok", title: "Samples agree", detail: length ? `Same read length (${String(length)}) and pairing` : `${kept_.length} read alike` },
     open.length ? { key: "values", state: "fail", title: `${open.length} ${open.length === 1 ? "setting needs" : "settings need"} a value`, detail: open.map((o) => `${o.name}, on ${o.step}`).join("; "), fix: { to: `${base}/build`, words: "Set in Build" } }
       : { key: "values", state: "ok", title: "No setting needs a value", detail: `${steps.reduce((n, s) => n + s.settings.length, 0)} settled` },
@@ -167,7 +167,7 @@ export function Send({ draftId, kept }: { draftId: string; kept: boolean }) {
                         <span className="text-[13.5px] text-ink"><b>{mine.length} {mine.length === 1 ? "sample" : "samples"}</b>, {mine.reduce((n, s) => n + s.files.length, 0)} files</span>
                         <span className="flex flex-wrap gap-[6px]">
                           {mine.map((s) => (
-                            <span key={s.name} className="px-2 py-[2px] rounded-control bg-surface-2 border border-line font-data text-[11.5px] text-ink">{s.name}</span>
+                            <span key={s.id} className="px-2 py-[2px] rounded-control bg-surface-2 border border-line font-data text-[11.5px] text-ink">{s.name}</span>
                           ))}
                         </span>
                         {out.length > 0 && (

@@ -1312,7 +1312,8 @@ export interface paths {
         get?: never;
         /**
          * Set one sample's value in a column
-         * @description One cell, so two cells edited one after the other both stand.
+         * @description One cell, so two cells edited one after the other both stand. `sample` is the sample's id:
+         *     what is typed stays with its files.
          */
         put: operations["setDataCell"];
         post?: never;
@@ -2505,7 +2506,7 @@ export interface components {
              * References
              * @default []
              */
-            references: components["schemas"]["Reference"][];
+            references: components["schemas"]["ReferenceView"][];
             /**
              * Columns
              * @default {}
@@ -2702,7 +2703,7 @@ export interface components {
              * Facts
              * @default []
              */
-            facts: components["schemas"]["Fact"][];
+            facts: components["schemas"]["KnownFact"][];
             /**
              * Inputs
              * @default []
@@ -3127,11 +3128,13 @@ export interface components {
         Check: {
             /** Sample */
             sample: string;
+            /** Name */
+            name: string;
             /**
              * Kind
              * @enum {string}
              */
-            kind: "missing_mate" | "odd_fact";
+            kind: "missing_mate" | "odd_fact" | "said_otherwise";
             /** Detail */
             detail: string;
             /** Fixes */
@@ -3435,11 +3438,16 @@ export interface components {
         };
         /**
          * DataSample
-         * @description One sample: its files (paths, read 1 first) and what was measured on it.
+         * @description One sample as the Data pages show it: its files (paths, read 1 first) and what was measured
+         *     on it. Choices and labels are sent back by `id`, which is its files; its name is only shown.
          */
         DataSample: {
+            /** Id */
+            id: string;
             /** Name */
             name: string;
+            /** Key */
+            key: string;
             /** Files */
             files: string[];
             /** Outcome */
@@ -3450,7 +3458,7 @@ export interface components {
              * Facts
              * @default []
              */
-            facts: components["schemas"]["SampleFact"][];
+            facts: components["schemas"]["Fact"][];
             /**
              * Left Out
              * @default false
@@ -3866,35 +3874,20 @@ export interface components {
         };
         /**
          * Fact
-         * @description One thing gathering learned, and who it came from. Nothing is guessed (protocol rule 5).
+         * @description One thing measured on one sample or reference.
          */
         Fact: {
-            kind: components["schemas"]["FactKind"];
-            /** Subject */
-            subject: string;
+            /** Measurement */
+            measurement: string;
             /** Value */
-            value?: number | boolean | string | null | (number | boolean | string | null)[];
-            /**
-             * States
-             * @default []
-             */
-            states: string[];
-            source: components["schemas"]["FactSource"];
-            /** Sample */
-            sample?: string | null;
+            value?: number | boolean | string | null;
+            /** Coverage */
+            coverage?: ("head" | "all") | null;
             /**
              * Pieces
              * @default []
              */
             pieces: string[];
-            /** Evidence */
-            evidence?: {
-                [key: string]: number;
-            } | null;
-            /** Coverage */
-            coverage?: ("head" | "all") | null;
-            /** Heard */
-            heard?: string | null;
         };
         /** FactHistoryEntry */
         FactHistoryEntry: {
@@ -4047,6 +4040,11 @@ export interface components {
             kind: "use_file" | "leave_out" | "keep";
             /** Sample */
             sample: string;
+            /**
+             * Name
+             * @default
+             */
+            name: string;
             /** File */
             file?: string | null;
             /** Measurement */
@@ -4507,6 +4505,38 @@ export interface components {
          * @enum {string}
          */
         Kind: "choice" | "text" | "number" | "toggle" | "secret" | "readonly" | "model" | "collection";
+        /**
+         * KnownFact
+         * @description One thing gathering learned, and who it came from. Nothing is guessed (protocol rule 5).
+         */
+        KnownFact: {
+            kind: components["schemas"]["FactKind"];
+            /** Subject */
+            subject: string;
+            /** Value */
+            value?: number | boolean | string | null | (number | boolean | string | null)[];
+            /**
+             * States
+             * @default []
+             */
+            states: string[];
+            source: components["schemas"]["FactSource"];
+            /** Sample */
+            sample?: string | null;
+            /**
+             * Pieces
+             * @default []
+             */
+            pieces: string[];
+            /** Evidence */
+            evidence?: {
+                [key: string]: number;
+            } | null;
+            /** Coverage */
+            coverage?: ("head" | "all") | null;
+            /** Heard */
+            heard?: string | null;
+        };
         /** LastSweep */
         LastSweep: {
             /**
@@ -5517,10 +5547,10 @@ export interface components {
             tests: string[];
         };
         /**
-         * Reference
-         * @description A study-wide file (a genome, an annotation), named with its type by the person.
+         * ReferenceView
+         * @description A study-wide file (a genome, an annotation) as the Data pages show it.
          */
-        Reference: {
+        ReferenceView: {
             /** Path */
             path: string;
             /** Name */
@@ -5539,7 +5569,7 @@ export interface components {
              * Facts
              * @default []
              */
-            facts: components["schemas"]["SampleFact"][];
+            facts: components["schemas"]["Fact"][];
             /**
              * Measured
              * @default true
@@ -5826,23 +5856,6 @@ export interface components {
                 [key: string]: unknown;
             };
         };
-        /**
-         * SampleFact
-         * @description One fact measured on one uploaded sample (#466).
-         */
-        SampleFact: {
-            /** Measurement */
-            measurement: string;
-            /** Value */
-            value?: number | boolean | string | null;
-            /** Coverage */
-            coverage?: ("head" | "all") | null;
-            /**
-             * Pieces
-             * @default []
-             */
-            pieces: string[];
-        };
         /** SampleValue */
         SampleValue: {
             /** Sample */
@@ -5926,10 +5939,12 @@ export interface components {
             ][];
             /** Finished At */
             finished_at?: string | null;
+            /** Read */
+            read?: string[] | null;
         };
         /**
          * ScannedFile
-         * @description One file in a ticked folder, and what it turned out to be.
+         * @description A listed file as the Files page shows it.
          */
         ScannedFile: {
             /** Path */

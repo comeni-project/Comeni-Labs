@@ -23,7 +23,7 @@ from fastapi import APIRouter, HTTPException, status
 from fastapi.responses import StreamingResponse
 from mendel_api import identity
 from mendel_api.authoring.canvas import CanvasFrame
-from mendel_api.authoring.types import Fact, Prose, TurnState
+from mendel_api.authoring.types import KnownFact, Prose, TurnState
 from mendel_api.db import session_scope
 from mendel_api.models import PipelineAuthoringSession
 from mendel_api.refusals import REFUSES
@@ -229,7 +229,7 @@ class AuthoringSessionView(BaseModel):
     draft_id: str
     name: str
     goal: Goal | None
-    facts: list[Fact] = []
+    facts: list[KnownFact] = []
     inputs: list[InputDecision] = []
     fact_subjects: list[str] = []
     decision_revision: int = 0

@@ -8,7 +8,7 @@ no row, a column skipped and why.
 
 import csv
 import io
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable
 
 from comeni_core.diagnostics import coded
 from pydantic import BaseModel
@@ -50,7 +50,7 @@ class SheetReport(BaseModel):
 
 class Joined(BaseModel):
     columns: dict[str, dict[str, str]]
-    """Every column after the join: the existing ones, with the sheet's merged in."""
+    """The sheet's columns: `{column: {sample name: value}}`."""
     report: SheetReport
 
 
@@ -90,8 +90,7 @@ def _matcher(samples: Iterable[str]):
     return match
 
 
-def join(text: str, *, samples: Iterable[str], measured: set[str],
-         columns: Mapping[str, Mapping[str, str]]) -> Joined:
+def join(text: str, *, samples: Iterable[str], measured: set[str]) -> Joined:
     samples = list(samples)
     rows = _rows(text)
     header = [h.strip() for h in rows[0]]
@@ -114,7 +113,7 @@ def join(text: str, *, samples: Iterable[str], measured: set[str],
         raise NoneMatched(coded("MI0229", f"no name in the column {header[key]!r} is a sample of "
                                           "this analysis"))
 
-    merged = {name: dict(values) for name, values in columns.items()}
+    merged: dict[str, dict[str, str]] = {}
     joined: list[str] = []
     skipped: list[Skipped] = []
     seen: set[str] = set()
@@ -133,7 +132,7 @@ def join(text: str, *, samples: Iterable[str], measured: set[str],
         if not values:
             skipped.append(Skipped(column=name, reason="no value for any matched sample"))
             continue
-        merged[name] = {**merged.get(name, {}), **values}
+        merged[name] = values
         joined.append(name)
 
     return Joined(columns=merged, report=SheetReport(

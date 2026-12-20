@@ -128,6 +128,7 @@ async def data_scanned(draft_id: str) -> None:
     the references, and it heard none of it, so Build stayed empty. A reading it already heard
     is not said again; once a pipeline is built, `rebuild_for_data` keeps it current instead."""
     from mendel_api.models import AnalysisData
+    from mendel_api.services.data import stored
 
     session_id, heard = _waiting_for_data(draft_id), None
     if session_id is None:
@@ -137,10 +138,10 @@ async def data_scanned(draft_id: str) -> None:
         session_id, heard = told
     with session_scope() as db:
         row = db.get(AnalysisData, draft_id)
-        samples = [s for s in (row.samples if row else []) if not s.get("left_out")]
-        references = sorted(r["type_id"] for r in (row.references if row else []))
-    kinds = sorted({s.get("type_id") or "unrecognised" for s in samples})
-    measured = sorted({f["measurement"] for s in samples for f in s.get("facts", [])})
+        data = stored.dataset(row)
+    samples, references = data.kept, sorted(r.type_id for r in data.references)
+    kinds = sorted({s.type_id or "unrecognised" for s in samples})
+    measured = sorted({f.measurement for s in samples for f in s.facts})
     reading = (f"{len(samples)} sample{'' if len(samples) == 1 else 's'} "
                f"({', '.join(kinds) or 'none'})")
     reading += f"; measured {', '.join(measured)}" if measured else ""

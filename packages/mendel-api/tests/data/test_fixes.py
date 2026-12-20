@@ -4,7 +4,7 @@ data and applied on every scan."""
 from mendel_api.services import decisions
 from mendel_api.services.data import scan as scanning
 from mendel_api_tests.building import clean as clean  # noqa: F401
-from mendel_api_tests.data import PAIR, draft, pairs, tick, view
+from mendel_api_tests.data import PAIR, draft, ids, pairs, sample, tick, view
 
 
 def folder_with_a_stray_mate(root):
@@ -23,7 +23,7 @@ def test_the_view_lists_the_rule_its_examples_and_the_checks(clean, client, root
     assert got["rule_result"]["samples"] == 4 and got["rule_result"]["unfit"] == 0
     assert got["rule_result"]["examples"][0] == ["Y1_R1.fq.gz", "Y1", "1"]
     [check] = got["checks"]
-    assert check["kind"] == "missing_mate" and check["sample"] == "Y4_R1"
+    assert check["kind"] == "missing_mate" and check["name"] == "Y4_R1"
 
 
 def test_a_persons_rule_is_tagged_you_and_unconfirmed_until_confirm(clean, client, root):
@@ -57,7 +57,8 @@ def test_use_file_fix_pairs_the_mate_and_survives_a_rescan(clean, client, root):
     tick(client, d, folder_with_a_stray_mate(root))
     scanning.scan(d, who="ana")
     got = client.post(
-        f"/api/data/{d}/fixes", json={"kind": "use_file", "sample": "Y4_R1", "file": "Y4_2.fq.gz"}
+        f"/api/data/{d}/fixes",
+        json={"kind": "use_file", "sample": ids(client, d)["Y4_R1"], "file": "Y4_2.fq.gz"}
     )
     assert got.status_code == 200, got.text
     scanning.scan(d, who="ana")
@@ -72,8 +73,9 @@ def test_leave_out_keeps_the_sample_listed_but_out_of_the_facts(clean, client, r
     d = draft(client)
     tick(client, d, folder_with_a_stray_mate(root))
     scanning.scan(d, who="ana")
-    client.post(f"/api/data/{d}/fixes", json={"kind": "leave_out", "sample": "Y4_R1"})
-    client.post(f"/api/data/{d}/fixes", json={"kind": "leave_out", "sample": "Y4_2"})
+    who = ids(client, d)
+    client.post(f"/api/data/{d}/fixes", json={"kind": "leave_out", "sample": who["Y4_R1"]})
+    client.post(f"/api/data/{d}/fixes", json={"kind": "leave_out", "sample": who["Y4_2"]})
     scanning.scan(d, who="ana")
     after = view(client, d)
     out = {s["name"]: s["left_out"] for s in after["samples"]}
@@ -98,7 +100,8 @@ def test_a_fix_uses_saved_measurements_without_queueing_or_reading_files(
     monkeypatch.setattr(LocalFile, "head", unexpected)
     before = view(client, d)
     for _ in range(5):
-        got = client.post(f"/api/data/{d}/fixes", json={"kind": "leave_out", "sample": "Y1"})
+        got = client.post(f"/api/data/{d}/fixes",
+                          json={"kind": "leave_out", "sample": ids(client, d)["Y1"]})
         assert got.status_code == 200, got.text
     after = got.json()
     assert after["scan"] == before["scan"]
@@ -120,8 +123,9 @@ def test_pairing_and_undo_read_only_the_affected_sample(clean, client, root, mon
     )
     client.queued.clear()
     before = view(client, d)
+    half = ids(client, d)["Y4_R1"]
     got = client.post(
-        f"/api/data/{d}/fixes", json={"kind": "use_file", "sample": "Y4_R1", "file": "Y4_2.fq.gz"}
+        f"/api/data/{d}/fixes", json={"kind": "use_file", "sample": half, "file": "Y4_2.fq.gz"}
     )
     assert got.status_code == 200, got.text
     assert set(read) == {"Y4_R1.fastq.gz", "Y4_2.fq.gz"} and len(read) == 2
@@ -129,7 +133,7 @@ def test_pairing_and_undo_read_only_the_affected_sample(clean, client, root, mon
     assert any(s["name"] == "Y4" and len(s["files"]) == 2 for s in got.json()["samples"])
     # A retry still names the original singleton, which no longer exists, and is a no-op.
     repeat = client.post(
-        f"/api/data/{d}/fixes", json={"kind": "use_file", "sample": "Y4_R1", "file": "Y4_2.fq.gz"}
+        f"/api/data/{d}/fixes", json={"kind": "use_file", "sample": half, "file": "Y4_2.fq.gz"}
     )
     assert repeat.status_code == 200 and len(repeat.json()["fixes"]) == 1 and len(read) == 2
     read.clear()
@@ -143,7 +147,7 @@ def test_a_fix_can_be_undone(clean, client, root):
     d = draft(client)
     tick(client, d, pairs(root / "a", "Y1", "Y2"))
     scanning.scan(d, who="ana")
-    client.post(f"/api/data/{d}/fixes", json={"kind": "leave_out", "sample": "Y1"})
+    client.post(f"/api/data/{d}/fixes", json={"kind": "leave_out", "sample": ids(client, d)["Y1"]})
     scanning.scan(d, who="ana")
     assert [s["left_out"] for s in view(client, d)["samples"]] == [True, False]
     undone = client.delete(f"/api/data/{d}/fixes/0")
@@ -177,7 +181,7 @@ def test_a_left_out_samples_files_say_so(clean, client, root):
     d = draft(client)
     tick(client, d, pairs(root / "a", "Y1", "Y2"))
     scanning.scan(d, who="ana")
-    client.post(f"/api/data/{d}/fixes", json={"kind": "leave_out", "sample": "Y1"})
+    client.post(f"/api/data/{d}/fixes", json={"kind": "leave_out", "sample": ids(client, d)["Y1"]})
     scanning.scan(d, who="ana")
     files = client.get(f"/api/data/{d}/files").json()["files"]
     assert files and {f["sample"]: f["left_out"] for f in files} == {"Y1": True, "Y2": False}
@@ -211,7 +215,8 @@ def test_a_fix_for_a_sample_that_is_not_there_is_refused(clean, client, root):
     refused = client.post(f"/api/data/{d}/fixes", json={"kind": "leave_out", "sample": "nope"})
     assert refused.status_code in (400, 422) and "MI0226" in refused.text
     wrong_file = client.post(
-        f"/api/data/{d}/fixes", json={"kind": "use_file", "sample": "Y4_R1", "file": "Y1_R1.fq.gz"}
+        f"/api/data/{d}/fixes",
+        json={"kind": "use_file", "sample": ids(client, d)["Y4_R1"], "file": "Y1_R1.fq.gz"}
     )
     assert wrong_file.status_code in (400, 422) and "MI0226" in wrong_file.text
 
@@ -220,7 +225,7 @@ def test_the_route_records_every_fix_as_the_persons(clean, client, root):
     d = stray(client, root)
     got = client.post(
         f"/api/data/{d}/fixes",
-        json={"kind": "leave_out", "sample": "Y1", "by": "ai", "reason": "forged"},
+        json={"kind": "leave_out", "sample": ids(client, d)["Y1"], "by": "ai", "reason": "forged"},
     )
     assert got.json()["fixes"][0]["by"] == "you" and got.json()["fixes"][0]["reason"] is None
 
@@ -229,18 +234,10 @@ def test_keeping_an_odd_value_dismisses_its_check(clean, client, root):
     """Checkpoint C, 9: 'Keep it' — the person decided the value is fine."""
     from mendel_api.services.data.rule import Fix, checks
 
-    samples = [
-        {
-            "name": n,
-            "files": ["a", "b"],
-            "type_id": "fastq.reads",
-            "left_out": False,
-            "facts": [{"measurement": "read_length", "value": v}],
-        }
-        for n, v in (("Y1", 101), ("Y2", 101), ("Y3", 50))
-    ]
-    assert [c.sample for c in checks(samples, [])] == ["Y3"]
-    keep = Fix(kind="keep", sample="Y3", measurement="read_length")
+    samples = [sample(n, [f"/d/{n}_1", f"/d/{n}_2"], read_length=v)
+               for n, v in (("Y1", 101), ("Y2", 101), ("Y3", 50))]
+    assert [c.name for c in checks(samples, [])] == ["Y3"]
+    keep = Fix(kind="keep", sample=samples[2].identity, measurement="read_length")
     assert checks(samples, [], [keep]) == []
 
 
@@ -248,9 +245,11 @@ def test_a_cell_is_set_on_its_own(clean, client, root):
     """Checkpoint C, 5: two cells edited one after the other keep both."""
     d = stray(client, root)
     client.put(f"/api/data/{d}/columns", json={"name": "condition", "values": {}})
-    client.put(f"/api/data/{d}/columns/condition/Y1", json={"value": "treated"})
-    got = client.put(f"/api/data/{d}/columns/condition/Y2", json={"value": "control"}).json()
-    assert got["columns"] == {"condition": {"Y1": "treated", "Y2": "control"}}
+    who = ids(client, d)
+    client.put(f"/api/data/{d}/columns/condition/{who['Y1']}", json={"value": "treated"})
+    got = client.put(f"/api/data/{d}/columns/condition/{who['Y2']}",
+                     json={"value": "control"}).json()
+    assert got["columns"] == {"condition": {who["Y1"]: "treated", who["Y2"]: "control"}}
 
 
 def test_read_again_rescans_and_a_scan_says_when(clean, client, root):

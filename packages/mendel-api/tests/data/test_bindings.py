@@ -6,9 +6,9 @@ from pathlib import Path
 
 from comeni_core import yaml_strict
 from comeni_core.artifact.pipeline import InputForm, Pipeline
-from mendel_api.services.data.bindings import bind
+from mendel_api.services.data import bindings
 from mendel_api_tests.building import clean as clean  # noqa: F401
-from mendel_api_tests.data import draft, pairs, tick
+from mendel_api_tests.data import dataset, draft, pairs, reference, sample, tick
 from support.paths import ROOT
 
 RNASEQ = Pipeline.model_validate(
@@ -27,14 +27,8 @@ def files(tmp_path, *names):
     return out
 
 
-def sample(name, paths, type_id="fastq.reads", left_out=False, **facts):
-    return {"name": name, "files": paths, "outcome": "measured", "type_id": type_id,
-            "left_out": left_out,
-            "facts": [{"measurement": k, "value": v} for k, v in facts.items()]}
-
-
-def reference(path, type_id):
-    return {"path": path, "name": Path(path).name, "type_id": type_id, "origin": "you"}
+def bind(pipeline, samples, references, columns=None):
+    return bindings.bind(pipeline, dataset(samples, references, columns))
 
 
 def test_a_direct_pipeline_stages_its_kept_samples_and_names_its_references(tmp_path):
@@ -68,8 +62,9 @@ def test_unanswered_channel_is_missing_with_its_type(tmp_path):
 
 def test_deleted_file_after_scan_is_missing_not_sent(tmp_path):
     y1 = files(tmp_path, "Y1_R1.fq", "Y1_R2.fq")
+    read = [sample("Y1", y1)]
     Path(y1[1]).unlink()
-    got = bind(RNASEQ, [sample("Y1", y1)], [])
+    got = bind(RNASEQ, read, [])
     [gone] = [m for m in got.missing if m.channel == "reads"]
     assert "Y1_R2.fq" in gone.why and "input" not in got.params
 

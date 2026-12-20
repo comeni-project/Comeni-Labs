@@ -1,6 +1,6 @@
 """The gap engine: what an analysis still needs, computed from the registry, not by a model."""
 
-from mendel_api.authoring.types import Fact, FactKind, FactSource
+from mendel_api.authoring.types import FactKind, FactSource, KnownFact
 from mendel_api.services import gaps as g
 from mendel_api.services import registry
 
@@ -23,8 +23,8 @@ def test_gene_counts_needs_reads_a_genome_an_annotation_and_the_facts_rules_read
 
 def test_a_fact_removes_its_gap_and_an_open_one_is_not_asked_again():
     facts = [
-        Fact(kind=FactKind.INPUT, subject="genome.fasta", source=FactSource.PERSON_SAID),
-        Fact(kind=FactKind.MEASUREMENT, subject="read_length", source=FactSource.OPEN),
+        KnownFact(kind=FactKind.INPUT, subject="genome.fasta", source=FactSource.PERSON_SAID),
+        KnownFact(kind=FactKind.MEASUREMENT, subject="read_length", source=FactSource.OPEN),
     ]
     subjects = {gap.subject for gap in g.gaps(["counts.matrix"], facts, registry.stack())}
     assert "genome.fasta" not in subjects and "read_length" not in subjects
@@ -98,7 +98,7 @@ from mendel_api_tests.stacks import with_quast as _with_quast  # noqa: E402
 def test_a_wanted_state_leaves_out_the_inputs_of_producers_it_rules_out(tmp_path):
     """#460 walk: QUAST's report asked for FASTQ reads, FastQC's input, and then stopped."""
     stack = _with_quast(tmp_path)
-    have = [Fact(kind=FactKind.INPUT, subject="assembly.fasta", source=FactSource.PERSON_SAID)]
+    have = [KnownFact(kind=FactKind.INPUT, subject="assembly.fasta", source=FactSource.PERSON_SAID)]
     assert "fastq.reads" in {gap.subject for gap in g.gaps(["qc.report"], have, stack)}, \
         "without the state FastQC still competes — this test would measure nothing"
     found = g.gaps(["qc.report"], have, stack, required={"qc.report": ["assembly"]})
@@ -108,7 +108,7 @@ def test_a_wanted_state_leaves_out_the_inputs_of_producers_it_rules_out(tmp_path
 def test_an_input_only_optional_ports_read_is_an_optional_gap(tmp_path):
     """Issue 481: QUAST's reference was asked as a need, and *I don't have one* stopped."""
     stack = _with_quast(tmp_path)
-    have = [Fact(kind=FactKind.INPUT, subject="assembly.fasta", source=FactSource.PERSON_SAID)]
+    have = [KnownFact(kind=FactKind.INPUT, subject="assembly.fasta", source=FactSource.PERSON_SAID)]
     found = _by_subject(g.gaps(["qc.report"], have, stack, required={"qc.report": ["assembly"]}))
     assert found, "nothing was asked — the walk measured nothing"
     assert found["genome.fasta"].optional and found["annotation.gff"].optional

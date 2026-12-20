@@ -136,6 +136,16 @@ model {
             modules 'comeni_core.identity'
           }
         }
+        data = component 'An analysis\'s data' {
+          description 'Files, samples and the dataset they make, each with one identity, and the safe key tools are given.'
+          technology 'Component · Python'
+          style {
+            color shared
+          }
+          metadata {
+            modules 'comeni_core.data'
+          }
+        }
         archive = component 'Download archive' {
           description 'A zip written as it is sent, with a checksum for every file in it.'
           technology 'Component · Python'

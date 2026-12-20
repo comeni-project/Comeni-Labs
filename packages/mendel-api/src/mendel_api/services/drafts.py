@@ -291,19 +291,22 @@ def list_drafts(*, after: int = 0, limit: int = 50) -> tuple[list[DraftRow], int
         ]
         # Each listed analysis's data, without its file list (#511).
         from mendel_api.models import AnalysisData
-        from mendel_api.services.data.rule import Fix, checks, to_check
+        from mendel_api.services.data import stored
+        from mendel_api.services.data.rule import checks, to_check
 
+        said = decisions.said(session, [row.id for row in rows])
         data = {
             draft_id: DataSummary(
-                samples=sum(1 for s in samples or [] if not s.get("left_out")),
-                checks=to_check(checks(list(samples or []), list(unfit or []),
-                                       [Fix(**f) for f in fixes or []])),
+                samples=sum(1 for s in samples if not s.left_out),
+                checks=to_check(checks(samples, list(unfit or []),
+                                       stored.fixes(fixes), said.get(draft_id))),
                 scan=(scan or {}).get("state", "idle"), folders=len(folders or []))
-            for draft_id, samples, unfit, fixes, scan, folders in session.query(
+            for draft_id, rows_of, unfit, fixes, scan, folders in session.query(
                 AnalysisData.draft_id, AnalysisData.samples, AnalysisData.unfit,
                 AnalysisData.fixes, AnalysisData.scan, AnalysisData.folders)
             .filter(AnalysisData.draft_id.in_([row.id for row in rows])).all()
             if folders
+            for samples in [stored.samples(rows_of)]
         }
         # The newest conversation on each listed draft; later rows win.
         conversations = dict(

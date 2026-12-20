@@ -3,8 +3,10 @@ ticks, and what was found in them. An analysis is a draft, so its data is addres
 draft's id."""
 
 import logging
+from pathlib import PurePath
 from typing import Literal
 
+from comeni_core.data.dataset import DataFile, Reference
 from comeni_core.diagnostics import coded
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Query
 from fastapi.concurrency import run_in_threadpool
@@ -14,7 +16,7 @@ from mendel_api import agent_hook, identity, jobs
 from mendel_api.db import session_scope
 from mendel_api.models import AnalysisData, PipelineDraft
 from mendel_api.refusals import REFUSES
-from mendel_api.services.data import roots, rule, sheet, standard
+from mendel_api.services.data import roots, rule, sheet, standard, stored
 from mendel_api.services.data.bindings import Bindings, for_draft
 from mendel_api.services.data.kinds import Reader
 from mendel_api.services.data.rule import Fix, Rule
@@ -23,9 +25,9 @@ from mendel_api.services.data.types import (
     AnalysisDataView,
     DataSample,
     FilesPage,
-    Reference,
+    ListedFile,
+    ReferenceView,
     RuleResult,
-    Scan,
     ScannedFile,
 )
 from mendel_api.settings import settings
@@ -125,12 +127,13 @@ def _file_totals(row: AnalysisData) -> tuple[int, int]:
     def counted(db) -> tuple[int, int]:
         if db.get_bind().dialect.name == "postgresql":
             count, size = db.execute(text(
-                "SELECT jsonb_array_length(files), COALESCE((SELECT SUM((f->>'size')::bigint) "
+                "SELECT jsonb_array_length(files), COALESCE(("
+                "SELECT SUM((f->'file'->>'size')::bigint) "
                 "FROM jsonb_array_elements(files) f), 0) FROM analysis_data "
                 "WHERE draft_id = :d"), {"d": row.draft_id}).one_or_none() or (0, 0)
             return int(count or 0), int(size or 0)
         files = list(db.get(AnalysisData, row.draft_id).files or [])
-        return len(files), sum(f.get("size", 0) for f in files)
+        return len(files), sum(f["file"]["size"] for f in files)
 
     # A row handed over after its session closed (`edits.change`) is counted in a new one.
     if (db := object_session(row)) is not None:
@@ -142,19 +145,22 @@ def _file_totals(row: AnalysisData) -> tuple[int, int]:
 def _view(draft_id: str, row: AnalysisData | None) -> AnalysisDataView:
     if row is None:
         return AnalysisDataView(draft_id=draft_id)
-    samples = list(row.samples or [])
-    scanned = Scan(**(row.scan or {}))
+    from mendel_api.services import decisions
+
+    data, scanned, fixes = stored.dataset(row), stored.scan(row), stored.fixes(row.fixes)
+    samples = data.samples
+    with session_scope() as db:
+        said = decisions.said(db, [draft_id]).get(draft_id)
     listed, size = _file_totals(row)
     return AnalysisDataView(
         draft_id=draft_id, folders=list(row.folders or []), scan=scanned,
-        samples=[DataSample(**s) for s in samples], files=listed,
-        revision=row.revision, rule=Rule(**row.rule) if row.rule else Rule(),
-        fixes=[Fix(**f) for f in row.fixes or []],
+        samples=[DataSample.of(s) for s in samples], files=listed,
+        revision=row.revision, rule=stored.reading(row), fixes=fixes,
         rule_result=RuleResult(samples=len(samples), unfit=len(row.unfit or []),
                                examples=scanned.examples),
-        checks=rule.checks(samples, list(row.unfit or []), [Fix(**f) for f in row.fixes or []]),
-        references=[Reference(**r) for r in row.references or []],
-        columns=dict(row.columns or {}),
+        checks=rule.checks(samples, list(row.unfit or []), fixes, said),
+        references=[ReferenceView.of(r) for r in data.references],
+        columns=data.labels,
         summary=summary(samples, listed, size))
 
 
@@ -240,8 +246,8 @@ async def use_standard(draft_id: str, set_id: str) -> AnalysisDataView:
     types = {m.type_id for m in made}
 
     def keep(row):
-        kept = [r for r in (row.references or []) if r["type_id"] not in types]
-        row.references = [*kept, *(m.model_dump(mode="json") for m in made)]
+        kept = [r for r in stored.references(row.references) if r.type_id not in types]
+        stored.put_references(row, [*kept, *made])
     return await _rescan(draft_id, keep)
 
 
@@ -260,15 +266,20 @@ def read_files(draft_id: str, offset: int = 0, limit: int = 200) -> FilesPage:
         _draft(db, draft_id)
         row = db.get(AnalysisData, draft_id)
         files = list(row.files or []) if row else []
-        references = {r["path"]: r["type_id"] for r in (row.references or [])} if row else {}
-        left_out = {s["name"] for s in (row.samples or []) if s.get("left_out")} if row else set()
+        data = stored.dataset(row)
+    references = {r.file.at: r.type_id for r in data.references}
+    samples = {str(s.identity): s for s in data.samples}
     limit = max(1, min(limit, 1000))
 
-    def shown(f: dict) -> ScannedFile:
+    def shown(stored_file: dict) -> ScannedFile:
         # What it is used as now, read beside the file (#535): a reference is its kind, and a
         # left-out sample's file is used for nothing.
-        return ScannedFile(**{**f, "recognised": f.get("recognised") or references.get(f["path"]),
-                              "left_out": bool(f.get("sample")) and f["sample"] in left_out})
+        f = ListedFile.model_validate(stored_file)
+        sample = samples.get(f.sample or "")
+        return ScannedFile(path=f.file.at, name=f.file.name, size=f.file.size, used_as=f.used_as,
+                           recognised=f.recognised or references.get(f.file.at),
+                           sample=sample and sample.name,
+                           left_out=sample is not None and sample.left_out)
 
     return FilesPage(files=[shown(f) for f in files[max(0, offset):offset + limit]],
                      total=len(files))
@@ -284,7 +295,8 @@ def _changed(draft_id: str, change) -> int:
             db.add(row)
         change(row)
         row.revision = (row.revision or 0) + 1
-        row.scan = Scan(state="scanning").model_dump()
+        row.scan = stored.scan(row).model_copy(
+            update={"state": "scanning", "done": 0, "total": 0, "error": None}).model_dump()
         revision = row.revision
     from mendel_api.services import decisions
 
@@ -298,7 +310,8 @@ def _not_started(draft_id: str, revision: int) -> None:
         row = db.get(AnalysisData, draft_id)
         if row is not None and row.revision == revision:
             said = "the scan could not start; tick the folder again"
-            row.scan = Scan(state="failed", error=said).model_dump()
+            row.scan = stored.scan(row).model_copy(
+                update={"state": "failed", "error": said}).model_dump()
 
 
 def _current_view(draft_id: str) -> AnalysisDataView:
@@ -354,7 +367,7 @@ async def set_rule(draft_id: str, body: Pattern) -> AnalysisDataView:
     rule is theirs and unconfirmed until **Looks right**."""
     chosen = Rule(pattern=body.pattern, origin="you" if body.pattern else "rule")
     if chosen.pattern is not None:
-        rule.group([], chosen, [])  # refuses a bad pattern now, with MI0223
+        rule.group([], chosen)  # refuses a bad pattern now, with MI0223
     return await _rescan(draft_id, lambda row: setattr(row, "rule", chosen.model_dump()))
 
 
@@ -366,14 +379,14 @@ def confirm_rule(draft_id: str) -> AnalysisDataView:
         row = db.get(AnalysisData, draft_id)
         if row is None:
             raise HTTPException(status_code=404, detail=f"no data for {draft_id}")
-        row.rule = (Rule(**row.rule) if row.rule else Rule()).model_copy(
-            update={"confirmed": True}).model_dump()
+        row.rule = stored.reading(row).model_copy(update={"confirmed": True}).model_dump()
         return _view(draft_id, row)
 
 
 class FixRequest(BaseModel):
     kind: Literal["use_file", "leave_out", "keep"]
     sample: str
+    """The sample's `id`."""
     file: str | None = None
     measurement: str | None = None
 
@@ -431,10 +444,13 @@ class Cell(BaseModel):
 @router.put("/{draft_id}/columns/{name}/{sample}", operation_id="setDataCell",
             summary="Set one sample's value in a column", responses=REFUSES)
 def set_cell(draft_id: str, name: str, sample: str, body: Cell) -> AnalysisDataView:
-    """One cell, so two cells edited one after the other both stand."""
+    """One cell, so two cells edited one after the other both stand. `sample` is the sample's id:
+    what is typed stays with its files."""
     def keep(row):
         if name not in (row.columns or {}):
             raise HTTPException(status_code=404, detail=f"no column {name}")
+        if stored.dataset(row).sample(sample) is None:
+            raise HTTPException(status_code=404, detail="no such sample in this data")
         column = {**row.columns[name], sample: body.value.strip()}
         row.columns = {**row.columns, name: column}
     return _change(draft_id, keep)
@@ -488,13 +504,16 @@ def _measured_reference(body: NamedFile) -> Reference:
         if (not rest or rest.endswith("/") or ".." in rest.split("/")
                 or any(c in body.path for c in "\\\n\r\t")):
             raise ValueError(coded("MI0221", f"{body.path} is not a file Comeni can read"))
-        return Reference(path=body.path, name=rest.rsplit("/", 1)[-1], type_id=body.type_id,
-                         measured=False)
+        at = DataFile(at=body.path, name=rest.rsplit("/", 1)[-1],
+                      folder=body.path.rsplit("/", 1)[0])
+        return Reference(file=at, type_id=body.type_id, measured=False)
     path = roots.inside_roots(body.path, settings.data_roots)
     if not path.is_file():
         raise ValueError(coded("MI0221", f"{body.path} is not a file Comeni can read"))
-    return Reference(path=str(path), name=path.name, type_id=body.type_id,
-                     facts=references.measured_facts(files.LocalFile(path)))
+    named = PurePath(body.path)
+    opened = files.LocalFile(path, named.name, str(named.parent))
+    return Reference(file=opened.record(), type_id=body.type_id,
+                     facts=references.measured_facts(opened))
 
 
 @router.post("/{draft_id}/references", operation_id="addReference",
@@ -505,7 +524,7 @@ async def add_reference(draft_id: str, body: NamedFile) -> AnalysisDataView:
     made = await run_in_threadpool(_measured_reference, body)
 
     def keep(row):
-        row.references = [*(row.references or []), made.model_dump(mode="json")]
+        stored.put_references(row, [*stored.references(row.references), made])
     # Scanned again: a file named as a reference is not a sample any more.
     return await _rescan(draft_id, keep)
 
@@ -536,13 +555,16 @@ def set_column(draft_id: str, body: Column) -> AnalysisDataView:
     name = body.name.strip()
     with session_scope() as db:
         row = db.get(AnalysisData, draft_id)
-        measured = {f["measurement"] for s in (row.samples if row else []) for f in s["facts"]}
+        measured = {f.measurement for s in stored.dataset(row).samples for f in s.facts}
     if not name or name in measured:
         raise ValueError(coded("MI0225", f"{body.name!r} is measured on this data already; "
                                          "choose another name"))
 
     def keep(row):
         # A column that exists keeps its values: adding it again changes nothing.
+        here = {str(s.identity) for s in stored.dataset(row).samples}
+        if set(body.values) - here:
+            raise ValueError(coded("MI0226", "a value is for no sample in this data"))
         given = dict(body.values) or dict((row.columns or {}).get(name, {}))
         row.columns = {**(row.columns or {}), name: given}
     return _change(draft_id, keep)
@@ -568,15 +590,21 @@ def join_sheet(draft_id: str, body: SheetIn) -> SheetJoined:
     report: list[sheet.SheetReport] = []
 
     def keep(row):
-        measured = {f["measurement"] for s in (row.samples or []) for f in s["facts"]}
+        samples = stored.dataset(row).samples
+        measured = {f.measurement for s in samples for f in s.facts}
         try:
-            joined = sheet.join(body.text, samples=[s["name"] for s in (row.samples or [])],
-                                measured=measured, columns=row.columns or {})
+            joined = sheet.join(body.text, samples=[s.name for s in samples], measured=measured)
         except sheet.NotASheet as refused:
             raise HTTPException(status_code=422, detail=str(refused)) from None
         except sheet.NoneMatched as refused:
             raise ValueError(str(refused)) from None
-        row.columns = joined.columns
+        # A sheet says names; what is kept is the sample each one is.
+        who = {s.name: str(s.identity) for s in samples}
+        columns = dict(row.columns or {})
+        for column, values in joined.columns.items():
+            columns[column] = {**columns.get(column, {}),
+                               **{who[name]: value for name, value in values.items()}}
+        row.columns = columns
         report.append(joined.report)
     return SheetJoined(data=_change(draft_id, keep), report=report[0])
 

@@ -26,6 +26,10 @@ components:
     description: What makes a thing that thing - one digest over every field, saying what it is of.
     modules: [comeni_core.identity]
     crosscutting: true
+  data:
+    title: An analysis's data
+    description: Files, samples and the dataset they make, each with one identity, and the safe key tools are given.
+    modules: [comeni_core.data]
   archive:
     title: Download archive
     description: A zip written as it is sent, with a checksum for every file in it.

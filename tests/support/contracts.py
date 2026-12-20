@@ -78,7 +78,10 @@ def every_field_counts(thing: Identified) -> int:
             if altered == thing:
                 continue
             where = ".".join(str(part) for part in path)
-            counts = path[0] not in kind.not_identity
+            # `files.0.size` is `files.size` in every entry.
+            named = [part for part in path if isinstance(part, str)]
+            counts = not any(".".join(named[:n]) in kind.not_identity
+                             for n in range(1, len(named) + 1))
             if counts and altered.identity == thing.identity:
                 raise Uncounted(f"{kind.__name__}.{where} changed and the identity did not")
             if not counts and altered.identity != thing.identity:

@@ -2,7 +2,7 @@
 
 from mendel_authoring.decisions import FactOrigin, InputDecision
 
-from mendel_api.authoring.types import Fact, FactKind, FactSource
+from mendel_api.authoring.types import FactKind, FactSource, KnownFact
 from mendel_api.services import decisions
 
 
@@ -16,7 +16,7 @@ def facts(draft_id):
 
     return [
         *[
-            Fact(
+            KnownFact(
                 kind=FactKind.INPUT,
                 subject=i.type_id,
                 states=i.states,
@@ -27,7 +27,7 @@ def facts(draft_id):
             if i.present
         ],
         *[
-            Fact(
+            KnownFact(
                 kind=FactKind.MEASUREMENT,
                 subject=f.subject,
                 value=f.value,
@@ -45,7 +45,7 @@ def facts(draft_id):
     ]
 
 
-def record(draft_id, fact: Fact, *, who, proposal_id=None):
+def record(draft_id, fact: KnownFact, *, who, proposal_id=None):
     if fact.kind is FactKind.INPUT:
         return decisions.set_input(
             draft_id,
