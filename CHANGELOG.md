@@ -15,6 +15,59 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 ## [Unreleased]
 
+**Runs to repeat.** Until this release the app saved and ran its drawing of a pipeline, not the
+pipeline it had built. Repeat a run made in the app with 0.0.4 or earlier if a person or the AI had
+set a value, if its samples differ in read length, or if a question about the pipeline was open. Also
+repeat a run on AWS, Azure or a cluster where two samples had files of the same name.
+
+### comeni-core
+
+- **One identity for each thing**: a digest over every field, saying what it is of. Data files,
+  samples, datasets, builds and what runs each have one class, and a field left out of its identity
+  says why.
+- **One plan for where files go** (`comeni_core.data.placement`), used by every runner and the
+  download. A place belongs to one file.
+- **A saved `pipeline.yml` names what runs** (`emitted.runs`): the workflow, its config and all the
+  tool code.
+
+### mendel-api
+
+- **What was built is what is saved, downloaded and run.** Values a person or the AI set, the rule
+  sending each sample to one tool, and open questions are no longer lost when a pipeline is saved.
+- **Samples are known by their files.** Labels, columns and left-out samples stay with them when
+  folders change or a repeated name is renumbered.
+- **A file that changed after it was read is not sent**, and is named.
+- Each sample that measures otherwise than a person said is listed, even when the samples also differ
+  from each other.
+- A linked file is read under its own name, not its target's.
+- A scan that fails keeps what was last read, and says when that was.
+- A choice that has no effect on the pipeline is named, with why (`MD0349`).
+- In a download, each sample's files are in a folder of its own.
+
+### mendel-compiler
+
+- **The workflow refuses a sample name that is not safe in a script.** A name such as `S1$(id -u)`
+  ran as a command. Comeni now gives tools a safe key; a name that is already safe is unchanged.
+- Opening a file names every difference that would change the run.
+
+### wiener-api
+
+- **Samples no longer read each other's files** on AWS, Azure and clusters when the files share a
+  name.
+- **Altered files are refused** when a pipeline arrives and again before it runs (`MW0109`).
+- **A run that cannot start ends with its reason** (`MW0110` to `MW0112`). A failed upload used to leave
+  it *queued* and start it again later; a run whose Nextflow died first read *launching* for good.
+- **Results that did not all come home from a cluster are reported**, and can be copied again. What
+  such a run measured is now recorded.
+- A run keeps what it read: each sample, file and stamp, and where it was placed.
+- A run can be cancelled while its files are being sent, and sending them no longer has a time limit.
+- Runs are matched to a pipeline by what runs, so reviewing a choice no longer makes an earlier run
+  look like another version's.
+
+### Upgrading
+
+- Databases are migrated when the app starts, and cannot be moved back to 0.0.4. Back them up first.
+
 ## [0.0.4] - 2026-12-19
 
 ### comeni-ai

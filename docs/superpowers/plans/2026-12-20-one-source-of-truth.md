@@ -93,9 +93,9 @@ clean and the operator says so.
 - [x] Implement, commit.
 
 ### Task 8: The relay, and the yeast run
-- [ ] One test takes an analysis from folders to results for every destination and compares the
+- [x] One test takes an analysis from folders to results for every destination and compares the
   identities at each handover.
-- [ ] Run the yeast analysis: each sample through one aligner, RAP1_IAA_REP2 through HISAT2, a
+- [x] Run the yeast analysis: each sample through one aligner, RAP1_IAA_REP2 through HISAT2, a
   hand-set value in the output. Check that per-sample routing does not stop on trimmed reads.
 - [ ] `make check`, guards, slow tests. The notes for 0.0.5 say which earlier runs to repeat.
 
