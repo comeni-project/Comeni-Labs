@@ -23,7 +23,7 @@ something untrue), **fragile** (right today, with nothing keeping it so).
 | # | Part | State | Where |
 |---|---|---|---|
 | 1 | The pipeline: decisions → engine → file → run, and its drawings | audited; design approved 2026-12-19; not fixed | [design](../superpowers/specs/2026-12-19-one-pipeline-design.md) |
-| 2 | Data: files on the machine, uploads and cloud → local, SSH, AWS, Azure | in progress | below |
+| 2 | Data: files on the machine and in buckets → local, SSH, AWS, Azure → results home | audited 2026-12-20; design proposed; not fixed | [design](../superpowers/specs/2026-12-20-one-dataset-design.md) |
 | 3 | The forge: draft → registry | proposed | |
 | 4 | Runs: events → state → pages, report, telemetry | proposed | |
 | 5 | What the agent is told, against what is true | proposed | |
@@ -45,4 +45,26 @@ something untrue), **fragile** (right today, with nothing keeping it so).
 
 ## 2. Data
 
-In progress.
+Details and evidence are in the design, under the same numbers.
+
+| Finding | Severity | Evidence | Fixed |
+|---|---|---|---|
+| D1 Samples read each other's files on AWS, Azure and SSH | wrong result | staging code | no |
+| D2 Labels and left-out marks move to another sample | wrong result | app routes | no |
+| D3 A file changed after measuring is run with the old facts | wrong result | app routes | no |
+| D4 A stated fact hides samples that measure otherwise | wrong result | merge code | no |
+| D5 A linked file is named after its target | misleading | app routes | no |
+| D6 Results lost on the way home read as success | misleading | session code | no |
+| D7 A run does not record which data it used | misleading | yeast run | no |
+| D8 A failed upload leaves the run queued for ever | misleading | launch code | no |
+| D9 Renamed files are not found on a cluster (older pipelines) | fails | staging code | no |
+| D10 One failed scan empties the samples | misleading | app routes | no |
+| D11 Uploads hold a database lock, one file at a time | fragile | read | no |
+| D12 Two rules decide which cells are files | fragile | read | no |
+
+## What the audits have in common
+
+- **Copies that are read back.** A view or a copy becomes a second source.
+- **Names used as identity.** They repeat and change.
+- **Each path has its own version of the same step.** One handles a case the others do not.
+- **Tests check one side.** Each half works; nothing compares the two ends.
