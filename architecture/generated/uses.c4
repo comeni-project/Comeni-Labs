@@ -161,6 +161,7 @@ model {
   comeni.app.mendel_api.drafts -[uses]-> comeni.lib.mendel_compiler.emit 'imports emit, emit_config, layout and 4 more'
   comeni.app.mendel_api.drafts -[uses]-> comeni.lib.mendel_compiler.pipeline_file 'imports layout, locate, orchestrate and 2 more'
   comeni.app.mendel_api.drafts -[uses]-> comeni.lib.mendel_compiler.registry_lint 'imports locate, pipeline_file, staging'
+  comeni.app.mendel_api.drafts -[uses]-> comeni.lib.mendel_resolver.drawn 'imports goal_of, ir_of'
   comeni.app.mendel_api.drafts -[uses]-> comeni.lib.mendel_resolver.layers 'imports Layers'
   comeni.app.mendel_api.drafts -[uses]-> comeni.lib.mendel_resolver.measure_steps 'imports steps_for'
   comeni.app.mendel_api.drafts -[uses]-> comeni.lib.mendel_resolver.resolution 'imports FlagOnlyResolver, Goal'
