@@ -47,7 +47,7 @@ the objects, not where they show.
 - Create `comeni_core/artifact/build.py`: `Build(pipeline, placed, sites, made_from)`, `.record_digest`.
 - Create `mendel_api/services/builds.py`: `BuildStore.current / keep / kept`; a migration stores builds.
 - `drafts.keep`, `preview`, `emitted`, `up_to_date` and the drafts list read the store.
-- [ ] Tests, failing today: 14 goals from the audit, saved file equal to the build field by field; a
+- [ ] Tests, failing today: the audit's 13 goals, saved file equal to the build field by field; a
   person's value reaches the file, the config and a reopened file; a per-sample tool runs only on its
   samples; a changed value reads as changed since saved; a registry that moved is refused.
 - [ ] Implement; delete `_materialised`, `committed`, `_restamped`, `DraftProvenance`; commit.
