@@ -125,6 +125,17 @@ model {
             modules 'comeni_core.artifact, comeni_core.registry_manifest'
           }
         }
+        identity = component 'Identity' {
+          #crosscutting
+          description 'What makes a thing that thing - one digest over every field, saying what it is of.'
+          technology 'Component · Python'
+          style {
+            color shared
+          }
+          metadata {
+            modules 'comeni_core.identity'
+          }
+        }
         archive = component 'Download archive' {
           description 'A zip written as it is sent, with a checksum for every file in it.'
           technology 'Component · Python'

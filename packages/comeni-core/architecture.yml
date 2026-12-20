@@ -21,6 +21,11 @@ components:
     title: The saved pipeline
     description: The pipeline.yml model, its lockfile, content digests and the record of generated files.
     modules: [comeni_core.artifact, comeni_core.registry_manifest]
+  identity:
+    title: Identity
+    description: What makes a thing that thing - one digest over every field, saying what it is of.
+    modules: [comeni_core.identity]
+    crosscutting: true
   archive:
     title: Download archive
     description: A zip written as it is sent, with a checksum for every file in it.

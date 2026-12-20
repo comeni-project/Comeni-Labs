@@ -1,6 +1,6 @@
 # One object, one identity: audit and design
 
-**Status:** proposed, 2026-12-20. Audit 3 of [the series](../../notes/audits.md). It joins
+**Status:** approved 2026-12-20. Audit 3 of [the series](../../notes/audits.md). It joins
 [One pipeline](2026-12-19-one-pipeline-design.md) and [One dataset](2026-12-20-one-dataset-design.md),
 both approved, and settles what each thing *is* and how it is recognised. Where they differ, this
 one holds.
@@ -69,9 +69,11 @@ key that is not safe, so a samplesheet written by hand is held to the same rule.
 
 ### Digests cannot be mixed up
 
-A digest says what it is of: `dataset:sha256:…`, `run:sha256:…`, `file:sha256:…`. Each kind is its
-own type, made by one module, and comparing two kinds is an error. A path is never hashed as an
-identity.
+A digest says what it is of: `dataset:sha256:…`, `run:sha256:…`, `file:sha256:…`. They are
+made by one module, and two kinds are never equal. A path is never hashed as an identity.
+
+Every main object extends one superclass, `Identified`, which is frozen, works out the identity from
+all its fields, and makes a class list any field that does not count, with the reason.
 
 ## How it is kept true
 

@@ -37,11 +37,13 @@ the objects, not where they show.
 ## Part 1: right results (0.0.5)
 
 ### Task 1: Identities
-- Create `comeni_core/identity.py`: `Digest` kinds `dataset`, `record`, `run`, `file`; `identify(kind, parts)`.
+- Create `comeni_core/identity.py`: `Identity` (a digest that says what it is of), `Kind`, and
+  `Identified`, the frozen superclass every main object extends. A subclass names its `kind`, and in
+  `not_identity` any field that does not count, with the reason.
 - Create `tests/support/awkward.py` (the shared data) and `tests/support/contracts.py`:
   `every_field_counts(obj, identity, exempt)`, `survives_storage(obj)`.
-- [ ] Tests: two kinds never compare equal or raise; the contracts catch a planted uncounted field.
-- [ ] Implement, guards, commit.
+- [x] Tests: two kinds never compare equal; the contracts catch a planted uncounted field.
+- [x] Implement, guards, commit.
 
 ### Task 2: `Build`, and saving it (P1–P6)
 - Create `comeni_core/artifact/build.py`: `Build(pipeline, placed, sites, made_from)`, `.record_digest`.
@@ -113,6 +115,10 @@ the objects, not where they show.
 ### Task 13: Remove what is left
 - [ ] Delete drawn-graph saving, the draw and compare routes, and the drawing's engine route. Move
   test fixtures to a test-only builder.
+
+### Task 14: Audit again
+- [ ] Run audits 1 to 3 again with the same probes, on every destination. Anything found is fixed, and
+  gets the contract that should have caught it, before 0.0.6 is released.
 
 Then #672, which needs a record that can be trusted, and the first case study.
 

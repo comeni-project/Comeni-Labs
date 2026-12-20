@@ -27,7 +27,7 @@ something untrue), **fragile** (right today, with nothing keeping it so).
 |---|---|---|---|
 | 1 | The pipeline: decisions → engine → file → run, and its drawings | audited; design approved 2026-12-19; not fixed | [design](../superpowers/specs/2026-12-19-one-pipeline-design.md) |
 | 2 | Data: files on the machine and in buckets → local, SSH, AWS, Azure → results home | audited; design approved 2026-12-20; not fixed | [design](../superpowers/specs/2026-12-20-one-dataset-design.md) |
-| 3 | Identity: one object and one digest for each thing on paths 1 and 2 | audited 2026-12-20; design proposed | [design](../superpowers/specs/2026-12-20-one-identity-design.md) |
+| 3 | Identity: one object and one digest for each thing on paths 1 and 2 | audited; design approved 2026-12-20; not fixed | [design](../superpowers/specs/2026-12-20-one-identity-design.md) |
 | 4 | The forge: draft → registry | proposed | |
 | 5 | Runs: events → state → pages, report, telemetry | proposed | |
 | 6 | What the agent is told, against what is true | proposed | |
