@@ -54,9 +54,9 @@ facts:
 registry:
   layers:
   - name: comeni-registry-examples
-    digest: sha256:b9357ea8ddcccc4869b9155e98b7463a6f52c8aafb2476386a46d8dc97c176d7
+    digest: sha256:ef292be5e91389a5ff06544f4739927390e83ffa9e59627303432e55c7bfd566
     source: https://github.com/comeni-project/comeni-registry
-    commit: 47f1a51c61e832be3f8e548b33985e7ee5b30b4b
+    commit: 0375b48d2c34127108c07d78820080c1b01eeda7
     dirty: false
   displaced: []
   unverified: []
@@ -541,7 +541,7 @@ steps:
 - id: subread_featurecounts
   module:
     contract_id: nf-core/subread/featurecounts@2.1.1
-    digest: sha256:858123594e33cd57e5cc778974cb2e0ea94f0b0b991f2103705cf47c580106db
+    digest: sha256:2349008ad3a4942d8449d9a0be16c2ff3da08ebc4f6287da85142084e8a60b70
     container: quay.io/biocontainers/subread:2.1.1--h577a1d6_0@sha256:a0f7ea960dd0f55240b330b5c4515388a493e266a7b427d6a59a39164bc14865
   process: SUBREAD_FEATURECOUNTS
   include: modules/nf-core/subread/featurecounts/main
@@ -566,13 +566,17 @@ steps:
     displaced_layer: null
     review_level: none
   ext_args:
-    template: ''
+    template: --countReadPairs
     why:
       tier: 1
       source: resolver
-      reason: this contract declares no flags its module always needs
+      reason: 'A counts matrix counts fragments: one per read pair, as tools that test differences
+        between samples assume. The module passes `-p` for paired reads, and featureCounts 2.0.2 and
+        later then counts each read of a pair on its own unless also given `--countReadPairs`, which
+        doubled every paired-end count (measured on yeast reads: 79,370 counted, 40,494 pairs; Comeni-Labs,
+        2026-12-21). Single-end reads are counted the same with it or without.'
       premise: []
-      for_value: ''
+      for_value: --countReadPairs
       axis_reason: ''
       from_layer: null
       displaced_layer: null
@@ -852,7 +856,7 @@ emitted:
   schema_version: 11
   files:
   - name: main.nf
-    digest: sha256:3dbcf9feaf32d06f74c92d28f5076e6c5d5e04b2539f919af7c1c73b8dae7f94
+    digest: sha256:b41466bf21d7863c27c6088aa3ae4017ed1247a5d56168384cbe54ee57e8c5f5
   - name: modules/comeni/measure/genome_length_fai/main.nf
     digest: sha256:559e1db8765af6245c19512147fe51080d45573ca000f5b852f02d915de5ee26
   - name: modules/comeni/measure/genome_length_fai/resources/usr/bin/comeni-measure-genome-length-fai
@@ -872,8 +876,9 @@ emitted:
   - name: modules/comeni/measure/genome_length_fai/resources/usr/bin/comeni_measure/pieces/measures/genome_length_fai/fai.py
     digest: sha256:84ca06b02950cd0e9ae063704879962755c8c2b807da2911940a9ce6da21392a
   - name: nextflow.config
-    digest: sha256:8108ef592302040e4d16fff8f5ba32bcdbdc8487fecfbdb7d2ac08b81f087dbe
-  from_digest: sha256:295560fc2ebe31d6f284c375fcd455cdbebefcb80a5be13b1e3099cb23b4bb15
+    digest: sha256:074d4c263b97a6ca9f43c53342b54526193e86ec1f351a1f04f989e8cda43cb5
+  from_digest: sha256:bf5693ce5f35d19f8fc547412639b23645f6eaccd230976a5731f9059714a910
+  runs: run:sha256:ad66505e93c1d989f88fdac445b849c7543fe92fec3369a19ddd832cacda6b35
 gate: null
 about:
   tools:

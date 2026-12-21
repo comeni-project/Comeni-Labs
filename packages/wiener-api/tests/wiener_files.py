@@ -5,6 +5,7 @@ import zipfile
 from pathlib import Path
 from types import SimpleNamespace
 
+import yaml
 from wiener_api.services import launcher
 
 PIPELINE = Path(__file__).parents[3] / "tests/fixtures/pipeline-v11/pipeline.yml"
@@ -20,10 +21,14 @@ def publish(run_id: str, files: dict[str, str]) -> None:
 
 
 def bundle() -> bytes:
-    """The zip Mendel sends for a run, with a real saved pipeline in it."""
+    """The zip Mendel sends for a run, with a real saved pipeline in it and stand-ins for its
+    workflow files. The pipeline's `emitted.runs` names the real files, and Wiener refuses a
+    bundle whose files are not those (`MW0109`), so it is left out: a file that names none."""
+    saved = yaml.safe_load(PIPELINE.read_text())
+    saved["emitted"].pop("runs", None)
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w") as archive:
-        archive.writestr("pipeline.yml", PIPELINE.read_text())
+        archive.writestr("pipeline.yml", yaml.safe_dump(saved, sort_keys=False))
         archive.writestr("main.nf", "workflow {}\n")
         archive.writestr("nextflow.config", "params {\n    input = null\n}\n")
     return buffer.getvalue()

@@ -22,6 +22,11 @@ pipeline it had built. Repeat a run made in the app with 0.0.4 or earlier if a p
 set a value, if its samples differ in read length, or if a question about the pipeline was open. Also
 repeat a run on AWS, Azure or a cluster where two samples had files of the same name.
 
+**Paired-end counts were doubled.** featureCounts counted each read of a pair on its own, so every
+count from paired reads was about twice the number of fragments. Registry v0.9.2, which this release
+uses, counts one per read pair. Repeat any counting run on paired reads; single-end counts are
+unchanged.
+
 ### comeni-core
 
 - **One identity for each thing**: a digest over every field, saying what it is of. Data files,

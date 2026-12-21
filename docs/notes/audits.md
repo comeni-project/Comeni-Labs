@@ -25,14 +25,10 @@ something untrue), **fragile** (right today, with nothing keeping it so).
 
 | # | Part | State | Where |
 |---|---|---|---|
-| 1 | The pipeline: decisions → engine → file → run, and its drawings | audited; design approved 2026-12-19; not fixed | [design](../superpowers/specs/2026-12-19-one-pipeline-design.md) |
-| 2 | Data: files on the machine and in buckets → local, SSH, AWS, Azure → results home | audited; design approved 2026-12-20; not fixed | [design](../superpowers/specs/2026-12-20-one-dataset-design.md) |
-| 3 | Identity: one object and one digest for each thing on paths 1 and 2 | audited; design approved 2026-12-20; not fixed | [design](../superpowers/specs/2026-12-20-one-identity-design.md) |
-| 4 | The forge: draft → registry | proposed | |
-| 5 | Runs: events → state → pages, report, telemetry | proposed | |
-| 6 | What the agent is told, against what is true | proposed | |
-| 7 | Settings: where each value comes from, and who reads it | proposed | |
-| 8 | Registry layers, releases and signatures: what is in force where | proposed | |
+| 1 | The pipeline: decisions → engine → file → run, and its drawings | audited; design approved 2026-12-19; fixed for 0.0.5, re-audited 2026-12-21 | [design](../superpowers/specs/2026-12-19-one-pipeline-design.md) |
+| 2 | Data: files on the machine and in buckets → local, SSH, AWS, Azure → results home | audited; design approved 2026-12-20; fixed for 0.0.5, re-audited 2026-12-21 | [design](../superpowers/specs/2026-12-20-one-dataset-design.md) |
+| 3 | Identity: one object and one digest for each thing on paths 1 and 2 | audited; design approved 2026-12-20; fixed for 0.0.5, re-audited 2026-12-21 | [design](../superpowers/specs/2026-12-20-one-identity-design.md) |
+| 4 | The wide audit: seven kinds of problem in every part of the code; takes in the forge, runs, what the agent is told, settings, and registry releases, once proposed as audits 4 to 8 | abstraction, 10 agents; running 2026-12-21 | [plan](../superpowers/plans/2026-12-21-wide-audit.md) |
 
 ## 1. The pipeline
 
