@@ -28,7 +28,7 @@ something untrue), **fragile** (right today, with nothing keeping it so).
 | 1 | The pipeline: decisions → engine → file → run, and its drawings | audited; design approved 2026-12-19; fixed for 0.0.5, re-audited 2026-12-21 | [design](../superpowers/specs/2026-12-19-one-pipeline-design.md) |
 | 2 | Data: files on the machine and in buckets → local, SSH, AWS, Azure → results home | audited; design approved 2026-12-20; fixed for 0.0.5, re-audited 2026-12-21 | [design](../superpowers/specs/2026-12-20-one-dataset-design.md) |
 | 3 | Identity: one object and one digest for each thing on paths 1 and 2 | audited; design approved 2026-12-20; fixed for 0.0.5, re-audited 2026-12-21 | [design](../superpowers/specs/2026-12-20-one-identity-design.md) |
-| 4 | The wide audit: seven kinds of problem in every part of the code; takes in the forge, runs, what the agent is told, settings, and registry releases, once proposed as audits 4 to 8 | abstraction, 10 agents; running 2026-12-21 | [plan](../superpowers/plans/2026-12-21-wide-audit.md) |
+| 4 | The wide audit: seven kinds of problem in every part of the code; takes in the forge, runs, what the agent is told, settings, and registry releases, once proposed as audits 4 to 8 | abstraction, 10 agents; recorded 2026-12-21; not fixed | [plan](../superpowers/plans/2026-12-21-wide-audit.md) |
 
 ## 1. The pipeline
 
@@ -73,6 +73,43 @@ Details and evidence are in the design, under the same numbers.
 | I5 Outputs guess their sample from the file name | misleading | read | Task 10 |
 | I6 A hash of a path looks like a hash of a file | fragile | read | Task 5 |
 | I7 Many classes for one thing | fragile | counted | Task 12 |
+
+## 4. Abstraction
+
+Run 2026-12-21: ten agents, two per part (building; agents and the build service; running; what
+people see; setup and release), each blind to the other and to audits 1 to 3, each looking for one
+source of truth (A1), branching on a kind (A2), two ways to do one thing (A3), doing another's job
+(A4) and going around the owner (A5). [Plan](../superpowers/plans/2026-12-21-wide-audit.md). Raw
+reports, unverified, are in `.superpowers/audit-4/` (not published). About 65 findings, grouped
+here. **Found by** counts agents; **Evidence** says whether it was reproduced here, run by the agent,
+or only read.
+
+| Finding | Severity | Found by | Evidence |
+|---|---|---|---|
+| X1 `make demo-seed` sends a drawing the draft route now refuses; its test mocks the API (broken by `c10c2070`) | fails | 1 | reproduced |
+| X2 Rule conditions are parsed in about ten places that disagree: a condition the validator accepts (`>= 70.0`) crashes the build; a one-fact table with `> 70` and `< 70` passes as covering 70 | wrong result | 2 | crash reproduced; coverage run by agent |
+| X3 The forge counts a crashed or out-of-memory inspection as a file read: it ignores the exit code | wrong result | 1 | read here |
+| X4 References are matched by the last word of their type, so `.gff3` and HISAT2 indexes are never offered | wrong result | 1 | run by agent |
+| X5 Two rules decide which parameter is a file: `file://`, `~` and `gs://` pass admission and are not placed (D12 fixed the cells, not the launcher) | wrong result on a remote runner | 2 | reproduced |
+| X6 `lost` is written on the run's row outside the fold, so the report and telemetry say `running` | misleading | 1 | read here |
+| X7 Run phases: the ended set is written about 13 times; `launching` has no word; two colour schemes disagree | misleading | 4 | `launching` reproduced |
+| X8 `__version__` and both APIs' OpenAPI say 0.1.0 in a 0.0.5 release | misleading | 2 | reproduced |
+| X9 Change kinds are four if-chains in `changes.py`; a kind missing from one reads "selected the evidence for…" | misleading | 3 | read |
+| X10 The chat counts any tool it does not know as "made a change"; five builder tools have no label | misleading | 2 | read here |
+| X11 The Markdown report says the pipeline is attached; only the HTML page carries it | misleading | 1 | read here |
+| X12 A step card lists an optional value twice, once as "settled by a rule" | misleading | 1 | read |
+| X13 Three byte formatters and two "time ago" formatters give different text | misleading | 1 | run by agent |
+| X14 Demo runs write Wiener's tables in SQL, around the fold | misleading | 2 | read |
+| X15 Kinds without one class each: runner kinds (labels and fields in five places), model providers (five or six places; `lmstudio` against `lm_studio`), forge piece kinds beyond `KINDS`, measured-fact kinds, data-source kinds inside runners, report block kinds | fragile | 2 to 4 each | read |
+| X16 One check written many times: "does this output fill this port" (ten), `emit` with `emit_config` and the file names (nine), the goal's facts (three), two "is this Claude" tests | fragile | 1 to 2 each | read; Claude run by agent |
+| X17 Raw dicts beside a typed owner: the agent reads and writes the stored build as a dict; scan state from JSON; `stage`/`pattern` parameter shapes | fragile | 2 to 3 | read |
+| X18 The submit route checks admission itself; preview and launch each check a different subset | fragile | 2 | read |
+| X19 The browser re-implements input rules and a model's temperature rule; outputs in a subfolder are all called indexes (`multiqc_data/`) | fragile | 1 each | read; indexes run by agent |
+| X20 CI repeats `make check` by hand and has drifted (docs status, doc sizes, architecture skipped on PRs); builds 3 of 15 packages; Nextflow pinned in three places, unpinned in CI; Compose and path prefixes copied | fragile | 2 | read |
+
+**Not reached** by any agent: comeni-flow, mendel-authoring beyond `intent.py`, comeni-vendor,
+`conversation.py` and `mcp.py`, the forge's proposals, Wiener's terminal and SSH session, most of
+`tools/` and `ops/`. Agents reported spending about 88k tokens each (883k in all).
 
 ## What the audits have in common
 
