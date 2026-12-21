@@ -5,7 +5,6 @@ import json
 
 import pytest
 from comeni_ai.agent.events import Text
-from comeni_core.plan.draft import DraftGraph
 from fakeredis import FakeAsyncRedis, FakeServer
 from fastapi.testclient import TestClient
 from mendel_agent import follow, loop
@@ -19,7 +18,7 @@ pytestmark = pytest.mark.skipif(not reachable(), reason="no database")
 
 
 def _session() -> str:
-    return loop.start_session(drafts.create(DraftGraph(), "stream", "ana"), who="ana")
+    return loop.start_session(drafts.create("stream", "ana"), who="ana")
 
 
 def _parse(chunks: list[str]) -> list[tuple[str, dict]]:

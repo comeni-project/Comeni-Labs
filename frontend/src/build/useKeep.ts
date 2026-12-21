@@ -1,5 +1,5 @@
-/** Keeping a pipeline: the moment a draft stops being one. `POST /pipeline/drafts`,
- * `PUT .../{id}` and `POST .../{id}/keep`; a gate needs the kept artifact on disk.
+/** Keeping a pipeline: the moment a draft stops being one (`POST .../{id}/keep`); a gate needs the
+ * kept artifact on disk. **What is kept is what the engine built**: the page sends no drawing.
  *
  * **Keep is explicit, and Gate does not do it for you.** A gate certifies what is on disk; if
  * pressing *Gate* silently kept first, it would also silently take on `keep`'s refusal of an
@@ -9,8 +9,8 @@
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { post, put } from "../api/client";
-import type { DraftGraph, DraftOut, Kept } from "../api/types";
+import { post } from "../api/client";
+import type { DraftGraph, Kept } from "../api/types";
 
 export function useKeep(
   graph: DraftGraph,
@@ -20,7 +20,6 @@ export function useKeep(
    *  browser's, which may be carrying an acceptance the server has not confirmed yet. */
   owned: { draftId: string } | null = null,
 ) {
-  const [draftId, setDraftId] = useState<string | null>(owned?.draftId ?? null);
   /** The graph as it was when it was last kept, serialised. **Not a boolean**: an autosave
    *  clears "unsaved", and a saved draft is still not a kept one. */
   const [keptGraph, setKeptGraph] = useState<string | null>(null);
@@ -30,19 +29,9 @@ export function useKeep(
 
   const keep = useMutation({
     mutationFn: async () => {
-      if (owned !== null) {
-        await post<Kept>(`/pipeline/drafts/${owned.draftId}/keep`, {});
-        return owned.draftId;
-      }
-      let id = draftId;
-      if (id === null) {
-        id = (await post<DraftOut>("/pipeline/drafts", { graph, name: "" })).id;
-        setDraftId(id);
-      } else {
-        await put<DraftOut>(`/pipeline/drafts/${id}`, { graph, name: "" });
-      }
-      await post<Kept>(`/pipeline/drafts/${id}/keep`, {});
-      return id;
+      if (owned === null) throw new Error("open the analysis before keeping it");
+      await post<Kept>(`/pipeline/drafts/${owned.draftId}/keep`, {});
+      return owned.draftId;
     },
     onSuccess: () => {
       setKeptGraph(JSON.stringify(graph));
@@ -54,7 +43,7 @@ export function useKeep(
 
   return {
     // The owned id wins: the session loads after this hook first runs, so state set from it is stale.
-    draftId: owned?.draftId ?? draftId,
+    draftId: owned?.draftId ?? null,
     keptAt,
     keep: () => keep.mutate(),
     /** The same verb, awaitable — what `useRun` needs to sequence keep -> lint -> sheet.

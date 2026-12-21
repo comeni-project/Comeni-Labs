@@ -3,7 +3,6 @@
 from datetime import UTC, datetime
 
 from comeni_core.diagnostics import coded
-from comeni_core.plan.draft import DraftGraph, DraftProvenance
 
 from mendel_api.db import session_scope
 from mendel_api.models import PipelineDraft
@@ -41,7 +40,6 @@ def project(db, draft, graph, *, build, resolved_from: int | None = None):
     dumped = graph.model_dump(mode="json")
     if dumped != draft.graph or build.identity != draft.build_identity:
         draft.graph = dumped
-        draft.provenance = {}
         draft.build_identity = build.identity
         touch(db, draft)
     # Written even when its identity is the same: where its steps are drawn may have moved.
@@ -50,24 +48,11 @@ def project(db, draft, graph, *, build, resolved_from: int | None = None):
     draft.projection_current = True
 
 
-def save(draft_id, *, expected_revision, graph=None, name=None):
+def save(draft_id, *, expected_revision, name):
+    """A rename, checked against the revision the person saw."""
     with session_scope() as db:
         draft = lock(db, draft_id, expected_revision=expected_revision)
-        return save_in(db, draft, graph=graph, name=name)
-
-
-def save_in(db, draft, *, graph=None, name=None):
-    """Apply a locked save in the caller's unit of work, without opening another session."""
-    from mendel_api.services import drafts
-
-    before = DraftGraph.model_validate(draft.graph)
-    if graph is not None and graph != before:
-        draft.graph = graph.model_dump(mode="json")
-        draft.build, draft.build_identity = {}, None  # drawn by hand now: nothing built it
-        prior = DraftProvenance.model_validate(draft.provenance or {})
-        draft.provenance = drafts._restamped(graph, before, prior).model_dump(mode="json")
-        touch(db, draft)
-    if name is not None and name != draft.name:
-        draft.name = name
-        touch(db, draft)
-    return draft
+        if name != draft.name:
+            draft.name = name
+            touch(db, draft)
+        return draft

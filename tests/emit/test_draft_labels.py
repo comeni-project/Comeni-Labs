@@ -36,7 +36,7 @@ from comeni_core.artifact.pipeline import Pipeline
 from comeni_core.plan.draft import DraftEdge, DraftGraph, DraftLabel, DraftNode
 from mendel_compiler.emit import emit
 from mendel_resolver import layers
-from mendel_resolver.materialise import goal_of, ir_of
+from support.drawn import goal_of, ir_of
 from support.paths import ROOT
 
 REGISTRY = ROOT / "registry"

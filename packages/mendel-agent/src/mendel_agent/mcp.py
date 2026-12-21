@@ -12,7 +12,6 @@ import json
 import secrets
 
 from comeni_core.diagnostics import coded
-from comeni_core.plan.draft import DraftGraph
 from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.transport_security import TransportSecuritySettings
 from mendel_api.services import decisions, drafts
@@ -80,7 +79,7 @@ def open_draft(name: str = "From another agent", draft_id: str | None = None,
                ctx: Context | None = None) -> dict:
     """Create a draft, or open the one `draft_id` names: every other tool takes its id."""
     if draft_id is None:
-        draft_id = drafts.create(DraftGraph(), name[:120], _who(ctx))
+        draft_id = drafts.create(name[:120], _who(ctx))
     return {"draft_id": draft_id, "revision": decisions.revision(draft_id)}
 
 

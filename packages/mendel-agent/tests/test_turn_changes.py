@@ -4,7 +4,6 @@ import json
 
 import pytest
 from comeni_ai.agent import AgentReply, ScriptedAgentTransport, ToolCall
-from comeni_core.plan.draft import DraftGraph
 from fastapi.testclient import TestClient
 from mendel_agent import conversation, loop
 from mendel_agent.main import create_app
@@ -25,7 +24,7 @@ HISAT2 = "nf-core/hisat2/align@2.2.2"
 
 
 def _draft() -> str:
-    draft = drafts.create(DraftGraph(), "changes", "ana")
+    draft = drafts.create("changes", "ana")
     decisions.import_goal(draft, Goal.model_validate(example_mapping()), who="ana")
     return draft
 

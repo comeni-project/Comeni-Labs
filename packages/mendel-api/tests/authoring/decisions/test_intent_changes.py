@@ -19,7 +19,7 @@ SITE = Site(type_id="alignment.bam")
 
 
 def _draft():
-    return drafts.create(DraftGraph(), "intent changes", "ana")
+    return drafts.create("intent changes", "ana")
 
 
 def _constraints(draft):

@@ -5,7 +5,6 @@ import pytest
 from comeni_ai.agent import AgentReply, ScriptedAgentTransport, ToolCall
 from comeni_ai.client import ModelUnavailableError
 from comeni_core.diagnostics import coded
-from comeni_core.plan.draft import DraftGraph
 from mendel_agent import builder, conversation, loop
 from mendel_api.db import session_scope
 from mendel_api.models import AgentTurn, AiInvocation
@@ -44,7 +43,7 @@ def _turn(session_id, seq) -> AgentTurn:
 def _started(monkeypatch, replies, text="gene counts from my RNA-seq reads"):
     monkeypatch.setattr(conversation, "model_access", lambda _kind: object())
     script = ScriptedAgentTransport(replies)
-    session_id = loop.start_session(drafts.create(DraftGraph(), "agent", "ana"), who="ana")
+    session_id = loop.start_session(drafts.create("agent", "ana"), who="ana")
     seq = loop.add_person_turn(session_id, text)
     loop.run_turn(session_id, seq, transport=script)
     return session_id, seq, script
@@ -130,7 +129,7 @@ def test_a_tool_line_names_the_step_it_touched(clean, monkeypatch):
     from support.example import example_mapping
 
     monkeypatch.setattr(conversation, "model_access", lambda _kind: object())
-    session_id = loop.start_session(drafts.create(DraftGraph(), "agent", "ana"), who="ana")
+    session_id = loop.start_session(drafts.create("agent", "ana"), who="ana")
     with session_scope() as db:
         from mendel_api.models import PipelineAuthoringSession
         draft = db.get(PipelineAuthoringSession, session_id).draft_id
@@ -202,7 +201,7 @@ def test_a_provider_failure_fails_the_turn_with_its_code(clean, monkeypatch):
             raise ModelUnavailableError(coded("MA0007", "fake/test: unreachable"))
 
     monkeypatch.setattr(conversation, "model_access", lambda _kind: object())
-    session_id = loop.start_session(drafts.create(DraftGraph(), "agent", "ana"), who="ana")
+    session_id = loop.start_session(drafts.create("agent", "ana"), who="ana")
     seq = loop.add_person_turn(session_id, "hello")
     loop.run_turn(session_id, seq, transport=Down())
     turn, blocks = _turn(session_id, seq), _blocks(session_id, seq)
@@ -220,7 +219,7 @@ def test_a_reached_usage_limit_says_so_rather_than_did_not_answer(clean, monkeyp
                 "MA0010", "the model's usage limit is reached; it resets at 22:28 UTC"))
 
     monkeypatch.setattr(conversation, "model_access", lambda _kind: object())
-    session_id = loop.start_session(drafts.create(DraftGraph(), "agent", "ana"), who="ana")
+    session_id = loop.start_session(drafts.create("agent", "ana"), who="ana")
     seq = loop.add_person_turn(session_id, "hello")
     loop.run_turn(session_id, seq, transport=Limited())
     notice = _blocks(session_id, seq)[-1]
@@ -242,7 +241,7 @@ def test_asking_ends_the_turn_with_the_question(clean, monkeypatch):
 def test_no_model_configured_says_so_and_calls_nothing(clean, monkeypatch):
     monkeypatch.setattr(conversation, "model_access", lambda _kind: None)
     script = ScriptedAgentTransport([_say("never sent")])
-    session_id = loop.start_session(drafts.create(DraftGraph(), "agent", "ana"), who="ana")
+    session_id = loop.start_session(drafts.create("agent", "ana"), who="ana")
     seq = loop.add_person_turn(session_id, "gene counts")
     assert loop.run_turn(session_id, seq, transport=script) == "failed"
     [notice] = _blocks(session_id, seq)
@@ -299,7 +298,7 @@ def test_a_sessions_turns_run_one_at_a_time(clean, monkeypatch):
     from mendel_api.db import engine
 
     monkeypatch.setattr(conversation, "model_access", lambda _kind: object())
-    session_id = loop.start_session(drafts.create(DraftGraph(), "agent", "ana"), who="ana")
+    session_id = loop.start_session(drafts.create("agent", "ana"), who="ana")
     seq = loop.add_person_turn(session_id, "gene counts")
     done = threading.Event()
     with engine.connect() as first:  # the turn before, still running
@@ -374,7 +373,7 @@ def test_a_passing_provider_failure_is_tried_again_and_each_try_recorded(clean, 
             return _say("Built it")
 
     flaky = Flaky()
-    session_id = loop.start_session(drafts.create(DraftGraph(), "agent", "ana"), who="ana")
+    session_id = loop.start_session(drafts.create("agent", "ana"), who="ana")
     seq = loop.add_person_turn(session_id, "gene counts")
     loop.run_turn(session_id, seq, transport=flaky)
     assert _turn(session_id, seq).state == "answered"
@@ -395,7 +394,7 @@ def test_a_reached_usage_limit_is_not_tried_again(clean, monkeypatch):
             raise ModelUnavailableError(coded("MA0010", "the model's usage limit is reached"))
 
     monkeypatch.setattr(conversation, "model_access", lambda _kind: object())
-    session_id = loop.start_session(drafts.create(DraftGraph(), "agent", "ana"), who="ana")
+    session_id = loop.start_session(drafts.create("agent", "ana"), who="ana")
     seq = loop.add_person_turn(session_id, "gene counts")
     loop.run_turn(session_id, seq, transport=Limited())
     assert _turn(session_id, seq).state == "failed" and waits == []

@@ -10,7 +10,7 @@ import type { AnalysisPage } from "../app/rail/AnalysisSlot";
 export function useStart(page: AnalysisPage) {
   const navigate = useNavigate();
   return useMutation({
-    mutationFn: () => post<{ id: string }>("/pipeline/drafts", { graph: { nodes: [], edges: [] } }),
+    mutationFn: () => post<{ id: string }>("/pipeline/drafts", { name: "" }),
     onSuccess: ({ id }) => navigate(analysisAddress(id, page)),
   });
 }

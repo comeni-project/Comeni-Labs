@@ -4,7 +4,6 @@ from datetime import UTC, datetime
 from secrets import token_hex
 
 import pytest
-from comeni_core.plan.draft import DraftGraph
 from mendel_api.db import engine
 from mendel_api.services import drafts
 from mendel_api_tests.database import reachable
@@ -49,7 +48,7 @@ def _revision(conn, draft_id, subject_id, revision_id, observation_id=None):
 
 
 def test_initial_pointer_can_be_inserted_before_its_revision():
-    draft = drafts.create(DraftGraph(), "constraint", "ana")
+    draft = drafts.create("constraint", "ana")
     subject, revision = token_hex(16), token_hex(16)
     with engine.begin() as conn:
         _subject(conn, draft, subject, revision)
@@ -62,14 +61,14 @@ def test_initial_pointer_can_be_inserted_before_its_revision():
 
 
 def test_a_dangling_current_pointer_is_refused_at_commit():
-    draft = drafts.create(DraftGraph(), "constraint", "ana")
+    draft = drafts.create("constraint", "ana")
     with pytest.raises(IntegrityError), engine.begin() as conn:
         _subject(conn, draft, token_hex(16), token_hex(16))
 
 
 def test_a_current_pointer_cannot_name_another_drafts_revision():
-    first = drafts.create(DraftGraph(), "first", "ana")
-    second = drafts.create(DraftGraph(), "second", "ana")
+    first = drafts.create("first", "ana")
+    second = drafts.create("second", "ana")
     subject, revision = token_hex(16), token_hex(16)
     with engine.begin() as conn:
         _subject(conn, first, subject, revision)
@@ -79,7 +78,7 @@ def test_a_current_pointer_cannot_name_another_drafts_revision():
 
 
 def test_duplicate_subjects_are_refused_even_with_distinct_revision_ids():
-    draft = drafts.create(DraftGraph(), "constraint", "ana")
+    draft = drafts.create("constraint", "ana")
     with pytest.raises(IntegrityError), engine.begin() as conn:
         for _ in range(2):
             subject, revision = token_hex(16), token_hex(16)
@@ -88,7 +87,7 @@ def test_duplicate_subjects_are_refused_even_with_distinct_revision_ids():
 
 
 def test_selecting_ungranted_evidence_is_refused():
-    draft = drafts.create(DraftGraph(), "constraint", "ana")
+    draft = drafts.create("constraint", "ana")
     subject, revision = token_hex(16), token_hex(16)
     with pytest.raises(IntegrityError), engine.begin() as conn:
         _subject(conn, draft, subject, revision)
@@ -97,7 +96,7 @@ def test_selecting_ungranted_evidence_is_refused():
 
 @pytest.mark.parametrize("actor", ["made_up", "unknown"])
 def test_live_revision_cannot_have_unknown_or_undeclared_actor(actor):
-    draft = drafts.create(DraftGraph(), "constraint", "ana")
+    draft = drafts.create("constraint", "ana")
     subject, revision = token_hex(16), token_hex(16)
     with pytest.raises(IntegrityError), engine.begin() as conn:
         _subject(conn, draft, subject, revision)

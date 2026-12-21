@@ -19,7 +19,7 @@ PAIR = sorted((ROOT / "registry/measurers/formats/fastq/piece/fixtures/pair_150"
 
 
 def draft(client) -> str:
-    made = client.post("/api/pipeline/drafts", json={"graph": {"nodes": [], "edges": []}})
+    made = client.post("/api/pipeline/drafts", json={})
     return made.json()["id"]
 
 

@@ -5,7 +5,6 @@ import threading
 
 import pytest
 from comeni_ai.agent.events import Card, Ended, Said, Text, ToolCalled, ToolReturned, TurnEnd
-from comeni_core.plan.draft import DraftGraph
 from fakeredis import FakeRedis
 from mendel_agent import loop
 from mendel_api.services import agent_record as record
@@ -26,7 +25,7 @@ def fake_redis(monkeypatch):
 
 @pytest.fixture
 def draft_id(clean):
-    return drafts.create(DraftGraph(), "record", "ana")
+    return drafts.create("record", "ana")
 
 
 def _conversation(draft: str) -> str:

@@ -87,7 +87,7 @@ export function LegacyBuild() {
     (async () => {
       const id = session
         ? (await get<AuthoringSessionView>(`/pipeline/authoring/${encodeURIComponent(session)}`)).draft_id
-        : (await post<{ id: string }>("/pipeline/drafts", { graph: { nodes: [], edges: [] } })).id;
+        : (await post<{ id: string }>("/pipeline/drafts", { name: "" })).id;
       navigate(analysisAddress(id, "build"), { replace: true });
     })().catch(setError);
   }, [fake, draft, session, navigate]);

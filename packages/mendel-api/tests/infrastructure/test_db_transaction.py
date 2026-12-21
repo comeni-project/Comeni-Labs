@@ -16,7 +16,7 @@ def _draft(draft_id: str) -> PipelineDraft:
         name="t",
         graph={"nodes": [], "edges": []},
         updated_at=datetime.now(UTC),
-        provenance={},
+        
         revision=0,
     )
 

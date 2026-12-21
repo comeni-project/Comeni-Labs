@@ -5,16 +5,10 @@ from pathlib import Path
 
 import pytest
 from comeni_core.plan.draft import (
-    ChannelSettled,
     DraftEdge,
     DraftGraph,
     DraftNode,
-    DraftProvenance,
-    NodeSettled,
-    ParamSettled,
-    Settled,
 )
-from comeni_core.plan.tiers import Tier, ValueSource
 from comeni_core.review.verdict import Finding, Level, Verdict
 from pydantic import ValidationError
 
@@ -55,29 +49,6 @@ def test_a_graph_holds_nodes_and_edges():
         edges=[],
     )
     assert graph.nodes[0].id == "a"
-
-
-def test_provenance_retains_only_subjects_still_in_the_graph():
-    settled = Settled(source=ValueSource.HUMAN, tier=Tier.AMBIGUOUS)
-    provenance = DraftProvenance(
-        nodes=[NodeSettled(node="keep"), NodeSettled(node="drop")],
-        params=[
-            ParamSettled(key="keep.value", settled=settled),
-            ParamSettled(key="drop.value", settled=settled),
-        ],
-        channels=[
-            ChannelSettled(ports=("keep.input",), settled=settled),
-            ChannelSettled(ports=("drop.input",), settled=settled),
-        ],
-    )
-
-    retained = provenance.retaining(
-        nodes={"keep"}, params={"keep.value"}, channels={("keep.input",)}
-    )
-
-    assert [entry.node for entry in retained.nodes] == ["keep"]
-    assert [entry.key for entry in retained.params] == ["keep.value"]
-    assert [entry.ports for entry in retained.channels] == [("keep.input",)]
 
 
 def test_a_verdict_is_illegal_when_any_finding_is():

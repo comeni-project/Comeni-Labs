@@ -3,7 +3,7 @@ the canvas, what was understood, and what the AI chose that nobody has reviewed.
 
 from comeni_core.artifact.build import Build
 from comeni_core.artifact.landed import not_applied
-from comeni_core.plan.draft import DraftGraph, DraftProvenance
+from comeni_core.plan.draft import DraftGraph
 from mendel_api.authoring.canvas import OfferContext
 from mendel_api.authoring.types import TurnState
 from mendel_api.db import session_scope
@@ -49,7 +49,6 @@ def tidy(session_id: str) -> None:
         frame = authoring_canvas.frame_of(
             blueprint=build,
             graph=DraftGraph.model_validate(draft.graph or {}),
-            provenance=DraftProvenance.model_validate(draft.provenance or {}),
             context=OfferContext(
                 draft_revision=draft.revision, decision_revision=draft.decision_revision,
                 session_version=row.row_version, registry=build.registry),
@@ -86,8 +85,7 @@ def read(session_id: str) -> dict:
             canvas = authoring_canvas.frame_of(
                 blueprint=build,
                 graph=DraftGraph.model_validate(graph_json),
-                provenance=DraftProvenance.model_validate(draft.provenance or {}),
-                context=OfferContext(
+                    context=OfferContext(
                     draft_revision=draft.revision, decision_revision=draft.decision_revision,
                     session_version=row.row_version,
                     registry=build.registry if build is not None else ""),

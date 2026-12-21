@@ -34,6 +34,10 @@ repeat a run on AWS, Azure or a cluster where two samples had files of the same 
 
 ### mendel-api
 
+- **A draft is never made or changed from a drawing.** `POST /api/pipeline/drafts` takes a name,
+  `PUT /api/pipeline/drafts/{id}` renames, and a draft's pipeline is only ever what the engine built
+  from its decisions. The `/api/pipeline/draw` and `/api/pipeline/compare` routes are gone. A pipeline
+  someone already has is opened as its file.
 - **What was built is what is saved, downloaded and run.** Values a person or the AI set, the rule
   sending each sample to one tool, and open questions are no longer lost when a pipeline is saved.
 - **Samples are known by their files.** Labels, columns and left-out samples stay with them when

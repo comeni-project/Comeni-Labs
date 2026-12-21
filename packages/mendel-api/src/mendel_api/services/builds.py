@@ -9,9 +9,8 @@ into one here, the one place that happens, until drawn drafts go (plan, Task 13)
 
 from comeni_core.artifact.about import RegistryNote, about_of
 from comeni_core.artifact.build import Build
-from comeni_core.artifact.pipeline import AiChoice, AiProvenance, Pipeline
+from comeni_core.artifact.pipeline import AiChoice, Pipeline
 from comeni_core.diagnostics import coded
-from comeni_core.plan.draft import DraftGraph, DraftProvenance
 from mendel_authoring.drawing import drawn
 
 from mendel_api.db import session_scope
@@ -61,22 +60,6 @@ def moved(build: Build) -> bool:
     """Whether the tools changed since this was built. Its file would pin one version of them and
     sit beside the code of another."""
     return build.registry != registry.digest()
-
-
-def from_drawing(graph: DraftGraph, *, provenance: DraftProvenance | None, goal=None, by: str = "",
-                 ai: AiProvenance | None = None) -> Build:
-    """A build of a pipeline drawn by hand. `MD0225` refuses a drawing that says a model settled
-    something when no model was there."""
-    from mendel_compiler import locate
-    from mendel_resolver.materialise import goal_of, ir_of
-
-    stack = registry.stack()
-    pipeline = Pipeline.of(
-        ir_of(graph, stack, by=by, provenance=provenance, goal=goal), stack.routing,
-        stack.vocabulary, stack.measurements, stack.paths, goal=goal or goal_of(graph, stack),
-        ai=ai, locators=locate.locators(stack.paths))
-    return Build(registry=registry.digest(), order=[s.id for s in pipeline.steps],
-                 pipeline=pipeline)
 
 
 def outdated() -> str:

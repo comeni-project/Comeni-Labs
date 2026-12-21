@@ -20,7 +20,7 @@ from comeni_core.artifact.pipeline import Pipeline
 from comeni_core.plan.draft import DraftChannel, DraftEdge, DraftGraph, DraftNode
 from mendel_compiler.emit import emit, entry_params
 from mendel_resolver import layers
-from mendel_resolver.materialise import channels_of, goal_of, ir_of
+from support.drawn import channels_of, goal_of, ir_of
 from support.paths import ROOT
 
 STAR = "nf-core/star/align@2.7.11b"

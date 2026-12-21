@@ -4,7 +4,6 @@ turn, and what the AI chose that nobody has reviewed yet."""
 import logging
 
 from comeni_core.artifact.build import Build
-from comeni_core.plan.draft import DraftGraph
 from mendel_api.authoring.types import TurnRole
 from mendel_api.db import session_scope
 from mendel_api.models import AgentTurn, PipelineAuthoringSession
@@ -23,7 +22,7 @@ log = logging.getLogger(__name__)
 
 async def start(prompt: str, who: str) -> tuple[str, bool]:
     """A new draft, its session, the person's words, and the agent's turn queued."""
-    session_id = loop.start_session(drafts.create(DraftGraph(), UNTITLED, who), who=who)
+    session_id = loop.start_session(drafts.create(UNTITLED, who), who=who)
     seq = loop.add_person_turn(session_id, prompt)
     return session_id, await service.queue(loop.conversation_of(session_id), seq)
 

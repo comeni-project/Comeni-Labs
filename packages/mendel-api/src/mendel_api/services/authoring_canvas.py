@@ -4,7 +4,6 @@ from comeni_core.artifact.pipeline import Pipeline
 from dag_core import Edge, Graph, Node
 from dag_core.layout import of as layout_of
 from mendel_authoring.drawing import drawing_of
-from mendel_resolver.materialise import goal_of, ir_of
 
 from mendel_api.authoring.canvas import CanvasFrame, Drawing
 from mendel_api.services import build
@@ -48,24 +47,10 @@ def drawing(pipeline: Pipeline, layers, graph=None, placement=None) -> Drawing:
     return Drawing(graph=graph, steps=steps, channels=channels, placement=placement)
 
 
-def frame_of(*, blueprint, graph, provenance, context, current, placement,
-             layers) -> CanvasFrame | None:
+def frame_of(*, blueprint, graph, context, current, placement, layers) -> CanvasFrame | None:
+    """The canvas of a draft's build; `None` before anything is built."""
     if blueprint is None:
-        # **Drawn by hand, nothing planned yet** (#395): the frame is the graph as drawn, until
-        # its reading is confirmed and the engine plans it.
-        if not graph.nodes:
-            return None
-        # A drawing can remove a step and leave its wires behind; an edge to nothing is not drawn.
-        kept = {n.id for n in graph.nodes}
-        graph = graph.model_copy(update={"edges": [
-            e for e in graph.edges if e.from_node in kept and e.to_node in kept]})
-        ir = ir_of(graph, layers, provenance=provenance)
-        pipeline = Pipeline.of(ir, layers.routing, layers.vocabulary, layers.measurements,
-                               layers.paths, goal=goal_of(graph, layers))
-        shown = build._view(ir, pipeline, layers)
-        return CanvasFrame(context=context, current=current, graph=graph,
-                           steps=shown.steps, channels=[c for c in shown.channels if c.ports],
-                           placement={n.id: {"x": n.x, "y": n.y} for n in shown.layout.nodes})
+        return None
     visible = {n.id for n in graph.nodes}
     drawn = graph.model_copy(update={"edges": [
         e for e in graph.edges if e.from_node in visible and e.to_node in visible]})

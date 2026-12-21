@@ -735,14 +735,14 @@ model {
             modules 'mendel_resolver.layers'
           }
         }
-        drawn = component 'Drawn graphs' {
-          description 'Reads a graph a person or the agent drew back into a goal, and checks it.'
+        drawn = component 'Checking a graph' {
+          description 'Checks a graph a person or the agent drew against the registry, as advice.'
           technology 'Component · Python'
           style {
             color mendel
           }
           metadata {
-            modules 'mendel_resolver.materialise, mendel_resolver.validate'
+            modules 'mendel_resolver.validate'
           }
         }
         diff = component 'Pipeline differences' {

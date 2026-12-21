@@ -1,7 +1,6 @@
 """One writer for every change to intent and facts, whoever asks for it (Part I.0 spec §5.1)."""
 
 import pytest
-from comeni_core.plan.draft import DraftGraph
 from mendel_api.db import session_scope
 from mendel_api.models import PipelineDraft
 from mendel_api.services import changes, decisions, drafts
@@ -14,7 +13,7 @@ pytestmark = pytest.mark.skipif(not reachable(), reason="no database")
 
 
 def _draft() -> str:
-    return drafts.create(DraftGraph(), "changes", "ana")
+    return drafts.create("changes", "ana")
 
 
 def _wanting(draft: str) -> str:

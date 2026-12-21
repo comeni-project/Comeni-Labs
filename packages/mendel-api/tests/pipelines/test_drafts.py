@@ -14,6 +14,8 @@ import pytest
 import yaml
 from fastapi.testclient import TestClient
 from mendel_agent.main import create_app
+from mendel_api_tests.building import Case
+from mendel_api_tests.building import clean as clean  # noqa: F401
 from mendel_api_tests.database import reachable
 
 STAR = "nf-core/star/align@2.7.11b"
@@ -28,40 +30,51 @@ pytestmark = pytest.mark.skipif(
 
 
 @pytest.fixture
-def client():
+def client(clean):
     return TestClient(create_app(), raise_server_exceptions=False)
 
 
-GRAPH = {"nodes": [{"id": "align", "contract_id": STAR}], "edges": []}
+def _built(name: str = "rnaseq") -> Case:
+    """A draft as the app makes one: the engine's build of the example goal."""
+    from mendel_api_tests.building import built
 
-SPINE = {
-    "nodes": [
-        {"id": "index", "contract_id": GENOME},
-        {"id": "align", "contract_id": STAR},
-        {"id": "sort", "contract_id": SORT},
-        {"id": "counts", "contract_id": COUNTS},
-    ],
-    "edges": [
-        {"from_node": "index", "from_port": "index", "to_node": "align", "to_port": "index"},
-        {"from_node": "align", "from_port": "bam", "to_node": "sort", "to_port": "bam"},
-        {"from_node": "sort", "from_port": "bam", "to_node": "counts", "to_port": "bam"},
-    ],
-}
+    return built(name)
+
+
+def _changed(case: Case) -> None:
+    """A person's choice, and the pipeline built again from it, as the app does."""
+    from mendel_agent import direct
+    from mendel_api.services import decisions
+
+    decisions.set_parameter(case.draft_id, "min_mqs", 10, who="ana")
+    direct._rebuild(case.session_id, case.draft_id, "ana")
 
 
 def test_a_draft_round_trips(client):
-    created = client.post("/api/pipeline/drafts", json={"graph": GRAPH, "name": "mine"})
+    created = client.post("/api/pipeline/drafts", json={"name": "mine"})
     assert created.status_code == 201
     draft_id = created.json()["id"]
     read = client.get(f"/api/pipeline/drafts/{draft_id}")
-    assert read.json()["graph"]["nodes"][0]["id"] == "align"
+    assert read.json()["graph"]["nodes"] == [], "nothing is built until something is wanted"
     assert read.json()["name"] == "mine"
+
+
+def test_a_draft_is_never_made_or_changed_from_a_drawing(client):
+    """Audit 1: the app saved its drawing and built it again, and lost what a drawing cannot
+    hold. A draft's pipeline is the engine's build of its decisions, and nothing else."""
+    drawing = {"nodes": [{"id": "align", "contract_id": STAR}], "edges": []}
+    assert client.post("/api/pipeline/drafts", json={"graph": drawing}).status_code == 422
+    draft_id = client.post("/api/pipeline/drafts", json={}).json()["id"]
+    saved = client.put(f"/api/pipeline/drafts/{draft_id}",
+                       json={"graph": drawing, "name": "x", "expected_revision": 0})
+    assert saved.status_code == 422
+    assert client.get(f"/api/pipeline/drafts/{draft_id}").json()["graph"]["nodes"] == []
 
 
 def test_the_id_is_opaque_and_not_a_path(client):
     """Invariant 15 is why. An id that looked like a filename would be the thing the API
     already refuses, wearing a different name."""
-    draft_id = client.post("/api/pipeline/drafts", json={"graph": GRAPH}).json()["id"]
+    draft_id = client.post("/api/pipeline/drafts", json={}).json()["id"]
     assert "/" not in draft_id and "." not in draft_id
     assert len(draft_id) >= 16
 
@@ -71,53 +84,18 @@ def test_an_unknown_draft_is_404_not_500(client):
     assert client.post("/api/pipeline/drafts/deadbeefdeadbeef/keep").status_code == 404
 
 
-def test_saving_replaces_the_graph(client):
-    draft_id = client.post("/api/pipeline/drafts", json={"graph": GRAPH}).json()["id"]
-    client.put(f"/api/pipeline/drafts/{draft_id}", json={"graph": SPINE, "expected_revision": 0})
-    assert len(client.get(f"/api/pipeline/drafts/{draft_id}").json()["graph"]["nodes"]) == 4
-
-
 def test_a_rename_survives_a_fresh_read(client):
     """Issue 271: the route stored the graph and only echoed the name back."""
-    draft_id = client.post("/api/pipeline/drafts", json={"graph": GRAPH}).json()["id"]
-    client.put(
-        f"/api/pipeline/drafts/{draft_id}",
-        json={"graph": GRAPH, "name": "liver RNA-seq", "expected_revision": 0},
-    )
+    draft_id = client.post("/api/pipeline/drafts", json={}).json()["id"]
+    client.put(f"/api/pipeline/drafts/{draft_id}",
+               json={"name": "liver RNA-seq", "expected_revision": 0})
     assert client.get(f"/api/pipeline/drafts/{draft_id}").json()["name"] == "liver RNA-seq"
-
-
-def test_a_save_that_names_nothing_keeps_the_name(client):
-    draft_id = client.post(
-        "/api/pipeline/drafts", json={"graph": GRAPH, "name": "liver RNA-seq"}
-    ).json()["id"]
-    client.put(f"/api/pipeline/drafts/{draft_id}", json={"graph": SPINE, "expected_revision": 0})
-    assert client.get(f"/api/pipeline/drafts/{draft_id}").json()["name"] == "liver RNA-seq"
-
-
-def test_keep_refuses_a_graph_with_an_illegal_finding(client):
-    """`validate` reports; `keep` refuses. The boundary is here and nowhere else."""
-    bad = {
-        "nodes": [
-            {"id": "align", "contract_id": STAR},
-            {"id": "counts", "contract_id": COUNTS},
-        ],
-        "edges": [
-            {"from_node": "align", "from_port": "bam", "to_node": "counts", "to_port": "bam"}
-        ],
-    }
-    draft_id = client.post("/api/pipeline/drafts", json={"graph": bad}).json()["id"]
-    refused = client.post(f"/api/pipeline/drafts/{draft_id}/keep")
-    assert refused.status_code == 422
-    assert "MD0504" in refused.text
 
 
 def test_kept_draft_emits_byte_identical_nextflow(client, tmp_path):
-    """**Determinism is a test, not an aspiration** (invariant 10). The hand-built path has to
-    hold it too, or `mendel emit` is only true of pipelines the resolver wrote — and spec §6's
-    claim that `pipeline.yml` is already the save file is weaker than it reads.
-    """
-    draft_id = client.post("/api/pipeline/drafts", json={"graph": SPINE}).json()["id"]
+    """**Determinism is a test, not an aspiration** (invariant 10): what the app keeps emits what
+    `mendel build` makes of the same goal."""
+    draft_id = _built().draft_id
     kept = client.post(f"/api/pipeline/drafts/{draft_id}/keep")
     assert kept.status_code == 200, kept.text
 
@@ -150,18 +128,18 @@ def test_kept_draft_emits_byte_identical_nextflow(client, tmp_path):
         line.split()[1] for line in resolved.splitlines() if line.startswith("include {")
     )
     assert drawn_processes, "the drawn pipeline emitted no processes at all"
-    assert set(drawn_processes) <= set(resolved_processes), (
-        "the hand-drawn spine emitted a process the resolved one does not have"
+    assert set(drawn_processes) == set(resolved_processes), (
+        "the kept pipeline emitted a process the CLI's does not have"
     )
 
 
 def test_a_kept_draft_reads_back_as_a_pipeline(client, tmp_path):
     """The file `keep` writes is a real `pipeline.yml`, not a projection of one."""
-    draft_id = client.post("/api/pipeline/drafts", json={"graph": SPINE}).json()["id"]
+    draft_id = _built().draft_id
     path = Path(client.post(f"/api/pipeline/drafts/{draft_id}/keep").json()["path"])
     doc = yaml.safe_load(path.read_text())
     assert doc["intent"]["want"] == ["counts.matrix"]
-    assert len(doc["steps"]) == 4
+    assert {step["id"] for step in doc["steps"]} >= {"star_align", "subread_featurecounts"}
 
 
 def test_a_kept_draft_records_its_tools_and_registry_release(client, monkeypatch):
@@ -171,7 +149,7 @@ def test_a_kept_draft_records_its_tools_and_registry_release(client, monkeypatch
 
     monkeypatch.setattr(registry_releases, "status", lambda: registry_releases.FollowStatus(
         using="v0.9.1", signature="verified"))
-    draft_id = client.post("/api/pipeline/drafts", json={"graph": SPINE}).json()["id"]
+    draft_id = _built().draft_id
     path = Path(client.post(f"/api/pipeline/drafts/{draft_id}/keep").json()["path"])
     about = yaml.safe_load(path.read_text())["about"]
     assert about["tools"]
@@ -183,7 +161,7 @@ def test_a_kept_draft_records_its_tools_and_registry_release(client, monkeypatch
 def test_a_kept_draft_names_the_commit_of_each_layer(client):
     """Plan B, spec §8.2: what is kept says where its registry is fetched, as a CLI build does.
     The stack here is the `registry/` checkout, so its commit is known."""
-    draft_id = client.post("/api/pipeline/drafts", json={"graph": SPINE}).json()["id"]
+    draft_id = _built().draft_id
     path = Path(client.post(f"/api/pipeline/drafts/{draft_id}/keep").json()["path"])
     layers = yaml.safe_load(path.read_text())["registry"]["layers"]
     assert layers and all(len(layer["commit"]) == 40 for layer in layers)
@@ -196,24 +174,23 @@ def _unlocated(monkeypatch):
     from mendel_api.services import drafts
 
     monkeypatch.setattr(drafts.locate, "locators",
-                        lambda paths: {name: Locator() for name in map(drafts.locate.layer_name,
-                                                                        paths)})
+                        lambda paths, *rest: {name: Locator() for name in
+                                              map(drafts.locate.layer_name, paths)})
 
 
 def test_keep_says_when_the_file_cannot_be_rebuilt_alone(client, monkeypatch):
     """Review #3 (operator: say it in keep/preview): the CLI warns MD0231, and the app did not."""
     _unlocated(monkeypatch)
-    draft_id = client.post("/api/pipeline/drafts", json={"graph": SPINE}).json()["id"]
+    draft_id = _built().draft_id
     kept = client.post(f"/api/pipeline/drafts/{draft_id}/keep").json()
     assert kept["findings"] and all(f.startswith("MD0231") for f in kept["findings"])
 
 
 def test_preview_says_when_the_file_cannot_be_rebuilt_alone(client, monkeypatch):
-    from comeni_core.plan.draft import DraftGraph
     from mendel_api.services import drafts
 
     _unlocated(monkeypatch)
-    draft_id = drafts.create(DraftGraph.model_validate(SPINE), "spine", "ana")
+    draft_id = _built().draft_id
     shown = drafts.preview(draft_id)
     assert shown.state == "ready"
     assert shown.findings and all(f.startswith("MD0231") for f in shown.findings)
@@ -226,13 +203,13 @@ def test_the_listing_answers_what_do_we_have(client):
     """`GET /api/pipeline/drafts`. The build router carried create, read, save, keep and bundle
     — every one addressed by a known id — so nothing could answer the question the front door
     opens with."""
-    made = client.post("/api/pipeline/drafts", json={"graph": SPINE, "name": "rnaseq"}).json()
+    made = {"id": _built("rnaseq").draft_id}
 
     page = client.get("/api/pipeline/drafts").json()
     row = next(r for r in page["drafts"] if r["id"] == made["id"])
 
     assert row["name"] == "rnaseq"
-    assert row["steps"] == 4
+    assert row["steps"] > 3
     assert row["who"], "every row carries a person, or the personal view becomes a rewrite"
     assert page["total"] >= 1
 
@@ -247,8 +224,8 @@ def test_a_pipeline_built_in_a_conversation_names_it_and_a_drawn_one_does_not(cl
     from mendel_api.db import session_scope
     from mendel_api.models import PipelineAuthoringSession
 
-    talked = client.post("/api/pipeline/drafts", json={"graph": SPINE}).json()["id"]
-    drawn = client.post("/api/pipeline/drafts", json={"graph": SPINE}).json()["id"]
+    talked = client.post("/api/pipeline/drafts", json={}).json()["id"]
+    drawn = client.post("/api/pipeline/drafts", json={}).json()["id"]
     talk = conversation.start(AgentName.BUILDER, "ana")
     with session_scope() as db:
         db.add(PipelineAuthoringSession(
@@ -263,7 +240,8 @@ def test_an_unkept_draft_has_no_provenance(client):
     """**Absent, not three zeroes.** A bar of empty segments claims a pipeline with nothing
     open, which is the opposite of *we have not looked* — the same rule as
     `ProcessRow.reported_resources`, and a dash never means zero."""
-    made = client.post("/api/pipeline/drafts", json={"graph": SPINE}).json()
+    case = _built()
+    made = {"id": case.draft_id}
 
     row = next(
         r for r in client.get("/api/pipeline/drafts").json()["drafts"] if r["id"] == made["id"]
@@ -278,7 +256,8 @@ def test_an_unkept_draft_has_no_provenance(client):
 def test_a_kept_draft_carries_its_provenance_and_its_join_key(client):
     """The digest is `content_digest()`, which Wiener computes from the same bytes — so the
     browser can put runs beside pipelines without either server learning the other exists."""
-    made = client.post("/api/pipeline/drafts", json={"graph": SPINE}).json()
+    case = _built()
+    made = {"id": case.draft_id}
     client.post(f"/api/pipeline/drafts/{made['id']}/keep")
 
     row = next(
@@ -293,15 +272,14 @@ def test_a_kept_draft_carries_its_provenance_and_its_join_key(client):
 def test_an_optional_open_value_is_counted_and_not_named_as_waiting_on_you(client):
     """#384: `seq_platform` is routed through `ext`, so left unset STAR keeps its own read-group
     line. Home's *needs you* reads `open_values`; an optional value is counted apart instead."""
-    made = client.post("/api/pipeline/drafts", json={"graph": SPINE}).json()
+    case = _built()
+    made = {"id": case.draft_id}
     client.post(f"/api/pipeline/drafts/{made['id']}/keep")
 
     row = _row(client, made["id"])
 
     assert row["questions"] == []
-    # `seq_platform`, STAR's index size and STAR's memory at both steps: the drawn spine does not
-    # measure the genome (#217, #509, #601).
-    assert row["provenance"]["optional"] == 4
+    assert row["provenance"]["optional"] >= 1, "seq_platform, left to STAR"
     assert row["provenance"]["open"] == 0
 
 
@@ -314,25 +292,23 @@ def _row(client, draft_id: str) -> dict:
 def test_a_draft_edited_after_it_was_kept_says_so(client):
     """Issue 277: a kept draft edited afterwards listed the old artifact's digest and outputs
     beside a graph that had moved on, with nothing to say they differ."""
-    made = client.post("/api/pipeline/drafts", json={"graph": SPINE}).json()
+    case = _built()
+    made = {"id": case.draft_id}
     client.post(f"/api/pipeline/drafts/{made['id']}/keep")
     assert _row(client, made["id"])["changed_since_kept"] is False
 
-    shorter = {"nodes": SPINE["nodes"][:3], "edges": SPINE["edges"][:2]}
-    client.put(
-        f"/api/pipeline/drafts/{made['id']}", json={"graph": shorter, "expected_revision": 0}
-    )
+    _changed(case)
     row = _row(client, made["id"])
     assert row["kept"] is True and row["changed_since_kept"] is True
 
 
 def test_a_rename_after_keep_is_not_a_change(client):
-    made = client.post("/api/pipeline/drafts", json={"graph": SPINE}).json()
+    case = _built()
+    made = {"id": case.draft_id}
     client.post(f"/api/pipeline/drafts/{made['id']}/keep")
-    client.put(
-        f"/api/pipeline/drafts/{made['id']}",
-        json={"graph": SPINE, "name": "renamed", "expected_revision": 0},
-    )
+    revision = client.get(f"/api/pipeline/drafts/{made['id']}").json()["revision"]
+    client.put(f"/api/pipeline/drafts/{made['id']}",
+               json={"name": "renamed", "expected_revision": revision})
     assert _row(client, made["id"])["changed_since_kept"] is False
 
 
@@ -341,9 +317,9 @@ def test_kept_is_recorded_on_the_draft_not_read_off_a_file(client):
     did not write for this draft does not make it kept."""
     from mendel_api.services import drafts
 
-    kept = client.post("/api/pipeline/drafts", json={"graph": SPINE}).json()
+    kept = {"id": _built().draft_id}
     path = Path(client.post(f"/api/pipeline/drafts/{kept['id']}/keep").json()["path"])
-    stray = client.post("/api/pipeline/drafts", json={"graph": SPINE}).json()
+    stray = client.post("/api/pipeline/drafts", json={}).json()
     target = drafts._output_root() / stray["id"]
     target.mkdir(parents=True, exist_ok=True)
     (target / "pipeline.yml").write_text(path.read_text())
@@ -361,16 +337,16 @@ def test_the_listing_never_resolves(client, monkeypatch):
     Provenance comes off the artifact `keep` already wrote. Breaking the resolver must not break
     the listing — if it does, something is rebuilding what it should be reading.
     """
-    made = client.post("/api/pipeline/drafts", json={"graph": SPINE}).json()
+    case = _built()
+    made = {"id": case.draft_id}
     client.post(f"/api/pipeline/drafts/{made['id']}/keep")
 
-    from mendel_resolver import materialise
+    from mendel_api.services import blueprint
 
     def refuse(*args, **kwargs):
         raise AssertionError("the listing resolved; it must read the stored artifact")
 
-    monkeypatch.setattr(materialise, "ir_of", refuse)
-    monkeypatch.setattr(materialise, "goal_of", refuse)
+    monkeypatch.setattr(blueprint, "resolve", refuse)
 
     page = client.get("/api/pipeline/drafts")
     assert page.status_code == 200
@@ -379,7 +355,7 @@ def test_the_listing_never_resolves(client, monkeypatch):
 
 def test_the_listing_is_newest_edit_first_and_pages(client):
     ids = [
-        client.post("/api/pipeline/drafts", json={"graph": GRAPH, "name": f"p{n}"}).json()["id"]
+        client.post("/api/pipeline/drafts", json={"name": f"p{n}"}).json()["id"]
         for n in range(3)
     ]
 
@@ -395,7 +371,7 @@ def test_the_drafts_list_reads_each_kept_pipeline_once_per_keep(client, monkeypa
     kept by the artifact's digest: read again only after a new keep. The limit is clamped."""
     from mendel_api.services import drafts as service
 
-    draft_id = client.post("/api/pipeline/drafts", json={"graph": SPINE}).json()["id"]
+    draft_id = _built().draft_id
     assert client.post(f"/api/pipeline/drafts/{draft_id}/keep").status_code == 200
     loads, real = [0], service.pipeline_file.load
 
@@ -420,7 +396,8 @@ def test_a_file_kept_by_an_older_mendel_does_not_empty_the_list(client):
     listed, changed since it was kept, so keeping it again rewrites the file."""
     from mendel_api.services import drafts
 
-    made = client.post("/api/pipeline/drafts", json={"graph": SPINE}).json()
+    case = _built()
+    made = {"id": case.draft_id}
     client.post(f"/api/pipeline/drafts/{made['id']}/keep")
     kept = drafts._output_root() / made["id"] / "pipeline.yml"
     kept.write_text(kept.read_text().replace("version: 11\n", "version: 10\n", 1))
@@ -436,7 +413,8 @@ def test_a_download_keeps_a_new_or_changed_draft_and_leaves_a_kept_one_alone(cli
     again: a file somebody opened downloads exactly as it was."""
     from mendel_api.services import drafts
 
-    made = client.post("/api/pipeline/drafts", json={"graph": SPINE}).json()
+    case = _built()
+    made = {"id": case.draft_id}
     at = f"/api/pipeline/drafts/{made['id']}"
     assert client.get(f"{at}/download").status_code == 404
     assert client.post(f"{at}/download/options").status_code == 200
@@ -445,8 +423,7 @@ def test_a_download_keeps_a_new_or_changed_draft_and_leaves_a_kept_one_alone(cli
     assert client.post(f"{at}/download/options").status_code == 200
     assert artifact.read_text().endswith("# as opened\n")
 
-    shorter = {"nodes": SPINE["nodes"][:3], "edges": SPINE["edges"][:2]}
-    client.put(at, json={"graph": shorter, "expected_revision": 0})
+    _changed(case)
     assert client.post(f"{at}/download/options").status_code == 200
     assert not artifact.read_text().endswith("# as opened\n")
     assert _row(client, made["id"])["changed_since_kept"] is False
@@ -455,7 +432,8 @@ def test_a_download_keeps_a_new_or_changed_draft_and_leaves_a_kept_one_alone(cli
 def test_a_kept_file_this_version_cannot_read_is_kept_again(client):
     from mendel_api.services import drafts
 
-    made = client.post("/api/pipeline/drafts", json={"graph": SPINE}).json()
+    case = _built()
+    made = {"id": case.draft_id}
     at = f"/api/pipeline/drafts/{made['id']}"
     client.post(f"{at}/keep")
     artifact = drafts.artifact_path(made["id"])

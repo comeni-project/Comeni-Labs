@@ -80,8 +80,8 @@ def test_a_kept_draft_decides_in_the_run_and_keeps_no_stale_question(tmp_path):
     """Final review: `ir_of` gives a drawn graph holding the measuring step the same lookup
     `resolve` does, and drops the question it first recorded for the setting."""
     from comeni_core.plan.draft import DraftEdge, DraftGraph, DraftNode
-    from mendel_resolver.materialise import ir_of
     from mendel_resolver.resolve import resolve
+    from support.drawn import ir_of
 
     roots = [ROOT / "registry"]
     stack = layers.load(roots)

@@ -11,7 +11,7 @@ from comeni_core.plan.at_run import AtRunTest
 from comeni_core.plan.draft import DraftGraph, DraftNode, DraftParam
 from mendel_compiler.emit import emit, emit_config
 from mendel_resolver import layers
-from mendel_resolver.materialise import goal_of, ir_of
+from support.drawn import goal_of, ir_of
 from support.paths import ROOT
 
 FIXTURE = ROOT / "packages/comeni-core/tests/fixtures/constraints/fastp_like.yml"

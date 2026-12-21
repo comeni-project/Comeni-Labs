@@ -23,17 +23,10 @@ from comeni_core.artifact.bundle import CONFIG, WORKFLOW, Bundle
 from comeni_core.artifact.pipeline import AiProvenance, Pipeline, Why
 from comeni_core.artifact.questions import OpenQuestion, open_questions
 from comeni_core.diagnostics import coded
-from comeni_core.goal.asked import Goal
 from comeni_core.plan.draft import (
-    ChannelSettled,
     DraftGraph,
-    DraftProvenance,
-    NodeSettled,
-    ParamSettled,
-    Settled,
 )
 from comeni_core.plan.ir import ValueSource
-from comeni_core.plan.tiers import Tier
 from comeni_core.spell.routes import OMITTABLE
 from mendel_authoring.canonical import canonical_json
 from mendel_compiler import locate, pipeline_file, staging
@@ -328,87 +321,7 @@ def artifact_path(draft_id: str) -> Path | None:
 _HAND = "changed in the builder by a person"
 
 
-def _by_hand(axis: str) -> Settled:
-    """The stamp a server puts on something a person just changed.
-
-    **Written explicitly rather than left to `ir_of`'s fallback**, and the difference matters on
-    exactly the pipelines this whole task is about. Dropping the entry would let the fallback
-    decide, and the fallback follows the whole-draft `by` — so a person editing one step of a
-    Spawn draft that is later kept with `by=<model>` would have their edit recorded as the
-    model's. An explicit stamp cannot be reinterpreted by whoever calls `keep`.
-    """
-    return Settled(source=ValueSource.HUMAN, tier=Tier.AMBIGUOUS, reason=_HAND, axis_reason=axis)
-
-
-def _restamped(new: DraftGraph, old: DraftGraph, prior: DraftProvenance) -> DraftProvenance:
-    """The sidecar after an edit: unchanged decisions keep their author, changed ones become the
-    person's, and anything no longer in the graph is dropped.
-
-    **Per decision, not per node.** Replacing a step's contract changes *which contract fills
-    this step* and changes nothing about *whether this step exists* — so the selection is
-    restamped and the presence is retained. Collapsing the two would relabel a resolver's
-    structural reasoning as a person's the moment somebody swapped an aligner.
-
-    **A position move is not an edit here, and cannot be.** `DraftGraph` carries no coordinates —
-    layout is `dag-core`'s, computed from the graph — so moving a node produces a byte-identical
-    graph and this function is never even reached with a difference to find.
-    """
-    was_node = {n.id: n for n in old.nodes}
-    nodes: list[NodeSettled] = []
-    for node in new.nodes:
-        before = was_node.get(node.id)
-        kept = prior.node(node.id)
-        if before is not None and before.contract_id == node.contract_id:
-            if kept is not None:
-                nodes.append(kept)
-            continue
-        nodes.append(
-            NodeSettled(
-                node=node.id,
-                selection=_by_hand("which contract fills this step"),
-                # A replaced step still exists for whatever reason it existed; only a *new* one
-                # is here because a person put it here.
-                presence=(
-                    kept.presence
-                    if before is not None and kept is not None and kept.presence is not None
-                    else _by_hand("whether this step exists at all")
-                ),
-            )
-        )
-
-    was_param = {
-        f"{n.id}.{param.name}": param for n in old.nodes for param in n.params
-    }
-    params: list[ParamSettled] = []
-    for node in new.nodes:
-        for param in node.params:
-            key = f"{node.id}.{param.name}"
-            before = was_param.get(key)
-            kept = prior.param(key)
-            if before is not None and before.value == param.value and before.why == param.why:
-                if kept is not None:
-                    params.append(ParamSettled(key=key, settled=kept))
-                continue
-            params.append(ParamSettled(key=key, settled=_by_hand("a declared setting")))
-
-    was_channel = {tuple(sorted(c.ports)): c for c in old.channels}
-    channels: list[ChannelSettled] = []
-    for channel in new.channels:
-        ports = tuple(sorted(channel.ports))
-        before = was_channel.get(ports)
-        kept = prior.channel(ports)
-        if before is not None and before.grain == channel.grain and before.why == channel.why:
-            if kept is not None:
-                channels.append(ChannelSettled(ports=ports, settled=kept))
-            continue
-        channels.append(
-            ChannelSettled(ports=ports, settled=_by_hand("how many times this channel delivers"))
-        )
-
-    return DraftProvenance(nodes=nodes, params=params, channels=channels)
-
-
-def create(graph: DraftGraph, name: str, who: str) -> str:
+def create(name: str, who: str) -> str:
     """`token_hex(16)` rather than a serial: `routes/build.py` records that the API may not
     accept a path, and a guessable id is the next-worst thing."""
     draft_id = secrets.token_hex(16)
@@ -418,7 +331,7 @@ def create(graph: DraftGraph, name: str, who: str) -> str:
                 id=draft_id,
                 who=who,
                 name=name,
-                graph=graph.model_dump(mode="json"),
+                graph=DraftGraph().model_dump(mode="json"),
                 updated_at=datetime.now(UTC),
             )
         )
@@ -435,8 +348,6 @@ class Stored(NamedTuple):
     """
 
     graph: DraftGraph
-    provenance: DraftProvenance | None
-    goal: Goal | None
     projection_current: bool = True
     build: Build | None = None
 
@@ -457,8 +368,6 @@ def _record_kept(draft_id: str, graph: str, build: str, digest: str, runs: str) 
 def _load(draft_id: str) -> Stored:
     """The storage seam. Raises `KeyError` for an unknown draft; the route maps it to 404.
 
-    `provenance` and `goal` are `None` for every draft written before those columns existed, and
-    every path downstream reads `None` as *carry on exactly as before*.
     """
     with session_scope() as session:
         row = session.get(PipelineDraft, draft_id)
@@ -466,8 +375,6 @@ def _load(draft_id: str) -> Stored:
             raise KeyError(draft_id)
         return Stored(
             graph=DraftGraph.model_validate(row.graph),
-            provenance=DraftProvenance.model_validate(row.provenance) if row.provenance else None,
-            goal=decisions.confirmed_goal(draft_id),
             projection_current=row.projection_current,
             build=builds.stored(row),
         )
@@ -486,27 +393,13 @@ def read(draft_id: str) -> PipelineDraft:
         return row
 
 
-def update(draft_id: str, graph: DraftGraph, *, name: str | None = None,
-           expected_revision: int | None = None) -> str:
-    """Internal saves share the revision owner; HTTP requires an expected revision."""
-    from mendel_api.services import draft_mutations
-
-    return draft_mutations.save(draft_id, graph=graph, name=name,
-                                expected_revision=expected_revision).name
-
-
-
 def _build_of(draft_id: str, *, by: str = "", ai: AiProvenance | None = None) -> Build | None:
-    """The draft's build; a drawn draft's is made from its drawing. `None` when it has neither."""
+    """The draft's build: what the engine built from its decisions, **the only way a draft has
+    one** (audit 1). `None` when nothing has been built yet."""
     stored = _load(draft_id)
     if not stored.projection_current:
         raise ValueError(builds.outdated())
-    if stored.build is not None:
-        return stored.build
-    if not stored.graph.nodes:
-        return None
-    return builds.from_drawing(stored.graph, provenance=stored.provenance, goal=stored.goal,
-                               by=by, ai=ai)
+    return stored.build
 
 
 def keep(draft_id: str, *, by: str = "", ai: AiProvenance | None = None) -> Path:

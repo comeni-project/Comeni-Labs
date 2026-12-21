@@ -1,7 +1,6 @@
 """The builder agent's read tools (#463): typed views, names in words, refusals as results."""
 
 import pytest
-from comeni_core.plan.draft import DraftGraph
 from mendel_agent.tools import ToolContext, spec_of
 from mendel_api.services import decisions, drafts
 from mendel_api_tests.agent_tools import TOOLS, call
@@ -14,7 +13,7 @@ pytestmark = pytest.mark.skipif(not reachable(), reason="no database")
 
 
 def _rnaseq() -> ToolContext:
-    draft = drafts.create(DraftGraph(), "rnaseq", "ana")
+    draft = drafts.create("rnaseq", "ana")
     decisions.import_goal(draft, Goal.model_validate(example_mapping()), who="ana")
     return ToolContext(draft_id=draft, session_id=None, who="builder-agent",
                        expected_revision=decisions.revision(draft))

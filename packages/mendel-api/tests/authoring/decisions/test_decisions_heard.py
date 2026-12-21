@@ -3,7 +3,6 @@ made is kept, and a confirmed goal is recorded rather than inferred (Part I.0 sp
 
 import pytest
 from comeni_core.goal.asked import Site
-from comeni_core.plan.draft import DraftGraph
 from mendel_api.db import session_scope
 from mendel_api.models import PipelineDraft
 from mendel_api.services import authoring_decisions, decisions, drafts
@@ -15,7 +14,7 @@ pytestmark = pytest.mark.skipif(not reachable(), reason="no database")
 
 
 def _draft() -> str:
-    return drafts.create(DraftGraph(), "heard", "ana")
+    return drafts.create("heard", "ana")
 
 
 def _decision_revision(draft_id: str) -> int:

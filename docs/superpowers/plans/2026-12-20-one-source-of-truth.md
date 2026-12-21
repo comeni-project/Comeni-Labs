@@ -164,12 +164,14 @@ Then #672, which needs a record that can be trusted, and the first case study.
   analysis's fact, the wire to the measuring process, a run's event, a page's line. The one duplicate,
   what a measurer found in one sample, is now `Fact` alone. `test_one_fact.py` lists the other things
   with why, and fails on a new class holding a measurement and a value.
-- **Task 13, ruling for the operator.** The draw and compare routes are gone, with the service and
-  view behind them. **A draft handed to the API as a drawing is still built from it**, in one place
-  (`builds.from_drawing`, called once, from `drafts._build_of`), which `test_one_builder.py` holds.
-  Building it once when it arrives, as opening a file does, means rewriting 27 tests and how a saved
-  drawing is stamped (`DraftProvenance`, `_restamped`): about twice this task. Nothing the app makes
-  takes that path, so it was left as one guarded place. Say if it should go too.
+- **Task 13.** The draw and compare routes went first. Then, on the operator's word (2026-12-21,
+  "keep only 1"), the rest of the drawing path: a draft is created with a name and renamed, never made
+  or changed from a drawing; its build is only ever the engine's; the stamps a drawing carried and
+  their column are gone. The page's **Keep** no longer sends a drawing either: for a page that owned no
+  draft it made one from its drawing, and for one that did it saved the drawing over the build when the
+  two differed. The code that turned a drawing into a pipeline is a test fixture now
+  (`tests/support/drawn.py`), used by compiler and resolver tests that draw small pipelines by hand;
+  `test_one_builder.py` stops any package using it.
 - **Task 14.** The audits again: every field of all 13 kinds of pipeline changed alone (1,614 changes
   that run differently, every one named when a file is opened); the relay at every destination and
   the download; the yeast analysis through both apps and real Nextflow; the pages in a browser at

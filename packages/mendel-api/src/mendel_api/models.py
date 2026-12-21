@@ -157,17 +157,6 @@ class PipelineDraft(Base):
     name: Mapped[str] = mapped_column(String(200), default="")
     graph: Mapped[dict] = mapped_column(Json)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
-    provenance: Mapped[dict] = mapped_column(Json, default=dict)
-    """Who settled what, per decision rather than per session (§1.8).
-
-    A sidecar rather than fields on the graph's nodes: the browser owns the graph and sends it
-    whole, so anything written into it is something the next PUT can overwrite. Provenance is
-    the server's record of a mixed session — this node from the resolver, that one a person
-    chose, this setting a model answered — and it must survive a client that knows nothing
-    about it. Task 4 is what fills it.
-
-    **Empty is a truthful default.** A draft nobody authored conversationally has no mixed
-    provenance to record, and `{}` says exactly that."""
     revision: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
     """Monotonic, and the thing every mutating authoring request is checked against.
 

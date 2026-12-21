@@ -1,7 +1,6 @@
 """The builder agent's change, build, compile and ask tools (#463)."""
 
 import pytest
-from comeni_core.plan.draft import DraftGraph
 from mendel_agent.tools import ToolContext
 from mendel_api.services import changes, decisions, drafts
 from mendel_api_tests.agent_tools import call
@@ -17,7 +16,7 @@ HISAT2 = "nf-core/hisat2/align@2.2.2"
 
 
 def _rnaseq() -> ToolContext:
-    draft = drafts.create(DraftGraph(), "rnaseq", "ana")
+    draft = drafts.create("rnaseq", "ana")
     decisions.import_goal(draft, Goal.model_validate(example_mapping()), who="ana")
     return ToolContext(draft_id=draft, session_id=None, who="builder-agent",
                        expected_revision=decisions.revision(draft))
@@ -252,9 +251,9 @@ def test_a_value_the_ai_set_stays_the_ais_when_a_person_rebuilds(clean, monkeypa
 
 
 def test_compiling_emits_the_build_and_makes_no_other(clean, monkeypatch):
-    """#547, and audit 1: what is compiled is the stored build. Nothing resolves the drawing, and
-    no `pipeline.yml` is written only to be thrown away."""
-    from mendel_api.services import builds, drafts
+    """#547, and audit 1: what is compiled is the stored build. Nothing builds it again, and no
+    `pipeline.yml` is written only to be thrown away."""
+    from mendel_api.services import blueprint, drafts
 
     ctx = _rnaseq()
     assert call(ctx, "resolve", {}).ok
@@ -264,10 +263,10 @@ def test_compiling_emits_the_build_and_makes_no_other(clean, monkeypatch):
         dumped[0] += 1
         return dump(*args, **kwargs)
 
-    def redrawn(*args, **kwargs):
-        raise AssertionError("a pipeline was made from a drawing")
+    def again(*args, **kwargs):
+        raise AssertionError("the pipeline was built again to compile it")
 
-    monkeypatch.setattr(builds, "from_drawing", redrawn)
+    monkeypatch.setattr(blueprint, "resolve", again)
     monkeypatch.setattr(drafts.pipeline_file, "dump", dumping)
     compiled = call(ctx, "compile", {})
     assert compiled.ok, compiled.refusal

@@ -1,4 +1,8 @@
-"""Derive a goal and pipeline IR from a person- or model-drawn graph.
+"""**Test fixtures only**: a goal and pipeline IR from a hand-drawn graph (audit 1, task 13).
+
+A draft's pipeline is what the engine builds from its decisions; nothing in the app makes one from a
+drawing any more. Compiler and resolver tests still draw small pipelines by hand to test emission
+and resolution, and this is how those drawings become pipelines.
 
 Unwired declared entry ports become what the goal has, while terminal outputs become what it
 wants. Parameter settings use the same resolution ladder as ordinary builds. Drawn module choices
@@ -13,7 +17,7 @@ from comeni_core.declared.contract import ModuleContract
 from comeni_core.goal.asked import Goal, GoalInput
 from comeni_core.plan.at_run import AtRunSource, MetaAtRun
 from comeni_core.plan.decision import ParamDecision, ProducerDecision
-from comeni_core.plan.draft import DraftGraph, DraftProvenance, Settled
+from comeni_core.plan.draft import DraftGraph
 from comeni_core.plan.ir import (
     InputRecord,
     IRChannel,
@@ -23,7 +27,7 @@ from comeni_core.plan.ir import (
     ResolvedValue,
 )
 from comeni_core.plan.tiers import Grain, Tier, ValueSource
-
+from comeni_core.spell.marks import DecisionKey, Line, NodeId, SocketKey
 from mendel_resolver import at_run
 from mendel_resolver.layers import Layers
 from mendel_resolver.ports import FlagOnlyResolver
@@ -35,8 +39,84 @@ from mendel_resolver.resolve import (
     _resolve_param,
 )
 from mendel_resolver.router import _optional_states, _strongest
+from pydantic import BaseModel, ConfigDict, Field
 
-__all__ = ["channels_of", "goal_of", "ir_of"]
+__all__ = ["DraftProvenance", "Settled", "channels_of", "goal_of", "ir_of"]
+
+
+class Settled(BaseModel):
+    """Who settled one decision of a drawn fixture."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    source: ValueSource
+    tier: Tier
+    reason: Line = ""
+    axis_reason: Line = ""
+    by: Line = ""
+    """Model ID when `source` is `MODEL`; empty for other sources."""
+
+
+class NodeSettled(BaseModel):
+    """Independent provenance for a node's presence and selected contract."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    node: NodeId
+    selection: Settled | None = None
+    presence: Settled | None = None
+
+
+class ParamSettled(BaseModel):
+    """Provenance for one setting, keyed as `<node>.<param>`."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    key: DecisionKey
+    settled: Settled
+
+
+class ChannelSettled(BaseModel):
+    """Provenance for a grain override, keyed by its stable input sockets."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    ports: tuple[SocketKey, ...]
+    settled: Settled
+
+
+class DraftProvenance(BaseModel):
+    """Server-owned provenance sidecar for draft nodes, parameters, and channels.
+
+    The browser-writable `DraftGraph` does not accept these trusted fields. Typed record lists
+    provide validated keys and deterministic ordering; empty lists mean no provenance is recorded.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    nodes: list[NodeSettled] = Field(default_factory=list)
+    params: list[ParamSettled] = Field(default_factory=list)
+    channels: list[ChannelSettled] = Field(default_factory=list)
+
+    def node(self, node_id: str) -> NodeSettled | None:
+        return next((n for n in self.nodes if n.node == node_id), None)
+
+    def param(self, key: str) -> Settled | None:
+        return next((p.settled for p in self.params if p.key == key), None)
+
+    def channel(self, ports: tuple[str, ...]) -> Settled | None:
+        return next((c.settled for c in self.channels if tuple(c.ports) == tuple(ports)), None)
+
+    def retaining(
+        self, *, nodes: set[str], params: set[str], channels: set[tuple[str, ...]]
+    ) -> "DraftProvenance":
+        """Return a sidecar containing only subjects that remain in the edited graph."""
+        return DraftProvenance(
+            nodes=[n for n in self.nodes if n.node in nodes],
+            params=[p for p in self.params if p.key in params],
+            channels=[c for c in self.channels if tuple(c.ports) in channels],
+        )
+
 
 
 def _contracts(graph: DraftGraph, layers: Layers) -> dict[str, ModuleContract]:

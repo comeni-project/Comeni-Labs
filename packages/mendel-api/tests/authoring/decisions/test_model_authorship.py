@@ -1,7 +1,6 @@
 """The builder agent's decisions reach the goal as the AI's, with its reason (#463)."""
 
 import pytest
-from comeni_core.plan.draft import DraftGraph
 from mendel_api.services import changes, decisions, drafts
 from mendel_api_tests.building import clean as clean
 from mendel_api_tests.database import reachable
@@ -13,7 +12,7 @@ HISAT2 = "nf-core/hisat2/align@2.2.2"
 
 
 def _draft() -> str:
-    return drafts.create(DraftGraph(), "authorship", "ana")
+    return drafts.create("authorship", "ana")
 
 
 def test_the_decision_records_actor_reaches_the_goal(clean):

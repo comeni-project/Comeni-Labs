@@ -452,7 +452,7 @@ def test_a_kept_draft_keeps_lookups_its_goal_says_vary(tmp_path):
     """A conversation's draft is materialised through `ir_of`; its stored goal's `varies` must
     reach the run-time lookups, or every sample gets one value (final review, Critical)."""
     from comeni_core.plan.draft import DraftEdge, DraftGraph, DraftNode
-    from mendel_resolver.materialise import ir_of
+    from support.drawn import ir_of
 
     _, ir = _counted(tmp_path / "a", varies=["read_length", "strandedness"])
     graph = DraftGraph(nodes=[DraftNode(id=n.id, contract_id=n.contract_id) for n in ir.nodes],

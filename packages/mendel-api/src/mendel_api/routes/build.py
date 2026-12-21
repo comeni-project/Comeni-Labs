@@ -167,22 +167,21 @@ def list_candidates(type_id: str, states: str = "", side: str = "producing") -> 
 
 
 class DraftIn(BaseModel):
-    """What a client sends to open or update a draft."""
+    """What a client sends to open a draft: its name. **Never a drawing**: a draft's pipeline is
+    what the engine builds from its decisions (audit 1, 2026-12-19). A pipeline someone already
+    has is opened as its file (`openPipelineFile`)."""
 
     model_config = ConfigDict(extra="forbid")
 
-    graph: DraftGraph
     name: str | None = None
-    """`None` leaves a saved draft's name as it is (issue 271); a new draft gets `""`."""
 
 
 class DraftSave(BaseModel):
-    """A checked save; omitting graph permits a metadata-only rename."""
+    """A checked rename. What a draft builds is changed through its decisions."""
 
     model_config = ConfigDict(extra="forbid")
     expected_revision: int = Field(ge=0)
-    graph: DraftGraph | None = None
-    name: str | None = None
+    name: str
 
 
 class DraftOut(BaseModel):
@@ -239,8 +238,8 @@ def create_draft(body: DraftIn) -> DraftOut:
     """The id is opaque and server-generated. `routes/build.py`'s own header records why the
     API cannot take a path, and a draft addressed by one would be that rule undone."""
     name = body.name or ""
-    draft_id = draft_service.create(body.graph, name, identity.default_author())
-    return DraftOut(id=draft_id, name=name, graph=body.graph, revision=0)
+    draft_id = draft_service.create(name, identity.default_author())
+    return DraftOut(id=draft_id, name=name, graph=DraftGraph(), revision=0)
 
 
 class PipelineFileIn(BaseModel):
@@ -326,12 +325,12 @@ def open_draft_session(draft_id: str) -> DraftSession:
     return DraftSession(session_id=opened)
 
 
-@router.put("/drafts/{draft_id}", operation_id="saveDraft", summary="Save a checked draft",
+@router.put("/drafts/{draft_id}", operation_id="saveDraft", summary="Rename a draft",
             responses={**REFUSES, 409: {"model": Refusal,
                         "description": "MI0201: stale save."}})
 def save_draft(draft_id: str, body: DraftSave) -> DraftOut:
     try:
-        row = draft_mutations.save(draft_id, graph=body.graph, name=body.name,
+        row = draft_mutations.save(draft_id, name=body.name,
                                    expected_revision=body.expected_revision)
     except KeyError:
         raise HTTPException(status_code=404, detail=f"no draft {draft_id}") from None

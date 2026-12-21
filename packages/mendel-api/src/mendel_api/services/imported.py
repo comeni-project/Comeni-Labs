@@ -97,7 +97,7 @@ def _keep(draft_id: str, text: str, saved: Pipeline) -> None:
 
 def open_file(text: str, *, name: str = "", who: str) -> Imported:
     saved = parse(text)
-    draft_id = drafts.create(DraftGraph(), _name(saved, name), who)
+    draft_id = drafts.create(_name(saved, name), who)
     session_id = agent_hook.agent().start_session(draft_id, who)
     decisions.import_goal(draft_id, saved.goal, who=who, keep_authors=True)
     rebuilt, unbuilt = _rebuilt(draft_id, session_id, who)

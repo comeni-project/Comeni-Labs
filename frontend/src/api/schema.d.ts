@@ -452,7 +452,7 @@ export interface paths {
         };
         /** A draft as it stands */
         get: operations["readDraft"];
-        /** Save a checked draft */
+        /** Rename a draft */
         put: operations["saveDraft"];
         post?: never;
         /**
@@ -3662,10 +3662,11 @@ export interface components {
         };
         /**
          * DraftIn
-         * @description What a client sends to open or update a draft.
+         * @description What a client sends to open a draft: its name. **Never a drawing**: a draft's pipeline is
+         *     what the engine builds from its decisions (audit 1, 2026-12-19). A pipeline someone already
+         *     has is opened as its file (`openPipelineFile`).
          */
         DraftIn: {
-            graph: components["schemas"]["DraftGraph"];
             /** Name */
             name?: string | null;
         };
@@ -3768,14 +3769,13 @@ export interface components {
         };
         /**
          * DraftSave
-         * @description A checked save; omitting graph permits a metadata-only rename.
+         * @description A checked rename. What a draft builds is changed through its decisions.
          */
         DraftSave: {
             /** Expected Revision */
             expected_revision: number;
-            graph?: components["schemas"]["DraftGraph"] | null;
             /** Name */
-            name?: string | null;
+            name: string;
         };
         /** DraftSession */
         DraftSession: {
