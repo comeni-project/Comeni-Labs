@@ -50,6 +50,9 @@ repeat a run on AWS, Azure or a cluster where two samples had files of the same 
 - A choice that has no effect on the pipeline is named, with why (`MD0349`).
 - In a download, each sample's files are in a folder of its own.
 
+- On the canvas, a measured fact that decides several settings of one step is one line with one
+  label naming them all; two labels used to be drawn on one spot.
+
 ### mendel-compiler
 
 - **The workflow refuses a sample name that is not safe in a script.** A name such as `S1$(id -u)`
