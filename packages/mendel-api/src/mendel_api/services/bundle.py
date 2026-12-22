@@ -32,7 +32,8 @@ from comeni_core.artifact.pipeline import Pipeline
 from comeni_report.build import build_report
 from comeni_report.facts import ReportInputs
 from mendel_compiler import pipeline_file, readme
-from mendel_compiler.emit import emit, emit_config, test_profile_missing
+from mendel_compiler.emission import emitted
+from mendel_compiler.emit import test_profile_missing
 from mendel_compiler.inputs import form_of
 
 from mendel_api.settings import settings
@@ -94,7 +95,7 @@ def runnable(artifact: str, pipeline: Pipeline, modules: Iterable[tuple[str, Pat
     # Pinned public URLs, never anybody's samples: the file the `test` profile names, which
     # only the gate used to write, so a downloaded zip could not run its own test.
     tests = {} if test_profile_missing(pipeline) else form_of(pipeline).test_files(pipeline)
-    written = written or {WORKFLOW: emit(pipeline), CONFIG: emit_config(pipeline)}
+    written = written or emitted(pipeline)
     return [(pipeline_file.FILENAME, artifact), (WORKFLOW, written[WORKFLOW]),
             (CONFIG, written[CONFIG]), *beside, *tests.items(), *modules]
 

@@ -14,7 +14,7 @@ from comeni_core.artifact.pipeline import Pipeline
 from comeni_core.diagnostics import coded
 
 from mendel_compiler import pipeline_file
-from mendel_compiler.emit import emit, emit_config
+from mendel_compiler.emission import emitted
 from mendel_compiler.gates import (
     Gate,
     materialise_gate_inputs,
@@ -101,8 +101,7 @@ def _emit_verb(target: Path, out: Path) -> int:
     # value, and writing `main.nf` before that raise left the directory half-regenerated — then
     # the retry refused with `MD0214`, blaming the user for a change `emit` itself made. A
     # refusal must leave nothing behind, the posture `upgrade` already takes.
-    main_nf = emit(pipeline)
-    config = emit_config(pipeline)
+    files = emitted(pipeline)
 
     # After the render and before the write. Rendering first keeps `MD0201` — a value that
     # would execute as Groovy on the pipeline host — ahead of this one: both refuse the same
@@ -123,8 +122,8 @@ def _emit_verb(target: Path, out: Path) -> int:
         return 2
     if source.resolve() != out.resolve():
         shutil.copytree(source / "modules", out / "modules", dirs_exist_ok=True)
-    (out / "main.nf").write_text(main_nf)
-    (out / "nextflow.config").write_text(config)
+    for name, text in files.items():
+        (out / name).write_text(text)
     # A47: a no-op re-emit must carry the verdict through — `stamp`'s default `gate=None` erased a
     # `publish`ed pipeline's certification on the next `emit`. But a *stale* file has changed since
     # it was gated, so the verdict no longer describes this pipeline and is cleared: preserving it

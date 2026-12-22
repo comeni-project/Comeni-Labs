@@ -17,6 +17,8 @@ from comeni_core.identity import Identified, Kind
 
 WORKFLOW = "main.nf"
 CONFIG = "nextflow.config"
+EMITTED_FILES = (WORKFLOW, CONFIG)
+"""The files emission writes, in order (`mendel_compiler.emission`)."""
 CODE = "modules/"
 
 

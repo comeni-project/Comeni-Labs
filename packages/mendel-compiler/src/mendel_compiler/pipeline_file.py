@@ -8,7 +8,7 @@ from pathlib import Path
 
 import yaml
 from comeni_core import yaml_strict
-from comeni_core.artifact.bundle import Bundle
+from comeni_core.artifact.bundle import EMITTED_FILES, Bundle
 from comeni_core.artifact.digest import digest_of_bytes
 from comeni_core.artifact.emitted import Emitted
 from comeni_core.artifact.pipeline import SCHEMA_VERSION, Pipeline
@@ -19,7 +19,6 @@ from comeni_core.plan.tiers import Tier
 
 FILENAME = "pipeline.yml"
 
-EMITTED_FILES = ("main.nf", "nextflow.config")
 """What this compiler generates. Named once, because `publish` records their digests, `emit`
 compares against that record and `upgrade` reports on it — three lists would be one drift away
 from a verdict about a file nobody looked at."""
@@ -296,9 +295,9 @@ def _in_the_order_of(saved: Pipeline, rebuilt: Pipeline) -> Pipeline:
 def _runs_differently(one: Pipeline, other: Pipeline) -> bool:
     """Whether the two make another workflow or config: the bytes are compared, so nothing that
     changes a run can be missed, whatever field it is in."""
-    from mendel_compiler.emit import emit, emit_config
+    from mendel_compiler.emission import emitted
 
-    return emit(one) != emit(other) or emit_config(one) != emit_config(other)
+    return emitted(one) != emitted(other)
 
 
 _REASONS = frozenset({"why", "presence"})

@@ -12,7 +12,7 @@ import zipfile
 from pathlib import Path
 
 from comeni_core import yaml_strict
-from comeni_core.artifact.bundle import Bundle
+from comeni_core.artifact.bundle import CONFIG, Bundle
 from comeni_core.artifact.pipeline import Pipeline
 from comeni_core.diagnostics import coded
 
@@ -247,7 +247,7 @@ def declared_holes(artifact_id: str) -> set[str]:
     `SUPPLIED_BY_WIENER` is subtracted: a null that is a *site* fact is this server's business,
     not a question for anybody.
     """
-    config = settings.artifact_root / artifact_id / "nextflow.config"
+    config = settings.artifact_root / artifact_id / CONFIG
     if not config.is_file():
         return set()
 

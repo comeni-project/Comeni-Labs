@@ -20,7 +20,7 @@ from mendel_compiler.cli.report import (
     _displacement_line,
     _report_upgrade,
 )
-from mendel_compiler.emit import emit, emit_config
+from mendel_compiler.emission import emitted
 from mendel_compiler.gates import (
     Gate,
     materialise_gate_inputs,
@@ -180,8 +180,8 @@ def run(args, parser) -> int:
     # what keeps that promise honest, since a field that does not survive YAML fails the
     # build (MD0206) instead of quietly meaning less than the file says.
     pipeline = pipeline_file.write(args.out, pipeline)
-    (args.out / "main.nf").write_text(emit(pipeline))
-    (args.out / "nextflow.config").write_text(emit_config(pipeline))
+    for name, text in emitted(pipeline).items():
+        (args.out / name).write_text(text)
     # **The layer carries the module now** (Plan 5A), so the source comes out of the same
     # `--registry` the contracts did rather than out of a `vendor/` in this repository. One
     # implementation, shared with the API's `keep`, which had no copy at all until `MD0210`

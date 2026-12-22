@@ -2,6 +2,7 @@
 import subprocess
 from pathlib import Path
 
+from comeni_core.artifact.bundle import WORKFLOW
 from comeni_core.artifact.gates import Gate
 from pydantic import BaseModel
 
@@ -22,8 +23,8 @@ __all__ = [
 
 
 _ARGS: dict[Gate, list[str]] = {
-    Gate.LINT: ["nextflow", "lint", "main.nf"],
-    Gate.PREVIEW: ["nextflow", "run", "main.nf", "-preview", "-profile", "stub_data"],
+    Gate.LINT: ["nextflow", "lint", WORKFLOW],
+    Gate.PREVIEW: ["nextflow", "run", WORKFLOW, "-preview", "-profile", "stub_data"],
     # `--outdir results` rather than a `params.outdir` in the `stub_data` profile, and the
     # difference is not cosmetic. `publishDir`'s `enabled:` is an EXPRESSION evaluated when
     # Nextflow reads the config, and the `process {` scope is read BEFORE `profiles {` — so a
@@ -34,7 +35,7 @@ _ARGS: dict[Gate, list[str]] = {
     # It also keeps *where results go* out of the artifact entirely, including out of its
     # profiles — which is what the site-fact argument asks for and what a profile default was
     # quietly undermining.
-    Gate.STUB: ["nextflow", "run", "main.nf", "-stub-run", "-profile", "stub_data,docker",
+    Gate.STUB: ["nextflow", "run", WORKFLOW, "-stub-run", "-profile", "stub_data,docker",
                 "--outdir", "results"],
     # `test,docker` for the same reason STUB uses `stub_data,docker`: without it Nextflow
     # runs the tools on the host and every process dies with `command not found` (exit
@@ -45,7 +46,7 @@ _ARGS: dict[Gate, list[str]] = {
     # commit. It is a smoke test on a public dataset: it proves the pipeline runs and
     # produces output on data somebody else curated. It does not demonstrate biological
     # correctness, and the laboratory still supplies its own reference material.
-    Gate.TEST: ["nextflow", "run", "main.nf", "-profile", "test,docker", "--outdir", "results"],
+    Gate.TEST: ["nextflow", "run", WORKFLOW, "-profile", "test,docker", "--outdir", "results"],
 }
 
 _TIMEOUTS: dict[Gate, int] = {

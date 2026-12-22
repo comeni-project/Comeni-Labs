@@ -13,11 +13,11 @@ from typing import NamedTuple
 
 import yaml
 from comeni_core import yaml_strict
-from comeni_core.artifact.bundle import CONFIG, WORKFLOW, Bundle
+from comeni_core.artifact.bundle import Bundle
 from comeni_core.artifact.pipeline import Pipeline
 from comeni_core.plan.draft import DraftGraph
 from mendel_compiler import pipeline_file
-from mendel_compiler.emit import emit, emit_config
+from mendel_compiler.emission import emitted
 from pydantic import ValidationError
 
 from mendel_api import agent_hook
@@ -86,8 +86,8 @@ def _keep(draft_id: str, text: str, saved: Pipeline) -> None:
     out.mkdir(parents=True, exist_ok=True)
     (out / pipeline_file.FILENAME).write_text(text)
     drafts.stage_modules(saved, stack, out)
-    (out / WORKFLOW).write_text(emit(saved))
-    (out / CONFIG).write_text(emit_config(saved))
+    for name, text in emitted(saved).items():
+        (out / name).write_text(text)
     with session_scope() as db:
         graph = DraftGraph.model_validate(db.get(PipelineDraft, draft_id).graph)
         build = builds.stored(db.get(PipelineDraft, draft_id))

@@ -29,8 +29,7 @@ from comeni_core.plan.draft import (
 from comeni_core.plan.ir import ValueSource
 from comeni_core.spell.routes import OMITTABLE
 from mendel_authoring.canonical import canonical_json
-from mendel_compiler import locate, pipeline_file, staging
-from mendel_compiler.emit import emit, emit_config
+from mendel_compiler import emission, locate, pipeline_file, staging
 from pydantic import BaseModel, ConfigDict, Field
 
 from mendel_api import agent_hook
@@ -432,8 +431,8 @@ def keep(draft_id: str, *, by: str = "", ai: AiProvenance | None = None) -> Path
     # The compiler's writer, not a second one: it reads the file back and refuses a difference.
     pipeline = pipeline_file.write(out, builds.document(draft_id, build))
     stage_modules(pipeline, stack, out)
-    (out / WORKFLOW).write_text(emit(pipeline))
-    (out / CONFIG).write_text(emit_config(pipeline))
+    for name, text in emission.emitted(pipeline).items():
+        (out / name).write_text(text)
     pipeline = pipeline_file.stamp(out, pipeline)
     _record_kept(draft_id, fingerprint(stored.graph), build.identity, pipeline.content_digest(),
                  pipeline.emitted.runs)
@@ -570,4 +569,5 @@ def emitted(draft_id: str, *, ai: AiProvenance | None = None) -> Emitted:
     if pipeline is None:
         why = findings[0] if findings else state
         raise ValueError(coded("MI0219", f"there is no pipeline to compile yet: {why}"))
-    return Emitted(revision, emit(pipeline), emit_config(pipeline))
+    files = emission.emitted(pipeline)
+    return Emitted(revision, files[WORKFLOW], files[CONFIG])
