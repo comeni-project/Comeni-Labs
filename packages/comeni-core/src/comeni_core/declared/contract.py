@@ -18,6 +18,7 @@ from pydantic import (
 )
 
 from comeni_core import yaml_strict
+from comeni_core.declared.fact_kinds import fact_kind
 from comeni_core.declared.measurement import MeasurementKind
 from comeni_core.declared.signature import states_in_type
 from comeni_core.declared.vocabulary import Vocabulary
@@ -258,24 +259,16 @@ class ParamDomain(BaseModel):
         context or have to be caught and re-raised — which is the shape `measurements.get`
         already has to be wrapped for.
         """
-        if self.kind is MeasurementKind.ENUM:
-            if value in self.values:
-                return None
-            return (
-                f"{name} accepts {', '.join(self.values)}, and {value!r} is none of them"
-            )
-        if self.kind is MeasurementKind.BOOLEAN:
-            return None if isinstance(value, bool) else f"{name} accepts a boolean"
-        if isinstance(value, bool) or not isinstance(value, int | float):
-            noun = "an integer" if self.kind is MeasurementKind.INTEGER else "a number"
-            return f"{name} accepts {noun}"
-        if self.kind is MeasurementKind.INTEGER and not isinstance(value, int):
-            return f"{name} accepts an integer"
-        if self.minimum is not None and value < self.minimum:
-            return f"{name} has minimum {self.minimum:g}, and {value!r} is below it"
-        if self.maximum is not None and value > self.maximum:
-            return f"{name} has maximum {self.maximum:g}, and {value!r} is above it"
-        return None
+        return fact_kind(self.kind).refuse(name, value, values=self.values,
+                                           minimum=self.minimum, maximum=self.maximum)
+
+    @model_validator(mode="after")
+    def _a_setting_kind(self) -> "ParamDomain":
+        """A key or another row's sample is read from each samplesheet row, never set."""
+        if not fact_kind(self.kind).settable:
+            raise ValueError(f"a setting cannot take a {self.kind}: it is read from each "
+                             "samplesheet row")
+        return self
 
 
 class Param(BaseModel):
