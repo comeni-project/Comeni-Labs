@@ -77,6 +77,8 @@ def run_identity(artifact_id: str) -> str:
 
 
 def _pipeline(artifact_id: str) -> Pipeline | None:
+    """The artifact's `pipeline.yml`, or `None` when there is none it can read: an unreadable
+    file is not a reason to refuse a run. **The one loader** here (audit 4, X17)."""
     try:
         return Pipeline.model_validate(
             yaml_strict.load(settings.artifact_root / artifact_id / "pipeline.yml"))
@@ -131,13 +133,8 @@ def input_shape(artifact_id: str) -> tuple[str, list[str]]:
     `comeni-core` for the artifact and nothing else, and a shared enum here would make Wiener's
     generated client move whenever Mendel's plan package does.
     """
-    from comeni_core import yaml_strict
-    from comeni_core.artifact.pipeline import Pipeline
-
-    path = settings.artifact_root / artifact_id / "pipeline.yml"
-    try:
-        pipeline = Pipeline.model_validate(yaml_strict.load(path))
-    except Exception:
+    pipeline = _pipeline(artifact_id)
+    if pipeline is None:
         # Same posture as `run_identity`: an artifact with no readable `pipeline.yml` is a
         # thing somebody uploaded, and refusing to describe it is worse than saying nothing.
         return ("direct", [])
@@ -190,18 +187,6 @@ def input_tables(artifact_id: str) -> list[dict]:
     return [{"param": c.param, "name": c.table.name, "columns": list(c.table.columns),
              "facts": list(c.table.facts)}
             for c in pipeline.channels if c.table is not None]
-
-
-def _pipeline(artifact_id: str):
-    """The artifact's `pipeline.yml`, or `None` when there is none it can read."""
-    from comeni_core import yaml_strict
-    from comeni_core.artifact.pipeline import Pipeline
-
-    path = settings.artifact_root / artifact_id / "pipeline.yml"
-    try:
-        return Pipeline.model_validate(yaml_strict.load(path))
-    except Exception:
-        return None
 
 
 def optional_holes(artifact_id: str) -> set[str]:
