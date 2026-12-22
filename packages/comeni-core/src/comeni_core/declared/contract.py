@@ -27,7 +27,6 @@ from comeni_core.declared.vocabulary import Vocabulary
 from comeni_core.diagnostics import coded
 from comeni_core.logic.condition import When
 from comeni_core.plan.tiers import Grain
-from comeni_core.spell.directives import LEGAL_DIRECTIVES, NEXTFLOW_VERSION, UNIT_TEMPLATES
 from comeni_core.spell.marks import (
     ContainerRef,
     ContractId,
@@ -41,7 +40,7 @@ from comeni_core.spell.marks import (
     TypeId,
     substitutable,
 )
-from comeni_core.spell.routes import TEMPLATED, ExtKey, Join, Via
+from comeni_core.spell.routes import ExtKey, Join, Via, route
 
 _NO_EXTRAS = ConfigDict(extra="forbid")
 """Shared strict configuration for every model nested in a contract."""
@@ -330,51 +329,12 @@ class Param(BaseModel):
         key off `ext`, a template that discards the value or sits where nothing composes, and a
         directive name Nextflow would ignore.
         """
-        if self.via is Via.EXT and self.key is None:
-            raise ValueError(coded("MD0205", f"{self.name} declares via: ext without a key"))
-        if self.via is not Via.EXT and self.key is not None:
-            raise ValueError(
-                coded(
-                    "MD0205",
-                    f"{self.name} declares key: {self.key} on via: {self.via}, which has "
-                    "no keyspace")
-            )
-        if self.via is Via.DIRECTIVE and self.name not in LEGAL_DIRECTIVES:
-            raise ValueError(
-                coded(
-                    "MD0209",
-                    f"{self.name} is not a process directive Nextflow {NEXTFLOW_VERSION} "
-                    "accepts. An unknown directive inside a `withName` block is silently ignored, "
-                "so this would be a setting that does nothing.")
-            )
-
-        composes = self.via is Via.EXT and self.key in TEMPLATED
-        if composes and (self.template is None or "{value}" not in self.template):
-            raise ValueError(
-                coded("MD0204", f"{self.name} routes to ext.{self.key} but its template does not "
-                "mention {value}, so the resolved value would be discarded while real flags "
-                "were emitted")
-            )
-        if self.via is Via.DIRECTIVE and self.template is not None:
-            units = UNIT_TEMPLATES.get(self.name)
-            if units is None or self.template not in units:
-                allowed = ", ".join(sorted(units)) if units else "none"
-                raise ValueError(
-                    coded("MD0204", f"{self.name} routes to directive with template "
-                          f"{self.template!r}; a directive takes one typed value, and the only "
-                          f"templates {self.name} takes are: {allowed}")
-                )
-        elif not composes and self.template is not None:
-            raise ValueError(
-                coded(
-                    "MD0204",
-                    f"{self.name} routes to {self.via}, which takes one typed value rather "
-                    "than an argument string, so a template has nothing to compose into")
-            )
+        if (refused := route(self.via).refusal(self.name, self.key, self.template)) is not None:
+            raise ValueError(refused)
         # The default becomes the step's setting, which refuses this at MD0221 on every build
         # (issue 477). A module that falls back on its own (`task.ext.prefix ?: meta.id`) needs
         # no default: an unset value contributes no fragment.
-        if (self.via is Via.EXT and self.template is None and self.default is not None
+        if (route(self.via).written_raw(self.template) and self.default is not None
                 and not substitutable(self.default)):
             raise ValueError(
                 coded("MD0221", f"{self.name}'s default {self.default!r} routes to "

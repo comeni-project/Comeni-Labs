@@ -668,3 +668,9 @@ against the code and taken. Rulings where the fix differs from the review's sugg
   rendered calls, so it takes the structure and renders; `emit` is unchanged. No declared label
   reaches a wrapper's `error("…")` with a bracket (table and process names are identifiers), so
   no pipeline-level case was added.
+- Task 14: Ruling: `Route` gains `written_raw`, `one_writer`, `refusal` and `dropped_per_task`
+  beyond the plan's list, so the contract, pipeline and materialise sites ask their route too; the
+  messages are unchanged. `_meta_injection` and `_check_measuring` ask `carried_in_meta` rather
+  than being exceptions. `Unit` is a `NamedTuple`: comeni-core's purity allowlist has no
+  `dataclasses`. A directive decided in the run with no unit is now refused from `_ext_scope`'s
+  pass with the same MD0330 text it had from `_directive_scope`.

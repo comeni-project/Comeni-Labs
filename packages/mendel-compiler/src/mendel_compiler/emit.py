@@ -16,9 +16,9 @@ from comeni_core.artifact.wiring import sources
 from comeni_core.diagnostics import coded
 from comeni_core.goal.asked import InputState
 from comeni_core.plan.at_run import AtRun, AtRunFallback, AtRunSource
-from comeni_core.spell.directives import NEXTFLOW_VERSION, UNIT_TEMPLATES
+from comeni_core.spell.directives import NEXTFLOW_VERSION, UNITS, Unit
 from comeni_core.spell.marks import substitutable
-from comeni_core.spell.routes import Join, Via
+from comeni_core.spell.routes import Join, Via, route
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
 from mendel_compiler.groovy import (
@@ -288,7 +288,8 @@ def _meta_injection(step: Step) -> str:
     exists for). Sorted for byte-identical emission; `_render_literal` single-quotes the value.
     """
     entries = sorted(
-        (s.name, s.value) for s in step.settings if s.via is Via.META and s.value is not None
+        (s.name, s.value) for s in step.settings
+        if route(s.via).carried_in_meta and s.value is not None
     )
     if not entries:
         return ""
@@ -546,7 +547,7 @@ def _folded_call(step: Step, call: Call, values: dict[str, str]) -> Call:
 def _check_measuring(pipeline: Pipeline, branch: set[str], measured: dict[str, str]) -> None:
     """What would make a measured fact miss the step it is for, refused at emit (MD0330)."""
     for step in pipeline.steps:
-        if step.id in branch and any(s.via is Via.META and s.value is not None
+        if step.id in branch and any(route(s.via).carried_in_meta and s.value is not None
                                      for s in step.settings):
             raise ValueError(coded(
                 "MD0330", f"{step.id} measures a run-time fact and adds to `meta` itself, so "
@@ -946,12 +947,7 @@ def _ext_scope(step: Step, crosses: str | None = None) -> list[str]:
 
     for setting in sorted(step.settings, key=lambda s: s.name):
         if setting.via is not Via.EXT:
-            if setting.at_run is not None and setting.via is not Via.DIRECTIVE:
-                raise ValueError(coded(
-                    "MD0330",
-                    f"{step.id}.{setting.name} is decided at run time and routes through "
-                    f"`{setting.via.value}`; only an `ext` setting or a directive can read the "
-                    "measured fact from its task's `meta` — `mendel explain MD0330`."))
+            _decidable(step, setting)
             continue
         if setting.at_run is not None:
             fragments.setdefault(setting.key.value, []).append(_at_run_fragment(step, setting))
@@ -1072,7 +1068,8 @@ def _unit(step: Step, setting) -> tuple[str, str]:
     """The text around `{value}` in a sized directive's template (`'{value} GB'`), refused
     unless it is one `UNIT_TEMPLATES` allows: the contract checks it at load, and the emitter
     does not assume the file it was handed was validated (A55)."""
-    if setting.template not in UNIT_TEMPLATES.get(setting.name, ()):
+    unit = UNITS.get(setting.name)
+    if unit is None or setting.template not in unit.templates:
         raise ValueError(coded(
             "MD0204", f"{step.id}.{setting.name} routes to a directive with template "
             f"{setting.template!r}, which is not a unit that directive takes."))
@@ -1087,37 +1084,52 @@ def _sized(step: Step, setting) -> str:
         raise ValueError(coded(
             "MD0201", f"{step.id}.{setting.name} is {setting.value!r}; a sized directive "
             "takes a number."))
-    return (f"{{ MemoryUnit.of({_render_literal(before + str(setting.value) + after)}) "
-            "* task.attempt }")
+    return (f"{{ {UNITS[setting.name].nextflow_type}.of("
+            f"{_render_literal(before + str(setting.value) + after)}) * task.attempt }}")
 
 
-def _label_memory() -> str:
-    """Each label's gigabytes, from `RESOURCE_LABELS`: what this config's `withLabel` blocks
-    ask, so a fallback reads the same numbers rather than restating them."""
+def _label_values(unit: Unit) -> str:
+    """Each label's amount of `unit`'s directive, from `RESOURCE_LABELS`: what this config's
+    `withLabel` blocks ask, so a fallback reads the same numbers rather than restating them."""
     pairs = []
     for label, directives in RESOURCE_LABELS:
         for directive in directives:
-            found = re.match(r"memory = \{ (\d+)\.GB", directive)
+            found = re.match(unit.label_pattern(), directive)
             if found:
                 pairs.append(f"{label}: {found.group(1)}")
     return "[" + ", ".join(pairs) + "]"
+
+
+def _decidable(step: Step, setting) -> None:
+    """MD0330 when a setting decided in the run routes where no task reads it, or to a
+    directive with no unit (`Route.decided_at_run`)."""
+    if setting.at_run is None or route(setting.via).decided_at_run(setting.template):
+        return
+    if route(setting.via).decided_at_run("{value}"):
+        raise ValueError(coded(
+            "MD0330", f"{step.id}.{setting.name} is decided at run time and routes to a "
+            "directive with no unit; only a sized directive is decided in the run — "
+            "`mendel explain MD0330`."))
+    raise ValueError(coded(
+        "MD0330",
+        f"{step.id}.{setting.name} is decided at run time and routes through "
+        f"`{setting.via.value}`; only an `ext` setting or a directive can read the "
+        "measured fact from its task's `meta` — `mendel explain MD0330`."))
 
 
 def _sized_at_run(step: Step, setting) -> str:
     """A sized directive decided in the run from the task's `meta` (#509). When the lookup gives
     nothing (an undetermined fact), the task asks what its label asks, the last matching label
     winning as among `withLabel` blocks, so it is never worse than without the rule."""
-    if setting.template is None:
-        raise ValueError(coded(
-            "MD0330", f"{step.id}.{setting.name} is decided at run time and routes to a "
-            "directive with no unit; only a sized directive is decided in the run — "
-            "`mendel explain MD0330`."))
+    _decidable(step, setting)
+    unit = UNITS[setting.name]
     before, after = _unit(step, setting)
     expr = closure(setting.at_run, where=f"{step.id}.{setting.name}")
-    return (f"{{ def v = ({expr}); v != null ? MemoryUnit.of({_render_literal(before)} + "
+    kind = unit.nextflow_type
+    return (f"{{ def v = ({expr}); v != null ? {kind}.of({_render_literal(before)} + "
             f"String.valueOf(v) + {_render_literal(after)}) * task.attempt : "
-            f"{_label_memory()}.findAll {{ it.key in task.label }}"
-            ".collect { MemoryUnit.of(it.value + ' GB') * task.attempt }"
+            f"{_label_values(unit)}.findAll {{ it.key in task.label }}"
+            f".collect {{ {kind}.of(it.value + ' {unit.label_unit}') * task.attempt }}"
             ".with { it ? it[-1] : null } }")
 
 

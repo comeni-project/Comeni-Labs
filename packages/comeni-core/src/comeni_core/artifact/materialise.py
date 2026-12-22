@@ -61,7 +61,7 @@ from comeni_core.plan.at_run import (
 from comeni_core.plan.ir import IREdge, IRNode, PipelineIR, ResolvedValue
 from comeni_core.plan.tiers import Grain, InputForm, Tier, ValueSource
 from comeni_core.spell.marks import LayerName, ParamValue
-from comeni_core.spell.routes import Via
+from comeni_core.spell.routes import route
 
 # ---------------- PIPELINE CONSTRUCTION ----------------
 
@@ -616,7 +616,8 @@ def _per_sample(contract: ModuleContract, node: IRNode, settings: list[Setting],
             # a sample it does not suit stops, visibly, rather than ignoring it unseen.
             mine = setting is not None and setting.why.source in (
                 ValueSource.HUMAN, ValueSource.SAID, ValueSource.MODEL)
-            if setting is None or mine or setting.at_run is not None or setting.via is not Via.EXT:
+            if setting is None or mine or setting.at_run is not None \
+                    or not route(setting.via).dropped_per_task:
                 stops.append(name)
                 continue
             by_name[name] = setting.model_copy(update={"at_run": AtRun(

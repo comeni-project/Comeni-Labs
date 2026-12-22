@@ -35,7 +35,7 @@ from comeni_core.plan.at_run import (
 )
 from comeni_core.plan.ir import PipelineIR
 from comeni_core.plan.tiers import Grain
-from comeni_core.spell.routes import Via
+from comeni_core.spell.routes import route
 
 from mendel_resolver.cases import _hits, cases, overlapping
 from mendel_resolver.measure_steps import steps_for
@@ -52,7 +52,7 @@ def per_task(param) -> bool:
     """Whether a setting can be written per task from its sample's `meta`: an `ext` setting, or a
     sized directive (`memory`, with its unit) (final review; #509). The others have no task to
     read it in, or no unit to say what the number counts."""
-    return param.via is Via.EXT or (param.via is Via.DIRECTIVE and param.template is not None)
+    return route(param.via).decided_at_run(param.template)
 
 
 @dataclass(frozen=True)
