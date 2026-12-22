@@ -8,6 +8,10 @@ toolchain fact, not registry-owned biological vocabulary, and changes with Nextf
 NEXTFLOW_VERSION = "25.10.4"
 """The Nextflow version against which :data:`LEGAL_DIRECTIVES` was checked."""
 
+NEXTFLOW_RUN = "26.10.2"
+"""The Nextflow Comeni runs: the Dockerfile's `NXF_VER`, the download's image and CI's install
+all name it, and `tests/repo/test_nextflow_pins.py` holds them to it (audit 4, X20)."""
+
 LEGAL_DIRECTIVES: frozenset[str] = frozenset(
     {
         "accelerator",

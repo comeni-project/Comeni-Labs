@@ -60,6 +60,8 @@ jobs:
 
       - name: Install Nextflow
         uses: nf-core/setup-nextflow@c66f1bfa2dc817ae23f4b34eaa26fa5f1453ca71 # v3.1.0
+        with:
+          version: "26.10.2"  # `NEXTFLOW_RUN`; tests/repo/test_nextflow_pins.py holds it there
 
       - name: Build the RNA-seq spine and run the stub gate
         run: uv run mendel build examples/rnaseq.yml --out build/ --gate stub

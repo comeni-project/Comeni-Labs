@@ -61,6 +61,13 @@ jobs:
         with:
           enable-cache: true
 
+      # `make check` validates the architecture model, which needs Node 22.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: architecture/package-lock.json
+
       - name: Sync the workspace
         run: uv sync --locked --python ${{ matrix.python-version }} --group docs
 
@@ -70,38 +77,16 @@ jobs:
           (cd packages/mendel-api && MENDEL_DATABASE_URL=$MENDEL_TEST_DATABASE_URL uv run alembic upgrade head)
           (cd packages/wiener-api && WIENER_DATABASE_URL=$WIENER_TEST_DATABASE_URL uv run alembic upgrade head)
 
-      - name: Lint
-        run: uv run ruff check .
-        # `ruff check` and not `ruff format --check`: 28 files are hand-wrapped in ways
-        # the formatter would undo, and a formatting sweep belongs in its own reviewable
-        # commit rather than as a wall of noise across every future pull request.
-
-      - name: Tests
-        run: uv run pytest -v
-        # Includes tests/guards/test_purity.py, tests/guards/test_egress.py and
-        # tests/guards/test_construction.py — the three guards — plus the determinism
-        # tests, which re-run the build under several PYTHONHASHSEED values.
-
-      - name: Generated type stubs are fresh
-        run: uv run python tools/generate_types.py --check
-        # A stale stub costs autocomplete and never correctness, which is exactly
-        # why nobody would notice it rotting.
-
-      # **`make check` runs these and CI did not**, so a pull request could merge documentation
-      # that disagreed with the code — which is exactly how, by 2026-09-02, all five reference
-      # schema pages had drifted from their models, two `mendel` verbs were documented nowhere,
-      # and one page described a rule format Plan 1.15 replaced.
-      #
-      # `make check` is documented as "exactly what CI runs on a pull request" and is neither a
-      # subset nor a superset of it. This closes the half that costs nothing to close.
-      - name: Documentation agrees with the code
-        run: |
-          uv run python tools/generate_diagnostics_doc.py --check
-          uv run python tools/check_reference.py --check
-          uv run python tools/check_links.py
+      # **`make check`, not a copy of its steps.** CI spelled the checks out by hand and drifted:
+      # docs status, document paths and sizes and the architecture check ran at release, not on
+      # a pull request (audit 4, X20). The databases above are where `make test` looks for them.
+      - name: make check
+        run: make check
 
       - name: Install Nextflow
         uses: nf-core/setup-nextflow@c66f1bfa2dc817ae23f4b34eaa26fa5f1453ca71 # v3.1.0
+        with:
+          version: "26.10.2"  # `NEXTFLOW_RUN`; tests/repo/test_nextflow_pins.py holds it there
 
       - name: Emit the spine and check it statically
         run: |
@@ -125,35 +110,13 @@ jobs:
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
       - name: Build every distribution
-        run: |
-          for package in comeni-core mendel-resolver mendel-compiler; do
-            uv build --package "$package" --out-dir dist
-          done
+        run: uv build --all-packages --out-dir dist
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: distributions
           path: dist/
           retention-days: 7
-
-  architecture:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Install uv
-        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          enable-cache: true
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: "22"
-          cache: npm
-          cache-dependency-path: architecture/package-lock.json
-      - name: Sync the workspace
-        run: uv sync --locked
-      # Validates the LikeC4 model, then runs the guards that compare it with the code.
-      - name: Architecture model
-        run: make architecture
 
   frontend:
     runs-on: ubuntu-latest
