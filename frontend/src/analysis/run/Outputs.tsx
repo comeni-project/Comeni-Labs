@@ -7,8 +7,8 @@ import type { components as wiener } from "../../wiener/api/schema";
 import { Measured } from "./Measured";
 import { ResultsHome } from "./ResultsHome";
 import { RunCanvas } from "./RunCanvas";
-import { bytes } from "./units";
 import { factsOf, nameOfSample, useRun, useRunData, useRunDrawing } from "./useRuns";
+import { bytes } from "../../format";
 
 type Results = wiener["schemas"]["ResultsOut"];
 type File = wiener["schemas"]["ResultFile"];

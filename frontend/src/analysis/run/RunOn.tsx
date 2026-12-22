@@ -3,9 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 
 import { post as toWiener } from "../../wiener/api/client";
-import { ago } from "../../preferences/Runners";
-import { bytes } from "../data/values";
 import { type Copies, type Params, type Runner, usable, useCopies } from "./runners";
+import { GiB, ago, bytes } from "../../format";
 
 export { type Runner, useChosenRunner, useRunners } from "./runners";
 
@@ -136,7 +135,7 @@ export function WhatHappens({ runner, params, machine }: {
     ? `Nextflow runs on ${where} and submits each step${on.length ? ` (${on.join(", ")})` : ""}.`
     : `Nextflow runs here; each step runs on ${KIND[runner.kind] ?? runner.kind} (${runner.summary}).`;
   const facts = local
-    ? [machine ? `Every step runs here: ${machine.cpus} cores, ${Math.round(machine.memory_free_gb)} GB free now.` : "Every step runs here.",
+    ? [machine ? `Every step runs here: ${machine.cpus} cores, ${bytes(machine.memory_free_gb * GiB)} free now.` : "Every step runs here.",
        "Files on this machine are read where they are.",
        ...(copies.data?.downloads ? [downloadsFact(copies.data.downloads)] : []),
        "Results go to this run's folder."]

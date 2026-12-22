@@ -23,7 +23,8 @@ vi.mock("../wiener/api/client", () => ({
   }),
 }));
 
-import { COMMON, KINDS, Runners, ago } from "./Runners";
+import { ago } from "../format";
+import { COMMON, KINDS, Runners } from "./Runners";
 
 const text = (key: string, label: string, help = `${label} help text here.`) => ({ key: `runner.${key}`, label, help, kind: "text" });
 const FIELDS = [

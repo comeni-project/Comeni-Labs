@@ -13,12 +13,12 @@ import type { ProcessRow } from "./model";
 import { useAnalysisRuns, useBuildCanvas } from "./useRuns";
 import { useSend } from "./useSend";
 import { RunOn, useChosenRunner, useRunners, WhatHappens } from "./RunOn";
+import { GiB, bytes } from "../../format";
 
 type Machine = components["schemas"]["Machine"];
 type State = "ok" | "warn" | "fail";
 type Check = { key: string; state: State; title: string; detail: string; fix?: { to: string; words: string } };
 
-const GB = 2 ** 30;
 
 /** **New run** (#511, board *New run*): what it reads, the pre-flight checks, what it will make,
  *  and where it runs; **Run on this machine** once nothing fails. No form: every input is answered
@@ -96,12 +96,12 @@ export function Send({ draftId, kept }: { draftId: string; kept: boolean }) {
       : { key: "values", state: "ok", title: "No setting needs a value", detail: `${steps.reduce((n, s) => n + s.settings.length, 0)} settled` },
     unreviewed.length ? { key: "ai", state: "warn", title: `${unreviewed.length} AI ${unreviewed.length === 1 ? "choice" : "choices"} to review`, detail: "It can run; you can review after", fix: { to: `${base}/build`, words: "Review in Build" } }
       : { key: "ai", state: "ok", title: "AI choices reviewed", detail: "Nothing waiting" },
-    ...(m && asked ? [asked / GB > m.memory_free_gb
-      ? { key: "memory", state: "warn" as const, title: "Memory", detail: `${heaviest ? `${steps.find((x) => x.process === heaviest.process)?.does ?? heaviest.process} asked` : "Asks"} ${Math.round(asked / GB)} GB last time, ${Math.round(m.memory_free_gb)} GB free`, fix: { to: `${base}/build`, words: "Change in Build" } }
-      : { key: "memory", state: "ok" as const, title: "Memory", detail: `Largest step asked ${Math.round(asked / GB)} GB last time, ${Math.round(m.memory_free_gb)} GB free` }] : []),
+    ...(m && asked ? [asked > m.memory_free_gb * GiB
+      ? { key: "memory", state: "warn" as const, title: "Memory", detail: `${heaviest ? `${steps.find((x) => x.process === heaviest.process)?.does ?? heaviest.process} asked` : "Asks"} ${bytes(asked)} last time, ${bytes(m.memory_free_gb * GiB)} free`, fix: { to: `${base}/build`, words: "Change in Build" } }
+      : { key: "memory", state: "ok" as const, title: "Memory", detail: `Largest step asked ${bytes(asked)} last time, ${bytes(m.memory_free_gb * GiB)} free` }] : []),
     ...(m ? [m.disk_free_gb < 10
-      ? { key: "disk", state: "warn" as const, title: "Disk space", detail: `Only ${Math.round(m.disk_free_gb)} GB free where runs are written` }
-      : { key: "disk", state: "ok" as const, title: "Disk space", detail: `${Math.round(m.disk_free_gb)} GB free where runs are written` }] : []),
+      ? { key: "disk", state: "warn" as const, title: "Disk space", detail: `Only ${bytes(m.disk_free_gb * GiB)} free where runs are written` }
+      : { key: "disk", state: "ok" as const, title: "Disk space", detail: `${bytes(m.disk_free_gb * GiB)} free where runs are written` }] : []),
   ];
   const failing = checks.filter((c) => c.state === "fail");
   const looking = checks.filter((c) => c.state === "warn");

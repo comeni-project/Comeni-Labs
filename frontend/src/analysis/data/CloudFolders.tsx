@@ -5,7 +5,7 @@ import { Link } from "react-router";
 import { get as fromWiener } from "../../wiener/api/client";
 import type { components as wiener } from "../../wiener/api/schema";
 import { Panel } from "../../ui/Panel";
-import { bytes } from "./values";
+import { bytes } from "../../format";
 
 type SourcesPage = wiener["schemas"]["SourcesPage"];
 type Source = wiener["schemas"]["SourceView"];

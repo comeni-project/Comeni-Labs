@@ -4,6 +4,7 @@ import { useState } from "react";
 import { get as fromWiener, post as toWiener } from "../wiener/api/client";
 import type { components as wiener } from "../wiener/api/schema";
 import type { Entry } from "./usePreferences";
+import { ago } from "../format";
 
 type RunnersPage = wiener["schemas"]["RunnersPage"];
 type SourcesPage = wiener["schemas"]["SourcesPage"];
@@ -87,14 +88,6 @@ const helpOf = (field: Field) => field.help.replace(/^(AWS|Azure|SSH): /, "");
 const INPUT = "h-[38px] px-3 border border-line-2 rounded-control bg-surface text-[14px] text-ink w-full";
 const GHOST = "h-[32px] px-3 rounded-control border border-line-2 bg-surface text-[13px] cursor-pointer disabled:opacity-60";
 
-export function ago(iso: string, now = Date.now()): string {
-  const minutes = Math.max(0, Math.round((now - new Date(iso).getTime()) / 60000));
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes} ${minutes === 1 ? "minute" : "minutes"} ago`;
-  const hours = Math.round(minutes / 60);
-  if (hours < 48) return `${hours} ${hours === 1 ? "hour" : "hours"} ago`;
-  return `${Math.round(hours / 24)} days ago`;
-}
 
 /** **Settings → Running → Places to run** (#618, board *Runners UI*): this machine and every
  *  configured runner, each with its last check and what it found; one that cannot be used is

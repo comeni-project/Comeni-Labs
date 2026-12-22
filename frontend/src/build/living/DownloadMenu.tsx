@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { phaseWords } from "../../analysis/run/model";
-import { bytes } from "../../analysis/run/units";
 import { Primary, Secondary } from "./blocks/parts";
 import { useDownloadOptions, useDownloadResults, type FinishedRun } from "./useDownload";
+import { bytes } from "../../format";
 
 /** **Download** for a pipeline: a tick for each thing the zip may hold, and the results of a
  *  run beside it. The browser fetches each zip itself, so a large one never sits in this page. */

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { ABSENT, pair } from "./units";
+import { ABSENT } from "../../format";
+import { pair } from "./units";
 
 const MB = 1024 * 1024;
 const GB = 1024 * MB;

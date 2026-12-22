@@ -6,7 +6,7 @@ import { get, post } from "../../api/client";
 import type { components } from "../../api/schema";
 import { Panel } from "../../ui/Panel";
 import type { AnalysisData } from "./types";
-import { bytes } from "./values";
+import { bytes } from "../../format";
 
 type Standards = components["schemas"]["Standards"];
 type Standard = components["schemas"]["StandardView"];

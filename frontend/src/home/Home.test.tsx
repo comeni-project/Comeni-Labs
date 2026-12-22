@@ -152,7 +152,7 @@ describe("Home", () => {
     at();
     const machine = await screen.findByRole("region", { name: "This machine" });
     await within(machine).findByText("10/12");
-    expect(within(machine).getByText("31/64 GB")).toBeTruthy();
+    expect(within(machine).getByText("31 GB of 64 GB")).toBeTruthy();
     expect(within(machine).getByText("212 GB")).toBeTruthy();
   });
 

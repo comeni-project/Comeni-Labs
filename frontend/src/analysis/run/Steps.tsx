@@ -7,8 +7,9 @@ import { Panel } from "../../ui/Panel";
 import { get as fromWiener } from "../../wiener/api/client";
 import { ganttOf, progressOf, taskWords, type RunNode, type Task, type TimelineData } from "./model";
 import { RunCanvas } from "./RunCanvas";
-import { bytes, seconds } from "./units";
+import { seconds } from "./units";
 import { factsOf, nameOfSample, useRun, useRunData, useRunDrawing, type RunSample } from "./useRuns";
+import { bytes } from "../../format";
 
 const VIEWS = [{ id: "graph", label: "Graph" }, { id: "timeline", label: "Timeline" }] as const;
 
