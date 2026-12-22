@@ -103,12 +103,16 @@ def test_what_a_run_would_copy_is_counted_before_it_is_launched(client, aws, tmp
     (data / "a.fq.gz").write_bytes(b"x" * 10)
     (data / "b.fq.gz").write_bytes(b"x" * 5)
     monkeypatch.setattr(settings, "data_roots", [data])
-    got = client.post("/api/wiener/runners/lab-aws/copies", json={"params": {
-        "reads": {"stage": [{"sample": "S", "files": [str(data / "a.fq.gz"),
-                                                       str(data / "b.fq.gz")]}]},
-        "again": str(data / "a.fq.gz"), "elsewhere": "/etc/passwd", "n": 3}}).json()
-    assert got == {"destination": "s3://lab-bucket/comeni/", "in_place": 0, "files": 2, "bytes": 15,
-                   "cannot": [], "downloads": 0}
+    staged = {"reads": {"stage": [{"sample": "S", "files": [str(data / "a.fq.gz"),
+                                                         str(data / "b.fq.gz")]}]},
+              "again": str(data / "a.fq.gz"), "n": 3}
+    got = client.post("/api/wiener/runners/lab-aws/copies", json={"params": staged}).json()
+    # What staging sends (audit 4, P3-1 #5): a file two parameters name has a place in each.
+    assert got == {"destination": "s3://lab-bucket/comeni/", "in_place": 0, "files": 3, "bytes": 25,
+                   "cannot": [], "downloads": 0, "refusals": []}
+    refused = client.post("/api/wiener/runners/lab-aws/copies", json={"params": {
+        **staged, "elsewhere": "/etc/passwd"}}).json()
+    assert [r["code"] for r in refused["refusals"]] == ["MW0103"]
     local = client.post("/api/wiener/runners/local/copies", json={"params": {
         "again": str(data / "a.fq.gz")}}).json()
     assert (local["in_place"], local["files"]) == (1, 0)

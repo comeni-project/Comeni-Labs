@@ -255,9 +255,9 @@ def test_an_empty_value_for_a_required_hole_is_refused(client, a_bundle):
 
 
 def test_an_optional_hole_may_be_left_empty(client, a_bundle, monkeypatch):
-    from wiener_api.routes import runs
+    from wiener_api.services import artifacts
 
-    monkeypatch.setattr(runs, "optional_holes", lambda artifact_id: {"fasta"})
+    monkeypatch.setattr(artifacts, "optional_holes", lambda artifact_id: {"fasta"})
     artifact = client.post("/api/artifacts", files={"bundle": ("p.zip", a_bundle)}).json()
     response = client.post("/api/runs", json={"artifact_id": artifact["artifact_id"],
                                               "params": {"input": "x", "fasta": ""}})

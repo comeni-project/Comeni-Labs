@@ -40,8 +40,8 @@ from wiener_api.models import Run
 from wiener_api.runners.base import Runner
 from wiener_api.runners.home import Homecoming
 from wiener_api.runners.local import LocalRunner
-from wiener_api.services.artifacts import Altered, declared_holes, run_identity
-from wiener_api.services.manifest import Manifest, changed
+from wiener_api.services.artifacts import Altered, run_identity
+from wiener_api.services.manifest import Manifest
 from wiener_api.settings import settings
 
 log = logging.getLogger(__name__)
@@ -261,6 +261,12 @@ def cloud_patterns(params: dict[str, object], known) -> tuple[dict[str, object],
     return out, ""
 
 
+def patterned(params: dict[str, object], known) -> dict[str, object]:
+    """`params` with each parameter of staged cloud samples as the pattern that reads them in
+    place. Admission (`PatternsFit`) refuses a run whose samples have none, before this."""
+    return cloud_patterns(params, known)[0] if staged_cloud(params) else params
+
+
 def pattern_sources(params: dict[str, object], known) -> list:
     """The sources a saved direct pipeline's staged cloud samples are read from by pattern:
     the only reading that needs a place with the keys (`Runner.reads_pattern`), each once."""
@@ -403,10 +409,6 @@ def _prepared(run: Run) -> _Ready:
     _checked_pipeline(run)
     stored = params_path(run.id)
     params = json.loads(stored.read_text()) if stored.exists() else {}
-    if not params and declared_holes(run.artifact_id):
-        # **Failed, said so, never launched empty** (review finding 3): a declared input with
-        # nothing to fill it would run with every one of them null.
-        raise Stopped(coded("MW0102", "this run has no parameters to launch with"))
     manifest = Manifest.of(workdir) or Manifest()
     files = manifest.data.files if manifest.data is not None else []
     known = None
@@ -414,10 +416,16 @@ def _prepared(run: Run) -> _Ready:
         from wiener_api import sources as cloud
 
         known = cloud.of_installation()
-        if why := unreadable(params, known):
-            raise Stopped(coded("MW0106", why))
-    if why := changed(files, known):
-        raise Stopped(coded("MW0110", why))
+    # **Admitted again**, by the checks the submit ran: what was sent may have changed since,
+    # and a run is never launched empty or with a file it may not read (review finding 3).
+    from wiener_api.services import admission
+
+    refused = admission.admit(admission.AdmissionRequest(
+        params=params, artifact_id=run.artifact_id, sources=known, recorded=files,
+        roots=[*settings.data_roots, settings.artifact_root / run.artifact_id]
+        if settings.data_roots or known is not None else None))
+    if refused:
+        raise Stopped(refused[0].says())
     try:
         runner = runner_for(run)
     except NoRunner as gone:
@@ -428,12 +436,9 @@ def _prepared(run: Run) -> _Ready:
     # direct pipeline's pattern needs keys, in Nextflow's environment (#516).
     read = pattern_sources(params, known) if known is not None else []
     if params:
-        # Staged cloud samples are read in place by a pattern over their folder (#516); the
-        # submit checked that one exists, so a failure now is a folder that changed since.
-        if staged_cloud(params):
-            params, why = cloud_patterns(params, known)
-            if why:
-                raise Stopped(coded("MW0108", why))
+        # Staged cloud samples are read in place by a pattern over their folder (#516); admission
+        # (`PatternsFit`) has just checked that one exists.
+        params = patterned(params, known)
         staged = runner.stage(run, params, workdir, known, files)
         stored.write_text(json.dumps(staged.params, indent=2, sort_keys=True))
         manifest.with_places(staged.placement, staged.where).write(workdir)

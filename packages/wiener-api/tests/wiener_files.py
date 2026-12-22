@@ -39,3 +39,16 @@ def staged(params: dict, workdir: Path) -> dict:
     from wiener_api.runners.local import LocalRunner
 
     return LocalRunner().stage(SimpleNamespace(id="r1"), params, workdir).params
+
+
+def sent(run, params: dict) -> None:
+    """A run's parameters as its submit left them: written to its folder, and declared by its
+    artifact as the values it leaves open, so the launch admits what the submit admitted."""
+    from wiener_api.settings import settings
+
+    folder = settings.artifact_root / run.artifact_id
+    folder.mkdir(parents=True, exist_ok=True)
+    config = folder / "nextflow.config"
+    if not config.exists():
+        config.write_text("params {\n" + "".join(f"    {k} = null\n" for k in params) + "}\n")
+    launcher.write_params(run.id, params)

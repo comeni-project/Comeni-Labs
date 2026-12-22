@@ -16,6 +16,7 @@ from wiener_api.runners.local import LocalRunner
 from wiener_api.runners.ssh import SshConfig, SshRunner
 from wiener_api.runners.store import MemoryStore, StoreError
 from wiener_api.services import launcher
+from wiener_files import sent
 
 S3_KEY = "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
 S3 = {
@@ -275,7 +276,7 @@ def test_a_saved_direct_patterns_keys_reach_the_environment_only(
     monkeypatch.setattr(settings, "artifact_root", tmp_path / "artifacts")
     monkeypatch.setattr(settings, "work_root", tmp_path / "work")
     (settings.artifact_root / a_run.artifact_id / "modules").mkdir(parents=True)
-    launcher.write_params(a_run.id, {"reads": {"stage": [{"sample": "S1", "files": [
+    sent(a_run, {"reads": {"stage": [{"sample": "S1", "files": [
         "s3://lab-data/runs/2026/S1_R1.fq.gz", "s3://lab-data/runs/2026/S1_R2.fq.gz"]}]}})
     session.commit()
     seen = {}
@@ -318,9 +319,7 @@ def test_a_launched_run_reads_staged_cloud_samples_by_pattern_and_links_nothing(
     monkeypatch.setattr(settings, "artifact_root", tmp_path / "artifacts")
     monkeypatch.setattr(settings, "work_root", tmp_path / "work")
     (settings.artifact_root / a_run.artifact_id / "modules").mkdir(parents=True)
-    launcher.write_params(
-        a_run.id,
-        {
+    sent(a_run, {
             "reads": {
                 "stage": [
                     {
@@ -382,8 +381,7 @@ def test_a_launched_run_reads_cloud_cells_through_links_and_no_keys(
     monkeypatch.setattr(settings, "artifact_root", tmp_path / "artifacts")
     monkeypatch.setattr(settings, "work_root", tmp_path / "work")
     (settings.artifact_root / a_run.artifact_id / "modules").mkdir(parents=True)
-    launcher.write_params(
-        a_run.id, {"input": [{"sample": "S1", "fastq_1": "s3://lab-data/runs/2026/S1_R1.fq.gz"}]}
+    sent(a_run, {"input": [{"sample": "S1", "fastq_1": "s3://lab-data/runs/2026/S1_R1.fq.gz"}]}
     )
     session.commit()
     seen = {}
@@ -410,8 +408,7 @@ def test_a_run_whose_cloud_file_cannot_be_read_is_refused_naming_its_source(
     monkeypatch.setattr(settings, "artifact_root", tmp_path / "artifacts")
     monkeypatch.setattr(settings, "work_root", tmp_path / "work")
     (settings.artifact_root / a_run.artifact_id / "modules").mkdir(parents=True)
-    launcher.write_params(
-        a_run.id, {"input": [{"sample": "S1", "fastq_1": "s3://lab-data/runs/2026/gone.fq.gz"}]}
+    sent(a_run, {"input": [{"sample": "S1", "fastq_1": "s3://lab-data/runs/2026/gone.fq.gz"}]}
     )
     session.commit()
     spawned = []
@@ -453,8 +450,7 @@ def test_the_launchs_cloud_read_holds_no_database_lock(a_run, session, offered, 
     monkeypatch.setattr(settings, "artifact_root", tmp_path / "artifacts")
     monkeypatch.setattr(settings, "work_root", tmp_path / "work")
     (settings.artifact_root / a_run.artifact_id / "modules").mkdir(parents=True)
-    launcher.write_params(
-        a_run.id, {"input": [{"sample": "S1", "fastq_1": "s3://lab-data/runs/2026/S1_R1.fq.gz"}]}
+    sent(a_run, {"input": [{"sample": "S1", "fastq_1": "s3://lab-data/runs/2026/S1_R1.fq.gz"}]}
     )
     session.commit()
     open_scopes = []

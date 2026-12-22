@@ -10,6 +10,7 @@ from botocore.exceptions import ClientError
 from pydantic import ValidationError
 from wiener_api.runners.aws import AwsBatchConfig, AwsBatchRunner
 from wiener_api.runners.store import MemoryStore
+from wiener_files import sent
 
 SECRET = "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
 CONFIG = dict(name="lab-aws", region="eu-west-1", queue="comeni-queue", bucket="lab-bucket",
@@ -111,7 +112,7 @@ def test_a_launched_batch_run_leaves_no_secret_in_its_folder(a_run, session, tmp
     (stored / "main.nf").write_text("workflow {}\n")
     ref = tmp_path / "ref.fa"
     ref.write_text(">x\nA\n")
-    launcher.write_params(a_run.id, {"fasta": str(ref)})
+    sent(a_run, {"fasta": str(ref)})
     session.commit()
     runner = _runner()
     monkeypatch.setattr(launcher, "runner_for", lambda run: runner)

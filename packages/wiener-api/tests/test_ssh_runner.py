@@ -13,6 +13,7 @@ from pydantic import SecretStr, ValidationError
 from wiener_api import runners
 from wiener_api.runners import ssh_session
 from wiener_api.runners.ssh import KEY_ENV, SshConfig, SshRunner
+from wiener_files import sent
 
 KEY = ("-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQ"
        "SECRETSECRETSECRET\n-----END OPENSSH PRIVATE KEY-----")
@@ -268,7 +269,7 @@ def test_a_launched_cloud_run_on_a_cluster_sends_no_cloud_key(a_run, session, tm
     monkeypatch.setattr(settings, "artifact_root", tmp_path / "artifacts")
     monkeypatch.setattr(settings, "work_root", tmp_path / "work")
     (settings.artifact_root / a_run.artifact_id / "modules").mkdir(parents=True)
-    launcher.write_params(a_run.id, {"input": [{
+    sent(a_run, {"input": [{
         "sample": "S1", "reads_1": "s3://lab-data/runs/2026/S1_R1.fq.gz",
         "reads_2": "s3://lab-data/runs/2026/S1_R2.fq.gz"}]})
     session.commit()

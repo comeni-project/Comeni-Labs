@@ -15,6 +15,7 @@ from wiener_api.runners.store import MemoryStore, StoreError
 from wiener_api.services import launcher
 from wiener_api.services.manifest import Manifest
 from wiener_api.settings import settings
+from wiener_files import sent
 from wiener_places import KEY, OverSsh, programs
 
 
@@ -29,7 +30,7 @@ def ready(client, a_run, session, tmp_path, monkeypatch):
     file = DataFile(at=str(reads), name="reads.fq", folder=str(tmp_path), size=4,
                     stamp=stamp(4, st.st_mtime_ns))
     sample = Sample(files=[file], name="S1$(id)", key="S1__id_", type_id="fastq.reads")
-    launcher.write_params(a_run.id, {"input": [{"sample": "S1__id_", "reads_1": str(reads)}]})
+    sent(a_run, {"input": [{"sample": "S1__id_", "reads_1": str(reads)}]})
     Manifest(data=Dataset(samples=[sample])).write(launcher.work_dir(a_run.id))
     session.commit()
     spawned = []

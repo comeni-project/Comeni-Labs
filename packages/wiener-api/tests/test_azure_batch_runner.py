@@ -10,6 +10,7 @@ from pydantic import ValidationError
 from wiener_api import runners
 from wiener_api.runners.azure import AzureBatchConfig, AzureBatchRunner
 from wiener_api.runners.store import MemoryStore
+from wiener_files import sent
 
 BATCH_KEY = "YmF0Y2gta2V5LXRoYXQtaXMtc2VjcmV0LWFuZC1sb25nLWVub3VnaA=="
 STORAGE_KEY = "c3RvcmFnZS1rZXktdGhhdC1pcy1zZWNyZXQtYW5kLWxvbmctZW5vdWdo"
@@ -93,7 +94,7 @@ def test_a_launched_azure_run_names_only_the_container_profile_and_leaves_no_key
     (settings.artifact_root / a_run.artifact_id / "modules").mkdir(parents=True)
     ref = tmp_path / "ref.fa"
     ref.write_text(">x\nA\n")
-    launcher.write_params(a_run.id, {"fasta": str(ref)})
+    sent(a_run, {"fasta": str(ref)})
     session.commit()
     runner = _runner()
     monkeypatch.setattr(launcher, "runner_for", lambda run: runner)

@@ -12,7 +12,6 @@ from typing import Annotated, Literal
 
 from comeni_core.data.dataset import Dataset
 from comeni_core.data.params import Staged
-from comeni_core.data.placement import PlaceClash, plan
 from comeni_core.diagnostics import coded
 from comeni_core.zipstream import stream as zip_stream
 from fastapi import (
@@ -37,7 +36,7 @@ from wiener_core.timeline import Timeline, lanes
 from wiener_api import db, jobs, repository
 from wiener_api.models import Run, RunArtifact
 from wiener_api.runners.home import Homecoming
-from wiener_api.services import deletion, launcher, results_zip, stream, verbs
+from wiener_api.services import admission, deletion, launcher, results_zip, stream, verbs
 from wiener_api.services.artifacts import (
     declared_holes,
     input_facts,
@@ -328,59 +327,20 @@ async def submit(body: SubmitRequest) -> RunAccepted:
         if repository.artifact(session, settings.lab_id, body.artifact_id) is None:
             raise HTTPException(status_code=404, detail="no such artifact")
 
-        holes = declared_holes(body.artifact_id)
-        if (supplied := set(body.params)) != holes:
-            raise HTTPException(status_code=422, detail={
-                "message": "a run fills exactly the parameters the artifact leaves null",
-                "declared": sorted(holes),
-                "unknown": sorted(supplied - holes),
-                "missing": sorted(holes - supplied),
-            })
-        # **A run reads only from the data folders** (#508): every path a value names resolves
-        # inside them, or this run's own pipeline, never another run's. Unconfigured, there is
-        # nothing to check against.
         given = {k: v.model_dump() if isinstance(v, Staged) else v
                  for k, v in body.params.items()}
         from wiener_api import sources as cloud
 
-        if (nowhere := launcher.unplaceable(given)) is not None:
-            raise HTTPException(status_code=422, detail=coded(
-                "MW0113", f"{nowhere.text}: {nowhere.why}"))
-        known = cloud.of_installation() if launcher.cloud_uris(given) else cloud.Sources({})
-        if settings.data_roots or launcher.cloud_uris(given):
-            outside = launcher.paths_outside(
-                given, [*settings.data_roots, settings.artifact_root / body.artifact_id],
-                owned=lambda uri: known.owner(uri) is not None)
-            if outside:
-                raise HTTPException(status_code=422, detail=coded(
-                    "MW0103", f"{outside[0]} is outside the folders runs read from"))
-        # One plan, and one description of the data: every file named has a place of its own, and is
-        # one the dataset describes.
-        try:
-            named = {placed.file.at for placed in plan(given).files}
-        except PlaceClash as two:
-            raise HTTPException(status_code=422, detail=str(two)) from two
-        if body.data is not None and named - {f.at for f in body.data.files}:
-            raise HTTPException(status_code=422, detail="this run names a file its data does not "
-                                                        "describe; send it again from the analysis")
-        # **Cloud data is read in place** (#516): by a place that can read it, never copied.
-        if launcher.staged_cloud(given):
-            _, why = launcher.cloud_patterns(given, known)
-            if why:
-                raise HTTPException(status_code=422, detail=coded(
-                    "MW0108", f"these cloud samples cannot be read in place: {why}"))
-        cannot = chosen.cannot_read(launcher.pattern_sources(given, known))
-        if cannot:
-            raise HTTPException(status_code=422, detail=coded("MW0106", cannot[0]))
-        # `""` means "run without it" only for an input the pipeline takes as optional (#460).
-        optional = optional_holes(body.artifact_id)
-        empty = sorted(name for name, value in body.params.items()
-                       if isinstance(value, str) and not value.strip() and name not in optional)
-        if empty:
-            raise HTTPException(status_code=422, detail={
-                "message": "a required parameter cannot be left empty",
-                "declared": sorted(holes), "empty": empty,
-            })
+        refused = admission.admit(admission.AdmissionRequest(
+            params=given, artifact_id=body.artifact_id, runner=chosen,
+            sources=cloud.of_installation() if launcher.cloud_uris(given) else cloud.Sources({}),
+            roots=[*settings.data_roots, settings.artifact_root / body.artifact_id]
+            if settings.data_roots or launcher.cloud_uris(given) else None,
+            described=body.data.files if body.data is not None else None))
+        if refused:
+            first = refused[0]
+            raise HTTPException(status_code=422, detail=first.detail
+                                if isinstance(first.detail, dict) else first.says())
         repository.add(session, settings.lab_id, Run(
             id=run_id, artifact_id=body.artifact_id, submitted_by="operator",
             submitted_at=datetime.now(UTC), phase="queued", executor=chosen.kind,

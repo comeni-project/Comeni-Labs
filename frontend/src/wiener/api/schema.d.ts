@@ -532,9 +532,8 @@ export interface paths {
         put?: never;
         /**
          * What a run would read in place and what it would copy, before it is sent
-         * @description Counted from the same paths the launcher would stage, each once, and only those inside the
-         *     data roots: the run is refused anyway if any other is named. The runner says which it reads
-         *     in place (`Runner.reads_in_place`).
+         * @description Counted from the files placement gives the run, each once; the runner says which it reads
+         *     in place (`Runner.reads_in_place`). Refused values are said by the submit's own checks.
          */
         post: operations["previewRunnerCopies"];
         delete?: never;
@@ -910,6 +909,11 @@ export interface components {
              * @default []
              */
             cannot: string[];
+            /**
+             * Refusals
+             * @default []
+             */
+            refusals: components["schemas"]["RefusalView"][];
             /**
              * Downloads
              * @default 0
@@ -1616,6 +1620,16 @@ export interface components {
              * @default true
              */
             measured: boolean;
+        };
+        /**
+         * RefusalView
+         * @description Why a run with these values would be refused, by the checks its submit runs.
+         */
+        RefusalView: {
+            /** Code */
+            code: string;
+            /** Says */
+            says: string;
         };
         /**
          * ResultFile
