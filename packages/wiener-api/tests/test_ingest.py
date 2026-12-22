@@ -3,27 +3,14 @@
 import json
 from pathlib import Path
 
+from support.api_routes import routes_of
+
 FIXTURE = Path(__file__).parents[3] / "tests/fixtures/weblog/failing-run.jsonl"
 
 
 def _paths(app) -> set[str]:
-    """Every path an app serves, through both shapes FastAPI 0.141 uses.
-
-    `include_router` leaves an `_IncludedRouter` in `app.routes` — no `.path`, no `.routes` —
-    so the plan's `{r.path for r in app.routes}` raises on the ingest app and, written
-    defensively with a `getattr`, would have found **nothing** and passed while proving
-    nothing. That is the shape Plan 3A phase 6's audit caught: a boundary check that iterated
-    `app.routes`, found zero request bodies and would have passed vacuously.
-    """
-    found = set()
-    for route in app.routes:
-        if (path := getattr(route, "path", None)) is not None:
-            found.add(path)
-        inner = getattr(route, "original_router", None) or route
-        for sub in getattr(inner, "routes", ()):
-            if (path := getattr(sub, "path", None)) is not None:
-                found.add(path)
-    return found
+    """Every path an app serves, through the one walker (`support.api_routes`)."""
+    return {path for path, _ in routes_of(app)}
 
 
 def test_the_route_scan_sees_something():

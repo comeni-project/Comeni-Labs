@@ -1,8 +1,8 @@
 #!/usr/bin/env python
-"""Create or refresh a demo draft through the running Mendel API.
+"""Create a demo draft through the running Mendel API.
 
-Read the goal, build its draft graph and save it by name. Keep the draft as an artifact by
-default; --no-keep skips that write, and --fresh bypasses reuse of an existing draft.
+Open the starter as a pipeline file, by name, unless a draft of that name exists. Keep the draft
+as an artifact by default; --no-keep skips that write, and --fresh opens a new one anyway.
 
 Fake-run options also upload a kept bundle to Wiener and insert simulated execution data
 through Docker Compose's shared postgres service using psql. They require local kept draft
@@ -94,44 +94,16 @@ class Api:
             raise RuntimeError(f"POST {req.full_url} failed: {detail}") from error
 
 
-def load_goal(path: Path) -> dict[str, Any]:
-    """A starter (`intent` and `facts`) as the goal the build route takes, with its
-    measurements as a `{measurement: value}` profile."""
+def read_starter(path: Path) -> str:
+    """The starter's text, refused before anything is sent when it is not a starter."""
     try:
-        loaded = yaml.safe_load(path.read_text(encoding="utf-8"))
+        text = path.read_text(encoding="utf-8")
     except FileNotFoundError as error:
         raise RuntimeError(f"starter file does not exist: {path}") from error
+    loaded = yaml.safe_load(text)
     if not isinstance(loaded, dict) or "intent" not in loaded:
         raise RuntimeError(f"not a starter (`intent:` and `facts:`): {path}")
-    intent, facts = loaded["intent"], loaded.get("facts") or {}
-    return {
-        "have": facts.get("inputs") or [],
-        "want": intent.get("want") or [],
-        "constraints": intent.get("constraints") or {},
-        "profile": {m["measurement"]: m["value"] for m in facts.get("measurements") or []},
-    }
-
-
-def graph_of(built: dict[str, Any], goal: dict[str, Any]) -> dict[str, Any]:
-    """The frontend's `graphOf`, plus the goal profile the API view does not carry."""
-    graph: dict[str, Any] = {
-        "nodes": [
-            {"id": step["id"], "contract_id": step["contract_id"], "params": []}
-            for step in built.get("steps", [])
-        ],
-        "edges": [
-            {
-                "from_node": wire["from_node"],
-                "from_port": wire["from_port"],
-                "to_node": wire["to_node"],
-                "to_port": wire["to_port"],
-            }
-            for wire in built.get("layout", {}).get("wires", [])
-        ],
-    }
-    if isinstance(goal.get("profile"), dict):
-        graph["profile"] = goal["profile"]
-    return graph
+    return text
 
 
 def existing_draft(api: Api, name: str) -> str | None:
@@ -140,6 +112,12 @@ def existing_draft(api: Api, name: str) -> str | None:
         if row.get("name") == name:
             return row.get("id")
     return None
+
+
+def steps_of(api: Api, draft_id: str) -> list[dict[str, Any]]:
+    """The kept pipeline's steps, as its file has them (`id`, `process`)."""
+    artifact = api.request("GET", f"/pipeline/drafts/{draft_id}/artifact")
+    return yaml.safe_load(artifact["text"]).get("steps") or []
 
 
 def bundle_of(draft_id: str) -> bytes:
@@ -395,30 +373,28 @@ def seed_fake_runs(
 
 def seed(args: argparse.Namespace) -> dict[str, str | None]:
     api = Api(args.api, args.timeout)
-    goal = load_goal(args.starter)
-    built = api.request("POST", "/pipeline", goal)
-    graph = graph_of(built, goal)
-    body = {"graph": graph, "name": args.name}
-
+    text = read_starter(args.starter)
     draft_id = None if args.fresh else existing_draft(api, args.name)
     if draft_id is None:
-        created = api.request("POST", "/pipeline/drafts", body)
-        draft_id = created["id"]
+        # The engine builds the starter. A starter never matches its build exactly, so the
+        # answer says `kept: false` with the differences; that is expected, not a failure.
+        opened = api.request("POST", "/pipeline/drafts/import",
+                             {"text": text, "name": args.name})
+        draft_id = opened["draft_id"]
         action = "created"
     else:
-        api.request("PUT", f"/pipeline/drafts/{draft_id}", body)
-        action = "refreshed"
+        action = "found"
 
     kept = None
     if args.keep:
-        kept = api.request("POST", f"/pipeline/drafts/{draft_id}/keep", {})
+        kept = api.request("POST", f"/pipeline/drafts/{draft_id}/keep")
 
     fake_runs = (
         seed_fake_runs(
             Api(args.wiener, args.timeout),
             draft_id,
             args.running_name if args.fake_running else args.name,
-            built.get("steps", []),
+            steps_of(api, draft_id),
             running=args.fake_running,
         )
         if getattr(args, "fake_runs", False) or getattr(args, "fake_running", False)
