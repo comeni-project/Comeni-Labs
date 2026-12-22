@@ -12,10 +12,9 @@ from arq import cron, func
 from arq.connections import RedisSettings
 from redis.exceptions import RedisError
 from wiener_core.policy import IntentKind, Policy, Reason, decide
-from wiener_core.state import RunPhase
 
 from wiener_api import db, main, repository
-from wiener_api.services import launcher, retention, stream
+from wiener_api.services import launcher, projection, retention, stream
 from wiener_api.services.launcher import launch
 from wiener_api.services.projection import beat
 from wiener_api.settings import settings
@@ -87,11 +86,9 @@ def _beat_every_run(now_ms: int) -> int:
                 # approval. Nothing here touches the world — the head process, wherever it is,
                 # is not signalled.
                 #
-                # And it is not sticky: `append` writes `run.phase` from the fold, so an event
-                # arriving after this puts the run back where the record says it is. A run that
-                # was merely quiet un-loses itself, which is the right behaviour for a window
-                # that §17 admits is a guess.
-                run.phase = RunPhase.LOST
+                # **Recorded as an event** (audit 4, X6), so everything that replays the run
+                # says lost, and not sticky: a later Nextflow event folds it back to running.
+                projection.give_up(session, settings.lab_id, run.id, now_ms)
                 # No event will come to let its tail go, so the verdict does (issue 274). The
                 # tail is lossy and the record is not: a Redis that cannot hear this is logged.
                 try:

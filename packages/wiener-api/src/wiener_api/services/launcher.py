@@ -40,6 +40,7 @@ from wiener_api.models import Run
 from wiener_api.runners.base import Runner
 from wiener_api.runners.home import Homecoming
 from wiener_api.runners.local import LocalRunner
+from wiener_api.services import projection
 from wiener_api.services.artifacts import Altered, run_identity
 from wiener_api.services.manifest import Manifest
 from wiener_api.settings import settings
@@ -365,11 +366,11 @@ def _claim(run_id: str) -> Run | None:
         run = repository.run(session, settings.lab_id, run_id, lock=True)
         if run is None:
             raise LookupError(f"no run {run_id}")
-        if run.phase != "queued":
+        if projection.mark_launched(session, settings.lab_id, run_id,
+                                    int(time.time() * 1000)) is None:
             log.info("run %s is %s, not queued: already claimed, not launched again",
                      run_id, run.phase)
             return None
-        run.phase = "launching"
         session.flush()
         session.refresh(run)
         session.expunge(run)  # read after this transaction, never written through
