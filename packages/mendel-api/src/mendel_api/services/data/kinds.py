@@ -104,7 +104,7 @@ def kind_of(name: str, *, reference_folder: bool, tables: Tables) -> str | None:
         if lower.endswith(ext):
             if reference_folder:
                 return next((t for e in sorted(family)
-                             for t in vocabulary.types_named("x" + e, (), families)), type_id)
+                             for t in vocabulary.types_ending(e, families)), type_id)
             return type_id
     return next(iter(vocabulary.types_named(lower, (), families)), None)
 

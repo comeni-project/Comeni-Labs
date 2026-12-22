@@ -36,5 +36,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    # A run that was lost or launching keeps its stored phase and `last_seq`; the deleted events
+    # leave gaps in its sequence, which nothing reads as an error. Only 0.0.4 cannot read them.
     op.execute("DELETE FROM run_event WHERE kind IN ('lost', 'launched')")
     _kinds(BEFORE)

@@ -47,7 +47,7 @@ TypeScript, vitest; GitHub Actions; Docker Compose; nginx; Vite.
   emitted through `coded()`. Pick the number when the task runs (plans 1 and 2 add codes too).
   Regenerate the reference with `uv run python tools/generate_diagnostics_doc.py`.
 - **UI tasks** end with a browser check: `make dev`, the named screen at 1440×900 and 390×844.
-- **No migration** is added by this plan. Task 9 derives its new fold fields from the
+- **No migration** was planned (one was needed; see the Ledger, Task 9). Task 9 derives its new fold fields from the
   existing `phase` column. (The dev stack runs `alembic upgrade head` on every `wiener-api`
   start, `docker-compose.yml:396`, so any migration would reach the dev database at the next
   `make dev`.)
@@ -736,6 +736,18 @@ and 2: their work needs neither, and the order only kept edits from colliding).
   example.
 - Ruling, Task 15: the check job installs Node 22 and runs the architecture check through
   `make check`, so the separate architecture job is gone.
+- Ruling, Task 11 (after review): the stub's `.fastq.gz` stays where the stub is written, a named
+  guard exception: `publish` loads no registry by design, so no vocabulary is at hand there.
+  `TypeDeclaration.stub` and `Vocabulary.stubs`, which nothing read, were removed (`9a8795b4`).
+- Final review (2026-12-22, fresh agent, `.superpowers/audit-4/plan3-code-review.md`): six
+  important findings, all fixed: a lost run whose Nextflow exits now ends (`447b2e25`); admission
+  builds its own request and owns its rules (`ac2225c0`); the unread stub field (`9a8795b4`); one
+  pipeline loader in Wiener (`84aef789`); demo runs last as their tasks did (`d8daf701`); wider
+  guards (`9a8795b4`, `ac2225c0`). Minors fixed: the stale rulings here, the changelog's Make
+  notes, `Vocabulary.types_ending`, the downgrade's comment. Minors left: `make architecture`
+  still skips without Node (CI now has it); the forge's inspection child runs from `/`; the demo
+  seed's name check reads the first 200 runs; a lost run's tail is retired though it may return
+  (older than this plan).
 
 ## Open
 
@@ -779,14 +791,14 @@ the choices made where a finding left one open, and the one place I kept my vers
   saved-pipeline schema is unchanged.
 - **C7.** `/api/health` is a named exception, not routed to Wiener: through the proxy it is
   Mendel's health, and moving it would change what the deployment's health check reads.
-- **I1.** No migration. The fold holds `lost` and `launching` booleans, cleared by any Nextflow
+- **I1.** *Superseded when run: a migration was needed, see the Ledger (Task 9).* No migration. The fold holds `lost` and `launching` booleans, cleared by any Nextflow
   event, and `restore` reads them from `phase`. `launching` is used instead of `launched`, which
   avoids the cancelled-while-queued edge the review names.
 - **I4.** **Partly kept my version.** The three Python copies are added to Task 14. The
   browser's `.measured.json` test (`Outputs.tsx:32`) is left to plan 2 Task 5, which already
   modifies `Outputs.tsx:20-40` to read Wiener's classification. A plan 3 frontend guard would
   overlap with that task.
-- **I8.** The check job keeps `--group docs` and gets no Node. `make check` skips architecture
+- **I8.** *Superseded when run: the check job installs Node and the architecture job went, see the Ledger (Task 15).* The check job keeps `--group docs` and gets no Node. `make check` skips architecture
   there, and the separate `architecture` job keeps running it. No URL override is needed.
 - **I9.** The row is deleted; Task 7 lands first, and plan 2 Task 3 rebases.
 - **M3.** `Launcher.cwd` defaults to `"/"`, and the forge uses it too, rather than adding a cwd

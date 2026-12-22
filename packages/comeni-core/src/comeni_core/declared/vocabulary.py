@@ -276,6 +276,10 @@ class Vocabulary(BaseModel):
         best = max(matched.values(), default=0)
         return sorted(t for t, length in matched.items() if length and length == best)
 
+    def types_ending(self, extension: str, families: Sequence[frozenset[str]] = ()) -> list[str]:
+        """The study types that declare `extension` (`.fa`) as one of their endings."""
+        return sorted(t for t in self.study_types() if extension in self._endings(t, families))
+
     def _endings(self, type_id: str, families: Sequence[frozenset[str]]) -> list[str]:
         return self.extensions.get(type_id) or _guessed(type_id, families)
 
