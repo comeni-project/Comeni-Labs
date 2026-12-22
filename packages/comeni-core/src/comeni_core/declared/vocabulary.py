@@ -137,8 +137,6 @@ class TypeDeclaration(BaseModel):
     extensions: list[Extension] = []
     """The file endings a file of this type has (`.gff`, `.gff3`), without compression. A file is
     recognised as this type by them (audit 4, X4); none declared, its id's last word is used."""
-    stub: str | None = None
-    """The ending of the empty stand-in file a stub run is given; the first extension if unset."""
 
     @model_validator(mode="after")
     def _an_entry_channel_names_no_param_of_its_own(self) -> "TypeDeclaration":
@@ -256,8 +254,6 @@ class Vocabulary(BaseModel):
     """Standard reference sets, each gathering its files across types, sorted by set (#514)."""
     extensions: dict[str, list[str]] = {}
     """Each type's declared file endings (`TypeDeclaration.extensions`)."""
-    stubs: dict[str, str] = {}
-    """Each type's stand-in file ending for a stub run, where it declares one or an extension."""
 
     def study_types(self) -> list[str]:
         """The types that are one file for the whole study: what a reference can be."""
@@ -313,7 +309,6 @@ class Vocabulary(BaseModel):
         explains: dict[str, str] = {}
         sets: dict[str, list[StandardSetFile]] = {}
         extensions: dict[str, list[str]] = {}
-        stubs: dict[str, str] = {}
         for type_id, entry in stacked.entries.items():
             if isinstance(entry, TypeExtension):
                 raise ValueError(
@@ -336,8 +331,6 @@ class Vocabulary(BaseModel):
                 test_data[type_id] = entry.test_data
             if entry.extensions:
                 extensions[type_id] = list(entry.extensions)
-            if entry.stub or entry.extensions:
-                stubs[type_id] = entry.stub or entry.extensions[0]
             for standard in entry.standard:
                 sets.setdefault(standard.set, []).append(
                     StandardSetFile(type_id=type_id, file=standard))
@@ -353,7 +346,6 @@ class Vocabulary(BaseModel):
             test_data=test_data,
             standards=_standards(sets),
             extensions=extensions,
-            stubs=stubs,
             displaced=list(stacked.displaced),
         )
 

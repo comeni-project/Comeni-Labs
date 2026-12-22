@@ -45,7 +45,6 @@ Model: `comeni_core.declared.vocabulary.TypeDeclaration`
 | `explain` | string \| null | `null` | what it is and where it usually comes from, one short paragraph shown under a question about it and handed to the AI as a source |
 | `standard` | [entry] | `[]` | standard references of this type, downloaded once per machine when a person switches downloads on (#514). See below |
 | `extensions` | [string] | `[]` | the file endings a file of this type has, lower-case with the dot and without compression (`.gff`, `.gff3`). A file is recognised as this type by them; with none, the id's last word is used |
-| `stub` | string \| null | `null` | the ending of the empty stand-in file a stub run is given; the first of `extensions` when unset |
 
 ### `standard`: public downloads, pinned
 
@@ -126,7 +125,6 @@ Model: `comeni_core.declared.vocabulary.Vocabulary`
 | `explains` | dict | per type that declares one, from `explain` above |
 | `standards` | list | each `set`, with its files across types, sorted by set and then by type |
 | `extensions` | dict | per type that declares them, from `extensions` above |
-| `stubs` | dict | per type with a `stub` or an extension, the stand-in file's ending |
 
 **Overlays extend or replace.** `states:` replaces a type's states; `add_states:` extends them.
 A replacement is recorded as a `Displacement` and printed in the build's `OVERLAY` block, so an

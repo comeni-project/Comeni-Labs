@@ -7,24 +7,42 @@ import ast
 from support.paths import ROOT
 
 EXCEPTIONS = {
+    "packages/comeni-core/src/comeni_core/declared/families.py":
+        "family_of: the owner of the id's family convention (its first word), not a file match",
+    "packages/mendel-forge/src/mendel_forge/proposals/checks.py":
+        "type_format: checks how a proposed type id is named, not what a file is",
     "packages/comeni-core/src/comeni_core/artifact/materialise.py":
         "_stem: a channel name derived from the id, not a file match",
     "packages/comeni-core/src/comeni_core/declared/vocabulary.py":
         "_guessed: the fallback for a type that declares no extensions",
     "packages/mendel-compiler/src/mendel_compiler/sheet.py":
-        "the stub's .fastq.gz, until the stub ending is threaded from the vocabulary",
+        "the stub harness's .fastq.gz: `publish` loads no registry by design, so the stub run's "
+        "stand-in reads are named here, where the stub is written",
 }
+
+
+NAMED = {"fastq.reads", "study"}
+
+
+def _names_a_type(node: ast.AST) -> bool:
+    """`type_id`, `t`, or anything ending in `type_id` (`x.type_id`, `channel_type_id`)."""
+    name = getattr(node, "id", None) or getattr(node, "attr", None) or ""
+    return name in {"t", "type_id"} or name.endswith("type_id")
+
+
+def _constants(node: ast.AST) -> set:
+    items = node.elts if isinstance(node, ast.Set | ast.Tuple | ast.List) else [node]
+    return {i.value for i in items if isinstance(i, ast.Constant)}
 
 
 def _faults(tree: ast.AST) -> list[int]:
     found = []
     for node in ast.walk(tree):
-        if isinstance(node, ast.Call) and getattr(node.func, "attr", "") == "rsplit" \
-                and getattr(node.func.value, "id", "") in {"type_id", "t"}:
+        if isinstance(node, ast.Call) and getattr(node.func, "attr", "") in {"rsplit", "split"} \
+                and _names_a_type(node.func.value):
             found.append(node.lineno)
         if isinstance(node, ast.Compare) and any(
-                isinstance(c, ast.Constant) and c.value in {"fastq.reads", "study"}
-                for c in [node.left, *node.comparators]):
+                _constants(c) & NAMED for c in [node.left, *node.comparators]):
             found.append(node.lineno)
     return found
 
