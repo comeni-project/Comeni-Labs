@@ -481,11 +481,6 @@ def _check_when(
     derived = sorted(facts - set(measurements.ids()) - GOAL_FACTS)
     for row in rows:
         for fact, expected in row.when.items():
-            if isinstance(expected, dict) and isinstance(expected.get("not"), list):
-                raise RuleValidationError(
-                    coded("MD0305", f"{where}\n"
-                    f"  {fact!r} is tested with `not` and a list, which tests one value and so "
-                    f"always matches. List the values it may take with `in`."))
             if fact not in facts:
                 raise RuleValidationError(
                     coded("MD0310", f"{where}\n"

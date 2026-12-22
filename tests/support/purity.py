@@ -59,6 +59,7 @@ CLOSED_PACKAGES = {
         "pathlib",
         "typing",
         "pydantic",
+        "pydantic_core",  # pydantic's own engine, for a type's schema hooks (`When`): no I/O
         "yaml",
         "comeni_core",
         # The settings codec (#618, operator 2026-12-07): Fernet seals secrets in memory and does

@@ -33,6 +33,7 @@ from comeni_core.declared.registry import Registry
 from comeni_core.declared.vocabulary import Vocabulary
 from comeni_core.diagnostics import coded
 from comeni_core.goal.premise import GOAL_FACTS, PremiseRecord
+from comeni_core.logic.condition import ConditionError, When
 from comeni_core.logic.when import matches, tier_of_row
 from comeni_core.plan.tiers import Tier
 from pydantic import BaseModel, ConfigDict, Field
@@ -116,6 +117,13 @@ class RuleTable(BaseModel):
             seen: dict[str, str] = {}
             for raw in data.get("decisions", []):
                 decision = Decision.model_validate(raw)
+                try:
+                    _check_conditions(decision)
+                except ConditionError as refused:
+                    # A condition that cannot be read is refused naming its file and decision.
+                    code, _, said = str(refused).partition(": ")
+                    raise RuleValidationError(f"{code}: {path}, decision {decision.key()}\n"
+                                              f"  {said}") from None
                 _validate(
                     decision,
                     path,
@@ -477,3 +485,9 @@ def _applies_to(pin: Pin, contract_id: str | None) -> bool:
     """
     narrowed = pin.decision.decides.when_implementation
     return not narrowed or contract_id is None or contract_id in narrowed
+
+
+def _check_conditions(decision: Decision) -> None:
+    """Every row's `when` read once (`When.parse`): a malformed condition stops the load."""
+    for row in decision.rows:
+        When.parse(row.when)

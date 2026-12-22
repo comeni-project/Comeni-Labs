@@ -86,3 +86,69 @@ def test_present_earns_tier_3_and_absent_does_not():
     what to assume in a gap, which is tier 2's shape: value plus citation, no measurement."""
     assert tier_of_row({"strandedness": "present"}) is Tier.DATA_PROFILED
     assert tier_of_row({"strandedness": "absent"}) is Tier.CONVENTION
+
+
+# ── one reading (audit 4, X2) ─────────────────────────────────────────────────────────────────
+
+
+def test_a_decimal_boundary_on_an_integer_fact_matches():
+    """It crashed the build with a TypeError: `int("70.0")` failed and the text was compared."""
+    from comeni_core.logic.when import matches
+
+    assert matches({"read_length": ">= 70.0"}, {"read_length": _Fact(100)}) is True
+
+
+def test_a_word_comparison_is_refused_not_compared():
+    """`"< beta"` compared two strings here, became equality at run time, and the validator
+    refused it: three answers. It is refused, naming the fact."""
+    from comeni_core.logic.condition import ConditionError
+    from comeni_core.logic.when import matches
+
+    with pytest.raises(ConditionError, match="MD0350.*grade"):
+        matches({"grade": "< beta"}, {"grade": _Fact("alpha")})
+
+
+def test_when_round_trips():
+    from comeni_core.logic.condition import When
+    from pydantic import BaseModel, Field
+
+    written = {"a": ">= 70.0", "b": {"in": [1, 2]}, "c": "absent"}
+    assert When.parse(written).raw() == written
+    assert list(When.parse(written).raw()) == ["a", "b", "c"]
+    assert str(When.parse(written)) == str(written)
+
+    class Row(BaseModel):
+        when: When = Field(default_factory=When)
+
+    row = Row.model_validate({"when": written})
+    assert row.model_dump(mode="json") == {"when": written}
+    assert Row.model_validate_json(row.model_dump_json()).when.raw() == written
+
+
+def test_when_takes_parsed_expectations():
+    from comeni_core.logic.condition import Present, When
+
+    first = When.parse({"a": "present"})
+    again = When.parse({**first, "b": 3})
+    assert isinstance(again["a"], Present) and again["a"] is first["a"]
+
+
+def test_when_extended():
+    from comeni_core.logic.condition import When
+
+    assert When.parse({"a": 1}).extended({"b": "absent"}).raw() == {"a": 1, "b": "absent"}
+
+
+def test_when_json_schema_is_unchanged():
+    from comeni_core.logic.condition import When
+    from comeni_core.spell.marks import ParamValue
+    from pydantic import BaseModel
+
+    class Typed(BaseModel):
+        when: When
+
+    class Plain(BaseModel):
+        when: dict[str, ParamValue | dict[str, ParamValue | list[ParamValue]]]
+
+    typed, plain = Typed.model_json_schema(), Plain.model_json_schema()
+    assert typed["properties"] == plain["properties"]

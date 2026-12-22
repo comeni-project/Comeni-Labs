@@ -13,10 +13,16 @@ a file saves back exactly what it loaded and no digest moves.
 
 import operator
 from abc import ABC, abstractmethod
+from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any, ClassVar
 
+from pydantic_core import core_schema
+
 from comeni_core.diagnostics import coded
+from comeni_core.goal.premise import GOAL_FACTS
 from comeni_core.plan.at_run import AtRunCondition, AtRunTest
+from comeni_core.plan.tiers import Tier
+from comeni_core.spell.marks import ParamValue
 
 if TYPE_CHECKING:
     from comeni_core.declared.fact_kinds import FactKind
@@ -176,8 +182,8 @@ class Not(Expectation):
     def read(cls, raw):
         if isinstance(raw["not"], list | dict):
             raise ConditionError(coded(
-                "MD0305", f"`{{not: {raw['not']!r}}}` names more than one value: `not` takes "
-                "one value; write `{in: [...]}` for a list, or one row per value"))
+                "MD0305", f"`{{not: {raw['not']!r}}}` tests `not` with a list, which tests one "
+                "value and so always matches. List the values it may take with `in`."))
         return cls(raw)
 
     def holds(self, actual):
@@ -313,3 +319,111 @@ def expectation(raw: object) -> "Expectation":
             "`{in: [<value>, …]}`"))
     assert len(claimed) == 1, f"{raw!r} is claimed by {claimed}: the claims must be disjoint"
     return claimed[0].read(raw)
+
+
+_RAW = dict[str, ParamValue | dict[str, ParamValue | list[ParamValue]]]
+"""A `when` as written in a file: what a `When` saves back as, and its schema."""
+
+
+class When(Mapping[str, Expectation]):
+    """A whole `when`: each fact's one expectation, in the order written. Immutable."""
+
+    def __init__(self, items: Mapping[str, Expectation] | None = None) -> None:
+        self._items: dict[str, Expectation] = dict(items or {})
+
+    @classmethod
+    def parse(cls, raw: "Mapping[str, object] | When | None") -> "When":
+        """`raw` read once; a value already read is kept. A condition that cannot be read is
+        refused naming its fact."""
+        if isinstance(raw, When):
+            return raw
+        items = {}
+        for fact, value in (raw or {}).items():
+            try:
+                items[str(fact)] = expectation(value)
+            except ConditionError as refused:
+                code, _, said = str(refused).partition(": ")
+                raise ConditionError(f"{code}: {fact!r}: {said}") from None
+        return cls(items)
+
+    def __getitem__(self, fact: str) -> Expectation:
+        return self._items[fact]
+
+    def __iter__(self):
+        return iter(self._items)
+
+    def __len__(self) -> int:
+        return len(self._items)
+
+    def raw(self) -> dict:
+        """The `when` as written, for saving: the same keys, in the same order."""
+        return {fact: e.source for fact, e in self._items.items()}
+
+    def extended(self, more: Mapping[str, object]) -> "When":
+        return When({**self._items, **When.parse(more)._items})
+
+    def facts(self) -> tuple[str, ...]:
+        return tuple(self._items)
+
+    def matches(self, facts: Mapping[str, Any]) -> bool:
+        """Whether every condition holds for `facts` (anything with a `value`). A fact several
+        samples hold differently has no one value to test (MD0312), unless it is the goal's."""
+        for fact, test in self._items.items():
+            known = facts.get(fact)
+            if known is None:
+                if not test.holds(MISSING):
+                    return False
+                continue
+            actual = known.value
+            if isinstance(actual, list) and fact not in GOAL_FACTS and not test.about_presence():
+                raise PredicateError(coded(
+                    "MD0312", f"{fact!r} is a cohort of {len(actual)} values and {test.source!r} "
+                    "tests one. Reduce it first with a `derives:` aggregate — `aggregate: "
+                    f"{{measurement: {fact}, over: study, using: max}}` — and test the derived "
+                    "fact, so the file says which sample the rule meant."))
+            if not test.holds(actual):
+                return False
+        return True
+
+    def tier(self) -> Tier:
+        """A row earns tier 3 only by testing a fact *positively*: `when: {}` is a catch-all
+        and `{x: absent}` a convention about a gap, both tier 2's shape. `present` is a test on
+        the data, so a row conditioned on it did tier-3 work."""
+        positive = any(e.positive() for e in self._items.values())
+        return Tier.DATA_PROFILED if positive else Tier.CONVENTION
+
+    def at_run(self, *, prefix: str = "") -> list[AtRunCondition]:
+        """The conditions on facts named under `prefix`, as the pipeline tests them, by fact."""
+        return [e.at_run(fact[len(prefix):]) for fact, e in sorted(self._items.items())
+                if fact.startswith(prefix)]
+
+    def words(self) -> str:
+        return ", ".join(f"{fact} {e.words()}" for fact, e in self._items.items())
+
+    def __str__(self) -> str:
+        return str(self.raw())
+
+    def __repr__(self) -> str:
+        return f"When({self.raw()!r})"
+
+    def __eq__(self, other: object) -> bool:
+        if isinstance(other, When):
+            return self.raw() == other.raw()
+        return isinstance(other, Mapping) and self.raw() == dict(other)
+
+    def __hash__(self) -> int:
+        return hash(repr(self))
+
+    @classmethod
+    def __get_pydantic_core_schema__(cls, source, handler):
+        raw = handler.generate_schema(_RAW)
+        return core_schema.json_or_python_schema(
+            json_schema=core_schema.no_info_after_validator_function(cls.parse, raw),
+            python_schema=core_schema.no_info_plain_validator_function(cls.parse),
+            serialization=core_schema.plain_serializer_function_ser_schema(
+                lambda when: when.raw(), return_schema=raw))
+
+    @classmethod
+    def __get_pydantic_json_schema__(cls, schema, handler):
+        """The schema of the dict as written: a client sees no new type."""
+        return handler(schema["json_schema"])
