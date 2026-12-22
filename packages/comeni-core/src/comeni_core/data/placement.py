@@ -216,9 +216,9 @@ def plan(params: Mapping[str, Any], known: Iterable[DataFile] = ()) -> Placement
     """Where each file `params` names goes. `known` are the files of the dataset, which say what
     each was found as.
 
-    A samplesheet (a list of rows) gives each sample a folder of its own. A `Staged` parameter, which a
-    saved direct pipeline takes, gives each sample's files its key, read 1 and 2 as `_R1` and `_R2`,
-    in one folder a pattern reads. Anything else that names a file is one file of the study."""
+    A samplesheet (a list of rows) gives each sample a folder of its own. A `Staged` parameter,
+    which a saved direct pipeline takes, gives each sample's files its key, read 1 and 2 as `_R1`
+    and `_R2`, in one folder a pattern reads. Anything else that names a file is one file of the study."""
     planner = _Planner(known)
     made: dict[str, Any] = {}
     for param, value in params.items():

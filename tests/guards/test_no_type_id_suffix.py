@@ -33,5 +33,6 @@ def test_no_type_is_guessed_from_its_id_or_singled_out():
     sources = sorted((ROOT / "packages").glob("*/src/**/*.py"))
     assert len(sources) > 100
     found = [f"{p.relative_to(ROOT)}:{n}" for p in sources
-             if str(p.relative_to(ROOT)) not in EXCEPTIONS for n in _faults(ast.parse(p.read_text()))]
+             if str(p.relative_to(ROOT)) not in EXCEPTIONS
+             for n in _faults(ast.parse(p.read_text()))]
     assert found == []
