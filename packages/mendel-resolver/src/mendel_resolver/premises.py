@@ -8,7 +8,8 @@ model reads, assertions, goal structure, and derivations.
 import math
 from typing import Any, Literal
 
-from comeni_core.declared.measurement import MeasurementKind, MeasurementRegistry
+from comeni_core.declared.fact_kinds import fact_kind
+from comeni_core.declared.measurement import MeasurementRegistry
 from comeni_core.diagnostics import coded
 from comeni_core.goal.asked import Goal
 from comeni_core.goal.premise import REQUIRED_STATES
@@ -229,7 +230,8 @@ def _transform(premises: dict[str, Premise], derivation: Derivation) -> None:
         value = _OPS[step.op](value, step.by)
     premises[derivation.fact] = Premise(
         id=derivation.fact,
-        value=int(value) if derivation.kind is MeasurementKind.INTEGER else value,
+        value=int(value) if derivation.kind is not None and fact_kind(derivation.kind).whole
+        else value,
         origin=PremiseOrigin.DERIVED,
         because=derivation.because or "",
         cite=derivation.cite or "",

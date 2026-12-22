@@ -6,11 +6,23 @@ ordered kinds, and readers that treated an unknown kind as a number (audit 4, X1
 kind is a class, `FACT_KINDS` lists them, and every reader asks the kind.
 """
 
+import math
 from abc import ABC
 from collections.abc import Mapping, Sequence
 from typing import ClassVar
 
 from comeni_core.declared.measurement import MeasurementKind
+
+
+class _Overlay:
+    """A value an extensible enum may gain from an overlay, which no row can name today: it
+    equals nothing a row names, so `{not: x}` and `present` match it and equality does not."""
+
+    def __repr__(self) -> str:
+        return "a value an overlay adds"
+
+
+OVERLAY_VALUE = _Overlay()
 
 
 class FactKind(ABC):
@@ -29,11 +41,34 @@ class FactKind(ABC):
     """The Python type a typed stub writes for it, or `None` for a kind with no one type."""
     TEXT: ClassVar[str | None] = None
     """The pattern a samplesheet cell of this kind matches, where one says it."""
+    listed: ClassVar[bool] = False
+    """Its values are a declared list (an enum), which a table's rows must each cover."""
+    fills: ClassVar[frozenset[MeasurementKind]] = frozenset()
+    """The kinds of setting a fact of this kind may be given to as its value."""
 
     def refuse(self, subject: str, value: object, *, values: Sequence[str] = (),
                minimum: float | None = None, maximum: float | None = None) -> str | None:
         """Why `value` is not a value of this kind for `subject`, or `None` when it is."""
         return None
+
+    def choices(self, values: Sequence[str]) -> list | None:
+        """Every value it can take, when they are few and known (yes and no, a list); else
+        `None`."""
+        return None
+
+    def points(self, cuts: Sequence[float], values: Sequence[str] | None,
+               extensible: bool) -> list | None:
+        """One value per case a rule table's tests can tell apart, given the numbers the tests
+        name (`cuts`); `None` when the fact cannot be enumerated."""
+        return None
+
+    def bounded(self, points: list, minimum: float | None, maximum: float | None) -> list:
+        """`points` within the declared bounds: a value no sample can have is no case."""
+        return points
+
+    def fits(self, domain: "FactKind") -> bool:
+        """A fact of this kind may be the value of a setting of `domain`'s kind."""
+        return domain.kind in self.fills
 
     def cell_groovy(self, *, where: str, listed: str, values: Sequence[str],
                     minimum: float | None, maximum: float | None) -> str:
@@ -53,6 +88,28 @@ def _shown(number: float) -> str:
 class _Ordered(FactKind):
     ordered = True
     noun: ClassVar[str]
+
+    def points(self, cuts, values, extensible):
+        if not cuts:
+            return [1]
+        ordered = sorted(set(cuts))
+        # Each cut, a point between neighbouring cuts, and one beyond each end: every interval
+        # the comparisons define is tried once, and every boundary on both sides. A whole-number
+        # fact has no point between adjacent integers, so none is invented there.
+        if self.whole:
+            between = [math.floor(a) + 1 for a, b in zip(ordered, ordered[1:], strict=False)
+                       if math.floor(a) + 1 < b]
+            ends = [math.ceil(ordered[0]) - 1, math.floor(ordered[-1]) + 1]
+        else:
+            between = [(a + b) / 2 for a, b in zip(ordered, ordered[1:], strict=False)]
+            ends = [ordered[0] - 1, ordered[-1] + 1]
+        return sorted({*ordered, *between, *ends})
+
+    def bounded(self, points, minimum, maximum):
+        low = minimum if minimum is not None else -math.inf
+        high = maximum if maximum is not None else math.inf
+        kept = [p for p in points if low <= p <= high] or [low if low > -math.inf else high]
+        return sorted({int(p) for p in kept if float(p).is_integer()}) if self.whole else kept
 
     def refuse(self, subject, value, *, values=(), minimum=None, maximum=None):
         if isinstance(value, bool) or not isinstance(value, int | float) \
@@ -88,6 +145,7 @@ class IntegerKind(_Ordered):
     whole = True
     noun = "an integer"
     python_type = "int"
+    fills = frozenset({MeasurementKind.INTEGER, MeasurementKind.NUMBER})
     TEXT = "-?\\d+"
     reads = f"c ==~ /{TEXT}/ ? (c as long)"
     what = "a whole number"
@@ -97,6 +155,7 @@ class NumberKind(_Ordered):
     kind = MeasurementKind.NUMBER
     noun = "a number"
     python_type = "float"
+    fills = frozenset({MeasurementKind.NUMBER})
     reads = "c.isBigDecimal() ? (c as BigDecimal)"
     what = "a number"
 
@@ -104,6 +163,13 @@ class NumberKind(_Ordered):
 class BooleanKind(FactKind):
     kind = MeasurementKind.BOOLEAN
     python_type = "bool"
+    fills = frozenset({MeasurementKind.BOOLEAN})
+
+    def choices(self, values):
+        return [True, False]
+
+    def points(self, cuts, values, extensible):
+        return [True, False]
 
     def refuse(self, subject, value, *, values=(), minimum=None, maximum=None):
         return None if isinstance(value, bool) else f"{subject} accepts a boolean"
@@ -119,6 +185,16 @@ class BooleanKind(FactKind):
 class EnumKind(FactKind):
     kind = MeasurementKind.ENUM
     python_type = "str"
+    listed = True
+    fills = frozenset({MeasurementKind.ENUM})
+
+    def choices(self, values):
+        return list(values) or None
+
+    def points(self, cuts, values, extensible):
+        if values is None:
+            return None  # a derived fact of this kind declares no values to enumerate
+        return [*values, *([OVERLAY_VALUE] if extensible else [])]
 
     def refuse(self, subject, value, *, values=(), minimum=None, maximum=None):
         if value in values:

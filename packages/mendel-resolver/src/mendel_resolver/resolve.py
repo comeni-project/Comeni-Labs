@@ -11,8 +11,9 @@ from dataclasses import dataclass, replace
 from comeni_core.artifact import outputs
 from comeni_core.declared.constraints import Verdict, condition_words, evaluate, setup_of
 from comeni_core.declared.contract import InputPort, ModuleContract, OutputPort, Param
+from comeni_core.declared.fact_kinds import fact_kind
 from comeni_core.declared.inspection import InspectionCatalogue
-from comeni_core.declared.measurement import MeasurementKind, MeasurementRegistry
+from comeni_core.declared.measurement import MeasurementRegistry
 from comeni_core.declared.registry import Registry
 from comeni_core.declared.vocabulary import UnknownTypeError, Vocabulary
 from comeni_core.diagnostics import coded
@@ -767,9 +768,7 @@ def _blocking_absence(goal, registry, rules, premises, absent, person) -> RoleAb
 
 def _values_of(measurement) -> list:
     """The answers a person can give: an enum's values, or yes and no."""
-    if measurement.kind is MeasurementKind.BOOLEAN:
-        return [True, False]
-    return list(measurement.values)
+    return fact_kind(measurement.kind).choices(measurement.values) or []
 
 
 def _roles_in(registry: Registry) -> list[str]:

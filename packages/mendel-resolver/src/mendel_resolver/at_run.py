@@ -18,8 +18,9 @@ the run only when its rows cannot overlap: a tie there has nobody to ask.
 
 from dataclasses import dataclass
 
+from comeni_core.declared.fact_kinds import fact_kind
 from comeni_core.declared.inspection import InspectionCatalogue
-from comeni_core.declared.measurement import MeasurementKind, MeasurementRegistry
+from comeni_core.declared.measurement import MeasurementRegistry
 from comeni_core.declared.registry import Registry
 from comeni_core.goal.asked import Goal
 from comeni_core.logic.when import ABSENT, PRESENT, matches
@@ -363,14 +364,14 @@ def rows_of(decision: Decision, facts: set[str], premises: dict, rules: RuleTabl
             if then.fact in facts:
                 kind = measurements.get(then.fact).kind
                 rows.append(AtRunRow(when=conditions, takes=then.fact,
-                                     integer=kind is MeasurementKind.INTEGER))
+                                     integer=fact_kind(kind).whole))
             elif then.fact in derived and derived[then.fact].source in facts \
                     and derived[then.fact].transform:
                 chain = derived[then.fact]
                 rows.append(AtRunRow(
                     when=conditions, takes=chain.source,
                     transform=[AtRunStep(op=AtRunOp(s.op), by=s.by) for s in chain.transform],
-                    integer=chain.kind is MeasurementKind.INTEGER,
+                    integer=chain.kind is not None and fact_kind(chain.kind).whole,
                 ))
             elif then.fact in visible:
                 rows.append(AtRunRow(when=conditions, then=visible[then.fact].value))

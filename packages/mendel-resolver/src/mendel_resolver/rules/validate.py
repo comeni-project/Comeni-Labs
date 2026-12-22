@@ -12,6 +12,7 @@ from pathlib import Path
 
 from comeni_core.declared.constraints import Setup, evaluate
 from comeni_core.declared.contract import ParamDomain
+from comeni_core.declared.fact_kinds import fact_kind
 from comeni_core.declared.measurement import MeasurementKind, MeasurementRegistry
 from comeni_core.declared.registry import Registry
 from comeni_core.diagnostics import coded
@@ -30,7 +31,6 @@ from mendel_resolver.rules.format import (
     _comparison,
 )
 
-_ORDERED = {MeasurementKind.INTEGER, MeasurementKind.NUMBER}
 """The measurement kinds a `>=`-style comparison is meaningful over.
 
 Here rather than beside `_OPS` in `format.py` because only the validator asks the question:
@@ -182,17 +182,13 @@ def _fact_fits(ref: "FactRef", domain, target: DecisionTarget, path: "Path | str
         values = list(measurements.get(ref.fact).values)
     if domain is None:
         return
-    fits = {"integer": {MeasurementKind.INTEGER},
-            "number": {MeasurementKind.INTEGER, MeasurementKind.NUMBER},
-            "boolean": {MeasurementKind.BOOLEAN},
-            "enum": {MeasurementKind.ENUM}}.get(str(domain.kind), set())
-    if kind not in fits:
+    if not fact_kind(kind).fits(fact_kind(domain.kind)):
         raise RuleValidationError(coded(
             "MD0300", f"{path}, decision {target.key()}\n"
             f"  `then: {{fact: {ref.fact}}}` is {kind}, and {target.name!r} takes "
             f"{domain.kind} values: the tool would receive a value its flag does not accept."))
     outside = sorted(set(values) - set(domain.values or ())) if domain.values else []
-    if kind is MeasurementKind.ENUM and outside:
+    if outside:
         raise RuleValidationError(coded(
             "MD0300", f"{path}, decision {target.key()}\n"
             f"  `then: {{fact: {ref.fact}}}` can be {', '.join(map(repr, outside))}, which "
@@ -395,7 +391,7 @@ def _check_exhaustive(
     if fact is None or fact not in measurements.ids():
         return
     measurement = measurements.get(fact)
-    if measurement.kind in _ORDERED:
+    if fact_kind(measurement.kind).ordered:
         gap = _uncovered_interval(decision.rows)
         if gap is None:
             return
@@ -407,7 +403,7 @@ def _check_exhaustive(
             f"  exhaustive without any bound being declared. A catch-all `when: {{}}` also\n"
             f"  works, but exits at tier 2 and needs a `cite:`.")
         )
-    if measurement.kind is not MeasurementKind.ENUM:
+    if not fact_kind(measurement.kind).listed:
         return
     missing = _uncovered_values(decision.rows, measurement)
     if measurement.extensible:
@@ -503,13 +499,13 @@ def _check_when(
                 continue
             measurement = measurements.get(fact)
             comparison = _comparison(expected)
-            if (comparison is not None and measurement.kind is MeasurementKind.INTEGER
+            if (comparison is not None and fact_kind(measurement.kind).whole
                     and not float(comparison[1]).is_integer()):
                 raise RuleValidationError(
                     coded("MD0310", f"{where}\n"
                     f"  {fact!r} is an integer, so {expected!r} names a boundary no value can "
                     f"sit on — write a whole number."))
-            if comparison is not None and measurement.kind not in _ORDERED:
+            if comparison is not None and not fact_kind(measurement.kind).ordered:
                 raise RuleValidationError(
                     coded("MD0310", f"{where}\n"
                     f"  {fact!r} is an {measurement.kind}, so it can only be compared with\n"

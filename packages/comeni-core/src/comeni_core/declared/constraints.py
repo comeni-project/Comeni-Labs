@@ -25,7 +25,7 @@ from comeni_core.declared.contract import (
     Param,
     accepted_types,
 )
-from comeni_core.declared.measurement import MeasurementKind
+from comeni_core.declared.fact_kinds import fact_kind
 from comeni_core.diagnostics import coded
 from comeni_core.logic.when import PRESENT, matches
 
@@ -289,12 +289,9 @@ def _values(param: Param, compared: list[Any]) -> list[Any]:
     """Every value worth trying for one param: its domain, or what conditions compare it to.
     A param with a default always has a value; one without may have none."""
     domain = param.domain
-    if domain is not None and domain.kind is MeasurementKind.BOOLEAN:
-        values: list[Any] = [True, False]
-    elif domain is not None and domain.kind is MeasurementKind.ENUM and domain.values:
-        values = list(domain.values)
-    else:
-        values = list(dict.fromkeys(compared)) or [param.default]
+    choices = fact_kind(domain.kind).choices(domain.values) if domain is not None else None
+    values: list[Any] = (list(choices) if choices is not None
+                         else list(dict.fromkeys(compared)) or [param.default])
     if param.default is None:
         values = [None, *(v for v in values if v is not None)]
     return values

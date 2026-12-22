@@ -18,7 +18,8 @@ from pathlib import Path
 
 from comeni_ai import Client
 from comeni_ai.prompts import PromptTemplate
-from comeni_core.declared.measurement import MeasurementKind, MeasurementRegistry
+from comeni_core.declared.fact_kinds import FACT_KINDS
+from comeni_core.declared.measurement import MeasurementRegistry
 from comeni_core.diagnostics import coded
 from comeni_core.egress.rules import (
     CaseText,
@@ -42,8 +43,7 @@ from mendel_api.settings import model_access
 PROMPTS = Path(__file__).parent.parent / "rules" / "prompts"
 PROMPT_ID = "rules.propose.v1"
 ATTEMPTS = 2
-TESTABLE = (MeasurementKind.INTEGER, MeasurementKind.NUMBER, MeasurementKind.BOOLEAN,
-            MeasurementKind.ENUM)
+TESTABLE = tuple(k for k, c in FACT_KINDS.items() if not c.row_only)
 """The kinds a learned row may test. A sample's key or reference names a sample, so it is
 never sent, and a rule could not test it for the study anyway."""
 

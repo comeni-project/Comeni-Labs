@@ -44,7 +44,8 @@ from comeni_core.artifact.pipeline import (
 )
 from comeni_core.declared.constraints import Setup, evaluate, rows_of, sentence, setup_of
 from comeni_core.declared.contract import ModuleContract
-from comeni_core.declared.measurement import Measurement, MeasurementKind, MeasurementRegistry
+from comeni_core.declared.fact_kinds import fact_kind
+from comeni_core.declared.measurement import Measurement, MeasurementRegistry
 from comeni_core.declared.registry import Registry
 from comeni_core.declared.vocabulary import Vocabulary
 from comeni_core.diagnostics import coded
@@ -213,7 +214,7 @@ def _sheet_facts(ir: PipelineIR, goal: Goal, measurements: MeasurementRegistry |
             values=list(declared.values), minimum=declared.minimum, maximum=declared.maximum,
             # A reference may be blank: the sample names none (#466).
             required=(fact not in auto and not from_row
-                      and declared.kind is not MeasurementKind.SAMPLE_REF),
+                      and not fact_kind(declared.kind).refers_to_row),
             auto=fact in auto and not from_row,
             from_row=from_row, describes=declared.describes,
             meta=keys,
@@ -552,10 +553,8 @@ def _fact_cases(name: str, contract: ModuleContract, measurements: MeasurementRe
     enum's values or a boolean's two, else the numbers the rows name and either side of them;
     and `None`, a sample whose value is missing."""
     declared = measurements.get(name)
-    if declared.kind.value == "boolean":
-        return [True, False, None]
-    if declared.values:
-        return [*declared.values, None]
+    if (choices := fact_kind(declared.kind).choices(declared.values)) is not None:
+        return [*choices, None]
     named: set = set()
     for row in rows_of(contract):
         expected = row.when.get(f"fact.{name}")
