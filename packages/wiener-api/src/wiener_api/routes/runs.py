@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 from comeni_core.data.dataset import Dataset
-from comeni_core.data.placement import Unplaceable, plan
+from comeni_core.data.placement import PlaceClash, plan
 from comeni_core.diagnostics import coded
 from comeni_core.zipstream import stream as zip_stream
 from fastapi import (
@@ -355,6 +355,9 @@ async def submit(body: SubmitRequest) -> RunAccepted:
                  for k, v in body.params.items()}
         from wiener_api import sources as cloud
 
+        if (nowhere := launcher.unplaceable(given)) is not None:
+            raise HTTPException(status_code=422, detail=coded(
+                "MW0113", f"{nowhere.text}: {nowhere.why}"))
         known = cloud.of_installation() if launcher.cloud_uris(given) else cloud.Sources({})
         if settings.data_roots or launcher.cloud_uris(given):
             outside = launcher.paths_outside(
@@ -367,7 +370,7 @@ async def submit(body: SubmitRequest) -> RunAccepted:
         # one the dataset describes.
         try:
             named = {placed.file.at for placed in plan(given).files}
-        except Unplaceable as two:
+        except PlaceClash as two:
             raise HTTPException(status_code=422, detail=str(two)) from two
         if body.data is not None and named - {f.at for f in body.data.files}:
             raise HTTPException(status_code=422, detail="this run names a file its data does not "

@@ -9,7 +9,7 @@ file and says where it is read from.
 from abc import ABC, abstractmethod
 from collections.abc import Iterable, Mapping
 from pathlib import PurePosixPath
-from typing import Any
+from typing import Any, NamedTuple
 
 from pydantic import BaseModel, ConfigDict
 
@@ -19,21 +19,96 @@ from comeni_core.data.key import keys
 SAMPLE = "sample"
 """The column of a samplesheet that says which sample a row is."""
 
-CLOUD = ("s3://", "az://")
+CLOUD_SCHEMES = ("s3://", "az://")
+"""The stores Comeni reads cloud objects from: each has a source class that speaks it."""
+
+LOCAL_URL = "file://"
 
 
-class Unplaceable(ValueError):
+class PlaceClash(ValueError):
     """Two files would be given one place."""
 
 
+class Local(NamedTuple):
+    """A file on this machine, by its absolute path."""
+
+    path: str
+
+
+class Cloud(NamedTuple):
+    """An object in a store Comeni reads (`CLOUD_SCHEMES`)."""
+
+    uri: str
+
+
+class Unplaceable(NamedTuple):
+    """A value that names a file Comeni cannot place, and why."""
+
+    text: str
+    why: str
+
+
+FileAt = Local | Cloud | Unplaceable
+
+
+def file_at(value: object) -> FileAt | None:
+    """What file a parameter or a samplesheet's cell names. **The one rule**, for admitting a run,
+    placing its files and a download alike. `None` for a value that is no file at all: a word, a
+    number, a media type (`text/plain`) or a plain relative name, which stays inside the run's own
+    folder."""
+    if not isinstance(value, str):
+        return None
+    if value.startswith(LOCAL_URL):
+        path = value[len(LOCAL_URL):]
+        return Local(path) if path.startswith("/") else Unplaceable(
+            value, "a file:// address must give the full path, file:///…")
+    if value.startswith(CLOUD_SCHEMES):
+        return Cloud(value)
+    if value.startswith("/"):
+        return Local(value)
+    if value.startswith("~"):
+        return Unplaceable(value, "a home folder (~) is not a place a run reads from; give the "
+                                  "full path")
+    if "://" in value:
+        scheme = value.split("://", 1)[0]
+        return Unplaceable(value, f"{scheme}:// is not a store Comeni reads files from")
+    if ".." in value.replace("\\", "/").split("/"):
+        return Unplaceable(value, "a path that climbs out (..) is not a place a run reads from")
+    return None
+
+
+def params_files(params: Mapping[str, object]) -> list[FileAt]:
+    """Every file a run's parameters name: in a value, a list, a samplesheet's cells, or the
+    samples a saved direct pipeline stages (each of which is a file)."""
+    return [found for value in params.values() for found in _files_in(value)]
+
+
+def _files_in(value: object) -> list[FileAt]:
+    if isinstance(value, dict) and isinstance(value.get("stage"), list):
+        return [file_at(f) or Unplaceable(f, "a staged file must be given by its full path")
+                for s in value["stage"] for f in s.get("files", []) if isinstance(f, str)]
+    if isinstance(value, list):
+        return [found for item in value for found in _files_in(item)]
+    if isinstance(value, dict):
+        return [found for item in value.values() for found in _files_in(item)]
+    found = file_at(value)
+    return [found] if found is not None else []
+
+
 def is_cloud(at: str) -> bool:
-    return at.startswith(CLOUD)
+    return isinstance(file_at(at), Cloud)
 
 
 def is_file(value: object) -> bool:
-    """Whether a parameter or a samplesheet's cell names a file: an absolute path or a cloud object.
-    **The one rule**, for a run and a download alike."""
-    return isinstance(value, str) and (value.startswith("/") or is_cloud(value))
+    """Whether a parameter or a samplesheet's cell names a file Comeni can place."""
+    return isinstance(file_at(value), Local | Cloud)
+
+
+def where(value: str) -> str:
+    """The place a file is read from: its path, or its URI (`file:///a` is `/a`)."""
+    found = file_at(value)
+    return found.path if isinstance(found, Local) else found.uri if isinstance(found, Cloud) \
+        else value
 
 
 class Placed(BaseModel):
@@ -128,7 +203,7 @@ class _Planner:
                 if sample is None:
                     self._study[at] = to
                 return _Place(to)
-        raise Unplaceable(f"two files would both be {folder}/{named}")
+        raise PlaceClash(f"two files would both be {folder}/{named}")
 
 
 def _suffix(name: str) -> str:
@@ -152,7 +227,7 @@ def plan(params: Mapping[str, Any], known: Iterable[DataFile] = ()) -> Placement
         elif isinstance(value, list) and value and all(isinstance(row, dict) for row in value):
             made[param] = _table(planner, param, value)
         else:
-            made[param] = planner.place(param, value) if is_file(value) else value
+            made[param] = planner.place(param, where(value)) if is_file(value) else value
     return Placement(files=planner.files, params=made)
 
 
@@ -162,14 +237,14 @@ def _table(planner: _Planner, param: str, rows: list[dict]) -> _Rows:
     # is no folder's name either.
     folders = dict(zip(names, keys(names), strict=True))
     return _Rows(rows=[
-        {column: planner.place(param, cell, folders[str(row.get(SAMPLE, ""))])
+        {column: planner.place(param, where(cell), folders[str(row.get(SAMPLE, ""))])
          if is_file(cell) else cell for column, cell in row.items()} for row in rows])
 
 
 def _staged(planner: _Planner, param: str, samples: list[dict]) -> _Folder:
     for sample in samples:
         [stem] = keys([str(sample[SAMPLE])])
-        files = list(sample["files"])
+        files = [where(at) for at in sample["files"]]
         for n, at in enumerate(files, 1):
             mate = f"_R{n}" if len(files) == 2 else ""
             planner.place(param, at, stem, f"{stem}{mate}{_suffix(planner.file(at).name)}")

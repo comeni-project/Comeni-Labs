@@ -2,7 +2,7 @@
 
 import pytest
 from comeni_core.data.dataset import DataFile
-from comeni_core.data.placement import Destination, Unplaceable, deliver, is_file, plan
+from comeni_core.data.placement import Destination, PlaceClash, deliver, is_file, plan
 from support.awkward import NAMES, SAME_FILE_NAME
 
 
@@ -53,7 +53,7 @@ def test_a_saved_direct_pipeline_pairs_files_by_their_samples_key():
 
 
 def test_two_files_that_must_have_one_name_cannot_be_planned():
-    with pytest.raises(Unplaceable, match="a_R1.fq"):
+    with pytest.raises(PlaceClash, match="a_R1.fq"):
         plan({"input": {"stage": [{"sample": "a", "files": ["/d/1.fq", "/d/2.fq"]},
                                   {"sample": "a_R1", "files": ["/d/3.fq"]}]}})
 

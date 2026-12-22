@@ -24,7 +24,13 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import NamedTuple
 
-from comeni_core.data.placement import Unplaceable
+from comeni_core.data.placement import (
+    Cloud,
+    PlaceClash,
+    Unplaceable,
+    is_cloud,
+    params_files,
+)
 from comeni_core.diagnostics import coded
 from wiener_core.state import RunPhase
 
@@ -221,40 +227,23 @@ def _spawn(argv: list[str], cwd: Path,
     return spawned
 
 
-def _looks_like_a_path(text: str) -> bool:
-    """A value that could reach a file outside the run: absolute, a URL, a home path, or one that
-    climbs (`..`). A word, a number or a media type (`text/plain`) is not one, and a plain
-    relative name stays inside the run's own folder, where Nextflow starts."""
-    return (text.startswith(("/", "~", "file:")) or "://" in text
-            or ".." in text.replace("\\", "/").split("/"))
-
-
-def _paths(value: object) -> list[str]:
-    """Every path a parameter's value names: a string, a list of strings, a samplesheet's cells,
-    a stage's files (every one of which is a path)."""
-    if isinstance(value, str):
-        return [value] if _looks_like_a_path(value) else []
-    if isinstance(value, dict) and isinstance(value.get("stage"), list):
-        return [f for s in value["stage"] for f in s.get("files", []) if isinstance(f, str)]
-    if isinstance(value, list):
-        return [p for item in value for p in _paths(item)]
-    if isinstance(value, dict):
-        return [p for item in value.values() for p in _paths(item)]
-    return []
-
-
 def cloud_uris(params: dict[str, object]) -> list[str]:
-    """Every cloud object a run's parameters name (`s3://`, `az://`), each once, sorted."""
-    return sorted({p for value in params.values() for p in _paths(value)
-                   if p.startswith(("s3://", "az://"))})
+    """Every cloud object a run's parameters name, each once, sorted."""
+    return sorted({found.uri for found in params_files(params) if isinstance(found, Cloud)})
 
 
 def staged_cloud(params: dict[str, object]) -> dict[str, list[dict]]:
     """Parameters whose staged samples are cloud objects (#516), by name."""
     return {name: value["stage"] for name, value in params.items()
             if isinstance(value, dict) and isinstance(value.get("stage"), list)
-            and any(isinstance(f, str) and f.startswith(("s3://", "az://"))
-                    for s in value["stage"] for f in s.get("files", []))}
+            and any(is_cloud(f) for s in value["stage"] for f in s.get("files", [])
+                    if isinstance(f, str))}
+
+
+def unplaceable(params: dict[str, object]) -> Unplaceable | None:
+    """The first file a run's parameters name that Comeni cannot place (`~`, a store it does not
+    read, a path that climbs out), or `None`."""
+    return next((f for f in params_files(params) if isinstance(f, Unplaceable)), None)
 
 
 def cloud_patterns(params: dict[str, object], known) -> tuple[dict[str, object], str]:
@@ -304,25 +293,20 @@ def unreadable(params: dict[str, object], known) -> str:
 
 def paths_outside(params: dict[str, object], roots: list[pathlib.Path],
                   owned=None) -> list[str]:
-    """The paths in `params` a run may not read (#508): anything not resolving inside one of
-    `roots`. **Only absolute paths are read at all**: a relative one would resolve against
-    whichever folder Nextflow runs in, and a URL against a remote store, so both are refused; a
-    `file://` URL is checked as the path it names. A link is followed before the check, so one
-    cannot lead out. **A cloud object is read only from a configured source** (#516): `owned`
-    says whether a URI is in one; every other URL is refused."""
+    """The files in `params` a run may not read (#508), by the one rule (`placement.file_at`): a
+    local file not resolving inside one of `roots` (a link is followed first, so one cannot lead
+    out), a cloud object outside every configured source (`owned`, #516), and anything that names
+    no place at all."""
     resolved = [pathlib.Path(r).resolve() for r in roots]
     outside = []
-    for value in params.values():
-        for path in _paths(value):
-            if owned is not None and path.startswith(("s3://", "az://")) and owned(path):
-                continue
-            local = path[len("file://"):] if path.startswith("file://") else path
-            if "://" in local or not local.startswith("/") or local.startswith("~"):
-                outside.append(path)
-                continue
-            target = pathlib.Path(local).resolve()
-            if not any(target.is_relative_to(root) for root in resolved):
-                outside.append(path)
+    for found in params_files(params):
+        if isinstance(found, Unplaceable):
+            outside.append(found.text)
+        elif isinstance(found, Cloud):
+            if owned is None or not owned(found.uri):
+                outside.append(found.uri)
+        elif not any(pathlib.Path(found.path).resolve().is_relative_to(root) for root in resolved):
+            outside.append(found.path)
     return outside
 
 
@@ -477,7 +461,7 @@ def launch(run_id: str) -> bool:
     except Stopped as why:
         end(run_id, str(why))
         return False
-    except (StoreError, Unplaceable) as failed:
+    except (StoreError, PlaceClash) as failed:
         end(run_id, coded("MW0111", f"its files could not be delivered: {failed}"))
         return False
     except Exception as broke:  # noqa: BLE001 — any other way out must still end the run

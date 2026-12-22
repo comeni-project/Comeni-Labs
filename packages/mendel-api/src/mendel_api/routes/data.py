@@ -7,6 +7,7 @@ from pathlib import PurePath
 from typing import Literal
 
 from comeni_core.data.dataset import DataFile, Reference
+from comeni_core.data.placement import is_cloud
 from comeni_core.diagnostics import coded
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Query
 from fastapi.concurrency import run_in_threadpool
@@ -339,7 +340,7 @@ def _ticked(folder: str) -> str:
     """A local folder checked against the data roots; a cloud folder (#516) as its URI, ending in
     `/`. Mendel's API holds no keys, so a cloud folder is checked when the worker lists it
     through Wiener, which refuses one outside every configured source."""
-    if folder.startswith(("s3://", "az://")):
+    if is_cloud(folder):
         rest = folder.split("://", 1)[1]
         if not rest or ".." in rest.split("/") or any(c in folder for c in "\\\n\r\t"):
             raise ValueError(coded("MI0221", f"{folder} is not a cloud folder Comeni can read"))

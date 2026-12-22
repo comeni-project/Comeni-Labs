@@ -287,6 +287,7 @@ decline to curate one.
 | `MW0110` | a file this run would read is not the one that was measured |
 | `MW0111` | a run could not be started |
 | `MW0112` | Nextflow stopped without saying how the run ended |
+| `MW0113` | a run names a file Comeni cannot place |
 
 ## Wiener — what may enter
 

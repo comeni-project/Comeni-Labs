@@ -4,6 +4,7 @@ remote runner would copy, said before it is launched (safety audit D1, D7)."""
 import os
 from datetime import UTC, datetime
 
+from comeni_core.data.placement import Cloud, Local, params_files
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, JsonValue
 
@@ -161,7 +162,8 @@ def preview_copies(name: str, body: CopiesIn) -> Copies:
     data roots: the run is refused anyway if any other is named. The runner says which it reads
     in place (`Runner.reads_in_place`)."""
     runner = _runner(name)
-    paths = sorted({p for value in body.params.values() for p in launcher._paths(value)})
+    paths = sorted({f.path if isinstance(f, Local) else f.uri
+                    for f in params_files(body.params) if isinstance(f, Local | Cloud)})
     roots = settings.data_roots
     outside = set(launcher.paths_outside({"p": paths}, roots)) if roots else set()
     counted = [p for p in paths if p not in outside and os.path.isfile(p)]

@@ -130,7 +130,7 @@ def test_a_url_is_refused_and_a_file_url_is_checked(tmp_path):
     inside = files(tmp_path / "data", "a.fq")[0]
     got = paths_outside({"x": "file:///etc/passwd", "y": "s3://bucket/a.fq",
                          "z": f"file://{inside}"}, [tmp_path / "data"])
-    assert got == ["file:///etc/passwd", "s3://bucket/a.fq"]
+    assert got == ["/etc/passwd", "s3://bucket/a.fq"]  # a file URL is the path it names
 
 
 def test_a_relative_staged_file_is_refused(tmp_path):
@@ -176,3 +176,23 @@ def test_a_run_cannot_name_another_runs_files(client, tmp_path, monkeypatch):
     refused = client.post("/api/runs", json={"artifact_id": second["artifact_id"],
                                              "params": {"fasta": other}})
     assert refused.status_code == 422 and "MW0103" in refused.text
+
+
+def test_unplaceable_values_are_refused(client, tmp_path, monkeypatch):
+    """Audit 4, X5: a home folder or a store Comeni does not read names no place a run can
+    deliver from; it is refused with why, before the run starts."""
+    from wiener_api.settings import settings
+
+    (tmp_path / "data").mkdir()
+    monkeypatch.setattr(settings, "data_roots", [tmp_path / "data"])
+    stored = client.post("/api/artifacts", files={"bundle": ("run.zip", _bundle_with(["fasta"]))})
+    for value in ("~/a.fq", "gs://b/a.fq"):
+        refused = client.post("/api/runs", json={"artifact_id": stored.json()["artifact_id"],
+                                                 "params": {"fasta": value}})
+        assert refused.status_code == 422 and "MW0113" in refused.text, refused.text
+
+
+def test_a_file_url_inside_the_data_roots_is_the_path_it_names(tmp_path):
+    (tmp_path / "data").mkdir()
+    ref = files(tmp_path / "data", "genome.fasta")[0]
+    assert paths_outside({"fasta": f"file://{ref}"}, [tmp_path / "data"]) == []
