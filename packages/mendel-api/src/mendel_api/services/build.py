@@ -15,6 +15,7 @@ JSON plus the registry digest, so editing either invalidates it and there is no 
 expiry to get wrong — the same shape `services/registry.py` uses.
 """
 
+from enum import StrEnum
 from functools import lru_cache
 from typing import Literal
 
@@ -31,7 +32,7 @@ from comeni_core.plan.tiers import PremiseOrigin
 from comeni_core.spell.routes import OMITTABLE
 from mendel_compiler import layout, orchestrate, pipeline_file
 from mendel_resolver.goal import Goal
-from pydantic import BaseModel
+from pydantic import BaseModel, model_validator
 
 from mendel_api.services import registry
 from mendel_api.settings import registry_roots, settings
@@ -220,6 +221,61 @@ def guard_view(guard) -> GuardView | None:
     return GuardView(tools=list(guard.takes), samples=samples, lookup=at_run_view(lookup))
 
 
+class Standing(StrEnum):
+    """How one value stands, said once, here: the step card, the totals, the pipeline file and
+    the tool form all read it rather than working it out again (audit 4, X12). In card order."""
+
+    OPEN = "open"
+    OPTIONAL = "optional"
+    MEASURED = "measured"
+    READ = "read"
+    SETTLED = "settled"
+
+    @property
+    def heading(self) -> str:
+        return _HEADINGS[self]
+
+
+_HEADINGS = {
+    Standing.OPEN: "Needs you",
+    Standing.OPTIONAL: "Optional to answer",
+    Standing.MEASURED: "Measured",
+    Standing.READ: "Read from your data by the AI",
+    Standing.SETTLED: "Settled by a rule",
+}
+
+
+def standing_of(*, tier: int, optional: bool, evidence: str | None, open: bool) -> Standing:
+    """A value needs the person when the open questions list it; an optional one left unset keeps
+    the tool's own behaviour; a rule's value is measured or read by the evidence it read, never by
+    its tier (#397, #268); everything else is settled."""
+    if open:
+        return Standing.OPEN
+    if tier == 4 and optional:
+        return Standing.OPTIONAL
+    if tier == 3 and evidence == "measured":
+        return Standing.MEASURED
+    if tier == 3 and evidence == "read_by_ai":
+        return Standing.READ
+    return Standing.SETTLED
+
+
+class SettingGroup(BaseModel):
+    """One group of a step's values on its card, with its heading."""
+
+    standing: Standing
+    heading: str
+    names: list[str]
+
+
+def groups_of(settings: list[tuple[str, Standing]]) -> list[SettingGroup]:
+    """Every standing's group, in card order, with the names of the values that stand so. A group
+    may be empty: a value the person answers on the card joins the settled group."""
+    return [SettingGroup(standing=s, heading=s.heading,
+                         names=[name for name, standing in settings if standing is s])
+            for s in Standing]
+
+
 class SettingView(BaseModel):
     """One resolved parameter, as the settings card needs it.
 
@@ -273,6 +329,8 @@ class SettingView(BaseModel):
     An optional open value stays tier 4 and flagged, but does not stop a run (#384)."""
     at_run: AtRunView | None = None
     """Decided at run time from a fact the pipeline measures (#217); `value` is its fallback."""
+    standing: Standing = Standing.SETTLED
+    """How this value stands (`standing_of`): what every screen groups and counts it by."""
     evidence: Evidence | None = None
     """How good the facts a rule read were (#397), from `premise`'s records: *measured* only when
     every one was measured. `None` when no rule read anything. The interface counts and names a
@@ -419,6 +477,13 @@ class StepView(BaseModel):
     """**The parameters themselves, not a count.** A node shows `N settings` from `len()`; the
     card needs the rows, and a second request to fetch them would make opening a card a network
     round trip for data the build already had in hand."""
+    groups: list[SettingGroup] = []
+    """The card's groups of `settings`, by standing (`groups_of`), filled from them."""
+
+    @model_validator(mode="after")
+    def _grouped(self) -> "StepView":
+        self.groups = groups_of([(v.name, v.standing) for v in self.settings])
+        return self
 
 
 class ChannelView(BaseModel):
@@ -662,6 +727,10 @@ def step_views(pipeline, layers, *, ids=None, fed=None, entered=None) -> list[St
                     premise=[record.prose() for record in setting.why.premise],
                     optional=setting.via in OMITTABLE,
                     evidence=evidence_of(setting.why.premise),
+                    standing=standing_of(tier=int(setting.why.tier),
+                                         optional=setting.via in OMITTABLE,
+                                         evidence=evidence_of(setting.why.premise),
+                                         open=f"{step.id}.{setting.name}" in asked),
                     at_run=at_run_view(setting.at_run),
                 )
                 for setting in (step.settings)

@@ -3,7 +3,7 @@ import { useState } from "react";
 import { OptionalInputs, type InputState } from "./OptionalInputs";
 import { Link } from "react-router";
 
-import { type Answered, type AnsweredStep, open, optionalOpen } from "../../build/useBuilder";
+import { type Answered, type AnsweredStep, standingOf } from "../../build/useBuilder";
 import { type Source, SourceTag } from "../../ui/SourceTag";
 
 /** Where one input comes from: another step's output, or the analysis's Data (a table, by type). */
@@ -95,7 +95,7 @@ export function ToolForm({ step, aiChoices, inputs, onSet, onAsk, onAccept, onCo
 }
 
 function isBasic(s: Answered, ai: boolean): boolean {
-  return ai || !!s.answered || open(s) || optionalOpen(s);
+  return ai || !!s.answered || ["open", "optional"].includes(standingOf(s));
 }
 
 /** Who supplied a value, as the source tags say it. */
@@ -126,8 +126,9 @@ function Row({ setting: s, process, ai, onSet, onAsk, onAccept }: {
   // it in the person's words (issue 384). The pipeline file keeps the record verbatim.
   // **What the setting is, behind a (?)** (#511): one line from the registry, nothing else. Why a
   // value is what it is lives in the record and the pipeline file; the assistant explains more.
-  const status = open(s) ? `Needs a value: ${process} cannot run without it.`
-    : optionalOpen(s) ? "Left unset, the tool uses its own default." : null;
+  const standing = standingOf(s);
+  const status = standing === "open" ? `Needs a value: ${process} cannot run without it.`
+    : standing === "optional" ? "Left unset, the tool uses its own default." : null;
   return (
     <div data-setting={s.name} className="flex flex-col gap-[6px] px-5 py-[9px]">
       <div className="flex items-center gap-2 min-w-0">
@@ -141,7 +142,7 @@ function Row({ setting: s, process, ai, onSet, onAsk, onAccept }: {
         </button>
       </div>
       <Control setting={s} onSet={(v) => onSet(s.name, v)} />
-      {status && <p className={`m-0 text-[12px] ${open(s) ? "text-needs-you-ink" : "text-ink-3"}`}>{status}</p>}
+      {status && <p className={`m-0 text-[12px] ${standing === "open" ? "text-needs-you-ink" : "text-ink-3"}`}>{status}</p>}
       {ai && (
         <div className="flex items-center gap-2 px-3 py-2 rounded-control bg-ai-soft border border-ai-line">
           <span className="text-[12px] text-ink">The AI chose this{ai.because ? `: ${ai.because}` : ""}. Keep it?</span>

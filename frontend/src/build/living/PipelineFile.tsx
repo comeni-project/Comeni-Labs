@@ -5,7 +5,7 @@ import { get } from "../../api/client";
 import type { components } from "../../api/schema";
 import type { AuthoringPreview } from "../../api/types";
 import { ArtifactView } from "../ArtifactView";
-import { open as open_, optionalOpen, type Answered, type AnsweredStep } from "../useBuilder";
+import { type Answered, type AnsweredStep, standingOf } from "../useBuilder";
 import { useTiers } from "../useTiers";
 import { ArtifactPreview } from "./ArtifactPreview";
 import { FileView, type LineDecoration } from "./FileView";
@@ -94,9 +94,7 @@ export function PipelineFile({
   }, [focusStep, ready !== null]);
   const setting = (step: string, name: string) =>
     steps.find((s) => s.id === step)?.settings.find((x) => x.name === name) ?? null;
-  const kindOf = (value: Answered): Kind => open_(value) ? "open" : optionalOpen(value) ? "optional"
-    : value.tier === 3 && value.evidence === "measured" ? "measured"
-      : value.tier === 3 && value.evidence === "read_by_ai" ? "read" : "settled";
+  const kindOf = (value: Answered): Kind => standingOf(value);
   const decorate = (index: number, line: string): LineDecoration => {
     const ref = refs[index];
     const value = ref ? setting(ref.step, ref.setting) : null;

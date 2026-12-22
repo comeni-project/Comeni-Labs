@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { Step } from "../../api/types";
 import { COLLECT_CHANNELS, COLLECT_SESSION, COLLECT_STEPS, FAKE_CHANNELS, FAKE_SESSION, FAKE_STEPS } from "./fake";
 import { LivingCanvas } from "./LivingCanvas";
+import { served } from "../../testing/served";
 
 /** The canvas as the *Build* and *Question* boards draw it (the board-match pass). */
 
@@ -87,10 +88,10 @@ describe("a step on the canvas", () => {
   });
 
   it("marks a step with a value that needs the person", () => {
-    const open = { ...FAKE_STEPS.star_align, settings: [
+    const open = served({ ...FAKE_STEPS.star_align, settings: [
       ...FAKE_STEPS.star_align.settings,
       { name: "strandedness", value: null, via: "ext", tier: 4, open: true, reason: "", because: "", axis_reason: "", optional: false, premise: [] },
-    ] } as Step;
+    ] }) as unknown as Step;
     fake({ steps: { ...FAKE_STEPS, star_align: open } });
     expect(screen.getByTestId("node-open-star_align")).toHaveTextContent("1 open");
     expect(screen.queryByTestId("node-open-trimgalore")).toBeNull();
@@ -137,11 +138,11 @@ describe("the minimap (issue 389)", () => {
   });
 
   it("marks a step with a value that needs the person in its colour", () => {
-    const open = { ...FAKE_STEPS.star_align, settings: [
+    const open = served({ ...FAKE_STEPS.star_align, settings: [
       ...FAKE_STEPS.star_align.settings,
       { name: "strandedness", value: null, via: "meta", tier: 4, open: true, reason: "", because: "", axis_reason: "",
         premise: [], optional: false },
-    ] } as Step;
+    ] }) as unknown as Step;
     fake({ steps: { ...FAKE_STEPS, star_align: open } });
     const colours = within(screen.getByTestId("minimap")).getAllByTestId("minimap-mark")
       .map((mark) => mark.style.borderColor);

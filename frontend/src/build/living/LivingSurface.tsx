@@ -24,7 +24,7 @@ import { useFocus } from "./useFocus";
 import { SidePanel, type SideTab } from "../../analysis/build/SidePanel";
 import { RailControls } from "../../app/rail/RailContext";
 import { useBrowserSetting } from "../../preferences/useBrowserSetting";
-import { open as isOpen } from "../useBuilder";
+import { standingOf } from "../useBuilder";
 import { type InputFrom, ToolForm } from "../../analysis/build/ToolForm";
 import { valuesOf } from "./values";
 
@@ -237,7 +237,7 @@ export function LivingSurface({
   // still needs the person. A click opens that step.
   const review = [
     ...aiChosen.map((node) => ({ node, tag: "AI", what: aiAt(node).map((c) => c.what).join("; ") })),
-    ...answered.flatMap((step) => step.settings.filter(isOpen)
+    ...answered.flatMap((step) => step.settings.filter((s) => standingOf(s) === "open")
       .map((s) => ({ node: step.id, tag: "needs you", what: s.name }))),
   ];
 

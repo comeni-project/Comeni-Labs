@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Answered } from "../useBuilder";
 import { fileLines } from "./fileLines";
 import { markOf } from "./valueMarks";
+import { withStanding } from "../../testing/served";
 
 /** A slice of `tests/fixtures/pipeline-v11/pipeline.yml`: a step with no settings, then STAR's
  *  first setting, whose reason wraps onto a second line, and the start of the next. */
@@ -55,7 +56,7 @@ describe("which setting each line of the file is (one builder plan 5)", () => {
 });
 
 const tiers = { name: (t: number) => `tier-${t}`, group: (t: number) => `group-${t}` } as never;
-const setting = (over: Partial<Answered>) => ({ name: "x", value: "1", via: "ext", tier: 2, reason: "",
+const setting = (over: Partial<Answered>) => withStanding({ name: "x", value: "1", via: "ext", tier: 2, reason: "",
   because: "", axis_reason: "", optional: false, premise: [], ...over }) as Answered;
 
 describe("the mark on a value's line, named by its evidence (issue 397)", () => {

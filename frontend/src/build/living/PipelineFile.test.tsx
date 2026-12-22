@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AuthoringPreview } from "../../api/types";
 import type { AnsweredStep } from "../useBuilder";
 import { PipelineFile } from "./PipelineFile";
+import { withStanding } from "../../testing/served";
 
 const TIERS = [
   { tier: 1, name: "Forced", group: "Forced by inputs", what: "", colour: "pea" },
@@ -15,12 +16,13 @@ const TIERS = [
 
 const setting = (name: string, tier: number, value: string | null, reason: string, premise: string[] = [],
                  answered = false) =>
-  ({ name, value, via: "ext", tier, reason, because: "", axis_reason: "", optional: false, premise, answered, open: tier === 4 && !answered && value === null });
+  withStanding({ name, value, via: "ext", tier, reason, because: "", axis_reason: "", optional: false, premise, answered, open: tier === 4 && !answered && value === null });
 
 const STEPS = [
   { id: "star_align", process: "STAR_ALIGN", contract_id: "nf-core/star/align@2.7.11a", runs: "per_item",
     tier: 3, reason: "", ports: [], settings: [
-      { ...setting("sjdbOverhang", 3, "150", "Read length minus one.", ["read_length = 151"]), evidence: "measured" },
+      { ...setting("sjdbOverhang", 3, "150", "Read length minus one.", ["read_length = 151"]), evidence: "measured",
+        standing: "measured" as const },
       setting("twopassMode", 2, "None", "nf-core's default for this module."),
     ] },
   { id: "featurecounts", process: "SUBREAD_FEATURECOUNTS", contract_id: "nf-core/subread/featurecounts@2.1.1",

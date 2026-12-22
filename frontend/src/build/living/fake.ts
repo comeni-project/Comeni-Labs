@@ -141,6 +141,12 @@ export const FAKE_SESSION = {
 const port = (name: string, type_id: string, side: "in" | "out", states: string[] = [], gathers = false) =>
   ({ name, type_id, side, met: true, states, gathers });
 
+/** A step's card groups as the server sends them (`StepView.groups`), for the fixture. */
+export const groupsOf = (names: Partial<Record<"open" | "optional" | "measured" | "read" | "settled", string[]>>) =>
+  ([["open", "Needs you"], ["optional", "Optional to answer"], ["measured", "Measured"],
+    ["read", "Read from your data by the AI"], ["settled", "Settled by a rule"]] as const)
+    .map(([standing, heading]) => ({ standing, heading, names: names[standing] ?? [] }));
+
 /** Ports for the fixture's steps, in the drawn view's shape. */
 export const FAKE_STEPS = {
   star_genomegenerate: { id: "star_genomegenerate", process: "STAR_GENOMEGENERATE", contract_id: INDEX,
@@ -153,12 +159,13 @@ export const FAKE_STEPS = {
   star_align: { id: "star_align", process: "STAR_ALIGN", contract_id: ALIGN, tier: 3, runs: "per_item", reason: "",
     settings: [
       { name: "sjdbOverhang", value: "150", via: "ext", tier: 3, reason: "Read length is 151 bp, measured from your files, minus one.",
-        because: "", axis_reason: "", optional: false, evidence: "measured", premise: ["read_length = 151"] },
+        because: "", axis_reason: "", optional: false, evidence: "measured", premise: ["read_length = 151"],
+        standing: "measured" as const },
       { name: "outSAMtype", value: "BAM Unsorted", via: "ext", tier: 1, reason: "The next step sorts, so sorting here would be done twice.",
-        because: "", axis_reason: "", optional: false, premise: [] },
+        because: "", axis_reason: "", optional: false, premise: [], standing: "settled" as const },
       { name: "twopassMode", value: "None", via: "ext", tier: 2, reason: "nf-core's default for this module.",
-        because: "", axis_reason: "", optional: false, premise: [] },
-    ], ports: [port("reads", "fastq.reads", "in", ["trimmed"]),
+        because: "", axis_reason: "", optional: false, premise: [], standing: "settled" as const },
+    ], groups: groupsOf({ measured: ["sjdbOverhang"], settled: ["outSAMtype", "twopassMode"] }), ports: [port("reads", "fastq.reads", "in", ["trimmed"]),
       port("index", "genome.index.star", "in"), port("bam", "alignment.bam", "out")] },
   samtools_sort: { id: "samtools_sort", process: "SAMTOOLS_SORT", contract_id: SORT, tier: 2, runs: "per_item",
     reason: "", settings: [], ports: [port("bam", "alignment.bam", "in"),

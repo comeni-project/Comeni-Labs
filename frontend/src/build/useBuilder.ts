@@ -1,4 +1,7 @@
+import type { components } from "../api/schema";
 import type { DraftGraph, Step } from "../api/types";
+
+export type Standing = components["schemas"]["Standing"];
 
 /** A setting, plus whether the value on it is **this person's answer**.
  *
@@ -21,19 +24,13 @@ export type AnsweredStep = Omit<Step, "settings"> & { settings: Answered[] };
 /** How many of a step's values **nobody has answered** — the count the red band and the status
  *  line both mean, and neither of them had. */
 export function unanswered(steps: AnsweredStep[]): number {
-  return steps.flatMap((step) => step.settings).filter(open).length;
+  return steps.flatMap((step) => step.settings).filter((s) => standingOf(s) === "open").length;
 }
 
-/** Whether one value still **needs the person**, as the server says (`open_questions`, the one
- *  list the agent, the run sheet and the analyses list read too), and not answered here since. */
-export function open(setting: Answered): boolean {
-  return !!setting.open && !setting.answered;
-}
-
-/** Whether one value is open but **optional**: left unset, the tool keeps its own behaviour, so it
- *  stays flagged for review without stopping a run (issue 384). The server says which (`optional`). */
-export function optionalOpen(setting: Answered): boolean {
-  return setting.tier === 4 && !setting.answered && !!setting.optional;
+/** How one value stands, as the server says (`Standing`: the one rule the card, the totals, the
+ *  pipeline file and the tool form all read), unless the person answered it here since. */
+export function standingOf(setting: Answered): Standing {
+  return setting.answered ? "settled" : setting.standing;
 }
 
 /** One step, with **what you have typed** laid over what the server last echoed back.

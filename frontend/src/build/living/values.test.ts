@@ -2,10 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import type { AnsweredStep } from "../useBuilder";
 import { valuesOf } from "./values";
+import { withStanding } from "../../testing/served";
 
 const setting = (name: string, tier: number, answered = false, optional = false,
                  evidence: string | null = tier === 3 ? "measured" : null) =>
-  ({ name, value: tier === 4 && !answered ? null : "x", via: "ext", tier, reason: "r", because: "",
+  withStanding({ name, value: tier === 4 && !answered ? null : "x", via: "ext", tier, reason: "r", because: "",
      axis_reason: "", premise: [], answered, optional, evidence, open: tier === 4 && !answered && !optional });
 
 const step = (id: string, settings: ReturnType<typeof setting>[]) =>

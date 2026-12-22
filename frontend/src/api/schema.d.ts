@@ -6122,6 +6122,17 @@ export interface components {
             of?: string | null;
         };
         /**
+         * SettingGroup
+         * @description One group of a step's values on its card, with its heading.
+         */
+        SettingGroup: {
+            standing: components["schemas"]["Standing"];
+            /** Heading */
+            heading: string;
+            /** Names */
+            names: string[];
+        };
+        /**
          * SettingView
          * @description One resolved parameter, as the settings card needs it.
          *
@@ -6170,6 +6181,8 @@ export interface components {
              */
             optional: boolean;
             at_run?: components["schemas"]["AtRunView"] | null;
+            /** @default settled */
+            standing: components["schemas"]["Standing"];
             /** Evidence */
             evidence?: ("measured" | "read_by_ai" | "not_measured") | null;
         };
@@ -6368,6 +6381,13 @@ export interface components {
             sets: components["schemas"]["StandardView"][];
         };
         /**
+         * Standing
+         * @description How one value stands, said once, here: the step card, the totals, the pipeline file and
+         *     the tool form all read it rather than working it out again (audit 4, X12). In card order.
+         * @enum {string}
+         */
+        Standing: "open" | "optional" | "measured" | "read" | "settled";
+        /**
          * State
          * @enum {string}
          */
@@ -6425,6 +6445,11 @@ export interface components {
              * @default []
              */
             rules: components["schemas"]["InputRule"][];
+            /**
+             * Groups
+             * @default []
+             */
+            groups: components["schemas"]["SettingGroup"][];
         };
         /**
          * Strip

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import type { DraftGraph } from "../../api/types";
-import { open, optionalOpen, type AnsweredStep } from "../useBuilder";
+import { type AnsweredStep, standingOf } from "../useBuilder";
 import { QuestionCard } from "./blocks/QuestionCard";
 import { Secondary } from "./blocks/parts";
 import { StepTools } from "./blocks/StepTools";
@@ -47,12 +47,11 @@ export function StepCard({ node, kind, onKind, step, graph, onSetParam, onEdit, 
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { heading.current?.focus(); }, [node, kind]);
   const settings = step?.settings ?? [];
-  // **Needs you, then optional, apart** (issues 384, 494): counted together, an optional prefix read
-  // "Needs you · 1" beside "none need you".
-  const asking = settings.filter(open);
-  const optionalValues = settings.filter(optionalOpen);
-  const measured = settings.filter((s) => s.tier === 3 && (s.evidence === "measured" || s.evidence === "read_by_ai"));
-  const settled = settings.filter((s) => !asking.includes(s) && !measured.includes(s));
+  // **Each value in one group, the server's** (audit 4, X12): the card worked the groups out
+  // again and listed an optional unanswered value twice. A value answered here joins "settled".
+  const grouped = (step?.groups ?? []).map((group) => ({
+    ...group, values: settings.filter((s) => standingOf(s) === group.standing) }));
+  const inGroup = (standing: string) => grouped.find((g) => g.standing === standing);
   const optional = (step?.ports ?? []).filter((p) => p.side === "in" && p.optional);
 
   return (
@@ -115,27 +114,26 @@ export function StepCard({ node, kind, onKind, step, graph, onSetParam, onEdit, 
           )}
         </section>
       )}
-      {([["Needs you", asking], ["Optional to answer", optionalValues]] as const).map(([label, list]) =>
-        list.length > 0 && (
-          <Group key={label} label={label} count={list.length}>
-            {list.map((setting) => (
-              <QuestionCard key={`${node}.${setting.name}`} setting={setting} step={processName(node)}
-                            onSave={(value, why) => onSetParam(node, setting.name, value, why)} onCancel={onClose} />
-            ))}
-          </Group>
-        ))}
-      {measured.length > 0 && (
-        <Group label="Measured" count={measured.length}>
-          {measured.map((s) => <Value key={s.name} setting={s} />)}
+      {grouped.filter((g) => g.values.length > 0 && (g.standing === "open" || g.standing === "optional")).map((g) => (
+        <Group key={g.standing} label={g.heading} count={g.values.length}>
+          {g.values.map((setting) => (
+            <QuestionCard key={`${node}.${setting.name}`} setting={setting} step={processName(node)}
+                          onSave={(value, why) => onSetParam(node, setting.name, value, why)} onCancel={onClose} />
+          ))}
         </Group>
-      )}
-      {settled.length > 0 && (
-        <Group label="Settled by a rule" count={settled.length}
+      ))}
+      {grouped.filter((g) => g.values.length > 0 && (g.standing === "measured" || g.standing === "read")).map((g) => (
+        <Group key={g.standing} label={g.heading} count={g.values.length}>
+          {g.values.map((s) => <Value key={s.name} setting={s} />)}
+        </Group>
+      ))}
+      {(inGroup("settled")?.values.length ?? 0) > 0 && (
+        <Group label={inGroup("settled")!.heading} count={inGroup("settled")!.values.length}
                toggle={<button type="button" onClick={() => setShowSettled(!showSettled)}
                                className="bg-transparent border-0 p-0 text-[11.5px] text-now-ink underline cursor-pointer">
                  {showSettled ? "hide" : "show"}
                </button>}>
-          {showSettled && settled.map((s) => <Value key={s.name} setting={s} />)}
+          {showSettled && inGroup("settled")!.values.map((s) => <Value key={s.name} setting={s} />)}
         </Group>
       )}
       <div className="flex flex-wrap gap-2">

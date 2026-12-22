@@ -6,8 +6,9 @@ import { describe, expect, it, vi } from "vitest";
 import { makeClient } from "../../app/queryClient";
 import type { AnsweredStep } from "../../build/useBuilder";
 import { type InputFrom, ToolForm } from "./ToolForm";
+import { withStanding } from "../../testing/served";
 
-const setting = (name: string, extra: Record<string, unknown> = {}) => ({
+const setting = (name: string, extra: Record<string, unknown> = {}) => withStanding({
   name, value: null, via: "ext", tier: 2, reason: "", because: "", explain: "", axis_reason: "", optional: false,
   premise: [], ...extra, open: extra.tier === 4 && !extra.optional && !extra.answered,
 });
