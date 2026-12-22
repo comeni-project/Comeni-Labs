@@ -7,6 +7,7 @@ existing volume is used. Run with -m slow and Docker access.
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -16,6 +17,10 @@ import uuid
 import psycopg
 import pytest
 from support.paths import ROOT
+
+POSTGRES_IMAGE = re.search(r"^TEST_DB_IMAGE\s*:=\s*(\S+)", (ROOT / "Makefile").read_text(),
+                           re.M).group(1)
+"""The one Postgres image the tests, the test database and the stack use (audit 4, X20)."""
 
 pytestmark = pytest.mark.slow
 
@@ -89,7 +94,7 @@ def servers(tmp_path_factory):
                         f"type=bind,source={ROOT / 'ops/postgres' / source},"
                         f"target={target},readonly",
                     ]
-            docker(*args, "postgres:17-alpine")
+            docker(*args, POSTGRES_IMAGE)
             made_containers.append(container)
             deadline = time.monotonic() + 45
             while time.monotonic() < deadline:
@@ -192,7 +197,7 @@ def test_existing_data_round_trip_is_verified_and_legacy_volumes_survive(servers
     target = servers["target"]["container"]
     root = servers["root"]
     (root / "docker-compose.yml").write_text(
-        f"name: {servers['project']}\nservices:\n  postgres:\n    image: postgres:17-alpine\n"
+        f"name: {servers['project']}\nservices:\n  postgres:\n    image: {POSTGRES_IMAGE}\n"
         f"    volumes: [comeni-pg:/var/lib/postgresql/data]\nvolumes:\n  comeni-pg:\n"
         f"    external: true\n    name: {servers['target']['volume']}\n"
     )

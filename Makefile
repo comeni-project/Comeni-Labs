@@ -29,8 +29,9 @@ export
 ifneq ($(FORGE),)
 export COMENI_FORGE := $(FORGE)
 endif
+# The tool refuses any other value and says so; an empty answer is that refusal.
 MEMORY   := $(shell tools/command_env.py --setting COMENI_MEMORY kept)
-$(if $(filter kept forget,$(MEMORY)),,$(error COMENI_MEMORY must be kept or forget))
+$(if $(MEMORY),,$(error COMENI_MEMORY is refused above; set it to kept or forget))
 FORGET   := $(if $(filter forget,$(MEMORY)),-f ops/compose/forget.yml)
 FORGOTTEN := $(if $(FORGET),rm -rf .run/forget && mkdir -p .run/forget/drafts .run/forget/forge .run/forget/workspace .run/forget/wiener,true)
 DC       := docker compose -f docker-compose.yml $(FORGET)
@@ -324,7 +325,9 @@ dev-logs:  ## follow Mendel API and worker logs
 # -----------------------------------------------------------------------------
 # Start local models explicitly. ai-up may pull the server image; ai-pull downloads model weights.
 # ai-down stops the server and keeps downloaded models.
-AI_MODEL ?= $(shell tools/command_env.py --setting AI_MODEL qwen2.5-coder:14b)
+# The local model: the app's own (`COMENI_AI_MODEL`) when it is an Ollama one, else the default.
+APP_MODEL := $(shell tools/command_env.py --setting COMENI_AI_MODEL "")
+AI_MODEL ?= $(if $(filter ollama_chat/%,$(APP_MODEL)),$(patsubst ollama_chat/%,%,$(APP_MODEL)),qwen2.5-coder:14b)
 # Set OLLAMA_GPU=rocm to add the AMD device overlay; leave unset for the base configuration.
 OLLAMA_GPU ?= $(shell tools/command_env.py --setting OLLAMA_GPU "")
 DC_AI = $(DC) $(if $(OLLAMA_GPU),-f ops/compose/ollama-$(OLLAMA_GPU).yml)

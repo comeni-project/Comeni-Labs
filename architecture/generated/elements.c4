@@ -306,7 +306,7 @@ model {
             color mendel
           }
           metadata {
-            modules 'comeni_inspect.run, comeni_inspect.measure_cli'
+            modules 'comeni_inspect.run, comeni_inspect.measure_cli, comeni_inspect.launch'
           }
         }
         harness = component 'Test harness' {
@@ -939,7 +939,7 @@ model {
             color shared
           }
           metadata {
-            modules 'frontend/src/ui'
+            modules 'frontend/src/ui, frontend/src/format.ts'
           }
         }
         test_support = component 'Test setup' {
@@ -950,7 +950,7 @@ model {
             color shared
           }
           metadata {
-            modules 'frontend/src/setupTests.ts'
+            modules 'frontend/src/setupTests.ts, frontend/src/testing'
           }
         }
       }
@@ -1247,7 +1247,7 @@ model {
             color wiener
           }
           metadata {
-            modules 'wiener_api.services.launcher, wiener_api.worker'
+            modules 'wiener_api.services.launcher, wiener_api.services.admission, wiener_api.worker'
           }
         }
         runners = component 'Runners' {
