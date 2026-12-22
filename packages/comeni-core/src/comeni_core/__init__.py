@@ -4,7 +4,7 @@ The package is pure: framework, network, model-provider, and persistence depende
 consumer packages. ``__all__`` is the compatibility surface used across Mendel and Wiener.
 """
 
-from importlib import metadata as _metadata
+import importlib.metadata
 
 from comeni_core.declared.contract import (
     Alternative,
@@ -52,7 +52,7 @@ from comeni_core.review import Answer, Candidate, Excerpt, Question
 from comeni_core.review.verdict import Finding, Level, Verdict
 from comeni_core.spell.marks import Mark, ParamValue
 
-__version__ = _metadata.version("comeni-core")
+__version__ = importlib.metadata.version("comeni-core")
 
 __all__ = [
     "Alternative",

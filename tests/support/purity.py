@@ -52,6 +52,7 @@ CLOSED_PACKAGES = {
         "datetime",
         "enum",
         "hashlib",
+        "importlib.metadata",  # `__version__` from the manifest (audit 4, X8): reads, opens nothing
         "itertools",  # constraint checks enumerate setups (#460)
         "math",  # the constraint checks' bound on setups (#460)
         "operator",  # the shared `when` evaluator moved here from mendel-resolver (#460)
@@ -73,6 +74,7 @@ CLOSED_PACKAGES = {
         "collections.abc",
         "dataclasses",
         "enum",
+        "importlib.metadata",  # `__version__` from the manifest (audit 4, X8): reads, opens nothing
         "itertools",  # the rule table check's product of cases (#461)
         "math",
         "operator",
@@ -566,7 +568,8 @@ def _outside_allowlist(path: pathlib.Path, root: pathlib.Path, allowed: set[str]
         found += [
             f"{where} imports {n}, which is not on this package's allowlist"
             for n in names
-            if n.split(".")[0] not in allowed
+            # A listed dotted name (`importlib.metadata`) is allowed without its whole root.
+            if n not in allowed and n.split(".")[0] not in allowed
         ]
     return found
 
