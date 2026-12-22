@@ -93,36 +93,31 @@ def test_fake_run_seeding_is_idempotent_for_a_named_run():
     assert seed_demo.seed_fake_runs(ExistingApi(), "draft-1", "RNA-seq demo", []) == []
 
 
-def test_fake_run_seeding_reports_a_failed_database_write(monkeypatch):
+def test_fake_runs_are_events_wiener_reads_and_no_sql():
+    """Audit 4, X14: demo runs wrote phases and task statuses in SQL, around Wiener's fold."""
+    from wiener_api.demo import DemoRuns
+    from wiener_core.state import RunPhase, replay
+
+    steps = [{"id": "align", "process": "STAR_ALIGN"}, {"id": "count", "process": "COUNT"}]
+    runs = DemoRuns.model_validate(seed_demo.demo_runs("draft-1", "a" * 32, steps))
+    assert [replay(r.events).phase for r in runs.runs] == [
+        RunPhase.SUCCEEDED, RunPhase.SUCCEEDED, RunPhase.SUCCEEDED, RunPhase.FAILED]
+    going = DemoRuns.model_validate(seed_demo.demo_runs("draft-1", "a" * 32, steps, running=True))
+    assert [replay(r.events).phase for r in going.runs] == [RunPhase.RUNNING]
+    assert "INSERT INTO" not in (ROOT / "tools/seed_demo.py").read_text()
+
+
+def test_fake_run_seeding_says_why_wiener_refused(monkeypatch):
     class EmptyApi:
         def request(self, method, path):
-            assert (method, path) == ("GET", "/runs?limit=200")
             return {"runs": []}
 
         def upload(self, bundle, name):
-            assert bundle == b"bundle"
-            assert name == "RNA-seq demo"
-            return {"artifact_id": "artifact-1"}
-
-    captured = {}
-
-    def failed_run(command, **kwargs):
-        captured["command"] = command
-        captured["input"] = kwargs["input"].decode()
-        return SimpleNamespace(returncode=1)
+            return {"artifact_id": "a" * 32}
 
     monkeypatch.setattr(seed_demo, "bundle_of", lambda draft_id: b"bundle")
-    monkeypatch.setattr(seed_demo.subprocess, "run", failed_run)
-
-    with pytest.raises(RuntimeError, match="could not seed fake Wiener runs"):
-        seed_demo.seed_fake_runs(
-            EmptyApi(),
-            "draft-1",
-            "RNA-seq demo",
-            [{"id": "align", "process": "STAR_ALIGN"}],
-        )
-
-    assert captured["command"][:4] == ["docker", "compose", "exec", "-T"]
-    assert captured["input"].count("INSERT INTO run (") == 4
-    assert "INSERT INTO run_event" in captured["input"]
-    assert "INSERT INTO run_task" in captured["input"]
+    monkeypatch.setattr(seed_demo.subprocess, "run", lambda command, **kwargs: SimpleNamespace(
+        returncode=1, stderr=b"no such service: wiener-api"))
+    with pytest.raises(RuntimeError, match="no such service"):
+        seed_demo.seed_fake_runs(EmptyApi(), "draft-1", "RNA-seq demo",
+                                 [{"id": "align", "process": "STAR_ALIGN"}])

@@ -1247,7 +1247,7 @@ model {
             color wiener
           }
           metadata {
-            modules 'wiener_api.services.launcher, wiener_api.services.admission, wiener_api.worker'
+            modules 'wiener_api.services.launcher, wiener_api.services.admission, wiener_api.worker, wiener_api.demo'
           }
         }
         runners = component 'Runners' {
