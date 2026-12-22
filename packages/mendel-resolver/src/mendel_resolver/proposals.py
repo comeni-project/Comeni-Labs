@@ -185,7 +185,7 @@ def _narrowed(row: DecisionRow, existing: Decision, cases: list[Case],
     missing = [fact for fact in tested if reached and not any(fact in c.facts for c in reached)]
     if not missing:
         return row
-    return row.model_copy(update={"when": {**row.when, **dict.fromkeys(missing, "absent")}})
+    return row.model_copy(update={"when": row.when.extended(dict.fromkeys(missing, "absent"))})
 
 
 def table_with(target: DecisionTarget, existing: Decision | None, rows: list[DecisionRow],

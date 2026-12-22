@@ -8,6 +8,7 @@ import sqlalchemy as sa
 import yaml
 from comeni_ai import ModelAccess
 from comeni_core.artifact.pipeline import Pipeline
+from comeni_core.logic.condition import When
 from mendel_api.db import session_scope
 from mendel_api.models import AiInvocation
 from mendel_api.services import registry, rules_ai
@@ -148,7 +149,7 @@ def test_a_learned_rows_citation_does_not_reach_the_model():
     existing = next(d for d in registry.stack().rules.decisions
                     if d.key() == "implementation:alignment")
     learned = existing.model_copy(update={"rows": [*existing.rows, existing.rows[0].model_copy(
-        update={"when": {"paired": False, "read_length": "absent"},
+        update={"when": When.parse({"paired": False, "read_length": "absent"}),
                 "cite": "kept pipelines kept0secret, decision alignment.bam"})]})
     cases = _cases([({"paired": True}, HISAT2)] * 3)
     model = Model({"rows": [_row({"paired": True}, HISAT2)], "why": "paired"})
@@ -163,7 +164,9 @@ def test_a_malformed_test_is_sent_back_not_raised():
     cases = _cases([({"paired": True}, HISAT2)] * 3)
     bad = {"rows": [_row({"paired": {"in": 5}}, HISAT2)], "why": "x"}
     rows, _, _, problems = _ask(cases, Model(bad, bad))
-    assert rows == [] and problems and problems[0].startswith("row 1 cannot be evaluated")
+    # Read when the row is made (audit 4, X2): refused as no rule row, with its code.
+    assert rows == [] and problems and problems[0].startswith("row 1 is not a rule row")
+    assert "MD0305" in problems[0]
 
 
 def test_a_then_of_one_is_not_the_legal_answer_true():

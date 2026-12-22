@@ -8,7 +8,7 @@ from comeni_core.declared.registry import Registry
 from comeni_core.declared.vocabulary import Vocabulary
 from mendel_resolver.goal import Goal
 from mendel_resolver.premises import Premise, PremiseOrigin
-from mendel_resolver.rules import RuleTable, RuleValidationError, _comparison
+from mendel_resolver.rules import RuleTable, RuleValidationError
 from pydantic import ValidationError
 
 _KIND_OF_DIR = {
@@ -183,8 +183,10 @@ decisions:
 
 
 def test_a_comparison_with_a_non_numeric_operand_is_refused():
-    with pytest.raises(RuleValidationError, match="not a number"):
-        _comparison(">= many")
+    from comeni_core.logic.condition import ConditionError, expectation
+
+    with pytest.raises(ConditionError, match="MD0350.*not a number"):
+        expectation(">= many")
 
 
 def test_a_rule_for_a_parameter_no_contract_declares_will_not_load(world):
@@ -1334,3 +1336,52 @@ def test_premises_read_expand_derivations_transitively_once_each():
     assert [p.id for p in _premises_read(row, premises)] == ["a", "b", "c"]
     premises["b"] = premise("b", "missing")  # a source with no premise adds nothing
     assert [p.id for p in _premises_read(row, premises)] == ["a", "b", "c"]
+
+
+# ── a condition read once, when its rule loads (audit 4, X2) ──────────────────────────────────
+
+
+def test_a_word_comparison_is_refused_at_load(world):
+    body = """
+version: 1
+decisions:
+  - decides: {effect: param, of: quantification, name: strandedness}
+    rows:
+      - {when: {strandedness: "< beta"}, then: 1, cite: "a fixture"}
+"""
+    with pytest.raises(RuleValidationError, match="(?s)MD0350.*r.yml.*decision.*strandedness"):
+        _rules(world, body)
+
+
+def test_not_with_in_is_refused_at_load(world):
+    body = """
+version: 1
+decisions:
+  - decides: {effect: param, of: quantification, name: strandedness}
+    rows:
+      - {when: {strandedness: {not: forward, in: [reverse]}}, then: 1, cite: "a fixture"}
+"""
+    with pytest.raises(RuleValidationError, match="MD0305"):
+        _rules(world, body)
+
+
+def test_a_derived_integer_with_a_decimal_boundary_is_refused(world):
+    body = """
+version: 1
+derives:
+  - {fact: s_level, kind: integer, source: read_length, transform: [{op: at_most, by: 2}],
+     cite: "a fixture"}
+decisions:
+  - decides: {effect: param, of: quantification, name: strandedness}
+    rows:
+      - {when: {s_level: ">= 70.5"}, then: 1, cite: "a fixture"}
+"""
+    with pytest.raises(RuleValidationError, match="(?s)MD0310.*s_level.*whole number"):
+        _rules(world, body)
+
+
+def test_a_rule_row_dumps_as_written():
+    from mendel_resolver.rules.format import DecisionRow
+
+    row = DecisionRow.model_validate({"when": {"n": ">= 70.0"}, "then": 1})
+    assert row.model_dump(mode="json")["when"] == {"n": ">= 70.0"}

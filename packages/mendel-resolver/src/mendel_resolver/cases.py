@@ -14,7 +14,7 @@ from comeni_core.declared.measurement import MeasurementKind, MeasurementRegistr
 from comeni_core.diagnostics import coded
 from comeni_core.logic.when import Fact, matches
 
-from mendel_resolver.rules.format import Decision, DecisionRow, _comparison
+from mendel_resolver.rules.format import Decision, DecisionRow
 
 
 class _Undetermined:
@@ -51,14 +51,7 @@ def _points(fact: str, rows: Sequence[DecisionRow], measurements: MeasurementReg
         return None
     cuts: set[float] = set()
     for expected in tested:
-        comparison = _comparison(expected)
-        if comparison is not None:
-            cuts.add(comparison[1])
-            continue
-        # `{in: [...]}` and `{not: x}` cut the line at each value they name.
-        named = (expected.get("in", []) if isinstance(expected, dict) and "in" in expected
-                 else [expected.get("not")] if isinstance(expected, dict) else [expected])
-        cuts |= {float(v) for v in named if isinstance(v, int | float) and not isinstance(v, bool)}
+        cuts |= set(expected.cuts())
     declared = measurements.get(fact) if fact in measurements.ids() else None
     return fact_kind(kind).points(sorted(cuts), declared.values if declared else None,
                                   bool(declared and declared.extensible))

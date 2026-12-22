@@ -23,17 +23,15 @@ from comeni_core.declared.inspection import InspectionCatalogue
 from comeni_core.declared.measurement import MeasurementRegistry
 from comeni_core.declared.registry import Registry
 from comeni_core.goal.asked import Goal
-from comeni_core.logic.when import ABSENT, PRESENT, matches
+from comeni_core.logic.condition import When
 from comeni_core.plan.at_run import (
     AtRun,
-    AtRunCondition,
     AtRunFact,
     AtRunFallback,
     AtRunOp,
     AtRunRow,
     AtRunSource,
     AtRunStep,
-    AtRunTest,
 )
 from comeni_core.plan.ir import PipelineIR
 from comeni_core.plan.tiers import Grain
@@ -42,7 +40,7 @@ from comeni_core.spell.routes import Via
 from mendel_resolver.cases import _hits, cases, overlapping
 from mendel_resolver.measure_steps import steps_for
 from mendel_resolver.rules import Derivation, RuleTable
-from mendel_resolver.rules.format import Decision, Effect, FactRef, _comparison
+from mendel_resolver.rules.format import Decision, Effect, FactRef
 from mendel_resolver.rules.table import _visible
 
 AT_RUN_STOP = "!stop"
@@ -319,23 +317,6 @@ def _measurable(fact: str, node_id: str, lineage: dict[str, set[str]], registry:
             and bool(registry.producers_of(f"measurement.{fact}", frozenset())))
 
 
-def _spelled(expected) -> tuple[AtRunTest, list]:
-    """A row's expectation on one fact, in the closed tests."""
-    if expected == ABSENT:
-        return AtRunTest.ABSENT, []
-    if expected == PRESENT:
-        return AtRunTest.PRESENT, []
-    if isinstance(expected, dict):
-        if "not" in expected:
-            return AtRunTest.NE, [expected["not"]]
-        return AtRunTest.IN, list(expected["in"])
-    comparison = _comparison(expected)
-    if comparison is not None:
-        symbol, literal = comparison
-        return AtRunTest(symbol), [literal]
-    return AtRunTest.EQ, [expected]
-
-
 def rows_of(decision: Decision, facts: set[str], premises: dict, rules: RuleTable,
             measurements: MeasurementRegistry) -> list[AtRunRow] | None:
     """The decision's rows with every known fact substituted and a condition kept on each of
@@ -348,10 +329,9 @@ def rows_of(decision: Decision, facts: set[str], premises: dict, rules: RuleTabl
         conditions, keep = [], True
         for key, expected in row.when.items():
             if key in facts:
-                test, operand = _spelled(expected)
-                conditions.append(AtRunCondition(fact=key, test=test, operand=operand))
+                conditions.append(expected.at_run(key))
             elif key in visible:
-                if not matches({key: expected}, visible):
+                if not When({key: expected}).matches(visible):
                     keep = False
                     break
             else:

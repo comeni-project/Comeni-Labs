@@ -6,7 +6,7 @@ read derivations from other files and overlays may extend declared domains.
 """
 
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from itertools import product
 from pathlib import Path
 
@@ -28,7 +28,6 @@ from mendel_resolver.rules.format import (
     Effect,
     FactRef,
     RuleValidationError,
-    _comparison,
 )
 
 """The measurement kinds a `>=`-style comparison is meaningful over.
@@ -342,11 +341,10 @@ def _uncovered_interval(rows: Sequence[DecisionRow]) -> str | None:
         if not row.when:
             return None  # a catch-all covers everything that is left
         expected = next(iter(row.when.values()))
-        comparison = _comparison(expected)
-        if comparison is None:
+        symbol = getattr(expected, "op", None)  # until one coverage algorithm (plan 1, Task 9)
+        if symbol is None:
             return None  # an equality test over an ordered kind: not a partition claim
-        symbol, literal = comparison
-        (lower if symbol in (">=", ">") else upper).append(literal)
+        (lower if symbol in (">=", ">") else upper).append(expected.literal)
     if not lower and not upper:
         return None
     if not upper:
@@ -363,18 +361,8 @@ def _uncovered_values(rows: Sequence[DecisionRow], measurement) -> str | None:
     """Which of an enum's values no row matches, or `None` if the rows cover them all."""
     if any(not row.when for row in rows):
         return None
-    covered: set = set()
-    for row in rows:
-        expected = next(iter(row.when.values()))
-        # `{in: [...]}` and `{not: x}` name sets of values, not one (a dict is no set member).
-        if isinstance(expected, dict) and "in" in expected:
-            covered |= set(expected["in"])
-        elif isinstance(expected, dict) and "not" in expected:
-            covered |= {v for v in measurement.values if v != expected["not"]}
-        elif expected == "present":
-            covered |= set(measurement.values)
-        elif not isinstance(expected, dict):
-            covered.add(expected)
+    firsts = [next(iter(row.when.values())) for row in rows]
+    covered = {v for v in measurement.values if any(e.holds(v) for e in firsts)}
     missing = [value for value in measurement.values if value not in covered]
     return ", ".join(missing) if missing else None
 
@@ -467,6 +455,7 @@ def _check_when(
     *,
     measurements: MeasurementRegistry,
     facts: set[str],
+    derived_kinds: Mapping[str, MeasurementKind] | None = None,
 ) -> None:
     """Every `when` key names a premise something can supply, and reads it sensibly.
 
@@ -490,22 +479,11 @@ def _check_when(
                     f"  Derived facts: {', '.join(derived) or '(none)'}\n"
                     f"  Goal facts: {', '.join(sorted(GOAL_FACTS))}")
                 )
-            if expected in ("absent", "present") or fact not in measurements.ids():
-                continue
-            measurement = measurements.get(fact)
-            comparison = _comparison(expected)
-            if (comparison is not None and fact_kind(measurement.kind).whole
-                    and not float(comparison[1]).is_integer()):
-                raise RuleValidationError(
-                    coded("MD0310", f"{where}\n"
-                    f"  {fact!r} is an integer, so {expected!r} names a boundary no value can "
-                    f"sit on — write a whole number."))
-            if comparison is not None and not fact_kind(measurement.kind).ordered:
-                raise RuleValidationError(
-                    coded("MD0310", f"{where}\n"
-                    f"  {fact!r} is an {measurement.kind}, so it can only be compared with\n"
-                    f"  equality, `in` or `not` — never {expected!r}.")
-                )
+            kind = (measurements.get(fact).kind if fact in measurements.ids()
+                    else (derived_kinds or {}).get(fact))
+            reason = expected.refusal(fact_kind(kind)) if kind is not None else None
+            if reason is not None:
+                raise RuleValidationError(coded("MD0310", f"{where}\n  {fact!r} {reason}"))
 
 
 def check_table(decision: Decision, *, measurements: MeasurementRegistry,
@@ -563,7 +541,7 @@ def check_table(decision: Decision, *, measurements: MeasurementRegistry,
             # A catch-all decides when a fact is not known, which no case here models; a row
             # testing presence is about knowing, too. Neither is judged dead.
             if (n in first_for or not row.when
-                    or any(v in ("absent", "present") for v in row.when.values())):
+                    or any(v.about_presence() for v in row.when.values())):
                 continue
             findings.append(coded("MD0323", f"{where}\n  row {n + 1} is first for no case: "
                                   "the rows above it already match everything it would, so "

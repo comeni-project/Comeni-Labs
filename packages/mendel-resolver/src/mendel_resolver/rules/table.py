@@ -33,10 +33,9 @@ from comeni_core.declared.registry import Registry
 from comeni_core.declared.vocabulary import Vocabulary
 from comeni_core.diagnostics import coded
 from comeni_core.goal.premise import GOAL_FACTS, PremiseRecord
-from comeni_core.logic.condition import ConditionError, When
 from comeni_core.logic.when import matches, tier_of_row
 from comeni_core.plan.tiers import Tier
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from mendel_resolver.rules.format import (
     Decision,
@@ -111,19 +110,12 @@ class RuleTable(BaseModel):
         def parse(path: Path) -> list[Derivation | Decision]:
             data = yaml_strict.load(path) or {}
             found: list[Derivation | Decision] = [
-                Derivation.model_validate(raw) for raw in data.get("derives", [])
+                _read(Derivation, raw, path) for raw in data.get("derives", [])
             ]
             # Check duplicates within one file; later layers may replace a block by key.
             seen: dict[str, str] = {}
             for raw in data.get("decisions", []):
-                decision = Decision.model_validate(raw)
-                try:
-                    _check_conditions(decision)
-                except ConditionError as refused:
-                    # A condition that cannot be read is refused naming its file and decision.
-                    code, _, said = str(refused).partition(": ")
-                    raise RuleValidationError(f"{code}: {path}, decision {decision.key()}\n"
-                                              f"  {said}") from None
+                decision = _read(Decision, raw, path)
                 _validate(
                     decision,
                     path,
@@ -208,19 +200,15 @@ class RuleTable(BaseModel):
         """
         facts = set(measurements.ids()) | set(GOAL_FACTS)
         facts |= {derivation.fact for derivation in self.derivations}
+        kinds = {d.fact: d.kind for d in self.derivations if d.kind is not None}
         for derivation in self.derivations:
-            _check_when(
-                derivation.rows,
-                f"derivation {derivation.fact!r}",
-                measurements=measurements,
-                facts=facts,
-            )
+            _check_when(derivation.rows, f"derivation {derivation.fact!r}",
+                        measurements=measurements, facts=facts, derived_kinds=kinds)
         self._no_target_is_decided_twice()
         for decision in self.decisions:
             where = f"decision {decision.key()}"
-            _check_when(
-                decision.rows, where, measurements=measurements, facts=facts
-            )
+            _check_when(decision.rows, where, measurements=measurements, facts=facts,
+                        derived_kinds=kinds)
             for row in decision.rows:
                 if isinstance(row.then, FactRef) and row.then.fact not in facts:
                     raise RuleValidationError(coded(
@@ -487,7 +475,18 @@ def _applies_to(pin: Pin, contract_id: str | None) -> bool:
     return not narrowed or contract_id is None or contract_id in narrowed
 
 
-def _check_conditions(decision: Decision) -> None:
-    """Every row's `when` read once (`When.parse`): a malformed condition stops the load."""
-    for row in decision.rows:
-        When.parse(row.when)
+def _read(model, raw, path):
+    """One block of a rule file, read; a refusal names the file and the block, with the first
+    error's own message (a malformed condition keeps its code: MD0305, MD0350)."""
+    try:
+        return model.model_validate(raw)
+    except ValidationError as refused:
+        first = refused.errors()[0]
+        said = str(first.get("ctx", {}).get("error") or first["msg"])
+        decides = raw.get("decides") if isinstance(raw, dict) else None
+        block = (f"decision {decides}" if decides is not None
+                 else f"derivation {raw.get('fact') if isinstance(raw, dict) else raw}")
+        code, sep, rest = said.partition(": ")
+        if sep and code[:2] == "MD" and code[2:].isdigit():
+            raise RuleValidationError(f"{code}: {path}, {block}\n  {rest}") from None
+        raise RuleValidationError(f"{path}, {block}: {said}") from None

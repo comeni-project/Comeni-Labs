@@ -239,14 +239,24 @@ def test_a_new_row_is_narrowed_to_where_the_existing_rows_missed():
 # ---------------- review fixes ----------------
 
 
-def test_a_malformed_test_is_a_problem_not_a_crash():
-    """Review I1: `{"in": 5}` validates as a predicate and raises when evaluated."""
-    cases = _cases([(f"p{n}", {"organism": "human"}, STAR) for n in range(3)])
-    new = _rows(({"organism": {"in": 5}}, STAR))
-    table = table_with(ALIGNMENT, None, new, "c")
-    problems = judge(table, new, cases)
-    assert problems and "row 1" in problems[0]
-    assert replay(table, new, cases) == []
+def test_a_malformed_test_cannot_be_proposed():
+    """Review I1: `{"in": 5}` validated as a predicate and raised when evaluated. A condition is
+    now read when its row is made (audit 4, X2), so a malformed one is refused there."""
+    from pydantic import ValidationError
+
+    with pytest.raises(ValidationError, match="MD0305"):
+        _rows(({"organism": {"in": 5}}, STAR))
+
+
+def test_a_row_widened_with_absent_facts_still_matches():
+    """A proposed row widened with `absent` facts stays a parsed condition (review C4: it was a
+    plain dict once `model_copy` skipped validation)."""
+    from comeni_core.logic.condition import When
+
+    widened = _rows(({"paired": True}, STAR))[0].model_copy(
+        update={"when": When.parse({"paired": True}).extended({"read_length": "absent"})})
+    assert isinstance(widened.when, When)
+    assert widened.model_dump(mode="json")["when"] == {"paired": True, "read_length": "absent"}
 
 
 def test_a_unique_table_is_not_appended_to():

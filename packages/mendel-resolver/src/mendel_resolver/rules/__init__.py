@@ -21,12 +21,8 @@ from mendel_resolver.rules.format import (
     Effect,
     Fired,
     Pin,
-    Predicate,
     RuleValidationError,
     Transform,
-)
-from mendel_resolver.rules.format import (
-    _comparison as _comparison,
 )
 from mendel_resolver.rules.table import RuleTable
 from mendel_resolver.rules.validate import _computed_over as _computed_over
@@ -40,7 +36,6 @@ __all__ = [
     "Effect",
     "Fired",
     "Pin",
-    "Predicate",
     "RuleTable",
     "RuleValidationError",
     "Transform",
