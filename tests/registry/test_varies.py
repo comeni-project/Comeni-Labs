@@ -2,6 +2,7 @@
 
 import pytest
 from comeni_core.goal.asked import Goal
+from comeni_core.logic.condition import PredicateError, When
 from mendel_resolver import layers
 from support.paths import ROOT
 
@@ -43,14 +44,13 @@ def test_samples_that_disagree_on_a_meta_fact_must_say_it_varies():
 
 def test_an_equality_test_on_a_list_is_refused():
     """A list is several samples; `== true` over it has no one answer (Task 2 review)."""
-    from comeni_core.logic.when import PredicateError, matches
 
     class Seen:
         value = [True, False]
 
     for expected in (True, {"not": True}, {"in": [True]}):
         with pytest.raises(PredicateError, match="MD0312"):
-            matches({"paired": expected}, {"paired": Seen()})
+            When.parse({"paired": expected}).matches({"paired": Seen()})
 
 
 def test_describes_must_name_a_declared_type(tmp_path):
@@ -68,12 +68,12 @@ def test_describes_must_name_a_declared_type(tmp_path):
 def test_the_goals_required_states_keep_their_plain_meaning():
     """`required_states` is a list by shape, not several samples (Task 3 review): a rule
     reading it is not refused."""
-    from comeni_core.logic.when import matches
 
     class States:
         value = ["gene_level"]
 
-    assert matches({"required_states": "transcript_level"}, {"required_states": States()}) is False
+    assert When.parse({"required_states": "transcript_level"}).matches(
+        {"required_states": States()}) is False
 
 
 def test_a_contract_reading_no_per_sample_fact_is_refused(tmp_path):

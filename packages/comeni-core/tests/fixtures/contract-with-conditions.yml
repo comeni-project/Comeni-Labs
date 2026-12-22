@@ -1,0 +1,110 @@
+declares: contract
+id: test/conditions@1.0.0
+nf_process: QUAST
+nf_include: modules/nf-core/quast/main
+consumes:
+- name: consensus
+  type_id: assembly.fasta
+  state_required_conventional: []
+  state_preferred: []
+  prefer: []
+  select:
+    status: tumor
+- name: fasta
+  type_id: genome.fasta
+  state_required_conventional: []
+  state_preferred: []
+  prefer: []
+  required: false
+- name: gff
+  type_id: annotation.gff
+  state_required_conventional: []
+  state_preferred: []
+  prefer: []
+  required: false
+produces:
+- name: results
+  type_id: qc.report::assembly
+  format:
+  - folder
+- name: tsv
+  type_id: qc.report::assembly
+  format:
+  - tsv
+- name: misassemblies
+  type_id: qc.report::assembly
+  format:
+  - tsv
+  produced_when:
+    given.fasta: present
+- name: unaligned
+  type_id: qc.report::assembly
+  format:
+  - tsv
+  produced_when:
+    given.fasta: present
+params:
+- name: prefix
+  explain: The name given to each assembly's report folder and files.
+  because: main.nf reads task.ext.prefix and falls back to meta.id; this value names
+    the output directory and report files.
+  via: ext
+  key: prefix
+- name: mode
+  via: ext
+  key: args
+  because: a fixture setting
+  domain:
+    kind: enum
+    values:
+    - fast
+    - slow
+    - exact
+  template: --mode {value}
+roles:
+- qc_per_sample
+priority_because: Neutral priority; the approved competition answer requests no selection
+  rule.
+container: community.wave.seqera.io/library/quast:5.3.0--755a216045b6dbdd@sha256:56433b1d2dc61ff2d01357af17223793f0a98b9317af99069b0211cfa2d21edb
+nf_inputs:
+- ports:
+  - consensus
+- ports:
+  - fasta
+  absent: 2
+- ports:
+  - gff
+  absent: 2
+ext_args:
+  because: main.nf defaults task.ext.args to an empty string. No additional command-line
+    options are required; reference, features, threads, output directory and assemblies
+    are already wired by the module.
+constraints:
+- when:
+    param.mode:
+      in:
+      - fast
+      - slow
+    given.fasta: present
+  requires:
+  - gff
+  because: 'a fixture: a fast run needs the annotation'
+- when:
+    param.mode:
+      not: exact
+  forbids:
+  - gff
+  because: 'a fixture: exact runs read no annotation'
+provenance:
+  source: forge
+  drafted_by: ai
+  approved_by: unknown
+  approved_at: '2026-11-07'
+groups:
+- kind: any_of
+  members:
+  - fasta
+  - gff
+  when:
+    param.mode: fast
+  because: 'a fixture: fast needs one reference'

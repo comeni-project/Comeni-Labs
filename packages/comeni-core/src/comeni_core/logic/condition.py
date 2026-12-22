@@ -14,7 +14,7 @@ a file saves back exactly what it loaded and no digest moves.
 import operator
 from abc import ABC, abstractmethod
 from collections.abc import Mapping
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar, Protocol
 
 from pydantic_core import core_schema
 
@@ -26,6 +26,13 @@ from comeni_core.spell.marks import ParamValue
 
 if TYPE_CHECKING:
     from comeni_core.declared.fact_kinds import FactKind
+
+
+class Fact(Protocol):
+    """One fact a condition reads. Only its value matters here; provenance is the caller's."""
+
+    @property
+    def value(self) -> Any: ...
 
 
 class PredicateError(ValueError):
@@ -91,6 +98,10 @@ class Expectation(ABC):
         """The values it names."""
         return []
 
+    def one_value(self) -> bool:
+        """It asks for exactly one value (equality)."""
+        return False
+
     def cuts(self) -> list[float]:
         """Where it divides an ordered line of values."""
         return [float(v) for v in self.literals() if _number(v)]
@@ -105,6 +116,14 @@ class Expectation(ABC):
 
     def words(self) -> str:
         return str(self.source)
+
+    def shown(self) -> str:
+        """What it asks of the value, in a few words: `true`, `one of a, b`, `not x`."""
+        return str(self.source)
+
+    def as_type(self) -> str:
+        """It as a test on the type connected to an input: ` as x`, ` as one of …`, ` not as x`."""
+        return f" as {self.source}"
 
     def __str__(self) -> str:
         return str(self.source)
@@ -198,6 +217,12 @@ class Not(Expectation):
     def words(self):
         return f"is not {self.value}"
 
+    def shown(self):
+        return f"not {self.value}"
+
+    def as_type(self):
+        return f" not as {self.value}"
+
 
 class In(Expectation):
     """`{in: [a, b]}`: the fact's value is one of these."""
@@ -228,6 +253,12 @@ class In(Expectation):
 
     def words(self):
         return f"is one of {', '.join(map(str, self.values))}"
+
+    def shown(self):
+        return f"one of {', '.join(map(str, self.values))}"
+
+    def as_type(self):
+        return f" as one of {', '.join(map(str, self.values))}"
 
 
 class Compare(Expectation):
@@ -265,6 +296,10 @@ class Compare(Expectation):
     def literals(self):
         return [self.literal]
 
+    def probes(self):
+        whole = int(self.literal) if float(self.literal).is_integer() else self.literal
+        return [whole - 1, whole, whole + 1]
+
     def refusal(self, kind):
         if not kind.ordered:
             return (f"{self.source!r} compares, and a {kind.kind} fact has no order: test it "
@@ -277,6 +312,9 @@ class Compare(Expectation):
 
 class Equals(Expectation):
     """A value: the fact's value is exactly this."""
+
+    def one_value(self):
+        return True
 
     def __init__(self, source: object) -> None:
         self.source = source
@@ -301,7 +339,11 @@ class Equals(Expectation):
         return [self.source]
 
     def words(self):
-        return f"is {self.source}"
+        return f"is {self.shown()}"
+
+    def shown(self):
+        return {True: "true", False: "false"}.get(self.source, str(self.source)) \
+            if isinstance(self.source, bool) else str(self.source)
 
 
 EXPECTATIONS: tuple[type[Expectation], ...] = (Absent, Present, Not, In, Compare, Equals)

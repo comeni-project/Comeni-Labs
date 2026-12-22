@@ -23,6 +23,7 @@ from comeni_core.declared.measurement import MeasurementKind
 from comeni_core.declared.signature import states_in_type
 from comeni_core.declared.vocabulary import Vocabulary
 from comeni_core.diagnostics import coded
+from comeni_core.logic.condition import When
 from comeni_core.plan.tiers import Grain
 from comeni_core.spell.directives import LEGAL_DIRECTIVES, NEXTFLOW_VERSION, UNIT_TEMPLATES
 from comeni_core.spell.marks import (
@@ -33,7 +34,6 @@ from comeni_core.spell.marks import (
     NfIdentifier,
     NfPath,
     NfTemplate,
-    ParamValue,
     PortName,
     RoleName,
     TypeId,
@@ -101,10 +101,22 @@ class InputPort(BaseModel):
     """One invocation takes every item of a finer grain at once, gathered with `.collect()`:
     MultiQC reads every sample's report in one run. Declared with `grain: study`, since a sample
     has nothing finer to gather until units and parts arrive (per-sample design, Goal A)."""
-    select: dict[MeasurementId, ParamValue] | None = Field(default=None,
-                                                           exclude_if=lambda s: s is None)
+    select: When | None = Field(default=None, exclude_if=lambda s: s is None)
     """Only the samples whose facts meet these conditions, written as a rule's `when`: a tumour
     port selects `{status: tumor}`, a ChIP port `{control: present}` (#466)."""
+
+    @field_validator("select")
+    @classmethod
+    def _selects_by_presence_or_value(cls, select: When | None) -> When | None:
+        """A port selects samples by a fact's presence or one value, as it always has: its keys
+        are measurement ids, its tests `present`, `absent` or a value (#466)."""
+        for fact, test in (select or When()).items():
+            if not fact.isidentifier() or fact != fact.lower():
+                raise ValueError(f"select: {fact!r} is not a measurement id")
+            if not (test.about_presence() or test.one_value()):
+                raise ValueError(f"select: {fact}: {test.source!r} — a port selects by a fact's "
+                                 "presence or one value")
+        return select
     by: MeasurementId | None = Field(default=None, exclude_if=lambda by: by is None)
     """With `many`, gather per value of this key rather than over the study (#466): a
     co-assembler reads every sample of one group in one call. The key comes from each
@@ -207,7 +219,7 @@ class OutputPort(BaseModel):
     """The file formats it writes, as `main.nf` says (`tsv`; `folder` for a directory). Shown
     to people and checked against the module; it takes no part in matching, so tools writing
     the same content in different layouts stay interchangeable."""
-    produced_when: dict[str, Any] | None = None
+    produced_when: When | None = None
     """When the process writes this output (#460): `None` is always, otherwise a `when` over
     `given.<input>` and `param.<name>` facts. QUAST's misassemblies exist only with a reference."""
     fans_out: Grain | None = Field(default=None, exclude_if=lambda grain: grain is None)
@@ -492,7 +504,7 @@ class ConstraintRow(BaseModel):
 
     model_config = _NO_EXTRAS
 
-    when: dict[str, Any] = Field(default_factory=dict)
+    when: When = Field(default_factory=When)
     """A condition over `given.<port>` and `param.<name>` facts, in rules' `when` syntax."""
     requires: list[str] = Field(default_factory=list)
     forbids: list[str] = Field(default_factory=list)
@@ -522,25 +534,26 @@ class Group(BaseModel):
 
     kind: GroupKind
     members: list[str] = Field(min_length=2)
-    when: dict[str, Any] = Field(default_factory=dict)
+    when: When = Field(default_factory=When)
     because: str = Field(min_length=1)
 
 
-def _when_keys(when: dict[str, Any], ports: dict[str, set[str]], params: set[str]) -> list[str]:
+def _when_keys(when: When, ports: dict[str, set[str]], params: set[str]) -> list[str]:
     """The keys of a contract's `when` that name nothing in it. A condition reads
     `given.<port>`, `param.<name>`, `type.<port>`, the type connected to a port (#464), and
     `fact.<measurement>`, a fact each sample has (#466); `ports` maps each port to the types it
     accepts."""
     wrong = []
-    for key, value in when.items():
+    for key, test in when.items():
         space, _, name = key.partition(".")
-        if space == "given" and name in ports and value not in ("present", "absent"):
-            wrong.append(f"{key}: {value!r} (an input is `present` or `absent`)")
+        if space == "given" and name in ports and not test.about_presence():
+            wrong.append(f"{key}: {test.source!r} (an input is `present` or `absent`)")
         elif space == "type" and name in ports:
-            named = _types_named(value)
+            named = _types_named(test)
             accepted = ports[name]
-            if named is None or not named or not named <= accepted:
-                wrong.append(f"{key}: {value!r} (`{name}` accepts {', '.join(sorted(accepted))})")
+            if not named or not named <= accepted:
+                wrong.append(f"{key}: {test.source!r} (`{name}` accepts "
+                             f"{', '.join(sorted(accepted))})")
         elif space == "fact" and name.isidentifier():
             # A per-sample fact (#466): which measurement it names is checked at load, where
             # the measurements are known (MD0336).
@@ -550,16 +563,12 @@ def _when_keys(when: dict[str, Any], ports: dict[str, set[str]], params: set[str
     return wrong
 
 
-def _types_named(value: Any) -> set[str] | None:
-    """The type ids a `type.<port>` condition names: one id, `{in: [...]}` or `{not: id}`."""
-    if isinstance(value, str) and value not in ("present", "absent") and " " not in value:
-        return {value}
-    if isinstance(value, dict) and len(value) == 1:
-        if isinstance(value.get("in"), list) and all(isinstance(v, str) for v in value["in"]):
-            return set(value["in"])
-        if isinstance(value.get("not"), str):
-            return {value["not"]}
-    return None
+def _types_named(test) -> set[str]:
+    """The type ids a `type.<port>` condition names (one id, `{in: [...]}`, `{not: id}`); empty
+    for a test that names none, such as `present` or a comparison."""
+    named = test.literals()
+    return {v for v in named if isinstance(v, str) and " " not in v} \
+        if named and all(isinstance(v, str) for v in named) else set()
 
 
 def accepted_types(port: "InputPort") -> set[str]:
@@ -637,7 +646,7 @@ class ModuleContract(BaseModel):
         clauses = [("a constraint row", r.when, [*r.requires, *r.forbids])
                    for r in self.constraints]
         clauses += [(f"a {g.kind} group", g.when, g.members) for g in self.groups]
-        clauses += [(f"output {o.name!r}", o.produced_when or {}, []) for o in self.produces]
+        clauses += [(f"output {o.name!r}", o.produced_when or When(), []) for o in self.produces]
         for where, when, names in clauses:
             unknown = _when_keys(when, accepts, params)
             unknown += [n for n in names if n not in ports | params]

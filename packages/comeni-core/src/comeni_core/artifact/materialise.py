@@ -57,7 +57,6 @@ from comeni_core.plan.at_run import (
     AtRunRow,
     AtRunSource,
     SampleRule,
-    condition_of,
 )
 from comeni_core.plan.ir import IREdge, IRNode, PipelineIR, ResolvedValue
 from comeni_core.plan.tiers import Grain, InputForm, Tier, ValueSource
@@ -471,9 +470,7 @@ def _tables(channels: list[Channel], steps: list[Step], ir: PipelineIR, registry
 
 def _select(port) -> list:
     """A port's selection, in the closed tests a run-time lookup uses (#466). Sorted by fact."""
-    from comeni_core.plan.at_run import condition_of
-
-    return [condition_of(fact, expected) for fact, expected in sorted((port.select or {}).items())]
+    return port.select.at_run() if port.select is not None else []
 
 
 def _optional_channels(
@@ -623,8 +620,7 @@ def _per_sample(contract: ModuleContract, node: IRNode, settings: list[Setting],
             continue
         if any(f not in sources for f in read):
             continue
-        when = sorted((condition_of(k.partition(".")[2], v) for k, v in row.when.items()
-                       if k.startswith("fact.")), key=lambda c: c.fact)
+        when = row.when.at_run(prefix="fact.")
         stops = list(row.requires)
         for name in row.forbids:
             setting = by_name.get(name)

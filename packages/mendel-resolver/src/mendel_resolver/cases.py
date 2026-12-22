@@ -12,7 +12,7 @@ from itertools import product
 from comeni_core.declared.fact_kinds import OVERLAY_VALUE, fact_kind
 from comeni_core.declared.measurement import MeasurementKind, MeasurementRegistry
 from comeni_core.diagnostics import coded
-from comeni_core.logic.when import Fact, matches
+from comeni_core.logic.condition import Fact, When
 
 from mendel_resolver.rules.format import Decision, DecisionRow
 
@@ -93,7 +93,7 @@ def _seen(case: Mapping[str, object], known: Mapping[str, Fact]) -> dict[str, ob
 def _hits(decision: Decision, case: Mapping[str, object], known: Mapping[str, Fact]
           ) -> list[int]:
     seen = _seen(case, known)
-    return [n for n, row in enumerate(decision.rows) if matches(row.when, seen)]
+    return [n for n, row in enumerate(decision.rows) if When.parse(row.when).matches(seen)]
 
 
 def _disjoint(unknown: Sequence[str], known: Mapping[str, Fact]) -> None:

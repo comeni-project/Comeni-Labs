@@ -27,7 +27,7 @@ from comeni_core.declared.contract import (
 )
 from comeni_core.declared.fact_kinds import fact_kind
 from comeni_core.diagnostics import coded
-from comeni_core.logic.when import PRESENT, matches
+from comeni_core.logic.condition import PRESENT, When, expectation
 
 
 class Setup(BaseModel):
@@ -91,11 +91,7 @@ def rows_of(contract: ModuleContract) -> list[ConstraintRow]:
 def as_type(value: Any) -> str:
     """How a test on the connected type reads after the input's name: ` as alignment.cram`,
     ` as one of …`, ` not as …` (#464). Shared with the step card's words."""
-    if isinstance(value, dict) and "in" in value:
-        return f" as one of {', '.join(value['in'])}"
-    if isinstance(value, dict) and "not" in value:
-        return f" not as {value['not']}"
-    return f" as {value}"
+    return expectation(value).as_type()
 
 
 def setup_of(contract: ModuleContract, node: Any, types: dict[str, str] | None = None) -> "Setup":
@@ -116,12 +112,12 @@ def setup_of(contract: ModuleContract, node: Any, types: dict[str, str] | None =
 def condition_words(when: dict[str, Any]) -> str:
     """A condition in a few words: `{given.fasta: present}` reads "fasta", `{param.mode: fast}`
     "mode = fast", and `{type.reads: alignment.cram}` "reads as alignment.cram"."""
-    def one(key: str, value: Any) -> str:
+    def one(key: str, test) -> str:
         space, _, name = key.partition(".")
         if space == "type":
-            return name + as_type(value)
-        return name if space == "given" or value is True else f"{name} = {value}"
-    return " and ".join(one(k, v) for k, v in when.items())
+            return name + test.as_type()
+        return name if space == "given" or test.source is True else f"{name} = {test}"
+    return " and ".join(one(k, v) for k, v in When.parse(when).items())
 
 
 def _subject(row: ConstraintRow) -> tuple[str, str]:
@@ -140,8 +136,7 @@ def _sample(row: ConstraintRow) -> str | None:
     if not key.startswith("fact."):
         return None
     name = key.partition(".")[2]
-    shown = {True: "true", False: "false"}.get(value, value) if not isinstance(value, dict) else (
-        f"one of {', '.join(map(str, value['in']))}" if "in" in value else f"not {value['not']}")
+    shown = value.shown()
     return f"a sample whose {name} is {shown}"
 
 
@@ -227,7 +222,7 @@ def evaluate(contract: ModuleContract, setup: Setup) -> Verdict:
         applies = False
         for given in worlds:
             for sample in samples:
-                if not matches(row.when, _facts(given, setup.params, setup.types, sample)):
+                if not row.when.matches(_facts(given, setup.params, setup.types, sample)):
                     broken.append(False)
                     continue
                 applies = True
@@ -248,13 +243,14 @@ def evaluate(contract: ModuleContract, setup: Setup) -> Verdict:
     for group in contract.groups:
         if group.kind is GroupKind.ALL_OR_NONE:
             continue
-        if not matches(group.when, _facts(setup.given, setup.params, setup.types)):
+        if not When.parse(group.when).matches(_facts(setup.given, setup.params, setup.types)):
             continue
         if not any(_has(m, setup.given | setup.unknown, setup.params) for m in group.members):
             add(verdict.missing, [f"one of {', '.join(group.members)}"])
     for output in contract.produces:
         when = output.produced_when
-        if when is None or all(matches(when, _facts(g, setup.params, setup.types)) for g in worlds):
+        if when is None or all(when.matches(_facts(g, setup.params, setup.types))
+                               for g in worlds):
             verdict.produced.append(output.name)
     return verdict
 
@@ -265,24 +261,9 @@ check never reports clean over cases it did not try."""
 
 
 def _literals(expected: Any) -> list[Any]:
-    """The values a condition compares against: `{in: [...]}`, `{not: x}`, `"< 70"`, or a
-    plain value."""
-    if isinstance(expected, dict):
-        if "in" in expected:
-            return list(expected["in"])
-        return [expected.get("not")]
-    if isinstance(expected, str):
-        symbol, _, literal = expected.partition(" ")
-        if symbol in {">=", ">", "<=", "<", "==", "!="}:
-            try:
-                number = float(literal)
-            except ValueError:
-                return [literal]
-            whole = int(number) if number.is_integer() else number
-            return [whole - 1, whole, whole + 1]
-        if expected in {"present", "absent"}:
-            return []
-    return [expected]
+    """The values worth trying for a condition (`Expectation.probes`): the values it names,
+    and either side of a comparison's boundary."""
+    return expectation(expected).probes()
 
 
 def _values(param: Param, compared: list[Any]) -> list[Any]:

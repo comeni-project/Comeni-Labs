@@ -15,7 +15,7 @@ from comeni_core.logic.condition import (
     Present,
     expectation,
 )
-from comeni_core.plan.at_run import AtRunCondition, AtRunTest, condition_of
+from comeni_core.plan.at_run import AtRunCondition, AtRunTest
 
 SHAPES = [("absent", Absent), ("present", Present), ({"not": "a"}, Not), ({"in": ["a"]}, In),
           (">= 70", Compare), ("< beta", Compare), ("fast", Equals), (True, Equals), (3, Equals),
@@ -82,6 +82,20 @@ def test_presence_tests_say_so():
                                                                                        Present}
 
 
-@pytest.mark.parametrize("raw", VALID)
-def test_at_run_is_todays_spelling(raw):
-    assert expectation(raw).at_run("f") == condition_of("f", raw)
+SPELLED = [  # recorded from `condition_of` before it was removed (plan 1, Task 8)
+    ("absent", {"fact": "f", "test": "absent"}),
+    ("present", {"fact": "f", "test": "present"}),
+    ({"not": "a"}, {"fact": "f", "test": "!=", "operand": ["a"]}),
+    ({"in": ["a"]}, {"fact": "f", "test": "in", "operand": ["a"]}),
+    (">= 70", {"fact": "f", "test": ">=", "operand": [70.0]}),
+    ("fast", {"fact": "f", "test": "==", "operand": ["fast"]}),
+    (True, {"fact": "f", "test": "==", "operand": [True]}),
+    (3, {"fact": "f", "test": "==", "operand": [3]}),
+    ("alignment.cram", {"fact": "f", "test": "==", "operand": ["alignment.cram"]}),
+    ("< 70.5", {"fact": "f", "test": "<", "operand": [70.5]}),
+]
+
+
+@pytest.mark.parametrize(("raw", "spelled"), SPELLED)
+def test_at_run_is_todays_spelling(raw, spelled):
+    assert expectation(raw).at_run("f").model_dump(mode="json") == spelled

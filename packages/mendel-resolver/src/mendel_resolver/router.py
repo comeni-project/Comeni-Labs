@@ -15,7 +15,7 @@ from comeni_core.declared.registry import Registry
 from comeni_core.diagnostics import coded
 from comeni_core.goal.asked import InputState, ProducerPin, Site, SourcePin
 from comeni_core.goal.premise import PremiseRecord
-from comeni_core.logic.when import matches
+from comeni_core.logic.condition import When
 from comeni_core.plan.decision import DecisionRecord, ProducerAsked, ProducerDecision
 from comeni_core.plan.ir import InputDecider, InputRecord, Tier
 from comeni_core.plan.tiers import ValueSource
@@ -605,7 +605,7 @@ def _optional_states(goal: Goal, contract: ModuleContract, needed,
         facts = {f"given.{p}": _On(True) for p in on}
         facts.update({f"type.{p}": _On(t) for p, t in (types or {}).items() if p in on})
         for row in rows_of(contract):
-            if not matches(row.when, facts):
+            if not When.parse(row.when).matches(facts):
                 continue
             subjects = [k.partition(".")[2] for k in row.when if k.startswith("given.")]
             strongest = max((records[s].state for s in subjects if s in records),

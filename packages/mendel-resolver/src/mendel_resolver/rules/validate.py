@@ -17,7 +17,7 @@ from comeni_core.declared.measurement import MeasurementKind, MeasurementRegistr
 from comeni_core.declared.registry import Registry
 from comeni_core.diagnostics import coded
 from comeni_core.goal.premise import GOAL_FACTS
-from comeni_core.logic.when import matches, tier_of_row
+from comeni_core.logic.condition import When
 from comeni_core.plan.tiers import Grain, Tier
 
 from mendel_resolver.cases import _OTHER, CASE_BOUND, _points, _Seen
@@ -293,7 +293,7 @@ def _validate_rows(
     for index, row in enumerate(decision.rows):
         # Tier 2 is a documented default, so its output is value plus citation. A row testing
         # no premise positively earns tier 2; explanatory prose alone does not supply evidence.
-        if tier_of_row(row.when) is Tier.CONVENTION and not (row.cite or decision.cite):
+        if When.parse(row.when).tier() is Tier.CONVENTION and not (row.cite or decision.cite):
             raise RuleValidationError(
                 coded("MD0313", f"{path}, decision {target.key()}, row {index}\n"
                 f"  This row tests no premise positively, so it exits at tier 2 — a\n"
@@ -519,7 +519,7 @@ def check_table(decision: Decision, *, measurements: MeasurementRegistry,
         f in measurements.ids() and measurements.scope_of(f) is Grain.SAMPLE for f in facts)
     for case in product(*points):
         seen = {f: _Seen(v) for f, v in zip(facts, case, strict=True)}
-        hits = [n for n, row in enumerate(decision.rows) if matches(row.when, seen)]
+        hits = [n for n, row in enumerate(decision.rows) if When.parse(row.when).matches(seen)]
         if per_sample and len(hits) > 1:
             named = ", ".join(f"{f} = {v}" for f, v in zip(facts, case, strict=True))
             return [coded("MD0333", f"{where}\n  rows {hits[0] + 1} and {hits[1] + 1} both "
