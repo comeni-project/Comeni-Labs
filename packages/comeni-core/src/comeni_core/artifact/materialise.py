@@ -552,21 +552,9 @@ def _fact_cases(name: str, contract: ModuleContract, measurements: MeasurementRe
     declared = measurements.get(name)
     if (choices := fact_kind(declared.kind).choices(declared.values)) is not None:
         return [*choices, None]
-    named: set = set()
-    for row in rows_of(contract):
-        expected = row.when.get(f"fact.{name}")
-        if isinstance(expected, dict):
-            # `{in: [...]}` and `{not: x}` name their values (Task 7 review).
-            literals = expected.get("in", [expected.get("not")])
-        elif isinstance(expected, str) and " " in expected:
-            literals = [expected.partition(" ")[2]]
-        else:
-            literals = [expected]
-        for literal in literals:
-            try:
-                named.add(float(literal))
-            except (TypeError, ValueError):
-                continue
+    # The numbers the rows cut the line at (`Expectation.cuts`), each tried with either side.
+    named = {cut for row in rows_of(contract)
+             if (expected := row.when.get(f"fact.{name}")) is not None for cut in expected.cuts()}
     # One value at least, so `present` has a sample to hold for.
     return [*sorted({v + d for v in named or {0.0} for d in (-1, 0, 1)}), None]
 
