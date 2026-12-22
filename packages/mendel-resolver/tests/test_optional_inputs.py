@@ -323,9 +323,10 @@ def test_a_withheld_output_says_its_condition_in_words():
     """Issue 467: MD0608 printed `{'given.fasta': 'present'}`."""
     from types import SimpleNamespace as N
 
+    from comeni_core.declared.contract import Alternative
     from mendel_resolver.resolve import _not_withheld
 
-    alternative = N(type_id="assembly.fasta", states=frozenset())
+    alternative = Alternative(type_id="assembly.fasta")
     port = N(name="contigs", alternatives=lambda: [alternative])
     output = N(name="misassemblies", type_id="assembly.fasta", state=frozenset(),
                produced_when={"given.fasta": "present"})

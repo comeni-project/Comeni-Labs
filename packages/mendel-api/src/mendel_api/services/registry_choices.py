@@ -81,7 +81,7 @@ def read() -> Choices:
         ))
     def feeds(contract) -> list[str]:
         return [other.id for other in contracts if other.id != contract.id and any(
-            out.type_id == accepted.type_id and accepted.states <= out.state
+            accepted.accepts(out.type_id, out.state)
             for out in contract.produces for port in other.consumes
             for accepted in port.alternatives())]
 

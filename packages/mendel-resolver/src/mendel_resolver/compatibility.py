@@ -5,6 +5,7 @@ keyed by type-and-state signatures so clients can look up compatibility without 
 second rule or making a server round trip.
 """
 
+from comeni_core.declared.contract import fills
 from comeni_core.declared.signature import join
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -65,6 +66,6 @@ def index(layers: Layers) -> Compatibility:
         satisfies[key] = sorted(
             signature(in_type, in_states)
             for in_type, in_states in required
-            if in_type == out_type and in_states <= out_states
+            if fills(out_type, out_states, in_type, in_states)
         )
     return Compatibility(emits=emits, requires=requires, satisfies=satisfies)

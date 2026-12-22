@@ -1,6 +1,8 @@
 """Module contracts: what a module consumes and produces, in typed terms."""
 
 from collections import Counter
+from collections.abc import Iterable
+from collections.abc import Set as AbstractSet
 from enum import StrEnum
 from pathlib import Path
 from typing import Annotated, Any
@@ -45,6 +47,13 @@ _NO_EXTRAS = ConfigDict(extra="forbid")
 """Shared strict configuration for every model nested in a contract."""
 
 
+def fills(type_id: str, states: Iterable[str], wanted_type: str,
+          wanted_states: AbstractSet[str]) -> bool:
+    """Whether data of `type_id` in `states` fills a want of `wanted_type` in `wanted_states`:
+    the same type, and every wanted state held. **The one rule** (audit 4, X16)."""
+    return type_id == wanted_type and set(wanted_states).issubset(states)
+
+
 class Alternative(BaseModel):
     """One acceptable shape for a port: a type, and states that must all hold."""
 
@@ -61,6 +70,10 @@ class Alternative(BaseModel):
     @field_serializer("states")
     def _sorted(self, states: frozenset[str]) -> list[str]:
         return sorted(states)
+
+    def accepts(self, type_id: str, states: Iterable[str]) -> bool:
+        """Whether data of `type_id` in `states` fills this shape (`fills`)."""
+        return fills(type_id, states, self.type_id, self.states)
 
 
 class InputPort(BaseModel):

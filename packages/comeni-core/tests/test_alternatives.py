@@ -134,3 +134,12 @@ def test_alternatives_serialise_their_states_sorted():
     """Byte-identical emission: anything serialising a frozenset sorts on the way out."""
     a = Alternative(type_id="alignment.bam", states=frozenset({"indexed", "coordinate_sorted"}))
     assert a.model_dump()["states"] == ["coordinate_sorted", "indexed"]
+
+
+def test_an_alternative_accepts_its_type_with_more_states():
+    from comeni_core.declared.contract import Alternative
+
+    wanted = Alternative(type_id="a.b", states={"s"})
+    assert wanted.accepts("a.b", ["s", "t"]) is True
+    assert wanted.accepts("a.b", []) is False
+    assert wanted.accepts("a.c", ["s"]) is False

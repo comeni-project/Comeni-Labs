@@ -130,9 +130,7 @@ def _check_types(edge: DraftEdge, out: OutputPort, inp: InputPort) -> list[Findi
     """
     alternatives = inp.alternatives()
     for position, alternative in enumerate(alternatives):
-        if alternative.type_id != out.type_id:
-            continue
-        if not alternative.states <= out.state:
+        if not alternative.accepts(out.type_id, out.state):
             continue
         if position == 0:
             return _preference(edge, out, inp)

@@ -119,7 +119,7 @@ def _not_withheld(withheld: list, port: InputPort, consumer: str) -> None:
     """MD0608 when the only output that could feed `port` is one its step does not write."""
     for _node, output, producer in withheld:
         for alternative in port.alternatives():
-            if output.type_id == alternative.type_id and alternative.states <= output.state:
+            if alternative.accepts(output.type_id, output.state):
                 raise ConstraintViolation(coded(
                     "MD0608", f"{consumer}'s {port.name} needs {producer}'s {output.name}, "
                     f"which is written only with {condition_words(output.produced_when)}, and "
@@ -618,13 +618,13 @@ def _gather_every_producer(ir: PipelineIR, registry: Registry, goal: Goal,
             if not wired:
                 continue
             alternative = next(a for a in port.alternatives()
-                               if a.type_id == wired[0].type_id and a.states <= wired[0].states)
+                               if a.accepts(wired[0].type_id, wired[0].states))
             after = _downstream(ir, node.id)
             feeding = {e.from_node for e in wired}
             for from_node, from_port, type_id, states in produced:
                 if from_node in after or from_node in feeding:
                     continue
-                if type_id == alternative.type_id and alternative.states <= states:
+                if alternative.accepts(type_id, states):
                     feeding.add(from_node)
                     ir.edges.append(IREdge(from_node=from_node, from_port=from_port,
                                            to_node=node.id, to_port=port.name,
