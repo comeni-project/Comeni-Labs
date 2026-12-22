@@ -27,11 +27,27 @@ class FactKind(ABC):
     """It may be a parameter's domain."""
     python_type: ClassVar[str | None] = None
     """The Python type a typed stub writes for it, or `None` for a kind with no one type."""
+    TEXT: ClassVar[str | None] = None
+    """The pattern a samplesheet cell of this kind matches, where one says it."""
 
     def refuse(self, subject: str, value: object, *, values: Sequence[str] = (),
                minimum: float | None = None, maximum: float | None = None) -> str | None:
         """Why `value` is not a value of this kind for `subject`, or `None` when it is."""
         return None
+
+    def cell_groovy(self, *, where: str, listed: str, values: Sequence[str],
+                    minimum: float | None, maximum: float | None) -> str:
+        """The Groovy that reads one samplesheet cell `c` as this kind, or stops the run naming
+        `where`. `listed` is the declared values as Groovy literals."""
+        raise NotImplementedError
+
+    def example(self, values: Sequence[str], minimum: float | None) -> str:
+        """A cell a test samplesheet may hold for this kind."""
+        return values[0] if values else _shown(minimum if minimum is not None else 1)
+
+
+def _shown(number: float) -> str:
+    return str(int(number)) if float(number).is_integer() else str(number)
 
 
 class _Ordered(FactKind):
@@ -49,17 +65,40 @@ class _Ordered(FactKind):
         return None
 
 
+    reads: ClassVar[str]
+    """The Groovy that reads a matching cell `c` as this kind's value."""
+    what: ClassVar[str]
+
+    def cell_groovy(self, *, where, listed, values, minimum, maximum):
+        parsed = f"{self.reads} : error(\"{where}: '${{c}}' is not {self.what}\")"
+        bounds = []
+        if minimum is not None:
+            bounds.append(f"x < {float(minimum)!r} ? error(\"{where}: '${{c}}' is below "
+                          f"{_shown(minimum)}\")")
+        if maximum is not None:
+            bounds.append(f"x > {float(maximum)!r} ? error(\"{where}: '${{c}}' is above "
+                          f"{_shown(maximum)}\")")
+        if bounds:
+            parsed = f"{{ -> def x = ({parsed}); " + " : ".join(bounds) + " : x }()"
+        return parsed
+
+
 class IntegerKind(_Ordered):
     kind = MeasurementKind.INTEGER
     whole = True
     noun = "an integer"
     python_type = "int"
+    TEXT = "-?\\d+"
+    reads = f"c ==~ /{TEXT}/ ? (c as long)"
+    what = "a whole number"
 
 
 class NumberKind(_Ordered):
     kind = MeasurementKind.NUMBER
     noun = "a number"
     python_type = "float"
+    reads = "c.isBigDecimal() ? (c as BigDecimal)"
+    what = "a number"
 
 
 class BooleanKind(FactKind):
@@ -68,6 +107,13 @@ class BooleanKind(FactKind):
 
     def refuse(self, subject, value, *, values=(), minimum=None, maximum=None):
         return None if isinstance(value, bool) else f"{subject} accepts a boolean"
+
+    def cell_groovy(self, *, where, listed, values, minimum, maximum):
+        return (f"c == 'true' ? true : c == 'false' ? false : "
+                f"error(\"{where}: '${{c}}' is not one of true, false\")")
+
+    def example(self, values, minimum):
+        return "true"
 
 
 class EnumKind(FactKind):
@@ -79,10 +125,20 @@ class EnumKind(FactKind):
             return None
         return f"{subject} accepts {', '.join(values)}, and {value!r} is none of them"
 
+    def cell_groovy(self, *, where, listed, values, minimum, maximum):
+        return (f"c in [{listed}] ? c : error(\"{where}: '${{c}}' is not one of "
+                f"{', '.join(values)}\")")
+
 
 class _RowOnly(FactKind):
     row_only = True
     settable = False
+    TEXT = "[A-Za-z0-9_.-]+"
+    """A laboratory's identifier for a relation (#466): letters, digits and `_ . -` only."""
+
+    def cell_groovy(self, *, where, listed, values, minimum, maximum):
+        return (f"c ==~ /{self.TEXT}/ ? c : error(\"{where}: '${{c}}' is not a key: "
+                "letters, digits and _ . - only\")")
 
     def refuse(self, subject, value, *, values=(), minimum=None, maximum=None):
         # A laboratory's own identifiers (a patient's, say): the run reads them, never Mendel.
