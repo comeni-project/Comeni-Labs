@@ -32,13 +32,12 @@ from comeni_core.declared.measurement import MeasurementRegistry
 from comeni_core.declared.registry import Registry
 from comeni_core.declared.vocabulary import Vocabulary
 from comeni_core.diagnostics import coded
-from comeni_core.goal.premise import PremiseRecord
+from comeni_core.goal.premise import GOAL_FACTS, PremiseRecord
 from comeni_core.logic.when import matches, tier_of_row
 from comeni_core.plan.tiers import Tier
 from pydantic import BaseModel, ConfigDict, Field
 
 from mendel_resolver.rules.format import (
-    _GOAL_FACTS,
     Decision,
     DecisionRow,
     Derivation,
@@ -199,7 +198,7 @@ class RuleTable(BaseModel):
         After assembly, not during parse — see `_check_when`. Called by `layers.load`, which
         is the one place that has finished stacking.
         """
-        facts = set(measurements.ids()) | set(_GOAL_FACTS)
+        facts = set(measurements.ids()) | set(GOAL_FACTS)
         facts |= {derivation.fact for derivation in self.derivations}
         for derivation in self.derivations:
             _check_when(

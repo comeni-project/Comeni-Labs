@@ -53,10 +53,6 @@ def _comparison(expected: ParamValue) -> tuple[str, float] | None:
         ) from exc
 
 
-_GOAL_FACTS = frozenset({"required_states"})
-"""Premises the goal supplies rather than any measurement. Kept beside the rule validator
-because this is the list a `when` key is checked against; `premises.py` is where they are
-built. Two places, one fact — which is why the name is shared rather than the literal."""
 
 
 class Effect(StrEnum):

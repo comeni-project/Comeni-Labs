@@ -15,12 +15,12 @@ from comeni_core.declared.contract import ParamDomain
 from comeni_core.declared.measurement import MeasurementKind, MeasurementRegistry
 from comeni_core.declared.registry import Registry
 from comeni_core.diagnostics import coded
+from comeni_core.goal.premise import GOAL_FACTS
 from comeni_core.logic.when import matches, tier_of_row
 from comeni_core.plan.tiers import Grain, Tier
 
 from mendel_resolver.cases import _OTHER, CASE_BOUND, _points, _Seen
 from mendel_resolver.rules.format import (
-    _GOAL_FACTS,
     Decision,
     DecisionRow,
     DecisionTarget,
@@ -482,7 +482,7 @@ def _check_when(
     Premises may come from measurements, derivations, or goal facts, so diagnostics enumerate all
     three sources.
     """
-    derived = sorted(facts - set(measurements.ids()) - _GOAL_FACTS)
+    derived = sorted(facts - set(measurements.ids()) - GOAL_FACTS)
     for row in rows:
         for fact, expected in row.when.items():
             if isinstance(expected, dict) and isinstance(expected.get("not"), list):
@@ -497,7 +497,7 @@ def _check_when(
                     f"  fire.\n"
                     f"  Declared measurements: {', '.join(measurements.ids()) or '(none)'}\n"
                     f"  Derived facts: {', '.join(derived) or '(none)'}\n"
-                    f"  Goal facts: {', '.join(sorted(_GOAL_FACTS))}")
+                    f"  Goal facts: {', '.join(sorted(GOAL_FACTS))}")
                 )
             if expected in ("absent", "present") or fact not in measurements.ids():
                 continue

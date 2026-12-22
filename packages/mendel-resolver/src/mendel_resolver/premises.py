@@ -11,6 +11,7 @@ from typing import Any, Literal
 from comeni_core.declared.measurement import MeasurementKind, MeasurementRegistry
 from comeni_core.diagnostics import coded
 from comeni_core.goal.asked import Goal
+from comeni_core.goal.premise import REQUIRED_STATES
 from comeni_core.logic.when import matches
 from comeni_core.plan.tiers import PremiseOrigin, ValueSource
 from pydantic import BaseModel, ConfigDict, Field
@@ -69,7 +70,6 @@ exactly the sense that matters here: no tool looked at the data.
 and it is not a measurement either.
 """
 
-_RESERVED = "required_states"
 
 
 def build_premises(
@@ -104,17 +104,17 @@ def build_premises(
     # `required_states` is the goal's own shape rather than a measurement, so it cannot
     # collide with one: `MeasurementRegistry.profile()` would have refused an undeclared key,
     # and nothing may declare a measurement by this name.
-    if _RESERVED in measurements.ids():
+    if REQUIRED_STATES in measurements.ids():
         raise PremiseError(
             coded(
                 "MD0303",
-                f"a measurement is declared named {_RESERVED!r}, which is the goal's own "
+                f"a measurement is declared named {REQUIRED_STATES!r}, which is the goal's own "
                 f"shape and cannot also be measured. Rename the measurement — a property of the "
             f"data that happens to concern states is a different fact from the states the "
             f"goal asked for, and a rule reading one must not silently get the other.")
         )
-    premises[_RESERVED] = Premise(
-        id=_RESERVED,
+    premises[REQUIRED_STATES] = Premise(
+        id=REQUIRED_STATES,
         value=sorted(
             state for required in goal.constraints.required_states for state in required.states
         ),
