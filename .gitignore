@@ -38,8 +38,9 @@ frontend/dist/
 
 # Editor settings and agent-created worktrees.
 .vscode
-# Prevent nested agent repositories from being added as gitlinks.
-/.claude/
+# Prevent nested agent repositories from being added as gitlinks; project skills are kept.
+/.claude/*
+!/.claude/skills/
 
 # Mendel's local workspace and Compose runtime state.
 /workspace/
