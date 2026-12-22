@@ -40,13 +40,16 @@ class AdmissionRequest:
 
 
 class Refusal(NamedTuple):
-    code: str
     detail: str | dict
-    """A sentence, or the structured body a person's form reads (which values are missing)."""
+    """A coded sentence (`coded()`), or the structured body a person's form reads, whose
+    `message` is the coded sentence."""
 
     def says(self) -> str:
-        text = self.detail if isinstance(self.detail, str) else self.detail["message"]
-        return coded(self.code, text)
+        return self.detail if isinstance(self.detail, str) else self.detail["message"]
+
+    @property
+    def code(self) -> str:
+        return self.says().split(":", 1)[0]
 
 
 class Check(ABC):
@@ -68,8 +71,9 @@ class HolesFilled(Check):
         supplied = set(request.params)
         if supplied == holes:
             return None
-        return Refusal("MW0102", {
-            "message": "a run fills exactly the parameters the artifact leaves null",
+        return Refusal({
+            "message": coded("MW0102", "a run fills exactly the parameters the artifact leaves "
+                                       "null"),
             "declared": sorted(holes), "unknown": sorted(supplied - holes),
             "missing": sorted(holes - supplied)})
 
@@ -87,7 +91,7 @@ class NoEmptyValues(Check):
                        if isinstance(value, str) and not value.strip() and name not in optional)
         if not empty:
             return None
-        return Refusal("MW0102", {"message": "a required parameter cannot be left empty",
+        return Refusal({"message": coded("MW0102", "a required parameter cannot be left empty"),
                                   "declared": sorted(artifacts.declared_holes(request.artifact_id)),
                                   "empty": empty})
 
@@ -99,7 +103,8 @@ class FilesPlaceable(Check):
 
     def refusal(self, request):
         nowhere = launcher.unplaceable(dict(request.params))
-        return None if nowhere is None else Refusal("MW0113", f"{nowhere.text}: {nowhere.why}")
+        return None if nowhere is None else Refusal(
+            coded("MW0113", f"{nowhere.text}: {nowhere.why}"))
 
 
 class InsideRoots(Check):
@@ -121,7 +126,7 @@ class InsideRoots(Check):
         nowhere = {f.text for f in params_files(params) if isinstance(f, Unplaceable)}
         outside = [p for p in launcher.paths_outside(params, list(request.roots or []), owned=owned)
                    if p not in nowhere]
-        return Refusal("MW0103", f"{outside[0]} is outside the folders runs read from") \
+        return Refusal(coded("MW0103", f"{outside[0]} is outside the folders runs read from")) \
             if outside else None
 
 
@@ -134,10 +139,10 @@ class FilesDescribed(Check):
         try:
             named = {placed.file.at for placed in plan(dict(request.params)).files}
         except PlaceClash as two:
-            return Refusal("MW0113", str(two))
+            return Refusal(coded("MW0113", str(two)))
         if request.described is not None and named - {f.at for f in request.described}:
-            return Refusal("MW0113", "this run names a file its data does not describe; send it "
-                                     "again from the analysis")
+            return Refusal(coded("MW0113", "this run names a file its data does not describe; "
+                                           "send it again from the analysis"))
         return None
 
 
@@ -151,7 +156,7 @@ class PatternsFit(Check):
         if request.sources is None or not launcher.staged_cloud(params):
             return None
         _, why = launcher.cloud_patterns(params, request.sources)
-        return Refusal("MW0108", f"these cloud samples cannot be read in place: {why}") \
+        return Refusal(coded("MW0108", f"these cloud samples cannot be read in place: {why}")) \
             if why else None
 
 
@@ -167,9 +172,9 @@ class CloudReadable(Check):
         if request.runner is not None:
             cannot = request.runner.cannot_read(launcher.pattern_sources(params, request.sources))
             if cannot:
-                return Refusal("MW0106", cannot[0])
+                return Refusal(coded("MW0106", cannot[0]))
         why = launcher.unreadable(params, request.sources)
-        return Refusal("MW0106", why) if why else None
+        return Refusal(coded("MW0106", why)) if why else None
 
 
 class FilesUnchanged(Check):
@@ -181,7 +186,7 @@ class FilesUnchanged(Check):
         if request.recorded is None:
             return None
         why = changed(request.recorded, request.sources)
-        return Refusal("MW0110", why) if why else None
+        return Refusal(coded("MW0110", why)) if why else None
 
 
 CHECKS: tuple[Check, ...] = (HolesFilled(), FilesPlaceable(), InsideRoots(), FilesDescribed(),

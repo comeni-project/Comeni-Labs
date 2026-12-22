@@ -36,6 +36,10 @@ unchanged.
   download. A place belongs to one file.
 - **A saved `pipeline.yml` names what runs** (`emitted.runs`): the workflow, its config and all the
   tool code.
+- **One rule says which value is a file** (`placement.file_at`): a `file:///…` value is placed as
+  the path it names, and `~`, `gs://` or a path that climbs out is refused before the run starts
+  (`MW0113`). Run parameters, the run outputs' layout and a type's file endings each have one
+  typed owner (`data.params`, `artifact.outputs`, `TypeDeclaration.extensions`).
 
 ### mendel-api
 
@@ -57,6 +61,10 @@ unchanged.
 
 - On the canvas, a measured fact that decides several settings of one step is one line with one
   label naming them all; two labels used to be drawn on one spot.
+- **A `.gff3` annotation is offered as a reference** once the registry declares each type's
+  endings (registry v0.9.3); until then the old matching stays. A step card lists each value
+  once, where the totals count it: the server says how each value stands.
+- **The forge counts a crashed or killed inspection as unreadable**, never as a file it read.
 
 ### mendel-compiler
 
@@ -77,6 +85,11 @@ unchanged.
 - A run can be cancelled while its files are being sent, and sending them no longer has a time limit.
 - Runs are matched to a pipeline by what runs, so reviewing a choice no longer makes an earlier run
   look like another version's.
+- **Submit, the copies preview and launch check a run the same way** (`services.admission`); the
+  preview says what would be refused and counts what staging really sends.
+- **A lost run reads lost** in its report and telemetry, as on the board, and its outcome is
+  exported once, when it truly ends. A launching run is recorded the same way.
+- **Demo runs are replayed through Wiener's own fold** instead of written in SQL.
 
 ### Upgrading
 

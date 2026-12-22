@@ -107,6 +107,13 @@ or only read.
 | X19 The browser re-implements input rules and a model's temperature rule; outputs in a subfolder are all called indexes (`multiqc_data/`) | fragile | 1 each | read; indexes run by agent |
 | X20 CI repeats `make check` by hand and has drifted (docs status, doc sizes, architecture skipped on PRs); builds 3 of 15 packages; Nextflow pinned in three places, unpinned in CI; Compose and path prefixes copied | fragile | 2 | read |
 
+**Fixed by plan 3** ([bugs and plumbing](../superpowers/plans/2026-12-22-bugs-and-plumbing.md),
+2026-12-22): X1 `f189f6f2`; X3 `4fa0be3d`; X4 `b4868f56`, matching by declared endings, which
+take effect with registry v0.9.3 (prepared, not released); X5 `9d0f3564`; X6 `7c5157d2`; X8
+`c2e93e9c`, `68c7d06f`; X12 `558e58f4`; X13 `1132adf4`; X14 `4c763cee`; X17 `5bf67b0b`, `ba108ef3`,
+`e8f88cc6`; X18 `0d4b91dd`; X20 `f7e2acdc`, `2c1b9bb7`; the run outputs' layout (P3-1 #6)
+`c7f62a04`. Plans 1 and 2 hold the rest.
+
 **Not reached** by any agent: comeni-flow, mendel-authoring beyond `intent.py`, comeni-vendor,
 `conversation.py` and `mcp.py`, the forge's proposals, Wiener's terminal and SSH session, most of
 `tools/` and `ops/`. Agents reported spending about 88k tokens each (883k in all).

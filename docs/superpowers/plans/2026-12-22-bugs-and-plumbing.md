@@ -706,7 +706,36 @@ copy is pinned by digest; the test compares the tag).
 
 ## Ledger
 
-Record deviations here as tasks run.
+Run 2026-12-22, in the order 1-8, 11, 12, 14, 16, 13, 15, 9, 10 (13, 15, 9 and 10 ahead of plans 1
+and 2: their work needs neither, and the order only kept edits from colliding).
+
+- Ruling, Task 1: `make demo-seed` against `make dev` not run; `make dev` migrates the
+  operator's own database. The seed's requests are checked against the served routes instead.
+- Ruling, Tasks 3, 7, 8: no browser walk yet (same reason); the browser tests pass. Owed before
+  release: Files, Start, run overview and sheet, Settings → Places to run, a step card with an
+  optional value, the pipeline file and the tool form, at 1440×900 and 390×844.
+- Ruling, Task 2: the pure packages `import importlib.metadata`; the purity guard's closed lists
+  now accept that exact dotted module (`68c7d06f`).
+- Ruling, Task 3: one wording each: sizes `50 MB` (one decimal under ten), times `12 minutes ago`.
+- Ruling, Task 5: `~` and `gs://` were already refused at submit; the live fault was `file://`
+  admitted and not placed. A value is refused once, by the rule that owns it.
+- Ruling, Task 7: `Runner.reads_in_place` stays; `RunDestination.would_copy` needs a run and a
+  work folder a preview has neither of. The preview counts from placement, which was the fault.
+- Ruling, Task 8: `StepView.groups` lists every standing, empty ones too, so a value answered on
+  the card can join "Settled by a rule". Headings: Needs you, Optional to answer, Measured, Read
+  from your data by the AI, Settled by a rule. Test fixtures that skip the server use
+  `frontend/src/testing/served.ts`.
+- Deviation, Task 9: a migration was needed after all (`a6d3f8b2c741`): `run_event.kind` has a
+  check constraint listing the kinds. It only widens it; no row changes.
+- Ruling, Task 11: registry v0.9.3 is prepared on the local branch `types-declare-extensions` of
+  the registry checkout, not pushed or released (the operator's to approve). Until it is, the
+  `.gff3` test is a strict xfail and the stub's `.fastq.gz` stays a named exception in the guard.
+- Ruling, Task 13: the holes stay read from the emitted `nextflow.config`: it is the file that
+  runs, so it owns which values are open; a `Pipeline.holes()` would copy the emitter's decision.
+- Ruling, Task 14: `make verify` not run: the emitted pipeline is byte-identical to the stored
+  example.
+- Ruling, Task 15: the check job installs Node 22 and runs the architecture check through
+  `make check`, so the separate architecture job is gone.
 
 ## Open
 

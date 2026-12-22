@@ -69,7 +69,7 @@ def test_a_hole_left_unfilled_is_refused(client, a_bundle):
                                               "params": {"input": "x"}})
     assert response.status_code == 422
     assert response.json()["detail"] == {
-        "message": "a run fills exactly the parameters the artifact leaves null",
+        "message": "MW0102: a run fills exactly the parameters the artifact leaves null",
         "declared": ["fasta", "input"], "unknown": [], "missing": ["fasta"],
     }
 
