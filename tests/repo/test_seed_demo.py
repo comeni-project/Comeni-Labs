@@ -105,6 +105,9 @@ def test_fake_runs_are_events_wiener_reads_and_no_sql():
     going = DemoRuns.model_validate(seed_demo.demo_runs("draft-1", "a" * 32, steps, running=True))
     assert [replay(r.events).phase for r in going.runs] == [RunPhase.RUNNING]
     assert "INSERT INTO" not in (ROOT / "tools/seed_demo.py").read_text()
+    # A finished demo run lasts as its tasks did, minutes, not the seconds its events numbered.
+    lasted = [replay(r.events).ended_at_ms - replay(r.events).started_at_ms for r in runs.runs]
+    assert min(lasted) > 5 * 60_000
 
 
 def test_fake_run_seeding_says_why_wiener_refused(monkeypatch):

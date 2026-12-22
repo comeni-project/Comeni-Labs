@@ -151,7 +151,7 @@ def demo_runs(draft_id: str, artifact_id: str, steps: list[dict[str, Any]],
         task_total = 21 if running else (2, 5, 8, 5)[run_number - 1]
         stage_indices = [min((task_id - 1) * len(steps) // task_total, len(steps) - 1)
                          for task_id in range(1, task_total + 1)]
-        events: list[dict[str, Any]] = [{"kind": "started"}]
+        events: list[dict[str, Any]] = [{"kind": "started", "at_ms": base_ms}]
         for task_id in range(1, task_total + 1):
             stage_index = stage_indices[task_id - 1]
             stage_order = stage_indices[: task_id - 1].count(stage_index)
@@ -183,23 +183,26 @@ def demo_runs(draft_id: str, artifact_id: str, steps: list[dict[str, Any]],
             }
             unfinished = {"exit": None, "complete_ms": None, "duration_ms": None,
                           "realtime_ms": None}
-            events.append({"kind": "process_submitted",
+            events.append({"kind": "process_submitted", "at_ms": start_ms - 500,
                            "trace": {**trace, **unfinished, "status": "SUBMITTED",
                                      "start_ms": None}})
-            events.append({"kind": "process_started",
+            events.append({"kind": "process_started", "at_ms": start_ms,
                            "trace": {**trace, **unfinished, "status": "RUNNING"}})
             if not task_running:
-                events.append({"kind": "process_completed", "trace": trace})
+                events.append({"kind": "process_completed", "at_ms": complete_ms,
+                               "trace": trace})
         if not running:
-            events.append({"kind": "completed", "manifest": {
+            last = max(e["at_ms"] for e in events)
+            events.append({"kind": "completed", "at_ms": last + 60_000, "manifest": {
                 "success": not failed, "exit_status": 1 if failed else 0,
                 "succeeded": task_total - int(failed), "failed": int(failed), "cached": 0,
                 "ignored": 0, "report": "demo failure" if failed else None}})
         runs.append({
             "run_id": run_id, "artifact_id": artifact_id, "name": f"rnaseq-demo-{run_number}",
             "submitted_at_ms": base_ms,
-            "events": [{**event, "run_id": run_id, "at_ms": base_ms + seq * 1000, "seq": seq}
-                       for seq, event in enumerate(events)]})
+            # Each event at the time it describes, in that order: the run lasts as its tasks did.
+            "events": [{**event, "run_id": run_id, "seq": seq} for seq, event in
+                       enumerate(sorted(events, key=lambda e: e["at_ms"]))]})
     return {"runs": runs}
 
 
