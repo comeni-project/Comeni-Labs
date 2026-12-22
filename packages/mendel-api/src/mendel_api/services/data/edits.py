@@ -70,7 +70,7 @@ def change(draft_id: str, *, fix: Fix | None = None, undo: int | None = None) ->
             for f in fixes
         ):
             return row
-        if (row.scan or {}).get("state") == "scanning":
+        if stored.scan(row).running:
             raise HTTPException(
                 409, "Wait for the current file read to finish before changing samples."
             )

@@ -29,7 +29,7 @@ from mendel_agent import chat
 
 def _placement(build: Build | None, graph: dict | None) -> dict:
     """Where each step on the canvas sits in the built pipeline, so nothing moves as it grows."""
-    visible = {n["id"] for n in (graph or {}).get("nodes", [])}
+    visible = {n.id for n in DraftGraph.model_validate(graph or {}).nodes}
     placed = build.placed if build is not None else {}
     return {node: {"x": at[0], "y": at[1]} for node, at in placed.items() if node in visible}
 
@@ -55,8 +55,9 @@ def tidy(session_id: str) -> None:
             current=draft.projection_current, placement={}, layers=registry.stack())
         if frame is None:
             return
-        placed = {node: [at["x"], at["y"]] for node, at in sorted(frame.placement.items())}
-        draft.build = {**draft.build, "placed": placed}
+        draft_id = draft.id
+    builds.place(draft_id, {node: (at["x"], at["y"])
+                            for node, at in sorted(frame.placement.items())})
 
 
 def read(session_id: str) -> dict:

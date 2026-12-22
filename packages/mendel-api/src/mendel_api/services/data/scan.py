@@ -288,7 +288,7 @@ def sweep_interrupted() -> int:
     the worker starts: no scan of its own is running yet. Returns how many."""
     with session_scope() as db:
         rows = [r for r in db.query(AnalysisData).all()
-                if (r.scan or {}).get("state") == "scanning"]
+                if stored.scan(r).running]
         for row in rows:
             row.scan = stored.scan(row).model_copy(update={
                 "state": "failed",

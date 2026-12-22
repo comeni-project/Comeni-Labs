@@ -77,16 +77,13 @@ def _waiting_for_data(draft_id: str) -> str | None:
 def rebuild_for_data(draft_id: str, who: str) -> None:
     """The draft's pipeline built again from facts its new data established (#511), when it has
     a conversation and a pipeline to rebuild."""
-    from mendel_api.models import PipelineDraft
 
     from mendel_agent.direct import _rebuild
 
     with session_scope() as db:
         session_id = db.scalar(select(PipelineAuthoringSession.id).where(
             PipelineAuthoringSession.draft_id == draft_id))
-        draft = db.get(PipelineDraft, draft_id)
-        drawn = bool(draft and (draft.graph or {}).get("nodes"))
-    if session_id and drawn:
+    if session_id and builds.built(draft_id):
         _rebuild(session_id, draft_id, who)
 
 
@@ -98,14 +95,12 @@ def _told_and_unbuilt(draft_id: str) -> tuple[str, str] | None:
     and has built nothing yet: a change in Data since is news to it. **Said even while a turn is
     pending** (#535): it queues behind that turn, which a session's turns wait for (`run_turn`),
     so the agent reads it next instead of never."""
-    from mendel_api.models import PipelineDraft
 
     with session_scope() as db:
         found = db.execute(select(PipelineAuthoringSession.id,
                                   PipelineAuthoringSession.conversation_id).where(
             PipelineAuthoringSession.draft_id == draft_id)).first()
-        draft = db.get(PipelineDraft, draft_id)
-        if found is None or (draft and (draft.graph or {}).get("nodes")):
+        if found is None or builds.built(draft_id):
             return None
         session_id, conversation_id = found
         turns = db.scalars(select(AgentTurn)

@@ -61,7 +61,7 @@ def choose(draft_id: str, selected_id: str, type_id: str, because: str) -> str:
         if candidate is None or type_id not in candidate.types:
             raise ValueError(coded(
                 "MI0226", "choose a file and reference kind offered by read_data"))
-        if (row.scan or {}).get("state") == "scanning":
+        if stored.scan(row).running:
             raise ValueError(coded("MI0226", "wait for the current file read to finish"))
         listed = stored.files(row)
         file = next(f.file for f in listed if f.file.identity == selected_id)

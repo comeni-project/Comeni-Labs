@@ -7,9 +7,11 @@ A draft drawn through the API, with no conversation, has no stored build: its dr
 into one here, the one place that happens, until drawn drafts go (plan, Task 13).
 """
 
+from collections.abc import Mapping
+
 from comeni_core.artifact.about import RegistryNote, about_of
 from comeni_core.artifact.build import Build
-from comeni_core.artifact.pipeline import AiChoice, Pipeline
+from comeni_core.artifact.pipeline import AiChoice, Pipeline, Step
 from comeni_core.diagnostics import coded
 from mendel_authoring.drawing import drawn
 
@@ -30,6 +32,28 @@ def current(draft_id: str) -> Build | None:
         if draft is None:
             raise KeyError(draft_id)
         return stored(draft)
+
+
+def steps(draft_id: str) -> list[Step]:
+    """The built pipeline's steps; empty when the engine has built nothing yet."""
+    build = current(draft_id)
+    return list(build.pipeline.steps) if build is not None else []
+
+
+def built(draft_id: str) -> bool:
+    """Whether the engine has built this analysis."""
+    return current(draft_id) is not None
+
+
+def place(draft_id: str, placed: Mapping[str, tuple[int, int]]) -> None:
+    """Where each step is drawn, kept on the build **under the draft's lock**, so a newer build
+    another session put is kept, with this placement. Moving a picture changes no pipeline."""
+    with session_scope() as db:
+        draft = draft_mutations.lock(db, draft_id)
+        build = stored(draft)
+        if build is None:
+            return
+        draft.build = build.model_copy(update={"placed": dict(placed)}).model_dump(mode="json")
 
 
 def put(draft_id: str, build: Build, *, resolved_from: int, profile=None) -> None:

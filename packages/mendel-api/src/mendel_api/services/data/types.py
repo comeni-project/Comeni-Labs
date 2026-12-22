@@ -72,6 +72,11 @@ class Scan(BaseModel):
     read: list[str] | None = None
     """The folders that scan read. `None` before 0.0.5."""
 
+    @property
+    def running(self) -> bool:
+        """A scan is reading the data now: wait for it before changing what it reads."""
+        return self.state == "scanning"
+
 
 class ReferenceView(BaseModel):
     """A study-wide file (a genome, an annotation) as the Data pages show it."""
