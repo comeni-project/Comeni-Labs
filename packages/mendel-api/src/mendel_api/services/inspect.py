@@ -10,10 +10,7 @@ formats confirm it → `tie`, for the person to decide; an undetermined fact is 
 reason and is not recorded by anyone downstream.
 """
 
-import io
 import os
-import subprocess
-import sys
 import threading
 from pathlib import Path
 from typing import Literal
@@ -21,6 +18,7 @@ from typing import Literal
 from comeni_core.data.fact import Fact
 from comeni_core.declared.inspection import CodecPiece, FormatPiece, InspectionCatalogue
 from comeni_inspect import wire
+from comeni_inspect.launch import Launcher, runner_command
 from pydantic import BaseModel, ConfigDict, Field
 
 from mendel_api.services import measurers
@@ -51,9 +49,8 @@ class Inspection(BaseModel):
 
 
 def _command() -> list[str]:
-    """The runner, which caps its own memory (a parser that allocates past it dies, alone). A
-    seam: the tests put a sleeping or crashing process here."""
-    return [sys.executable, "-m", "comeni_inspect.run", "--memory-bytes", str(MEMORY_BYTES)]
+    """The runner. A seam: the tests put a sleeping or crashing process here."""
+    return runner_command(MEMORY_BYTES)
 
 
 def _environment() -> dict[str, str]:
@@ -64,37 +61,11 @@ def _environment() -> dict[str, str]:
     return {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "LANG": "C.UTF-8"}
 
 
-def _unreadable(reason: str) -> wire.Report:
-    return wire.Report(type_id=None, facts={}, unreadable=reason)
-
-
 def launch(request: wire.Request, payloads: list[bytes]) -> wire.Report:
-    """One inspection in its own process. **Every failure is an answer**, never an exception."""
-    buffer = io.BytesIO()
-    wire.write_request(buffer, request, payloads)
-    try:
-        with _TURNS:
-            done = subprocess.run(
-                _command(),
-                input=buffer.getvalue(),
-                capture_output=True,
-                timeout=TIMEOUT_S,
-                env=_environment(),
-                cwd="/",
-                check=False,
-            )
-    except subprocess.TimeoutExpired:
-        # `run` kills the child on a timeout and waits for it before raising, so nothing is
-        # left behind (review focus 5, pinned by a test that looks for it).
-        return _unreadable("took too long")
-    except OSError as error:
-        return _unreadable(f"the inspector could not start: {type(error).__name__}")
-    if done.returncode != 0:
-        return _unreadable(f"the inspector stopped (exit {done.returncode})")
-    try:
-        return wire.Report.model_validate_json(done.stdout)
-    except ValueError:
-        return _unreadable("the inspector's report could not be read")
+    """One inspection in its own process, a few at a time (`AT_ONCE`). **Every failure is an
+    answer**, never an exception (`comeni_inspect.launch`)."""
+    with _TURNS:
+        return Launcher(_command(), TIMEOUT_S, _environment()).launch(request, payloads)
 
 
 def _ends(name: str, extensions: list[str]) -> str | None:
@@ -199,7 +170,8 @@ def inspect_sample(
             # Refused here, where the declaration is at hand: the runner is handed pieces by
             # reference and never sees `files:` (issue 224).
             refused.append(
-                _unreadable(f"{fmt.id} reads {least} to {most} files, and {len(files)} were given")
+                wire.Report(unreadable=f"{fmt.id} reads {least} to {most} files, "
+                                       f"and {len(files)} were given")
             )
             continue
         request = wire.Request(

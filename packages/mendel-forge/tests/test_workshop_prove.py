@@ -96,3 +96,19 @@ def test_a_codec_proves_on_a_persons_file_when_any_format_reads_it(tmp_path):
     fq = MEASURERS / "formats" / "fastq" / "piece" / "fixtures" / "few" / "f.fq"
     assert prove_on(PieceRef(kind="codec", id="gzip"), folder, REGISTRY, "your file x",
                     gzip.compress(fq.read_bytes())) == []
+
+
+def test_a_crashed_inspection_is_not_a_read(tmp_path, monkeypatch):
+    """Audit 4, X3: the runner died with nothing on stdout, and the forge took the empty answer
+    for a report with no `unreadable` in it, so a format "read" a file it never got through."""
+    import sys
+
+    from mendel_forge.workshop import prove as prove_module
+    from mendel_forge.workshop.prove import prove_on
+
+    monkeypatch.setattr(prove_module, "runner_command",
+                        lambda memory: [sys.executable, "-c", "raise SystemExit(1)"])
+    folder = _copy(tmp_path, "formats", "fasta")
+    problems = prove_on(PieceRef(kind="format", id="fasta"), folder, REGISTRY, "your file x",
+                        b">a\nACGT\n")
+    assert [p.says for p in problems] == ["your file x: the piece did not read it"]

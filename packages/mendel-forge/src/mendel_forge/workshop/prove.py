@@ -1,5 +1,5 @@
 """Prove a piece on its golden examples (forge plan for #524): real files, run through the
-inspection runner in its own sandboxed process (`python -m comeni_inspect.run`, memory-capped),
+inspection runner in its own sandboxed process (`comeni_inspect.launch`, memory-capped),
 compared with what the piece says it gives. Every failure is `MF0540`, naming the case.
 
 - **A format** reports exactly each fixture case's `expected.json`, and refuses (by
@@ -9,16 +9,13 @@ compared with what the piece says it gives. Every failure is `MF0540`, naming th
   reads.
 """
 
-import io
 import json
 import os
-import subprocess
-import sys
-import tempfile
 from pathlib import Path
 
 from comeni_core import yaml_strict
 from comeni_inspect import harness, wire
+from comeni_inspect.launch import Launcher, runner_command
 
 from mendel_forge.pieces.checks import Problem, _problem
 from mendel_forge.pieces.kinds import KindName, PieceRef
@@ -49,22 +46,10 @@ def _ref(folder: Path) -> wire.PieceRef:
                          path=str(folder / data["entry"]), decided=data.get("decided", {}))
 
 
-def _run(request: wire.Request, payloads: list[bytes]) -> dict:
-    """The report the sandboxed runner gives, as JSON data."""
-    stream = io.BytesIO()
-    wire.write_request(stream, request, payloads)
-    env = {k: os.environ[k] for k in KEPT if k in os.environ}
-    try:
-        with tempfile.TemporaryDirectory() as empty:
-            done = subprocess.run([sys.executable, "-m", "comeni_inspect.run", "--memory-bytes",
-                                   str(MEMORY)], input=stream.getvalue(), capture_output=True,
-                                  timeout=TIMEOUT, check=False, env=env, cwd=empty)
-    except subprocess.TimeoutExpired:
-        return {"unreadable": f"it ran past {TIMEOUT} s"}
-    try:
-        return json.loads(done.stdout.decode() or "{}")
-    except json.JSONDecodeError:
-        return {"unreadable": f"the runner failed: {done.stderr.decode()[-200:]}"}
+def _run(request: wire.Request, payloads: list[bytes]) -> wire.Report:
+    """The sandboxed runner's report; a crash, a kill or a hang is an unreadable one."""
+    environment = {k: os.environ[k] for k in KEPT if k in os.environ}
+    return Launcher(runner_command(MEMORY), TIMEOUT, environment).launch(request, payloads)
 
 
 def _cases(folder: Path) -> list[Path]:
@@ -94,9 +79,9 @@ def _format(ref: PieceRef, folder: Path, registry: Path) -> list[Problem]:
                                      code="MF0540"))
             continue
         request, payloads = harness.request_for(registry, folder, harness.files_of(case), None)
-        got = _run(request, payloads)
-        if got != json.loads(expected.read_text()):
-            said = f"{case.name}: the report differs from expected.json: {json.dumps(got)[:300]}"
+        got = _run(request, payloads).to_json()
+        if json.loads(got) != json.loads(expected.read_text()):
+            said = f"{case.name}: the report differs from expected.json: {got[:300]}"
             problems.append(_problem(where, said, code="MF0540"))
     if not _cases(folder):
         problems.append(_problem(where, "no fixture case to prove it on", code="MF0540"))
@@ -113,7 +98,7 @@ def _format(ref: PieceRef, folder: Path, registry: Path) -> list[Problem]:
                 continue  # a case that is not its format's file is no decoy
             decoys += 1
             request, payloads = harness.request_for(registry, folder, harness.files_of(case), [])
-            if REFUSED not in (_run(request, payloads).get("unreadable") or ""):
+            if REFUSED not in (_run(request, payloads).unreadable or ""):
                 problems.append(_problem(where, f"decoy {other.name}/{case.name}: it reads "
                                                 "another format's file as its own", code="MF0540"))
     if decoys == 0:
@@ -146,9 +131,10 @@ def _code_measurer(ref: PieceRef, folder: Path, registry: Path) -> list[Problem]
             continue
         request, payloads = harness.request_for(registry, fmt, harness.files_of(case), [])
         request = request.model_copy(update={"measures": [_ref(folder)]})
-        fact = _run(request, payloads).get("facts", {}).get(measures, {})
-        if fact.get("value") != example["value"]:
-            got = fact.get("value", fact.get("undetermined", "nothing"))
+        fact = _run(request, payloads).facts.get(measures)
+        value = fact.value if fact is not None else None
+        if value != example["value"]:
+            got = value if value is not None else (fact.undetermined if fact else None) or "nothing"
             problems.append(_problem(where, f"{example['format']}/{example['case']}: gave "
                                             f"{got!r}, the example says {example['value']!r}",
                                      code="MF0540"))
@@ -180,9 +166,9 @@ def _codec(ref: PieceRef, folder: Path, registry: Path) -> list[Problem]:
         request, payloads = harness.request_for(registry, fmt, [(sample.name, raw)], [])
         request = request.model_copy(update={"codec": _ref(folder)})
         report = _run(request, payloads)
-        if report.get("unreadable"):
+        if report.unreadable:
             problems.append(_problem(where, f"{sample.name}: did not open into a "
-                                            f"{fmt.name}: {report['unreadable']}", code="MF0540"))
+                                            f"{fmt.name}: {report.unreadable}", code="MF0540"))
     return problems
 
 
@@ -202,12 +188,12 @@ def record_missing(ref: PieceRef, folder: Path,
             continue
         request, payloads = harness.request_for(registry, folder, harness.files_of(case), None)
         report = _run(request, payloads)
-        if report.get("unreadable"):
+        if report.unreadable:
             refused.append(_problem(str(folder), f"{case.name}: the piece refused its own sample "
-                                                 f"({report['unreadable']}); nothing recorded",
+                                                 f"({report.unreadable}); nothing recorded",
                                     code="MF0540"))
             continue
-        expected.write_text(wire.Report.model_validate(report).to_json() + "\n")
+        expected.write_text(report.to_json() + "\n")
         written.append(str(expected.relative_to(folder)))
     return written, refused
 
@@ -224,12 +210,12 @@ def prove_on(ref: PieceRef, folder: Path, registry: Path, label: str,
     # own error may quote the file. Only that it did not read it is said.
     if ref.kind is KindName.FORMAT:
         request, payloads = harness.request_for(registry, folder, [(name, data)], [])
-        return said if _run(_head(request), payloads).get("unreadable") else []
+        return said if _run(_head(request), payloads).unreadable else []
     if ref.kind is KindName.CODEC:
         for fmt in _formats(registry):
             request, payloads = harness.request_for(registry, fmt, [(name, data)], [])
             request = _head(request.model_copy(update={"codec": _ref(folder)}))
-            if not _run(request, payloads).get("unreadable"):
+            if not _run(request, payloads).unreadable:
                 return []
         return said
     return [_problem(str(folder), f"{label}: a {ref.kind.value} is proven on public samples "

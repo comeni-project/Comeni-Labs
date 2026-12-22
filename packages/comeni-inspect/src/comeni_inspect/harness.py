@@ -4,14 +4,14 @@
 the same byte-for-byte ``expected.json`` reports as the in-process runner.
 """
 
-import io
-import subprocess
+import os
 from dataclasses import dataclass
 from pathlib import Path
 
 import yaml
 
 from comeni_inspect import run, wire
+from comeni_inspect.launch import Launcher
 
 CAP_BYTES = 16 * 2**20
 """Maximum decoded bytes per fixture file."""
@@ -104,7 +104,6 @@ def run_case(case: Case, command: list[str] | None = None) -> str:
     """The report JSON: in-process when `command` is None, else by piping the request into it."""
     if command is None:
         return run.inspect(case.request, case.payloads).to_json()
-    stream = io.BytesIO()
-    wire.write_request(stream, case.request, case.payloads)
-    done = subprocess.run(command, input=stream.getvalue(), capture_output=True, timeout=30)
-    return done.stdout.decode()
+    # A conformance run, not a server: the implementation under test sees this environment.
+    return Launcher(command, 30, dict(os.environ), cwd=os.getcwd()).launch(
+        case.request, case.payloads).to_json()
