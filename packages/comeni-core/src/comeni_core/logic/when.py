@@ -36,8 +36,7 @@ PRESENT = "present"
 
 
 
-class PredicateError(ValueError):
-    """A `when` clause could not be evaluated. Always a defect in the rule, never in the data."""
+from comeni_core.logic.condition import PredicateError  # noqa: E402 — one class, until Task 8
 
 
 def tier_of_row(when: dict[str, Any]) -> Tier:

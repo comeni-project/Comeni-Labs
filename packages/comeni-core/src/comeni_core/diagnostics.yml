@@ -3353,6 +3353,20 @@ MD0349:
     connection chosen is now looked for in the finished pipeline, and one that is not there is named
     with the reason. It stops nothing, because a choice for a step that went away is harmless, and
     it applies again if the step comes back.
+MD0350:
+  emitted_by: core
+  concern: routing
+  says: "a `when` comparison does not compare a number"
+  fires_on: [build, upgrade]
+  refuses: true
+  fix: |
+    Compare a number (`">= 70"`), or test a value with equality or `{in: [...]}`. The message names
+    the file, the decision and the fact.
+  explanation: |
+    A comparison such as `">= 70"` orders numbers. `"< beta"` looked like one and was read three
+    ways: as a text comparison, as equality and as an error, depending on which part of the engine
+    read it. A condition is now read once, when its file loads, and a comparison of anything but a
+    number is refused there, before any build.
 MD0501:
   emitted_by: resolver
   concern: validation
