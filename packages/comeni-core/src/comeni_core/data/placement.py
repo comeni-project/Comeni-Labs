@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict
 
 from comeni_core.data.dataset import DataFile
 from comeni_core.data.key import keys
+from comeni_core.data.params import Pattern, Staged, StagedSample, shape_of
 
 SAMPLE = "sample"
 """The column of a samplesheet that says which sample a row is."""
@@ -84,9 +85,10 @@ def params_files(params: Mapping[str, object]) -> list[FileAt]:
 
 
 def _files_in(value: object) -> list[FileAt]:
-    if isinstance(value, dict) and isinstance(value.get("stage"), list):
+    shape = shape_of(value)
+    if isinstance(shape, Staged):
         return [file_at(f) or Unplaceable(f, "a staged file must be given by its full path")
-                for s in value["stage"] for f in s.get("files", []) if isinstance(f, str)]
+                for s in shape.stage for f in s.files]
     if isinstance(value, list):
         return [found for item in value for found in _files_in(item)]
     if isinstance(value, dict):
@@ -214,16 +216,17 @@ def plan(params: Mapping[str, Any], known: Iterable[DataFile] = ()) -> Placement
     """Where each file `params` names goes. `known` are the files of the dataset, which say what
     each was found as.
 
-    A samplesheet (a list of rows) gives each sample a folder of its own. `{"stage": […]}`, which a
+    A samplesheet (a list of rows) gives each sample a folder of its own. A `Staged` parameter, which a
     saved direct pipeline takes, gives each sample's files its key, read 1 and 2 as `_R1` and `_R2`,
     in one folder a pattern reads. Anything else that names a file is one file of the study."""
     planner = _Planner(known)
     made: dict[str, Any] = {}
     for param, value in params.items():
-        if isinstance(value, dict) and isinstance(value.get("stage"), list):
-            made[param] = _staged(planner, param, value["stage"])
-        elif isinstance(value, dict) and isinstance(value.get("pattern"), str):
-            made[param] = value["pattern"]
+        shape = shape_of(value)
+        if isinstance(shape, Staged):
+            made[param] = _staged(planner, param, shape.stage)
+        elif isinstance(shape, Pattern):
+            made[param] = shape.pattern
         elif isinstance(value, list) and value and all(isinstance(row, dict) for row in value):
             made[param] = _table(planner, param, value)
         else:
@@ -241,14 +244,14 @@ def _table(planner: _Planner, param: str, rows: list[dict]) -> _Rows:
          if is_file(cell) else cell for column, cell in row.items()} for row in rows])
 
 
-def _staged(planner: _Planner, param: str, samples: list[dict]) -> _Folder:
+def _staged(planner: _Planner, param: str, samples: list[StagedSample]) -> _Folder:
     for sample in samples:
-        [stem] = keys([str(sample[SAMPLE])])
-        files = [where(at) for at in sample["files"]]
+        [stem] = keys([sample.sample])
+        files = [where(at) for at in sample.files]
         for n, at in enumerate(files, 1):
             mate = f"_R{n}" if len(files) == 2 else ""
             planner.place(param, at, stem, f"{stem}{mate}{_suffix(planner.file(at).name)}")
-    paired = any(len(s["files"]) == 2 for s in samples)
+    paired = any(len(s.files) == 2 for s in samples)
     return _Folder(pattern="*_R{1,2}.*" if paired else "*")
 
 

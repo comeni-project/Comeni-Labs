@@ -7,6 +7,7 @@ import zipfile
 from types import SimpleNamespace
 
 import pytest
+from comeni_core.data.params import StagedSample
 from pydantic import SecretStr
 from wiener_api import runners, sources
 from wiener_api.runners.aws import AwsBatchConfig, AwsBatchRunner
@@ -292,12 +293,9 @@ def test_a_saved_direct_patterns_keys_reach_the_environment_only(
 
 def test_staged_cloud_samples_named_as_staging_would_are_read_in_place_by_pattern():
     built = _sources()
-    samples = [
-        {
-            "sample": "S1",
-            "files": ["s3://lab-data/runs/2026/S1_R1.fq.gz", "s3://lab-data/runs/2026/S1_R2.fq.gz"],
-        }
-    ]
+    samples = [StagedSample(
+        sample="S1",
+        files=["s3://lab-data/runs/2026/S1_R1.fq.gz", "s3://lab-data/runs/2026/S1_R2.fq.gz"])]
     assert sources.in_place_pattern(samples, built) == (
         "s3://lab-data/runs/2026/*_R{1,2}.fq.gz",
         "",
@@ -305,12 +303,9 @@ def test_staged_cloud_samples_named_as_staging_would_are_read_in_place_by_patter
     built.sources["lab-bucket"].store.objects["2026/S9_R1.fq.gz"] = b"x"
     pattern, why = sources.in_place_pattern(samples, built)
     assert pattern is None and "S9_R1.fq.gz" in why, "another matching file would be read too"
-    misnamed = [
-        {
-            "sample": "liver",
-            "files": ["s3://lab-data/runs/2026/S1_R1.fq.gz", "s3://lab-data/runs/2026/S1_R2.fq.gz"],
-        }
-    ]
+    misnamed = [StagedSample(
+        sample="liver",
+        files=["s3://lab-data/runs/2026/S1_R1.fq.gz", "s3://lab-data/runs/2026/S1_R2.fq.gz"])]
     pattern, why = sources.in_place_pattern(misnamed, built)
     assert pattern is None and "liver_R1.fq.gz" in why
 

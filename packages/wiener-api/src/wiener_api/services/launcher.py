@@ -24,6 +24,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import NamedTuple
 
+from comeni_core.data.params import Pattern, Staged, StagedSample, shape_of
 from comeni_core.data.placement import (
     Cloud,
     PlaceClash,
@@ -232,12 +233,11 @@ def cloud_uris(params: dict[str, object]) -> list[str]:
     return sorted({found.uri for found in params_files(params) if isinstance(found, Cloud)})
 
 
-def staged_cloud(params: dict[str, object]) -> dict[str, list[dict]]:
+def staged_cloud(params: dict[str, object]) -> dict[str, list[StagedSample]]:
     """Parameters whose staged samples are cloud objects (#516), by name."""
-    return {name: value["stage"] for name, value in params.items()
-            if isinstance(value, dict) and isinstance(value.get("stage"), list)
-            and any(is_cloud(f) for s in value["stage"] for f in s.get("files", [])
-                    if isinstance(f, str))}
+    shapes = {name: shape_of(value) for name, value in params.items()}
+    return {name: shape.stage for name, shape in shapes.items()
+            if isinstance(shape, Staged) and any(is_cloud(f) for s in shape.stage for f in s.files)}
 
 
 def unplaceable(params: dict[str, object]) -> Unplaceable | None:
@@ -257,14 +257,14 @@ def cloud_patterns(params: dict[str, object], known) -> tuple[dict[str, object],
         if pattern is None:
             return params, why
         # Marked, so staging hands it to Nextflow as it is rather than signing it as a file.
-        out[name] = {"pattern": pattern}
+        out[name] = Pattern(pattern=pattern).model_dump()
     return out, ""
 
 
 def pattern_sources(params: dict[str, object], known) -> list:
     """The sources a saved direct pipeline's staged cloud samples are read from by pattern:
     the only reading that needs a place with the keys (`Runner.reads_pattern`), each once."""
-    uris = cloud_uris({name: [f for s in samples for f in s.get("files", [])]
+    uris = cloud_uris({name: [f for s in samples for f in s.files]
                        for name, samples in staged_cloud(params).items()})
     found = {s.name: s for uri in uris if (s := known.owner(uri)) is not None}
     return [found[name] for name in sorted(found)]

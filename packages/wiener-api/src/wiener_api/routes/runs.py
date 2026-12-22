@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 from comeni_core.data.dataset import Dataset
+from comeni_core.data.params import Staged
 from comeni_core.data.placement import PlaceClash, plan
 from comeni_core.diagnostics import coded
 from comeni_core.zipstream import stream as zip_stream
@@ -54,19 +55,6 @@ from wiener_api.settings import settings
 from wiener_api.task_query import TaskQuery
 
 router = APIRouter(prefix="/api")
-
-
-class StagedSample(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    sample: str
-    files: list[str]
-
-
-class Staged(BaseModel):
-    """Samples whose files the launcher links into the run's own folder (#511)."""
-
-    model_config = ConfigDict(extra="forbid")
-    stage: list[StagedSample]
 
 
 class SubmitRequest(BaseModel):

@@ -18,6 +18,7 @@ from typing import Any
 
 from comeni_core.artifact.pipeline import InputForm, Pipeline
 from comeni_core.data.dataset import DataFile, Dataset, Sample
+from comeni_core.data.params import Staged, StagedSample
 from pydantic import BaseModel
 
 from mendel_api.services.data.files import trouble
@@ -81,8 +82,8 @@ class StagedBinding(SampleBinding):
     def bind_channel(self, pipeline, channel, mine, params, rows, missing) -> None:
         # `fromFilePairs` reads pairs only: a lone file would be dropped without a word.
         if not _lone(channel, mine, missing):
-            params[channel.param] = {"stage": [{"sample": s.key, "files": s.paths}
-                                               for s in mine]}
+            params[channel.param] = Staged(stage=[
+                StagedSample(sample=s.key, files=s.paths) for s in mine]).model_dump()
 
 
 class RowBinding(SampleBinding):

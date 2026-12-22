@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from datetime import timedelta
 from typing import ClassVar, Literal
 
+from comeni_core.data.params import StagedSample
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, ValidationError, field_validator
 
 from wiener_api.runners.base import Problem
@@ -217,7 +218,7 @@ def _suffix(name: str) -> str:
     return name[name.index("."):] if "." in name else ""
 
 
-def in_place_pattern(samples: list[dict], known: Sources) -> tuple[str | None, str]:
+def in_place_pattern(samples: list[StagedSample], known: Sources) -> tuple[str | None, str]:
     """Staged samples read in place from the cloud (#516), or why they cannot be.
 
     Staging renames each sample's files into one folder (`S1_R1.fq.gz`) so Nextflow pairs them
@@ -225,7 +226,7 @@ def in_place_pattern(samples: list[dict], known: Sources) -> tuple[str | None, s
     **already named so**, all in one folder, and **nothing else there matches**, the same pattern
     over that folder reads exactly them, in place. Answers `(pattern, "")` or `(None, why)`.
     """
-    files = [f for s in samples for f in s.get("files", [])]
+    files = [f for s in samples for f in s.files]
     folders = {f.rsplit("/", 1)[0] + "/" for f in files}
     if len(folders) != 1:
         return None, "the samples' files are in more than one cloud folder"
@@ -235,12 +236,12 @@ def in_place_pattern(samples: list[dict], known: Sources) -> tuple[str | None, s
     if len(suffixes) != 1:
         return None, "the samples' files do not all end the same way"
     suffix = suffixes.pop()
-    paired = any(len(s.get("files", [])) == 2 for s in samples)
+    paired = any(len(s.files) == 2 for s in samples)
     for s in samples:
-        stem = str(s["sample"])
-        want = ([f"{stem}_R1{suffix}", f"{stem}_R2{suffix}"] if len(s["files"]) == 2
+        stem = s.sample
+        want = ([f"{stem}_R1{suffix}", f"{stem}_R2{suffix}"] if len(s.files) == 2
                 else [f"{stem}{suffix}"])
-        if [f.rsplit("/", 1)[1] for f in s["files"]] != want:
+        if [f.rsplit("/", 1)[1] for f in s.files] != want:
             return None, (f"{stem}'s files are not named {' and '.join(want)}, so they would have "
                           "to be renamed, which means copying them")
     source = known.owner(folder)
