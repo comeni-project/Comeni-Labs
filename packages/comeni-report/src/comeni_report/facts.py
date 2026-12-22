@@ -8,6 +8,7 @@ inputs give the same facts.
 
 from datetime import date
 
+from comeni_core.artifact import outputs
 from comeni_core.artifact.about import RegistryNote, ToolNote, tool_of
 from comeni_core.artifact.pipeline import AiChoice, Pipeline, Why
 from comeni_core.artifact.questions import open_questions
@@ -26,7 +27,7 @@ from comeni_report import wording as w
 _FROZEN = ConfigDict(extra="forbid", frozen=True)
 WHOLE = "Whole pipeline"
 """Where a decision that belongs to no one step is listed."""
-MEASURER_PREFIX = "comeni/measure/"
+MEASURER_PREFIX = outputs.MEASURE_PREFIX
 """Comeni's own measuring steps: they read a fact for a setting decided in the run (#625)."""
 
 

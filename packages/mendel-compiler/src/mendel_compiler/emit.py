@@ -3,6 +3,7 @@
 import re
 from pathlib import Path
 
+from comeni_core.artifact import outputs
 from comeni_core.artifact.pipeline import (
     Grain,
     PartsWiring,
@@ -587,7 +588,8 @@ def _decided(pipeline: Pipeline, measured: dict[str, str],
                 "if (params.outdir) {\n"
                 f"        {channel}.map {{ {meta}, data -> \"${{{meta}.id}}\\t\" + "
                 f"String.valueOf({expr}) + {facts} }}.collectFile(name: "
-                f"'{step.id}.{setting.name}.tsv', storeDir: \"${{params.outdir}}/decided\", "
+                f"'{outputs.decided_name(step.id, setting.name)}', "
+                f"storeDir: \"${{params.outdir}}/{outputs.DECIDED}\", "
                 "newLine: true, sort: true)\n"
                 "    }"
             )
@@ -743,12 +745,12 @@ def _branched(pipeline: Pipeline, calls: dict[str, str], measuring: set[str]
             f"(meta.{f.meta_key} == null ? 'missing' : 'measured')}}\""
             for f in step.guard.lookup.facts)
         # Recorded as the role's `tool`, beside the run-time settings: `decided/alignment.tool.tsv`.
-        name = f"{step.guard.lookup.rule.split(':')[1]}.tool"
+        name = outputs.decided_name(step.guard.lookup.role, outputs.TOOL)
         routed.append(
             "if (params.outdir) {\n"
             f"        ({unfiltered[step.id]}).map {{ it -> def meta = it[0]; \"${{meta.id}}\\t\" + "
-            f"String.valueOf({_tool_of(step)}) + {facts} }}.collectFile(name: '{name}.tsv', "
-            "storeDir: \"${params.outdir}/decided\", newLine: true, sort: true)\n"
+            f"String.valueOf({_tool_of(step)}) + {facts} }}.collectFile(name: '{name}', "
+            f"storeDir: \"${{params.outdir}}/{outputs.DECIDED}\", newLine: true, sort: true)\n"
             "    }")
     return order, routed
 
@@ -1284,7 +1286,7 @@ def _process_scope(pipeline: Pipeline) -> list[str]:
     return ["process {", *_label_scope(), *sorted(set(blocks)), "}", ""]
 
 
-MEASURING = "modules/comeni/measure/"
+MEASURING = outputs.MEASURE_MODULES
 """Where every generated measuring step's module is staged (#465)."""
 
 

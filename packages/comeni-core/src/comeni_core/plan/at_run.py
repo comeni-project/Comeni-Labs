@@ -161,6 +161,12 @@ class AtRun(BaseModel):
     """Every fact the rows read, sorted by measurement, each on the sample's `meta`."""
     rule: Line
     """The decision compiled: `param:index_building.sa_index_nbases`."""
+
+    @property
+    def role(self) -> str:
+        """What the rule decides about, after its kind: `alignment` in
+        `implementation:alignment`."""
+        return self.rule.partition(":")[2]
     rows: list[AtRunRow]
     """Tried in order; the first that matches decides."""
     fallback: ParamValue

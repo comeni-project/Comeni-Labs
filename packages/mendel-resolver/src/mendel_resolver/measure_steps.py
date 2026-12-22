@@ -17,11 +17,12 @@ and the pieces) is written by the compiler when it stages the pipeline.
 
 from dataclasses import dataclass
 
+from comeni_core.artifact import outputs
 from comeni_core.declared.contract import ModuleContract
 from comeni_core.declared.inspection import CodecPiece, FormatPiece, InspectionCatalogue, Measurer
 from comeni_core.declared.registry import Registry
 
-PREFIX = "comeni/measure/"
+PREFIX = outputs.MEASURE_PREFIX
 """Every generated measuring step's contract id starts here."""
 
 RUNNER_IMAGE = (
@@ -57,7 +58,7 @@ def _contract(name: str, version: str, consumes: str, measurers: list[Measurer],
     return ModuleContract.model_validate({
         "id": f"{PREFIX}{name}@{version}",
         "nf_process": f"MEASURE_{name.upper()}",
-        "nf_include": f"modules/comeni/measure/{name}/main",
+        "nf_include": outputs.measure_include(name),
         "consumes": [{"name": "data", "type_id": consumes}],
         "produces": [
             {"name": m.measures, "type_id": f"measurement.{m.measures}"} for m in measurers

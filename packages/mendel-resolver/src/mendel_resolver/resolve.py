@@ -8,6 +8,7 @@ Values and selections retain the tier, source, reason, and premise evidence that
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 
+from comeni_core.artifact import outputs
 from comeni_core.declared.constraints import Verdict, condition_words, evaluate, setup_of
 from comeni_core.declared.contract import InputPort, ModuleContract, OutputPort, Param
 from comeni_core.declared.inspection import InspectionCatalogue
@@ -936,7 +937,7 @@ def _at_run(
 
     fallback, why, kind, decision = at_run.fallback_of(param, ask)
     # Named once the graph exists (`_name_the_measurers`): the router picks the steps.
-    pending = {f: "comeni/measure/pending@0.0.0" for f in need.facts}
+    pending = {f: f"{outputs.MEASURE_PREFIX}pending@0.0.0" for f in need.facts}
     lookup = at_run.lookup(need, rows, pending, fallback, why).model_copy(
         update={"fallback_is": kind})
     return ResolvedValue(

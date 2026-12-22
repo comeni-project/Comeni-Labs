@@ -9,6 +9,7 @@ import shutil
 import sys
 from pathlib import Path
 
+from comeni_core.artifact import outputs
 from comeni_core.artifact.pipeline import Pipeline
 from comeni_core.diagnostics import coded
 
@@ -25,7 +26,7 @@ def _discard(name: str) -> str:
     """How to throw a hand edit away: `emit` rewrites `main.nf` and `nextflow.config`, but a
     measuring step's files are staged by `mendel build` from the registry (#465), so deleting
     one and emitting again would leave it missing."""
-    if name.startswith("modules/comeni/measure/"):
+    if name.startswith(outputs.MEASURE_MODULES):
         return (f"To discard it instead, run `mendel build` again, which stages {name} "
                 "afresh; `mendel emit` does not write it.")
     return f"To discard it instead, delete {name} and run this again."

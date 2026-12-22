@@ -13,6 +13,7 @@ import json
 import logging
 from pathlib import Path
 
+from comeni_core.artifact import outputs
 from pydantic import ValidationError
 from wiener_core.measured import DecidedFact, DecidedValue, MeasuredFact
 
@@ -20,7 +21,7 @@ log = logging.getLogger(__name__)
 
 MAX_BYTES = 64 * 1024
 """A report is a few hundred bytes; anything far larger is not one."""
-MEASURING = "comeni/measure/"
+MEASURING = outputs.MEASURE_PREFIX
 
 
 def _allowed(pipeline) -> tuple[set[str], set[str], set[tuple[str, str]]]:
@@ -40,7 +41,7 @@ def _allowed(pipeline) -> tuple[set[str], set[str], set[tuple[str, str]]]:
         # Each sample's tool, when it is chosen per sample: `decided/<role>.tool.tsv` (#466).
         if step.guard is not None:
             facts |= {f.measurement for f in step.guard.lookup.facts}
-            decided.add((step.guard.lookup.rule.split(":")[1], "tool"))
+            decided.add((step.guard.lookup.role, outputs.TOOL))
     return processes, facts, decided
 
 
@@ -94,9 +95,8 @@ def _facts_in(text: str, sample: str, wanted: set[str]) -> list[MeasuredFact]:
 
 def _fact_read(text: str) -> DecidedFact:
     """`fact=value:source`, as the pipeline writes each fact beside a decided value (#466)."""
-    named, _, source = text.rpartition(":")
-    fact, _, value = named.partition("=")
-    return DecidedFact(fact=fact, value=value, source=source)
+    line = outputs.DecidedLine.parse(text)
+    return DecidedFact(fact=line.fact, value=line.value, source=line.source)
 
 
 def read(results: Path, pipeline) -> tuple[list[MeasuredFact], list[DecidedValue]]:
@@ -109,13 +109,13 @@ def read(results: Path, pipeline) -> tuple[list[MeasuredFact], list[DecidedValue
         folder = results / process
         if not _inside(results, folder) or not folder.is_dir():
             continue
-        for path in sorted(folder.glob("*.measured.json")):
+        for path in sorted(folder.glob(f"*{outputs.MEASURED_SUFFIX}")):
             text = _small(results, path)
             if text is not None:
-                facts += _facts_in(text, path.name.removesuffix(".measured.json"), wanted)
+                facts += _facts_in(text, outputs.sample_of_measured(path.name), wanted)
     decided: list[DecidedValue] = []
     for step, setting in sorted(decisions):
-        text = _small(results, results / "decided" / f"{step}.{setting}.tsv")
+        text = _small(results, results / outputs.decided_path(step, setting))
         for line in sorted((text or "").splitlines()):
             sample, sep, rest = line.partition("\t")
             if not sep:
