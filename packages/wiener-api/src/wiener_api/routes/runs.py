@@ -36,7 +36,7 @@ from wiener_core.timeline import Timeline, lanes
 from wiener_api import db, jobs, repository
 from wiener_api.models import Run, RunArtifact
 from wiener_api.runners.home import Homecoming
-from wiener_api.services import admission, deletion, launcher, results_zip, stream, verbs
+from wiener_api.services import admission, artifacts, deletion, launcher, results_zip, stream, verbs
 from wiener_api.services.artifacts import (
     declared_holes,
     input_facts,
@@ -715,7 +715,7 @@ def _report_page(run_id: str, fmt: Literal["html", "md"]) -> str | None:
         artifact = repository.artifact(session, settings.lab_id, row.artifact_id)
         name = (artifact.name if artifact else "") or ""
         state = restored(session, settings.lab_id, run_id)
-    text = (settings.artifact_root / row.artifact_id / "pipeline.yml").read_text()
+    text = artifacts.pipeline_text(row.artifact_id)
     got = overview(state, [step.process for step in pipeline.steps])
     run = RunFacts(phase=str(state.phase), started_ms=state.started_at_ms,
                    ended_ms=state.ended_at_ms, rows=list(got.rows))
@@ -1062,7 +1062,7 @@ def run_pipeline(run_id: str) -> PlainTextResponse:
             raise HTTPException(status_code=404)
         artifact_id = row.artifact_id
     try:
-        text = (settings.artifact_root / artifact_id / "pipeline.yml").read_text()
+        text = artifacts.pipeline_text(artifact_id)
     except OSError:
         raise HTTPException(status_code=404,
                             detail="this run's pipeline file is no longer kept") from None

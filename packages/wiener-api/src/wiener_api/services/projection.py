@@ -34,41 +34,14 @@ from wiener_api.services import stream, telemetry
 
 log = logging.getLogger(__name__)
 
-_PIPELINES: dict = {}
-"""Read artifacts by path, oldest dropped first past 64 (#568)."""
-
-
 def _artifact_pipeline(session, lab_id: str, run_id: str):
-    """The run's own `pipeline.yml`: for `cicd.pipeline.name`, and for what the run may have
-    measured (#465).
-
-    Read from the artifact Wiener owns — §12 — so this reaches no Mendel package. Returns
-    `None` when it cannot be read, and the name falls back to `unknown` rather than the export
-    failing: a run whose artifact is unreadable is still a run worth having a trace for.
-    """
-    from comeni_core import yaml_strict
-    from comeni_core.artifact.pipeline import Pipeline
-
+    """The run's own `pipeline.yml` (`artifacts.pipeline_of`): for `cicd.pipeline.name`, and for
+    what the run may have measured (#465). `None` when it cannot be read."""
     from wiener_api import repository
-    from wiener_api.settings import settings
+    from wiener_api.services import artifacts
 
     row = repository.run(session, lab_id, run_id)
-    if row is None:
-        return None
-    path = settings.artifact_root / row.artifact_id / "pipeline.yml"
-    # **Read once per artifact** (#568): an artifact is never changed after upload, and `/graph`
-    # and `/overview` parsed it on every 4 s poll, `append` up to three times at a run's end.
-    # Only a pipeline that was read is kept; an unreadable one is tried again next time.
-    if (kept := _PIPELINES.get(path)) is not None:
-        return kept
-    try:
-        pipeline = Pipeline.model_validate(yaml_strict.load(path))
-    except Exception:  # noqa: BLE001 — an unreadable artifact is not a reason to lose a trace
-        return None
-    if len(_PIPELINES) >= 64:
-        _PIPELINES.pop(next(iter(_PIPELINES)))
-    _PIPELINES[path] = pipeline
-    return pipeline
+    return artifacts.pipeline_of(row.artifact_id) if row is not None else None
 
 
 def state_of(session: Session, lab_id: str, run_id: str) -> RunState:

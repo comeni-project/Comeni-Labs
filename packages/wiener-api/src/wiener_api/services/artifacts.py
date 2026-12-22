@@ -68,7 +68,7 @@ def run_identity(artifact_id: str) -> str:
     names none, such as a tool's test or a pipeline from before 0.0.5, is taken as it is."""
     root = settings.artifact_root / artifact_id
     held = Bundle.in_directory(root)
-    pipeline = _pipeline(artifact_id)
+    pipeline = pipeline_of(artifact_id)
     said = pipeline.emitted.runs if pipeline is not None and pipeline.emitted is not None else None
     if said is not None and said != held.identity:
         raise Altered(coded("MW0109", "the workflow or a tool's code was changed after this "
@@ -76,14 +76,37 @@ def run_identity(artifact_id: str) -> str:
     return held.identity
 
 
-def _pipeline(artifact_id: str) -> Pipeline | None:
-    """The artifact's `pipeline.yml`, or `None` when there is none it can read: an unreadable
-    file is not a reason to refuse a run. **The one loader** here (audit 4, X17)."""
+_PIPELINES: dict[Path, Pipeline] = {}
+"""Pipelines read, by path, oldest dropped first past 64 (#568)."""
+
+
+def pipeline_path(artifact_id: str) -> Path:
+    """Where an artifact's `pipeline.yml` is held."""
+    return settings.artifact_root / artifact_id / "pipeline.yml"
+
+
+def pipeline_text(artifact_id: str) -> str:
+    """The artifact's `pipeline.yml`, verbatim, for a report to attach."""
+    return pipeline_path(artifact_id).read_text()
+
+
+def pipeline_of(artifact_id: str) -> Pipeline | None:
+    """The artifact's pipeline, or `None` when there is none it can read: an unreadable file is
+    not a reason to refuse a run or lose its trace. **The one loader** in Wiener (audit 4, X17).
+
+    **Read once per artifact** (#568): an artifact never changes after upload, and the run's
+    polled views parsed it on every request. Only a pipeline that was read is kept."""
+    path = pipeline_path(artifact_id)
+    if (kept := _PIPELINES.get(path)) is not None:
+        return kept
     try:
-        return Pipeline.model_validate(
-            yaml_strict.load(settings.artifact_root / artifact_id / "pipeline.yml"))
+        pipeline = Pipeline.model_validate(yaml_strict.load(path))
     except Exception:  # noqa: BLE001 — an unreadable file is not a reason to refuse a run
         return None
+    if len(_PIPELINES) >= 64:
+        _PIPELINES.pop(next(iter(_PIPELINES)))
+    _PIPELINES[path] = pipeline
+    return pipeline
 
 
 SUPPLIED_BY_WIENER = frozenset({"outdir"})
@@ -133,7 +156,7 @@ def input_shape(artifact_id: str) -> tuple[str, list[str]]:
     `comeni-core` for the artifact and nothing else, and a shared enum here would make Wiener's
     generated client move whenever Mendel's plan package does.
     """
-    pipeline = _pipeline(artifact_id)
+    pipeline = pipeline_of(artifact_id)
     if pipeline is None:
         # Same posture as `run_identity`: an artifact with no readable `pipeline.yml` is a
         # thing somebody uploaded, and refusing to describe it is worse than saying nothing.
@@ -153,7 +176,7 @@ def input_shape(artifact_id: str) -> tuple[str, list[str]]:
 def optional_columns(artifact_id: str) -> list[str]:
     """The file columns a row may leave blank (#466): a second file whose absence is a fact,
     single-end reads where pairing varies."""
-    pipeline = _pipeline(artifact_id)
+    pipeline = pipeline_of(artifact_id)
     if pipeline is None:
         return []
     blank = {f.column for f in pipeline.sheet_facts if f.from_row is not None}
@@ -167,7 +190,7 @@ def input_facts(artifact_id: str) -> list[dict]:
     """The samplesheet's fact columns (#466): each with its kind, allowed values and bounds,
     whether a row must fill it and whether a blank is measured, so the run sheet can ask for it
     the way the pipeline will check it."""
-    pipeline = _pipeline(artifact_id)
+    pipeline = pipeline_of(artifact_id)
     if pipeline is None:
         return []
     return [{"column": f.column, "kind": f.kind.value, "values": list(f.values),
@@ -181,7 +204,7 @@ def input_tables(artifact_id: str) -> list[dict]:
     leave one blank, and then no step selecting on it reads that row).
     The run sheet composes it as it composes the samplesheet, and the launcher writes it as a
     CSV in the workdir."""
-    pipeline = _pipeline(artifact_id)
+    pipeline = pipeline_of(artifact_id)
     if pipeline is None:
         return []
     return [{"param": c.param, "name": c.table.name, "columns": list(c.table.columns),
@@ -193,7 +216,7 @@ def optional_holes(artifact_id: str) -> set[str]:
     """The holes a run may leave empty (#460): the params of the channels the artifact marks
     optional. Read from the artifact, so Wiener never learns what a contract is; the pipeline's
     own ternary passes the empty placeholder when a run sends `""`."""
-    pipeline = _pipeline(artifact_id)
+    pipeline = pipeline_of(artifact_id)
     if pipeline is None:
         return set()
     return {channel.param for channel in pipeline.channels if channel.optional}
@@ -202,7 +225,7 @@ def optional_holes(artifact_id: str) -> set[str]:
 def run_rules(artifact_id: str) -> list[dict]:
     """The constraints only a run can settle, as the pipeline's params, for the run sheet to
     check before sending. The pipeline checks them again at its start."""
-    pipeline = _pipeline(artifact_id)
+    pipeline = pipeline_of(artifact_id)
     if pipeline is None:
         return []
     rules = [rule.model_dump(mode="json") for step in pipeline.steps for rule in step.run_rules]
