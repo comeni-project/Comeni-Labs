@@ -646,3 +646,25 @@ against the code and taken. Rulings where the fix differs from the review's sugg
 - **M4.** `EMITTED_FILES` moves to `comeni_core.artifact.bundle` beside the names, which avoids the
   cycle and keeps one home for the names.
 - **M7.** Taken as a Task 15 step rather than a guess.
+
+## Ledger
+
+- Task 8: Ruling: the plan's fixture param used `key: mode`; a param's key is one of `args`,
+  `args2`, `args3`, `prefix`, so it reads `key: args` with a `template` — no cost; the fixture's
+  digest was recorded after the fix, before any code moved.
+- Task 8: Ruling: `select` is a `When` limited to presence or one value (`Expectation.one_value`)
+  and lower-case identifier keys, the grammar it always had — a select written another way is
+  refused at load, where it loaded before and read wrong; no registry contract writes one.
+- Task 9: Ruling: `test_a_unique_rule_over_a_study_fact_may_still_tie` had a gap below 50 the old
+  one-fact check never saw; it gained a `< 50` row, keeping what it tests (an overlap may tie).
+  `test_a_declared_minimum_is_no_gap` passes on the old check too: it guards the new enumeration
+  against trying values below a declared minimum.
+- Task 10: Ruling: two exceptions, both reading a presence rule's answer (`then: absent`), a value
+  and not a condition. The guard also found `materialise._fact_cases` still reading a parsed
+  condition as a dict (silently no values to try); it now asks `cuts()`.
+- Task 11: Ruling: the guard's exception is `router.raise_to` (two states' strength), not the
+  forge's `_states_known`, which the scan never flagged.
+- Task 13: Ruling: `_calls` returns `list[str | Call]`, not `list[str]` — `_crossing` re-split the
+  rendered calls, so it takes the structure and renders; `emit` is unchanged. No declared label
+  reaches a wrapper's `error("…")` with a bracket (table and process names are identifiers), so
+  no pipeline-level case was added.

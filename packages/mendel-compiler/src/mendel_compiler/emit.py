@@ -1,6 +1,7 @@
 """Render a resolved ``Pipeline`` as deterministic Nextflow DSL2 and configuration."""
 
 import re
+from dataclasses import dataclass
 from pathlib import Path
 
 from comeni_core.artifact import outputs
@@ -295,8 +296,35 @@ def _meta_injection(step: Step) -> str:
     return f".map {{ it -> [ it[0] + [{rendered}] ] + it[1..-1] }}"
 
 
+@dataclass(frozen=True)
+class Call:
+    """A module call as it is built: its process and arguments, written once at the end, so a
+    wrapper changes an argument rather than re-parsing the text (audit 4, X16)."""
+
+    process: str
+    args: tuple[str, ...]
+
+    @property
+    def first(self) -> str:
+        """The first argument: by nf-core's convention, the `[meta, …]` input."""
+        return self.args[0] if self.args else ""
+
+    def with_arg(self, n: int, arg: str) -> "Call":
+        """The call with its `n`th argument replaced (a call with none takes it as its first)."""
+        args = list(self.args) or [""]
+        args[n] = arg
+        return Call(self.process, tuple(args))
+
+    def wrap_first(self, suffix: str) -> "Call":
+        """The call with `suffix` applied to its first argument: `P((first)suffix, …)`."""
+        return self.with_arg(0, f"({self.first}){suffix}")
+
+    def render(self) -> str:
+        return f"{self.process}({', '.join(self.args)})"
+
+
 def _call(pipeline: Pipeline, step: Step, measured: dict[str, str] | None = None,
-          guard: bool = True) -> str:
+          guard: bool = True) -> Call:
     args = [_argument(pipeline, step, arg, measured) for arg in step.call]
     injection = _meta_injection(step)
     if injection and args:
@@ -304,7 +332,7 @@ def _call(pipeline: Pipeline, step: Step, measured: dict[str, str] | None = None
     if guard and step.sample_rules and args:
         args[0] = f"({args[0]}){_sample_guard(step)}"
     _table_argument(pipeline, step)  # refuses a table read where it cannot be crossed
-    return f"{step.process}({', '.join(args)})"
+    return Call(step.process, tuple(args))
 
 
 def _table_argument(pipeline: Pipeline, step: Step):
@@ -322,21 +350,7 @@ def _table_argument(pipeline: Pipeline, step: Step):
     return None
 
 
-def _split_args(args: str) -> list[str]:
-    """A call's argument list, split at its top level."""
-    parts, depth, start = [], 0, 0
-    for n, ch in enumerate(args):
-        if ch in "([{":
-            depth += 1
-        elif ch in ")]}":
-            depth -= 1
-        elif ch == "," and depth == 0:
-            parts.append(args[start:n].strip())
-            start = n + 1
-    return [*parts, args[start:].strip()]
-
-
-def _crossing(pipeline: Pipeline, lines: list[str]) -> list[str]:
+def _crossing(pipeline: Pipeline, lines: list[str | Call]) -> list[str]:
     """Each step reading a sample and a table, its finished call turned into the pairs (#466):
     every wrapper on its sample input (a branch's filter, a tool rule, measured facts) is
     already in place, so it applies before the pairs are made rather than to one side after.
@@ -346,22 +360,24 @@ def _crossing(pipeline: Pipeline, lines: list[str]) -> list[str]:
     tables = {s.process: (s, _table_argument(pipeline, s)) for s in pipeline.steps}
     out = []
     for line in lines:
-        process, _, rest = line.partition("(")
-        step, table = tables.get(process, (None, None))
-        if table is None or not rest.endswith(")"):
+        if isinstance(line, str):
             out.append(line)
             continue
+        step, table = tables.get(line.process, (None, None))
+        if table is None:
+            out.append(line.render())
+            continue
         at, shape = table
-        args = _split_args(rest[:-1])
+        args = line.args
         name = f"ch_cross_{step.id}"
         rows = (f"{args[at]}.ifEmpty {{ error(\"each sample meets no row of {shape.name}: "
                 f"{step.process} reads none of its rows\") }}")
         out.append(f"{name} = {args[0]}.map {{ [it] }}.combine({rows}.map {{ [it] }}).multiMap "
                    f"{{ s, t -> sample: [ s[0] + [{shape.name}: t[0]] ] + s.drop(1); "
                    "table: t }")
-        called = [f"{name}.sample" if n == 0 else f"{name}.table" if n == at else arg
-                  for n, arg in enumerate(args)]
-        out.append(f"{process}({', '.join(called)})")
+        called = tuple(f"{name}.sample" if n == 0 else f"{name}.table" if n == at else arg
+                       for n, arg in enumerate(args))
+        out.append(Call(line.process, called).render())
     return out
 
 
@@ -518,15 +534,13 @@ def _with_folds(expression: str, facts, values: dict[str, str]) -> str:
     return expression
 
 
-def _folded_call(step: Step, call: str, values: dict[str, str]) -> str:
+def _folded_call(step: Step, call: Call, values: dict[str, str]) -> Call:
     """A step reading a fold, with it joined into its first input's `meta`."""
     facts = [f for setting in step.settings if setting.at_run is not None
              for f in setting.at_run.facts]
-    if not any(f.source is AtRunSource.FOLDED for f in facts) or "(" not in call:
+    if not any(f.source is AtRunSource.FOLDED for f in facts):
         return call
-    process, _, rest = call.partition("(")
-    first, sep, others = _split_first(rest[:-1])
-    return f"{process}({_with_folds(first, facts, values)}{sep}{others})"
+    return call.with_arg(0, _with_folds(call.first, facts, values))
 
 
 def _check_measuring(pipeline: Pipeline, branch: set[str], measured: dict[str, str]) -> None:
@@ -596,7 +610,7 @@ def _decided(pipeline: Pipeline, measured: dict[str, str],
     return lines
 
 
-def _calls(pipeline: Pipeline) -> list[str]:
+def _calls(pipeline: Pipeline) -> list[str | Call]:
     """Every statement after the entry channels: the measuring branch first, on the raw
     inputs (only the rows that left a cell blank, where the samplesheet may state the fact);
     then the inputs joined with what it measured; then every other step reading the joined
@@ -662,18 +676,8 @@ def _tool_of(step: Step) -> str:
     return closure(tokened, where=f"{step.id}'s samples")
 
 
-def _wrap_first(call: str, suffix: str) -> str:
-    process, _, rest = call.partition("(")
-    first, sep, others = _split_first(rest[:-1])
-    return f"{process}(({first}){suffix}{sep}{others})"
-
-
-def _first_arg(call: str) -> str:
-    return _split_first(call.partition("(")[2][:-1])[0]
-
-
-def _branched(pipeline: Pipeline, calls: dict[str, str], measuring: set[str]
-              ) -> tuple[list[str], list[str]]:
+def _branched(pipeline: Pipeline, calls: dict[str, Call], measuring: set[str]
+              ) -> tuple[list[Call], list[str]]:
     """The calls, with each sample sent down its own branch (#466): a guarded step the samples
     enter takes only those its tool's rows admit; a guarded step that does not carry them (an
     index) starts only once one of its samples arrives, and is called after what they come
@@ -694,7 +698,7 @@ def _branched(pipeline: Pipeline, calls: dict[str, str], measuring: set[str]
 
     entering, gated = [], []
     for step in pipeline.steps:
-        if step.guard is None or step.id not in calls or "(" not in calls[step.id]:
+        if step.guard is None or step.id not in calls:
             continue
         upstream = source_of(step)
         if upstream is not None and upstream.guard is not None and upstream.id not in measuring:
@@ -702,21 +706,21 @@ def _branched(pipeline: Pipeline, calls: dict[str, str], measuring: set[str]
         (entering if carries(step) else gated).append(step)
     if not entering and not gated:
         return [_guarded(s, calls[s.id]) for s in pipeline.steps if s.id in calls], []
-    unfiltered = {step.id: _first_arg(calls[step.id]) for step in entering}
+    unfiltered = {step.id: calls[step.id].first for step in entering}
     after: dict[str, set[str]] = {}
     for step in entering:
         takes = ", ".join(f"'{_token(t)}'" for t in step.guard.takes)
         admits = f".filter {{ it -> def meta = it[0]; ({_tool_of(step)}) in [{takes}] }}"
-        calls[step.id] = _wrap_first(calls[step.id], admits)
+        calls[step.id] = calls[step.id].wrap_first(admits)
     for step in gated:
         mine = [e for e in entering if set(e.guard.takes) & set(step.guard.takes)]
         if not mine:
             continue
-        admitted = _first_arg(calls[mine[0].id])
+        admitted = calls[mine[0].id].first
         for other in mine[1:]:
-            admitted = f"({admitted}).mix({_first_arg(calls[other.id])})"
-        calls[step.id] = _wrap_first(
-            calls[step.id], f".combine(({admitted}).first().map {{ true }})"
+            admitted = f"({admitted}).mix({calls[other.id].first})"
+        calls[step.id] = calls[step.id].wrap_first(
+            f".combine(({admitted}).first().map {{ true }})"
             ".map { it.size() == 2 ? it[0] : it[0..-2] }.first()")
         after[step.id] = {s.id for e in mine if (s := source_of(e)) is not None}
     # Each step after its inputs, and an index after what its samples come from.
@@ -755,42 +759,25 @@ def _branched(pipeline: Pipeline, calls: dict[str, str], measuring: set[str]
     return order, routed
 
 
-def _guarded(step: Step, call: str) -> str:
-    if not step.sample_rules or "(" not in call:
+def _guarded(step: Step, call: Call) -> Call:
+    if not step.sample_rules:
         return call
-    process, _, rest = call.partition("(")
-    first, sep, others = _split_first(rest[:-1])
-    return f"{process}(({first}){_sample_guard(step)}{sep}{others})"
+    return call.wrap_first(_sample_guard(step))
 
 
-def _measuring_call(pipeline: Pipeline, step: Step, unstated: dict[str, str]) -> str:
+def _measuring_call(pipeline: Pipeline, step: Step, unstated: dict[str, str]) -> Call:
     """A step of the measuring branch; a measurer of facts the samplesheet may state reads only
     the rows that left them blank (#466)."""
     call = _call(pipeline, step)
     root = _meta_root(pipeline, step)
     blank = unstated.get(root) if step.include.startswith(MEASURING) else None
-    if blank is None or "(" not in call:
+    if blank is None:
         return call
-    process, _, rest = call.partition("(")
-    first, sep, others = _split_first(rest[:-1])
-    return f"{process}(({first}).filter {{ it -> {blank} }}{sep}{others})"
-
-
-def _split_first(args: str) -> tuple[str, str, str]:
-    """The first argument of a call's argument list, at its top level."""
-    depth = 0
-    for n, ch in enumerate(args):
-        if ch in "([{":
-            depth += 1
-        elif ch in ")]}":
-            depth -= 1
-        elif ch == "," and depth == 0:
-            return args[:n], ", ", args[n + 1:].lstrip()
-    return args, "", ""
+    return call.wrap_first(f".filter {{ it -> {blank} }}")
 
 
 def _remeta(pipeline: Pipeline, step: Step, branch: set[str], measured: dict[str, str],
-            call: str) -> str:
+            call: Call) -> Call:
     """A step whose first input comes out of the measuring branch never had the measured facts
     joined into its `meta`: they are joined back by sample id, so its lookup and the decided
     record read the same values (Task 6 review)."""
@@ -804,12 +791,11 @@ def _remeta(pipeline: Pipeline, step: Step, branch: set[str], measured: dict[str
     if channel is None or root not in measured or channel.grain is not Grain.SAMPLE:
         return call
     keys = ", ".join(f"'{m.meta_key}'" for m in channel.meta_at_run)
-    process, _, rest = call.partition("(")
-    first, sep, others = _split_first(rest[:-1])
-    merged = (f"({first}).map {{ it -> [it[0].id, it] }}.join({measured[root]}.map {{ meta, d -> "
+    merged = (f"({call.first}).map {{ it -> [it[0].id, it] }}"
+              f".join({measured[root]}.map {{ meta, d -> "
               f"[meta.id, meta.subMap([{keys}, 'comeni_from'])] }}, failOnMismatch: true)"
               ".map { id, it, m -> [it[0] + m] + it[1..-1] }")
-    return f"{process}({merged}{sep}{others})"
+    return call.with_arg(0, merged)
 
 
 def _check_cells(pipeline: Pipeline) -> None:
