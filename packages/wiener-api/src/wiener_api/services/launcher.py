@@ -47,7 +47,6 @@ from wiener_api.settings import settings
 
 log = logging.getLogger(__name__)
 
-ENDED = frozenset({RunPhase.SUCCEEDED, RunPhase.FAILED, RunPhase.CANCELLED, RunPhase.LOST})
 
 
 def work_dir(run_id: str) -> Path:
@@ -532,11 +531,14 @@ def head_ended(run_id: str, code: int, within: float = LAST_EVENT_SECONDS) -> No
             run = repository.run(session, settings.lab_id, run_id)
             if run is None:
                 return
-            phase, started = run.phase, run.started_at_ms is not None
-        if phase in ENDED or time.monotonic() >= deadline:
+            # **Ended is a terminal event**, never a phase: a run the worker gave up on (`lost`)
+            # has not ended, and when its Nextflow exits, this is what ends it (audit 4, X6).
+            phase, started, ended = (run.phase, run.started_at_ms is not None,
+                                     bool(run.terminal_seen))
+        if ended or time.monotonic() >= deadline:
             break
         time.sleep(min(0.5, within))
-    if phase not in ENDED:
+    if not ended:
         end(run_id, coded("MW0112", (
             "Nextflow stopped before it finished" if started
             else "Nextflow stopped before the pipeline started")

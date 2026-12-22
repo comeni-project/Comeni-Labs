@@ -133,6 +133,23 @@ def test_nextflow_that_dies_before_it_speaks_ends_the_run(ready, client):
     assert phase == "failed" and "before the pipeline started (exit 255)" in why
 
 
+def test_a_lost_run_whose_nextflow_dies_ends_failed(ready, client):
+    """A run the worker gave up on has not ended (audit 4, X6): when its Nextflow exits, that is
+    what ends it, so it is failed with the reason, not lost for good."""
+    from wiener_api import db
+    from wiener_api.services import projection
+    from wiener_api.settings import settings
+
+    assert launcher.launch(ready.id)
+    _post(ready.id, _secret(ready.id), {"event": "started"})
+    with db.session_scope() as session:
+        projection.give_up(session, settings.lab_id, ready.id, 10**13)
+    assert _shown(client, ready.id)[0] == "lost"
+    launcher.head_ended(ready.id, 1, within=0.05)
+    phase, why = _shown(client, ready.id)
+    assert phase == "failed" and "before it finished (exit 1)" in why
+
+
 def test_a_run_that_said_how_it_ended_is_left_as_it_said(ready, client):
     assert launcher.launch(ready.id)
     secret = _secret(ready.id)
