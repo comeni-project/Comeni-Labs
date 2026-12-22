@@ -23,6 +23,25 @@ def _versions() -> dict[str, str]:
              for path in manifests}
     found["frontend/package.json"] = json.loads((ROOT / "frontend/package.json").read_text())[
         "version"]
+    return found | _in_code()
+
+
+def _in_code() -> dict[str, str]:
+    """Where the code says its version: each `__version__`, each API's `info.version`, and the
+    API documents the browser's clients are generated from."""
+    import comeni_core
+    import mendel_compiler
+    import mendel_resolver
+    from mendel_agent.main import create_app as mendel_app
+    from wiener_api.main import create_app as wiener_app
+
+    found = {f"{module.__name__}.__version__": module.__version__
+             for module in (comeni_core, mendel_compiler, mendel_resolver)}
+    found["mendel-api openapi"] = mendel_app().openapi()["info"]["version"]
+    found["wiener-api openapi"] = wiener_app().openapi()["info"]["version"]
+    for name in ("openapi.json", "openapi.wiener.json"):
+        found[f"frontend/{name}"] = json.loads((ROOT / "frontend" / name).read_text())["info"][
+            "version"]
     return found
 
 

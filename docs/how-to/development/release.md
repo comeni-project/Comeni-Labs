@@ -46,8 +46,9 @@ whichever number you moved.
    Release's notes.
 3. **Set the version everywhere** it is written: the root `pyproject.toml`, every
    `packages/*/pyproject.toml`, and `frontend/package.json` (`npm version <v>
-   --no-git-tag-version` in `frontend/`). Then `uv lock`. `tests/repo/test_release_workflow.py`
-   fails while any of them disagrees.
+   --no-git-tag-version` in `frontend/`). Then `uv lock` and `make client`. The code reads its
+   version from these manifests (`__version__` and each API's documented version), so nothing else
+   is edited; `tests/repo/test_release_workflow.py` fails while any of them disagrees.
 4. **Commit and open a pull request.** The version and the notes get reviewed like anything
    else — this is where a wrong bump gets caught.
 5. **After it merges, tag and push:**

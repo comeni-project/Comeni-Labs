@@ -4,11 +4,13 @@ The top-level API exposes emission and layout helpers. Explicit adapter modules 
 files, Git inspection, source staging, validation subprocesses, and the command-line interface.
 """
 
+from importlib import metadata as _metadata
+
 from mendel_compiler.cli import main
 from mendel_compiler.emit import emit, emit_config, entry_params
 from mendel_compiler.gates import Gate, GateResult, materialise_stub_data, run_gate
 
-__version__ = "0.1.0"
+__version__ = _metadata.version("mendel-compiler")
 
 __all__ = [
     "Gate",

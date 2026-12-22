@@ -14,6 +14,7 @@ holds both halves — no mounts, and no request body carrying a path.
 import logging
 from collections.abc import Callable, Sequence
 from contextlib import AbstractAsyncContextManager
+from importlib import metadata
 
 from comeni_core.settings import SettingLocked
 from fastapi import APIRouter, FastAPI
@@ -89,7 +90,7 @@ def create_app(extra_routers: Sequence[APIRouter] = (),
     app = FastAPI(
         lifespan=lifespan,
         title="mendel-api",
-        version="0.1.0",
+        version=metadata.version("mendel-api"),
         summary="The forge and Mendel, over one schema.",
         description=(
             "**The schema is the contract.** `frontend/src/api/` is generated from this "
