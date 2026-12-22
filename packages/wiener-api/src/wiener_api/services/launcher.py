@@ -28,7 +28,6 @@ from comeni_core.data.params import Pattern, Staged, StagedSample, shape_of
 from comeni_core.data.placement import (
     Cloud,
     PlaceClash,
-    Unplaceable,
     is_cloud,
     params_files,
 )
@@ -240,11 +239,6 @@ def staged_cloud(params: dict[str, object]) -> dict[str, list[StagedSample]]:
             if isinstance(shape, Staged) and any(is_cloud(f) for s in shape.stage for f in s.files)}
 
 
-def unplaceable(params: dict[str, object]) -> Unplaceable | None:
-    """The first file a run's parameters name that Comeni cannot place (`~`, a store it does not
-    read, a path that climbs out), or `None`."""
-    return next((f for f in params_files(params) if isinstance(f, Unplaceable)), None)
-
 
 def cloud_patterns(params: dict[str, object], known) -> tuple[dict[str, object], str]:
     """Each parameter of staged cloud samples as the pattern that reads them in place
@@ -276,44 +270,6 @@ def pattern_sources(params: dict[str, object], known) -> list:
     return [found[name] for name in sorted(found)]
 
 
-def unreadable(params: dict[str, object], known) -> str:
-    """Why one of the cloud objects this run names cannot be read now, or `""`.
-
-    A signed link is computed, never checked, so wrong keys would only show inside Nextflow
-    minutes later. One object of each source is read (one byte) before the run starts."""
-    from wiener_api.runners.store import StoreError
-
-    first: dict[str, str] = {}
-    for uri in cloud_uris(params):
-        source = known.owner(uri)
-        if source is not None:
-            first.setdefault(source.name, uri)
-    for name in sorted(first):
-        source = known.sources[name]
-        try:
-            source.store.head(source.key_of(first[name]), 1)
-        except StoreError as failed:
-            return f"{source.label} could not be read: {failed}"
-    return ""
-
-
-def paths_outside(params: dict[str, object], roots: list[pathlib.Path],
-                  owned=None) -> list[str]:
-    """The files in `params` a run may not read (#508), by the one rule (`placement.file_at`): a
-    local file not resolving inside one of `roots` (a link is followed first, so one cannot lead
-    out), a cloud object outside every configured source (`owned`, #516), and anything that names
-    no place at all."""
-    resolved = [pathlib.Path(r).resolve() for r in roots]
-    outside = []
-    for found in params_files(params):
-        if isinstance(found, Unplaceable):
-            outside.append(found.text)
-        elif isinstance(found, Cloud):
-            if owned is None or not owned(found.uri):
-                outside.append(found.uri)
-        elif not any(pathlib.Path(found.path).resolve().is_relative_to(root) for root in resolved):
-            outside.append(found.path)
-    return outside
 
 
 class Stopped(Exception):
@@ -411,19 +367,13 @@ def _prepared(run: Run) -> _Ready:
     params = json.loads(stored.read_text()) if stored.exists() else {}
     manifest = Manifest.of(workdir) or Manifest()
     files = manifest.data.files if manifest.data is not None else []
-    known = None
-    if cloud_uris(params):
-        from wiener_api import sources as cloud
-
-        known = cloud.of_installation()
     # **Admitted again**, by the checks the submit ran: what was sent may have changed since,
     # and a run is never launched empty or with a file it may not read (review finding 3).
     from wiener_api.services import admission
 
-    refused = admission.admit(admission.AdmissionRequest(
-        params=params, artifact_id=run.artifact_id, sources=known, recorded=files,
-        roots=[*settings.data_roots, settings.artifact_root / run.artifact_id]
-        if settings.data_roots or known is not None else None))
+    request = admission.AdmissionRequest.of(params, artifact_id=run.artifact_id, recorded=files)
+    known = request.sources
+    refused = admission.admit(request)
     if refused:
         raise Stopped(refused[0].says())
     try:

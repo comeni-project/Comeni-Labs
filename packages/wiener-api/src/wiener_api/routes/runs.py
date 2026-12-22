@@ -329,13 +329,8 @@ async def submit(body: SubmitRequest) -> RunAccepted:
 
         given = {k: v.model_dump() if isinstance(v, Staged) else v
                  for k, v in body.params.items()}
-        from wiener_api import sources as cloud
-
-        refused = admission.admit(admission.AdmissionRequest(
-            params=given, artifact_id=body.artifact_id, runner=chosen,
-            sources=cloud.of_installation() if launcher.cloud_uris(given) else cloud.Sources({}),
-            roots=[*settings.data_roots, settings.artifact_root / body.artifact_id]
-            if settings.data_roots or launcher.cloud_uris(given) else None,
+        refused = admission.admit(admission.AdmissionRequest.of(
+            given, artifact_id=body.artifact_id, runner=chosen,
             described=body.data.files if body.data is not None else None))
         if refused:
             first = refused[0]

@@ -15,7 +15,7 @@ from wiener_api.runners.azure import AzureBatchConfig, AzureBatchRunner
 from wiener_api.runners.local import LocalRunner
 from wiener_api.runners.ssh import SshConfig, SshRunner
 from wiener_api.runners.store import MemoryStore, StoreError
-from wiener_api.services import launcher
+from wiener_api.services import admission, launcher
 from wiener_files import sent
 
 S3_KEY = "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
@@ -141,8 +141,8 @@ def test_paths_outside_accepts_only_urls_a_source_owns(tmp_path):
         "local": str(tmp_path / "a.fa"),
     }
     owned = lambda uri: built.owner(uri) is not None  # noqa: E731
-    assert launcher.paths_outside(params, [tmp_path], owned=owned) == ["s3://someone-else/x"]
-    assert "s3://lab-data/runs/2026/S1_R1.fq.gz" in launcher.paths_outside(params, [tmp_path])
+    assert admission.paths_outside(params, [tmp_path], owned=owned) == ["s3://someone-else/x"]
+    assert "s3://lab-data/runs/2026/S1_R1.fq.gz" in admission.paths_outside(params, [tmp_path])
     assert launcher.cloud_uris(params) == [
         "s3://lab-data/runs/2026/S1_R1.fq.gz",
         "s3://someone-else/x",

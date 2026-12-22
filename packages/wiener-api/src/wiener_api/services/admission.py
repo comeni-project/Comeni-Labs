@@ -8,18 +8,70 @@ caller does not have (no runner yet, no artifact in a preview) passes, so no cal
 
 from __future__ import annotations
 
+import pathlib
 from abc import ABC, abstractmethod
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import ClassVar, NamedTuple
+from typing import TYPE_CHECKING, ClassVar, NamedTuple
 
 from comeni_core.data.dataset import DataFile
-from comeni_core.data.placement import PlaceClash, Unplaceable, params_files, plan
+from comeni_core.data.placement import Cloud, PlaceClash, Unplaceable, params_files, plan
 from comeni_core.diagnostics import coded
 
 from wiener_api.services import artifacts, launcher
 from wiener_api.services.manifest import changed
+from wiener_api.settings import settings
+
+if TYPE_CHECKING:
+    from wiener_api.runners.base import Runner
+    from wiener_api.sources import Sources
+
+
+def unplaceable(params: dict[str, object]) -> Unplaceable | None:
+    """The first file a run's parameters name that Comeni cannot place (`~`, a store it does not
+    read, a path that climbs out), or `None`."""
+    return next((f for f in params_files(params) if isinstance(f, Unplaceable)), None)
+
+
+def unreadable(params: dict[str, object], known) -> str:
+    """Why one of the cloud objects this run names cannot be read now, or `""`.
+
+    A signed link is computed, never checked, so wrong keys would only show inside Nextflow
+    minutes later. One object of each source is read (one byte) before the run starts."""
+    from wiener_api.runners.store import StoreError
+
+    first: dict[str, str] = {}
+    for uri in launcher.cloud_uris(params):
+        source = known.owner(uri)
+        if source is not None:
+            first.setdefault(source.name, uri)
+    for name in sorted(first):
+        source = known.sources[name]
+        try:
+            source.store.head(source.key_of(first[name]), 1)
+        except StoreError as failed:
+            return f"{source.label} could not be read: {failed}"
+    return ""
+
+
+def paths_outside(params: dict[str, object], roots: list[pathlib.Path],
+                  owned=None) -> list[str]:
+    """The files in `params` a run may not read (#508), by the one rule (`placement.file_at`): a
+    local file not resolving inside one of `roots` (a link is followed first, so one cannot lead
+    out), a cloud object outside every configured source (`owned`, #516), and anything that names
+    no place at all."""
+    resolved = [pathlib.Path(r).resolve() for r in roots]
+    outside = []
+    for found in params_files(params):
+        if isinstance(found, Unplaceable):
+            outside.append(found.text)
+        elif isinstance(found, Cloud):
+            if owned is None or not owned(found.uri):
+                outside.append(found.uri)
+        elif not any(pathlib.Path(found.path).resolve().is_relative_to(root) for root in resolved):
+            outside.append(found.path)
+    return outside
 
 
 @dataclass(frozen=True)
@@ -27,16 +79,34 @@ class AdmissionRequest:
     params: Mapping[str, object]
     artifact_id: str | None = None
     """The pipeline the run fills; `None` in a preview, which knows only the values."""
-    runner: object | None = None
-    """The place it runs (`runners.base.Runner`)."""
-    sources: object | None = None
-    """The cloud sources it may read (`sources.Sources`)."""
+    runner: Runner | None = None
+    """The place it runs."""
+    sources: Sources | None = None
+    """The cloud sources it may read."""
     roots: Sequence[Path] | None = None
     """The folders it may read from; `None` where none are configured."""
     described: Sequence[DataFile] | None = None
     """The files the analysis's data describes, when it sent them."""
     recorded: Sequence[DataFile] | None = None
     """The files as they were when the run was sent, at launch (the run's manifest)."""
+
+    @classmethod
+    def of(cls, params: Mapping[str, object], *, artifact_id: str | None = None,
+           runner: Runner | None = None, described: Sequence[DataFile] | None = None,
+           recorded: Sequence[DataFile] | None = None) -> AdmissionRequest:
+        """A run's values as this installation admits them, **the one way** submit, preview and
+        launch build a request: its cloud sources when the values name cloud objects, and its
+        data folders, with the run's own pipeline folder, when any are set or cloud is named."""
+        from wiener_api import sources as cloud
+
+        named_cloud = bool(launcher.cloud_uris(dict(params)))
+        roots = None
+        if settings.data_roots or named_cloud:
+            roots = [*settings.data_roots,
+                     *([settings.artifact_root / artifact_id] if artifact_id else [])]
+        return cls(params=params, artifact_id=artifact_id, runner=runner,
+                   sources=cloud.of_installation() if named_cloud else None, roots=roots,
+                   described=described, recorded=recorded)
 
 
 class Refusal(NamedTuple):
@@ -102,7 +172,7 @@ class FilesPlaceable(Check):
     name = "files placeable"
 
     def refusal(self, request):
-        nowhere = launcher.unplaceable(dict(request.params))
+        nowhere = unplaceable(dict(request.params))
         return None if nowhere is None else Refusal(
             coded("MW0113", f"{nowhere.text}: {nowhere.why}"))
 
@@ -124,7 +194,7 @@ class InsideRoots(Check):
 
         # A value that names no place at all is `FilesPlaceable`'s to refuse, once.
         nowhere = {f.text for f in params_files(params) if isinstance(f, Unplaceable)}
-        outside = [p for p in launcher.paths_outside(params, list(request.roots or []), owned=owned)
+        outside = [p for p in paths_outside(params, list(request.roots or []), owned=owned)
                    if p not in nowhere]
         return Refusal(coded("MW0103", f"{outside[0]} is outside the folders runs read from")) \
             if outside else None
@@ -173,7 +243,7 @@ class CloudReadable(Check):
             cannot = request.runner.cannot_read(launcher.pattern_sources(params, request.sources))
             if cannot:
                 return Refusal(coded("MW0106", cannot[0]))
-        why = launcher.unreadable(params, request.sources)
+        why = unreadable(params, request.sources)
         return Refusal(coded("MW0106", why)) if why else None
 
 

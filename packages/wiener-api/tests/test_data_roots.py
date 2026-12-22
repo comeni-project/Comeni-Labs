@@ -3,7 +3,7 @@ the run's own folder so exactly they are read."""
 
 import os
 
-from wiener_api.services.launcher import paths_outside
+from wiener_api.services.admission import paths_outside
 from wiener_files import staged
 
 

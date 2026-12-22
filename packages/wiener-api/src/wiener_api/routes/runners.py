@@ -172,13 +172,9 @@ def preview_copies(name: str, body: CopiesIn) -> Copies:
     """Counted from the files placement gives the run, each once; the runner says which it reads
     in place (`Runner.reads_in_place`). Refused values are said by the submit's own checks."""
     runner = _runner(name)
-    from wiener_api import sources
-
-    cloud = launcher.cloud_uris(body.params)
-    known = sources.of_installation() if cloud else None
-    refusals = [RefusalView(code=r.code, says=r.says()) for r in admission.admit(
-        admission.AdmissionRequest(params=body.params, runner=runner, sources=known,
-                                   roots=settings.data_roots or None))]
+    request = admission.AdmissionRequest.of(body.params, runner=runner)
+    refusals = [RefusalView(code=r.code, says=r.says()) for r in admission.admit(request)]
+    cloud, known = launcher.cloud_uris(body.params), request.sources
     # Counted from the files placement would give the run (each once), as staging sends them.
     try:
         placed = plan(dict(body.params)).files
