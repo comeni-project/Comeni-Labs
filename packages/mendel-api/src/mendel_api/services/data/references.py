@@ -24,25 +24,19 @@ def measured_facts(file: files.FileReader) -> list[Fact]:
 
 
 def candidates(row: AnalysisData) -> list[ReferenceCandidate]:
-    study = sorted(t for t, grain in registry.stack().vocabulary.grains.items()
-                   if str(grain) == "study")
+    """The files of an analysis's data that could be a reference, each with the types its name
+    says it is (`Vocabulary.types_named`)."""
+    vocabulary = registry.stack().vocabulary
     readers = kinds.readers()
+    families = [frozenset(r.extensions) for r in readers]
+    codecs = sorted({c for r in readers for c in r.compressed})
     selected = {r.file.at: r.type_id for r in stored.references(row.references)}
     result = []
     for found in stored.files(row):
-        if found.sample or found.recognised == "fastq.reads":
+        if found.sample or vocabulary.is_per_sample(found.recognised):
             continue
         path = PurePosixPath(found.file.folder) / found.file.name
-        name = path.name.lower().removesuffix(".gz")
-        types = []
-        for type_id in study:
-            suffix = "." + type_id.rsplit(".", 1)[-1]
-            family = next((r.extensions for r in readers if suffix in r.extensions), [suffix])
-            if any(name.endswith(extension) for extension in family):
-                types.append(type_id)
-        exact = [t for t in types if name.endswith("." + t.rsplit(".", 1)[-1])]
-        if exact:
-            types = exact
+        types = vocabulary.types_named(path.name, codecs, families)
         if found.file.at in selected:
             types = sorted(set([*types, selected[found.file.at]]))
         if not types:

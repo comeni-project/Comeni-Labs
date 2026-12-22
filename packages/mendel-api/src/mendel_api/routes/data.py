@@ -114,8 +114,7 @@ def reference_types() -> list[str]:
     index), which is what a reference is."""
     from mendel_api.services import registry
 
-    return sorted(t for t, grain in registry.stack().vocabulary.grains.items()
-                  if str(grain) == "study")
+    return registry.stack().vocabulary.study_types()
 
 
 def _file_totals(row: AnalysisData) -> tuple[int, int]:

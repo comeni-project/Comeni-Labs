@@ -1,6 +1,6 @@
 """What a folder looks like before it is ticked (#511, the board of 2026-11-16): its files
 counted by the kind their extension names. A format reader names the kinds it reads; a
-study-wide type is named by its own suffix (`annotation.gtf` → `.gtf`). In a folder named for
+study-wide type by the extensions it declares (`Vocabulary.types_named`). In a folder named for
 references, a file a reader would take as a sample is the study's instead: a genome, not an
 assembly. Extensions only — nothing is opened."""
 
@@ -9,6 +9,7 @@ from collections import Counter
 from functools import lru_cache
 from pathlib import Path
 
+from comeni_core.declared.vocabulary import Vocabulary
 from pydantic import BaseModel
 
 from mendel_api.services import registry
@@ -64,7 +65,7 @@ class Reader(BaseModel):
     facts: list[ReaderFact] = []
 
 
-Tables = tuple[list[tuple[str, str, frozenset[str]]], dict[str, str], tuple[str, ...]]
+Tables = tuple[list[tuple[str, str, frozenset[str]]], Vocabulary, tuple[str, ...]]
 
 
 def _tables() -> Tables:
@@ -90,25 +91,22 @@ def _tables_for(_digest: str) -> Tables:
         for e in f.extensions
     ]
     readers.sort(key=lambda r: -len(r[0]))
-    study = {
-        "." + t.rsplit(".", 1)[-1]: t
-        for t, grain in sorted(stack.vocabulary.grains.items())
-        if str(grain) == "study"
-    }
-    return readers, study, codecs
+    return readers, stack.vocabulary, codecs
 
 
 def kind_of(name: str, *, reference_folder: bool, tables: Tables) -> str | None:
-    readers, study, codecs = tables
+    readers, vocabulary, codecs = tables
+    families = [family for _, _, family in readers]
     lower = name.lower()
     # A compressed file is its kind under the compression: `L01_R1.fastq.gz` is FASTQ.
     lower = next((lower[: -len(c)] for c in codecs if lower.endswith(c)), lower)
     for ext, type_id, family in readers:
         if lower.endswith(ext):
             if reference_folder:
-                return next((study[e] for e in sorted(family) if e in study), type_id)
+                return next((t for e in sorted(family)
+                             for t in vocabulary.types_named("x" + e, (), families)), type_id)
             return type_id
-    return next((t for ext, t in study.items() if lower.endswith(ext)), None)
+    return next(iter(vocabulary.types_named(lower, (), families)), None)
 
 
 def looks_like(folder: Path) -> list[Looks]:
