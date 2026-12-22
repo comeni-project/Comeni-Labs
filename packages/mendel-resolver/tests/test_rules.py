@@ -574,7 +574,7 @@ def test_two_complementary_comparisons_are_exhaustive(two_roles):
 
 
 def test_a_gap_in_an_ordered_domain_is_refused(two_roles):
-    with pytest.raises(RuleValidationError, match="between 50 and 70"):
+    with pytest.raises(RuleValidationError, match="read_length = 50"):
         _rules(two_roles, _decision(
             f'      - {{when: {{read_length: ">= 70"}}, then: {STAR}, cite: "a"}}\n'
             f'      - {{when: {{read_length: "< 50"}},  then: {STAR}, cite: "b"}}'

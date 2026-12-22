@@ -48,7 +48,6 @@ from mendel_resolver.rules.format import (
     RuleValidationError,
 )
 from mendel_resolver.rules.validate import (
-    _check_exhaustive,
     _check_when,
     _domain_of,
     _fact_fits,
@@ -218,7 +217,6 @@ class RuleTable(BaseModel):
             # After the stack, like everything else here: `add_values` lets an overlay extend
             # an enum, so a table exhaustive against the base layer alone is not exhaustive
             # against the stack it will actually run under. Checking per file would pass it.
-            _check_exhaustive(decision, where, measurements=measurements)
             findings = check_table(decision, measurements=measurements,
                                    derived={d.fact: d.kind for d in self.derivations})
             if findings:
