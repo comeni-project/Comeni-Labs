@@ -428,7 +428,7 @@ def launch(run_id: str) -> bool:
         # **Cancelled while its files were being delivered**, which is possible now that no lock
         # is held: what was delivered is deleted, and nothing starts.
         row = repository.run(session, settings.lab_id, run_id, lock=True)
-        if row is None or row.phase != "launching":
+        if row is None or row.phase != RunPhase.LAUNCHING:
             gone = True
         else:
             # Under the lock, so a cancel either came before this or finds the process.
@@ -503,7 +503,7 @@ def end_interrupted() -> int:
     when it stopped, and no process was started. Run when the worker starts. How many."""
     with db.session_scope() as session:
         ids = [run.id for run in repository.unfinished(session, settings.lab_id)
-               if run.phase == "launching"
+               if run.phase == RunPhase.LAUNCHING
                and (run.pid is None or process_started_at(run.pid) != run.pid_started_at)]
     for run_id in ids:
         end(run_id, coded("MW0111", "the run service restarted while this run was being started; "

@@ -1,12 +1,14 @@
 """Heads-ups: what a reader should check, most important first, each pointing to its section."""
 
+from wiener_core.state import RunPhase
+
 from comeni_report.facts import ReportFacts
 from comeni_report.sections.base import Items, Numbering, SectionModel, Text, plural
 from comeni_report.sections.choices import what_words
 from comeni_report.wording import AI, IN_THE_RUN
 
-STOPPED = {"failed": "The run failed.", "cancelled": "The run was stopped.",
-           "lost": "The run stopped reporting."}
+STOPPED = {RunPhase.FAILED: "The run failed.", RunPhase.CANCELLED: "The run was stopped.",
+           RunPhase.LOST: "The run stopped reporting."}
 
 NOTHING = ("Nothing here needs checking: every choice was made by a rule, by your inputs, or by "
            "a person.")

@@ -18,6 +18,7 @@ from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.functions import GenericFunction
 from wiener_core.events import EventKind
+from wiener_core.state import ENDED
 
 from wiener_api.models import (
     RetentionSweep,
@@ -316,7 +317,7 @@ def unfinished(session: Session, lab_id: str) -> list[Run]:
     """Runs that have not reached a terminal phase — what the heartbeat timer walks."""
     return list(session.scalars(
         select(Run).where(Run.lab_id == lab_id,
-                          Run.phase.notin_(("succeeded", "failed", "cancelled", "lost")))
+                          Run.phase.notin_([p.value for p in ENDED]))
     ))
 
 

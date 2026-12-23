@@ -30,7 +30,7 @@ from wiener_core.events import EventKind, RunEvent, TaskStatus
 from wiener_core.measured import DecidedValue, MeasuredView
 from wiener_core.series import Series, series
 from wiener_core.signals import signal_of
-from wiener_core.state import Attempt, RunPhase
+from wiener_core.state import ENDED, Attempt, RunPhase
 from wiener_core.timeline import Timeline, lanes
 
 from wiener_api import db, jobs, repository
@@ -1043,7 +1043,7 @@ async def fetch_results(run_id: str) -> Homecoming:
             raise HTTPException(status_code=404)
         phase, cleared = row.phase, row.work_cleared_at is not None
     home = Homecoming.of(launcher.work_dir(run_id))
-    if phase not in TERMINAL or home.state != "incomplete" or cleared:
+    if phase not in ENDED or home.state != "incomplete" or cleared:
         raise HTTPException(status_code=409, detail=(
             "this run's files on the cluster were cleared" if cleared
             else "this run's results are not waiting to be fetched"))
@@ -1095,7 +1095,7 @@ def download_results(run_id: str) -> StreamingResponse:
         if row is None:
             raise HTTPException(status_code=404)
         phase = row.phase
-    if phase not in TERMINAL:
+    if phase not in ENDED:
         raise HTTPException(status_code=409, detail="this run has not finished, so its results "
                                                     "may still change")
     if Homecoming.of(launcher.work_dir(run_id)).state == "away":
@@ -1169,7 +1169,6 @@ _ACTIVE = frozenset({"text/html", "application/xhtml+xml", "image/svg+xml", "tex
                      "application/xml"})
 
 
-TERMINAL = {"succeeded", "failed", "cancelled", "lost"}
 
 
 @router.websocket("/runs/{run_id}/stream")
@@ -1205,7 +1204,7 @@ async def tail(socket: WebSocket, run_id: str) -> None:
                 # is what decides terminality and it takes both events into account.
                 with db.session_scope() as session:
                     row = repository.run(session, settings.lab_id, run_id)
-                    if row is not None and row.phase in TERMINAL:
+                    if row is not None and row.phase in ENDED:
                         await socket.close(code=1000)
                         return
     except WebSocketDisconnect:

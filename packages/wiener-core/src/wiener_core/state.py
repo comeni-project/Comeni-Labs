@@ -14,7 +14,20 @@ from pydantic import BaseModel, ConfigDict
 from wiener_core.events import FROM_NEXTFLOW, EventKind, RunEvent, TaskStatus
 
 
+class Tone(StrEnum):
+    """How a phase looks: the browser keeps the one table from tone to colour."""
+
+    WAITING = "waiting"
+    HAPPENING = "happening"
+    DONE = "done"
+    WRONG = "wrong"
+    STOPPED = "stopped"
+
+
 class RunPhase(StrEnum):
+    """Where a run is. Each phase says whether it has ended, its words and its tone
+    (audit 4, X7); nothing else lists them."""
+
     QUEUED = "queued"
     LAUNCHING = "launching"
     RUNNING = "running"
@@ -22,6 +35,34 @@ class RunPhase(StrEnum):
     FAILED = "failed"
     CANCELLED = "cancelled"
     LOST = "lost"
+
+    @property
+    def ended(self) -> bool:
+        """Nothing more will happen to the run."""
+        return self in _ENDS
+
+    @property
+    def words(self) -> str:
+        """The phase as a person reads it: *Starting*, not *launching*."""
+        return _SAID[self][0]
+
+    @property
+    def tone(self) -> "Tone":
+        return _SAID[self][1]
+
+
+_ENDS = {RunPhase.SUCCEEDED, RunPhase.FAILED, RunPhase.CANCELLED, RunPhase.LOST}
+_SAID: dict[RunPhase, tuple[str, Tone]] = {
+    RunPhase.QUEUED: ("Queued", Tone.WAITING),
+    RunPhase.LAUNCHING: ("Starting", Tone.WAITING),
+    RunPhase.RUNNING: ("Running", Tone.HAPPENING),
+    RunPhase.SUCCEEDED: ("Done", Tone.DONE),
+    RunPhase.FAILED: ("Went wrong", Tone.WRONG),
+    RunPhase.CANCELLED: ("Cancelled", Tone.STOPPED),
+    RunPhase.LOST: ("Lost", Tone.WRONG),
+}
+ENDED: frozenset[RunPhase] = frozenset(p for p in RunPhase if p.ended)
+"""The phases after which nothing more happens to a run."""
 
 
 class Attempt(BaseModel):

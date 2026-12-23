@@ -9,7 +9,7 @@ from datetime import UTC, datetime, timedelta
 from comeni_core.settings import catalogue
 from comeni_core.settings.retention import days
 from pydantic import BaseModel, ConfigDict
-from wiener_core.state import RunPhase
+from wiener_core.state import ENDED, RunPhase
 
 from wiener_api import db, repository
 from wiener_api.services import deletion, launcher
@@ -17,7 +17,7 @@ from wiener_api.services.installation import installation
 from wiener_api.settings import settings
 
 SUCCEEDED = {RunPhase.SUCCEEDED.value}
-STOPPED = {RunPhase.FAILED.value, RunPhase.CANCELLED.value, RunPhase.LOST.value}
+STOPPED = {p.value for p in ENDED - {RunPhase.SUCCEEDED}}
 
 
 class LastSweep(BaseModel):

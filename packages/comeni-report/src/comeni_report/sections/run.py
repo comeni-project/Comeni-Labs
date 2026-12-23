@@ -1,5 +1,7 @@
 """How the run went: its outcome and span, each step's tasks, and where to look first."""
 
+from wiener_core.state import RunPhase
+
 from comeni_report.facts import ReportFacts
 from comeni_report.sections.base import (
     Definitions,
@@ -12,10 +14,10 @@ from comeni_report.sections.base import (
 from comeni_report.wording import GLOSSARY
 
 _OUTCOME = {
-    "succeeded": "The run finished after {}.",
-    "failed": "The run failed after {}.",
-    "cancelled": "The run was stopped after {}.",
-    "lost": "The run stopped reporting after {}.",
+    RunPhase.SUCCEEDED: "The run finished after {}.",
+    RunPhase.FAILED: "The run failed after {}.",
+    RunPhase.CANCELLED: "The run was stopped after {}.",
+    RunPhase.LOST: "The run stopped reporting after {}.",
 }
 UNDESCRIBED = "not described by this pipeline"
 

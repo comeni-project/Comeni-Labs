@@ -25,13 +25,11 @@ from datetime import UTC, datetime
 
 from wiener_core.events import EventKind, RunEvent
 from wiener_core.policy import IntentKind, Outcome, Reason  # noqa: F401 (Outcome re-exported)
-from wiener_core.state import RunPhase
+from wiener_core.state import ENDED, RunPhase
 
 from wiener_api import db, repository
 from wiener_api.models import RunIntent
 from wiener_api.settings import settings
-
-TERMINAL = {RunPhase.SUCCEEDED, RunPhase.FAILED, RunPhase.CANCELLED, RunPhase.LOST}
 
 
 class Refused(Exception):
@@ -53,7 +51,7 @@ def cancel(run_id: str, *, who: str, why: str = "") -> tuple[str, str]:
             raise Refused(f"no run {run_id}")
 
         prior = run.phase
-        if prior in {phase.value for phase in TERMINAL}:
+        if prior in ENDED:
             # **Named, not generic.** *This run already succeeded* is a different thing to learn
             # from *cannot cancel*, and the second sends somebody looking for a bug.
             raise Refused(f"this run is already {prior}; there is nothing to cancel")
