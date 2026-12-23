@@ -114,6 +114,14 @@ take effect with registry v0.9.3 (prepared, not released); X5 `9d0f3564`; X6 `7c
 `e8f88cc6`; X18 `0d4b91dd`; X20 `f7e2acdc`, `2c1b9bb7`; the run outputs' layout (P3-1 #6)
 `c7f62a04`. Plans 1 and 2 hold the rest.
 
+**Fixed by plan 1** ([one condition parser](../superpowers/plans/2026-12-21-one-condition-parser.md),
+2026-12-22): X2 `78cd94d3`, `6ef2b733`, `2c273295`, `71287c86`, `0be5206a`, guarded by `dc721581`;
+X16's building part: the goal's facts `ea6f0ce2`, port filling `bf87eb55`, emission `d005c9dd`,
+calls as a structure `55357873`; X15's building part: measured-fact kinds `e1f37916`,
+`28dbf658`, `d1477765`, routes and sized directives `a89a4133`. Still open: the other kinds in X15
+(plan 2), the browser reading a whole number with `Number()` (needs the API to publish each fact
+kind's wording), and the two "is this Claude" tests in X16 (plan 2).
+
 **Not reached** by any agent: comeni-flow, mendel-authoring beyond `intent.py`, comeni-vendor,
 `conversation.py` and `mcp.py`, the forge's proposals, Wiener's terminal and SSH session, most of
 `tools/` and `ops/`. Agents reported spending about 88k tokens each (883k in all).

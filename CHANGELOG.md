@@ -40,6 +40,13 @@ unchanged.
   the path it names, and `~`, `gs://` or a path that climbs out is refused before the run starts
   (`MW0113`). Run parameters, the run outputs' layout and a type's file endings each have one
   typed owner (`data.params`, `artifact.outputs`, `TypeDeclaration.extensions`).
+- **A rule or contract condition is read once, when it loads** (`logic.condition.When`), and
+  every reader asks it. A condition the validator accepted no longer crashes a build, and one
+  written two ways is refused with the file and decision named: both `not` and `in` (`MD0305`), or
+  a comparison with something that is not a number, such as `< beta` (`MD0350`). A contract's
+  `select` keeps its grammar: a presence test or one value.
+- Each kind of measured fact (whole number, number, yes/no, list of values, key, sample) is one
+  class, and a value is checked and worded one way wherever it is read.
 
 ### mendel-api
 
@@ -71,6 +78,16 @@ unchanged.
 - **The workflow refuses a sample name that is not safe in a script.** A name such as `S1$(id -u)`
   ran as a command. Comeni now gives tools a safe key; a name that is already safe is unchanged.
 - Opening a file names every difference that would change the run.
+- A module call is built as a structure, not re-split from its text, so a bracket inside a string
+  no longer moves an argument. One function writes a pipeline's files.
+
+### mendel-resolver
+
+- **One coverage check for a rule table, over one fact or several.** Tables that passed before
+  and left a gap are now refused (`MD0311`), naming the uncovered value: `> 70` with `< 70` (no row
+  at 70), a yes/no table naming only one answer, an equality table over a number, and a table
+  naming every value of a fact an overlay may extend (it needs a catch-all row).
+- Whether an output fills an input is one rule (`fills`), asked everywhere it was written out.
 
 ### wiener-api
 

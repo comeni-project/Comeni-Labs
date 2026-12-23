@@ -74,20 +74,20 @@ in `emit.py`. Models hold `When`, which serializes back to the text as written.
 **Interfaces:** Produces `REQUIRED_STATES: str`, `GOAL_FACTS: frozenset[str]` in
 `comeni_core.goal.premise`.
 
-- [ ] **Failing test.** `test_one_goal_list.py::test_the_goal_facts_are_named_once`: walks
+- [x] **Failing test.** `test_one_goal_list.py::test_the_goal_facts_are_named_once`: walks
   `packages/*/src/**/*.py` with `ast` and collects every string constant `"required_states"`.
   Allowed outside `goal/premise.py`, in an `EXCEPTIONS` dict with reasons: `goal/asked.py` (the
   goal model's field name), `artifact/landed.py` (the list of goal parts not looked for),
   `mendel_api/migration_data/*.py` (frozen migration data). Asserts the scan found hits and that
   every other hit is gone. Also asserts `GOAL_FACTS == frozenset({REQUIRED_STATES})`.
-- [ ] Run `uv run pytest tests/guards/test_one_goal_list.py -q`. Expected: fails with hits in
+- [x] Run `uv run pytest tests/guards/test_one_goal_list.py -q`. Expected: fails with hits in
   `when.py`, `format.py`, `premises.py` and an `ImportError` for `GOAL_FACTS`.
-- [ ] Implement: declare both names in `goal/premise.py`; import them in the five modules; delete
+- [x] Implement: declare both names in `goal/premise.py`; import them in the five modules; delete
   `GOAL_SHAPED`, `_GOAL_FACTS`, `_RESERVED`. Leave the excepted modules alone.
-- [ ] Run the guard and `uv run pytest packages/comeni-core/tests packages/mendel-resolver/tests -q`.
+- [x] Run the guard and `uv run pytest packages/comeni-core/tests packages/mendel-resolver/tests -q`.
   Expected: pass.
-- [ ] Break it once (put the literal back in `format.py`), see the guard fail, restore; ledger row.
-- [ ] Commit: `refactor: the goal's when facts are listed once`.
+- [x] Break it once (put the literal back in `format.py`), see the guard fail, restore; ledger row.
+- [x] Commit: `refactor: the goal's when facts are listed once`.
 
 ### Task 2: One class per measured-fact kind (X15)
 
@@ -109,7 +109,7 @@ in `emit.py`. Models hold `When`, which serializes back to the text as written.
 `points`, `bounded`, `fits`, `cell_groovy` (signatures in the spec). No `parse_text`: nothing in
 production reads a fact from text.
 
-- [ ] **Failing tests** in `test_fact_kinds.py`:
+- [x] **Failing tests** in `test_fact_kinds.py`:
   - `test_every_kind_has_one_class`: `set(FACT_KINDS) == set(MeasurementKind)` and each value's
     `kind` is its key.
   - `test_param_domain_and_measurement_check_give_one_answer`: for a table covering every branch
@@ -121,18 +121,18 @@ production reads a fact from text.
   - `test_a_row_only_kind_is_no_setting`: `ParamDomain(kind="key")` raises `ValidationError`.
   - `test_ordered_kinds_are_the_numbers`: `{k for k, c in FACT_KINDS.items() if c.ordered} ==
     {INTEGER, NUMBER}`.
-- [ ] Run `uv run pytest packages/comeni-core/tests/test_fact_kinds.py -q`. Expected: `ImportError`.
-- [ ] Implement `fact_kinds.py`. `refuse` holds today's branches, one per class, in `ParamDomain`'s
+- [x] Run `uv run pytest packages/comeni-core/tests/test_fact_kinds.py -q`. Expected: `ImportError`.
+- [x] Implement `fact_kinds.py`. `refuse` holds today's branches, one per class, in `ParamDomain`'s
   wording for every branch (the spec lists the pairs). `MeasurementRegistry.check(measurement_id,
   value)` keeps the list and scope handling and the `row_only` refusal, and calls
   `fact_kind(m.kind).refuse(measurement_id, value, values=m.values, minimum=m.minimum,
   maximum=m.maximum)`, raising on a reason. `ParamDomain.refuse(name, value)` calls the same. Add a
   `model_validator` to `ParamDomain` refusing `not fact_kind(self.kind).settable`. Delete
   `MeasurementRegistry.coerce` and its tests.
-- [ ] Run the new tests and `uv run pytest packages/comeni-core/tests packages/mendel-resolver/tests -q`;
+- [x] Run the new tests and `uv run pytest packages/comeni-core/tests packages/mendel-resolver/tests -q`;
   update the message assertions listed above. Then `make test-db && make test` (stated facts reach
   the API with these messages). Expected: pass.
-- [ ] Commit: `refactor: one class per measured-fact kind`.
+- [x] Commit: `refactor: one class per measured-fact kind`.
 
 ### Task 3: The samplesheet cell parse from the kind (X15)
 
@@ -146,19 +146,19 @@ minimum: float | None, maximum: float | None) -> str`. `_stated_cell(fact)` beco
 `fact_kind(fact.kind).cell_groovy(...)`; `_references` (`:125`) selects with
 `fact_kind(f.kind).refers_to_row`; `:421` likewise asks the class.
 
-- [ ] **Failing tests:** `test_each_kind_spells_its_cell`: for each kind, `cell_groovy(...)` for a
+- [x] **Failing tests:** `test_each_kind_spells_its_cell`: for each kind, `cell_groovy(...)` for a
   fixed `where`/`listed`/bounds equals the string `sheet._stated_cell` returns today (record the
   six strings as literals in the test before changing `sheet.py`).
   `test_the_cell_pattern_is_the_class_pattern`: `IntegerKind.TEXT` and `KeyKind.TEXT` appear in
   their `cell_groovy` output.
-- [ ] Run `uv run pytest packages/comeni-core/tests/test_fact_kinds.py -q`. Expected:
+- [x] Run `uv run pytest packages/comeni-core/tests/test_fact_kinds.py -q`. Expected:
   `AttributeError: cell_groovy`.
-- [ ] Implement: move the branches of `_stated_cell` into the classes (`_Ordered` holds the bounds
+- [x] Implement: move the branches of `_stated_cell` into the classes (`_Ordered` holds the bounds
   wrapper and `_shown`); `sheet.py` keeps `literal()` and passes `listed`.
-- [ ] Run the tests, `uv run pytest tests/emit/test_samplesheet.py tests/emit/test_fan_in.py
+- [x] Run the tests, `uv run pytest tests/emit/test_samplesheet.py tests/emit/test_fan_in.py
   tests/artifact/test_pipeline_v11.py tests/artifact/test_starter.py -q` and the golden diff.
   Expected: pass, no diff.
-- [ ] Commit: `refactor: a samplesheet cell is parsed as its kind says`.
+- [x] Commit: `refactor: a samplesheet cell is parsed as its kind says`.
 
 ### Task 4: No branch on a measured-fact kind outside its class (X15)
 
@@ -180,24 +180,24 @@ minimum: float | None, maximum: float | None) -> str`. `_stated_cell(fact)` beco
 `cuts` gathered by the existing code for now (Task 7 moves it to `Expectation.cuts`).
 `rules_ai.TESTABLE` becomes `tuple(k for k, c in FACT_KINDS.items() if not c.row_only)`.
 
-- [ ] **Failing test:** `test_one_fact_kind.py::test_no_module_branches_on_a_fact_kind`: AST walk
+- [x] **Failing test:** `test_one_fact_kind.py::test_no_module_branches_on_a_fact_kind`: AST walk
   of `packages/*/src` and `tools/`. Flag every attribute `MeasurementKind.<MEMBER>` anywhere, and
   every `Compare` whose one side is an attribute chain ending `.kind.value` and whose other side is
   a string constant that is a `MeasurementKind` value. Outside `fact_kinds.py` and the enum's own
   module, allowed only in an `EXCEPTIONS` dict keyed by `(file, function)` with reasons: the join
   checks in `layers.py` (`Join.BY_KEY` names the kind it needs). Assert the scan saw files and the
   flagged set equals the exceptions.
-- [ ] Run `uv run pytest tests/guards/test_one_fact_kind.py -q`. Expected: fails listing
+- [x] Run `uv run pytest tests/guards/test_one_fact_kind.py -q`. Expected: fails listing
   `cases.py`, `validate.py` (three sites), `at_run.py`, `premises.py`, `resolve.py`,
   `measurement.py`, `constraints.py`, `materialise.py` (two), `rules_ai.py`, `proposals.py`,
   `sheet.py` (if Task 3 left any), `generate_types.py`, `layers.py:298`.
-- [ ] Implement each site with the class attribute or method; delete both `_ORDERED`/`ORDERED`
+- [x] Implement each site with the class attribute or method; delete both `_ORDERED`/`ORDERED`
   sets and the `fits` dict (`validate.py:185`) in favour of `fact_kind(kind).fits(fact_kind(domain.kind))`.
   `generate_types.py` writes `fact_kind(k).python_type` and skips kinds where it is `None`.
-- [ ] Run the guard, `uv run pytest packages/comeni-core/tests packages/mendel-resolver/tests -q`,
+- [x] Run the guard, `uv run pytest packages/comeni-core/tests packages/mendel-resolver/tests -q`,
   `uv run python tools/generate_types.py --check`, then `make test-db && make test`. Expected: pass.
-- [ ] Break it once (restore `ORDERED` in `cases.py`), see it fail, restore; ledger row.
-- [ ] Commit: `refactor: fact kinds are asked, not branched on`.
+- [x] Break it once (restore `ORDERED` in `cases.py`), see it fail, restore; ledger row.
+- [x] Commit: `refactor: fact kinds are asked, not branched on`.
 
 ### Task 5: Expectations, one class per test (X2)
 
@@ -215,7 +215,7 @@ until Task 8), `ConditionError(PredicateError)`, `Expectation` (abstract `claims
 emitted_by core, concern routing, says "a `when` comparison does not compare a number", fires_on
 [build, upgrade], refuses true.
 
-- [ ] **Failing tests** in `test_condition.py`:
+- [x] **Failing tests** in `test_condition.py`:
   - `test_each_shape_is_claimed_by_exactly_one_class`: for `"absent"`, `"present"`,
     `{"not": "a"}`, `{"in": ["a"]}`, `">= 70"`, `"< beta"`, `"fast"`, `True`, `3`,
     `"alignment.cram"`: exactly one class in `EXPECTATIONS` has `claims(raw)` true, and it is the
@@ -240,13 +240,13 @@ emitted_by core, concern routing, says "a `when` comparison does not compare a n
   - `test_presence_tests_say_so`: `about_presence()` is true for `Absent`, `Present` only.
   - `test_at_run_is_todays_spelling`: for each valid shape, `.at_run("f")` equals
     `comeni_core.plan.at_run.condition_of("f", raw)`.
-- [ ] Run `uv run pytest packages/comeni-core/tests/test_condition.py -q`. Expected: `ImportError`.
-- [ ] Implement `condition.py` and declare `MD0350`; regenerate the diagnostics page. `Compare`
+- [x] Run `uv run pytest packages/comeni-core/tests/test_condition.py -q`. Expected: `ImportError`.
+- [x] Implement `condition.py` and declare `MD0350`; regenerate the diagnostics page. `Compare`
   holds `op: str` and `literal: float`; the operator table lives here only. `expectation()` returns
   an `Expectation` unchanged, otherwise collects the classes that claim `raw`, raises MD0305 for
   none, and asserts there is not more than one.
-- [ ] Run the tests and `uv run python tools/generate_diagnostics_doc.py --check`. Expected: pass.
-- [ ] Commit: `feat: a when condition is one typed expectation`.
+- [x] Run the tests and `uv run python tools/generate_diagnostics_doc.py --check`. Expected: pass.
+- [x] Commit: `feat: a when condition is one typed expectation`.
 
 ### Task 6: `When`, and matching through it (X2: the crash)
 
@@ -264,7 +264,7 @@ emitted_by core, concern routing, says "a `when` comparison does not compare a n
 are raw or already `Expectation`s, and prefixes a `ConditionError` with its fact
 (`"<fact>: MD0350 …"` keeps the code first: write `coded(code, f"{fact!r}: …")`).
 
-- [ ] **Failing tests** in `test_when.py`:
+- [x] **Failing tests** in `test_when.py`:
   - `test_a_decimal_boundary_on_an_integer_fact_matches`: `matches({"read_length": ">= 70.0"},
     {"read_length": _F(100)}) is True` (today: `TypeError`).
   - `test_a_word_comparison_is_refused_not_compared`: `matches({"grade": "< beta"},
@@ -279,13 +279,13 @@ are raw or already `Expectation`s, and prefixes a `ConditionError` with its fact
     "b": "absent"}`.
   - `test_when_json_schema_is_unchanged`: the JSON schema of a model with a `When` field equals
     that of the same model with `dict[str, ParamValue | dict[str, ParamValue | list[ParamValue]]]`.
-- [ ] Run `uv run pytest packages/comeni-core/tests/test_when.py -q`. Expected: the first fails with
+- [x] Run `uv run pytest packages/comeni-core/tests/test_when.py -q`. Expected: the first fails with
   `TypeError`, the second returns `True`, the others `ImportError`.
-- [ ] Implement `When`; the cohort check (MD0312, skipped for `GOAL_FACTS`) moves into
+- [x] Implement `When`; the cohort check (MD0312, skipped for `GOAL_FACTS`) moves into
   `When.matches`. `matches`/`tier_of_row` become one-line wrappers.
-- [ ] Run `uv run pytest packages/comeni-core/tests packages/mendel-resolver/tests
+- [x] Run `uv run pytest packages/comeni-core/tests packages/mendel-resolver/tests
   tests/emit/test_at_run_agreement.py tests/registry -q`. Expected: pass.
-- [ ] Commit: `fix: a when condition is read one way at build time`.
+- [x] Commit: `fix: a when condition is read one way at build time`.
 
 ### Task 7: Rule rows hold `When`; the resolver asks it (X2)
 
@@ -313,7 +313,7 @@ are raw or already `Expectation`s, and prefixes a `ConditionError` with its fact
 **Interfaces:** Consumes `When`, `Expectation.cuts`, `refusal`, `at_run`, `holds`, `positive`,
 `extended`.
 
-- [ ] **Failing tests** in `test_rules.py`:
+- [x] **Failing tests** in `test_rules.py`:
   - `test_a_word_comparison_is_refused_at_load`: loading a table whose row has
     `when: {grade: "< beta"}` raises `RuleValidationError` with `"MD0350"`, the file name, the
     decision key and `grade` in the text.
@@ -329,14 +329,14 @@ are raw or already `Expectation`s, and prefixes a `ConditionError` with its fact
   In `test_proposals.py`: `test_a_row_widened_with_absent_facts_still_matches`: a proposal row
   extended at `proposals.py:188` is a `DecisionRow` whose `when` is a `When`, matches a profile
   missing those facts, and dumps the added `absent`s.
-- [ ] Run `uv run pytest packages/mendel-resolver/tests -q`. Expected: the three refusal tests fail
+- [x] Run `uv run pytest packages/mendel-resolver/tests -q`. Expected: the three refusal tests fail
   (no refusal, or a `ValidationError`); the proposal test fails on `.matches` of a dict.
-- [ ] Implement.
-- [ ] Run `uv run pytest packages/mendel-resolver/tests packages/comeni-core/tests tests/registry
+- [x] Implement.
+- [x] Run `uv run pytest packages/mendel-resolver/tests packages/comeni-core/tests tests/registry
   tests/emit/test_at_run_agreement.py tests/artifact/test_pipeline_v11.py
   tests/artifact/test_starter.py -q`, the golden diff, then `make test-db && make test` (module
   page, agent read tool, data kinds). Expected: pass, no diff.
-- [ ] Commit: `fix: rule conditions are parsed once, when the rule loads`.
+- [x] Commit: `fix: rule conditions are parsed once, when the rule loads`.
 
 ### Task 8: Contract conditions hold `When`; core readers ask it (X2)
 
@@ -367,7 +367,7 @@ are raw or already `Expectation`s, and prefixes a `ConditionError` with its fact
 **Interfaces:** Consumes `When.at_run(prefix=…)`, `Expectation.about_presence`, `words`, `literals`,
 `probes`.
 
-- [ ] **Failing tests:**
+- [x] **Failing tests:**
   - `test_contract_constraints.py::test_a_contract_row_with_not_and_in_is_refused`: a contract
     whose constraint row has `when: {param.mode: {not: a, in: [b]}}` fails to load with `"MD0305"`
     (today: loads, read `in`-first).
@@ -388,15 +388,15 @@ are raw or already `Expectation`s, and prefixes a `ConditionError` with its fact
   - `test_constraints_check.py::test_condition_words_are_unchanged`: `condition_words` for
     `given.`, `param.` and `type.` conditions (with `{in:}` and `{not:}`) equals today's text,
     recorded as literals.
-- [ ] Run `uv run pytest packages/comeni-core/tests -q`. Expected: the first loads (no error);
+- [x] Run `uv run pytest packages/comeni-core/tests -q`. Expected: the first loads (no error);
   the group and select tests fail on types; the digest and words tests pass (they guard the move).
-- [ ] Implement; no core module reads a raw condition.
-- [ ] Run `uv run pytest packages/comeni-core/tests packages/mendel-resolver/tests
+- [x] Implement; no core module reads a raw condition.
+- [x] Run `uv run pytest packages/comeni-core/tests packages/mendel-resolver/tests
   packages/mendel-compiler/tests tests/emit/test_at_run_agreement.py tests/registry
   tests/artifact/test_pipeline_v11.py tests/artifact/test_starter.py tests/emit/test_fan_in.py -q`,
   the golden diff, `make client` with `git diff --exit-code frontend/src/api`, then
   `make test-db && make test`. Expected: pass, no diff.
-- [ ] Commit: `fix: contract conditions are parsed once, when the contract loads`.
+- [x] Commit: `fix: contract conditions are parsed once, when the contract loads`.
 
 ### Task 9: One coverage algorithm (X2)
 
@@ -410,7 +410,7 @@ are raw or already `Expectation`s, and prefixes a `ConditionError` with its fact
 
 **Interfaces:** `check_table(decision, *, measurements, derived) -> list[str]` unchanged.
 
-- [ ] **Failing tests** in `test_rules.py`:
+- [x] **Failing tests** in `test_rules.py`:
   - `test_strict_bounds_leave_the_boundary_uncovered`: rows `"> 70"` and `"< 70"` on
     `read_length` (integer) raise `"MD0311"` naming `read_length = 70` (today: loads).
   - `test_an_extensible_enum_needs_a_catch_all`: rows naming every value of an extensible enum
@@ -424,19 +424,19 @@ are raw or already `Expectation`s, and prefixes a `ConditionError` with its fact
   `test_two_complementary_comparisons_are_exhaustive` (`:560`, which describes the deleted logic;
   the test itself still passes). `test_rows_over_several_premises_are_checked_for_completeness`
   (`:638`) stays as is.
-- [ ] Run `uv run pytest packages/mendel-resolver/tests/test_rules.py -q`. Expected: the strict,
+- [x] Run `uv run pytest packages/mendel-resolver/tests/test_rules.py -q`. Expected: the strict,
   boolean and equality tests load cleanly (no refusal).
-- [ ] Implement.
-- [ ] Run `uv run pytest packages/mendel-resolver/tests tests/registry -q`, then
+- [x] Implement.
+- [x] Run `uv run pytest packages/mendel-resolver/tests tests/registry -q`, then
   `make test-db && make test` (rule fixtures outside the resolver). Expected: pass.
-- [ ] Commit: `fix: one coverage check for one fact or several`.
+- [x] Commit: `fix: one coverage check for one fact or several`.
 
 ### Task 10: Guard: nothing outside the parser reads a condition (X2)
 
 **Files:**
 - Create: `tests/guards/test_one_condition_parser.py`
 
-- [ ] **Test:** `test_no_module_reads_a_condition_raw`: AST walk of `packages/*/src`; outside
+- [x] **Test:** `test_no_module_reads_a_condition_raw`: AST walk of `packages/*/src`; outside
   `comeni_core/logic/condition.py` and `comeni_core/plan/at_run.py` (`AtRunTest` values), flag:
   string constants `">="`, `"<="`, `">"`, `"<"` in a `Dict`, `Set`, `Tuple` or `Compare`;
   subscripts and `.get(...)` with the constants `"in"` or `"not"`; `Compare` nodes testing
@@ -445,11 +445,11 @@ are raw or already `Expectation`s, and prefixes a `ConditionError` with its fact
   translation, not a condition); `mendel_forge/proposals/checks.py:154` (presence of
   `produced_when` in raw YAML before it is a model). Assert the scan saw files and nothing else is
   flagged.
-- [ ] Show it fails: add a scratch worktree outside the repository at the commit before Task 5
+- [x] Show it fails: add a scratch worktree outside the repository at the commit before Task 5
   (`git worktree add <scratch> <sha>`), copy the guard in, run it, record the hits (every reader
   in the spec's table), and remove the worktree with `git worktree remove`.
-- [ ] Run on the branch: `uv run pytest tests/guards/test_one_condition_parser.py -q`. Expected: pass.
-- [ ] Ledger row; commit: `test: guard that one parser reads a when condition`.
+- [x] Run on the branch: `uv run pytest tests/guards/test_one_condition_parser.py -q`. Expected: pass.
+- [x] Ledger row; commit: `test: guard that one parser reads a when condition`.
 
 ### Task 11: Port filling, one function (X16)
 
@@ -467,7 +467,7 @@ are raw or already `Expectation`s, and prefixes a `ConditionError` with its fact
 wanted_states: AbstractSet[str]) -> bool` and `Alternative.accepts(self, type_id: str, states:
 Iterable[str]) -> bool`.
 
-- [ ] **Failing tests:** `test_alternatives.py::test_an_alternative_accepts_its_type_with_more_states`
+- [x] **Failing tests:** `test_alternatives.py::test_an_alternative_accepts_its_type_with_more_states`
   (`Alternative(type_id="a.b", states={"s"}).accepts("a.b", ["s", "t"]) is True`; `accepts("a.b",
   [])` and `accepts("a.c", ["s"])` are false). `test_one_port_fill.py::test_port_filling_is_asked_of_the_alternative`:
   AST walk of `packages/*/src` outside `contract.py`; flag a `Compare` with `<=`, `>=` or a call to
@@ -475,13 +475,13 @@ Iterable[str]) -> bool`.
   `states <= port.state`, `alternative.states <= out.state`). `EXCEPTIONS` keyed by
   `(file, function)`: `mendel_forge/proposals/validate.py` (a type's states against the states its
   declaration allows: another question). Expected flags before the fix: the thirteen sites above.
-- [ ] Run `uv run pytest packages/comeni-core/tests/test_alternatives.py tests/guards/test_one_port_fill.py -q`.
+- [x] Run `uv run pytest packages/comeni-core/tests/test_alternatives.py tests/guards/test_one_port_fill.py -q`.
   Expected: `AttributeError: accepts`; the guard lists the sites.
-- [ ] Implement; each site calls `accepts` or `fills`. `producers_of` keeps its type index and
+- [x] Implement; each site calls `accepts` or `fills`. `producers_of` keeps its type index and
   filters with `fills`.
-- [ ] Run `uv run pytest packages/comeni-core/tests packages/mendel-resolver/tests tests/guards -q`
+- [x] Run `uv run pytest packages/comeni-core/tests packages/mendel-resolver/tests tests/guards -q`
   and `make test-db && make test`. Expected: pass.
-- [ ] Ledger row; commit: `refactor: whether an output fills a port is one function`.
+- [x] Ledger row; commit: `refactor: whether an output fills a port is one function`.
 
 ### Task 12: One emitting entry point (X16)
 
@@ -501,7 +501,7 @@ Iterable[str]) -> bool`.
 `mendel_compiler.emission`; `EMITTED_FILES` in `comeni_core.artifact.bundle`. `drafts.Emitted` is
 built from `emitted(...)`.
 
-- [ ] **Failing tests:** `test_emission.py::test_emitted_is_the_pair_in_order`:
+- [x] **Failing tests:** `test_emission.py::test_emitted_is_the_pair_in_order`:
   `tuple(emitted(p)) == EMITTED_FILES == (WORKFLOW, CONFIG)` and the texts equal `emit(p)`,
   `emit_config(p)` for the golden example pipeline. `test_one_emission.py::test_emitted_files_are_named_once`:
   AST walk of `packages/*/src`; the constants `"main.nf"` and `"nextflow.config"` appear only in
@@ -509,13 +509,13 @@ built from `emitted(...)`.
   `mendel_api/services/forge/proposals.py`, `mendel_forge/nfcore/parse.py`,
   `mendel_forge/proposals/assemble.py`, `mendel_agent/forge.py`); and `emit_config` is called only
   from `emission.py`.
-- [ ] Run `uv run pytest packages/mendel-compiler/tests/test_emission.py tests/guards/test_one_emission.py -q`.
+- [x] Run `uv run pytest packages/mendel-compiler/tests/test_emission.py tests/guards/test_one_emission.py -q`.
   Expected: `ImportError`; the guard lists the nine sites.
-- [ ] Implement. Each writer loops `for name, text in emitted(pipeline).items()`. Keep each site's
+- [x] Implement. Each writer loops `for name, text in emitted(pipeline).items()`. Keep each site's
   staging and stamping as it is.
-- [ ] Run `uv run pytest packages/mendel-compiler/tests tests/guards -q`, then
+- [x] Run `uv run pytest packages/mendel-compiler/tests tests/guards -q`, then
   `make test-db && make test`. Expected: pass.
-- [ ] Ledger row; commit: `refactor: one entry point emits a pipeline's files`.
+- [x] Ledger row; commit: `refactor: one entry point emits a pipeline's files`.
 
 ### Task 13: The emitter keeps a call as a structure (X16)
 
@@ -529,18 +529,18 @@ built from `emitted(...)`.
 str) -> Call` and `render() -> str`. `_call(...) -> Call`; `_calls(pipeline) -> list[str]`
 unchanged in type (renders at its return).
 
-- [ ] **Failing test:** `test_call.py::test_a_bracket_in_a_string_keeps_the_arguments`:
+- [x] **Failing test:** `test_call.py::test_a_bracket_in_a_string_keeps_the_arguments`:
   `Call("P", ('ch_a.map { error("(") }', "ch_b")).with_arg(0, "x").render() == "P(x, ch_b)"`, and
   `not hasattr(emit, "_split_args") and not hasattr(emit, "_split_first")`. If a declared label or
   value can reach a wrapper's `error("…")` with a bracket, add a pipeline-level case too.
-- [ ] Run `uv run pytest packages/mendel-compiler/tests/test_call.py -q`. Expected: `ImportError: Call`.
-- [ ] Implement. Wrappers receive a `Call`; statements that are not calls stay strings.
-- [ ] Run `uv run pytest packages/mendel-compiler/tests tests/emit/test_fan_in.py
+- [x] Run `uv run pytest packages/mendel-compiler/tests/test_call.py -q`. Expected: `ImportError: Call`.
+- [x] Implement. Wrappers receive a `Call`; statements that are not calls stay strings.
+- [x] Run `uv run pytest packages/mendel-compiler/tests tests/emit/test_fan_in.py
   tests/emit/test_fan_out.py tests/emit/test_tables.py tests/emit/test_groups.py
   tests/emit/test_samplesheet.py tests/emit/test_at_run_agreement.py
   tests/artifact/test_pipeline_v11.py tests/artifact/test_starter.py -q` and the golden diff.
   Expected: pass, no diff.
-- [ ] Commit: `refactor: emitted calls are built, not re-parsed`.
+- [x] Commit: `refactor: emitted calls are built, not re-parsed`.
 
 ### Task 14: Routes and sized directives as classes (X15)
 
@@ -560,7 +560,7 @@ unchanged in type (renders at its return).
 `PositionalRoute`, `ROUTES: Mapping[Via, Route]`, `route(via: Via) -> Route`; `Unit(directive,
 templates, nextflow_type, label_unit)` with `label_pattern() -> str`, `UNITS: Mapping[str, Unit]`.
 
-- [ ] **Failing tests:**
+- [x] **Failing tests:**
   - `test_routes.py::test_every_route_has_one_class`: `set(ROUTES) == set(Via)`.
   - `test_routes.py::test_what_can_be_decided_in_the_run`: `route(Via.EXT).decided_at_run(None)`
     and `route(Via.DIRECTIVE).decided_at_run("{value} GB")` true; `route(Via.DIRECTIVE)
@@ -575,33 +575,33 @@ templates, nextflow_type, label_unit)` with `label_pattern() -> str`, `UNITS: Ma
     `(file, function)`, each with its reason: `emit.py` `_meta_injection`, `_check_measuring`,
     `_ext_scope`, `_directive_scope` (each gathers its own route's settings for its place in the
     output).
-- [ ] Run `uv run pytest packages/comeni-core/tests/test_routes.py tests/guards/test_one_route.py -q`.
+- [x] Run `uv run pytest packages/comeni-core/tests/test_routes.py tests/guards/test_one_route.py -q`.
   Expected: `ImportError`; the guard lists `contract.py`, `pipeline.py` (three), `materialise.py`,
   `conformance.py`, resolver `at_run.py`, and `emit.py`'s MD0330 test inside `_ext_scope`.
-- [ ] Implement. MD0330 is raised from one helper that asks `route(setting.via).decided_at_run(
+- [x] Implement. MD0330 is raised from one helper that asks `route(setting.via).decided_at_run(
   setting.template)`; `_sized` and `_sized_at_run` render `UNITS[setting.name].nextflow_type`, and
   the fallback reads labels through `_label_values(UNITS[setting.name])`.
-- [ ] Run `uv run pytest packages/comeni-core/tests packages/mendel-resolver/tests
+- [x] Run `uv run pytest packages/comeni-core/tests packages/mendel-resolver/tests
   packages/mendel-compiler/tests tests/emit/test_star_memory.py tests/guards
   tests/artifact/test_pipeline_v11.py tests/artifact/test_starter.py tests/emit/test_fan_in.py -q`
   and the golden diff. Expected: pass, no diff.
-- [ ] Ledger row; commit: `refactor: a route and a sized directive are classes`.
+- [x] Ledger row; commit: `refactor: a route and a sized directive are classes`.
 
 ### Task 15: Close
 
 **Files:** `CHANGELOG.md`, `docs/notes/audits.md` (X2; X15 and X16 building parts), this plan.
 
-- [ ] `make check`, then `make verify` (resolution, emission and the saved schema were touched).
-- [ ] `CHANGELOG.md`, unreleased, by package: comeni-core (conditions refused at load; MD0350; one
+- [x] `make check`, then `make verify` (resolution, emission and the saved schema were touched).
+- [x] `CHANGELOG.md`, unreleased, by package: comeni-core (conditions refused at load; MD0350; one
   wording for value checks), mendel-resolver (one coverage check; derived integers checked; four
   table shapes newly refused, listed in the spec).
-- [ ] Check stored rule proposals in the development data (`mendel_api/services/proposals.py:205`
+- [x] Check stored rule proposals in the development data (`mendel_api/services/proposals.py:205`
   re-reads them through `DecisionRow.model_validate`): a stored row with `"< word"` or
   `{not, in}` would no longer read. Record what was found in this plan's ledger.
-- [ ] Mark X2 fixed and X15, X16 fixed for the building part in `docs/notes/audits.md`, naming
+- [x] Mark X2 fixed and X15, X16 fixed for the building part in `docs/notes/audits.md`, naming
   what remains (other kinds, the browser's integer reading, "is this Claude").
-- [ ] Tick this plan; record deviations; archive plan and spec beside them when done.
-- [ ] Commit: `docs: one condition parser, recorded`.
+- [x] Tick this plan; record deviations; archive plan and spec beside them when done.
+- [x] Commit: `docs: one condition parser, recorded`.
 
 ---
 
@@ -674,3 +674,7 @@ against the code and taken. Rulings where the fix differs from the review's sugg
   than being exceptions. `Unit` is a `NamedTuple`: comeni-core's purity allowlist has no
   `dataclasses`. A directive decided in the run with no unit is now refused from `_ext_scope`'s
   pass with the same MD0330 text it had from `_directive_scope`.
+- Task 15: the development database (`comeni-db`, read only) holds no stored rule proposals, so
+  none fails to read under the new parser. `make verify` not run: Nextflow is not installed on this
+  machine; it is owed before 0.0.5 is released. Ruling: the plan and spec are archived when plans 2
+  and 3 are, so the audit notes' links stay valid until all three are done.
