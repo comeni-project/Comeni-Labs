@@ -117,7 +117,8 @@ export function ModelPicker({ entry, menu, onWrite }: { entry: Entry; menu: Menu
   const emptyLabel = isDefault ? "No default model" : entry.setting.inherit_default === false ? "Off" : "Same as the default";
   const choose = (choice: Choice) => {
     setOther(null); setOpen(false);
-    onWrite(choice?.model.startsWith("chatgpt/") && choice.temperature === undefined ? { ...choice, temperature: 1 } : choice);
+    // What a model accepts only one value of (a ChatGPT model's temperature) the server fixes.
+    onWrite(choice);
     trigger.current?.focus();
   };
   const visible = options.filter((o) => `${o.connection} ${o.model}`.toLowerCase().includes(search.toLowerCase()));

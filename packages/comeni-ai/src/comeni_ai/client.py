@@ -18,6 +18,7 @@ from comeni_core.diagnostics import coded
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from comeni_ai.access import ModelAccess, NoModelError
+from comeni_ai.dialects import dialect_of
 
 if TYPE_CHECKING:
     from comeni_ai.agent import AgentReply
@@ -260,7 +261,7 @@ def _messages(
     if in_prompt:
         written = json.dumps(schema, indent=2, sort_keys=True)
         parts[-1] = f"{parts[-1]}\n\n{_SCHEMA_INTRO}\n{written}"
-    if access.model.startswith("anthropic/"):
+    if dialect_of(access.model).marks_cache:
         content: str | list[dict] = [
             {"type": "text", "text": part, "cache_control": {"type": "ephemeral"}}
             for part in parts
@@ -502,13 +503,7 @@ def _continuing(model: str, cache_key: str | None) -> dict:
     per-call `litellm_call_id`, so every round looked new; `litellm_session_id` is the session.
     OpenAI's own API takes `prompt_cache_key`. Another provider is sent neither, as LiteLLM
     may refuse a parameter it does not map; Claude is marked by `_cacheable` instead."""
-    if not cache_key:
-        return {}
-    if model.startswith("chatgpt/"):
-        return {"litellm_session_id": cache_key}
-    if model.startswith("openai/"):
-        return {"prompt_cache_key": cache_key}
-    return {}
+    return dialect_of(model).cache_key_params(cache_key) if cache_key else {}
 
 def _limited(failure: Exception) -> str:
     """The usage limit, and when the provider says it resets (walk 2026-11-16)."""
@@ -522,7 +517,6 @@ def _limited(failure: Exception) -> str:
     return f"the model's usage limit is reached; it resets at {at:%H:%M} UTC"
 
 
-_CLAUDE = ("anthropic/", "claude", "bedrock/anthropic", "vertex_ai/claude", "openrouter/anthropic/")
 _MARK = {"type": "ephemeral"}
 
 
@@ -536,7 +530,7 @@ def _cacheable(model: str, messages: list[dict]) -> list[dict]:
     next round, which only adds to the end, reads everything before it from the cache rather
     than paying for the history and the turn's tool results again. Two marks of the four Claude
     allows. An assistant's tool call is never marked; it has no text to carry the mark."""
-    if not model.startswith(_CLAUDE) or not messages:
+    if not dialect_of(model).marks_cache or not messages:
         return messages
     marked = list(messages)
     if marked[0].get("role") == "system" and isinstance(marked[0].get("content"), str):
@@ -588,7 +582,7 @@ def reply_of(access: ModelAccess, response: object, started: float) -> "AgentRep
     # LiteLLM's subscription Responses bridge emits narration and function calls as
     # separate choices from ONE generation. Reading choices[0] loses its tool calls.
     # Other providers' choices are alternative generations, so keep their first one.
-    parts = choices if access.model.startswith("chatgpt/") else choices[:1]
+    parts = choices if dialect_of(access.model).keeps_all_choices else choices[:1]
     messages = [field(choice, "message") for choice in parts]
     choice = next((part for part in parts if field(field(part, "message"), "tool_calls")),
                   parts[0] if parts else None)

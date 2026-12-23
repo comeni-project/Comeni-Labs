@@ -80,24 +80,15 @@ class AnthropicFormat(_Enforced):
         return super().extra(schema, shape_name)
 
 
-_BY_PREFIX: dict[str, type[_Enforced]] = {
-    "ollama_chat/": OllamaFormat,
-    "ollama/": OllamaFormat,
-    "openai/": OpenAIFormat,
-    "anthropic/": AnthropicFormat,
-}
-
-
 def reply_format_for(model: str, *, enforcing: bool) -> ReplyFormat:
     """The format for `model`: `InPrompt` unless the transport can pass one (`enforcing`) and
     the provider's format is verified."""
+    from comeni_ai.dialects import dialect_of
+
     if not enforcing:
         return InPrompt()
-    for prefix, format_type in _BY_PREFIX.items():
-        if model.startswith(prefix):
-            chosen = format_type()
-            return chosen if chosen.verified else InPrompt()
-    return InPrompt()
+    chosen = dialect_of(model).reply_format()
+    return chosen if chosen.verified else InPrompt()
 
 
 def _enum_values(node: object) -> int:

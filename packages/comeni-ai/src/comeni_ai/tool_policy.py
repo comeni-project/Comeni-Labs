@@ -3,8 +3,8 @@
 from urllib.parse import urlsplit
 
 from comeni_ai.access import ModelAccess
+from comeni_ai.dialects import dialect_of
 
-LOCAL = {"ollama", "ollama_chat", "vllm", "hosted_vllm", "lm_studio"}
 HOSTED = {
     "api.openai.com",
     "api.anthropic.com",
@@ -12,6 +12,13 @@ HOSTED = {
     "openrouter.ai",
     "chatgpt.com",
 }
+
+
+def is_local(access: ModelAccess) -> bool:
+    """A model on this machine or the lab's own server: its dialect says so, or its endpoint is
+    not a hosted provider's (an LM Studio model, `openai/…` at a local address)."""
+    return dialect_of(access.model).local or (
+        bool(access.base_url) and urlsplit(access.base_url).hostname not in HOSTED)
 
 
 def complete(
@@ -25,9 +32,7 @@ def complete(
     import litellm
 
     endpoint = (access.model, access.base_url or "")
-    local = access.model.split("/", 1)[0] in LOCAL or (
-        bool(access.base_url) and urlsplit(access.base_url).hostname not in HOSTED
-    )
+    local = is_local(access)
     enforce = False
     if required and parameters.get("tools") and not local and endpoint not in unsupported:
         try:

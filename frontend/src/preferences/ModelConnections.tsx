@@ -30,7 +30,7 @@ export function ModelConnections({ entry, menu }: { entry: Entry; menu?: Menu })
       await replace([...records.filter((r) => r.name !== connection.name), connection]);
       connectionSaved = true; setSavedName(connection.name);
       if (useDefault && model) await write.mutateAsync({ key: "models.default", served: "mendel",
-        value: { connection: connection.name, model, ...(connection.provider === "chatgpt" && { temperature: 1 }) } });
+        value: { connection: connection.name, model } });
       setEditing(null); setSaved(`${connection.name} saved${useDefault && model ? " and set as the default" : ""}.`);
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : "Could not save the connection. Try again.";

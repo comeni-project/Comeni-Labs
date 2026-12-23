@@ -11,7 +11,7 @@ components:
   generation:
     title: Validated generation
     description: Sends a prompt through the provider and accepts only a reply that fits the declared shape.
-    modules: [comeni_ai.client, comeni_ai.formats, comeni_ai.tool_policy, comeni_ai.chat]
+    modules: [comeni_ai.client, comeni_ai.formats, comeni_ai.dialects, comeni_ai.tool_policy, comeni_ai.chat]
   choices:
     title: Closed choices
     description: Asks a model to pick from a fixed list of options, and refuses anything off the list.

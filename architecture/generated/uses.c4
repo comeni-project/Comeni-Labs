@@ -385,6 +385,7 @@ model {
   comeni.app.wiener_api.terminals -[uses]-> comeni.app.wiener_api.runners 'imports runner_class'
   comeni.app.wiener_api.terminals -[uses]-> comeni.app.wiener_api.settings 'imports settings'
   comeni.app.wiener_api.terminals -[uses]-> comeni.lib.comeni_core.diagnostics 'imports coded'
+  comeni.lib.comeni_ai.access -[uses]-> comeni.lib.comeni_ai.generation 'imports dialect_of'
   comeni.lib.comeni_ai.access -[uses]-> comeni.lib.comeni_core.diagnostics 'imports coded'
   comeni.lib.comeni_ai.agent_transport -[uses]-> comeni.lib.comeni_ai.access 'imports ModelAccess'
   comeni.lib.comeni_ai.agent_transport -[uses]-> comeni.lib.comeni_ai.generation 'imports Usage'

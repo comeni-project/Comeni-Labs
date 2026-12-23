@@ -30,7 +30,7 @@ model {
             color mendel
           }
           metadata {
-            modules 'comeni_ai.client, comeni_ai.formats, comeni_ai.tool_policy, comeni_ai.chat'
+            modules 'comeni_ai.client, comeni_ai.formats, comeni_ai.dialects, comeni_ai.tool_policy, comeni_ai.chat'
           }
         }
         choices = component 'Closed choices' {

@@ -9,7 +9,7 @@ unconfigured installation cannot contact a provider implicitly.
 from collections.abc import Mapping
 
 from comeni_core.diagnostics import coded
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, model_validator
 
 
 class NoModelError(ValueError):
@@ -50,6 +50,17 @@ class ModelAccess(BaseModel):
     reasoning_effort: str | None = None
     """How hard a reasoning model thinks (`none` … `high`); `None` sends nothing, which every
     other model needs."""
+
+    @model_validator(mode="before")
+    @classmethod
+    def _dialect_fixes(cls, data: object) -> object:
+        """What the model's dialect accepts only one value of, set to it: a ChatGPT model is
+        called at temperature 1 whatever the installation says (audit 4, X19)."""
+        if isinstance(data, dict) and isinstance(data.get("model"), str):
+            from comeni_ai.dialects import dialect_of
+
+            return {**data, **dialect_of(data["model"]).fixed}
+        return data
 
     @classmethod
     def require_from_env(cls, env: Mapping[str, str]) -> "ModelAccess":

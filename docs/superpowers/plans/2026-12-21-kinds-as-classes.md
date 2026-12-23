@@ -835,6 +835,16 @@ Record deviations here as tasks run.
   the data `Mark`, imported as `DataMark` there. The summary test failed on the old `summary.ts`
   (*Made 3 changes* for three reads); the Python family tests were written after the code. Browser
   check owed.
+- Task 8: Ruling: a sixth dialect, `ClaudeElsewhereDialect` (`claude…`, `bedrock/anthropic`,
+  `vertex_ai/claude`, `openrouter/anthropic/`): marked for the cache like Anthropic's own ids, but
+  with no enforced format, which only `anthropic/` had — giving the others `AnthropicFormat` would
+  have changed how they are called. The structured path now marks those ids too, as the chat path
+  already did (X16). Ruling: `ChatGptDialect.fixed = {"temperature": 1.0}`, applied when a
+  `ModelAccess` is built, from the settings form's own note that a reasoning model refuses
+  temperature 0; issue #457 itself is the subscription change. The browser's two rules that added
+  `temperature: 1` are gone. Whether OpenRouter's Claude honours the cache marks is still unchecked
+  (it was marked before too). The prefix tests were written before the code (they failed on the
+  import); the both-paths test was not run against the old code. Browser check owed.
 
 ## Open
 
