@@ -158,7 +158,7 @@ model {
   comeni.app.mendel_api.drafts -[uses]-> comeni.lib.comeni_core.spell 'imports HumanParamValue, OMITTABLE'
   comeni.app.mendel_api.drafts -[uses]-> comeni.lib.dag_core.layout 'imports Edge, Graph, layout_of and 2 more'
   comeni.app.mendel_api.drafts -[uses]-> comeni.lib.mendel_authoring.blueprint 'imports drawing_of, tool_of'
-  comeni.app.mendel_api.drafts -[uses]-> comeni.lib.mendel_authoring.decisions 'imports ActorKind, Attribution, canonical_json and 15 more'
+  comeni.app.mendel_api.drafts -[uses]-> comeni.lib.mendel_authoring.decisions 'imports ActorKind, Attribution, canonical_json and 16 more'
   comeni.app.mendel_api.drafts -[uses]-> comeni.lib.mendel_authoring.reviews 'imports review, Reviewed'
   comeni.app.mendel_api.drafts -[uses]-> comeni.lib.mendel_compiler.emit 'imports emission, emitted, layout and 4 more'
   comeni.app.mendel_api.drafts -[uses]-> comeni.lib.mendel_compiler.pipeline_file 'imports emission, layout, locate and 3 more'

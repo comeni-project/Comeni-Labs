@@ -815,6 +815,14 @@ Record deviations here as tasks run.
   Ruling: each kind also says whether it `feeds` a later step, for the preview's *made from* list,
   which excluded logs and indexes (not the same set as `result`). Ruling: a binary file's words
   (*BAM · binary*) sit with its badge, the browser's look table. Browser check owed.
+- Task 6: Ruling: the checking helpers (`_type`, `_tool`, …) moved with the handlers into
+  `change_kinds.py`, since the handlers call them and `changes` imports the handlers; `changes`
+  keeps its four functions and `restore`, now one line each. Ruling: `observation` keeps its words,
+  *selected the evidence for …*; its class says them instead of the old fall-through default.
+  Ruling: `units` and `tables` share `_InputFlag` (field, refusal, the two sentences), and the five
+  intent kinds share `PortChoice` (`family`, `key`, held, write). The sentences were recorded in
+  the tests' own setup before the change (31 changes) and hold. The pin test failed on the old
+  code: a retraction for other states was said to retract something.
 
 ## Open
 

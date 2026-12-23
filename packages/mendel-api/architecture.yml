@@ -18,6 +18,7 @@ components:
       - mendel_api.services.imported
       - mendel_api.services.decisions
       - mendel_api.services.changes
+      - mendel_api.services.change_kinds
       - mendel_api.services.draft_mutations
       - mendel_api.services.authoring_decisions
       - mendel_api.services.authoring_canvas
