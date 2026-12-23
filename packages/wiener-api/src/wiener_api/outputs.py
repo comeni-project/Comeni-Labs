@@ -6,6 +6,8 @@ from abc import ABC, abstractmethod
 from pathlib import PurePosixPath
 from typing import ClassVar
 
+from comeni_core.artifact.outputs import MEASURED_SUFFIX
+
 
 class OutputKind(ABC):
     kind: ClassVar[str]
@@ -30,7 +32,7 @@ class FactOutput(OutputKind):
     kind, label, plural, result = "fact", "Measurement", "Measurements", False
 
     def claims(self, path):
-        return path.name.lower().endswith(".measured.json")
+        return path.name.lower().endswith(MEASURED_SUFFIX)
 
 
 class IndexOutput(OutputKind):
