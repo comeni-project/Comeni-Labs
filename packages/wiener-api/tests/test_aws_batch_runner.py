@@ -115,7 +115,7 @@ def test_a_launched_batch_run_leaves_no_secret_in_its_folder(a_run, session, tmp
     sent(a_run, {"fasta": str(ref)})
     session.commit()
     runner = _runner()
-    monkeypatch.setattr(launcher, "runner_for", lambda run: runner)
+    monkeypatch.setattr(launcher, "runner_for", lambda run, *_: runner)
     seen = {}
 
     def _spawn(argv, cwd, env=None):

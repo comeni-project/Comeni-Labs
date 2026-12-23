@@ -25,6 +25,7 @@ from pathlib import Path, PurePosixPath
 from typing import ClassVar, Literal
 from urllib.parse import urlsplit
 
+from comeni_core.settings import catalogue
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator, model_validator
 
 from wiener_api.models import Run
@@ -36,8 +37,10 @@ SESSION, INPUTS, KNOWN_HOSTS = "ssh-session.json", OnCluster.LIST, "known_hosts"
 KEY_ENV = "COMENI_SSH_KEY"
 SUBMIT = {"slurm": "sbatch", "pbspro": "qsub", "lsf": "bsub", "sge": "qsub", "local": None}
 """Each scheduler, Nextflow's own executor name, and the command that submits to it."""
-SCHEDULER_LABEL = {"slurm": "Slurm", "pbspro": "PBS Pro", "lsf": "LSF", "sge": "Grid Engine",
-                   "local": "on the host itself"}
+SCHEDULER_LABEL: dict[str, str] = {
+    o.value: o.label
+    for o in next(f for f in catalogue.RUNNERS.fields if f.key == "runner.scheduler").options}
+"""Each scheduler's name, as the settings form offers it: one wording (audit 4, X15)."""
 
 _PATH = r"^/[A-Za-z0-9._/-]*$"
 
@@ -87,6 +90,8 @@ def _quote(value: str) -> str:
 
 class SshRunner(Runner):
     kind: ClassVar[str] = "ssh"
+    kind_label: ClassVar[str] = "Cluster over SSH"
+    says: ClassVar[str] = "Slurm, PBS, LSF, SGE, or one server"
 
     def __init__(self, config: SshConfig):
         super().__init__(config.name, config.label)
@@ -138,6 +143,16 @@ class SshRunner(Runner):
     def summary(self) -> str:
         where = f"{self.config.user}@{self.config.host}"
         return f"{where} · {SCHEDULER_LABEL[self.config.scheduler]}"
+
+    def destination_uri(self) -> str:
+        return f"{self.config.host}:{self.config.remote_root}"
+
+    def detail(self) -> str:
+        return SCHEDULER_LABEL[self.config.scheduler]
+
+    def how_it_runs(self) -> str:
+        return (f"Nextflow runs on {self.config.user}@{self.config.host} and submits each step "
+                f"({SCHEDULER_LABEL[self.config.scheduler]}).")
 
     def reads_pattern(self, source) -> str | None:
         """Cloud files reach the cluster as signed links (#652); a pattern cannot be one, and no

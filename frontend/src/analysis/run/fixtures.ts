@@ -116,9 +116,9 @@ export function stubRunServers({ runs = [], bindings, posted = () => {}, graph, 
       : path.endsWith("/manifest") ? (manifest === undefined ? RUN_MANIFEST : manifest)
       : path.endsWith("/measured") ? { facts: [], decided: [] }
       : path.includes("/results") ? { files: [], total: 0, published: true }
-      : path.endsWith("/api/wiener/runners") ? { unusable: [], runners: [
-          { name: "local", label: "This machine", kind: "local", remote: false, destination: "", summary: "12 cores", problems: [] },
-          { name: "lab-hpc", label: "Lab HPC", kind: "ssh", remote: true, destination: "h:/scratch", summary: "ana@login · Slurm", problems: [] }] }
+      : path.endsWith("/api/wiener/runners") ? { default: "local", unusable: [], runners: [
+          { name: "local", label: "This machine", kind: "local", kind_label: "This machine", detail: "", how_it_runs: "Every step runs here.", remote: false, destination: "", summary: "12 cores", problems: [] },
+          { name: "lab-hpc", label: "Lab HPC", kind: "ssh", kind_label: "Cluster over SSH", detail: "Slurm", how_it_runs: "Nextflow runs on ana@login and submits each step (Slurm).", remote: true, destination: "h:/scratch", summary: "ana@login · Slurm", problems: [] }] }
       : path.includes("/events") ? { events: [], next: null }
       : /\/api\/runs\/[^/]+$/.test(path) ? { run_id: path.split("/").pop(), phase: "succeeded",
           counts: { succeeded: 5, failed: 0, cached: 0, running: 0, submitted: 0 },

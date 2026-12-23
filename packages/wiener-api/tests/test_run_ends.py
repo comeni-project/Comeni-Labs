@@ -48,7 +48,7 @@ def _on_aws(monkeypatch, store) -> AwsBatchRunner:
         name="aws", region="eu-west-1", queue="q", bucket="lab-bucket",
         access_key_id="AKIAIOSFODNN7EXAMPLE", secret_access_key="x"), store=store,
         batch_client=object())
-    monkeypatch.setattr(launcher, "runner_for", lambda run: runner)
+    monkeypatch.setattr(launcher, "runner_for", lambda run, *_: runner)
     return runner
 
 
@@ -202,7 +202,7 @@ def cluster(tmp_path, monkeypatch, ready):
     down = programs(tmp_path, monkeypatch)
     (tmp_path / "hpc").mkdir()
     place = OverSsh(tmp_path / "hpc")
-    monkeypatch.setattr(launcher, "runner_for", lambda run: place.runner)
+    monkeypatch.setattr(launcher, "runner_for", lambda run, *_: place.runner)
     workdir = launcher.work_dir(ready.id)
     run = SimpleNamespace(id=ready.id, ingest_secret="s", runner="hpc")
     place.runner.stage(run, {}, workdir)

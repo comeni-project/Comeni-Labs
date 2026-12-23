@@ -29,7 +29,8 @@ export function Send({ draftId, kept }: { draftId: string; kept: boolean }) {
   const navigate = useNavigate();
   const runners = useRunners();
   const places = runners.data?.runners ?? [];
-  const [where, setWhere] = useChosenRunner(draftId, places);
+  // Wiener's default place (this machine) when nothing else is chosen, or until the list loads.
+  const [where, setWhere] = useChosenRunner(draftId, places, runners.data?.default ?? "");
   const sending = useSend(draftId, { name, keep: !kept, runner: where });
   const base = `/a/${encodeURIComponent(draftId)}`;
   const typeName = useTypeNames();

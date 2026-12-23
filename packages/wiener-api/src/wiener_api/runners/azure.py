@@ -53,6 +53,8 @@ class AzureBatchConfig(BaseModel):
 
 class AzureBatchRunner(BatchRunner):
     kind: ClassVar[str] = "azurebatch"
+    kind_label: ClassVar[str] = "Azure Batch"
+    says: ClassVar[str] = "Steps on Batch pools; files via Blob"
 
     def __init__(self, config: AzureBatchConfig, store: ObjectStore | None = None,
                  batch_client=None):

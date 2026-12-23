@@ -18,16 +18,16 @@ vi.mock("../../wiener/api/client", () => ({
 
 import { RunOn, WhatHappens, useChosenRunner, type Runner } from "./RunOn";
 
-const LOCAL: Runner = { name: "local", label: "This machine", kind: "local", remote: false, destination: "", summary: "20 cores", problems: [] };
-const AWS: Runner = { name: "lab-aws", label: "Lab AWS", kind: "awsbatch", remote: true, destination: "s3://lab-bucket/comeni/",
+const LOCAL: Runner = { name: "local", label: "This machine", kind: "local", kind_label: "This machine", detail: "", how_it_runs: "Every step runs here.", remote: false, destination: "", summary: "20 cores", problems: [] };
+const AWS: Runner = { name: "lab-aws", label: "Lab AWS", kind: "awsbatch", kind_label: "AWS Batch", detail: "AWS Batch", how_it_runs: "Nextflow runs here; each step runs on AWS Batch (eu-west-1 · queue q).", remote: true, destination: "s3://lab-bucket/comeni/",
                       summary: "eu-west-1 · queue q", checked_at: new Date().toISOString(), problems: [] };
-const HPC: Runner = { name: "lab-hpc", label: "Lab HPC", kind: "ssh", remote: true, destination: "h:/scratch",
+const HPC: Runner = { name: "lab-hpc", label: "Lab HPC", kind: "ssh", kind_label: "Cluster over SSH", detail: "Slurm", how_it_runs: "Nextflow runs on ana@login and submits each step (Slurm).", remote: true, destination: "h:/scratch",
                       summary: "ana@login · Slurm", checked_at: new Date().toISOString(), problems: [] };
 const BROKEN: Runner = { ...AWS, name: "old-aws", label: "Old AWS", problems: ["queue q is DISABLED"] };
 const PARAMS = { reads: "/d/a.fq.gz" };
 
 function Sheet({ runners, onRun = () => undefined }: { runners: Runner[]; onRun?: () => void }) {
-  const [chosen, choose] = useChosenRunner("d1", runners);
+  const [chosen, choose] = useChosenRunner("d1", runners, "local");
   return <>
     <RunOn runners={runners} unusable={[{ name: "lab-azure", why: ["its key cannot be read"] }]} chosen={chosen}
            onChoose={choose} onRun={onRun} disabled={false} sending={false} params={PARAMS} />

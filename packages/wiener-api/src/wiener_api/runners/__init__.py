@@ -21,15 +21,26 @@ from wiener_api.runners.ssh import SshConfig, SshRunner
 LOCAL = "local"
 
 
+_OWN = {"name", "label", "kind"}
+
+
 @dataclass(frozen=True)
 class Kind:
-    """How one kind of runner is configured, and the class that runs it."""
+    """How one kind of runner is configured, and the class that runs it. `config` is `None` for
+    this machine, which is always there and set up by nobody."""
 
-    config: type[BaseModel]
+    config: type[BaseModel] | None
     runner: type[Runner]
+
+    @property
+    def fields(self) -> tuple[str, ...]:
+        """The settings a place of this kind takes, in its config's order, as the form shows
+        them: read from the config, so a field added there reaches the form."""
+        return tuple(f for f in (self.config.model_fields if self.config else ()) if f not in _OWN)
 
 
 KINDS: dict[str, Kind] = {
+    LocalRunner.kind: Kind(None, LocalRunner),
     "awsbatch": Kind(AwsBatchConfig, AwsBatchRunner),
     "azurebatch": Kind(AzureBatchConfig, AzureBatchRunner),
     "ssh": Kind(SshConfig, SshRunner),
@@ -39,8 +50,6 @@ KINDS: dict[str, Kind] = {
 def runner_class(kind: str) -> type[Runner] | None:
     """The class for a run's `executor` (its runner's kind), without building one: what the
     terminal asks before it opens a shell beside a run (audit D6)."""
-    if kind == LocalRunner.kind:
-        return LocalRunner
     found = KINDS.get(kind)
     return found.runner if found else None
 
@@ -68,7 +77,7 @@ def configured(records: list[dict] | None) -> Configured:
             continue
         name = str(record.get("name") or "?")
         kind = KINDS.get(str(record.get("kind")))
-        if kind is None:
+        if kind is None or kind.config is None:
             problems[name] = [Problem(f"{record.get('kind')!r} is not a kind of runner here")]
             continue
         given = {k: v for k, v in record.items()

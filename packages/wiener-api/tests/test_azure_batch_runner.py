@@ -97,7 +97,7 @@ def test_a_launched_azure_run_names_only_the_container_profile_and_leaves_no_key
     sent(a_run, {"fasta": str(ref)})
     session.commit()
     runner = _runner()
-    monkeypatch.setattr(launcher, "runner_for", lambda run: runner)
+    monkeypatch.setattr(launcher, "runner_for", lambda run, *_: runner)
     seen = {}
     monkeypatch.setattr(launcher, "_spawn", lambda argv, cwd, env=None: seen.update(
         argv=argv, env=env) or SimpleNamespace(pid=os.getpid()))

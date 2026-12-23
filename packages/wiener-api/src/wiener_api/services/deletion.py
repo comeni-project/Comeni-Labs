@@ -33,7 +33,7 @@ def delete_run(run_id: str) -> None:
             repository.delete_artifact(session, settings.lab_id, artifact_id)
     shutil.rmtree(launcher.work_dir(run_id), ignore_errors=True)
     # After the commit: a storage call never holds the run's lock (#618).
-    launcher.clean_remote(ref)
+    launcher.clean(ref)
     stream.drop(run_id)
     if orphaned:
         shutil.rmtree(settings.artifact_root / artifact_id, ignore_errors=True)

@@ -33,7 +33,15 @@ class LocalRunner(Runner):
     own folder under its sample's name, and any other path is read in place."""
 
     kind: ClassVar[str] = "local"
+    kind_label: ClassVar[str] = "This machine"
+    remote: ClassVar[bool] = False
     console_shell: ClassVar[bool] = True
+
+    def detail(self) -> str:
+        return ""
+
+    def how_it_runs(self) -> str:
+        return "Every step runs here."
 
     def __init__(self, name: str = "local", label: str = "This machine"):
         super().__init__(name, label)

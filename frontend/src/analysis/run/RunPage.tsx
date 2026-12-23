@@ -42,20 +42,19 @@ export function RunPage() {
 /** *Runs of this analysis*, in the rail: each with its state, and a new one. */
 /** A runner's label and what it is, by name, from Wiener's list; a removed one by its name. */
 function useRunnerNames() {
-  const runners = useRunners();
-  const find = (name: string) => runners.data?.runners?.find((r) => r.name === name);
+  const page = useRunners().data;
+  const find = (name: string) => page?.runners?.find((r) => r.name === name);
+  /** A run with no runner, or Wiener's default place (this machine), ran here. */
+  const here = (name?: string | null) => !name || name === page?.default;
   return {
-    labelOf: (name: string) => (name === "local" ? "this machine" : find(name)?.label ?? name),
-    kindOf: (name: string) => {
-      const r = find(name);
-      if (!r || r.kind === "local") return "";
-      return r.kind === "ssh" ? r.summary.split(" · ").slice(1).join(", ") : ({ awsbatch: "AWS Batch", azurebatch: "Azure Batch" } as Record<string, string>)[r.kind] ?? r.kind;
-    },
+    here,
+    labelOf: (name: string) => (here(name) ? "this machine" : find(name)?.label ?? name),
+    kindOf: (name: string) => (here(name) ? "" : find(name)?.detail ?? ""),
   };
 }
 
 function RunsRail({ base, runs, open }: { base: string; runs: { run: RunRow; n: number }[]; open?: string }) {
-  const { labelOf } = useRunnerNames();
+  const { here, labelOf } = useRunnerNames();
   const kinds = useWienerKinds().data;
   return (
     <RailControls label="Runs of this analysis">
@@ -68,7 +67,7 @@ function RunsRail({ base, runs, open }: { base: string; runs: { run: RunRow; n: 
               <span aria-hidden className="w-[7px] h-[7px] rounded-full shrink-0" style={{ background: lookOf(phaseOf(kinds, run.phase)).colour }} />
               Run {n}
               <span className="ml-auto text-[11.5px] font-normal text-ink-3 text-right">
-                {run.runner && run.runner !== "local" ? `${labelOf(run.runner)} · ` : ""}{whenOf(run, kinds)}
+                {!here(run.runner) ? `${labelOf(run.runner!)} · ` : ""}{whenOf(run, kinds)}
               </span>
             </NavLink>
           </li>
@@ -99,7 +98,7 @@ function RunView({ draftId, runId, n, sub, base }: {
 }) {
   const run = useRun(runId);
   const title = n ? `Run ${n}` : `Run ${runId.slice(0, 8)}`;
-  const { labelOf, kindOf } = useRunnerNames();
+  const { here, labelOf, kindOf } = useRunnerNames();
   const kinds = useWienerKinds().data;
   useTitle(title);
   if (run.state.isPending) return <Loading what="the run" />;
@@ -122,9 +121,9 @@ function RunView({ draftId, runId, n, sub, base }: {
           <span className="text-[13px] text-ink-2">
             {state.started_at_ms != null && `started ${new Date(state.started_at_ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · `}
             <span className="tabular-nums">{elapsed(state.started_at_ms, state.ended_at_ms, now)}</span>
-            {(!state.runner || state.runner === "local") && " · this machine"}
+            {here(state.runner) && " · this machine"}
           </span>
-          {state.runner && state.runner !== "local" && (
+          {!here(state.runner) && state.runner && (
             <span data-testid="run-where" className="inline-flex items-center gap-[6px] h-[26px] px-[10px] rounded-full border border-now-line bg-now-soft text-[12.5px] font-semibold text-now-ink">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="4" y="3" width="16" height="6" rx="1.5" /><rect x="4" y="11" width="16" height="6" rx="1.5" /><path d="M8 20h8" /></svg>
               {phase?.ended ? "Ran on" : phase?.tone === "happening" ? "Running on" : "On"} {labelOf(state.runner)}{kindOf(state.runner) ? ` · ${kindOf(state.runner)}` : ""}
@@ -152,9 +151,9 @@ function RunView({ draftId, runId, n, sub, base }: {
         {sub === "steps" ? <Steps draftId={draftId} runId={runId} live={run.live} />
           : sub === "outputs" ? <Outputs draftId={draftId} runId={runId} live={run.live} />
           : sub === "console" ? <ConsolePage draftId={draftId} runId={runId} phase={state.phase}
-                                             remoteOn={state.runner && state.runner !== "local" ? labelOf(state.runner) : undefined} />
+                                             remoteOn={!here(state.runner) && state.runner ? labelOf(state.runner) : undefined} />
           : <Overview draftId={draftId} runId={runId} base={base} state={state} live={run.live}
-                      where={state.runner && state.runner !== "local" ? labelOf(state.runner) : "this machine"}
+                      where={!here(state.runner) && state.runner ? labelOf(state.runner) : "this machine"}
                       stop={run.live ? <Cancel runId={runId} /> : null} />}
       </div>
     </div>

@@ -790,6 +790,16 @@ Record deviations here as tasks run.
   tool test that ran into trouble says *Went wrong* — cost: wording, checked by nobody yet.
   Browser check at 1440×900 and 390×844 **not done**: it needs `make dev`, which migrates the
   operator's database; owed with the walk.
+- Task 3: Ruling: a kind's fields are read from its config (`Kind.fields`, a property), not
+  declared beside it, so a field added to a config reaches the form; Azure's form now asks for the
+  container after the storage account it lives in (the config's order) — cost: one field moves.
+  Ruling: each runner also gives `how_it_runs()`, the run sheet's sentence, so the browser keeps no
+  per-kind sentence (the plan had `RunOn` branch on `remote`, which cannot tell a cluster from
+  Batch). Ruling: the scheduler wording is the catalogue's options (`Slurm`, `PBS Pro`, `LSF`,
+  `Grid Engine`, `No scheduler`), which `SCHEDULER_LABEL` reads — a summary that said *on the host
+  itself* now says *No scheduler*. Ruling: the run page asks `RunnersPage.default` for "this
+  machine", not the literal. Left: `useSend`'s `runner = "local"` default argument and a tool
+  test's `executor: "local"` (the forge tests on this machine by design). Browser check owed.
 
 ## Open
 

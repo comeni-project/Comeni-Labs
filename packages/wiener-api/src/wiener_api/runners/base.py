@@ -53,6 +53,12 @@ class Runner(ABC):
 
     kind: ClassVar[str]
     """The kind of place (`local`, `awsbatch`), which is also the executor profile's name."""
+    kind_label: ClassVar[str]
+    """The kind as a person reads it: *AWS Batch*, *Cluster over SSH*."""
+    says: ClassVar[str] = ""
+    """What a place of this kind does, in a few words, as the form offers it."""
+    remote: ClassVar[bool] = True
+    """Its steps run elsewhere, so the files a run uses are copied there for that run."""
     console_shell: ClassVar[bool] = False
     """Whether Run → Console may open a shell beside the run (audit D6: only on this machine)."""
 
@@ -129,6 +135,18 @@ class Runner(ABC):
 
     def summary(self) -> str:
         """One line a person reads under the runner's name: where, and on what."""
+        return ""
+
+    def destination_uri(self) -> str:
+        """Where a run's copies go, e.g. `s3://lab-bucket/comeni/`; empty for this machine."""
+        return ""
+
+    def detail(self) -> str:
+        """What it is, after its own label: its kind, or for a cluster its scheduler."""
+        return self.kind_label
+
+    def how_it_runs(self) -> str:
+        """Where Nextflow and the steps run, in one sentence, as the run sheet says it."""
         return ""
 
     def reads_in_place(self, path: str) -> bool:

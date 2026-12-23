@@ -1819,6 +1819,22 @@ export interface components {
             /** Says */
             says: string;
         };
+        /**
+         * RunnerKindView
+         * @description A kind of place to run, as the settings form offers it.
+         */
+        RunnerKindView: {
+            /** Kind */
+            kind: string;
+            /** Label */
+            label: string;
+            /** Says */
+            says: string;
+            /** Remote */
+            remote: boolean;
+            /** Fields */
+            fields: string[];
+        };
         /** RunnerProblem */
         RunnerProblem: {
             /** Name */
@@ -1834,6 +1850,18 @@ export interface components {
             label: string;
             /** Kind */
             kind: string;
+            /** Kind Label */
+            kind_label: string;
+            /**
+             * Detail
+             * @default
+             */
+            detail: string;
+            /**
+             * How It Runs
+             * @default
+             */
+            how_it_runs: string;
             /** Remote */
             remote: boolean;
             /**
@@ -1856,6 +1884,11 @@ export interface components {
         };
         /** RunnersPage */
         RunnersPage: {
+            /**
+             * Default
+             * @default local
+             */
+            default: string;
             /** Runners */
             runners: components["schemas"]["RunnerView"][];
             /** Unusable */
@@ -2249,6 +2282,8 @@ export interface components {
         WienerKinds: {
             /** Phases */
             phases: components["schemas"]["PhaseView"][];
+            /** Runners */
+            runners: components["schemas"]["RunnerKindView"][];
         };
         /**
          * Kind

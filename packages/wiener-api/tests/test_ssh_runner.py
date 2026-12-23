@@ -207,7 +207,7 @@ def test_a_launched_ssh_run_spawns_the_session_with_the_key_in_its_environment_o
     (settings.artifact_root / a_run.artifact_id / "modules").mkdir(parents=True)
     session.commit()
     runner = _runner()
-    monkeypatch.setattr(launcher, "runner_for", lambda run: runner)
+    monkeypatch.setattr(launcher, "runner_for", lambda run, *_: runner)
     seen = {}
     monkeypatch.setattr(launcher, "_spawn", lambda argv, cwd, env=None: seen.update(
         argv=argv, env=env) or SimpleNamespace(pid=os.getpid()))
@@ -274,7 +274,7 @@ def test_a_launched_cloud_run_on_a_cluster_sends_no_cloud_key(a_run, session, tm
         "reads_2": "s3://lab-data/runs/2026/S1_R2.fq.gz"}]})
     session.commit()
     runner = _runner()
-    monkeypatch.setattr(launcher, "runner_for", lambda run: runner)
+    monkeypatch.setattr(launcher, "runner_for", lambda run, *_: runner)
     seen = {}
     monkeypatch.setattr(launcher, "_spawn", lambda argv, cwd, env=None: seen.update(
         env=env) or SimpleNamespace(pid=os.getpid()))

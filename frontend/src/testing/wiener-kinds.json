@@ -42,5 +42,62 @@
       "tone": "wrong",
       "ended": true
     }
+  ],
+  "runners": [
+    {
+      "kind": "local",
+      "label": "This machine",
+      "says": "",
+      "remote": false,
+      "fields": []
+    },
+    {
+      "kind": "awsbatch",
+      "label": "AWS Batch",
+      "says": "Steps on Batch; files via S3",
+      "remote": true,
+      "fields": [
+        "region",
+        "queue",
+        "bucket",
+        "prefix",
+        "cli_path",
+        "access_key_id",
+        "secret_access_key"
+      ]
+    },
+    {
+      "kind": "azurebatch",
+      "label": "Azure Batch",
+      "says": "Steps on Batch pools; files via Blob",
+      "remote": true,
+      "fields": [
+        "location",
+        "batch_account",
+        "batch_account_key",
+        "storage_account",
+        "storage_account_key",
+        "container",
+        "prefix"
+      ]
+    },
+    {
+      "kind": "ssh",
+      "label": "Cluster over SSH",
+      "says": "Slurm, PBS, LSF, SGE, or one server",
+      "remote": true,
+      "fields": [
+        "host",
+        "port",
+        "user",
+        "host_key",
+        "private_key",
+        "remote_root",
+        "scheduler",
+        "queue",
+        "shared_here",
+        "shared_there"
+      ]
+    }
   ]
 }

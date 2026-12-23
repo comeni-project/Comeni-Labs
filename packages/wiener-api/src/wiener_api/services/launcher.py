@@ -22,7 +22,7 @@ import threading
 import time
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import NamedTuple
+from typing import TYPE_CHECKING, NamedTuple
 
 from comeni_core.data.params import Pattern, Staged, StagedSample, shape_of
 from comeni_core.data.placement import (
@@ -43,6 +43,9 @@ from wiener_api.services import projection
 from wiener_api.services.artifacts import Altered, run_identity
 from wiener_api.services.manifest import Manifest
 from wiener_api.settings import settings
+
+if TYPE_CHECKING:
+    from wiener_api.runners import Configured
 
 log = logging.getLogger(__name__)
 
@@ -88,15 +91,16 @@ class NoRunner(LookupError):
     """The run names a runner this installation no longer has (`MW0104`)."""
 
 
-def runner_for(run: Run) -> Runner:
+def runner_for(run: Run, built: "Configured | None" = None) -> Runner:
     """The run's runner, built now from Settings (#618), so a changed key reaches the next
-    launch. A runner removed since the run was submitted is refused, never replaced by another."""
+    launch, or taken from `built` when a sweep built them once. A runner removed since the run was
+    submitted is refused, never replaced by another."""
     from wiener_api import runners
 
     name = getattr(run, "runner", None) or runners.LOCAL
     if name == runners.LOCAL:
         return LocalRunner()
-    found = runners.of_installation().runners.get(name)
+    found = (built or runners.of_installation()).runners.get(name)
     if found is None:
         raise NoRunner(coded("MW0104", f"run {run.id} names runner {name!r}, which this "
                                        "installation does not have"))
@@ -308,8 +312,7 @@ def end(run_id: str, why: str) -> None:
         projection.append(session, settings.lab_id, run_id, RunEvent(
             run_id=run_id, seq=projection.next_seq(session, settings.lab_id, run_id),
             kind=EventKind.ERROR, at_ms=round(datetime.now(UTC).timestamp() * 1000)))
-    if ref.runner != "local":
-        clean_remote(ref)
+    clean(ref)
 
 
 def _claim(run_id: str) -> Run | None:
@@ -446,8 +449,7 @@ def launch(run_id: str) -> bool:
                 row.pid_host = socket.gethostname()
     if gone:
         log.info("run %s was cancelled before it started", run_id)
-        if run.runner != "local":
-            clean_remote(RunRef(run.id, run.runner))
+        clean(RunRef(run.id, run.runner))
         return False
     if spawned is None:
         end(run_id, coded("MW0111", f"Nextflow could not be started: {refused.strerror}"))
@@ -536,14 +538,14 @@ def fetch_results(run_id: str) -> None:
         projection.read_measured(session, settings.lab_id, run_id)
 
 
-def clean_remote(run: "Run | RunRef") -> None:
-    """Delete what a run left on its runner (audit D5). A runner that cannot be built or reached
-    is logged, never raised: the local folder is deleted either way, and the bucket's own
-    lifecycle rule is the backstop the how-to asks for."""
+def clean(run: "Run | RunRef", built: "Configured | None" = None) -> None:
+    """Delete what a run left on its runner (audit D5); this machine's runner leaves nothing. A
+    runner that cannot be built or reached is logged, never raised: the local folder is deleted
+    either way, and the bucket's own lifecycle rule is the backstop the how-to asks for."""
     from wiener_api.runners.store import StoreError
 
     try:
-        runner_for(run).clean(run)
+        runner_for(run, built).clean(run)
     except (NoRunner, StoreError) as failed:
         log.warning("run %s: its remote copies were not deleted: %s", run.id, failed)
 

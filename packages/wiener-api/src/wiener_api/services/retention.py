@@ -11,7 +11,7 @@ from comeni_core.settings.retention import days
 from pydantic import BaseModel, ConfigDict
 from wiener_core.state import ENDED, RunPhase
 
-from wiener_api import db, repository
+from wiener_api import db, repository, runners
 from wiener_api.services import deletion, launcher
 from wiener_api.services.installation import installation
 from wiener_api.settings import settings
@@ -40,11 +40,13 @@ def _clear_work(now: datetime, phases: set[str], limit: int | None) -> int:
         for run in runs:
             shutil.rmtree(launcher.work_dir(run.id) / "work", ignore_errors=True)
             run.work_cleared_at = now
-        remote = [launcher.RunRef(r.id, r.runner) for r in runs if r.runner != "local"]
+        refs = [launcher.RunRef(r.id, r.runner) for r in runs]
         cleared = len(runs)
-    # After the commit: a storage call never holds the sweep's transaction (#618).
-    for ref in remote:
-        launcher.clean_remote(ref)
+    # After the commit: a storage call never holds the sweep's transaction (#618). The runners
+    # are built once for the sweep, not once a run.
+    built = runners.of_installation() if refs else None
+    for ref in refs:
+        launcher.clean(ref, built)
     return cleared
 
 

@@ -5,21 +5,22 @@ import { get as fromWiener, post as toWiener } from "../wiener/api/client";
 import type { components as wiener } from "../wiener/api/schema";
 import type { Entry } from "./usePreferences";
 import { ago } from "../format";
+import { useWienerKinds } from "../wiener/kinds";
 
 type RunnersPage = wiener["schemas"]["RunnersPage"];
 type SourcesPage = wiener["schemas"]["SourcesPage"];
 type Checked = wiener["schemas"]["Checked"];
 
 /** One row of the list, whatever the collection: a runner or a cloud data source. */
-type Item = { name: string; label: string; kind: string; summary: string; local?: boolean;
-              checked_at?: string | null; problems: string[] };
+type Item = { name: string; label: string; kind: string; kindLabel: string; summary: string;
+              local?: boolean; checked_at?: string | null; problems: string[] };
 
 /** **What differs between the collections one editor serves** (#618, #516): the words, the kinds
  *  and their fields, and where the list and its checks are. Everything else is the same editor. */
 export type Spec = {
   noun: string; adding: string; intro: string; empty: string; ariaList: string;
   kinds: { id: string; label: string; says: string; fields: string[] }[];
-  common: string[]; multiline: Set<string>; kindLabel: Record<string, string>;
+  common: string[]; multiline: Set<string>;
   listPath: string; queryKey: string; checkPath: (name: string) => string; checkUnsavedPath: string;
   items: (page: unknown) => { items: Item[]; unusable: { name: string; why: string[] }[] };
 };
@@ -28,33 +29,20 @@ type Field = { key: string; label: string; help: string; kind: string; default?:
 type Stored = { [field: string]: unknown };
 type Secret = { set?: boolean; last4?: string | null };
 
-/** Which of `running.runners`' fields each kind of place uses (#618). The record is one shape for
- *  every kind, and each kind's config takes only its own fields, so the form shows only those.
- *  `Runners.test.tsx` holds that every declared field belongs to a kind or to all of them. */
+/** The fields every kind of place shares. Each kind's own come from Wiener (`readWienerKinds`),
+ *  read from its config, so the form shows only those (#618). */
 export const COMMON = ["name", "label"];
-export const KINDS: Spec["kinds"] = [
-  { id: "awsbatch", label: "AWS Batch", says: "Steps on Batch; files via S3",
-    fields: ["region", "queue", "bucket", "prefix", "cli_path", "access_key_id", "secret_access_key"] },
-  { id: "azurebatch", label: "Azure Batch", says: "Steps on Batch pools; files via Blob",
-    fields: ["location", "container", "batch_account", "batch_account_key", "storage_account",
-             "storage_account_key", "prefix"] },
-  { id: "ssh", label: "Cluster over SSH", says: "Slurm, PBS, LSF, SGE, or one server",
-    fields: ["host", "port", "user", "host_key", "private_key", "remote_root", "scheduler", "queue",
-             "shared_here", "shared_there"] },
-];
-const KIND_LABEL: { [kind: string]: string } = { local: "This machine", awsbatch: "AWS Batch",
-  azurebatch: "Azure Batch", ssh: "Cluster over SSH" };
 
 export const RUNNERS_SPEC: Spec = {
   noun: "place to run", adding: "Add a place to run", ariaList: "Places to run",
   intro: "This machine is always there. Add AWS Batch, Azure Batch or a cluster over SSH: results come back here, and the files a run uses are copied for that run only.",
   empty: "",
-  kinds: KINDS, common: COMMON, multiline: new Set(["host_key", "private_key"]), kindLabel: KIND_LABEL,
+  kinds: [], common: COMMON, multiline: new Set(["host_key", "private_key"]),
   listPath: "/api/wiener/runners", queryKey: "runners", checkPath: (n) => `/api/wiener/runners/${encodeURIComponent(n)}/check`,
   checkUnsavedPath: "/api/wiener/runners/check",
   items: (page) => {
     const p = page as RunnersPage | undefined;
-    return { items: (p?.runners ?? []).map((r) => ({ ...r, local: r.kind === "local",
+    return { items: (p?.runners ?? []).map((r) => ({ ...r, local: !r.remote, kindLabel: r.kind_label,
                summary: `${r.summary}${r.destination ? ` · copies to ${r.destination}` : ""}` })),
              unusable: p?.unusable ?? [] };
   },
@@ -72,12 +60,14 @@ export const SOURCES_SPEC: Spec = {
   noun: "cloud source", adding: "Add cloud data", ariaList: "Cloud data",
   intro: "A bucket or container your data already sits in. Data lists its folders and measures each file's first 4 MB; runs read the files where they are. Comeni only reads it.",
   empty: "No cloud data yet.",
-  kinds: SOURCE_KINDS, common: COMMON, multiline: new Set(), kindLabel: { s3: "Amazon S3", azure: "Azure Blob" },
+  kinds: SOURCE_KINDS, common: COMMON, multiline: new Set(),
   listPath: "/api/wiener/sources", queryKey: "sources", checkPath: (n) => `/api/wiener/sources/${encodeURIComponent(n)}/check`,
   checkUnsavedPath: "/api/wiener/sources/check",
   items: (page) => {
     const p = page as SourcesPage | undefined;
-    return { items: (p?.sources ?? []).map((s) => ({ ...s, summary: s.uri })), unusable: p?.unusable ?? [] };
+    return { items: (p?.sources ?? []).map((s) => ({ ...s, summary: s.uri,
+               kindLabel: SOURCE_KINDS.find((k) => k.id === s.kind)?.label ?? s.kind })),
+             unusable: p?.unusable ?? [] };
   },
 };
 
@@ -94,7 +84,10 @@ const GHOST = "h-[32px] px-3 rounded-control border border-line-2 bg-surface tex
  *  listed with why rather than left out. Adding or editing opens a form showing only that kind's
  *  fields, with a multi-line key that stays hidden and a check before saving. */
 export function Runners(props: { entry: Entry; onWrite: (value: unknown) => void }) {
-  return <Editor spec={RUNNERS_SPEC} {...props} />;
+  // The kinds a place can be, as Wiener runs them; this machine is always there and set by nobody.
+  const kinds = (useWienerKinds().data?.runners ?? []).filter((k) => k.fields.length)
+    .map((k) => ({ id: k.kind, label: k.label, says: k.says, fields: k.fields }));
+  return <Editor spec={{ ...RUNNERS_SPEC, kinds }} {...props} />;
 }
 
 /** **Settings → Running → Cloud data** (#516): the same editor, for sources. */
@@ -150,7 +143,7 @@ function Editor({ spec, entry, onWrite }: { spec: Spec; entry: Entry; onWrite: (
       {!page.isPending && !items.length && !unusable.length && spec.empty && <p className="m-0 text-[13px] text-ink-3">{spec.empty}</p>}
       <ul aria-label={spec.ariaList} className="list-none m-0 p-0 flex flex-col gap-2">
         {items.map((r) => (
-          <PlaceCard key={r.name} item={r} kindLabel={spec.kindLabel} checking={check.isPending && check.variables === r.name}
+          <PlaceCard key={r.name} item={r} checking={check.isPending && check.variables === r.name}
                      onCheck={r.local ? undefined : () => check.mutate(r.name)}
                      onEdit={r.local ? undefined : () => setEditing(stored.find((s) => s.name === r.name) ?? null)}
                      onRemove={r.local ? undefined : () => remove(r.name)} />
@@ -174,8 +167,8 @@ function Editor({ spec, entry, onWrite }: { spec: Spec; entry: Entry; onWrite: (
   );
 }
 
-function PlaceCard({ item: runner, kindLabel, checking, onCheck, onEdit, onRemove }: {
-  item: Item; kindLabel: Record<string, string>; checking: boolean; onCheck?: () => void; onEdit?: () => void; onRemove?: () => void;
+function PlaceCard({ item: runner, checking, onCheck, onEdit, onRemove }: {
+  item: Item; checking: boolean; onCheck?: () => void; onEdit?: () => void; onRemove?: () => void;
 }) {
   const problems = runner.problems ?? [];
   const [confirming, setConfirming] = useState(false);
@@ -189,7 +182,7 @@ function PlaceCard({ item: runner, kindLabel, checking, onCheck, onEdit, onRemov
       <div className="flex items-center gap-4 flex-wrap">
         <span className="flex-1 min-w-[220px] flex flex-col gap-[3px]">
           <span className="text-[14px] font-semibold text-ink">{runner.local ? "This machine" : runner.label}
-            {!runner.local && <span className="font-medium text-ink-3"> · {kindLabel[runner.kind] ?? runner.kind}</span>}</span>
+            {!runner.local && <span className="font-medium text-ink-3"> · {runner.kindLabel}</span>}</span>
           <span className="text-[12.5px] text-ink-3 break-words">{runner.summary}</span>
         </span>
         <span data-testid={`status-${runner.name}`}
@@ -227,7 +220,7 @@ function ItemForm({ spec, fields, initial, taken, onCancel, onSave }: {
   onCancel: () => void; onSave: (record: Stored) => void;
 }) {
   const byName = Object.fromEntries(fields.map((f) => [nameOf(f), f]));
-  const [kind, setKind] = useState(String(initial?.kind ?? spec.kinds[0].id));
+  const [kind, setKind] = useState(String(initial?.kind ?? spec.kinds[0]?.id ?? ""));
   const [values, setValues] = useState<{ [field: string]: string }>(() => Object.fromEntries(
     fields.filter((f) => f.kind !== "secret").map((f) => [nameOf(f), String(initial?.[nameOf(f)] ?? f.default ?? "")])));
   const [secrets, setSecrets] = useState<{ [field: string]: string }>({});

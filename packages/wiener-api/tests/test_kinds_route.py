@@ -18,3 +18,12 @@ def test_the_browser_tests_read_what_is_served(client):
 
     recorded = json.loads((ROOT / "frontend/src/testing/wiener-kinds.json").read_text())
     assert recorded == client.get("/api/wiener/kinds").json()
+
+
+def test_every_runner_kind_is_served(client):
+    from wiener_api.runners import KINDS
+
+    served = client.get("/api/wiener/kinds").json()["runners"]
+    assert [r["kind"] for r in served] == list(KINDS)
+    assert all(r["label"] for r in served)
+    assert next(r for r in served if r["kind"] == "local")["fields"] == []

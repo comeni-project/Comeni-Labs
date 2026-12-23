@@ -9,8 +9,6 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, JsonValue
 
 from wiener_api import db, repository, runners
-from wiener_api.runners.batch import BatchRunner
-from wiener_api.runners.ssh import SshRunner
 from wiener_api.services import admission, launcher
 from wiener_api.settings import settings
 
@@ -21,6 +19,12 @@ class RunnerView(BaseModel):
     name: str
     label: str
     kind: str
+    kind_label: str
+    """The kind as a person reads it: *AWS Batch*, *Cluster over SSH*."""
+    detail: str = ""
+    """What it is, after its label: its kind, or a cluster's scheduler; empty for this machine."""
+    how_it_runs: str = ""
+    """Where Nextflow and the steps run, in one sentence."""
     remote: bool
     """Its steps run elsewhere, so the files a run uses are copied there for that run."""
     destination: str = ""
@@ -39,23 +43,19 @@ class RunnerProblem(BaseModel):
 
 
 class RunnersPage(BaseModel):
+    default: str = runners.LOCAL
+    """The place a run goes when nobody chose one: this machine."""
     runners: list[RunnerView]
     unusable: list[RunnerProblem]
     """Configured runners that cannot be built, and why: shown in Settings, never offered."""
 
 
-def _destination(runner: runners.Runner) -> str:
-    if isinstance(runner, BatchRunner):
-        return runner.store.uri("")
-    if isinstance(runner, SshRunner):
-        return f"{runner.config.host}:{runner.config.remote_root}"
-    return ""
-
-
 def _view(runner: runners.Runner, checks: dict) -> RunnerView:
     checked_at, problems = checks.get(runner.name, (None, []))
     return RunnerView(name=runner.name, label=runner.label, kind=runner.kind,
-                      remote=runner.kind != "local", destination=_destination(runner),
+                      kind_label=runner.kind_label, detail=runner.detail(),
+                      how_it_runs=runner.how_it_runs(), remote=runner.remote,
+                      destination=runner.destination_uri(),
                       summary=runner.summary(), checked_at=checked_at, problems=problems)
 
 
@@ -189,7 +189,7 @@ def preview_copies(name: str, body: CopiesIn) -> Copies:
     if known is not None:
         cannot = runner.cannot_read(launcher.pattern_sources(body.params, known))
         in_bucket = sum(1 for u in cloud if (s := known.owner(u)) and runner.reads_bucket(s))
-    return Copies(destination=_destination(runner),
+    return Copies(destination=runner.destination_uri(),
                   in_place=len(counted) - len(copied) + in_bucket,
                   files=len(copied), bytes=sum(os.path.getsize(p) for p in copied),
                   cannot=cannot, downloads=len(cloud) - in_bucket, refusals=refusals)

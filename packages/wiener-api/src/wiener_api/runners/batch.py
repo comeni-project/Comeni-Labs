@@ -28,6 +28,12 @@ class BatchRunner(Runner):
         super().__init__(name, label)
         self.store = store
 
+    def destination_uri(self) -> str:
+        return self.store.uri("")
+
+    def how_it_runs(self) -> str:
+        return f"Nextflow runs here; each step runs on {self.kind_label} ({self.summary()})."
+
     @staticmethod
     def _under(run: Run, rest: str) -> str:
         return f"runs/{run.id}/{rest}"
