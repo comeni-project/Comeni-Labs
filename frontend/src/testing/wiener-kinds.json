@@ -124,5 +124,56 @@
         "prefix"
       ]
     }
+  ],
+  "outputs": [
+    {
+      "kind": "fact",
+      "label": "Measurement",
+      "plural": "Measurements",
+      "result": false,
+      "feeds": true
+    },
+    {
+      "kind": "index",
+      "label": "Index",
+      "plural": "Indexes",
+      "result": true,
+      "feeds": false
+    },
+    {
+      "kind": "alignment",
+      "label": "Alignment",
+      "plural": "Alignments",
+      "result": true,
+      "feeds": true
+    },
+    {
+      "kind": "reads",
+      "label": "Reads",
+      "plural": "Reads",
+      "result": true,
+      "feeds": true
+    },
+    {
+      "kind": "table",
+      "label": "Table",
+      "plural": "Tables",
+      "result": true,
+      "feeds": true
+    },
+    {
+      "kind": "log",
+      "label": "Log or report",
+      "plural": "Logs and reports",
+      "result": false,
+      "feeds": false
+    },
+    {
+      "kind": "other",
+      "label": "Other",
+      "plural": "Other",
+      "result": true,
+      "feeds": true
+    }
   ]
 }

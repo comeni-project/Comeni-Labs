@@ -35,6 +35,7 @@ from wiener_core.timeline import Timeline, lanes
 
 from wiener_api import db, jobs, repository
 from wiener_api.models import Run, RunArtifact
+from wiener_api.outputs import kind_of_file
 from wiener_api.runners.home import Homecoming
 from wiener_api.services import admission, artifacts, deletion, launcher, results_zip, stream, verbs
 from wiener_api.services.artifacts import (
@@ -966,6 +967,8 @@ class ResultFile(BaseModel):
     modified_ms: int
     viewable: bool = False
     """Whether a browser can show it: text, HTML, an image or a PDF. A BAM or a gzip cannot."""
+    kind: str = "other"
+    """What it is, from its name (`wiener_api.outputs`): a table, an alignment, an index."""
 
 
 class ResultsOut(BaseModel):
@@ -1022,6 +1025,7 @@ def run_results(run_id: str, after: int = 0, limit: int = 200) -> ResultsOut:
                 size_bytes=path.stat().st_size,
                 modified_ms=int(path.stat().st_mtime * 1000),
                 viewable=_viewable(path),
+                kind=kind_of_file("/".join(path.relative_to(root).parts[1:]) or path.name).kind,
             )
             for path in page
         ],

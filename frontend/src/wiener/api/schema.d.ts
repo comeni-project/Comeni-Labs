@@ -1403,6 +1403,22 @@ export interface components {
             /** Says */
             readonly says: string;
         };
+        /**
+         * OutputKindView
+         * @description A kind of published file, as the Outputs tab files it.
+         */
+        OutputKindView: {
+            /** Kind */
+            kind: string;
+            /** Label */
+            label: string;
+            /** Plural */
+            plural: string;
+            /** Result */
+            result: boolean;
+            /** Feeds */
+            feeds: boolean;
+        };
         /** OverviewOut */
         OverviewOut: {
             /**
@@ -1675,6 +1691,11 @@ export interface components {
              * @default false
              */
             viewable: boolean;
+            /**
+             * Kind
+             * @default other
+             */
+            kind: string;
         };
         /**
          * ResultsOut
@@ -2302,6 +2323,8 @@ export interface components {
             runners: components["schemas"]["RunnerKindView"][];
             /** Sources */
             sources: components["schemas"]["SourceKindView"][];
+            /** Outputs */
+            outputs: components["schemas"]["OutputKindView"][];
         };
         /**
          * Kind

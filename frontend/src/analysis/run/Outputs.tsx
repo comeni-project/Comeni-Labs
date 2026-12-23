@@ -9,33 +9,31 @@ import { ResultsHome } from "./ResultsHome";
 import { RunCanvas } from "./RunCanvas";
 import { factsOf, nameOfSample, useRun, useRunData, useRunDrawing } from "./useRuns";
 import { bytes } from "../../format";
+import { useWienerKinds } from "../../wiener/kinds";
 
 type Results = wiener["schemas"]["ResultsOut"];
 type File = wiener["schemas"]["ResultFile"];
 
 const PAGE = 500;
 
-/** What a file is, from its name: how it is filtered and badged. */
-export type Kind = "table" | "log" | "bam" | "reads" | "index" | "fact" | "other";
-export const KINDS: { kind: Kind; label: string; badge: string; tone: string }[] = [
-  { kind: "table", label: "Tables", badge: "TSV", tone: "bg-done-soft text-done-ink" },
-  { kind: "log", label: "Logs and reports", badge: "LOG", tone: "bg-surface-2 text-ink-2" },
-  { kind: "bam", label: "Alignments", badge: "BAM", tone: "bg-now-soft text-now-ink" },
-  { kind: "reads", label: "Reads", badge: "FQ", tone: "bg-measured-soft text-measured-ink" },
-  { kind: "index", label: "Indexes", badge: "IDX", tone: "bg-surface-2 text-ink-3" },
-  { kind: "fact", label: "Measurements", badge: "FACT", tone: "bg-measured-soft text-measured-ink" },
-  { kind: "other", label: "Other", badge: "FILE", tone: "bg-surface-2 text-ink-3" },
-];
+/** How each kind of file looks: its badge and tone. **Only its look**: what a file is comes from
+ *  Wiener on the file (`ResultFile.kind`), and each kind's words and whether it is a result from
+ *  `readWienerKinds` (audit 4, X19). */
+const BADGES: Record<string, { badge: string; tone: string; binary?: string }> = {
+  table: { badge: "TSV", tone: "bg-done-soft text-done-ink" },
+  log: { badge: "LOG", tone: "bg-surface-2 text-ink-2" },
+  alignment: { badge: "BAM", tone: "bg-now-soft text-now-ink", binary: "BAM · binary" },
+  reads: { badge: "FQ", tone: "bg-measured-soft text-measured-ink", binary: "FASTQ · gzip · binary" },
+  index: { badge: "IDX", tone: "bg-surface-2 text-ink-3" },
+  fact: { badge: "FACT", tone: "bg-measured-soft text-measured-ink" },
+  other: { badge: "FILE", tone: "bg-surface-2 text-ink-3" },
+};
+const badgeOf = (kind: string) => BADGES[kind] ?? BADGES.other;
 
-export function kindOf(name: string): Kind {
-  const n = name.toLowerCase();
-  if (n.endsWith(".measured.json")) return "fact";
-  if (/\.(bai|csi|crai|fai|tbi)$/.test(n) || n.includes("/")) return "index";
-  if (/\.(bam|cram|sam)$/.test(n)) return "bam";
-  if (/\.(f(ast)?q)(\.gz)?$/.test(n)) return "reads";
-  if (/\.(tsv|csv|tab|counts?)$/.test(n) && !n.endsWith(".out.tab")) return "table";
-  if (/(\.log|\.out|\.txt|\.summary|\.html|\.json|_report.*)$/.test(n) || n.endsWith(".out.tab")) return "log";
-  return "other";
+/** Wiener's kinds of output, with what each means. */
+function useOutputKinds() {
+  const kinds = useWienerKinds().data?.outputs ?? [];
+  return { kinds, of: (kind: string) => kinds.find((k) => k.kind === kind) };
 }
 
 /** The sample a file belongs to: the longest of **this run's** sample keys its name starts with. Tools
@@ -69,7 +67,8 @@ export function Outputs({ draftId, runId, live }: { draftId: string; runId: stri
   const stepIds = (drawing.data?.steps ?? []).map((s) => s.id);
 
   const [by, setBy] = useState<"sample" | "step">("sample");
-  const [kinds, setKinds] = useState<Set<Kind>>(new Set());
+  const [kinds, setKinds] = useState<Set<string>>(new Set());
+  const outputs = useOutputKinds();
   const [steps, setSteps] = useState<Set<string>>(new Set());
   const [only, setOnly] = useState<Set<string>>(new Set());
   const [resultsOnly, setResultsOnly] = useState(false);
@@ -86,9 +85,9 @@ export function Outputs({ draftId, runId, live }: { draftId: string; runId: stri
   // What the pipeline was made for: what its last steps published, readable.
   const sinks = stepIds.filter((id) => !edges.some((e) => e.from_node === id));
   // A measuring step ends nowhere by wire but is no result: its fact shows under Measured.
-  const isResult = (f: File) => sinks.includes(stepOf(f)) && f.viewable && !["log", "fact"].includes(kindOf(f.name));
+  const isResult = (f: File) => sinks.includes(stepOf(f)) && f.viewable && (outputs.of(f.kind)?.result ?? false);
   const made = files.filter(isResult);
-  const shown = files.filter((f) => (!kinds.size || kinds.has(kindOf(f.name)))
+  const shown = files.filter((f) => (!kinds.size || kinds.has(f.kind))
     && (!steps.size || steps.has(stepOf(f)))
     && (!only.size || only.has(sampleOf(f.name, samples) ?? "_shared"))
     && (!resultsOnly || isResult(f))
@@ -182,9 +181,9 @@ export function Outputs({ draftId, runId, live }: { draftId: string; runId: stri
                        steps={[...new Set([...stepIds, ...files.map(stepOf)])].filter((id) => files.some((f) => stepOf(f) === id))
                          .map((id) => ({ id, label: nameOf(id), count: files.filter((f) => stepOf(f) === id).length, on: steps.has(id) }))}
                        onStep={(id) => setSteps((was) => toggle(was, id))}
-                       kinds={KINDS.filter((k) => files.some((f) => kindOf(f.name) === k.kind))
-                         .map((k) => ({ id: k.kind, label: k.label, count: files.filter((f) => kindOf(f.name) === k.kind).length, on: kinds.has(k.kind) }))}
-                       onKind={(id) => setKinds((was) => toggle(was, id as Kind))}
+                       kinds={outputs.kinds.filter((k) => files.some((f) => f.kind === k.kind))
+                         .map((k) => ({ id: k.kind, label: k.plural, count: files.filter((f) => f.kind === k.kind).length, on: kinds.has(k.kind) }))}
+                       onKind={(id) => setKinds((was) => toggle(was, id))}
                        samples={[...samples, "_shared"].map((id) => ({ id, label: id === "_shared" ? "Shared" : called(id),
                          count: files.filter((f) => (sampleOf(f.name, samples) ?? "_shared") === id).length, on: only.has(id) }))
                          .filter((x) => x.count > 0)}
@@ -202,7 +201,7 @@ export function Outputs({ draftId, runId, live }: { draftId: string; runId: stri
               </button>
               {isOpen(g.key) && g.files.map((f) => {
                 const on = cur && keyOf(f) === keyOf(cur);
-                const k = KINDS.find((x) => x.kind === kindOf(f.name))!;
+                const k = badgeOf(f.kind);
                 return (
                   <button key={keyOf(f)} type="button" aria-pressed={on} onClick={() => setPicked(keyOf(f))}
                           className={`w-full flex items-center gap-[10px] pl-[13px] pr-4 py-2 border-0 border-t border-line-soft border-l-[3px] text-left cursor-pointer
@@ -280,6 +279,7 @@ function Preview({ runId, file, step, nameOf, sample, edges, files, stepOf, samp
   edges: { from_node: string; to_node: string }[]; files: File[]; stepOf: (f: File) => string; samples: string[];
   canvas: React.ReactNode; onPick: (f: File) => void;
 }) {
+  const outputs = useOutputKinds();
   // **A link, not a fetched blob** (Checkpoint D): Wiener serves reports sandboxed. The local
   // proxy adds the token; a hosted install would need a signed link.
   const href = `/api/runs/${runId}/results/file?process=${encodeURIComponent(file.process)}&name=${encodeURIComponent(file.name)}`;
@@ -296,11 +296,11 @@ function Preview({ runId, file, step, nameOf, sample, edges, files, stepOf, samp
   const from = edges.filter((e) => e.to_node === step).map((e) => e.from_node);
   const to = [...new Set(edges.filter((e) => e.from_node === step).map((e) => e.to_node))];
   const madeFrom = files.filter((f) => from.includes(stepOf(f)) && sampleOf(f.name, samples) === sample
-    && !["log", "index"].includes(kindOf(f.name)));
+    && (outputs.of(f.kind)?.feeds ?? false));
   const lines = (head.data ?? "").split("\n").filter((l) => l.length > 0);
   const table = lines.length > 1 && lines.slice(0, 5).every((l) => l.startsWith("#") || l.includes("\t"));
   const rows = lines.filter((l) => !l.startsWith("#")).slice(0, 8).map((l) => l.split("\t"));
-  const kind = kindOf(file.name);
+  const kind = file.kind;
 
   return (
     <aside aria-label="Preview" className="flex-[1_1_460px] min-w-0 sticky top-4 self-start max-h-[calc(100dvh-32px)] overflow-y-auto bg-surface border border-line rounded-panel">
@@ -337,7 +337,7 @@ function Preview({ runId, file, step, nameOf, sample, edges, files, stepOf, samp
         </div>
       </div>
       {!file.viewable && (
-        <p className="m-0 px-4 py-4 text-[13px] text-ink-2">{kind === "bam" ? "BAM · binary" : kind === "reads" ? "FASTQ · gzip · binary" : "Binary"}</p>
+        <p className="m-0 px-4 py-4 text-[13px] text-ink-2">{badgeOf(kind).binary ?? "Binary"}</p>
       )}
       {file.viewable && file.name.endsWith(".html") && (
         <p className="m-0 px-4 py-4 text-[13px] text-ink-2">Use View report to preview this report, or Show in folder to find it on disk.</p>

@@ -5,6 +5,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict
 from wiener_core.state import RunPhase, Tone
 
+from wiener_api.outputs import OTHER, OUTPUT_KINDS
 from wiener_api.runners import KINDS
 from wiener_api.sources import SOURCE_KINDS
 
@@ -45,12 +46,27 @@ class SourceKindView(BaseModel):
     """The settings it takes, in order; each is a `source.<name>` field of the catalogue."""
 
 
+class OutputKindView(BaseModel):
+    """A kind of published file, as the Outputs tab files it."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    kind: str
+    label: str
+    plural: str
+    result: bool
+    """It is what the pipeline made, not a record of how it ran."""
+    feeds: bool
+    """It is data a later step may read."""
+
+
 class WienerKinds(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     phases: list[PhaseView]
     runners: list[RunnerKindView]
     sources: list[SourceKindView]
+    outputs: list[OutputKindView]
 
 
 @router.get("/kinds", operation_id="readWienerKinds", summary="Wiener's kinds and their words")
@@ -62,4 +78,6 @@ def read_kinds() -> WienerKinds:
                  for k, kind in KINDS.items()],
         sources=[SourceKindView(kind=k, label=kind.source.kind_label, says=kind.source.says,
                                 fields=list(kind.fields))
-                 for k, kind in SOURCE_KINDS.items()])
+                 for k, kind in SOURCE_KINDS.items()],
+        outputs=[OutputKindView(kind=k.kind, label=k.label, plural=k.plural, result=k.result,
+                                feeds=k.feeds) for k in (*OUTPUT_KINDS, OTHER)])

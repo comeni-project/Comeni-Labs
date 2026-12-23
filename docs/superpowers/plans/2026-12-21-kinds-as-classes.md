@@ -809,6 +809,12 @@ Record deviations here as tasks run.
   any kind (this machine, a cluster). The guard was widened after the fix, so it was seen to fail
   only on the deliberate break. The form's prefix-stripping `helpOf` is gone: no help text carries
   "AWS:"/"Azure:"/"SSH:" any more. Browser check owed.
+- Task 5: Ruling: the classifier's tests were written with it, not before, so they were not seen
+  to fail; the defect they cover is the browser's old rule (`n.includes("/")` filed every file in a
+  folder as an index), which a Python test cannot run — the served-kinds test did fail first.
+  Ruling: each kind also says whether it `feeds` a later step, for the preview's *made from* list,
+  which excluded logs and indexes (not the same set as `result`). Ruling: a binary file's words
+  (*BAM · binary*) sit with its badge, the browser's look table. Browser check owed.
 
 ## Open
 
