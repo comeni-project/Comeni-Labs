@@ -776,6 +776,21 @@ on it.
 
 Record deviations here as tasks run.
 
+- Task 1: complete (`f506cf18`). Ruling: a cancelled run's words are "Stopped", not the plan's
+  "Cancelled" — the screen and the report already say *stopped*, and the Stop button names it —
+  cost: none. Ruling: the guard also reads `RunPhase.X.value`, how `retention.py` spelled its set;
+  seven copies were listed (not nine: plan 3 had already removed the projection's).
+- Task 2: complete (`b1b42583`). Ruling: browser tests read `testing/wiener-kinds.json`, the
+  route's answer recorded and held equal to it by `test_the_browser_tests_read_what_is_served`,
+  served to every test by `setupTests.ts` — so no test file restates a phase's words. Ruling: two
+  copies the plan did not list were removed too: the run page's own `dotOf`/`inkOf` (which drew a
+  queued run purple where Jump drew it grey) and `ConsolePage`'s `TERMINAL`; Jump's run detail is
+  the phase's words, not its id. Ruling: words that were said only here now come from the phase:
+  the home band says *queued* rather than *waiting*, *the last run: went wrong* / *lost*, and a
+  tool test that ran into trouble says *Went wrong* — cost: wording, checked by nobody yet.
+  Browser check at 1440×900 and 390×844 **not done**: it needs `make dev`, which migrates the
+  operator's database; owed with the walk.
+
 ## Open
 
 1. **ChatGPT temperature.** P4-1 F7 did not check whether the ChatGPT route refuses temperature
