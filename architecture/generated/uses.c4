@@ -357,7 +357,7 @@ model {
   comeni.app.wiener_api.runs -[uses]-> comeni.app.wiener_api.settings 'imports settings'
   comeni.app.wiener_api.runs -[uses]-> comeni.app.wiener_api.sources 'imports SOURCE_KINDS'
   comeni.app.wiener_api.runs -[uses]-> comeni.lib.comeni_core.archive 'imports Entry, stream, zip_stream'
-  comeni.app.wiener_api.runs -[uses]-> comeni.lib.comeni_core.artifact 'imports outputs'
+  comeni.app.wiener_api.runs -[uses]-> comeni.lib.comeni_core.artifact 'imports MEASURED_SUFFIX, outputs'
   comeni.app.wiener_api.runs -[uses]-> comeni.lib.comeni_core.data 'imports DataFile, Dataset, is_cloud and 3 more'
   comeni.app.wiener_api.runs -[uses]-> comeni.lib.comeni_core.diagnostics 'imports coded'
   comeni.app.wiener_api.runs -[uses]-> comeni.lib.comeni_report.facts 'imports ReportInputs, RunFacts'
