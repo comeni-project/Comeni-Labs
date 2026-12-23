@@ -2,7 +2,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { useAnalysisRuns } from "../../analysis/run/useRuns";
-import { TERMINAL, type RunRow } from "../../analysis/run/model";
+import type { RunRow } from "../../analysis/run/model";
+import { hasEnded, phaseOf, useWienerKinds } from "../../wiener/kinds";
 import { post } from "../../api/client";
 import type { components } from "../../api/schema";
 import { get as fromWiener } from "../../wiener/api/client";
@@ -47,7 +48,7 @@ export function useDownloadOptions(draftId: string) {
   return { options, on, available, flip, loading: asked.isPending, error: asked.error };
 }
 
-export type FinishedRun = { run: RunRow; n: number; earlier: boolean };
+export type FinishedRun = { run: RunRow; n: number; earlier: boolean; words: string };
 
 /** The results a download may go with: a finished run's, the newest that succeeded first. They are
  *  Wiener's, so they come as a zip of their own. */
@@ -55,10 +56,12 @@ export function useDownloadResults(draftId: string) {
   const { list, row, loading } = useAnalysisRuns(draftId);
   const [wanted, setWanted] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
-  const done = list.filter(({ run }) => TERMINAL.has(run.phase));
-  const runs: FinishedRun[] = [...done.filter(({ run }) => run.phase === "succeeded"),
-                               ...done.filter(({ run }) => run.phase !== "succeeded")]
-    .map((r) => ({ ...r, earlier: !!row?.run_identity && r.run.run_identity !== row.run_identity }));
+  const kinds = useWienerKinds().data;
+  const done = list.filter(({ run }) => hasEnded(kinds, run.phase));
+  const worked = ({ run }: { run: RunRow }) => phaseOf(kinds, run.phase)?.tone === "done";
+  const runs: FinishedRun[] = [...done.filter(worked), ...done.filter((r) => !worked(r))]
+    .map((r) => ({ ...r, words: phaseOf(kinds, r.run.phase)?.words ?? "",
+                   earlier: !!row?.run_identity && r.run.run_identity !== row.run_identity }));
   const chosen = runs.find(({ run }) => run.id === picked) ?? runs[0] ?? null;
   const results = useQuery({
     queryKey: ["download-results", chosen?.run.id],

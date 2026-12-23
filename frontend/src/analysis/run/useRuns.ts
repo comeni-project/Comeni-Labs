@@ -7,7 +7,8 @@ import type { AuthoringSession } from "../../api/types";
 import type { AnalysisData } from "../data/types";
 import { get as fromWiener, text } from "../../wiener/api/client";
 import type { components as wiener } from "../../wiener/api/schema";
-import { numbered, TERMINAL, type ProcessRow, type RunNode, type StepFacts } from "./model";
+import { hasEnded, useWienerKinds } from "../../wiener/kinds";
+import { numbered, type ProcessRow, type RunNode, type StepFacts } from "./model";
 
 type DraftsPage = components["schemas"]["DraftsPage"];
 type RunsPage = wiener["schemas"]["RunsPage"];
@@ -26,12 +27,13 @@ export function useAnalysisRuns(draftId: string) {
   });
   const row = drafts.data?.drafts?.find((d) => d.id === draftId);
   const list = numbered(runs.data?.runs ?? [], row?.run_identity, draftId);
+  const kinds = useWienerKinds().data;
   return {
     list,
     row,
     loading: drafts.isPending || (runs.isPending && !runs.isError),
     error: runs.error,
-    live: list.some(({ run }) => !TERMINAL.has(run.phase)),
+    live: list.some(({ run }) => !hasEnded(kinds, run.phase)),
   };
 }
 
@@ -73,12 +75,13 @@ export function factsOf(drawing: Drawing | undefined): Record<string, StepFacts>
 
 /** One run's record, read again while it is live. */
 export function useRun(runId: string) {
+  const kinds = useWienerKinds().data;
   const state = useQuery({
     queryKey: ["run", runId],
     queryFn: () => fromWiener<RunState>(`/api/runs/${runId}`),
-    refetchInterval: (q) => (q.state.data && TERMINAL.has(q.state.data.phase) ? false : 4_000),
+    refetchInterval: (q) => (q.state.data && hasEnded(kinds, q.state.data.phase) ? false : 4_000),
   });
-  const live = !state.data || !TERMINAL.has(state.data.phase);
+  const live = !state.data || !hasEnded(kinds, state.data.phase);
   const overview = useQuery({
     queryKey: ["overview", runId],
     queryFn: () => fromWiener<{ rows: ProcessRow[] }>(`/api/runs/${runId}/overview`),

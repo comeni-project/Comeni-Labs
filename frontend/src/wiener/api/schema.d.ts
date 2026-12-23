@@ -463,6 +463,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/wiener/kinds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Wiener's kinds and their words */
+        get: operations["readWienerKinds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/wiener/runners": {
         parameters: {
             query?: never;
@@ -1404,6 +1421,15 @@ export interface components {
              */
             steps_finished: number;
         };
+        /** PhaseView */
+        PhaseView: {
+            phase: components["schemas"]["RunPhase"];
+            /** Words */
+            words: string;
+            tone: components["schemas"]["Tone"];
+            /** Ended */
+            ended: boolean;
+        };
         /**
          * Pinned
          * @description A value in `.env` beats every layer. The variable is named so a person knows where to go.
@@ -1722,6 +1748,8 @@ export interface components {
         };
         /**
          * RunPhase
+         * @description Where a run is. Each phase says whether it has ended, its words and its tone
+         *     (audit 4, X7); nothing else lists them.
          * @enum {string}
          */
         RunPhase: "queued" | "launching" | "running" | "succeeded" | "failed" | "cancelled" | "lost";
@@ -2185,6 +2213,12 @@ export interface components {
              */
             open: boolean;
         };
+        /**
+         * Tone
+         * @description How a phase looks: the browser keeps the one table from tone to colour.
+         * @enum {string}
+         */
+        Tone: "waiting" | "happening" | "done" | "wrong" | "stopped";
         /** Unsaved */
         Unsaved: {
             /** Record */
@@ -2211,6 +2245,11 @@ export interface components {
          * @enum {string}
          */
         Where: "installation" | "browser";
+        /** WienerKinds */
+        WienerKinds: {
+            /** Phases */
+            phases: components["schemas"]["PhaseView"][];
+        };
         /**
          * Kind
          * @enum {string}
@@ -2935,6 +2974,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    readWienerKinds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WienerKinds"];
                 };
             };
         };

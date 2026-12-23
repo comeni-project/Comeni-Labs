@@ -5,9 +5,12 @@ import { createBrowserRouter, RouterProvider } from "react-router";
 
 import "./main.css";
 import { makeClient } from "./app/queryClient";
+import { KINDS_KEY, readKinds } from "./wiener/kinds";
 import { routes } from "./app/router";
 
 const client = makeClient();
+// Wiener's words for its phases, read once before any screen needs them (audit 4, X7).
+void client.prefetchQuery({ queryKey: KINDS_KEY, queryFn: readKinds, staleTime: Infinity });
 const router = createBrowserRouter(routes);
 
 createRoot(document.getElementById("root")!).render(

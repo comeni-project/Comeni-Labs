@@ -22,8 +22,6 @@ export type TimelineData = { lanes: Lane[]; from_ms: number; to_ms: number; open
 /** What Run needs to know of a step from Build: what it does, and whether it runs per sample. */
 export type StepFacts = { does?: string | null; perSample: boolean; gathers: boolean };
 
-export const TERMINAL = new Set(["succeeded", "failed", "cancelled", "lost"]);
-
 /** This analysis's runs, newest first, each with its number: Run 1 is the first sent. **By the
  *  analysis that sent them** (#536), so a change to the pipeline after a run keeps it listed; a run
  *  sent before runs carried their analysis is placed by its digest, as before. */
@@ -31,12 +29,6 @@ export function numbered(runs: RunRow[], digest: string | null | undefined, draf
   const mine = runs.filter((r) => (r.analysis ? r.analysis === draftId : !!digest && r.run_identity === digest))
     .sort((a, b) => a.submitted_at.localeCompare(b.submitted_at));
   return mine.map((run, i) => ({ run, n: i + 1 })).reverse();
-}
-
-/** The words a run's state is said in: *Running*, *Done*, *Went wrong*. */
-export function phaseWords(phase: string): string {
-  return ({ queued: "Queued", running: "Running", succeeded: "Done", failed: "Went wrong",
-            cancelled: "Stopped", lost: "Lost" } as Record<string, string>)[phase] ?? phase;
 }
 
 /** How the samples stand: finished every per-sample step, started one, or not started. A sample
@@ -126,12 +118,4 @@ export function taskWords(status: string | undefined): "done" | "running" | "wai
   if (status === "FAILED" || status === "ABORTED") return "failed";
   if (status === "RUNNING") return "running";
   return "waiting";
-}
-
-/** A run's state as a colour: done, went wrong, stopped, or going. */
-export function dotOf(phase: string): string {
-  if (phase === "succeeded") return "var(--done)";
-  if (phase === "failed" || phase === "lost") return "var(--needs-you)";
-  if (phase === "cancelled") return "var(--line-2)";
-  return "var(--now)";
 }

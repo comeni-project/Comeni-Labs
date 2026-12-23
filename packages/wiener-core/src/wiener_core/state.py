@@ -58,7 +58,7 @@ _SAID: dict[RunPhase, tuple[str, Tone]] = {
     RunPhase.RUNNING: ("Running", Tone.HAPPENING),
     RunPhase.SUCCEEDED: ("Done", Tone.DONE),
     RunPhase.FAILED: ("Went wrong", Tone.WRONG),
-    RunPhase.CANCELLED: ("Cancelled", Tone.STOPPED),
+    RunPhase.CANCELLED: ("Stopped", Tone.STOPPED),
     RunPhase.LOST: ("Lost", Tone.WRONG),
 }
 ENDED: frozenset[RunPhase] = frozenset(p for p in RunPhase if p.ended)

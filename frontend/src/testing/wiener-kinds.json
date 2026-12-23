@@ -1,0 +1,46 @@
+{
+  "phases": [
+    {
+      "phase": "queued",
+      "words": "Queued",
+      "tone": "waiting",
+      "ended": false
+    },
+    {
+      "phase": "launching",
+      "words": "Starting",
+      "tone": "waiting",
+      "ended": false
+    },
+    {
+      "phase": "running",
+      "words": "Running",
+      "tone": "happening",
+      "ended": false
+    },
+    {
+      "phase": "succeeded",
+      "words": "Done",
+      "tone": "done",
+      "ended": true
+    },
+    {
+      "phase": "failed",
+      "words": "Went wrong",
+      "tone": "wrong",
+      "ended": true
+    },
+    {
+      "phase": "cancelled",
+      "words": "Stopped",
+      "tone": "stopped",
+      "ended": true
+    },
+    {
+      "phase": "lost",
+      "words": "Lost",
+      "tone": "wrong",
+      "ended": true
+    }
+  ]
+}

@@ -2,13 +2,16 @@ import { Link } from "react-router";
 
 import { analysisAddress } from "../app/address";
 import { Panel } from "../ui/Panel";
-import { type Draft, LIVE, type RunRow, elapsed, latestRuns, openChoices } from "./progress";
+import { phaseOf, useWienerKinds } from "../wiener/kinds";
+import { type Draft, type RunRow, elapsed, latestRuns, openChoices } from "./progress";
 
 /** *Running now*: every live run, with how far it has got. Absent when nothing runs. */
 export function RunningNow({ runs, drafts }: { runs: RunRow[]; drafts: Draft[] }) {
   const byDigest = new Map(drafts.filter((d) => d.run_identity).map((d) => [d.run_identity!, d]));
+  const kinds = useWienerKinds().data;
+  const live = runs.filter((r) => phaseOf(kinds, r.phase)?.ended === false
+                                   && r.run_identity && byDigest.has(r.run_identity));
   // Only the analyses' runs: a Forge test run belongs to the Forge, and names a tool, not a question.
-  const live = runs.filter((r) => LIVE.has(r.phase) && r.run_identity && byDigest.has(r.run_identity));
   if (!live.length) return null;
   return (
     <Region title="Running now" count={live.length}>
@@ -23,7 +26,8 @@ export function RunningNow({ runs, drafts }: { runs: RunRow[]; drafts: Draft[] }
                 <span className="text-[16px] font-semibold">{draft.name || "Untitled"}</span>
               </Link>
               <span className="ml-3 text-[12.5px] text-ink-3">
-                {run.phase === "running" ? elapsed(run.submitted_at) : run.phase === "queued" ? "waiting" : "starting"}
+                {phaseOf(kinds, run.phase)?.tone === "happening" ? elapsed(run.submitted_at)
+                  : phaseOf(kinds, run.phase)?.words.toLowerCase()}
               </span>
               <div role="progressbar" aria-label="tasks finished" aria-valuemin={0} aria-valuemax={run.tasks_seen}
                    aria-valuenow={run.tasks_done}
@@ -45,6 +49,7 @@ export function RunningNow({ runs, drafts }: { runs: RunRow[]; drafts: Draft[] }
  *  its reasons in words, its button to the first page that settles them. Absent when none. */
 export function NeedsYou({ runs, drafts }: { runs: RunRow[]; drafts: Draft[] }) {
   const latest = latestRuns(runs);
+  const kinds = useWienerKinds().data;
   const rows = drafts.flatMap((d) => {
     const reasons: { text: string; to: string; bad?: boolean }[] = [];
     if (d.data?.scan === "failed") reasons.push({ text: "the files could not be read", to: analysisAddress(d.id, "data"), bad: true });
@@ -52,8 +57,9 @@ export function NeedsYou({ runs, drafts }: { runs: RunRow[]; drafts: Draft[] }) 
     const open = openChoices(d);
     if (open) reasons.push({ text: `${open} ${open === 1 ? "choice" : "choices"} to review in Build`, to: analysisAddress(d.id, "build") });
     const run = d.run_identity ? latest.get(d.run_identity) : undefined;
-    if (run && (run.phase === "failed" || run.phase === "lost")) {
-      reasons.push({ text: `the last run ${run.phase === "lost" ? "was lost" : "failed"}`,
+    const phase = run && phaseOf(kinds, run.phase);
+    if (run && phase?.tone === "wrong") {
+      reasons.push({ text: `the last run: ${phase.words.toLowerCase()}`,
                      to: analysisAddress(d.id, "run", run.id), bad: true });
     }
     return reasons.length ? [{ d, reasons }] : [];

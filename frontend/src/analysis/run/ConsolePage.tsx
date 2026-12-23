@@ -9,7 +9,8 @@ import { useAuthoringSession } from "../../build/living/useAuthoringSession";
 import { useAiConfigured } from "../../home/useAiConfigured";
 import { get as fromWiener, post as toWiener } from "../../wiener/api/client";
 import { Commands, type Command } from "./Commands";
-import { TERMINAL, type Task } from "./model";
+import { hasEnded, useWienerKinds } from "../../wiener/kinds";
+import type { Task } from "./model";
 import { Terminal, type TerminalHandle } from "./Terminal";
 import { factsOf, nameOfSample, useRun, useRunData, useRunDrawing } from "./useRuns";
 
@@ -38,7 +39,7 @@ export function ConsolePage({ draftId, runId, phase, remoteOn }: {
   const [split, setSplit] = useState(0.52);
   const [live, setLive] = useState<"connecting" | "open" | "closed">("connecting");
   const area = useRef<HTMLDivElement>(null);
-  const over = TERMINAL.has(phase);
+  const over = hasEnded(useWienerKinds().data, phase);
   const base = `/api/runs/${encodeURIComponent(runId)}/terminal`;
 
   const failed = useFailure(draftId, runId, phase === "failed");

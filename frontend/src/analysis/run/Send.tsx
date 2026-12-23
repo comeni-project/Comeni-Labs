@@ -14,6 +14,7 @@ import { useAnalysisRuns, useBuildCanvas } from "./useRuns";
 import { useSend } from "./useSend";
 import { RunOn, useChosenRunner, useRunners, WhatHappens } from "./RunOn";
 import { GiB, bytes } from "../../format";
+import { useWienerKinds, wordsOf } from "../../wiener/kinds";
 
 type Machine = components["schemas"]["Machine"];
 type State = "ok" | "warn" | "fail";
@@ -37,6 +38,7 @@ export function Send({ draftId, kept }: { draftId: string; kept: boolean }) {
   const machine = useQuery({ queryKey: ["machine"], queryFn: () => get<Machine>("/data/machine"), retry: false });
   const runs = useAnalysisRuns(draftId);
   const previous = runs.list[0]?.run;
+  const kinds = useWienerKinds().data;
   const before = useQuery({
     queryKey: ["overview", previous?.id],
     queryFn: () => fromWiener<{ rows: ProcessRow[] }>(`/api/runs/${previous!.id}/overview`),
@@ -254,7 +256,7 @@ export function Send({ draftId, kept }: { draftId: string; kept: boolean }) {
                 <h2 className="m-0 text-[15.5px] font-semibold text-ink">Last time</h2>
                 <span className="text-[13px] text-ink-2">
                   <Link to={`${base}/run/${encodeURIComponent(previous.id)}`} className="font-semibold text-now-ink no-underline hover:underline">Run {runs.list[0].n}</Link>
-                  {" "}{previous.phase === "succeeded" ? "finished" : previous.phase === "failed" ? "went wrong" : previous.phase}
+                  {" "}{wordsOf(kinds, previous.phase).toLowerCase()}
                   {previous.ended_at ? ` in ${spanOf(previous.submitted_at, previous.ended_at)}` : ""}.
                 </span>
                 <span className="text-[12px] text-ink-3">Finished tasks are reused where nothing changed.</span>

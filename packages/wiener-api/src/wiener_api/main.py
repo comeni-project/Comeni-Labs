@@ -14,6 +14,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from wiener_api.routes.ingest import create_ingest_app
+from wiener_api.routes.kinds import router as kinds_router
 from wiener_api.routes.runners import router as runners_router
 from wiener_api.routes.runs import router as runs_router
 from wiener_api.routes.settings import router as settings_router
@@ -81,6 +82,7 @@ def create_app() -> FastAPI:
                                     content={"detail": "a bearer token is required"})
         return await call_next(request)
     app.include_router(runs_router)
+    app.include_router(kinds_router)
     app.include_router(runners_router)
     app.include_router(sources_router)
     # Running, as Wiener has it: Mendel's settings menu merges it (spec 2026-10-01 §7).

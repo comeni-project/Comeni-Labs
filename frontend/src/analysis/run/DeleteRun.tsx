@@ -3,8 +3,8 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 
 import { remove } from "../../wiener/api/client";
+import { hasEnded, useWienerKinds } from "../../wiener/kinds";
 
-const FINISHED = new Set(["succeeded", "failed", "cancelled", "lost"]);
 
 /** Delete a finished run — **permanent**, so it asks first and says what goes (Part H).
  *
@@ -27,8 +27,9 @@ export function DeleteRun({ runId, phase }: { runId: string; phase: string }) {
   const [asking, setAsking] = useState(false);
   const navigate = useNavigate();
   const send = useDeleteRun(runId, () => navigate("/runs"));
+  const kinds = useWienerKinds().data;
 
-  if (!FINISHED.has(phase)) return null;
+  if (!hasEnded(kinds, phase)) return null;
   if (!asking) {
     return (
       <button type="button" data-testid="delete-run" onClick={() => setAsking(true)}

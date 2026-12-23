@@ -9,7 +9,9 @@ import { ConsolePage } from "./ConsolePage";
 import { useRunners } from "./RunOn";
 import { DeleteRun } from "./DeleteRun";
 import { elapsed } from "./elapsed";
-import { dotOf, phaseWords, TERMINAL, type RunRow } from "./model";
+import { hasEnded, phaseOf, useWienerKinds, wordsOf, type WienerKinds } from "../../wiener/kinds";
+import { lookOf } from "../../ui/tones";
+import type { RunRow } from "./model";
 import { Outputs } from "./Outputs";
 import { Overview } from "./Overview";
 import { Send } from "./Send";
@@ -54,6 +56,7 @@ function useRunnerNames() {
 
 function RunsRail({ base, runs, open }: { base: string; runs: { run: RunRow; n: number }[]; open?: string }) {
   const { labelOf } = useRunnerNames();
+  const kinds = useWienerKinds().data;
   return (
     <RailControls label="Runs of this analysis">
       <ul aria-label="Runs of this analysis" className="list-none m-0 p-0 flex flex-col">
@@ -62,10 +65,10 @@ function RunsRail({ base, runs, open }: { base: string; runs: { run: RunRow; n: 
             <NavLink to={`${base}/${encodeURIComponent(run.id)}`} aria-current={run.id === open ? "page" : undefined}
                      className={`flex items-center gap-2 px-[10px] py-[6px] rounded-control text-[13px] no-underline
                                  ${run.id === open ? "bg-now-soft text-now-ink font-semibold" : "text-ink-2 hover:bg-surface-2"}`}>
-              <span aria-hidden className="w-[7px] h-[7px] rounded-full shrink-0" style={{ background: dotOf(run.phase) }} />
+              <span aria-hidden className="w-[7px] h-[7px] rounded-full shrink-0" style={{ background: lookOf(phaseOf(kinds, run.phase)).colour }} />
               Run {n}
               <span className="ml-auto text-[11.5px] font-normal text-ink-3 text-right">
-                {run.runner && run.runner !== "local" ? `${labelOf(run.runner)} · ` : ""}{whenOf(run)}
+                {run.runner && run.runner !== "local" ? `${labelOf(run.runner)} · ` : ""}{whenOf(run, kinds)}
               </span>
             </NavLink>
           </li>
@@ -81,14 +84,14 @@ function RunsRail({ base, runs, open }: { base: string; runs: { run: RunRow; n: 
 }
 
 /** *now*, *failed · 12:40*, *done · yesterday*. */
-function whenOf(run: RunRow): string {
-  if (!TERMINAL.has(run.phase)) return "now";
+function whenOf(run: RunRow, kinds: WienerKinds | undefined): string {
+  if (!hasEnded(kinds, run.phase)) return "now";
   const at = new Date(run.ended_at ?? run.submitted_at);
   const today = new Date();
   const day = at.toDateString() === today.toDateString() ? at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
     : at.toDateString() === new Date(today.getTime() - 86_400_000).toDateString() ? "yesterday"
     : at.toLocaleDateString([], { day: "numeric", month: "short" });
-  return `${run.phase === "succeeded" ? "done" : phaseWords(run.phase).toLowerCase()} · ${day}`;
+  return `${wordsOf(kinds, run.phase).toLowerCase()} · ${day}`;
 }
 
 function RunView({ draftId, runId, n, sub, base }: {
@@ -97,11 +100,14 @@ function RunView({ draftId, runId, n, sub, base }: {
   const run = useRun(runId);
   const title = n ? `Run ${n}` : `Run ${runId.slice(0, 8)}`;
   const { labelOf, kindOf } = useRunnerNames();
+  const kinds = useWienerKinds().data;
   useTitle(title);
   if (run.state.isPending) return <Loading what="the run" />;
   if (run.state.isError) return <Failed error={run.state.error} />;
   const state = run.state.data;
   const now = Date.now();
+  const phase = phaseOf(kinds, state.phase);
+  const look = lookOf(phase);
 
   return (
     <div className={sub === "console" ? "h-full min-h-0 overflow-hidden" : "overflow-y-auto h-full"}>
@@ -109,9 +115,9 @@ function RunView({ draftId, runId, n, sub, base }: {
         <header className="shrink-0 flex flex-wrap items-center gap-x-3 gap-y-1">
           <h1 className="m-0 text-[22px] font-semibold tracking-[-.015em] text-ink">{title}</h1>
           <span data-testid="run-phase" className="flex items-center gap-[6px] px-2 py-[3px] rounded-control text-[12px] font-semibold"
-                style={{ color: inkOf(state.phase), background: `color-mix(in srgb, ${dotOf(state.phase)} 13%, transparent)` }}>
-            <span aria-hidden className="w-[6px] h-[6px] rounded-full" style={{ background: dotOf(state.phase) }} />
-            {phaseWords(state.phase)}
+                style={{ color: look.ink, background: `color-mix(in srgb, ${look.colour} 13%, transparent)` }}>
+            <span aria-hidden className="w-[6px] h-[6px] rounded-full" style={{ background: look.colour }} />
+            {phase?.words}
           </span>
           <span className="text-[13px] text-ink-2">
             {state.started_at_ms != null && `started ${new Date(state.started_at_ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · `}
@@ -121,7 +127,7 @@ function RunView({ draftId, runId, n, sub, base }: {
           {state.runner && state.runner !== "local" && (
             <span data-testid="run-where" className="inline-flex items-center gap-[6px] h-[26px] px-[10px] rounded-full border border-now-line bg-now-soft text-[12.5px] font-semibold text-now-ink">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="4" y="3" width="16" height="6" rx="1.5" /><rect x="4" y="11" width="16" height="6" rx="1.5" /><path d="M8 20h8" /></svg>
-              {TERMINAL.has(state.phase) ? "Ran on" : state.phase === "running" ? "Running on" : "On"} {labelOf(state.runner)}{kindOf(state.runner) ? ` · ${kindOf(state.runner)}` : ""}
+              {phase?.ended ? "Ran on" : phase?.tone === "happening" ? "Running on" : "On"} {labelOf(state.runner)}{kindOf(state.runner) ? ` · ${kindOf(state.runner)}` : ""}
             </span>
           )}
           <span className="ml-auto flex items-center gap-2">
@@ -163,11 +169,4 @@ function NotKept({ runId, draftId }: { runId: string; draftId: string }) {
       This run kept no record of its data. The samples shown are the analysis's now.
     </p>
   );
-}
-
-function inkOf(phase: string): string {
-  if (phase === "succeeded") return "var(--done-ink)";
-  if (phase === "failed" || phase === "lost") return "var(--needs-you-ink)";
-  if (phase === "cancelled") return "var(--ink-2)";
-  return "var(--now-ink)";
 }

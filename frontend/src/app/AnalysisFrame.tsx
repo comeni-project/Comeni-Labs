@@ -8,11 +8,11 @@ import { LivingBuilder } from "../build/living/LivingBuilder";
 import { Failed, Loading } from "../ui/States";
 import { get as fromWiener } from "../wiener/api/client";
 import type { components as wiener } from "../wiener/api/schema";
-import { phaseWords } from "../analysis/run/model";
 import { useAnalysisRuns } from "../analysis/run/useRuns";
 import { analysisAddress } from "./address";
 import { AnalysisSlot, type AnalysisPage } from "./rail/AnalysisSlot";
 import { RailSlot } from "./rail/RailContext";
+import { useWienerKinds, wordsOf } from "../wiener/kinds";
 
 type DraftOut = components["schemas"]["DraftOut"];
 type AnalysisData = components["schemas"]["AnalysisDataView"];
@@ -49,12 +49,13 @@ export function AnalysisFrame() {
   const checks = new Set((data.data?.checks ?? []).map((c) => c.sample)).size;
   const steps = draft.data?.graph.nodes.length ?? 0;
   const latest = useAnalysisRuns(draftId).list[0];
+  const kinds = useWienerKinds().data;
   const status = {
     data: !data.data?.folders.length ? "No data yet"
       : data.data.scan.state === "scanning" ? "Reading…"
       : `${kept} samples${checks ? ` · ${checks} to check` : ""}`,
     build: steps ? `${steps} ${steps === 1 ? "step" : "steps"}` : "Not built",
-    run: latest ? `Run ${latest.n} · ${phaseWords(latest.run.phase).toLowerCase()}` : "Not run yet",
+    run: latest ? `Run ${latest.n} · ${wordsOf(kinds, latest.run.phase).toLowerCase()}` : "Not run yet",
   };
   const counts = data.data
     ? { folders: data.data.folders.length, samples: data.data.samples.length, references: data.data.references.length, files: data.data.files }

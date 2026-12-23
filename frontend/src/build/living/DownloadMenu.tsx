@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-import { phaseWords } from "../../analysis/run/model";
 import { Primary, Secondary } from "./blocks/parts";
 import { useDownloadOptions, useDownloadResults, type FinishedRun } from "./useDownload";
 import { bytes } from "../../format";
@@ -111,9 +110,9 @@ function Choice({ label, about, detail, refused, notice, on, disabled, inset, on
 const sized = (detail: string, size: number) => [detail, size > 0 && bytes(size)].filter(Boolean).join(" · ");
 const files = (n: number) => `${n.toLocaleString("en")} file${n === 1 ? "" : "s"}`;
 
-function runWords({ run, n, earlier }: FinishedRun): string {
+function runWords({ run, n, earlier, words }: FinishedRun): string {
   const day = new Date(run.submitted_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
-  return [`Run ${n}`, phaseWords(run.phase), day, earlier && "earlier version"].filter(Boolean).join(" · ");
+  return [`Run ${n}`, words, day, earlier && "earlier version"].filter(Boolean).join(" · ");
 }
 
 /** The browser's own download, as a click on a link is. */

@@ -7,6 +7,7 @@ import {
 } from "./progress";
 import { OpenFile } from "./OpenFile";
 import { useStart } from "./useStart";
+import { useWienerKinds } from "../wiener/kinds";
 
 const STAGE_COLOUR: Record<Stage, string> = {
   done: "bg-done", now: "bg-now-mid", look: "bg-measured", failed: "bg-needs-you", none: "bg-line",
@@ -15,6 +16,7 @@ const STAGE_COLOUR: Record<Stage, string> = {
 /** Every analysis as a card: its name, its data in a line, a Data / Build / Run strip, and when it
  *  last changed. A search narrows them by name; *+ New analysis* is the last card. */
 export function Analyses({ drafts, runs }: { drafts: Draft[]; runs: RunRow[] }) {
+  const kinds = useWienerKinds().data;
   const [query, setQuery] = useState("");
   const latest = latestRuns(runs);
   const start = useStart("data");
@@ -35,7 +37,7 @@ export function Analyses({ drafts, runs }: { drafts: Draft[]; runs: RunRow[] }) 
       <ul className="list-none m-0 p-0 grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(280px,1fr))]">
         {shown.map((d) => {
           const run = d.run_identity ? latest.get(d.run_identity) : undefined;
-          const stages: [string, Stage][] = [["Data", dataStage(d)], ["Build", buildStage(d)], ["Run", runStage(run)]];
+          const stages: [string, Stage][] = [["Data", dataStage(d)], ["Build", buildStage(d)], ["Run", runStage(run, kinds)]];
           return (
             <li key={d.id} className="min-w-0">
               <Link to={analysisAddress(d.id)}
