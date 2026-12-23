@@ -1267,7 +1267,7 @@ model {
             color wiener
           }
           metadata {
-            modules 'wiener_api.sources, wiener_api.routes.sources'
+            modules 'wiener_api.sources, wiener_api.keys, wiener_api.routes.sources'
           }
         }
         terminals = component 'Terminals' {

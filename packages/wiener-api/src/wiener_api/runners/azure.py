@@ -15,6 +15,7 @@ from typing import ClassVar, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator
 
+from wiener_api.keys import azure_environment
 from wiener_api.models import Run
 from wiener_api.runners.base import Problem
 from wiener_api.runners.batch import BatchRunner
@@ -55,6 +56,7 @@ class AzureBatchRunner(BatchRunner):
     kind: ClassVar[str] = "azurebatch"
     kind_label: ClassVar[str] = "Azure Batch"
     says: ClassVar[str] = "Steps on Batch pools; files via Blob"
+    reads: ClassVar[frozenset[str]] = frozenset({"azure"})
 
     def __init__(self, config: AzureBatchConfig, store: ObjectStore | None = None,
                  batch_client=None):
@@ -95,7 +97,7 @@ class AzureBatchRunner(BatchRunner):
 
     def reads_pattern(self, source) -> str | None:
         """Blob data in this runner's own storage account, whose key Nextflow already has."""
-        if source.kind != "azure":
+        if source.kind not in self.reads:
             return f"{self.label} reads Azure Blob data only"
         if source.config.storage_account != self.config.storage_account:
             return (f"{self.label} reads Blob data in its own storage account "
@@ -104,12 +106,9 @@ class AzureBatchRunner(BatchRunner):
 
     def environment(self) -> dict[str, str]:
         c = self.config
-        return {
-            "AZURE_BATCH_ACCOUNT_NAME": c.batch_account,
-            "AZURE_BATCH_ACCOUNT_KEY": c.batch_account_key.get_secret_value(),
-            "AZURE_STORAGE_ACCOUNT_NAME": c.storage_account,
-            "AZURE_STORAGE_ACCOUNT_KEY": c.storage_account_key.get_secret_value(),
-        }
+        return {"AZURE_BATCH_ACCOUNT_NAME": c.batch_account,
+                "AZURE_BATCH_ACCOUNT_KEY": c.batch_account_key.get_secret_value(),
+                **azure_environment(c.storage_account, c.storage_account_key)}
 
     def _client(self):
         if self._batch is None:

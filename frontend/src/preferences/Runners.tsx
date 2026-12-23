@@ -48,32 +48,24 @@ export const RUNNERS_SPEC: Spec = {
   },
 };
 
-/** `running.sources` (#516): buckets and containers a lab's data already sits in, read in place. */
-export const SOURCE_KINDS: Spec["kinds"] = [
-  { id: "s3", label: "Amazon S3", says: "A bucket, read with a key that can list and read it",
-    fields: ["region", "bucket", "prefix", "access_key_id", "secret_access_key"] },
-  { id: "azure", label: "Azure Blob", says: "A container, read with its storage account key",
-    fields: ["storage_account", "storage_account_key", "container", "prefix"] },
-];
-
+/** `running.sources` (#516): buckets and containers a lab's data already sits in, read in place.
+ *  Its kinds, like the runners', come from Wiener. */
 export const SOURCES_SPEC: Spec = {
   noun: "cloud source", adding: "Add cloud data", ariaList: "Cloud data",
   intro: "A bucket or container your data already sits in. Data lists its folders and measures each file's first 4 MB; runs read the files where they are. Comeni only reads it.",
   empty: "No cloud data yet.",
-  kinds: SOURCE_KINDS, common: COMMON, multiline: new Set(),
+  kinds: [], common: COMMON, multiline: new Set(),
   listPath: "/api/wiener/sources", queryKey: "sources", checkPath: (n) => `/api/wiener/sources/${encodeURIComponent(n)}/check`,
   checkUnsavedPath: "/api/wiener/sources/check",
   items: (page) => {
     const p = page as SourcesPage | undefined;
     return { items: (p?.sources ?? []).map((s) => ({ ...s, summary: s.uri,
-               kindLabel: SOURCE_KINDS.find((k) => k.id === s.kind)?.label ?? s.kind })),
+               kindLabel: s.kind_label })),
              unusable: p?.unusable ?? [] };
   },
 };
 
 const nameOf = (field: Field) => field.key.split(".").pop() as string;
-/** A field's help without the "AWS:" kind prefix the shared record needs in other menus. */
-const helpOf = (field: Field) => field.help.replace(/^(AWS|Azure|SSH): /, "");
 
 const INPUT = "h-[38px] px-3 border border-line-2 rounded-control bg-surface text-[14px] text-ink w-full";
 const GHOST = "h-[32px] px-3 rounded-control border border-line-2 bg-surface text-[13px] cursor-pointer disabled:opacity-60";
@@ -92,7 +84,9 @@ export function Runners(props: { entry: Entry; onWrite: (value: unknown) => void
 
 /** **Settings → Running → Cloud data** (#516): the same editor, for sources. */
 export function Sources(props: { entry: Entry; onWrite: (value: unknown) => void }) {
-  return <Editor spec={SOURCES_SPEC} {...props} />;
+  const kinds = (useWienerKinds().data?.sources ?? [])
+    .map((k) => ({ id: k.kind, label: k.label, says: k.says, fields: k.fields }));
+  return <Editor spec={{ ...SOURCES_SPEC, kinds }} {...props} />;
 }
 
 function Editor({ spec, entry, onWrite }: { spec: Spec; entry: Entry; onWrite: (value: unknown) => void }) {
@@ -248,7 +242,7 @@ function ItemForm({ spec, fields, initial, taken, onCancel, onSave }: {
     const id = `runner-${name}`;
     const stored = initial?.[name] as Secret | undefined;
     const label = <label htmlFor={id} className="text-[13px] font-semibold text-ink-2">{f.label}</label>;
-    const help = <span id={`${id}-help`} className="text-[12px] text-ink-3">{helpOf(f)}</span>;
+    const help = <span id={`${id}-help`} className="text-[12px] text-ink-3">{f.help}</span>;
     if (f.kind === "secret" && stored?.set && !replacing[name]) {
       return (
         <div key={name} className={`flex flex-col gap-[6px] ${spec.multiline.has(name) ? "sm:col-span-2" : ""}`}>

@@ -2077,6 +2077,20 @@ export interface components {
          * @enum {string}
          */
         Source: "default" | "installation" | "environment" | "reported";
+        /**
+         * SourceKindView
+         * @description A kind of cloud data, as the settings form offers it.
+         */
+        SourceKindView: {
+            /** Kind */
+            kind: string;
+            /** Label */
+            label: string;
+            /** Says */
+            says: string;
+            /** Fields */
+            fields: string[];
+        };
         /** SourceProblem */
         SourceProblem: {
             /** Name */
@@ -2092,6 +2106,8 @@ export interface components {
             label: string;
             /** Kind */
             kind: string;
+            /** Kind Label */
+            kind_label: string;
             /** Uri */
             uri: string;
             /** Checked At */
@@ -2284,6 +2300,8 @@ export interface components {
             phases: components["schemas"]["PhaseView"][];
             /** Runners */
             runners: components["schemas"]["RunnerKindView"][];
+            /** Sources */
+            sources: components["schemas"]["SourceKindView"][];
         };
         /**
          * Kind

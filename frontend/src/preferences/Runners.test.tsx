@@ -150,8 +150,9 @@ it("says how long ago a check was", () => {
 
 it("the same editor serves cloud data, with its own kinds and words", async () => {
   const { SOURCES_SPEC } = await import("./Runners");
-  expect(SOURCES_SPEC.kinds.map((k) => k.id)).toEqual(["s3", "azure"]);
-  expect(SOURCES_SPEC.kinds.find((k) => k.id === "s3")!.fields).toContain("secret_access_key");
-  const { items } = SOURCES_SPEC.items({ sources: [{ name: "lab", label: "Lab", kind: "s3", uri: "s3://b/x/", problems: [] }], unusable: [] });
-  expect(items[0]).toMatchObject({ name: "lab", summary: "s3://b/x/" });
+  // Its kinds are Wiener's, as served.
+  expect(recorded.sources.map((k) => k.kind)).toEqual(["s3", "azure"]);
+  expect(recorded.sources.find((k) => k.kind === "s3")!.fields).toContain("secret_access_key");
+  const { items } = SOURCES_SPEC.items({ sources: [{ name: "lab", label: "Lab", kind: "s3", kind_label: "Amazon S3", uri: "s3://b/x/", problems: [] }], unusable: [] });
+  expect(items[0]).toMatchObject({ name: "lab", summary: "s3://b/x/", kindLabel: "Amazon S3" });
 });

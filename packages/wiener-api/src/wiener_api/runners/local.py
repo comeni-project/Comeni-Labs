@@ -65,17 +65,8 @@ class LocalRunner(Runner):
         return None
 
     def source_environment(self, sources: list) -> dict[str, str]:
-        env: dict[str, str] = {}
-        for s in sources:
-            c = s.config
-            if s.kind == "s3":
-                env.update(AWS_ACCESS_KEY_ID=c.access_key_id,
-                           AWS_SECRET_ACCESS_KEY=c.secret_access_key.get_secret_value(),
-                           AWS_DEFAULT_REGION=c.region)
-            elif s.kind == "azure":
-                env.update(AZURE_STORAGE_ACCOUNT_NAME=c.storage_account,
-                           AZURE_STORAGE_ACCOUNT_KEY=c.storage_account_key.get_secret_value())
-        return env
+        """Each source's own keys (`DataSource.environment`)."""
+        return {key: value for s in sources for key, value in s.environment().items()}
 
     def destination(self, run: Run, workdir: Path, sources=None) -> InPlace:
         return InPlace(self, run, workdir, sources)

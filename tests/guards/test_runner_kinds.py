@@ -1,6 +1,7 @@
-"""What a kind of place to run is and does is asked of its class (`wiener_api.runners`), and
-the browser reads it from Wiener (audit 4, X15): the route asked `isinstance` for a destination,
-and the browser kept four tables of kinds and labels."""
+"""What a kind of place to run, or of cloud data, is and does is asked of its class
+(`wiener_api.runners`, `wiener_api.sources`), and the browser reads it from Wiener (audit 4,
+X15): the route asked `isinstance` for a destination, this machine built each source's keys in an
+`if kind ==` chain, and the browser kept four tables of kinds and labels."""
 
 import ast
 import re
@@ -8,6 +9,8 @@ import re
 from support.paths import ROOT
 
 KIND_IDS = {"local", "ssh", "awsbatch", "azurebatch"}
+SOURCE_IDS = {"s3", "azure"}
+SOURCES = ROOT / "packages/wiener-api/src/wiener_api/sources.py"
 WIENER = ROOT / "packages/wiener-api/src/wiener_api"
 RUNNERS = WIENER / "runners"
 FRONTEND = ROOT / "frontend/src"
@@ -18,7 +21,8 @@ def _flagged(node: ast.AST) -> bool:
         sides = [node.left, *node.comparators]
         attrs = {s.attr for s in sides if isinstance(s, ast.Attribute)}
         words = {s.value for s in sides if isinstance(s, ast.Constant)}
-        return bool(("kind" in attrs and words & KIND_IDS) or ("runner" in attrs and "local" in words))
+        return bool(("kind" in attrs and words & (KIND_IDS | SOURCE_IDS))
+                    or ("runner" in attrs and "local" in words))
     if isinstance(node, ast.Call) and getattr(node.func, "id", "") == "isinstance":
         named = ast.unparse(node.args[1]) if len(node.args) > 1 else ""
         return "BatchRunner" in named or "SshRunner" in named
@@ -26,7 +30,7 @@ def _flagged(node: ast.AST) -> bool:
 
 
 def test_no_caller_compares_a_runner_kind():
-    paths = [p for p in sorted(WIENER.rglob("*.py")) if RUNNERS not in p.parents]
+    paths = [p for p in sorted(WIENER.rglob("*.py")) if p != SOURCES]
     assert len(paths) > 20
     found = {str(p.relative_to(ROOT)): sorted(n.lineno for n in ast.walk(ast.parse(p.read_text()))
                                               if _flagged(n))

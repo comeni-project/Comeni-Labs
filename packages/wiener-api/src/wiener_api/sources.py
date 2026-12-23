@@ -20,6 +20,7 @@ from typing import ClassVar, Literal
 from comeni_core.data.params import StagedSample
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, ValidationError, field_validator
 
+from wiener_api.keys import aws_environment, azure_environment
 from wiener_api.runners.base import Problem
 from wiener_api.runners.store import ObjectStore, StoreError
 
@@ -71,12 +72,20 @@ class DataSource(ABC):
     """A folder of a bucket or container whose objects Comeni may list and read, never write."""
 
     kind: ClassVar[str]
+    kind_label: ClassVar[str]
+    """The kind as a person reads it: *Amazon S3*."""
+    says: ClassVar[str] = ""
+    """What a source of this kind is, in a few words, as the form offers it."""
 
     def __init__(self, config: BaseModel, store: ObjectStore):
         self.config = config
         self.name: str = config.name
         self.label: str = config.label
         self.store = store
+
+    @abstractmethod
+    def environment(self) -> dict[str, str]:
+        """The keys Nextflow needs to read this source's objects, for its environment only."""
 
     def __repr__(self) -> str:
         return f"{type(self).__name__}({self.name!r})"
@@ -120,6 +129,12 @@ class DataSource(ABC):
 
 class S3Source(DataSource):
     kind: ClassVar[str] = "s3"
+    kind_label: ClassVar[str] = "Amazon S3"
+    says: ClassVar[str] = "A bucket, read with a key that can list and read it"
+
+    def environment(self) -> dict[str, str]:
+        c = self.config
+        return aws_environment(c.access_key_id, c.secret_access_key, c.region)
 
     def __init__(self, config: S3SourceConfig, store: ObjectStore | None = None):
         if store is None:
@@ -138,6 +153,11 @@ class S3Source(DataSource):
 
 class AzureSource(DataSource):
     kind: ClassVar[str] = "azure"
+    kind_label: ClassVar[str] = "Azure Blob"
+    says: ClassVar[str] = "A container, read with its storage account key"
+
+    def environment(self) -> dict[str, str]:
+        return azure_environment(self.config.storage_account, self.config.storage_account_key)
 
     def __init__(self, config: AzureSourceConfig, store: ObjectStore | None = None):
         if store is None:
@@ -157,6 +177,11 @@ class AzureSource(DataSource):
 class SourceKind:
     config: type[BaseModel]
     source: type[DataSource]
+
+    @property
+    def fields(self) -> tuple[str, ...]:
+        """The settings a source of this kind takes, in its config's order, as the form shows."""
+        return tuple(f for f in self.config.model_fields if f not in {"name", "label", "kind"})
 
 
 SOURCE_KINDS: dict[str, SourceKind] = {

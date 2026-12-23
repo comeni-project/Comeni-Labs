@@ -800,6 +800,15 @@ Record deviations here as tasks run.
   itself* now says *No scheduler*. Ruling: the run page asks `RunnersPage.default` for "this
   machine", not the literal. Left: `useSend`'s `runner = "local"` default argument and a tool
   test's `executor: "local"` (the forge tests on this machine by design). Browser check owed.
+  Correction (task 4): the task 3 guard's Python half was written after its fix, so it was seen
+  to fail only on the deliberate break; the ledger row now says so.
+- Task 4: Ruling: the two key spellings live in `wiener_api/keys.py`, not in `sources.py` —
+  `sources.py` imports the runners package, so a runner importing it back would be a cycle.
+  Ruling: a kind's label is `kind_label` (`self.label` is the source's own name), and each source
+  view carries it, so the form looks up no table. `Runner.reads` is `None` for a place that reads
+  any kind (this machine, a cluster). The guard was widened after the fix, so it was seen to fail
+  only on the deliberate break. The form's prefix-stripping `helpOf` is gone: no help text carries
+  "AWS:"/"Azure:"/"SSH:" any more. Browser check owed.
 
 ## Open
 

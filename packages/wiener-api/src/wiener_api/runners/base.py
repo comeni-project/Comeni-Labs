@@ -59,6 +59,9 @@ class Runner(ABC):
     """What a place of this kind does, in a few words, as the form offers it."""
     remote: ClassVar[bool] = True
     """Its steps run elsewhere, so the files a run uses are copied there for that run."""
+    reads: ClassVar[frozenset[str] | None] = None
+    """The kinds of cloud data its steps read themselves (`DataSource.kind`); `None` for a place
+    that reads any kind, its own way."""
     console_shell: ClassVar[bool] = False
     """Whether Run → Console may open a shell beside the run (audit D6: only on this machine)."""
 

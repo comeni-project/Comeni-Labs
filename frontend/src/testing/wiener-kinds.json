@@ -99,5 +99,30 @@
         "shared_there"
       ]
     }
+  ],
+  "sources": [
+    {
+      "kind": "s3",
+      "label": "Amazon S3",
+      "says": "A bucket, read with a key that can list and read it",
+      "fields": [
+        "region",
+        "bucket",
+        "prefix",
+        "access_key_id",
+        "secret_access_key"
+      ]
+    },
+    {
+      "kind": "azure",
+      "label": "Azure Blob",
+      "says": "A container, read with its storage account key",
+      "fields": [
+        "storage_account",
+        "storage_account_key",
+        "container",
+        "prefix"
+      ]
+    }
   ]
 }
