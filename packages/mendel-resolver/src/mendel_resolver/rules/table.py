@@ -33,7 +33,6 @@ from comeni_core.declared.registry import Registry
 from comeni_core.declared.vocabulary import Vocabulary
 from comeni_core.diagnostics import coded
 from comeni_core.goal.premise import GOAL_FACTS, PremiseRecord
-from comeni_core.logic.condition import When
 from comeni_core.plan.tiers import Tier
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
@@ -257,7 +256,7 @@ class RuleTable(BaseModel):
             pins = []
             for row in decision.rows:
                 gives, value = row.value(premises)
-                if gives and When.parse(row.when).matches(premises):
+                if gives and row.when.matches(premises):
                     pins.append(Pin(
                         value=value,
                         from_layer=self.layer_of.get(decision.key(), ""),
@@ -315,7 +314,7 @@ class RuleTable(BaseModel):
         for decision in self.decisions:
             premises = _visible(decision, everything)
             fired_rows = [r for r in decision.rows
-                          if r.value(premises)[0] and When.parse(r.when).matches(premises)]
+                          if r.value(premises)[0] and r.when.matches(premises)]
             if not fired_rows:
                 continue
             if decision.hit == "unique" and len(fired_rows) > 1:
@@ -343,7 +342,7 @@ class RuleTable(BaseModel):
                         role=target.of,
                         name=target.name,
                         value=value,
-                        tier=When.parse(row.when).tier(),
+                        tier=row.when.tier(),
                         because=pin.because(),
                         cite=row.cite or decision.cite or "",
                         axis_because=pin.axis_because(),
@@ -396,7 +395,7 @@ class RuleTable(BaseModel):
                 # Under `coverage: all` an estimate is no premise: the rule misses and the
                 # person is asked, rather than the pick falling to priority (#465).
                 visible = _visible(decision, premises)
-                if any(When.parse(row.when).matches(visible) for row in decision.rows):
+                if any(row.when.matches(visible) for row in decision.rows):
                     continue
                 unknown = sorted(
                     {fact for row in decision.rows for fact in row.when if fact not in visible}

@@ -7,7 +7,7 @@ rejected if they name a role absent from the complete stack.
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_serializer
 
 from comeni_core import yaml_strict
 from comeni_core.declared.layered import DeclaredKind, Kind, Policy, Stacked, layers_of, stack
@@ -38,6 +38,11 @@ class RoleVocabulary(BaseModel):
     """What each role means, by name."""
     labels: dict[str, str] = {}
     """Each role's short label, by name, where one is declared."""
+
+    @field_serializer("names")
+    def _sorted(self, names: frozenset[str]) -> list[str]:
+        """In order, so its digest is the same on every run."""
+        return sorted(names)
 
     @staticmethod
     def kind() -> Kind[RoleDeclaration, str]:

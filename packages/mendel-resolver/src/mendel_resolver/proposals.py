@@ -15,7 +15,6 @@ from collections import defaultdict
 from comeni_core.artifact.digest import digest_of_bytes
 from comeni_core.artifact.pipeline import Pipeline
 from comeni_core.declared.registry import Registry
-from comeni_core.logic.condition import When
 from comeni_core.plan.decision import DecisionKind
 from comeni_core.spell.marks import ParamValue
 from pydantic import BaseModel, ConfigDict
@@ -214,7 +213,7 @@ def _first(table: Decision, case: Case) -> tuple[int, ParamValue] | None:
     premises = _premises(case)
     for index, row in enumerate(table.rows):
         gives, value = row.value(premises)
-        if gives and When.parse(row.when).matches(premises):
+        if gives and row.when.matches(premises):
             return index, value
     return None
 
@@ -244,7 +243,7 @@ def judge(table: Decision, new: list[DecisionRow], cases: list[Case]) -> list[st
         for case in answers:
             try:
                 row.value(_premises(case))
-                When.parse(row.when).matches(_premises(case))
+                row.when.matches(_premises(case))
             except (ValueError, TypeError) as exc:
                 return [f"row {n} cannot be evaluated: {exc}"]
     problems = []
@@ -270,7 +269,7 @@ def judge(table: Decision, new: list[DecisionRow], cases: list[Case]) -> list[st
                                  "change that row before a rule is learned" if index < start
                                  else f"the table would choose {value}"))
     for n, row in enumerate(table.rows[start:], start=1):
-        reached = [case for case in answers if When.parse(row.when).matches(_premises(case))]
+        reached = [case for case in answers if row.when.matches(_premises(case))]
         if not reached:
             problems.append(f"row {n} matches none of the answers it was drafted from")
         elif not fired.get(start + n - 1):

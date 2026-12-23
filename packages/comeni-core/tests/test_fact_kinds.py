@@ -43,3 +43,10 @@ def test_param_domain_and_measurement_check_give_one_answer(kind, extra, value, 
 def test_a_row_only_kind_is_no_setting(kind):
     with pytest.raises(ValidationError):
         ParamDomain(kind=kind)
+
+
+def test_every_kind_a_stub_can_name_has_a_python_type():
+    """A key or sample measurement wrote `None | list[None] | None` into the stub."""
+    from comeni_core.declared.fact_kinds import FACT_KINDS
+
+    assert FACT_KINDS and all(k.python_type for k in FACT_KINDS.values() if not k.listed)

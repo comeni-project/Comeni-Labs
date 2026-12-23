@@ -243,7 +243,7 @@ def evaluate(contract: ModuleContract, setup: Setup) -> Verdict:
     for group in contract.groups:
         if group.kind is GroupKind.ALL_OR_NONE:
             continue
-        if not When.parse(group.when).matches(_facts(setup.given, setup.params, setup.types)):
+        if not group.when.matches(_facts(setup.given, setup.params, setup.types)):
             continue
         if not any(_has(m, setup.given | setup.unknown, setup.params) for m in group.members):
             add(verdict.missing, [f"one of {', '.join(group.members)}"])

@@ -616,6 +616,7 @@ class ModuleContract(BaseModel):
         accepts = {p.name: accepted_types(p) for p in self.consumes}
         ports = set(accepts)
         params = {p.name for p in self.params}
+        domains = {p.name: p.domain for p in self.params if p.domain is not None}
         clauses = [("a constraint row", r.when, [*r.requires, *r.forbids])
                    for r in self.constraints]
         clauses += [(f"a {g.kind} group", g.when, g.members) for g in self.groups]
@@ -629,6 +630,12 @@ class ModuleContract(BaseModel):
                     "input or param of this contract, or a type it does not accept. Conditions "
                     "test `given.<input>`, `param.<name>` or `type.<input>`; a measurement "
                     "waits for per-sample facts (#466)"))
+            for key, test in when.items():
+                domain = domains.get(key.partition(".")[2]) if key.startswith("param.") else None
+                why = test.refusal(fact_kind(domain.kind)) if domain is not None else None
+                if why is not None:
+                    # The setting's kind, as a rule's fact has its measurement's (plan 1 review).
+                    raise ValueError(coded("MD0602", f"{self.id}: {where} tests {key}: {why}"))
         self._optional_slots_can_be_emitted(ports)
         return self
 

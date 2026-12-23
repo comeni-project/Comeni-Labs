@@ -30,8 +30,16 @@ def _flagged(node: ast.AST) -> bool:
     if isinstance(node, ast.Call) and getattr(node.func, "attr", "") == "get" and node.args \
             and isinstance(node.args[0], ast.Constant) and node.args[0].value in {"in", "not"}:
         return True
+    if isinstance(node, ast.Compare) and any(isinstance(o, ast.In | ast.NotIn) for o in node.ops) \
+            and isinstance(node.left, ast.Constant) and node.left.value in {"in", "not"}:
+        return True  # `"in" in value` (plan 1 review)
     if isinstance(node, ast.Compare):
         sides = [node.left, *node.comparators]
+        names = {s.id for s in sides if isinstance(s, ast.Name)} | {
+            e.id for s in sides if isinstance(s, ast.Tuple | ast.Set)
+            for e in s.elts if isinstance(e, ast.Name)}
+        if names & {"ABSENT", "PRESENT"}:
+            return True  # `x == ABSENT`, the words imported
         words = {s.value for s in sides if isinstance(s, ast.Constant)} | {
             e.value for s in sides if isinstance(s, ast.Tuple | ast.Set)
             for e in s.elts if isinstance(e, ast.Constant)}

@@ -82,3 +82,20 @@ def test_select_refuses_what_it_never_took(select):
     consumes[0]["select"] = select
     with pytest.raises(ValueError):
         _contract(consumes=consumes)
+
+
+@pytest.mark.parametrize("test", [">= 3", "> 1.5"])
+def test_a_comparison_on_a_list_setting_is_refused_at_load(test):
+    """It loaded, and the build crashed comparing a number with `fast` (plan 1 review)."""
+    rows = [{"when": {"param.mode": test}, "forbids": ["gff"], "because": "a fixture"}]
+    with pytest.raises(ValueError, match="MD0602.*no order"):
+        _contract(constraints=rows)
+
+
+def test_a_fractional_boundary_on_a_whole_number_setting_is_refused():
+    data = yaml.safe_load(FIXTURE.read_text())
+    whole = {"name": "kmer", "via": "ext", "key": "args", "template": "-k {value}",
+             "domain": {"kind": "integer"}}
+    rows = [{"when": {"param.kmer": "> 1.5"}, "forbids": ["gff"], "because": "a fixture"}]
+    with pytest.raises(ValueError, match="MD0602.*whole number"):
+        _contract(params=[*data["params"], whole], constraints=rows)

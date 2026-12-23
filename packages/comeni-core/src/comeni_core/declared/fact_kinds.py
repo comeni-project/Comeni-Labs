@@ -209,6 +209,8 @@ class EnumKind(FactKind):
 class _RowOnly(FactKind):
     row_only = True
     settable = False
+    python_type = "str"
+    """An identifier, as the samplesheet carries it (plan 1 review: it was `None`)."""
     TEXT = "[A-Za-z0-9_.-]+"
     """A laboratory's identifier for a relation (#466): letters, digits and `_ . -` only."""
 

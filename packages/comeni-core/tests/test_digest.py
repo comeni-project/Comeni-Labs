@@ -399,3 +399,12 @@ def test_a_scalar_join_keeps_its_digest():
     data.pop("declares", None)
     assert digest_of(ModuleContract.model_validate(data)) == (
         "sha256:2349008ad3a4942d8449d9a0be16c2ff3da08ebc4f6287da85142084e8a60b70")
+
+
+def test_the_role_vocabulary_serialises_its_names_in_order():
+    """Its `names` set was written in hash order, so its digest changed on every run (plan 1
+    review)."""
+    from comeni_core.declared.roles import RoleVocabulary
+
+    roles = RoleVocabulary(names=frozenset({"trim", "align", "count", "quantify", "index"}))
+    assert roles.model_dump(mode="json")["names"] == sorted(roles.names)

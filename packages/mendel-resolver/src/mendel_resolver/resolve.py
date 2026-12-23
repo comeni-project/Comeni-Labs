@@ -544,7 +544,7 @@ def _resolve_once(
             # or the step is wired and checked with a type the router never chose (#464).
             if source is not None and pinned is None and held_at is not None and held_at < next(
                     n for n, a in enumerate(alternatives)
-                    if a.type_id == source[2] and a.states <= source[3]):
+                    if a.accepts(source[2], source[3])):
                 sources[port.name] = None
             if sources[port.name] is not None:
                 types[port.name] = sources[port.name][2]
@@ -675,7 +675,7 @@ def _source_for(
         qualifying = [
             source
             for source in produced
-            if source[2] == alternative.type_id and alternative.states <= source[3]
+            if alternative.accepts(source[2], source[3])
         ]
         if qualifying:
             required = alternative.states

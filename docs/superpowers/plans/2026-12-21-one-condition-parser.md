@@ -678,3 +678,34 @@ against the code and taken. Rulings where the fix differs from the review's sugg
   none fails to read under the new parser. `make verify` not run: Nextflow is not installed on this
   machine; it is owed before 0.0.5 is released. Ruling: the plan and spec are archived when plans 2
   and 3 are, so the audit notes' links stay valid until all three are done.
+
+### Final review (2026-12-23)
+
+A fresh reviewer read `ea6f0ce2^..6c1e6be0`. It found nothing critical: the example build was
+byte-identical, every digest matched, and 504 condition/value pairs differed from the old matcher
+only where intended.
+
+- Final: fixed a contract's `param.<name>` condition is now checked against the setting's kind at
+  load (MD0602): `>= 3` on a list setting, `> 1.5` on a whole number —
+  `test_a_comparison_on_a_list_setting_is_refused_at_load`,
+  `test_a_fractional_boundary_on_a_whole_number_setting_is_refused` RED→GREEN.
+- Final: fixed two hand-written port checks in `resolve.py` (`a.states <= source[3]`) now ask
+  `Alternative.accepts`; the port guard is widened to a states field on one side and listed both
+  first (ledger row updated).
+- Final: fixed (minor) the condition guard also flags `x == ABSENT` and `"in" in value`, the route
+  guard `via in (Via.…)` and `via == "ext"`, the emission guard an import of `emit` — each checked
+  on the review's examples. The single-fact MD0311 keeps its `>= 70` / `< 70` advice for a
+  numeric gap. A key or sample kind writes `str` in the typed stubs, not `None`. Rows' parsed
+  `when` is read directly rather than re-parsed at ten sites.
+- Final: fixed (found by the review, from before this branch) the role vocabulary wrote its
+  names in hash order, so its digest changed every run —
+  `test_the_role_vocabulary_serialises_its_names_in_order` RED→GREEN; nothing stored pins it.
+- Final: Ruling: `OMITTABLE` and `UNIT_TEMPLATES` stay as names computed from `ROUTES` and
+  `UNITS` — they cannot drift, and tests patch `OMITTABLE` — cost: two names for one fact.
+- Final: Ruling: samplesheet words for a value `1` now read `1`, not `true` (an old equality slip
+  the review noted) — an improvement; no stored text depends on it.
+- Final: minor (deferred): `frontend/src/registry/LearnedRules.tsx:22-37` reads conditions itself;
+  the API could send each row's words. Browser work, with plan 2's served words.
+- Final: minor (deferred): `ModuleContract`'s JSON schema for conditions is now the typed grammar
+  rather than any object; nothing serves it today.
+- Not judged by the review: `make verify` (Nextflow not installed here), the browser.

@@ -145,7 +145,7 @@ def _gaps(rows: list[dict]) -> list[str]:
 def test_strict_bounds_leave_the_boundary_uncovered():
     """`> 70` and `< 70` passed as covering every read length; at 70 no row fires."""
     (gap,) = _gaps([_row({"read_length": "> 70"}, 1), _row({"read_length": "< 70"}, 2)])
-    assert "read_length = 70" in gap
+    assert "read_length = 70" in gap and "`>= 70` and `< 70`" in gap
 
 
 def test_an_extensible_enum_needs_a_catch_all():

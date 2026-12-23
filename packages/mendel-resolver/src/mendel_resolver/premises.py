@@ -13,7 +13,6 @@ from comeni_core.declared.measurement import MeasurementRegistry
 from comeni_core.diagnostics import coded
 from comeni_core.goal.asked import Goal
 from comeni_core.goal.premise import REQUIRED_STATES
-from comeni_core.logic.condition import When
 from comeni_core.plan.tiers import PremiseOrigin, ValueSource
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -155,7 +154,7 @@ def _derive(premises: dict[str, Premise], derivations: list[Derivation]) -> None
             _transform(premises, derivation)
             continue
         for row in derivation.rows:
-            if not When.parse(row.when).matches(premises):
+            if not row.when.matches(premises):
                 continue
             premises[derivation.fact] = Premise(
                 id=derivation.fact,

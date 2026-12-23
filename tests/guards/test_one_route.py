@@ -13,12 +13,27 @@ EXCEPTIONS: dict[tuple[str, str], str] = {
 }
 
 
+def _a_member(node: ast.AST) -> bool:
+    return isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) \
+        and node.value.id == "Via"
+
+
 def _compares_a_route(node: ast.AST) -> bool:
-    if not isinstance(node, ast.Compare) or not any(
-            isinstance(o, ast.Is | ast.IsNot | ast.Eq | ast.NotEq) for o in node.ops):
+    if not isinstance(node, ast.Compare):
         return False
-    return any(isinstance(s, ast.Attribute) and isinstance(s.value, ast.Name)
-               and s.value.id == "Via" for s in [node.left, *node.comparators])
+    sides = [node.left, *node.comparators]
+    if any(isinstance(o, ast.Is | ast.IsNot | ast.Eq | ast.NotEq) for o in node.ops):
+        if any(map(_a_member, sides)):
+            return True
+        # `p.via == "ext"`: the member's text (plan 1 review)
+        return any(isinstance(s, ast.Attribute) and s.attr == "via" for s in sides) and any(
+            isinstance(s, ast.Constant) and s.value in {"ext", "meta", "directive", "positional"}
+            for s in sides)
+    if any(isinstance(o, ast.In | ast.NotIn) for o in node.ops):
+        # `p.via in (Via.EXT, Via.DIRECTIVE)`
+        return any(isinstance(s, ast.Tuple | ast.Set | ast.List) and any(map(_a_member, s.elts))
+                   for s in sides)
+    return False
 
 
 def _sites(path):

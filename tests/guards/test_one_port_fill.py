@@ -16,12 +16,23 @@ def _mentions_state(node: ast.AST) -> bool:
     return "state" in ast.unparse(node)
 
 
+def _a_states_field(node: ast.AST) -> bool:
+    """`x.states`, `x.state`, or one wrapped in `set(...)` / `frozenset(...)`."""
+    if isinstance(node, ast.Call) and getattr(node.func, "id", "") in {"set", "frozenset"} \
+            and node.args:
+        node = node.args[0]
+    return isinstance(node, ast.Attribute) and node.attr in {"state", "states"}
+
+
 def _flagged(node: ast.AST) -> bool:
     if isinstance(node, ast.Compare) and any(isinstance(o, ast.LtE | ast.GtE) for o in node.ops):
         sides = [node.left, *node.comparators]
-        return sum(_mentions_state(s) for s in sides) >= 2
+        # Both sides naming states, or one a port's or output's states field: `a.states <= s[3]`
+        # escaped the first rule (plan 1 review).
+        return sum(_mentions_state(s) for s in sides) >= 2 or any(map(_a_states_field, sides))
     if isinstance(node, ast.Call) and getattr(node.func, "attr", "") in {"issubset", "issuperset"}:
-        return _mentions_state(node.func.value) and any(_mentions_state(a) for a in node.args)
+        return (_mentions_state(node.func.value) and any(_mentions_state(a) for a in node.args)
+                or _a_states_field(node.func.value) or any(map(_a_states_field, node.args)))
     return False
 
 
