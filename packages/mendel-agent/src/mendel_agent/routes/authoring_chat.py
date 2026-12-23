@@ -17,6 +17,7 @@ from datetime import datetime
 from typing import Annotated, Literal
 
 from comeni_ai.agent import events
+from comeni_ai.agent.tools import UNKNOWN, ToolFamily
 from comeni_core.plan.draft import DraftGraph
 from comeni_core.spell.marks import HumanParamValue
 from fastapi import APIRouter, HTTPException, status
@@ -179,7 +180,11 @@ class ThoughtEvent(events.Thought, _Seq):
 
 
 class ToolCallEvent(events.ToolCalled, _Seq):
-    pass
+    writes: bool = False
+    """It changes something: the summary never counts a read as a change."""
+    family: ToolFamily = UNKNOWN
+    """How a run of calls like it is summed up, from the tool (`Toolset.shown`); an event
+    recorded before tools had families reads with its tool's family all the same."""
 
 
 class ToolResultEvent(events.ToolReturned, _Seq):
@@ -373,8 +378,11 @@ async def answer_question(session_id: str, question_id: str,
     response_class=StreamingResponse,
 )
 async def follow_events(session_id: str, after: int = -1, follow: bool = True) -> StreamingResponse:
+    from mendel_agent.builder import BUILDER
+
     conversation_id = await run_in_threadpool(loop.conversation_of, session_id)
-    return StreamingResponse(agent_follow.following(conversation_id, after, follow=follow),
+    return StreamingResponse(agent_follow.following(conversation_id, after, follow=follow,
+                                                    shown=BUILDER.toolset.shown),
                              media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 

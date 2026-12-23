@@ -970,7 +970,7 @@ model {
             color mendel
           }
           metadata {
-            modules 'mendel_agent.builder, mendel_agent.tools, mendel_agent.read, mendel_agent.change, mendel_agent.build, mendel_agent.data, mendel_agent.draft, mendel_agent.ask, mendel_agent.console, mendel_agent.direct, mendel_agent.chat, mendel_agent.loop, mendel_agent.view, mendel_agent.hook, mendel_agent.routes'
+            modules 'mendel_agent.builder, mendel_agent.families, mendel_agent.tools, mendel_agent.read, mendel_agent.change, mendel_agent.build, mendel_agent.data, mendel_agent.draft, mendel_agent.ask, mendel_agent.console, mendel_agent.direct, mendel_agent.chat, mendel_agent.loop, mendel_agent.view, mendel_agent.hook, mendel_agent.routes'
           }
         }
         forge_agent = component 'Forge agent' {

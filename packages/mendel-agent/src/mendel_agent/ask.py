@@ -9,6 +9,7 @@ from comeni_ai.agent.tools import Outcome
 from comeni_core.egress.agent import AskedView
 from pydantic import BaseModel, Field
 
+from mendel_agent import families
 from mendel_agent.tools import Tool, ToolContext
 
 
@@ -32,4 +33,5 @@ def ask(ctx: ToolContext, a: AskArgs) -> AskedView:
 
 
 TOOLS = (Tool("ask", "Ask the person what only they know. Ends your turn; their answer starts "
-              "the next.", AskArgs, ask, outcome=Outcome.ASKS, card="question"),)
+              "the next.", AskArgs, ask, outcome=Outcome.ASKS, card="question",
+         done='Asked you', doing='Asking you', family=families.ASK),)

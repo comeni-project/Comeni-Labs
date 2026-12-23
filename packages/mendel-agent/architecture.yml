@@ -13,6 +13,7 @@ components:
     description: The builder's description and its tools - read, change, build, ask, data and console - and what a person does beside it.
     modules:
       - mendel_agent.builder
+      - mendel_agent.families
       - mendel_agent.tools
       - mendel_agent.read
       - mendel_agent.change

@@ -21,6 +21,11 @@ describe("the activity line", () => {
     expect(line.text).toBe("Looked at your data, checked the registry, made 2 changes");
   });
 
+  it("never calls reads changes", () => {
+    const line = summarize([step("read_module"), step("read_draft"), step("read_proposal")], 0);
+    expect(line.text).toBe("Read 3 things");
+  });
+
   it("counts a failed step and still says what was tried", () => {
     const line = summarize([step("set_value", false), step("read_goal")], 0);
     expect(line.text).toBe("Set a value, looked at the pipeline");

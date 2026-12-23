@@ -823,6 +823,18 @@ Record deviations here as tasks run.
   intent kinds share `PortChoice` (`family`, `key`, held, write). The sentences were recorded in
   the tests' own setup before the change (31 changes) and hold. The pin test failed on the old
   code: a retraction for other states was said to retract something.
+- Task 7: Ruling: four families beyond the plan's ten — `NAME`, `ASK`, `COMMAND`, `TESTS` —
+  because `name_pipeline`, `ask` and `suggest_command` write nothing yet are not reads, and the
+  forge's `run_tests` queues tests; `UNKNOWN` (a tool no longer there) says *used a tool*, never a
+  change. Ruling: each tool's words format with its call's arguments (`Tool.said`); the forge's
+  `propose_items` reads `{count}`, which its annotate adds. Ruling: the page's tool calls get
+  `family` and `writes` from the toolset as they are served (`Toolset.shown`, in the session view,
+  the forge view and both streams), so nothing new is stored and an old conversation reads the
+  same. Ruling: browser tests and the no-server fake read `testing/tool-families.json`, the
+  toolsets' answer held equal to them by a test. The forge's `Mark` (a turn marker) clashed with
+  the data `Mark`, imported as `DataMark` there. The summary test failed on the old `summary.ts`
+  (*Made 3 changes* for three reads); the Python family tests were written after the code. Browser
+  check owed.
 
 ## Open
 

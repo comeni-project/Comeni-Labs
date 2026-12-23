@@ -32,6 +32,7 @@ from mendel_api.services import authoring_decisions, decisions, explain, gaps, r
 from mendel_authoring.brief import tool_of
 from pydantic import BaseModel, Field
 
+from mendel_agent import families
 from mendel_agent.tools import Nothing, Tool, ToolContext
 
 
@@ -271,27 +272,40 @@ def what_is_needed(ctx: ToolContext, _: Nothing) -> NeedsView:
 TOOLS = (
     Tool("list_vocabulary",
          "All registry types and measurements by exact id. Read before want, have or set_fact.",
-         Nothing, list_vocabulary),
+         Nothing, list_vocabulary,
+         done="Read the registry's types and facts",
+         doing="Reading the registry's types and facts", family=families.REGISTRY),
     Tool("read_goal",
          "The analysis name, what is wanted and had, facts, and choices made so far.",
-         Nothing, read_goal),
+         Nothing, read_goal,
+         done='Read the goal', doing='Reading the goal', family=families.PIPELINE),
     Tool("read_pipeline",
          "The pipeline now: each step, what it reads and makes, who chose it, open values.",
          Nothing,
-         read_pipeline),
+         read_pipeline,
+         done='Read the pipeline', doing='Reading the pipeline', family=families.PIPELINE),
     Tool("read_step",
          "One step: tool, what it does, why here, its inputs, and each setting with its reason.",
          StepArgs,
-         read_step),
+         read_step,
+         done='Read the step {node}', doing='Reading the step {node}', family=families.STEP),
     Tool("find_tools", "Tools that make or read a type.", TypeArgs,
-         find_tools),
+         find_tools,
+         done='Looked for tools around {type_id}',
+         doing='Looking for tools around {type_id}', family=families.REGISTRY),
     Tool("read_rules",
          "A role's rules: what each decides, when, why, and its citation. Advice only.",
          
-         RoleArgs, read_rules),
+         RoleArgs, read_rules,
+         done='Read the rules for {role}',
+         doing='Reading the rules for {role}', family=families.REGISTRY),
     Tool("read_facts", "Facts about the person's data, and their samples by name.", Nothing,
-         read_facts),
+         read_facts,
+         done='Read the facts about your data',
+         doing='Reading the facts about your data', family=families.DATA),
     Tool("what_is_needed",
          "Inputs and facts the wanted results still need.",
-         Nothing, what_is_needed),
+         Nothing, what_is_needed,
+         done='Checked what is still needed',
+         doing='Checking what is still needed', family=families.PIPELINE),
 )

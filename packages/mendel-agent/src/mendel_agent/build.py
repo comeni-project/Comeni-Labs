@@ -9,6 +9,7 @@ from comeni_core.egress.agent import CompiledView, FiredLine, ResolvedView
 from mendel_api.services import builds, decisions, drafts
 from mendel_authoring.diff import diff_of
 
+from mendel_agent import families
 from mendel_agent.read import built, read_pipeline, what_is_needed
 from mendel_agent.tools import Nothing, Tool, ToolContext
 
@@ -73,7 +74,9 @@ TOOLS = (
          "Build the pipeline from the decisions. Returns its steps, what changed, open values, "
          "fired rules and what is still needed. The canvas shows it.",
          
-         Nothing, resolve),
+         Nothing, resolve,
+         done='Built the pipeline', doing='Building the pipeline', family=families.BUILD),
     Tool("compile", "Compile to Nextflow; says it compiled and lists the processes.",
-         Nothing, compile_),
+         Nothing, compile_,
+         done='Compiled it to Nextflow', doing='Compiling it to Nextflow', family=families.COMPILE),
 )

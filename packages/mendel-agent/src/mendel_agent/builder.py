@@ -6,8 +6,6 @@ check: before every model call the record is read into `AgentRequest`, the decla
 field nobody declared fails here rather than reaching a model.
 """
 
-import re
-import typing
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -22,12 +20,11 @@ from comeni_core.egress.agent import (
     ConsoleView,
     Speaker,
 )
-from comeni_core.spell.marks import Mark
+from comeni_core.spell.marks import Mark, kinds_carrying
 from mendel_api.authoring.types import AgentName
 from mendel_api.db import session_scope
 from mendel_api.models import PipelineAuthoringSession
 from mendel_api.services import builds
-from pydantic import BaseModel
 
 from mendel_agent import ask, build, change, console, data, read
 from mendel_agent.kinds import AgentKind, register
@@ -45,45 +42,6 @@ BUILDER = AgentDescription(
     toolset=Toolset([*read.TOOLS, *data.TOOLS, *change.TOOLS, *build.TOOLS, *ask.TOOLS,
                      *console.TOOLS], runner=run_guarded),
 )
-
-_LABELS = {
-    "list_vocabulary": "Read the registry's types and facts",
-    "read_goal": "Read the goal", "read_pipeline": "Read the pipeline",
-    "read_step": "Read the step {node}", "find_tools": "Looked for tools around {type_id}",
-    "read_rules": "Read the rules for {role}", "read_facts": "Read the facts about your data",
-    "what_is_needed": "Checked what is still needed", "want": "Asked for {type_id}",
-    "have": "Noted {type_id}", "set_fact": "Noted {subject}",
-    "choose_tool": "Chose {contract} for {type_id}", "exclude_tool": "Left {contract} out",
-    "switch_role": "Switched {role}", "switch_input": "Switched {contract}'s {port} {state}",
-    "set_value": "Set {name} to {value}", "keep_whole": "Kept {contract} whole",
-    "undo": "Withdrew {kind} {subject}", "resolve": "Built the pipeline",
-    "compile": "Compiled it to Nextflow", "ask": "Asked you",
-    "name_pipeline": "Named it {name}",
-}
-
-_DOING = {
-    "list_vocabulary": "Reading the registry's types and facts",
-    "read_goal": "Reading the goal", "read_pipeline": "Reading the pipeline",
-    "read_step": "Reading the step {node}", "find_tools": "Looking for tools around {type_id}",
-    "read_rules": "Reading the rules for {role}", "read_facts": "Reading the facts about your data",
-    "what_is_needed": "Checking what is still needed", "want": "Asking for {type_id}",
-    "have": "Noting {type_id}", "set_fact": "Noting {subject}",
-    "choose_tool": "Choosing {contract} for {type_id}", "exclude_tool": "Leaving {contract} out",
-    "switch_role": "Switching {role}", "switch_input": "Switching {contract}'s {port} {state}",
-    "set_value": "Setting {name} to {value}", "keep_whole": "Keeping {contract} whole",
-    "undo": "Withdrawing {kind} {subject}", "resolve": "Building the pipeline",
-    "compile": "Compiling it to Nextflow", "ask": "Asking you",
-    "name_pipeline": "Naming it",
-}
-"""What each tool is doing while it runs (#504), beside what it did (`_LABELS`)."""
-
-
-def label(name: str, arguments: dict, labels: dict[str, str] = _LABELS) -> str:
-    try:
-        return labels.get(name, name).format(**arguments)[:300]
-    except (KeyError, IndexError, ValueError):
-        return re.sub(r"\{[a-z_]+\}", "", labels.get(name, name)).strip()[:300]
-
 
 def node_of(session_id: str, arguments: dict) -> str | None:
     """The step a tool call touched (#499): named by its `node`, or found by the tool's contract
@@ -113,9 +71,11 @@ def annotator(session_id: str):
     touched (only on a result that worked)."""
 
     def annotate(name: str, arguments: dict, result: ToolResult | None) -> dict:
+        tool = BUILDER.toolset.get(name)
+        done = tool.said(arguments) if tool else name
         if result is None:
-            return {"label": label(name, arguments), "doing": label(name, arguments, _DOING)}
-        note = {"label": label(name, arguments)}
+            return {"label": done, "doing": tool.said(arguments, now=True) if tool else name}
+        note = {"label": done}
         node = node_of(session_id, arguments) if result.ok else None
         if node:
             note["node"] = node
@@ -174,23 +134,7 @@ def admit(events: Sequence[Event]) -> None:
     request_of(events)
 
 
-def _reaches(annotation: object, mark: object, seen: set) -> bool:
-    if typing.get_origin(annotation) is typing.Annotated:
-        base, *metadata = typing.get_args(annotation)
-        return mark in metadata or _reaches(base, mark, seen)
-    if isinstance(annotation, type) and issubclass(annotation, BaseModel):
-        if annotation in seen:
-            return False
-        seen.add(annotation)
-        return any(_reaches(f.annotation, mark, seen) or mark in f.metadata
-                   for f in annotation.model_fields.values())
-    return any(_reaches(arg, mark, seen) for arg in typing.get_args(annotation))
-
-
-SAMPLE_KINDS = frozenset(
-    view.model_fields["kind"].default
-    for view in typing.get_args(typing.get_args(AgentView)[0])
-    if _reaches(view, Mark.SAMPLE, set()))
+SAMPLE_KINDS = kinds_carrying(Mark.SAMPLE, AgentView)
 """The tool views that can carry a person's sample names, found by their marks."""
 
 

@@ -6,10 +6,11 @@ free text, and deliberately unbounded expressions without accepting arbitrary an
 metadata. A bare ``str`` has no declared boundary meaning and is rejected by those guards.
 """
 
+import typing
 from enum import StrEnum
 from typing import Annotated
 
-from pydantic import AfterValidator
+from pydantic import AfterValidator, BaseModel
 
 
 class Mark(StrEnum):
@@ -786,3 +787,31 @@ The three that remain are each a decision:
 Each of the three is guarded somewhere other than its shape, which is what makes leaving them
 a decision rather than a gap. A fourth arriving without one fails this test.
 """
+
+
+def _reaches(annotation: object, mark: object, seen: set) -> bool:
+    if typing.get_origin(annotation) is Annotated:
+        base, *metadata = typing.get_args(annotation)
+        return mark in metadata or _reaches(base, mark, seen)
+    if isinstance(annotation, type) and issubclass(annotation, BaseModel):
+        if annotation in seen:
+            return False
+        seen.add(annotation)
+        return any(_reaches(f.annotation, mark, seen) or mark in f.metadata
+                   for f in annotation.model_fields.values())
+    return any(_reaches(arg, mark, seen) for arg in typing.get_args(annotation))
+
+
+def _members(union: object) -> list[type[BaseModel]]:
+    """The models a (possibly annotated) union of views is made of."""
+    if isinstance(union, type) and issubclass(union, BaseModel):
+        return [union]
+    return [m for arg in typing.get_args(union) for m in _members(arg)]
+
+
+def kinds_carrying(mark: Mark, *unions: object) -> frozenset[str]:
+    """The `kind` of each view in `unions` that can carry `mark` somewhere inside it: which tool
+    results can hold a person's sample names, found by their marks (audit 4, X10)."""
+    return frozenset(str(view.model_fields["kind"].default)
+                     for union in unions for view in _members(union)
+                     if "kind" in view.model_fields and _reaches(view, mark, set()))

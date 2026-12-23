@@ -94,6 +94,8 @@ def read(session_id: str) -> dict:
         except (KeyError, ValueError):
             canvas = None
         selected = decisions.read(row.draft_id)
+        from mendel_agent.builder import BUILDER
+
         flat = record.events(row.conversation_id)
         thread = [{"seq": t.seq, "role": t.role, "state": t.state, "text": t.text,
                    "base_revision": t.base_revision, "at": t.at.isoformat()} for t in turns]
@@ -124,7 +126,7 @@ def read(session_id: str) -> dict:
                       "calls": int(spent[3]),
                       "in_flight": any(t.state == TurnState.PENDING.value for t in turns)},
             "turns": thread,
-            "events": flat,
+            "events": [BUILDER.toolset.shown(e) for e in flat],
             "revocable": decisions.still_current(row.draft_id, [
                 c["revision"] for e in flat if e["kind"] == "card" and e["card"] == "files_changed"
                 for c in e["body"].get("changes", [])]),

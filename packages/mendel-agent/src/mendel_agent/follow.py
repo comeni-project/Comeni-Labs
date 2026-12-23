@@ -24,8 +24,8 @@ def async_redis():
     return Redis.from_url(settings.redis_url, decode_responses=True)
 
 
-def _event(flat: dict) -> str:
-    return f"id: {flat['seq']}\ndata: {json.dumps(flat)}\n\n"
+def _event(flat: dict, shown) -> str:
+    return f"id: {flat['seq']}\ndata: {json.dumps(shown(flat))}\n\n"
 
 
 def _working(conversation_id: str) -> bool:
@@ -33,7 +33,9 @@ def _working(conversation_id: str) -> bool:
 
 
 async def following(conversation_id: str, after: int, redis=None, *, follow: bool = True,
-                    keepalive: float = 15.0) -> AsyncIterator[str]:
+                    keepalive: float = 15.0, shown=lambda event: event) -> AsyncIterator[str]:
+    """`shown` is how the agent's page reads each event: its toolset adds what each tool call is
+    (`Toolset.shown`)."""
     seen = after
     listener = None
     if follow:
@@ -42,7 +44,7 @@ async def following(conversation_id: str, after: int, redis=None, *, follow: boo
     try:
         for flat in await asyncio.to_thread(record.events, conversation_id, seen):
             seen = flat["seq"]
-            yield _event(flat)
+            yield _event(flat, shown)
         busy = await asyncio.to_thread(_working, conversation_id)
         if not busy:
             yield "event: idle\ndata: {}\n\n"
@@ -65,7 +67,7 @@ async def following(conversation_id: str, after: int, redis=None, *, follow: boo
             elif data.get("seq", -1) > seen:
                 seen = data["seq"]
                 busy = data.get("kind") != "turn_end"
-                yield _event(data)
+                yield _event(data, shown)
                 if not busy:
                     yield "event: idle\ndata: {}\n\n"
     finally:

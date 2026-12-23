@@ -16,6 +16,7 @@ from mendel_api.services.data import rule, scan, stored
 from mendel_api.services.data.rule import Fix, Rule
 from pydantic import BaseModel, Field
 
+from mendel_agent import families
 from mendel_agent.tools import Nothing, Tool, ToolContext
 
 
@@ -123,11 +124,18 @@ def apply_fix(ctx: ToolContext, a: ApplyFixArgs) -> TextView:
 
 TOOLS = (
     Tool("read_data", "The person's samples, how files were read, what to check.", Nothing,
-         read_data),
+         read_data,
+         done="Read your data's files", doing="Reading your data's files", family=families.DATA),
     Tool("add_reference", "Choose a reference from read_data's reference_files.",
-         ReferenceArgs, add_reference, writes=True),
+         ReferenceArgs, add_reference, writes=True,
+         done='Added the reference {type_id}',
+         doing='Adding the reference {type_id}', family=families.CHANGE),
     Tool("set_reading_rule", "Read files into samples by a pattern.", RuleArgs, set_reading_rule,
-         writes=True),
+         writes=True,
+         done='Set how your files are read',
+         doing='Setting how your files are read', family=families.CHANGE),
     Tool("apply_fix", "Use a file as a sample's mate, or leave a sample out.", ApplyFixArgs,
-         apply_fix, writes=True),
+         apply_fix, writes=True,
+         done='Applied a fix to your data',
+         doing='Applying a fix to your data', family=families.CHANGE),
 )

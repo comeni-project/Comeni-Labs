@@ -67,9 +67,12 @@ def _conversation(proposal_id: str) -> ForgeConversationView:
                           .order_by(AgentTurn.seq)).all()
         thread = [{"seq": t.seq, "role": t.role, "state": t.state, "text": t.text,
                    "at": t.at.isoformat()} for t in rows]
+    from mendel_agent.forge import FORGE
+
     return ForgeConversationView(conversation_id=talk, mode=mode,
                                  working=conversation.working(turns), version=version,
-                                 turns=thread, events=record.events(talk))
+                                 turns=thread,
+                                 events=[FORGE.toolset.shown(e) for e in record.events(talk)])
 
 
 @router.get("/{proposal_id}/conversation", operation_id="readForgeConversation",
@@ -84,8 +87,11 @@ async def read_conversation(proposal_id: str) -> ForgeConversationView:
             response_class=StreamingResponse)
 async def follow_events(proposal_id: str, after: int = -1,
                         follow_live: bool = True) -> StreamingResponse:
+    from mendel_agent.forge import FORGE
+
     talk = await run_in_threadpool(drafting.conversation_of, proposal_id)
-    return StreamingResponse(follow.following(talk, after, follow=follow_live),
+    return StreamingResponse(follow.following(talk, after, follow=follow_live,
+                                              shown=FORGE.toolset.shown),
                              media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 

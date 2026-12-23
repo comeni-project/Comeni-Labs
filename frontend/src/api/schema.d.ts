@@ -6613,6 +6613,19 @@ export interface components {
             note?: {
                 [key: string]: unknown;
             };
+            /**
+             * Writes
+             * @default false
+             */
+            writes: boolean;
+            /**
+             * @default {
+             *       "name": "other",
+             *       "one": "used a tool",
+             *       "many": "used {n} tools"
+             *     }
+             */
+            family: components["schemas"]["ToolFamily"];
         };
         /** ToolChoice */
         ToolChoice: {
@@ -6626,6 +6639,19 @@ export interface components {
             makes: string[];
             /** Feeds */
             feeds: string[];
+        };
+        /**
+         * ToolFamily
+         * @description What a run of calls of this kind did, in a person's words: *read 3 steps*. `many` holds
+         *     `{n}`; a family said once whatever the count gives the same words twice.
+         */
+        ToolFamily: {
+            /** Name */
+            name: string;
+            /** One */
+            one: string;
+            /** Many */
+            many: string;
         };
         /** ToolResultEvent */
         ToolResultEvent: {
