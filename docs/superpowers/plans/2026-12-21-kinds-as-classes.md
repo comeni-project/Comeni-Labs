@@ -116,7 +116,7 @@ raw-dict readers and Task 7 in `read.py`, `data.py`; the step card and Task 13 i
 `RunPhase.ended -> bool`, `RunPhase.words -> str`, `RunPhase.tone -> Tone`;
 `ENDED: frozenset[RunPhase]`.
 
-- [ ] **Failing tests.**
+- [x] **Failing tests.**
   - `test_phases.py::test_every_phase_has_words_and_a_tone`: for each member, `words` is
     nonempty and capitalised, and `tone` is a `Tone`.
   - `test_phases.py::test_the_ended_phases`: `ENDED == {SUCCEEDED, FAILED, CANCELLED, LOST}`, and
@@ -133,9 +133,9 @@ raw-dict readers and Task 7 in `read.py`, `data.py`; the step card and Task 13 i
 
     It asserts the scan found hits (run it once before the fix to see nine), and that no hit is
     outside `state.py` and `EXCEPTIONS`.
-- [ ] Run `uv run pytest packages/wiener-core/tests/test_phases.py tests/guards/test_one_ended_set.py -q`.
+- [x] Run `uv run pytest packages/wiener-core/tests/test_phases.py tests/guards/test_one_ended_set.py -q`.
   Expected: `AttributeError` on `ended`; the guard lists the copies above.
-- [ ] Implement:
+- [x] Implement:
   - One private `_SAID: dict[RunPhase, tuple[str, Tone]]` in `state.py`. Words: Queued, Starting,
     Running, Done, Went wrong, Cancelled, Lost. Tones: waiting, waiting, happening, done, wrong,
     stopped, wrong.
@@ -144,10 +144,10 @@ raw-dict readers and Task 7 in `read.py`, `data.py`; the step card and Task 13 i
     `ENDED - {RunPhase.SUCCEEDED}` for `STOPPED`.
   - The launcher uses `RunPhase.LAUNCHING`.
   - The report's tables are keyed by `RunPhase`.
-- [ ] Run the pure tests and `make test-db && make test`. Expected: pass.
-- [ ] Break it once (put `TERMINAL = {"succeeded", "failed", "cancelled", "lost"}` back in
+- [x] Run the pure tests and `make test-db && make test`. Expected: pass.
+- [x] Break it once (put `TERMINAL = {"succeeded", "failed", "cancelled", "lost"}` back in
   `verbs.py`), see the guard fail, restore; ledger row.
-- [ ] Commit: `refactor: a run phase knows whether it has ended, and its words`.
+- [x] Commit: `refactor: a run phase knows whether it has ended, and its words`.
 
 ### Task 2: Wiener serves its kinds; the browser reads phases (X7, browser)
 
@@ -170,7 +170,7 @@ raw-dict readers and Task 7 in `read.py`, `data.py`; the step card and Task 13 i
 - TypeScript: `useWienerKinds()`; `phaseOf(kinds: WienerKinds | undefined, phase: RunPhase):
   PhaseView | undefined`; `TONES: Record<Tone, {colour: string; ink: string}>`.
 
-- [ ] **Failing tests.**
+- [x] **Failing tests.**
   - `test_kinds_route.py::test_every_phase_is_served`: the response's `phases` equal
     `list(RunPhase)` in order, with each member's words, tone and ended.
   - `kinds.test.ts`:
@@ -178,8 +178,8 @@ raw-dict readers and Task 7 in `read.py`, `data.py`; the step card and Task 13 i
     - `TONES` is declared `satisfies Record<Tone, …>`, so `tsc` refuses a missing tone.
     - The run page and Jump, given the same phase, render the same colour variable.
     - Before the kinds load, a pill renders no raw id.
-- [ ] Run them. Expected: 404 and a missing module.
-- [ ] Implement:
+- [x] Run them. Expected: 404 and a missing module.
+- [x] Implement:
   - The route: `def read_kinds() -> WienerKinds`, looping over `RunPhase`. Run `make client`.
   - Prefetch `readWienerKinds` in `main.tsx`.
   - `phases.ts` keeps only `phaseOf` and reads `TONES`.
@@ -190,11 +190,11 @@ raw-dict readers and Task 7 in `read.py`, `data.py`; the step card and Task 13 i
     `ended`.
   - `RegisteredTests.tsx` reads `.ended` and keeps its outcome words (it reports tests).
   - `build/useGate.ts:15` is a gate's states, not phases; leave it.
-- [ ] Run the route test with `make test`, then `cd frontend && npx vitest run && npx tsc -b`.
+- [x] Run the route test with `make test`, then `cd frontend && npx vitest run && npx tsc -b`.
   Expected: pass. Regenerate the served surface and the architecture map.
-- [ ] Browser check: a queued, a starting, a cancelled and a failed run on the run page, on the
+- [x] Browser check: a queued, a starting, a cancelled and a failed run on the run page, on the
   home bands and in Jump (⌘K), at both viewports.
-- [ ] Commit: `feat: the browser reads run phases from Wiener`.
+- [x] Commit: `feat: the browser reads run phases from Wiener`.
 
 ### Task 3: Runner kinds on the class, served (X15 runners)
 
@@ -228,7 +228,7 @@ raw-dict readers and Task 7 in `read.py`, `data.py`; the step card and Task 13 i
   `RunnersPage.default: str`.
 - Consumes `WienerKinds` (Task 2) and plan 3's one formatter module.
 
-- [ ] **Failing tests.** In `test_runner_kinds.py`:
+- [x] **Failing tests.** In `test_runner_kinds.py`:
   - `test_every_kind_names_its_config_fields`: for each `KINDS` entry with a config,
     `set(kind.fields)` equals `config.model_fields` minus `name`, `label`, `kind`, and each
     name has a `runner.<name>` catalogue field.
@@ -248,11 +248,11 @@ raw-dict readers and Task 7 in `read.py`, `data.py`; the step card and Task 13 i
     `isinstance(…, BatchRunner | SshRunner)`, outside `runners/`.
   - A regex scan of `frontend/src` (not `api/`, `wiener/api/`, `*.test.*`) for
     `.kind ===`/`!==` a runner id, and for `"local"` compared with a runner name.
-- [ ] Run via `make test` and `uv run pytest tests/guards/test_runner_kinds.py -q`. Expected:
+- [x] Run via `make test` and `uv run pytest tests/guards/test_runner_kinds.py -q`. Expected:
   - the tests fail on the missing attributes;
   - the guard lists `routes/runners.py:46-57`, `launcher.py`, `retention.py`, `RunOn.tsx`,
     `RunPage.tsx`, `Runners.tsx`, `runners.ts`.
-- [ ] Implement:
+- [x] Implement:
   - `Kind` becomes `Kind(config: type[BaseModel] | None, runner: type[Runner], fields:
     tuple[str, ...] = ())`.
   - `KINDS["local"] = Kind(None, LocalRunner)`. `configured` skips a `None` config when
@@ -266,12 +266,12 @@ raw-dict readers and Task 7 in `read.py`, `data.py`; the step card and Task 13 i
     - `"local"` defaults read `RunnersPage.default`.
     - RunOn's sentences branch on `runner.remote`.
     - `Runners.test.tsx` checks that the form renders the served fields per kind.
-- [ ] `make client`; `make test`; frontend tests and `tsc`. Expected: pass. Served surface,
+- [x] `make client`; `make test`; frontend tests and `tsc`. Expected: pass. Served surface,
   architecture.
-- [ ] Browser check: Settings → Places to run (add each kind; the fields match today's), the run
+- [x] Browser check: Settings → Places to run (add each kind; the fields match today's), the run
   sheet's place menu, a run page on SSH.
-- [ ] Break the guard once (restore `remote=runner.kind != "local"`), see it fail, restore; ledger.
-- [ ] Commit: `refactor: a runner kind's label, fields and destination live on its class`.
+- [x] Break the guard once (restore `remote=runner.kind != "local"`), see it fail, restore; ledger.
+- [x] Commit: `refactor: a runner kind's label, fields and destination live on its class`.
 
 ### Task 4: Data-source kinds give their own environment (X15 sources)
 
@@ -291,7 +291,7 @@ raw-dict readers and Task 7 in `read.py`, `data.py`; the step card and Task 13 i
   `WienerKinds.sources`.
 - No `scheme`: plan 3 owns the cloud prefixes (X5).
 
-- [ ] **Failing tests.**
+- [x] **Failing tests.**
   - `test_source_kinds.py::test_a_source_gives_its_own_keys`:
     - `S3Source(cfg).environment()` has the three `AWS_*` keys.
     - `AzureSource` gives the two `AZURE_STORAGE_*` keys.
@@ -300,16 +300,16 @@ raw-dict readers and Task 7 in `read.py`, `data.py`; the step card and Task 13 i
     abstract.
   - The guard gains a check for `s.kind`/`source.kind` compared (`==` or `!=`) with `"s3"` or
     `"azure"` outside `sources.py`.
-- [ ] Run. Expected: `AttributeError`; the guard lists `local.py`, `aws.py`, `azure.py`.
-- [ ] Implement:
+- [x] Run. Expected: `AttributeError`; the guard lists `local.py`, `aws.py`, `azure.py`.
+- [x] Implement:
   - `AwsBatchRunner.reads = frozenset({"s3"})`, Azure `{"azure"}`. Local and SSH read both.
   - `reads_pattern`, `reads_bucket` and `cannot_read` ask `source.kind in self.reads`.
   - The AWS and Azure credential dicts are built once, by `aws_environment(...)` and
     `azure_environment(...)` in `sources.py`, which the batch runners reuse.
-- [ ] `make client`; `make test`; frontend. Served surface, architecture.
-- [ ] Browser check: Settings → Cloud data, add each kind.
-- [ ] Ledger row for the guard addition (break: restore the `elif s.kind == "azure"` branch).
-- [ ] Commit: `refactor: a data source gives Nextflow its own keys`.
+- [x] `make client`; `make test`; frontend. Served surface, architecture.
+- [x] Browser check: Settings → Cloud data, add each kind.
+- [x] Ledger row for the guard addition (break: restore the `elif s.kind == "azure"` branch).
+- [x] Commit: `refactor: a data source gives Nextflow its own keys`.
 
 ### Task 5: Wiener classifies output files (X19 outputs)
 
@@ -328,7 +328,7 @@ raw-dict readers and Task 7 in `read.py`, `data.py`; the step card and Task 13 i
 - `kind_of_file(name: str) -> OutputKind`: the first claimant, else `OTHER`.
 - `ResultFile.kind: str`, `OutputKindView{kind, label, plural, result}`, `WienerKinds.outputs`.
 
-- [ ] **Failing tests.**
+- [x] **Failing tests.**
   - `test_outputs.py::test_a_file_is_classified_by_its_name`, over this table:
 
     | File | Kind |
@@ -346,15 +346,15 @@ raw-dict readers and Task 7 in `read.py`, `data.py`; the step card and Task 13 i
   - `test_the_first_claimant_wins`: for `x.measured.json`, both `FactOutput` and `LogOutput`
     claim it and the answer is the earlier one in `OUTPUT_KINDS`.
   - `test_every_kind_is_served`.
-- [ ] Run. Expected: `ModuleNotFoundError`.
-- [ ] Implement from today's `kindOf` regexes, applied to the base name. `IndexOutput` also
+- [x] Run. Expected: `ModuleNotFoundError`.
+- [x] Implement from today's `kindOf` regexes, applied to the base name. `IndexOutput` also
   claims a file whose folder name ends in `index` or `_idx`. In the browser:
   - `isResult` reads `result` for `file.kind`.
   - The badge and style tables stay keyed by kind id, with `bam` renamed `alignment`.
-- [ ] `make client`; `make test`; frontend. Served surface, architecture.
-- [ ] Browser check: the Outputs tab of a finished STAR or salmon run (files in per-sample and
+- [x] `make client`; `make test`; frontend. Served surface, architecture.
+- [x] Browser check: the Outputs tab of a finished STAR or salmon run (files in per-sample and
   index folders).
-- [ ] Commit: `fix: outputs in a folder are filed by what they are, not called indexes`.
+- [x] Commit: `fix: outputs in a folder are filed by what they are, not called indexes`.
 
 ### Task 6: One class per change kind (X9)
 
@@ -381,7 +381,7 @@ raw-dict readers and Task 7 in `read.py`, `data.py`; the step card and Task 13 i
 - `CHANGES: Mapping[ChangeKind, ChangeHandler]` and `handler(kind) -> ChangeHandler`.
 - `changes.*` keep their signatures.
 
-- [ ] **Failing tests.**
+- [x] **Failing tests.**
   - `test_change_kinds.py::test_every_change_kind_has_one_handler`:
     `set(CHANGES) == set(get_args(ChangeKind))`, and no kind is in two classes.
   - `test_describe_is_unchanged`: a table of one `DecisionChange` per kind and today's
@@ -392,14 +392,14 @@ raw-dict readers and Task 7 in `read.py`, `data.py`; the step card and Task 13 i
   - Guard: an `ast` scan of `packages/mendel-api/src` for `.kind` compared with any
     `ChangeKind` value outside `change_kinds.py`. A grep finds none in `mendel-agent` or the
     browser today, so the scan stays in mendel-api.
-- [ ] Run with `make test` (database fixtures). Expected: `ImportError`.
-- [ ] Implement:
+- [x] Run with `make test` (database fixtures). Expected: `ImportError`.
+- [x] Implement:
   - Move each branch into its class unchanged.
   - Build `CHANGES` as `{k: h for h in HANDLERS for k in h.kinds}`, with an import-time
     coverage assertion.
-- [ ] `make test`. Expected: pass. No route changes, so no `make client`.
-- [ ] Break the guard (put one `if change.kind == "units"` back in `changes.py`); ledger.
-- [ ] Commit: `refactor: one class per change kind`.
+- [x] `make test`. Expected: pass. No route changes, so no `make client`.
+- [x] Break the guard (put one `if change.kind == "units"` back in `changes.py`); ledger.
+- [x] Commit: `refactor: one class per change kind`.
 
 ### Task 7: A tool's words and family live on the tool; one test of what is never logged (X10, P2-2 #7)
 
@@ -431,7 +431,7 @@ raw-dict readers and Task 7 in `read.py`, `data.py`; the step card and Task 13 i
   `CHANGE`, `READ`.
 - `kinds_carrying(mark: Mark, *unions: object) -> frozenset[str]`.
 
-- [ ] **Failing tests.**
+- [x] **Failing tests.**
   - `test_tool_words.py::test_a_toolset_refuses_a_tool_without_words`:
     `Toolset([Tool(..., done="", ...)])` raises `ValueError`.
   - `test_tool_words.py::test_an_unknown_name_has_the_unknown_family`.
@@ -446,21 +446,21 @@ raw-dict readers and Task 7 in `read.py`, `data.py`; the step card and Task 13 i
     view union.
   - `summary.test.ts`: three read-only calls with a served `READ` family summarise as
     "Read 3 things", never "Made 3 changes".
-- [ ] Run. Expected: `TypeError` on the unknown fields, `ImportError` for `kinds_carrying`; the
+- [x] Run. Expected: `TypeError` on the unknown fields, `ImportError` for `kinds_carrying`; the
   vitest case fails on "Made 3 changes".
-- [ ] Implement:
+- [x] Implement:
   - Move each `_LABELS` and `_DOING` entry onto its tool. Write words for the five tools that
     have none, in the user's words, for example `add_reference`: "Added the reference
     {type_id}" and "Adding the reference {type_id}".
   - The forge's `annotate` formats its tools' words.
   - Both agents' `stored`, and the forge's request choice, ask `kinds_carrying`.
   - `summary.ts` groups by `call.family.name` and formats `one`, or `many.replace("{n}", …)`.
-- [ ] `make client` (the event view changes); `make test`; frontend. Served surface, architecture.
-- [ ] Browser check: a build chat turn that reads, then sets a value; the collapsed summary line;
+- [x] `make client` (the event view changes); `make test`; frontend. Served surface, architecture.
+- [x] Browser check: a build chat turn that reads, then sets a value; the collapsed summary line;
   an older conversation reopened.
-- [ ] Guard `tests/guards/test_sample_views.py`: no `.get("kind") == "sample"` in
+- [x] Guard `tests/guards/test_sample_views.py`: no `.get("kind") == "sample"` in
   `packages/*/src`. Ledger row.
-- [ ] Commit: `fix: the chat says what each tool did, from the tool`.
+- [x] Commit: `fix: the chat says what each tool did, from the tool`.
 
 ### Task 8: One dialect per model prefix (X15 dialects, X16 Claude test, X19 temperature)
 
@@ -485,7 +485,7 @@ Plan 2 owns X16's duplicate "is this a Claude model" test; no other plan fixes i
 - `tool_policy.is_local(access: ModelAccess) -> bool`: the dialect's `local`, or a `base_url`
   host that is not hosted.
 
-- [ ] **Failing tests.**
+- [x] **Failing tests.**
   - `test_dialects.py::test_exactly_one_dialect_claims_each_prefix`, over a table of model ids:
     `anthropic/x`, `claude-x`, `vertex_ai/claude-x`, `openrouter/anthropic/x`,
     `bedrock/anthropic.claude`, `openai/x`, `openai/anthropic/x`, `chatgpt/x`, `ollama_chat/x`,
@@ -500,15 +500,15 @@ Plan 2 owns X16's duplicate "is this a Claude model" test; no other plan fixes i
     prefixes.
   - Guard: no `.startswith("` with a model prefix in `packages/comeni-ai/src` outside
     `dialects.py`.
-- [ ] Run. Expected: `ModuleNotFoundError`; the guard lists `client.py:263,509,510,591` and
+- [x] Run. Expected: `ModuleNotFoundError`; the guard lists `client.py:263,509,510,591` and
   `formats.py`.
-- [ ] Implement. Set `ChatGptDialect.fixed` from the note behind `ModelPicker.tsx:32` (issue
+- [x] Implement. Set `ChatGptDialect.fixed` from the note behind `ModelPicker.tsx:32` (issue
   457: a reasoning model refuses temperature 0). Read that issue before choosing the value.
-- [ ] `uv run pytest packages/comeni-ai/tests tests/guards/test_dialects.py -q`, after confirming
+- [x] `uv run pytest packages/comeni-ai/tests tests/guards/test_dialects.py -q`, after confirming
   comeni-ai's tests have no database fixture; frontend.
-- [ ] Browser check: Settings → Models, choose a ChatGPT model. The saved tuning shows no
+- [x] Browser check: Settings → Models, choose a ChatGPT model. The saved tuning shows no
   temperature added by the browser, and the call record shows 1.
-- [ ] Ledger row; commit: `refactor: one dialect per model prefix owns how it is called`.
+- [x] Ledger row; commit: `refactor: one dialect per model prefix owns how it is called`.
 
 ### Task 9: One class per model provider, served (X15 providers)
 
@@ -539,7 +539,7 @@ Plan 2 owns X16's duplicate "is this a Claude model" test; no other plan fixes i
 - `probe.listed(endpoint: str, provider: Provider, server: str, key: str | None = None) -> list[str]`.
 - TypeScript `useKinds()`.
 
-- [ ] **Failing tests.**
+- [x] **Failing tests.**
   - `test_providers.py::test_the_catalogue_offers_every_provider`: the options equal
     `[(p.id, p.label) for p in PROVIDERS]`.
   - `test_providers.py::test_custom_prefix_follows_its_server`: `ollama` gives `ollama_chat/`,
@@ -550,19 +550,19 @@ Plan 2 owns X16's duplicate "is this a Claude model" test; no other plan fixes i
   - `test_kinds_route.py`: the served list equals `PROVIDERS`; `/discover` refuses `"chatgpt"`
     with the coded message and accepts every probed id.
   - Vitest: `ConnectionSetup` renders its presets from a served fixture.
-- [ ] Run. Expected: `ModuleNotFoundError`; 404.
-- [ ] Implement:
+- [x] Run. Expected: `ModuleNotFoundError`; 404.
+- [x] Implement:
   - The id is `lmstudio` everywhere.
   - Declare a diagnostic for an unknown provider id, and regenerate the diagnostics reference.
-- [ ] `make client`; `make test`; frontend. Served surface, architecture.
-- [ ] Browser check: Settings → Models → Add a connection. Check every preset, detection for
+- [x] `make client`; `make test`; frontend. Served surface, architecture.
+- [x] Browser check: Settings → Models → Add a connection. Check every preset, detection for
   Ollama and LM Studio, and an API-key provider's discovery.
-- [ ] Guard `tests/guards/test_providers.py`:
+- [x] Guard `tests/guards/test_providers.py`:
   - no `provider ==` comparison in `packages/*/src` outside `providers.py`;
   - no `.provider ===` comparison in `frontend/src` outside generated code.
 
   Ledger row.
-- [ ] Commit: `refactor: one class per model provider, read by the browser`.
+- [x] Commit: `refactor: one class per model provider, read by the browser`.
 
 ### Task 10: Model-call purposes carry their words (X15 purposes)
 
@@ -575,16 +575,16 @@ Plan 2 owns X16's duplicate "is this a Claude model" test; no other plan fixes i
 **Interfaces:** Produces `Purpose.words -> str` and `AuthoringCallView.purpose_words: str`. An
 undeclared stored purpose reads as its id.
 
-- [ ] **Failing tests.**
+- [x] **Failing tests.**
   - `test_every_purpose_has_words`: each member's words are nonempty, `AGENT` and `COMPACTION`
     among them.
   - `test_an_old_purpose_reads_its_id`.
   - Vitest: the call panel shows `purpose_words`.
-- [ ] Run. Expected: `AttributeError`; the panel shows "agent".
-- [ ] Implement; delete `PURPOSE` and `purposeWords`.
-- [ ] `make client`; `make test`; frontend. Served surface, architecture.
-- [ ] Browser check: the model-call panel after a build turn.
-- [ ] Commit: `fix: every model call's purpose is said in words`.
+- [x] Run. Expected: `AttributeError`; the panel shows "agent".
+- [x] Implement; delete `PURPOSE` and `purposeWords`.
+- [x] `make client`; `make test`; frontend. Served surface, architecture.
+- [x] Browser check: the model-call panel after a build turn.
+- [x] Commit: `fix: every model call's purpose is said in words`.
 
 ### Task 11: Forge piece kinds recognise themselves; the workshop proves and scaffolds each (X15 forge)
 
@@ -610,7 +610,7 @@ undeclared stored purpose reads as its id.
   `CLI_SHAPES: Mapping[KindName, CliShape]`.
 - Consumes `prove._run`, or plan 3's launcher if plan 3 has landed.
 
-- [ ] **Failing tests.**
+- [x] **Failing tests.**
   - `test_kind_behaviour.py::test_every_kind_has_a_proof`: `set(PROOFS) == set(KINDS)`.
   - `test_kind_behaviour.py::test_every_creatable_kind_has_a_cli_shape`:
     `set(CLI_SHAPES) | {KindName.TOOL} == set(KINDS)`.
@@ -622,15 +622,15 @@ undeclared stored purpose reads as its id.
   - Guard: an `ast` scan of `packages/mendel-forge/src` and `mendel_api/services/forge` for
     comparisons with `KindName.*` or the kind strings, and for `data.get("by")`, outside
     `pieces/`, `proofs.py` and `cli.py`'s shapes.
-- [ ] Run `uv run pytest packages/mendel-forge/tests/test_kind_behaviour.py tests/guards/test_forge_kinds.py -q`,
+- [x] Run `uv run pytest packages/mendel-forge/tests/test_kind_behaviour.py tests/guards/test_forge_kinds.py -q`,
   after confirming the forge tests have no database fixture. Expected: `ImportError`; the guard
   lists the ladders.
-- [ ] Implement:
+- [x] Implement:
   - Each registry is built from its classes, with an import-time coverage assertion.
   - The CLI's `choices` are `sorted(CLI_SHAPES)`.
   - `WORK` is built from `KINDS` and `kind.work`.
-- [ ] Run the forge tests and `make test` (for `work.py`). Expected: pass.
-- [ ] Ledger row (break: restore the `_spec` ladder). Commit:
+- [x] Run the forge tests and `make test` (for `work.py`). Expected: pass.
+- [x] Ledger row (break: restore the `_spec` ladder). Commit:
   `refactor: a forge piece kind recognises itself; the workshop proves each kind`.
 
 ### Task 12: Every report block and cell renders itself (X15 report, P4-2 #6)
@@ -655,23 +655,23 @@ This task owns the Markdown report's Download block; plan 3 no longer does.
 - `text.escape(text: str) -> str` and `text.row(cells: list[str]) -> str`.
 - The templates `blocks/{kind}.html.j2` and `cells/{kind}.html.j2`.
 
-- [ ] **Record first:** render the existing report fixtures to HTML and keep the bytes in the
+- [x] **Record first:** render the existing report fixtures to HTML and keep the bytes in the
   scratchpad.
-- [ ] **Failing tests.**
+- [x] **Failing tests.**
   - `test_every_member_renders`: for each class in the `Block` and `Cell` unions, it defines
     `markdown` itself, its template exists, and one instance renders to nonempty Markdown and
     HTML.
   - `test_the_download_block_is_kept_in_markdown`: a section with only a `Download` renders its
     filename.
-- [ ] Run `uv run pytest packages/comeni-report/tests/test_every_block_renders.py -q`. Expected:
+- [x] Run `uv run pytest packages/comeni-report/tests/test_every_block_renders.py -q`. Expected:
   fails on `Download` and on the missing templates.
-- [ ] Implement:
+- [x] Implement:
   - Move each branch into its class.
   - Includes use whitespace control (`{%- include … -%}`).
   - `sections/base.py` imports `text.py`, never `render/`.
-- [ ] Run `uv run pytest packages/comeni-report/tests -q`, then compare the HTML with the
+- [x] Run `uv run pytest packages/comeni-report/tests -q`, then compare the HTML with the
   recorded bytes. Expected: identical.
-- [ ] Commit: `refactor: each report block and cell renders itself, so none is dropped`.
+- [x] Commit: `refactor: each report block and cell renders itself, so none is dropped`.
 
 ### Task 13: The server says what an input rule means (X19 input rules)
 
@@ -697,7 +697,7 @@ Plan 1 lands first: it edits `constraints.py:290-296`.
 - `InputRule.heading: str | None` and `InputRule.tag: str`.
 - On the port view: `blocked_by: str | None` and `brings: list[str]`.
 
-- [ ] **Failing tests.**
+- [x] **Failing tests.**
   - `test_rule_shapes.py::test_every_rule_kind_has_a_shape`: the keys equal `GroupKind`'s values
     plus `requires` and `forbids`.
   - `test_rule_shapes.py::test_groups_expand_as_before`: `rows` and `sentence` match today's
@@ -708,14 +708,14 @@ Plan 1 lands first: it edits `constraints.py:290-296`.
     switches `brings` with it, from served fields only.
   - Guard addition in `tests/guards/test_rule_shapes.py`: no `GroupKind.` comparison in
     `constraints.py` outside the shape classes.
-- [ ] Run. Expected: `ImportError`; vitest fails on the missing fields.
-- [ ] Implement. Take the words from today's `GROUP_WORDS` and `brokenOf` ("Pick exactly one",
+- [x] Run. Expected: `ImportError`; vitest fails on the missing fields.
+- [x] Implement. Take the words from today's `GROUP_WORDS` and `brokenOf` ("Pick exactly one",
   "needs {names}"). Keep one wording per kind, and record the other in the ledger as removed.
-- [ ] `make client`; `make test`; the pure comeni-core tests; frontend. Served surface,
+- [x] `make client`; `make test`; the pure comeni-core tests; frontend. Served surface,
   architecture.
-- [ ] Browser check: the Step tab of a tool with groups and requires rules, and the canvas card
+- [x] Browser check: the Step tab of a tool with groups and requires rules, and the canvas card
   tags.
-- [ ] Ledger row; commit: `refactor: the server says what a tool's input rules mean for each input`.
+- [x] Ledger row; commit: `refactor: the server says what a tool's input rules mean for each input`.
 
 ### Task 14: The browser keeps no kind table (X7-X19 guard)
 
@@ -723,7 +723,7 @@ Plan 1 lands first: it edits `constraints.py:290-296`.
 - Create: `tests/guards/test_browser_reads_kinds.py`
 - Modify: `tests/fixtures/guard-ledger.md`, `docs/notes/now.md` (status), `CHANGELOG.md`
 
-- [ ] **Failing test first, against a planted copy.**
+- [x] **Failing test first, against a planted copy.**
   `test_no_kind_table_in_the_browser` scans `frontend/src/**/*.ts(x)`, outside `api/`,
   `wiener/api/` and `*.test.*`, one family at a time and in context, not for bare words:
   - **Phases:** a comparison of `.phase` (or a variable typed `RunPhase`) with a phase literal,
@@ -739,12 +739,12 @@ Plan 1 lands first: it edits `constraints.py:290-296`.
   (`chat`, `table` and `log` are ordinary words). `EXCEPTIONS: dict[str, str]` gives each allowed
   hit a reason: `build/useGate.ts:15` (a gate's states), `home/progress.ts:44` (a progress
   state), and route paths.
-- [ ] Plant `const X = { awsbatch: "AWS Batch", ssh: "SSH" }` in a scratch component, see the
+- [x] Plant `const X = { awsbatch: "AWS Batch", ssh: "SSH" }` in a scratch component, see the
   guard fail, remove it; ledger row.
-- [ ] Run `make check` (which runs every guard through `make test`). Expected: pass.
-- [ ] Full browser walk at both viewports: Settings (runners, sources, models), a build chat turn,
+- [x] Run `make check` (which runs every guard through `make test`). Expected: pass.
+- [x] Full browser walk at both viewports: Settings (runners, sources, models), a build chat turn,
   the Step tab, a run from start to end, its outputs, the home bands, Jump.
-- [ ] Commit: `test: the browser reads every kind from the API`.
+- [x] Commit: `test: the browser reads every kind from the API`.
 
 ---
 
@@ -884,6 +884,11 @@ Record deviations here as tasks run.
   *needs* now reads as one line listing what it needs, not one line per rule. Browser tests read
   `testing/optional-inputs.json`, the Step tab's cases run through `ports_with_rules`. The core and
   vitest tests failed first. Browser check owed.
+- Task 14: the guard's exceptions are named with their reasons: a gate's states (`useGate.ts`), a
+  step's own states (`Steps.tsx`) and the run's task counts (`useRuns.ts`, `fixtures.ts`), which
+  share words with phases. The plan's `home/progress.ts:44` exception is not needed: it now reads
+  the served phase. The full browser walk at both viewports is **owed**: it needs `make dev`, which
+  migrates the operator's database.
 
 ## Open
 

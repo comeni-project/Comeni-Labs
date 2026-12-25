@@ -122,6 +122,14 @@ calls as a structure `55357873`; X15's building part: measured-fact kinds `e1f37
 (plan 2), the browser reading a whole number with `Number()` (needs the API to publish each fact
 kind's wording), and the two "is this Claude" tests in X16 (plan 2).
 
+**Fixed by plan 2** ([kinds as classes](../superpowers/plans/2026-12-21-kinds-as-classes.md),
+2026-12-25): X7 run phases `f506cf18`, `b1b42583`; X15 runners `4d72c3f6`, data sources `f65af734`,
+model dialects `6e5e6315`, providers `fa3a3e26`, purposes `8cc4f693`, forge pieces `07655a3a`,
+report blocks `6cbeb60f`; X16's "is this Claude" test `6e5e6315`; X19 output files `1c2d56e2`,
+input rules `aa12dac3`; X9 change kinds `35d154b2`; X10 tool words `42e625c6`; the browser guard
+`tests/guards/test_browser_reads_kinds.py`. Still open: the browser reading a whole number with
+`Number()`, and the learned-rules page reading conditions itself (plan 1's review).
+
 **Not reached** by any agent: comeni-flow, mendel-authoring beyond `intent.py`, comeni-vendor,
 `conversation.py` and `mcp.py`, the forge's proposals, Wiener's terminal and SSH session, most of
 `tools/` and `ops/`. Agents reported spending about 88k tokens each (883k in all).

@@ -108,6 +108,32 @@ unchanged.
   exported once, when it truly ends. A launching run is recorded the same way.
 - **Demo runs are replayed through Wiener's own fold** instead of written in SQL.
 
+### comeni-ai
+
+- A ChatGPT model is always called at temperature 1, which its reasoning models need; the settings
+  page no longer adds it. Claude reached through another provider's ids is marked for the prompt
+  cache on every path.
+
+### mendel-agent
+
+- **The chat says what each tool did, from the tool.** A run of reads is never summed up as changes,
+  and five tools that had no words now say what they did.
+
+### frontend
+
+- **Run phases, places to run, cloud data kinds, model providers and output kinds come from the
+  servers.** A queued run is drawn the same colour everywhere, a starting run reads *Starting*, and
+  the command palette shows a run's words, not its id.
+- **Outputs in a folder are filed by what they are.** A sample's BAM under `sample1/` is an
+  alignment, not an index.
+- Every model call in the call panel says what it was for; an agent's calls read *working on your
+  pipeline*, not *agent*.
+- The Step tab and the step cards read what a tool's input rules mean from the server.
+
+### comeni-report
+
+- The Markdown report names the saved pipeline file, which it used to drop.
+
 ### Upgrading
 
 - Databases are migrated when the app starts, and cannot be moved back to 0.0.4. Back them up first.
