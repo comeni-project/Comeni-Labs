@@ -10,6 +10,7 @@ from typing import Annotated, Literal, Protocol
 from pydantic import BaseModel, ConfigDict, Field
 
 from comeni_report.facts import ReportFacts
+from comeni_report.text import escape, row
 
 _FROZEN = ConfigDict(extra="forbid", frozen=True)
 
@@ -19,6 +20,9 @@ class Text(BaseModel):
     kind: Literal["text"] = "text"
     text: str
 
+    def markdown(self) -> str:
+        return escape(self.text)
+
 
 class Link(BaseModel):
     model_config = _FROZEN
@@ -26,11 +30,17 @@ class Link(BaseModel):
     text: str
     href: str
 
+    def markdown(self) -> str:
+        return f"[{escape(self.text)}]({self.href})"
+
 
 class Code(BaseModel):
     model_config = _FROZEN
     kind: Literal["code"] = "code"
     text: str
+
+    def markdown(self) -> str:
+        return f"`{escape(self.text)}`"
 
 
 class Badge(BaseModel):
@@ -40,6 +50,9 @@ class Badge(BaseModel):
     kind: Literal["badge"] = "badge"
     text: str
     tone: str
+
+    def markdown(self) -> str:
+        return escape(self.text)
 
 
 Cell = Annotated[Text | Link | Code | Badge, Field(discriminator="kind")]
@@ -52,11 +65,17 @@ class Paragraph(BaseModel):
     copyable: bool = False
     """Offer a copy button (the methods paragraph)."""
 
+    def markdown(self) -> list[str]:
+        return [escape(self.text), ""]
+
 
 class Subheading(BaseModel):
     model_config = _FROZEN
     kind: Literal["subheading"] = "subheading"
     text: str
+
+    def markdown(self) -> list[str]:
+        return [f"### {escape(self.text)}", ""]
 
 
 class Items(BaseModel):
@@ -64,6 +83,10 @@ class Items(BaseModel):
     kind: Literal["items"] = "items"
     items: list[list[Cell]]
     numbered: bool = False
+
+    def markdown(self) -> list[str]:
+        marker = "1." if self.numbered else "-"
+        return [f"{marker} " + " ".join(c.markdown() for c in item) for item in self.items] + [""]
 
 
 class Table(BaseModel):
@@ -74,6 +97,11 @@ class Table(BaseModel):
     head: list[str]
     rows: list[list[Cell]]
 
+    def markdown(self) -> list[str]:
+        return [f"**Table {self.number}.** {escape(self.caption)}", "", row(self.head),
+                row(["---"] * len(self.head)),
+                *[row([c.markdown() for c in cells]) for cells in self.rows], ""]
+
 
 class Figure(BaseModel):
     model_config = _FROZEN
@@ -83,6 +111,10 @@ class Figure(BaseModel):
     svg: str
     """Inline SVG, built by the section from plain numbers and escaped labels."""
 
+    def markdown(self) -> list[str]:
+        return [f"**Figure {self.number}.** {escape(self.caption)} "
+                "(The diagram is in the HTML report.)", ""]
+
 
 class Definitions(BaseModel):
     """Terms defined where they first appear."""
@@ -90,6 +122,9 @@ class Definitions(BaseModel):
     model_config = _FROZEN
     kind: Literal["definitions"] = "definitions"
     terms: list[tuple[str, str]]
+
+    def markdown(self) -> list[str]:
+        return [f"- **{escape(t)}**: {escape(m)}" for t, m in self.terms] + [""]
 
 
 class Download(BaseModel):
@@ -99,6 +134,11 @@ class Download(BaseModel):
     filename: str
     mime: str
     text: str
+
+    def markdown(self) -> list[str]:
+        """The file is not pasted into Markdown; it is named, and is in the HTML report."""
+        return [f"**{escape(self.label)}:** `{escape(self.filename)}` is attached to the HTML "
+                "report.", ""]
 
 
 Block = Annotated[Paragraph | Subheading | Items | Table | Figure | Definitions | Download,

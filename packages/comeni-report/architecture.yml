@@ -8,7 +8,7 @@ components:
   facts:
     title: Facts
     description: Everything the report states, worked out once, with internal ideas in plain words.
-    modules: [comeni_report.facts, comeni_report.wording]
+    modules: [comeni_report.facts, comeni_report.wording, comeni_report.text]
   sections:
     title: Sections
     description: One class per heading; each says what it has to say, or nothing, and numbers its tables.

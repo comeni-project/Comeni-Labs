@@ -338,7 +338,7 @@ model {
             color shared
           }
           metadata {
-            modules 'comeni_report.facts, comeni_report.wording'
+            modules 'comeni_report.facts, comeni_report.wording, comeni_report.text'
           }
         }
         sections = component 'Sections' {

@@ -159,6 +159,8 @@ This pipeline was built with Comeni 0.0.3. Every tool runs in the container list
 
 The saved pipeline is attached to this page. Open it in Comeni to look at it, change it, or run it again.
 
+**Download the saved pipeline (pipeline.yml):** `pipeline.yml` is attached to the HTML report.
+
 ## A note on use
 
 Curated tools are reference material for a laboratory to validate. This pipeline is not a validated clinical test.

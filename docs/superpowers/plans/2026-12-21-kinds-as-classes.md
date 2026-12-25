@@ -868,6 +868,13 @@ Record deviations here as tasks run.
   `services/forge/proposals.py` the guard found that the plan did not list. The spec test holds
   the three specs recorded from the old `_spec`. The kind tests failed first on the missing
   module; the guard was written after the fix.
+- Task 12: The record-first step is met by the existing golden files: `example.html` came out
+  byte-identical, and `example.md` gained only the Download line it had been dropping. Ruling: the
+  Markdown Download names the file and says it is attached to the HTML report (the file itself is
+  not pasted). Ruling: the plan's two leads (`facts.py:260`, `sections/settings.py:14`) compare the
+  report's own decision kinds, `tool` and `setting`, which are not `DecisionKind` members
+  (`param`, `producer`, `source`, `fact`); left as they are. The block test failed first (12
+  cases).
 
 ## Open
 
