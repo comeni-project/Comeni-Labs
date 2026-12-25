@@ -68,6 +68,7 @@ components:
     description: The loaded registry, what a person can pick from it, and following its releases.
     modules:
       - mendel_api.routes.registry
+      - mendel_api.routes.kinds
       - mendel_api.services.registry
       - mendel_api.services.declared
       - mendel_api.services.registry_choices

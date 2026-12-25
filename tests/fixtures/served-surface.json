@@ -286,6 +286,11 @@
    "registryHealth"
   ],
   [
+   "GET",
+   "/api/kinds",
+   "readKinds"
+  ],
+  [
    "MOUNT",
    "/api/mcp",
    null

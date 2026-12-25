@@ -31,6 +31,8 @@ def test_every_operation_is_named_by_hand():
     got = {(p, m): op.get("operationId") for p, m, op in _operations(_schema())}
     assert got == {
         ("/api/registry/types/{id}", "get"): "lookupType",
+        # Mendel's kinds, served for the browser (audit 4, X15).
+        ("/api/kinds", "get"): "readKinds",
         # The tier vocabulary, served rather than retyped into an interface.
         ("/api/registry/tiers", "get"): "listTiers",
         # What a person can pick from (the registry redesign).

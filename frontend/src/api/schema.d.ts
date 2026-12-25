@@ -162,6 +162,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/kinds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mendel's kinds and their words */
+        get: operations["readKinds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tool-tests": {
         parameters: {
             query?: never;
@@ -3230,9 +3247,8 @@ export interface components {
             /**
              * Provider
              * @default custom
-             * @enum {string}
              */
-            provider: "custom" | "ollama" | "lmstudio" | "openai" | "anthropic" | "gemini" | "openrouter";
+            provider: string;
             /** Endpoint */
             endpoint: string;
             /** Key */
@@ -4570,11 +4586,8 @@ export interface components {
         Level: "illegal" | "unmet" | "advisory";
         /** LocalProvider */
         LocalProvider: {
-            /**
-             * Provider
-             * @enum {string}
-             */
-            provider: "ollama" | "lmstudio";
+            /** Provider */
+            provider: string;
         };
         /**
          * Looks
@@ -4707,6 +4720,11 @@ export interface components {
             runs: ("server" | "pipeline")[];
             /** Trusted */
             trusted: boolean;
+        };
+        /** MendelKinds */
+        MendelKinds: {
+            /** Providers */
+            providers: components["schemas"]["ProviderView"][];
         };
         /** Menu */
         Menu: {
@@ -5505,6 +5523,38 @@ export interface components {
             by_person: number;
             /** By Model */
             by_model: number;
+        };
+        /**
+         * ProviderView
+         * @description A provider a person can connect, as the setup form offers it.
+         */
+        ProviderView: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Category */
+            category: string;
+            /** Mark */
+            mark: string;
+            /** Server */
+            server: string;
+            /** Endpoint */
+            endpoint: string;
+            /** Detail */
+            detail: string;
+            /** Docs */
+            docs: string;
+            /** Key Url */
+            key_url: string;
+            /** Prefix */
+            prefix: string;
+            /** Probed */
+            probed: boolean;
+            /** Detects */
+            detects: boolean;
+            /** Custom */
+            custom: boolean;
         };
         /** PublishForgeProposal */
         PublishForgeProposal: {
@@ -7171,6 +7221,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    readKinds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MendelKinds"];
                 };
             };
         };

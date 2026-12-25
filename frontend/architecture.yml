@@ -58,7 +58,7 @@ components:
   ui:
     title: Shared UI
     description: Buttons, tables and the other pieces every page uses.
-    paths: [frontend/src/ui, frontend/src/format.ts]
+    paths: [frontend/src/ui, frontend/src/format.ts, frontend/src/kinds.ts]
     crosscutting: true
   test_support:
     title: Test setup

@@ -1,6 +1,7 @@
 """Canonical settings catalogue grouped into Mendel- and Wiener-served sections."""
 
 from comeni_core.settings.declare import FROM_ENV, EnvItem, Setting, Where
+from comeni_core.settings.providers import PROVIDERS
 from comeni_core.settings.reasons import Designed, ReadOnlyHere
 from comeni_core.settings.retention import CHOICES, WHEN_IT_ENDS
 from comeni_core.settings.sections import Catalogue, Section
@@ -91,10 +92,7 @@ CONNECTIONS = Setting.collection(
         Setting.choice(
             key="connection.provider", label="Provider",
             help="The provider used for setup, model discovery, and authentication.",
-            options=[("custom", "Custom"), ("ollama", "Ollama"), ("lmstudio", "LM Studio"),
-                     ("openai", "OpenAI API"), ("anthropic", "Anthropic API"),
-                     ("gemini", "Google Gemini"), ("openrouter", "OpenRouter"),
-                     ("chatgpt", "ChatGPT subscription")],
+            options=[(p.id, p.label) for p in PROVIDERS],
             default="custom",
         ),
         Setting.text(

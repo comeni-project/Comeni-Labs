@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import { ConnectionSetup, type SetupResult } from "./ConnectionSetup";
 import { Badge } from "./parts";
+import { useKinds } from "../kinds";
 import { primaryButton, providerOf, secondaryButton, type Connection } from "./providers";
 import { listModels } from "./useAction";
 import { useWrite, type Entry, type Menu } from "./usePreferences";
@@ -72,18 +73,18 @@ export function ModelConnections({ entry, menu }: { entry: Entry; menu?: Menu })
 function ConnectionCard({ record, disabled, onEdit, onRemove }: {
   record: Connection; disabled: boolean; onEdit: () => void; onRemove: () => Promise<void>;
 }) {
-  const provider = providerOf(record);
+  const provider = providerOf(useKinds().data?.providers ?? [], record);
   const [confirm, setConfirm] = useState(false);
   const check = useMutation({ mutationFn: () => listModels("models.connections", record.name) });
   const key = typeof record.key === "object" ? record.key : null;
   return (
     <div className="connection-record">
       <div className="flex flex-wrap items-center gap-3">
-        <span className="provider-monogram" aria-hidden>{provider.mark}</span>
+        <span className="provider-monogram" aria-hidden>{provider?.mark}</span>
         <div className="flex-1 min-w-0">
           <div className="flex flex-wrap items-center gap-2"><strong className="text-body">{record.name}</strong>
             {record.locked && <Badge>Pinned by .env</Badge>}</div>
-          <p className="m-0 text-secondary text-ink-3 break-all">{record.provider && record.provider !== "custom" ? provider.name : record.server === "hosted" ? "Hosted provider" : provider.name}
+          <p className="m-0 text-secondary text-ink-3 break-all">{record.provider && !provider?.custom ? provider?.label : record.server === "hosted" ? "Hosted provider" : provider?.label}
             {record.endpoint ? ` · ${record.endpoint}` : ""}{key?.set ? ` · key ending ${key.last4 ?? "••••"}` : ""}</p>
         </div>
         <div className="flex flex-wrap gap-2">

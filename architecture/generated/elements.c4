@@ -939,7 +939,7 @@ model {
             color shared
           }
           metadata {
-            modules 'frontend/src/ui, frontend/src/format.ts'
+            modules 'frontend/src/ui, frontend/src/format.ts, frontend/src/kinds.ts'
           }
         }
         test_support = component 'Test setup' {
@@ -1091,7 +1091,7 @@ model {
             color forge
           }
           metadata {
-            modules 'mendel_api.routes.registry, mendel_api.services.registry, mendel_api.services.declared, mendel_api.services.registry_choices, mendel_api.services.registry_releases, mendel_api.services.registry_trust, mendel_api.services.github_releases'
+            modules 'mendel_api.routes.registry, mendel_api.routes.kinds, mendel_api.services.registry, mendel_api.services.declared, mendel_api.services.registry_choices, mendel_api.services.registry_releases, mendel_api.services.registry_trust, mendel_api.services.github_releases'
           }
         }
         rules_learning = component 'Rules learning' {

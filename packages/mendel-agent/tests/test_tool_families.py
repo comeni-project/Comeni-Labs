@@ -17,7 +17,7 @@ def test_every_builder_and_forge_tool_has_words_and_a_family():
         assert tool.done and tool.doing, tool.name
         assert tool.writes or tool.family is not families.CHANGE, tool.name
     named = {t.name for t in BUILDER.toolset}
-    assert NEW <= named
+    assert named >= NEW
 
 
 def test_a_stored_conversation_without_families_loads():

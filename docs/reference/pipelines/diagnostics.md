@@ -270,6 +270,7 @@ decline to curate one.
 
 | Code | Says |
 |---|---|
+| `MI0236` | that is not a provider whose models can be listed here |
 | `MI0300` | this setting is locked and cannot be changed here |
 | `MI0301` | a setting was saved with no value |
 | `MI0302` | this value is not one this setting can hold |

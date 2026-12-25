@@ -30,6 +30,7 @@ from mendel_api.routes import download as download_routes
 from mendel_api.routes import forge as forge_routes
 from mendel_api.routes import forge_proposals as forge_proposal_routes
 from mendel_api.routes import health as health_routes
+from mendel_api.routes import kinds as kinds_routes
 from mendel_api.routes import model_setup, tool_tests
 from mendel_api.routes import proposals as proposal_routes
 from mendel_api.routes import registry as registry_routes
@@ -132,6 +133,7 @@ def create_app(extra_routers: Sequence[APIRouter] = (),
     # and a hard refresh on a deep link reaches the SPA rather than the API.
     app.include_router(health_routes.router, prefix="/api")
     app.include_router(registry_routes.router, prefix="/api")
+    app.include_router(kinds_routes.router, prefix="/api")
     app.include_router(tool_tests.router, prefix="/api")
     app.include_router(build_routes.router, prefix="/api")
     app.include_router(download_routes.router, prefix="/api")

@@ -845,6 +845,15 @@ Record deviations here as tasks run.
   `temperature: 1` are gone. Whether OpenRouter's Claude honours the cache marks is still unchecked
   (it was marked before too). The prefix tests were written before the code (they failed on the
   import); the both-paths test was not run against the old code. Browser check owed.
+- Task 9: Ruling: a provider also says whether it is `custom` (the person gives its address), and
+  the view carries its `prefix` at its own server, because the setup form asked `id === "custom"`
+  and used the prefix to show model names. Ruling: a custom server that says it is hosted now lists
+  its models as `openai/…`, where the probe gave them no prefix. Ruling: the catalogue offers each
+  provider's own label, so *Custom* reads *Custom server*, as the setup cards already said; the
+  settings menu's golden file moved by that one word. Ruling: `host()` reads the address without
+  `urllib` (comeni-core's purity allowlist has none). One diagnostic, `MI0236`, refuses an unknown
+  provider or one whose models cannot be listed or looked for. Browser tests read
+  `testing/mendel-kinds.json`, held to the route. Browser check owed.
 
 ## Open
 

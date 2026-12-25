@@ -227,7 +227,7 @@
                 "options": [
                   {
                     "value": "custom",
-                    "label": "Custom",
+                    "label": "Custom server",
                     "designed": null
                   },
                   {

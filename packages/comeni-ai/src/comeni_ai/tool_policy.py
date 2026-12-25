@@ -2,16 +2,13 @@
 
 from urllib.parse import urlsplit
 
+from comeni_core.settings.providers import PROVIDERS
+
 from comeni_ai.access import ModelAccess
 from comeni_ai.dialects import dialect_of
 
-HOSTED = {
-    "api.openai.com",
-    "api.anthropic.com",
-    "generativelanguage.googleapis.com",
-    "openrouter.ai",
-    "chatgpt.com",
-}
+HOSTED = {p.host() for p in PROVIDERS} - {None}
+"""The hosted providers' hostnames, from the providers Comeni offers."""
 
 
 def is_local(access: ModelAccess) -> bool:

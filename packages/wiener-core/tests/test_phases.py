@@ -12,5 +12,5 @@ def test_every_phase_has_words_and_a_tone():
 
 
 def test_the_ended_phases():
-    assert ENDED == {RunPhase.SUCCEEDED, RunPhase.FAILED, RunPhase.CANCELLED, RunPhase.LOST}
+    assert {RunPhase.SUCCEEDED, RunPhase.FAILED, RunPhase.CANCELLED, RunPhase.LOST} == ENDED
     assert RunPhase.LAUNCHING.words == "Starting"

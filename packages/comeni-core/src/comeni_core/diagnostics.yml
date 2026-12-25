@@ -4090,6 +4090,20 @@ MI0235:
     In *Ask first*, a turn that wants to change the pipeline stops and waits for you to allow or
     deny the changes. Only a turn that is waiting can be allowed or denied, once.
 
+MI0236:
+  emitted_by: api
+  concern: settings
+  says: "that is not a provider whose models can be listed here"
+  fires_on: [settings]
+  refuses: true
+  fix: |
+    Choose one of the providers Settings → Models offers. A subscription's models are listed
+    through its sign-in, not by asking a server.
+  explanation: |
+    Model discovery asks a provider's server which models it holds. Only a provider Comeni
+    offers can be asked, in the way that provider answers, and a subscription has no server to
+    ask.
+
 MI0300:
   emitted_by: api
   concern: settings

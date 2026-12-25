@@ -3,7 +3,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { post } from "../api/client";
 import { ChatgptSignin } from "./ChatgptSignin";
-import { PROVIDERS, primaryButton, providerOf, secondaryButton, setupField, type Connection, type Provider } from "./providers";
+import { useKinds } from "../kinds";
+import { primaryButton, providerOf, secondaryButton, setupField, type Connection, type Provider } from "./providers";
 import { listModels, type ActionResult } from "./useAction";
 
 export type SetupResult = { connection: Connection; model: string; useDefault: boolean };
@@ -17,9 +18,10 @@ export function ConnectionSetup({ initial, names, defaultAllowed, suggestDefault
   initial?: Connection; names: string[]; defaultAllowed: boolean; suggestDefault: boolean;
   pending: boolean; error: string | null; onSave: (result: SetupResult) => void; onCancel: () => void;
 }) {
-  const needsProvider = initial?.server === "hosted" && (!initial.provider || initial.provider === "custom");
+  const providers = useKinds().data?.providers ?? [];
+  const needsProvider = initial?.server === "hosted" && (!initial.provider || !!providerOf(providers, initial)?.custom);
   const [step, setStep] = useState<Step>(initial && !needsProvider ? "connect" : "provider");
-  const [provider, setProvider] = useState<Provider | null>(initial && !needsProvider ? providerOf(initial) : null);
+  const [provider, setProvider] = useState<Provider | null>(initial && !needsProvider ? providerOf(providers, initial) ?? null : null);
   const [name, setName] = useState(initial?.name ?? "");
   const [endpoint, setEndpoint] = useState(initial?.endpoint ?? "");
   const [key, setKey] = useState("");
@@ -34,7 +36,8 @@ export function ConnectionSetup({ initial, names, defaultAllowed, suggestDefault
   const revision = useRef(0);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { heading.current?.focus({ preventScroll: true }); }, [step]);
-  const subscription = provider?.id === "chatgpt";
+  // A subscription's models come through its sign-in, not by asking a server.
+  const subscription = !!provider && !provider.probed;
   const cloud = provider?.category === "API key";
   const discover = useMutation({ mutationFn: (draft: { server: string; provider: string; endpoint: string; key: string | null }) =>
     post<ActionResult>("/settings/models/discover", draft) });
@@ -53,26 +56,26 @@ export function ConnectionSetup({ initial, names, defaultAllowed, suggestDefault
       if (at !== revision.current) return;
       if (found.length) {
         setEndpoint(found[0].endpoint);
-        setResult({ ok: true, says: `Found ${next.name}.`, values: found[0].models });
+        setResult({ ok: true, says: `Found ${next.label}.`, values: found[0].models });
         setStep("model");
       }
     } catch { /* The connect step keeps retry and manual address controls available. */ }
   };
   const chooseProvider = (next: Provider) => {
     changed(); setProvider(next); setEndpoint(next.endpoint); setKey(""); setManual(false); setSignedIn(false); setSearch("");
-    let candidate: string = next.name;
-    for (let n = 2; names.some((existing) => existing.toLowerCase() === candidate.toLowerCase()); n++) candidate = `${next.name} ${n}`;
+    let candidate: string = next.label;
+    for (let n = 2; names.some((existing) => existing.toLowerCase() === candidate.toLowerCase()); n++) candidate = `${next.label} ${n}`;
     setName(initial?.name ?? candidate); setStep("connect");
-    if (next.id === "ollama" || next.id === "lmstudio") void detectLocal(next);
+    if (next.detects) void detectLocal(next);
   };
   const validUrl = (() => { try { return ["http:", "https:"].includes(new URL(endpoint).protocol); } catch { return false; } })();
   const duplicate = names.some((n) => n.toLowerCase() === name.trim().toLowerCase() && n !== initial?.name);
-  const sameScope = !!initial && initial.endpoint === endpoint && providerOf(initial).id === provider?.id;
+  const sameScope = !!initial && initial.endpoint === endpoint && providerOf(providers, initial)?.id === provider?.id;
   const hasSavedKey = sameScope && typeof initial?.key === "object" && initial.key?.set;
   const canReuseKey = sameScope && !key;
   const listed = (subscription ? subscriptionModels.data?.values : result?.values) ?? [];
   const filtered = listed.filter((m) => m.toLowerCase().includes(search.toLowerCase()));
-  const normalize = (id: string) => !provider || id.startsWith(provider.prefix) || provider.id === "custom" && id.includes("/") ? id : provider.prefix + id;
+  const normalize = (id: string) => !provider || id.startsWith(provider.prefix) || provider.custom && id.includes("/") ? id : provider.prefix + id;
   const check = async () => {
     if (!provider) return;
     const at = revision.current;
@@ -101,7 +104,7 @@ export function ConnectionSetup({ initial, names, defaultAllowed, suggestDefault
       </ol>
       <div className="flex flex-col gap-2">
         <h4 ref={heading} tabIndex={-1} className="m-0 text-heading font-semibold outline-none">
-          {step === "provider" ? "Where do you want to connect?" : step === "connect" ? `Connect to ${provider?.name}` : step === "model" ? "Pick your model" : "Ready to connect"}
+          {step === "provider" ? "Where do you want to connect?" : step === "connect" ? `Connect to ${provider?.label}` : step === "model" ? "Pick your model" : "Ready to connect"}
         </h4>
         <p className="m-0 text-secondary text-ink-3">{step === "provider" ? "Choose a provider. Comeni handles the connection details."
           : step === "connect" ? subscription ? "Authorize access on OpenAI’s sign-in page." : cloud ? "Paste your key. We’ll check access and find your models." : "Comeni looks for a running server so you don’t have to type an address."
@@ -109,12 +112,12 @@ export function ConnectionSetup({ initial, names, defaultAllowed, suggestDefault
       </div>
       {step === "provider" && <>
         <div className="connection-categories" aria-label="Provider categories">
-          {["All", "Local server", "API key", "Subscription"].map((c) => <button type="button" key={c} aria-pressed={category === c} onClick={() => setCategory(c)}>{c}</button>)}
+          {["All", ...new Set(providers.map((p) => p.category))].map((c) => <button type="button" key={c} aria-pressed={category === c} onClick={() => setCategory(c)}>{c}</button>)}
         </div>
         <div className="provider-grid">
-          {PROVIDERS.filter((p) => category === "All" || category === p.category).map((p) => <button type="button" key={p.id} onClick={() => chooseProvider(p)} className="provider-card">
+          {providers.filter((p) => category === "All" || category === p.category).map((p) => <button type="button" key={p.id} onClick={() => chooseProvider(p)} className="provider-card">
             <span className="provider-monogram" aria-hidden>{p.mark}</span><span className="text-label text-ink-3">{p.category}</span>
-            <strong className="text-body text-ink">{p.name}</strong><span className="text-secondary text-ink-3">{p.detail}</span>
+            <strong className="text-body text-ink">{p.label}</strong><span className="text-secondary text-ink-3">{p.detail}</span>
             <span className="provider-card-arrow" aria-hidden>↗</span>
           </button>)}
         </div>
@@ -122,20 +125,20 @@ export function ConnectionSetup({ initial, names, defaultAllowed, suggestDefault
       {step === "connect" && provider && <>
         {subscription ? <ChatgptSignin onReady={markReady} /> : <>
           {cloud && <div className="connection-input-group">
-            <div className="flex items-center justify-between gap-3"><label htmlFor="setup-key">API key</label><a href={provider.keyUrl} target="_blank" rel="noreferrer" className="text-now-ink text-secondary">Get an API key ↗</a></div>
+            <div className="flex items-center justify-between gap-3"><label htmlFor="setup-key">API key</label><a href={provider.key_url} target="_blank" rel="noreferrer" className="text-now-ink text-secondary">Get an API key ↗</a></div>
             <div className="flex gap-2"><input id="setup-key" type={showKey ? "text" : "password"} autoComplete="off" value={key}
               placeholder={hasSavedKey ? "Saved key kept unless replaced" : "Paste your API key"} onChange={(e) => { changed(); setKey(e.target.value); }} className={setupField} />
               <button type="button" aria-pressed={showKey} onClick={() => setShowKey(!showKey)} className={secondaryButton}>{showKey ? "Hide" : "Show"}</button></div>
             <p className="m-0 text-label text-ink-3">API usage is billed by the provider, separately from chat subscriptions.</p>
           </div>}
-          {detect.isPending && <div className="connection-scanning" role="status"><span className="connection-scan-dot" /> Looking for {provider.name} and installed models…</div>}
-          {detect.isSuccess && !detect.data.length && <p role="status" className="connection-notice text-ink-2">No running server found at the usual addresses. Start {provider.name} and retry, or enter its address below.</p>}
-          {provider.id === "custom" && <div className="connection-input-group"><label htmlFor="setup-custom-endpoint">Server address</label>
+          {detect.isPending && <div className="connection-scanning" role="status"><span className="connection-scan-dot" /> Looking for {provider.label} and installed models…</div>}
+          {detect.isSuccess && !detect.data.length && <p role="status" className="connection-notice text-ink-2">No running server found at the usual addresses. Start {provider.label} and retry, or enter its address below.</p>}
+          {provider.custom && <div className="connection-input-group"><label htmlFor="setup-custom-endpoint">Server address</label>
             <input id="setup-custom-endpoint" type="url" value={endpoint} onChange={(e) => { changed(); setEndpoint(e.target.value); }} placeholder="http://server:port/v1" className={setupField} /></div>}
           <details className="text-secondary text-ink-2">
             <summary className="cursor-pointer">{cloud ? "Advanced connection settings" : "Use a different address or API key"}</summary>
             <div className="connection-input-group mt-3">
-              {provider.id !== "custom" && <><label htmlFor="setup-endpoint">{cloud ? "API base URL" : "Server address"}</label>
+              {!provider.custom && <><label htmlFor="setup-endpoint">{cloud ? "API base URL" : "Server address"}</label>
                 <input id="setup-endpoint" type="url" value={endpoint} onChange={(e) => { changed(); setEndpoint(e.target.value); }} className={setupField} /></>}
               {!cloud && <><label htmlFor="setup-key">API key (optional)</label><input id="setup-key" type="password" autoComplete="off" value={key} onChange={(e) => { changed(); setKey(e.target.value); }} className={setupField} />
                 <p className="m-0 text-label text-ink-3">The address must be reachable from Comeni’s server. In Docker, localhost points to the container.</p></>}
@@ -143,7 +146,7 @@ export function ConnectionSetup({ initial, names, defaultAllowed, suggestDefault
           </details>
           <div className="flex flex-wrap items-center gap-3">
             <button type="button" disabled={busy || (!validUrl || cloud && !key.trim() && !canReuseKey)} className={primaryButton} onClick={check}>{busy ? "Checking…" : "Connect & find models"}</button>
-            {(provider.id === "ollama" || provider.id === "lmstudio") && <button type="button" disabled={busy} className={secondaryButton} onClick={() => { changed(); void detectLocal(provider); }}>Detect again</button>}
+            {provider.detects && <button type="button" disabled={busy} className={secondaryButton} onClick={() => { changed(); void detectLocal(provider); }}>Detect again</button>}
             <a href={provider.docs} target="_blank" rel="noreferrer" className="text-secondary text-now-ink">Setup help ↗</a>
           </div>
           {result?.ok === false && <p role="alert" className="connection-notice text-needs-you-ink">{result.says}</p>}

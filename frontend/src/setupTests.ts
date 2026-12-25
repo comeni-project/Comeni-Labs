@@ -36,3 +36,11 @@ vi.mock("./wiener/kinds", async (importActual) => {
   const { default: recorded } = await import("./testing/wiener-kinds.json");
   return { ...actual, useWienerKinds: () => ({ data: recorded as import("./wiener/kinds").WienerKinds }) };
 });
+
+/** **Mendel's kinds, as it serves them**: `testing/mendel-kinds.json`, held to the route by
+ *  `packages/mendel-api/tests/infrastructure/test_kinds_route.py`. */
+vi.mock("./kinds", async (importActual) => {
+  const actual = await importActual<typeof import("./kinds")>();
+  const { default: recorded } = await import("./testing/mendel-kinds.json");
+  return { ...actual, useKinds: () => ({ data: recorded as import("./kinds").MendelKinds }) };
+});
