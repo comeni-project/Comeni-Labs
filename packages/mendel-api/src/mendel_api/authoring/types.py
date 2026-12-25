@@ -90,6 +90,27 @@ class Purpose(StrEnum):
     CHARACTERISE_FAMILY = "characterise_family"
     CHARACTERISE = "characterise"
 
+    @property
+    def words(self) -> str:
+        """What the call was for, as the call panel says it (audit 4, X15)."""
+        return _PURPOSE_WORDS[self]
+
+
+_PURPOSE_WORDS: dict[Purpose, str] = {
+    Purpose.GOAL: "reading your request",
+    Purpose.FAMILY: "choosing the kind of result",
+    Purpose.CHAT: "answering you",
+    Purpose.TIER4: "choosing between tools",
+    Purpose.AGENT: "working on your pipeline",
+    Purpose.COMPACTION: "summing up the conversation",
+    Purpose.GAP: "reading your reply",
+    Purpose.ASK: "phrasing a question",
+    Purpose.READBACK: "writing the read-back",
+    Purpose.CHARACTERISE_FAMILY: "describing a kind of data",
+    Purpose.CHARACTERISE: "describing your data",
+}
+assert set(_PURPOSE_WORDS) == set(Purpose), "a purpose with no words"
+
 
 class TurnRole(StrEnum):
     """Who wrote a turn of the conversation, as stored (issue 274).

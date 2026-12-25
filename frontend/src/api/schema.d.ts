@@ -2600,6 +2600,11 @@ export interface components {
              * Format: date-time
              */
             at: string;
+            /**
+             * Purpose Words
+             * @description What the call was for, in words; a purpose no longer declared reads as its id.
+             */
+            readonly purpose_words: string;
         };
         /**
          * AuthoringChanged

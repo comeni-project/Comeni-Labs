@@ -854,6 +854,11 @@ Record deviations here as tasks run.
   `urllib` (comeni-core's purity allowlist has none). One diagnostic, `MI0236`, refuses an unknown
   provider or one whose models cannot be listed or looked for. Browser tests read
   `testing/mendel-kinds.json`, held to the route. Browser check owed.
+- Task 10: Ruling: words written for the four purposes the browser had none for — `agent`
+  *working on your pipeline*, `compaction` *summing up the conversation*, `characterise_family`
+  *describing a kind of data*, `characterise` *describing your data* (the last two have no caller
+  left in mendel-api; the words are read from their names). The purpose test failed first; the
+  panel test failed on the old panel, which showed *agent*. Browser check owed.
 
 ## Open
 

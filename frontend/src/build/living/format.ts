@@ -24,17 +24,3 @@ export function usageWords(usage: Usage | undefined): string | null {
   return `${tokens} tokens · ${calls}${usage.in_flight ? " · thinking…" : ""}`;
 }
 
-const PURPOSE: Record<string, string> = {
-  family: "choosing the kind of result",
-  goal: "reading your request",
-  chat: "answering you",
-  gap: "reading your reply",
-  tier4: "choosing between tools",
-  ask: "phrasing a question",
-  readback: "writing the read-back",
-};
-
-/** What a model call was for, in the words the page uses. */
-export function purposeWords(purpose: string): string {
-  return PURPOSE[purpose] ?? purpose;
-}
