@@ -909,3 +909,36 @@ Record deviations here as tasks run.
    Confirm the streaming path before Task 7.
 5. **Not read:** `services/changes.py:215-320` line by line, `RunOn.tsx` in full,
    `ConnectionSetup.tsx`, the Jinja template beyond the lines cited.
+
+### Final review (2026-12-25)
+
+A fresh reviewer read `f506cf18^..fde9c9f2`, running old and new code side by side (model calls for
+16 ids × 4 addresses, 41 change sentences, runner and source fields and keys, ended-ness, the probe,
+outputs, the forge CLI). Nothing critical, and no unintended behaviour change.
+
+- Final: fixed the browser guard was too narrow (it matched `.phase === "…"` and one-line tables
+  only, so the old `phases.ts`, `TERMINAL`, `ENDED` and multi-line `Record`s passed). It now scans
+  whole files for comparisons on a phase, kind, runner or provider value, `case`, lists and Sets,
+  and multi-line tables, counting a list or table only with an id no other state uses; exceptions
+  name a line, not a file. `test_every_planted_shape_is_caught` holds the reviewer's eight shapes
+  and failed on the old guard; on the browser before plan 2 the guard now finds 79 hits in 17
+  files. It also found `ConsolePage.tsx` opening the assistant on `phase === "failed"`, now the
+  served tone `wrong` (so a lost run opens it too).
+- Final: fixed (minor) a ChatGPT choice tuned to temperature 0 was sent 0, as a copy skips
+  validation — `ModelAccess.model_copy` keeps the dialect's fixed settings;
+  `test_a_tuned_copy_keeps_the_fixed_temperature` RED→GREEN.
+- Final: fixed (minor) the served vocabularies retry like any query, so one failed read no longer
+  leaves every phase without words; the place-to-run form takes the first served kind each render,
+  so it never saves an empty kind.
+- Final: fixed (minor) literal ids outside their owners: the report's and Wiener's repository
+  phase comparisons use `RunPhase`, the ChatGPT model prefix is `ChatGptProvider.listed`, a
+  connection with no provider is saved as the served custom one.
+- Final: Ruling: a registered tool test's optimistic `phase: "queued"` row and its
+  `executor: "local"` stay — the row lasts until the next poll, and the forge tests on this machine
+  by design — cost: two literals.
+- Final: minor (deferred): `analysis/run/fixtures.ts` hand-writes a runner view not held to its
+  source as the four `testing/*.json` recordings are.
+- Final: minor (deferred): the output index rule is name-based — `star/genome/SAindex` is *other*,
+  `sample_index/x.tsv` *index*; nf-core's STAR index folder is named `star/`.
+- Final: minor (deferred): a bare model id `ollama` with no slash no longer counts as local.
+- Not judged by the review: layout at both viewports (the walk is owed), OpenRouter's cache marks.

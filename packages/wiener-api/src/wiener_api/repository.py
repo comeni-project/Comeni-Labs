@@ -18,7 +18,7 @@ from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.functions import GenericFunction
 from wiener_core.events import EventKind
-from wiener_core.state import ENDED
+from wiener_core.state import ENDED, RunPhase
 
 from wiener_api.models import (
     RetentionSweep,
@@ -298,7 +298,7 @@ def board_summary(session: Session, lab_id: str, *, days: int = 14) -> dict:
         select(window.c.submitted_at, window.c.phase)
     ).all():
         day = submitted.date()
-        if day in buckets and phase in ("succeeded", "failed"):
+        if day in buckets and phase in (RunPhase.SUCCEEDED, RunPhase.FAILED):
             buckets[day][phase] += 1
 
     return {
@@ -345,7 +345,8 @@ def delete_artifact(session: Session, lab_id: str, artifact_id: str) -> None:
 
 def queued(session: Session, lab_id: str) -> list[Run]:
     """Runs submitted and not yet claimed, oldest first: what a starting worker queues again."""
-    return list(session.scalars(select(Run).where(Run.lab_id == lab_id, Run.phase == "queued")
+    return list(session.scalars(select(Run)
+                                .where(Run.lab_id == lab_id, Run.phase == RunPhase.QUEUED)
                                 .order_by(Run.submitted_at)))
 
 

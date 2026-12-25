@@ -62,6 +62,16 @@ class ModelAccess(BaseModel):
             return {**data, **dialect_of(data["model"]).fixed}
         return data
 
+    def model_copy(self, *, update: Mapping[str, object] | None = None,
+                   deep: bool = False) -> "ModelAccess":
+        """A copy, its dialect's fixed settings kept: a copy skips validation, and a choice's own
+        tuning is applied by copying (plan 2 review)."""
+        from comeni_ai.dialects import dialect_of
+
+        copied = super().model_copy(update=update, deep=deep)
+        fixed = dialect_of(copied.model).fixed
+        return super(ModelAccess, copied).model_copy(update=dict(fixed)) if fixed else copied
+
     @classmethod
     def require_from_env(cls, env: Mapping[str, str]) -> "ModelAccess":
         """Load configuration or raise the package-owned ``MA0001`` diagnostic."""

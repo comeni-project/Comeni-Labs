@@ -16,5 +16,5 @@ export function readMendelKinds(): Promise<MendelKinds> {
 
 /** Read once: a vocabulary changes only with a release. */
 export function useKinds() {
-  return useQuery({ queryKey: MENDEL_KINDS_KEY, queryFn: readMendelKinds, staleTime: Infinity, retry: false });
+  return useQuery({ queryKey: MENDEL_KINDS_KEY, queryFn: readMendelKinds, staleTime: Infinity });
 }

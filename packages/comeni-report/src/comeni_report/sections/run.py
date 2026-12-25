@@ -63,7 +63,7 @@ class Run:
                         for row in run.rows]),
         ]
         last = list(dict.fromkeys(s.tool for s in facts.steps if s.id in facts.terminal))
-        if last and run.phase == "succeeded":
+        if last and run.phase == RunPhase.SUCCEEDED:
             blocks.append(Paragraph(text=f"Open first: the results of {', '.join(last)}, the "
                                          "last steps, which nothing else reads."))
         if any(row.cached for row in run.rows):

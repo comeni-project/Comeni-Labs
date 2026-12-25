@@ -54,3 +54,11 @@ def test_formats_come_from_the_dialect(model, format_type):
     chosen = reply_format_for(model, enforcing=True)
     expected = format_type()
     assert type(chosen) is (format_type if expected.verified else InPrompt)
+
+
+def test_a_tuned_copy_keeps_the_fixed_temperature():
+    """A choice's own tuning is applied by copying the access (plan 2 review): a ChatGPT model
+    tuned to 0 is still called at 1."""
+    tuned = ModelAccess(model="chatgpt/x").model_copy(update={"temperature": 0.0})
+    assert tuned.temperature == 1.0
+    assert ModelAccess(model="openai/x").model_copy(update={"temperature": 0.3}).temperature == 0.3

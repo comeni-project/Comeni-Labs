@@ -9,7 +9,7 @@ import { useAuthoringSession } from "../../build/living/useAuthoringSession";
 import { useAiConfigured } from "../../home/useAiConfigured";
 import { get as fromWiener, post as toWiener } from "../../wiener/api/client";
 import { Commands, type Command } from "./Commands";
-import { hasEnded, useWienerKinds } from "../../wiener/kinds";
+import { hasEnded, phaseOf, useWienerKinds } from "../../wiener/kinds";
 import type { Task } from "./model";
 import { Terminal, type TerminalHandle } from "./Terminal";
 import { factsOf, nameOfSample, useRun, useRunData, useRunDrawing } from "./useRuns";
@@ -35,14 +35,17 @@ export function ConsolePage({ draftId, runId, phase, remoteOn }: {
   const [cwd, setCwd] = useState("");
   const [shellKey, setShellKey] = useState(0);
   const [commands, setCommands] = useState(false);
-  const [assistant, setAssistant] = useState(phase === "failed");
+  const kinds = useWienerKinds().data;
+  // A run that went wrong opens with the assistant beside it, and reads its failure.
+  const wrong = phaseOf(kinds, phase)?.tone === "wrong";
+  const [assistant, setAssistant] = useState(wrong);
   const [split, setSplit] = useState(0.52);
   const [live, setLive] = useState<"connecting" | "open" | "closed">("connecting");
   const area = useRef<HTMLDivElement>(null);
-  const over = hasEnded(useWienerKinds().data, phase);
+  const over = hasEnded(kinds, phase);
   const base = `/api/runs/${encodeURIComponent(runId)}/terminal`;
 
-  const failed = useFailure(draftId, runId, phase === "failed");
+  const failed = useFailure(draftId, runId, wrong);
   const list = useQuery({
     queryKey: ["terminal-commands", runId],
     queryFn: () => fromWiener<{ commands: Command[] }>(`${base}/commands`),

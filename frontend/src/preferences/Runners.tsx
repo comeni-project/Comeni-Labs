@@ -214,7 +214,10 @@ function ItemForm({ spec, fields, initial, taken, onCancel, onSave }: {
   onCancel: () => void; onSave: (record: Stored) => void;
 }) {
   const byName = Object.fromEntries(fields.map((f) => [nameOf(f), f]));
-  const [kind, setKind] = useState(String(initial?.kind ?? spec.kinds[0]?.id ?? ""));
+  // The kind chosen, else the first one served: read each time, so a form opened before the
+  // kinds arrive never saves an empty kind.
+  const [chosen, setKind] = useState(String(initial?.kind ?? ""));
+  const kind = chosen || spec.kinds[0]?.id || "";
   const [values, setValues] = useState<{ [field: string]: string }>(() => Object.fromEntries(
     fields.filter((f) => f.kind !== "secret").map((f) => [nameOf(f), String(initial?.[nameOf(f)] ?? f.default ?? "")])));
   const [secrets, setSecrets] = useState<{ [field: string]: string }>({});

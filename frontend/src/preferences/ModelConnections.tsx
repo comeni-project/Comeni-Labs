@@ -18,9 +18,11 @@ export function ModelConnections({ entry, menu }: { entry: Entry; menu?: Menu })
   const [savedName, setSavedName] = useState<string | null>(null);
   const write = useWrite();
   const defaultModel = menu?.sections.flatMap((s) => s.entries).find((e) => e.setting.key === "models.default");
+  // A connection saved without a provider is a custom server's, whatever Mendel calls that one.
+  const customId = useKinds().data?.providers.find((p) => p.custom)?.id ?? "";
   const fields = entry.setting.fields.map((f) => f.key.split(".").pop()!);
   const serialise = (record: Connection) => Object.fromEntries(fields.map((field) => [field,
-    field === "key" ? typeof record.key === "string" ? record.key : null : record[field as keyof Connection] ?? (field === "provider" ? "custom" : ""),
+    field === "key" ? typeof record.key === "string" ? record.key : null : record[field as keyof Connection] ?? (field === "provider" ? customId : ""),
   ]));
   const replace = async (next: Connection[]) => write.mutateAsync({ key: entry.setting.key,
     value: next.filter((r) => !r.locked).map(serialise), served: "mendel" });

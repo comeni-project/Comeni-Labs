@@ -224,7 +224,7 @@ model {
   comeni.app.mendel_api.model_setup -[uses]-> comeni.app.mendel_api.settings 'imports ActionResult'
   comeni.app.mendel_api.model_setup -[uses]-> comeni.lib.comeni_ai.access 'imports MODEL, ModelAccess'
   comeni.app.mendel_api.model_setup -[uses]-> comeni.lib.comeni_core.diagnostics 'imports coded'
-  comeni.app.mendel_api.model_setup -[uses]-> comeni.lib.comeni_core.settings 'imports c, catalogue, FROM_ENV and 5 more'
+  comeni.app.mendel_api.model_setup -[uses]-> comeni.lib.comeni_core.settings 'imports c, catalogue, ChatGptProvider and 6 more'
   comeni.app.mendel_api.persistence -[uses]-> comeni.app.mendel_api.agent_seam 'imports Agent, InvocationPurpose, InvocationState'
   comeni.app.mendel_api.persistence -[uses]-> comeni.app.mendel_api.drafts 'imports AgentMode, AgentName, E402 and 5 more'
   comeni.app.mendel_api.persistence -[uses]-> comeni.app.mendel_api.migrations 'imports Conversion, convert, snapshots'

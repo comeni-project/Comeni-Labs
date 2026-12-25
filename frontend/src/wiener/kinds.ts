@@ -17,7 +17,8 @@ export function readKinds(): Promise<WienerKinds> {
 
 /** Read once: a vocabulary changes only with a release. */
 export function useWienerKinds() {
-  return useQuery({ queryKey: KINDS_KEY, queryFn: readKinds, staleTime: Infinity, retry: false });
+  // Retried as any query is: one failed read must not leave every phase without words.
+  return useQuery({ queryKey: KINDS_KEY, queryFn: readKinds, staleTime: Infinity });
 }
 
 export function phaseOf(kinds: WienerKinds | undefined, phase: string): PhaseView | undefined {
