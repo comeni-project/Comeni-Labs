@@ -875,6 +875,15 @@ Record deviations here as tasks run.
   report's own decision kinds, `tool` and `setting`, which are not `DecisionKind` members
   (`param`, `producer`, `source`, `fact`); left as they are. The block test failed first (12
   cases).
+- Task 13: Ruling: no registry contract declares a group, so the expansion was recorded from the
+  test fixture with one group of each kind (`group-rows.json`), before the change. Ruling: the
+  shapes also answer `needs`, `needed_by` and `not_with`, and a group its `control` (`one`, `any`,
+  `all`), so the Step tab compares no rule kind; the browser maps a control to its widget, as it
+  maps a tone to a colour. Ruling: both wordings are kept, one per role: the group heading
+  (*Pick exactly one*) on the Step tab, the tag (*pick one input*) on a broken card. A port's
+  *needs* now reads as one line listing what it needs, not one line per rule. Browser tests read
+  `testing/optional-inputs.json`, the Step tab's cases run through `ports_with_rules`. The core and
+  vitest tests failed first. Browser check owed.
 
 ## Open
 

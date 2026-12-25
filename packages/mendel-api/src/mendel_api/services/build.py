@@ -21,6 +21,7 @@ from typing import Literal
 
 from comeni_core.artifact.questions import open_questions
 from comeni_core.declared.constraints import (
+    RULE_SHAPES,
     Setup,
     condition_words,
     evaluate,
@@ -32,7 +33,7 @@ from comeni_core.plan.tiers import PremiseOrigin
 from comeni_core.spell.routes import OMITTABLE
 from mendel_compiler import layout, orchestrate, pipeline_file
 from mendel_resolver.goal import Goal
-from pydantic import BaseModel, model_validator
+from pydantic import BaseModel, computed_field, model_validator
 
 from mendel_api.services import registry
 from mendel_api.settings import registry_roots, settings
@@ -387,6 +388,16 @@ class PortView(BaseModel):
     """Whether this input takes **the whole channel in one invocation** — `.collect()`. The wide
     port the collection grammar draws a converging ribbon into. Read from `Step.inputs`, where the
     contract's `cardinality: "*"` was materialised; never re-derived from a type name here."""
+    blocked_by: str | None = None
+    """For an optional input that is off: the input in use whose rule forbids switching it on."""
+    brings: list[str] = []
+    """For an optional input: the optional inputs switching it on switches on too (its rules)."""
+    needs: list[str] = []
+    """What a rule says it needs, when it is used."""
+    needed_by: list[str] = []
+    """The inputs a rule says need it."""
+    not_with: list[str] = []
+    """The inputs a rule says it cannot be used with."""
 
 
 class ModuleView(BaseModel):
@@ -429,6 +440,53 @@ class InputRule(BaseModel):
     """This setup breaks it at every run: what it needs is off, or what it forbids is on."""
     at_run: bool = False
     """Only each run (or each sample) can settle it: an input it reads may be left empty."""
+
+    @computed_field
+    @property
+    def heading(self) -> str | None:
+        """A group's heading on the Step tab (*Pick exactly one*); none for a rule between two
+        inputs (`RuleShape.heading`)."""
+        return RULE_SHAPES[self.kind].heading
+
+    @computed_field
+    @property
+    def control(self) -> str | None:
+        """How a group's members are set (`one`, `any`, `all`); none for a rule between two."""
+        return getattr(RULE_SHAPES[self.kind], "control", None)
+
+    @computed_field
+    @property
+    def tag(self) -> str:
+        """The rule, broken, in a few words on the step's card."""
+        return RULE_SHAPES[self.kind].tag(self.names)
+
+
+def ports_with_rules(ports: list[PortView], rules: list[InputRule]) -> list[PortView]:
+    """Each optional input with what the tool's rules mean for it (audit 4, X19): what blocks it,
+    what switching it on brings, what it needs, what needs it and what it cannot be used with.
+    The Step tab draws these; it works none of them out."""
+    by_name = {p.name: p for p in ports if p.side == "in" and p.optional}
+
+    def in_use(name: str) -> bool:
+        port = by_name.get(name)
+        return port is not None and (port.met or port.state in ("optional", "required"))
+
+    def facts(port: PortView) -> PortView:
+        if port.name not in by_name:
+            return port
+        shapes = [(RULE_SHAPES[r.kind], r) for r in rules]
+        blocked = None if in_use(port.name) else next(
+            (b for shape, r in shapes if (b := shape.blocks(r.when, r.names, port.name, in_use))),
+            None)
+        brings = [n for shape, r in shapes for n in shape.brings(r.when, r.names, port.name)
+                  if n in by_name]
+        said = lambda ask: list(dict.fromkeys(  # noqa: E731 — one question, asked of each rule
+            n for shape, r in shapes for n in getattr(shape, ask)(r.when, r.names, port.name)))
+        return port.model_copy(update={
+            "blocked_by": blocked, "brings": list(dict.fromkeys(brings)),
+            "needs": said("needs"), "needed_by": said("needed_by"), "not_with": said("not_with")})
+
+    return [facts(p) for p in ports]
 
 
 class StepView(BaseModel):
@@ -707,7 +765,8 @@ def step_views(pipeline, layers, *, ids=None, fed=None, entered=None) -> list[St
                  measures=_measures(layers, step.module.contract_id),
                  tier=int(step.why.tier), runs=runs[step.id], reason=step.why.reason,
                  open=step.id in asked,
-                 ports=ports_of(step.id),
+                 ports=ports_with_rules(ports_of(step.id), rules_of(
+                     step, _contract(layers, step.module.contract_id))),
                  checked_per_sample=[rule.says for rule in step.sample_rules],
                  takes_samples=guard_view(step.guard),
                  parts=parts_view(step.parts),

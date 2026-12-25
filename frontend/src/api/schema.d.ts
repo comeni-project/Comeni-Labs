@@ -4513,6 +4513,22 @@ export interface components {
              * @default false
              */
             at_run: boolean;
+            /**
+             * Heading
+             * @description A group's heading on the Step tab (*Pick exactly one*); none for a rule between two
+             *     inputs (`RuleShape.heading`).
+             */
+            readonly heading: string | null;
+            /**
+             * Control
+             * @description How a group's members are set (`one`, `any`, `all`); none for a rule between two.
+             */
+            readonly control: string | null;
+            /**
+             * Tag
+             * @description The rule, broken, in a few words on the step's card.
+             */
+            readonly tag: string;
         };
         /**
          * InputState
@@ -5326,6 +5342,28 @@ export interface components {
              * @default false
              */
             gathers: boolean;
+            /** Blocked By */
+            blocked_by?: string | null;
+            /**
+             * Brings
+             * @default []
+             */
+            brings: string[];
+            /**
+             * Needs
+             * @default []
+             */
+            needs: string[];
+            /**
+             * Needed By
+             * @default []
+             */
+            needed_by: string[];
+            /**
+             * Not With
+             * @default []
+             */
+            not_with: string[];
         };
         /** PreparedTest */
         PreparedTest: {

@@ -244,7 +244,7 @@ model {
   comeni.app.mendel_api.pipeline_build -[uses]-> comeni.app.mendel_api.settings 'imports registry_roots, settings'
   comeni.app.mendel_api.pipeline_build -[uses]-> comeni.lib.comeni_core.archive 'imports Entry, stream'
   comeni.app.mendel_api.pipeline_build -[uses]-> comeni.lib.comeni_core.artifact 'imports about_of, AiChoice, Build and 7 more'
-  comeni.app.mendel_api.pipeline_build -[uses]-> comeni.lib.comeni_core.declared 'imports condition_words, ContractExtArgs, evaluate and 5 more'
+  comeni.app.mendel_api.pipeline_build -[uses]-> comeni.lib.comeni_core.declared 'imports condition_words, ContractExtArgs, evaluate and 6 more'
   comeni.app.mendel_api.pipeline_build -[uses]-> comeni.lib.comeni_core.diagnostics 'imports coded'
   comeni.app.mendel_api.pipeline_build -[uses]-> comeni.lib.comeni_core.goal 'imports PremiseRecord'
   comeni.app.mendel_api.pipeline_build -[uses]-> comeni.lib.comeni_core.plan 'imports DraftGraph, PremiseOrigin'

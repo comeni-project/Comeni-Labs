@@ -1,0 +1,193 @@
+{
+  "requires": {
+    "ports": [
+      {
+        "name": "fasta",
+        "type_id": "t.fasta",
+        "accepts": [],
+        "side": "in",
+        "optional": true,
+        "state": "off",
+        "reason": null,
+        "adds": [
+          "misassemblies"
+        ],
+        "only": null,
+        "met": false,
+        "states": [],
+        "gathers": false,
+        "blocked_by": null,
+        "brings": [],
+        "needs": [],
+        "needed_by": [
+          "gff"
+        ],
+        "not_with": []
+      },
+      {
+        "name": "gff",
+        "type_id": "t.gff",
+        "accepts": [],
+        "side": "in",
+        "optional": true,
+        "state": "off",
+        "reason": null,
+        "adds": [],
+        "only": null,
+        "met": false,
+        "states": [],
+        "gathers": false,
+        "blocked_by": null,
+        "brings": [
+          "fasta"
+        ],
+        "needs": [
+          "fasta"
+        ],
+        "needed_by": [],
+        "not_with": []
+      }
+    ],
+    "rules": [
+      {
+        "kind": "requires",
+        "when": [
+          "gff"
+        ],
+        "names": [
+          "fasta"
+        ],
+        "says": "gff is used only with fasta (QUAST needs a reference)",
+        "applies": false,
+        "broken": false,
+        "at_run": false,
+        "heading": null,
+        "control": null,
+        "tag": "needs fasta"
+      }
+    ]
+  },
+  "forbids": {
+    "ports": [
+      {
+        "name": "bam",
+        "type_id": "t.bam",
+        "accepts": [],
+        "side": "in",
+        "optional": true,
+        "state": "required",
+        "reason": null,
+        "adds": [],
+        "only": null,
+        "met": false,
+        "states": [],
+        "gathers": false,
+        "blocked_by": null,
+        "brings": [],
+        "needs": [],
+        "needed_by": [],
+        "not_with": [
+          "reads"
+        ]
+      },
+      {
+        "name": "reads",
+        "type_id": "t.reads",
+        "accepts": [],
+        "side": "in",
+        "optional": true,
+        "state": "off",
+        "reason": null,
+        "adds": [],
+        "only": null,
+        "met": false,
+        "states": [],
+        "gathers": false,
+        "blocked_by": "bam",
+        "brings": [],
+        "needs": [],
+        "needed_by": [],
+        "not_with": [
+          "bam"
+        ]
+      }
+    ],
+    "rules": [
+      {
+        "kind": "forbids",
+        "when": [
+          "bam"
+        ],
+        "names": [
+          "reads"
+        ],
+        "says": "bam cannot be used with reads (one or the other)",
+        "applies": true,
+        "broken": false,
+        "at_run": false,
+        "heading": null,
+        "control": null,
+        "tag": "not with reads"
+      }
+    ]
+  },
+  "one_of": {
+    "ports": [
+      {
+        "name": "a",
+        "type_id": "t.a",
+        "accepts": [],
+        "side": "in",
+        "optional": true,
+        "state": "off",
+        "reason": null,
+        "adds": [],
+        "only": null,
+        "met": false,
+        "states": [],
+        "gathers": false,
+        "blocked_by": null,
+        "brings": [],
+        "needs": [],
+        "needed_by": [],
+        "not_with": []
+      },
+      {
+        "name": "b",
+        "type_id": "t.b",
+        "accepts": [],
+        "side": "in",
+        "optional": true,
+        "state": "off",
+        "reason": null,
+        "adds": [],
+        "only": null,
+        "met": false,
+        "states": [],
+        "gathers": false,
+        "blocked_by": null,
+        "brings": [],
+        "needs": [],
+        "needed_by": [],
+        "not_with": []
+      }
+    ],
+    "rules": [
+      {
+        "kind": "one_of",
+        "when": [],
+        "names": [
+          "a",
+          "b"
+        ],
+        "says": "exactly one of a, b (pick a source)",
+        "applies": true,
+        "broken": true,
+        "at_run": false,
+        "heading": "Pick exactly one",
+        "control": "one",
+        "tag": "pick one input"
+      }
+    ]
+  }
+}

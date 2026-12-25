@@ -1,0 +1,72 @@
+{
+ "groups": [
+  {
+   "because": "one reference",
+   "kind": "one_of",
+   "members": [
+    "fasta",
+    "gff"
+   ],
+   "when": {
+    "param.mode": "fast"
+   }
+  },
+  {
+   "because": "some reference",
+   "kind": "any_of",
+   "members": [
+    "fasta",
+    "gff"
+   ]
+  },
+  {
+   "because": "they go together",
+   "kind": "all_or_none",
+   "members": [
+    "fasta",
+    "gff"
+   ]
+  }
+ ],
+ "rows": [
+  {
+   "because": "one reference",
+   "cite": "",
+   "forbids": [
+    "gff"
+   ],
+   "requires": [],
+   "when": {
+    "given.fasta": "present",
+    "param.mode": "fast"
+   }
+  },
+  {
+   "because": "they go together",
+   "cite": "",
+   "forbids": [],
+   "requires": [
+    "gff"
+   ],
+   "when": {
+    "given.fasta": "present"
+   }
+  },
+  {
+   "because": "they go together",
+   "cite": "",
+   "forbids": [],
+   "requires": [
+    "fasta"
+   ],
+   "when": {
+    "given.gff": "present"
+   }
+  }
+ ],
+ "sentences": [
+  "exactly one of `fasta`, `gff` (one reference)",
+  "at least one of `fasta`, `gff` (some reference)",
+  "`fasta` and `gff` together, or none of them (they go together)"
+ ]
+}

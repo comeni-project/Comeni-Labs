@@ -222,9 +222,7 @@ export function LivingCanvas({
   /** The tool's rules this step breaks, in a few words for its card's tags. */
   const brokenOf = (id: string): string[] => ((steps[id] as { rules?: Rule[] } | undefined)?.rules ?? [])
     .filter((r) => r.broken)
-    .map((r) => r.kind === "requires" ? `needs ${r.names.join(", ")}`
-      : r.kind === "forbids" ? `not with ${r.names.join(", ")}`
-      : r.kind === "one_of" ? "pick one input" : r.kind === "any_of" ? "needs one input" : "both or neither");
+    .map((r) => r.tag);
   const widthOf = (id: string) => (measuring(id) ? MEASURE_W : NODE_W);
 
   // **The canvas follows the engine**: when the step in focus changes, or the server places it,
