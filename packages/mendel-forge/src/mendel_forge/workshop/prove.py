@@ -18,7 +18,7 @@ from comeni_inspect import harness, wire
 from comeni_inspect.launch import Launcher, runner_command
 
 from mendel_forge.pieces.checks import Problem, _problem
-from mendel_forge.pieces.kinds import KindName, PieceRef
+from mendel_forge.pieces.kinds import PieceRef
 
 KEPT = ("PATH", "PYTHONPATH", "VIRTUAL_ENV", "LANG", "LC_ALL")
 """All of the environment the proof sees: none of the server's secrets (its tokens, its database
@@ -172,71 +172,7 @@ def _codec(ref: PieceRef, folder: Path, registry: Path) -> list[Problem]:
     return problems
 
 
-def record_missing(ref: PieceRef, folder: Path,
-                   registry: Path) -> tuple[list[str], list[Problem]]:
-    """A format's fixture cases with no `expected.json` get one, from a run: never one that is
-    there, and never a report of the sample refused. What it writes is a person's to read before
-    it is a golden example: the paths written, and the samples the piece refused."""
-    if ref.kind is not KindName.FORMAT:
-        return [], []
-    folder, registry = folder.resolve(), registry.resolve()  # the proof runs from elsewhere
-    written: list[str] = []
-    refused: list[Problem] = []
-    for case in _cases(folder):
-        expected = case / "expected.json"
-        if expected.exists():
-            continue
-        request, payloads = harness.request_for(registry, folder, harness.files_of(case), None)
-        report = _run(request, payloads)
-        if report.unreadable:
-            refused.append(_problem(str(folder), f"{case.name}: the piece refused its own sample "
-                                                 f"({report.unreadable}); nothing recorded",
-                                    code="MF0540"))
-            continue
-        expected.write_text(report.to_json() + "\n")
-        written.append(str(expected.relative_to(folder)))
-    return written, refused
-
-
-def prove_on(ref: PieceRef, folder: Path, registry: Path, label: str,
-             data: bytes) -> list[Problem]:
-    """A file that is not a fixture (a person's own, read where it lies, named only by `label`):
-    a format must read it, a codec open it into a format the registry reads. Nothing is kept."""
-    folder, registry = folder.resolve(), registry.resolve()
-    declared = _declaration(folder)
-    name = f"sample{declared['extensions'][0]}" if declared.get("extensions") else "sample"
-    said = [_problem(str(folder), f"{label}: the piece did not read it", code="MF0540")]
-    # **What the piece or the runner says about a person's file is never repeated**: a piece's
-    # own error may quote the file. Only that it did not read it is said.
-    if ref.kind is KindName.FORMAT:
-        request, payloads = harness.request_for(registry, folder, [(name, data)], [])
-        return said if _run(_head(request), payloads).unreadable else []
-    if ref.kind is KindName.CODEC:
-        for fmt in _formats(registry):
-            request, payloads = harness.request_for(registry, fmt, [(name, data)], [])
-            request = _head(request.model_copy(update={"codec": _ref(folder)}))
-            if not _run(request, payloads).unreadable:
-                return []
-        return said
-    return [_problem(str(folder), f"{label}: a {ref.kind.value} is proven on public samples "
-                                  "only", code="MF0540")]
-
-
 def _head(request: wire.Request) -> wire.Request:
     """A person's file is read from its start, as an upload's head is: not whole."""
     return request.model_copy(update={"files": [f.model_copy(update={"whole": False})
                                                 for f in request.files]})
-
-
-PROVERS = {KindName.FORMAT: _format, KindName.CODE_MEASURER: _code_measurer,
-           KindName.CODEC: _codec}
-
-
-def prove(ref: PieceRef, folder: Path, registry: Path) -> list[Problem]:
-    """Every golden example of the piece at `folder` that does not hold, against `registry`'s
-    other pieces; empty when they all do."""
-    folder, registry = folder.resolve(), registry.resolve()  # the proof runs from elsewhere
-    prover = PROVERS.get(ref.kind)
-    if prover is None:
-        return [_problem(str(folder), f"a {ref.kind.value} is not proven here yet", code="MF0540")]
-    return prover(ref, folder, registry)

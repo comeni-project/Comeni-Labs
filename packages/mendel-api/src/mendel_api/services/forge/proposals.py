@@ -71,7 +71,7 @@ def tool_ref(path: str) -> PieceRef:
 
 def module_paths(proposal: Proposal) -> tuple[str, ...]:
     """The nf-core module of each tool piece, in the proposal's order."""
-    return tuple(p.id for p in proposal.pieces if p.kind is KindName.TOOL)
+    return tuple(p.id for p in proposal.pieces if kind_of(p.kind).work == "tool")
 
 
 def draft_of(proposal: Proposal, path: str) -> ContractDraft:
@@ -152,7 +152,7 @@ def piece_values(ref: PieceRef) -> dict[str, JsonValue]:
 def held_values(ref: PieceRef) -> dict[str, JsonValue]:
     """What the registry holds for a piece, as items: a tool's contract, a measuring piece's
     files."""
-    return registry_values(ref.id) if ref.kind is KindName.TOOL else piece_values(ref)
+    return registry_values(ref.id) if kind_of(ref.kind).work == "tool" else piece_values(ref)
 
 
 def open_recreate_piece(ref: PieceRef, by: str) -> Proposal:
@@ -218,7 +218,7 @@ def open_any(reason: str, piece: str, by: str, *, path: str | None = None,
     by its `id` (and its `spec` or `items` when new). `Refused` (`MF0538`) for a kind the forge
     does not draft."""
     kind = kind_of(piece)
-    if kind.name is KindName.TOOL:
+    if kind.work == "tool":
         if not path:
             raise Refused(coded("MF0506", "a tool is opened by its nf-core path: star/align"))
         return open_recreate(path, by) if reason == "recreate" else open_import(source, path,

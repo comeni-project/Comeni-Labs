@@ -26,6 +26,11 @@ class MeasuringKind:
     folder: ClassVar[str]
     declares: ClassVar[str]
     grammar: ClassVar[Grammar]
+    work: ClassVar[str] = "measuring"
+    pairs_with: ClassVar[frozenset[KindName]] = frozenset()
+
+    def matches(self, declaration: dict) -> bool:
+        return True
 
     def place(self, ref: PieceRef) -> PurePosixPath:
         """Its folder in the registry. `Refused` (`MF0538`) for an id that is not a folder name

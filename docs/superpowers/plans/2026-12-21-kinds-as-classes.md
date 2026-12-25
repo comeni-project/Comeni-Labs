@@ -859,6 +859,15 @@ Record deviations here as tasks run.
   *describing a kind of data*, `characterise` *describing your data* (the last two have no caller
   left in mendel-api; the words are read from their names). The purpose test failed first; the
   panel test failed on the old panel, which showed *agent*. Browser check owed.
+- Task 11: Ruling: the callers ask `PROOFS[ref.kind]` directly; `prove`, `prove_on` and
+  `record_missing` left `prove.py`, which keeps its helpers, rather than becoming one-line
+  pass-throughs (the tests got two small local helpers). Ruling: a `CliShape` has `spec_from` and
+  its kind's `fields`, not `add_arguments`: the flags are shared on `new`, so the command line is
+  unchanged; its choices come from `CLI_SHAPES`. Ruling: whether a piece is a tool is asked as
+  `kind_of(...).work == "tool"`, in the forge work and in three places in
+  `services/forge/proposals.py` the guard found that the plan did not list. The spec test holds
+  the three specs recorded from the old `_spec`. The kind tests failed first on the missing
+  module; the guard was written after the fix.
 
 ## Open
 

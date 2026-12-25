@@ -7,9 +7,13 @@ Exit 0 when clean, 1 when the piece has problems, 2 when the command is refused.
 import argparse
 import json
 import sys
+from abc import ABC, abstractmethod
+from collections.abc import Mapping
 from pathlib import Path
+from typing import ClassVar
 
 from mendel_forge.pieces.files import Sample
+from mendel_forge.pieces.kinds import KindName
 from mendel_forge.proposals.draft import Refused
 from mendel_forge.workshop import service
 
@@ -18,17 +22,50 @@ def _list(text: str | None) -> list[str]:
     return [t for t in (text or "").replace(",", " ").split() if t]
 
 
+class CliShape(ABC):
+    """How `comeni-forge new <kind>` turns its command line into the kind's spec (audit 4,
+    X15). The flags are shared on `new`; each kind reads its own."""
+
+    kind: ClassVar[KindName]
+
+    def spec_from(self, args) -> dict:
+        return {"id": args.id, "version": args.version, **self.fields(args)}
+
+    @abstractmethod
+    def fields(self, args) -> dict:
+        """The kind's own spec fields, from its flags."""
+
+
+class CodecShape(CliShape):
+    kind = KindName.CODEC
+
+    def fields(self, args):
+        return {"extensions": _list(args.extensions), "magic": _list(args.magic)}
+
+
+class FormatShape(CliShape):
+    kind = KindName.FORMAT
+
+    def fields(self, args):
+        return {"reads": _list(args.reads), "extensions": _list(args.extensions),
+                "record": args.record}
+
+
+class CodeMeasurerShape(CliShape):
+    kind = KindName.CODE_MEASURER
+
+    def fields(self, args):
+        return {"measures": args.measures, "by": "code", "record": args.record,
+                "runs": ["server"]}
+
+
+CLI_SHAPES: Mapping[KindName, CliShape] = {
+    s.kind: s for s in (CodecShape(), FormatShape(), CodeMeasurerShape())}
+"""Every kind a person can scaffold here; a tool is made from upstream, not from a spec."""
+
+
 def _spec(args) -> dict:
-    spec: dict = {"id": args.id, "version": args.version}
-    if args.kind == "codec":
-        spec |= {"extensions": _list(args.extensions), "magic": _list(args.magic)}
-    elif args.kind == "format":
-        spec |= {"reads": _list(args.reads), "extensions": _list(args.extensions),
-                 "record": args.record}
-    elif args.kind == "code_measurer":
-        spec |= {"measures": args.measures, "by": "code", "record": args.record,
-                 "runs": ["server"]}
-    return spec
+    return CLI_SHAPES[KindName(args.kind)].spec_from(args)
 
 
 class _Usage(Exception):
@@ -48,7 +85,7 @@ def _parser() -> argparse.ArgumentParser:
     kinds = commands.add_parser("kinds", help="the kinds of piece and their spec fields")
     kinds.add_argument("--json", action="store_true")
     new = commands.add_parser("new", help="scaffold a piece from a spec and real samples")
-    new.add_argument("kind", choices=["codec", "format", "code_measurer"])
+    new.add_argument("kind", choices=sorted(k.value for k in CLI_SHAPES))
     new.add_argument("--id", required=True)
     new.add_argument("--version", default="0.1.0")
     new.add_argument("--extensions")

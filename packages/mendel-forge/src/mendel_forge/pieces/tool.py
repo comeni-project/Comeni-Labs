@@ -11,6 +11,11 @@ from mendel_forge.proposals.draft import DEPENDS, KEY, Piece
 
 class ToolKind:
     name = KindName.TOOL
+    work = "tool"
+    pairs_with: frozenset[KindName] = frozenset()
+
+    def matches(self, declaration: dict) -> bool:
+        return True
     grammar = Grammar(key=KEY, pieces=frozenset(p.value for p in Piece),
                       depends={p.value: frozenset(d.value for d in deps)
                                for p, deps in DEPENDS.items()})

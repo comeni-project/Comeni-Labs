@@ -46,6 +46,7 @@ class CodecKind(MeasuringKind):
     spec_model = CodecPiece
     folder = "codecs"
     declares = "codec"
+    pairs_with = frozenset({KindName.FORMAT})
     grammar = _WHOLE
 
     def signature(self, values: dict[str, JsonValue]) -> Signature:
@@ -90,6 +91,11 @@ class CodeMeasurerKind(MeasuringKind):
     spec_model = Measurer
     folder = "measures"
     declares = "measurer"
+
+    def matches(self, declaration):
+        """A `measurer.yml` is a code measurer's only when it is `by: code`; `by: tool` is a
+        tool's step."""
+        return declaration.get("by") == "code"
     grammar = _WHOLE
 
     def accepts(self, spec: BaseModel) -> list[str]:

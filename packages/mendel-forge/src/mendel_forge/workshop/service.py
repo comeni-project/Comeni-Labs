@@ -15,10 +15,10 @@ from pydantic import BaseModel, ValidationError
 
 from mendel_forge.pieces.checks import Problem, check
 from mendel_forge.pieces.files import Files, Sample
-from mendel_forge.pieces.kinds import KINDS, KindName, PieceRef, Records, kind_of
+from mendel_forge.pieces.kinds import KINDS, PieceRef, Records, kind_of
 from mendel_forge.pieces.scaffold import MeasuringKind
 from mendel_forge.proposals.draft import Refused
-from mendel_forge.workshop.prove import prove, record_missing
+from mendel_forge.workshop.proofs import PROOFS
 from mendel_forge.workshop.writer import write
 
 
@@ -112,8 +112,7 @@ def _read(folder: Path) -> tuple[PieceRef, Files]:
             continue
         declaration = folder / f"{kind.declares}.yml"
         if declaration.is_file():
-            data = _load(declaration)
-            if kind.declares == "measurer" and data.get("by") != "code":
+            if not kind.matches(_load(declaration)):
                 continue
             found = kind
             break
@@ -135,13 +134,13 @@ def verify(folder: Path, registry: Path, *, strict: bool = False,
     todos = _todos(files)
     refused: list[Problem] = []
     if record and not todos and not check(ref, files, strict=False):
-        written, refused = record_missing(ref, folder, registry)
+        written, refused = PROOFS[ref.kind].record_missing(ref, folder, registry)
         todos += [f"read {path}: recorded from a run; check it says what the file holds"
                   for path in written]
     problems = check(ref, files, strict=strict)
     proven = False
     if not check(ref, files, strict=False) and not todos:
-        proved = prove(ref, folder, registry)
+        proved = PROOFS[ref.kind].prove(ref, folder, registry)
         problems += proved
         proven = not proved
     problems += refused
@@ -160,7 +159,7 @@ def _registered(registry: Path) -> list[tuple[PieceRef, dict]]:
         for declaration in sorted((registry / "measurers" / kind.folder).glob(
                 f"*/{kind.declares}.yml")):
             data = _load(declaration)
-            if kind.declares == "measurer" and data.get("by") != "code":
+            if not kind.matches(data):
                 continue
             out.append((PieceRef(kind=kind.name, id=declaration.parent.name), data))
     return out
@@ -181,7 +180,7 @@ def chains(folder: Path, registry: Path) -> list[str]:
         theirs = kind_of(other.kind).signature(data)
         feeds = any(isinstance(p, Records) and p in theirs.consumes for p in mine.produces)
         fed = any(isinstance(p, Records) and p in mine.consumes for p in theirs.produces)
-        opens = ref.kind is KindName.CODEC and other.kind is KindName.FORMAT
+        opens = other.kind in kind.pairs_with
         if feeds or fed or opens:
             linked.append(str(other))
     return sorted(linked)
