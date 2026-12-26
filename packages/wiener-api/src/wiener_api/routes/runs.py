@@ -39,15 +39,14 @@ from wiener_api.outputs import kind_of_file
 from wiener_api.runners.home import Homecoming
 from wiener_api.services import admission, artifacts, deletion, launcher, results_zip, stream, verbs
 from wiener_api.services.artifacts import (
+    admit,
     declared_holes,
     input_facts,
     input_shape,
     input_tables,
     optional_columns,
     optional_holes,
-    run_identity,
     run_rules,
-    store,
 )
 from wiener_api.services.manifest import Manifest
 from wiener_api.services.projection import restored
@@ -287,8 +286,7 @@ async def upload_artifact(
     customer rather than a degraded one. An artifact with no name reads `run <id>`.
     """
     try:
-        artifact_id, digest, size = store(await bundle.read())
-        runs_as = run_identity(artifact_id)
+        artifact_id, digest, size, runs_as = admit(await bundle.read())
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 

@@ -137,8 +137,13 @@ unchanged.
 ### Upgrading
 
 - Databases are migrated when the app starts, and cannot be moved back to 0.0.4. Back them up first.
-- `make ai-up` and `make ai-pull` take the local model from `COMENI_AI_MODEL`, when it is an Ollama
-  one; an `AI_MODEL` line in `.env` is no longer read. Pass `AI_MODEL=` on the command line instead.
+- `make ai-up` names the local model from `COMENI_AI_MODEL`, when it is an Ollama one; an `AI_MODEL`
+  line in `.env` is no longer read (pass `AI_MODEL=` on the command line instead). `make ai-pull`
+  still takes `MODEL=`, and suggests the app's model.
+- Every pipeline saved with 0.0.4 reads *changed since saved* until it is saved or downloaded again:
+  its saved file is written anew from its build.
+- Runs made with 0.0.4 are listed under their analysis, but are no longer matched to a pipeline
+  version, since that match now uses what runs.
 - Pull requests now run `make check` itself, so documentation and architecture checks that only ran
   at release run on every pull request.
 

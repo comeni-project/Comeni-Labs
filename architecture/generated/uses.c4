@@ -355,7 +355,7 @@ model {
   comeni.app.wiener_api.runners -[uses]-> comeni.lib.comeni_core.data 'imports DataFile, deliver, Destination and 5 more'
   comeni.app.wiener_api.runners -[uses]-> comeni.lib.comeni_core.settings 'imports catalogue'
   comeni.app.wiener_api.runs -[uses]-> comeni.app.wiener_api.app 'imports db, jobs, repository'
-  comeni.app.wiener_api.runs -[uses]-> comeni.app.wiener_api.artifacts 'imports admission, artifacts, declared_holes and 13 more'
+  comeni.app.wiener_api.runs -[uses]-> comeni.app.wiener_api.artifacts 'imports admission, admit, artifacts and 12 more'
   comeni.app.wiener_api.runs -[uses]-> comeni.app.wiener_api.event_intake 'imports _artifact_pipeline, projection, restored'
   comeni.app.wiener_api.runs -[uses]-> comeni.app.wiener_api.launcher 'imports admission, artifacts, deletion and 5 more'
   comeni.app.wiener_api.runs -[uses]-> comeni.app.wiener_api.live_stream 'imports admission, artifacts, deletion and 4 more'

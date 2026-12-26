@@ -8,6 +8,7 @@ import hashlib
 import io
 import re
 import secrets
+import shutil
 import zipfile
 from pathlib import Path
 
@@ -35,10 +36,20 @@ def _digest_of_tree(root: Path) -> tuple[str, int]:
     return f"sha256:{running.hexdigest()}", size
 
 
-def store(bundle: bytes) -> tuple[str, str, int]:
-    """Unpack an uploaded pipeline directory and content-address it."""
+def admit(bundle: bytes) -> tuple[str, str, int, str]:
+    """Unpack an uploaded pipeline directory, content-address it and say which pipeline it runs
+    (`run_identity`). A refused upload (`ValueError`: a member that escapes, files altered since
+    the pipeline was saved) leaves nothing on disk."""
     artifact_id = secrets.token_hex(16)
-    root = settings.artifact_root / artifact_id
+    try:
+        digest, size = _unpack(bundle, settings.artifact_root / artifact_id)
+        return artifact_id, digest, size, run_identity(artifact_id)
+    except ValueError:
+        shutil.rmtree(settings.artifact_root / artifact_id, ignore_errors=True)
+        raise
+
+
+def _unpack(bundle: bytes, root: Path) -> tuple[str, int]:
     root.mkdir(parents=True)
     with zipfile.ZipFile(io.BytesIO(bundle)) as archive:
         for member in archive.infolist():
@@ -50,8 +61,7 @@ def store(bundle: bytes) -> tuple[str, str, int]:
                 raise ValueError(f"archive member escapes the artifact directory: "
                                  f"{member.filename!r}")
         archive.extractall(root)
-    digest, size = _digest_of_tree(root)
-    return artifact_id, digest, size
+    return _digest_of_tree(root)
 
 
 class Altered(ValueError):

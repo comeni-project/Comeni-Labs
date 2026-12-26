@@ -49,6 +49,17 @@ def test_a_changed_file_is_refused_when_it_arrives(client, session, name):
     assert session.query(RunArtifact).count() == 0
 
 
+
+def test_a_refused_upload_leaves_nothing_on_disk(client):
+    """It was unpacked before it was checked, and the unpacked copy stayed (branch review)."""
+    from wiener_api.settings import settings
+
+    name = next(iter(RUNS))
+    assert _send(client, _zip(**{name: RUNS[name] + "// changed"})).status_code == 422
+    root = settings.artifact_root
+    assert not root.exists() or list(root.iterdir()) == []
+
+
 def test_an_added_file_of_code_is_refused(client):
     assert _send(client, _zip(**{"modules/extra/main.nf": "process EXTRA {}"})).status_code == 422
 
