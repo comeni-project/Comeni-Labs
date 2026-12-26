@@ -9,8 +9,8 @@ cites its entry; the long form is in [the archive](journal/archive/).
 ## Where the work is
 
 - **Released:** 0.0.1 to 0.0.4 (12-06 to 12-19); what each holds is in `CHANGELOG.md`.
-- **First: one source of truth.** Audits 1–4 and their fixes are done for 0.0.5;
-  owed: `make verify`, a browser walk, registry v0.9.3. [Audits](audits.md). (12-25)
+- **0.0.5: one source of truth.** Audits 1–4 and their fixes, `make verify` green; the browser
+  walk is deferred; registry v0.9.3 follows. **0.0.6: another code audit**, another focus. (12-26)
 - **Then: case studies.** The operator uses the app on real analyses to find where it is hard;
   each hardship becomes an issue. (12-18)
 - **The PI's requests (#619) are built** (forget mode, a testable zip, the report, a Docker-only download); the download is walked. Remote runs (#618) shipped in 0.0.2; their real walks wait on budget (#645).
