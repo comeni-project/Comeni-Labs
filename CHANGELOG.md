@@ -15,6 +15,11 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 ## [Unreleased]
 
+### Registry
+
+- **Registry v0.9.3**: each type declares its file endings, so a `.gff3` annotation and index files
+  are offered as references.
+
 ## [0.0.5] - 2026-12-26
 
 **Runs to repeat.** Until this release the app saved and ran its drawing of a pipeline, not the
