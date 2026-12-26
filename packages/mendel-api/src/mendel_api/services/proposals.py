@@ -25,6 +25,7 @@ from pathlib import Path
 import sqlalchemy as sa
 import yaml
 from comeni_core import yaml_strict
+from comeni_core.declared.fact_kinds import fact_kind
 from comeni_core.diagnostics import coded
 from comeni_core.spell.marks import ParamValue
 from comeni_flow.interpret import Refused
@@ -116,11 +117,10 @@ def answers_for(target: DecisionTarget, found: list[Case]) -> list[ParamValue]:
     for contract_id in target.when_implementation:
         spec = next((p for p in stack.registry.get(contract_id).params
                      if p.name == target.name), None)
-        if spec is not None and spec.domain is not None:
-            if spec.domain.values:
-                return sorted(spec.domain.values)
-            if spec.domain.kind.value == "boolean":
-                return [False, True]
+        domain = spec.domain if spec is not None else None
+        choices = fact_kind(domain.kind).choices(domain.values) if domain is not None else None
+        if choices is not None:
+            return sorted(choices)
     return sorted({case.answer for case in found}, key=str)
 
 

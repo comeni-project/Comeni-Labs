@@ -2,6 +2,7 @@
 
 import httpx
 import pytest
+from comeni_core.settings.providers import provider_of
 from fastapi.testclient import TestClient
 from mendel_agent.main import create_app
 from mendel_api.services import probe
@@ -70,6 +71,7 @@ def test_an_endpoint_written_with_v1_is_not_doubled_and_the_key_is_sent(monkeypa
         return httpx.Response(200, json={"data": [{"id": "qwen"}]})
 
     monkeypatch.setattr(probe, "TRANSPORT", httpx.MockTransport(handler))
-    listed = probe.listed("http://vllm:8000/v1/", "openai_compatible", "sk-v")
+    listed = probe.listed("http://vllm:8000/v1/", provider_of("custom"), "openai_compatible",
+                          "sk-v")
     body = __import__("asyncio").run(listed)
     assert body == ["openai/qwen"] and seen == {"path": "/v1/models", "auth": "Bearer sk-v"}

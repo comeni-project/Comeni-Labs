@@ -1,0 +1,290 @@
+{
+  "add_reference": {
+    "family": {
+      "name": "change",
+      "one": "made a change",
+      "many": "made {n} changes"
+    },
+    "writes": true
+  },
+  "apply_fix": {
+    "family": {
+      "name": "change",
+      "one": "made a change",
+      "many": "made {n} changes"
+    },
+    "writes": true
+  },
+  "ask": {
+    "family": {
+      "name": "ask",
+      "one": "asked you",
+      "many": "asked you"
+    },
+    "writes": false
+  },
+  "assemble": {
+    "family": {
+      "name": "change",
+      "one": "made a change",
+      "many": "made {n} changes"
+    },
+    "writes": true
+  },
+  "choose_tool": {
+    "family": {
+      "name": "tool",
+      "one": "chose a tool",
+      "many": "chose {n} tools"
+    },
+    "writes": true
+  },
+  "compile": {
+    "family": {
+      "name": "compile",
+      "one": "compiled it to Nextflow",
+      "many": "compiled it to Nextflow"
+    },
+    "writes": false
+  },
+  "exclude_tool": {
+    "family": {
+      "name": "tool",
+      "one": "chose a tool",
+      "many": "chose {n} tools"
+    },
+    "writes": true
+  },
+  "find_tools": {
+    "family": {
+      "name": "registry",
+      "one": "checked the registry",
+      "many": "checked the registry"
+    },
+    "writes": false
+  },
+  "have": {
+    "family": {
+      "name": "change",
+      "one": "made a change",
+      "many": "made {n} changes"
+    },
+    "writes": true
+  },
+  "keep_whole": {
+    "family": {
+      "name": "change",
+      "one": "made a change",
+      "many": "made {n} changes"
+    },
+    "writes": true
+  },
+  "list_vocabulary": {
+    "family": {
+      "name": "registry",
+      "one": "checked the registry",
+      "many": "checked the registry"
+    },
+    "writes": false
+  },
+  "name_pipeline": {
+    "family": {
+      "name": "name",
+      "one": "named the pipeline",
+      "many": "named the pipeline"
+    },
+    "writes": false
+  },
+  "propose_items": {
+    "family": {
+      "name": "change",
+      "one": "made a change",
+      "many": "made {n} changes"
+    },
+    "writes": true
+  },
+  "read_checks": {
+    "family": {
+      "name": "read",
+      "one": "read something",
+      "many": "read {n} things"
+    },
+    "writes": false
+  },
+  "read_data": {
+    "family": {
+      "name": "data",
+      "one": "looked at your data",
+      "many": "looked at your data"
+    },
+    "writes": false
+  },
+  "read_diff": {
+    "family": {
+      "name": "read",
+      "one": "read something",
+      "many": "read {n} things"
+    },
+    "writes": false
+  },
+  "read_draft": {
+    "family": {
+      "name": "read",
+      "one": "read something",
+      "many": "read {n} things"
+    },
+    "writes": false
+  },
+  "read_facts": {
+    "family": {
+      "name": "data",
+      "one": "looked at your data",
+      "many": "looked at your data"
+    },
+    "writes": false
+  },
+  "read_goal": {
+    "family": {
+      "name": "pipeline",
+      "one": "looked at the pipeline",
+      "many": "looked at the pipeline"
+    },
+    "writes": false
+  },
+  "read_module": {
+    "family": {
+      "name": "read",
+      "one": "read something",
+      "many": "read {n} things"
+    },
+    "writes": false
+  },
+  "read_pipeline": {
+    "family": {
+      "name": "pipeline",
+      "one": "looked at the pipeline",
+      "many": "looked at the pipeline"
+    },
+    "writes": false
+  },
+  "read_proposal": {
+    "family": {
+      "name": "read",
+      "one": "read something",
+      "many": "read {n} things"
+    },
+    "writes": false
+  },
+  "read_rules": {
+    "family": {
+      "name": "registry",
+      "one": "checked the registry",
+      "many": "checked the registry"
+    },
+    "writes": false
+  },
+  "read_sample": {
+    "family": {
+      "name": "read",
+      "one": "read something",
+      "many": "read {n} things"
+    },
+    "writes": false
+  },
+  "read_step": {
+    "family": {
+      "name": "step",
+      "one": "read a step",
+      "many": "read {n} steps"
+    },
+    "writes": false
+  },
+  "resolve": {
+    "family": {
+      "name": "build",
+      "one": "built the pipeline",
+      "many": "built the pipeline"
+    },
+    "writes": false
+  },
+  "run_tests": {
+    "family": {
+      "name": "tests",
+      "one": "queued the tests",
+      "many": "queued the tests"
+    },
+    "writes": true
+  },
+  "set_fact": {
+    "family": {
+      "name": "change",
+      "one": "made a change",
+      "many": "made {n} changes"
+    },
+    "writes": true
+  },
+  "set_reading_rule": {
+    "family": {
+      "name": "change",
+      "one": "made a change",
+      "many": "made {n} changes"
+    },
+    "writes": true
+  },
+  "set_value": {
+    "family": {
+      "name": "value",
+      "one": "set a value",
+      "many": "set {n} values"
+    },
+    "writes": true
+  },
+  "suggest_command": {
+    "family": {
+      "name": "command",
+      "one": "suggested a command",
+      "many": "suggested {n} commands"
+    },
+    "writes": false
+  },
+  "switch_input": {
+    "family": {
+      "name": "change",
+      "one": "made a change",
+      "many": "made {n} changes"
+    },
+    "writes": true
+  },
+  "switch_role": {
+    "family": {
+      "name": "change",
+      "one": "made a change",
+      "many": "made {n} changes"
+    },
+    "writes": true
+  },
+  "undo": {
+    "family": {
+      "name": "change",
+      "one": "made a change",
+      "many": "made {n} changes"
+    },
+    "writes": true
+  },
+  "want": {
+    "family": {
+      "name": "change",
+      "one": "made a change",
+      "many": "made {n} changes"
+    },
+    "writes": true
+  },
+  "what_is_needed": {
+    "family": {
+      "name": "pipeline",
+      "one": "looked at the pipeline",
+      "many": "looked at the pipeline"
+    },
+    "writes": false
+  }
+}

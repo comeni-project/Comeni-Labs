@@ -13,6 +13,7 @@ identifier. *"Handle batch inputs"* could be read as *"let me upload a sampleshe
 reading is the one thing this must never become.
 """
 
+import csv
 import pathlib
 import shutil
 import subprocess
@@ -24,7 +25,7 @@ from comeni_core.plan.tiers import InputForm
 from mendel_compiler import staging
 from mendel_compiler.emit import emit
 from mendel_resolver import layers
-from mendel_resolver.materialise import goal_of, ir_of
+from support.drawn import goal_of, ir_of
 from support.paths import ROOT
 
 STAR = "nf-core/star/align@2.7.11b"
@@ -152,7 +153,7 @@ def test_the_refusal_actually_fires_and_names_the_id(tmp_path):
     could tell, which is the same lesson `-stub-run` teaches about hollow inputs: syntax is not
     behaviour.
     """
-    from mendel_compiler.emit import _no_duplicate_ids
+    from mendel_compiler.sheet import _no_duplicate_ids
 
     (tmp_path / "main.nf").write_text(
         "nextflow.enable.dsl = 2\n\nworkflow {\n"
@@ -179,6 +180,29 @@ def test_the_refusal_actually_fires_and_names_the_id(tmp_path):
     )
     assert "duplicate" not in fine.stdout + fine.stderr
     assert "A" in fine.stdout and "B" in fine.stdout, "a clean table did not get through"
+
+
+@pytest.mark.skipif(shutil.which("nextflow") is None, reason="needs Nextflow")
+def test_a_name_that_is_not_safe_in_a_script_stops_the_run(tmp_path):
+    """Audit 3, I1: `S1$(id -u)` went into each tool's script as it is, and ran."""
+    from mendel_compiler.sheet import _safe_names
+
+    (tmp_path / "main.nf").write_text(
+        "workflow {\n    ch = Channel.fromPath(params.input, checkIfExists: true)"
+        f".splitCsv(header: true){_safe_names()}\n    ch.map {{ row -> 'kept ' + row.sample }}"
+        ".view()\n}\n")
+
+    def run(name: str) -> str:
+        with open(tmp_path / "in.csv", "w", newline="") as sheet:
+            csv.writer(sheet).writerows([["sample", "x"], [name, "1"]])
+        done = subprocess.run(["nextflow", "run", "main.nf", "--input", "in.csv"], cwd=tmp_path,
+                              capture_output=True, text=True)
+        return done.stdout + done.stderr
+
+    assert "kept S1.a-b_2" in run("S1.a-b_2")
+    for name in ("S1$(id -u)", "my sample", "new\nline", "-rf"):
+        said = run(name)
+        assert "may hold only letters" in said and "kept" not in said, name
 
 
 def test_the_spine_reads_a_samplesheet(stack, tmp_path):

@@ -5,6 +5,7 @@ Every view names types in words beside their ids. Reading the pipeline resolves 
 as they stand, so the agent always reads what the engine would build now.
 """
 
+from comeni_core.artifact.questions import open_questions
 from comeni_core.diagnostics import coded
 from comeni_core.egress.agent import (
     ChoiceLine,
@@ -31,6 +32,7 @@ from mendel_api.services import authoring_decisions, decisions, explain, gaps, r
 from mendel_authoring.brief import tool_of
 from pydantic import BaseModel, Field
 
+from mendel_agent import families
 from mendel_agent.tools import Nothing, Tool, ToolContext
 
 
@@ -125,6 +127,7 @@ def read_pipeline(ctx: ToolContext, _: Nothing) -> PipelineView:
     # What the person has not yet reviewed, as the page counts it (#505): a step whose AI
     # choice they accepted is no longer unreviewed, whoever made it.
     reviewed = _unreviewed_nodes(ctx)
+    asked = {q.key for q in open_questions(pipeline)}
     steps = []
     for step in pipeline.steps:
         contract = stack.routing.get(step.module.contract_id)
@@ -135,7 +138,7 @@ def read_pipeline(ctx: ToolContext, _: Nothing) -> PipelineView:
             reads=sorted({p.type_id for p in contract.consumes if p.type_id}),
             makes=sorted({p.type_id for p in contract.produces if p.type_id}),
             chosen_by=step.why.source.value,
-            open_values=[s.name for s in step.settings if s.value is None and s.at_run is None],
+            open_values=[s.name for s in step.settings if f"{step.id}.{s.name}" in asked],
             ai_unreviewed=(step.id in reviewed if reviewed is not None
                            else step.why.source.value == "model"
                            or any(s.why.source.value == "model" for s in step.settings)),
@@ -235,12 +238,12 @@ def read_facts(ctx: ToolContext, _: Nothing) -> FactsView:
     current = decisions.read(ctx.draft_id)
     from mendel_api.db import session_scope
     from mendel_api.models import AnalysisData
+    from mendel_api.services.data import stored
 
     # The analysis's samples, from its data (#511): the one place samples live.
     with session_scope() as db:
         row = db.get(AnalysisData, ctx.draft_id)
-        kept = row.samples if row else []
-        samples = [str(s["name"]) for s in kept if not s.get("left_out")]
+        samples = [s.name for s in stored.dataset(row).kept]
     return FactsView(
         facts=[FactLine(measurement=f.subject, value=f.value, source=f.origin.value)
                for f in current.facts],
@@ -269,27 +272,40 @@ def what_is_needed(ctx: ToolContext, _: Nothing) -> NeedsView:
 TOOLS = (
     Tool("list_vocabulary",
          "All registry types and measurements by exact id. Read before want, have or set_fact.",
-         Nothing, list_vocabulary),
+         Nothing, list_vocabulary,
+         done="Read the registry's types and facts",
+         doing="Reading the registry's types and facts", family=families.REGISTRY),
     Tool("read_goal",
          "The analysis name, what is wanted and had, facts, and choices made so far.",
-         Nothing, read_goal),
+         Nothing, read_goal,
+         done='Read the goal', doing='Reading the goal', family=families.PIPELINE),
     Tool("read_pipeline",
          "The pipeline now: each step, what it reads and makes, who chose it, open values.",
          Nothing,
-         read_pipeline),
+         read_pipeline,
+         done='Read the pipeline', doing='Reading the pipeline', family=families.PIPELINE),
     Tool("read_step",
          "One step: tool, what it does, why here, its inputs, and each setting with its reason.",
          StepArgs,
-         read_step),
+         read_step,
+         done='Read the step {node}', doing='Reading the step {node}', family=families.STEP),
     Tool("find_tools", "Tools that make or read a type.", TypeArgs,
-         find_tools),
+         find_tools,
+         done='Looked for tools around {type_id}',
+         doing='Looking for tools around {type_id}', family=families.REGISTRY),
     Tool("read_rules",
          "A role's rules: what each decides, when, why, and its citation. Advice only.",
          
-         RoleArgs, read_rules),
+         RoleArgs, read_rules,
+         done='Read the rules for {role}',
+         doing='Reading the rules for {role}', family=families.REGISTRY),
     Tool("read_facts", "Facts about the person's data, and their samples by name.", Nothing,
-         read_facts),
+         read_facts,
+         done='Read the facts about your data',
+         doing='Reading the facts about your data', family=families.DATA),
     Tool("what_is_needed",
          "Inputs and facts the wanted results still need.",
-         Nothing, what_is_needed),
+         Nothing, what_is_needed,
+         done='Checked what is still needed',
+         doing='Checking what is still needed', family=families.PIPELINE),
 )

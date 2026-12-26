@@ -10,6 +10,7 @@ from collections import abc
 from comeni_core import egress as egress_package
 from comeni_core.egress import boundaries as egress
 from comeni_core.egress.base import EgressPayload
+from comeni_core.identity import Identity
 from comeni_core.spell.marks import Mark
 from pydantic import BaseModel
 
@@ -207,6 +208,8 @@ FREE_TEXT_FIELDS = {
     ("FiredLine", "cite"),
     ("ResolvedView", "open_values"),
     ("ResolvedView", "changed"),
+    # A choice and why it does not apply: ids, values and our own words.
+    ("ResolvedView", "not_applied"),
     ("ResolvedView", "unbuilt"),
     ("CompiledView", "processes"),
     ("AskedView", "id"),
@@ -392,7 +395,8 @@ def _fields(model: type[BaseModel], marker: object) -> set[tuple[str, str]]:
     }
 
 
-_PERMITTED_TERMINALS = (int, float, bool, type(None))
+_PERMITTED_TERMINALS = (int, float, bool, type(None), Identity)
+"""`Identity` is a digest with its kind, and refuses any other text when it is made."""
 
 
 _PERMITTED_CONTAINERS = (list, frozenset)

@@ -8,7 +8,6 @@ from comeni_ai.agent import AgentReply, ScriptedAgentTransport
 from comeni_ai.agent.events import Used
 from comeni_ai.client import ModelUnavailableError, Usage
 from comeni_core.diagnostics import coded
-from comeni_core.plan.draft import DraftGraph
 from mendel_agent import conversation, loop
 from mendel_api.db import session_scope
 from mendel_api.models import AiInvocation
@@ -23,7 +22,7 @@ pytestmark = pytest.mark.skipif(not reachable(), reason="no database")
 
 def _talked(monkeypatch, turns=("first thing", "second thing")) -> str:
     monkeypatch.setattr(conversation, "model_access", lambda _kind: object())
-    session_id = loop.start_session(drafts.create(DraftGraph(), "compact", "ana"), who="ana")
+    session_id = loop.start_session(drafts.create("compact", "ana"), who="ana")
     for words in turns:
         seq = loop.add_person_turn(session_id, words)
         loop.run_turn(session_id, seq, transport=ScriptedAgentTransport(

@@ -10,6 +10,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Literal
 
+from comeni_core.data.dataset import Dataset
+from comeni_core.data.params import Staged
 from comeni_core.diagnostics import coded
 from comeni_core.zipstream import stream as zip_stream
 from fastapi import (
@@ -22,47 +24,36 @@ from fastapi import (
     WebSocket,
     WebSocketDisconnect,
 )
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, PlainTextResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 from wiener_core.events import EventKind, RunEvent, TaskStatus
 from wiener_core.measured import DecidedValue, MeasuredView
 from wiener_core.series import Series, series
 from wiener_core.signals import signal_of
-from wiener_core.state import Attempt, RunPhase
+from wiener_core.state import ENDED, Attempt, RunPhase
 from wiener_core.timeline import Timeline, lanes
 
 from wiener_api import db, jobs, repository
 from wiener_api.models import Run, RunArtifact
-from wiener_api.services import deletion, launcher, results_zip, stream, verbs
+from wiener_api.outputs import kind_of_file
+from wiener_api.runners.home import Homecoming
+from wiener_api.services import admission, artifacts, deletion, launcher, results_zip, stream, verbs
 from wiener_api.services.artifacts import (
+    admit,
     declared_holes,
     input_facts,
     input_shape,
     input_tables,
     optional_columns,
     optional_holes,
-    pipeline_digest,
     run_rules,
-    store,
 )
+from wiener_api.services.manifest import Manifest
 from wiener_api.services.projection import restored
 from wiener_api.settings import settings
 from wiener_api.task_query import TaskQuery
 
 router = APIRouter(prefix="/api")
-
-
-class StagedSample(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    sample: str
-    files: list[str]
-
-
-class Staged(BaseModel):
-    """Samples whose files the launcher links into the run's own folder (#511)."""
-
-    model_config = ConfigDict(extra="forbid")
-    stage: list[StagedSample]
 
 
 class SubmitRequest(BaseModel):
@@ -88,6 +79,10 @@ class SubmitRequest(BaseModel):
     still gives its path — the table editor is a convenience over that, not a gate in front of
     it.
     """
+    data: Dataset | None = None
+    """The dataset these parameters name, as it was measured: what each sample and file is, and the
+    stamp that says a file has not changed. Kept with the run (`manifest.json`), never in a table.
+    Absent from a run sent by hand."""
     executor: Literal["local"] = "local"
     """Kept for clients that send it; where a run executes is `runner` now (#618)."""
     runner: str = Field(default="local", pattern=r"^[a-z0-9][a-z0-9-]{0,39}$")
@@ -223,7 +218,7 @@ class RunRow(BaseModel):
     analysis: str = ""
     """Which analysis sent it (#536): how a page lists an analysis's runs, its pipeline changed
     since or not. `""` for a hand upload, which only its digest can place."""
-    pipeline_digest: str | None = None
+    run_identity: str | None = None
     """Which pipeline this run is of — **the join key the browser reads.**
 
     Mendel reports the same value for every pipeline it holds, computed by the same method over
@@ -259,7 +254,7 @@ class BoardSummary(BaseModel):
     p95_ms: int | None
     days: list[DayCount]
     by_pipeline: dict[str, int] = {}
-    """`{pipeline_digest: median_ms}` — what *vs usual* is measured against.
+    """`{run_identity: median_ms}` — what *vs usual* is measured against.
 
     **A median in the abstract is trivia; the same median beside a run is a judgement.** That is
     `rn-board`'s argument for why this is the board's best number and why it only earned a place
@@ -291,7 +286,7 @@ async def upload_artifact(
     customer rather than a degraded one. An artifact with no name reads `run <id>`.
     """
     try:
-        artifact_id, digest, size = store(await bundle.read())
+        artifact_id, digest, size, runs_as = admit(await bundle.read())
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
@@ -303,7 +298,7 @@ async def upload_artifact(
             # **The column stopped being decoration here.** Declared in W1 and never assigned;
             # it is the key that lets the browser put runs beside pipelines without either
             # server learning the other exists.
-            pipeline_digest=pipeline_digest(artifact_id),
+            run_identity=runs_as,
         ))
     form, columns = input_shape(artifact_id)
     facts = [FactColumnView(**f) for f in input_facts(artifact_id)]
@@ -331,47 +326,15 @@ async def submit(body: SubmitRequest) -> RunAccepted:
         if repository.artifact(session, settings.lab_id, body.artifact_id) is None:
             raise HTTPException(status_code=404, detail="no such artifact")
 
-        holes = declared_holes(body.artifact_id)
-        if (supplied := set(body.params)) != holes:
-            raise HTTPException(status_code=422, detail={
-                "message": "a run fills exactly the parameters the artifact leaves null",
-                "declared": sorted(holes),
-                "unknown": sorted(supplied - holes),
-                "missing": sorted(holes - supplied),
-            })
-        # **A run reads only from the data folders** (#508): every path a value names resolves
-        # inside them, or this run's own pipeline, never another run's. Unconfigured, there is
-        # nothing to check against.
         given = {k: v.model_dump() if isinstance(v, Staged) else v
                  for k, v in body.params.items()}
-        from wiener_api import sources as cloud
-
-        known = cloud.of_installation() if launcher.cloud_uris(given) else cloud.Sources({})
-        if settings.data_roots or launcher.cloud_uris(given):
-            outside = launcher.paths_outside(
-                given, [*settings.data_roots, settings.artifact_root / body.artifact_id],
-                owned=lambda uri: known.owner(uri) is not None)
-            if outside:
-                raise HTTPException(status_code=422, detail=coded(
-                    "MW0103", f"{outside[0]} is outside the folders runs read from"))
-        # **Cloud data is read in place** (#516): by a place that can read it, never copied.
-        if launcher.staged_cloud(given):
-            _, why = launcher.cloud_patterns(given, known)
-            if why:
-                raise HTTPException(status_code=422, detail=coded(
-                    "MW0108", f"these cloud samples cannot be read in place: {why}"))
-        cannot = chosen.cannot_read(launcher.pattern_sources(given, known))
-        if cannot:
-            raise HTTPException(status_code=422, detail=coded("MW0106", cannot[0]))
-        # `""` means "run without it" only for an input the pipeline takes as optional (#460).
-        optional = optional_holes(body.artifact_id)
-        empty = sorted(name for name, value in body.params.items()
-                       if isinstance(value, str) and not value.strip() and name not in optional)
-        if empty:
-            raise HTTPException(status_code=422, detail={
-                "message": "a required parameter cannot be left empty",
-                "declared": sorted(holes), "empty": empty,
-            })
+        refused = admission.admit(admission.AdmissionRequest.of(
+            given, artifact_id=body.artifact_id, runner=chosen,
+            described=body.data.files if body.data is not None else None))
+        if refused:
+            first = refused[0]
+            raise HTTPException(status_code=422, detail=first.detail
+                                if isinstance(first.detail, dict) else first.says())
         repository.add(session, settings.lab_id, Run(
             id=run_id, artifact_id=body.artifact_id, submitted_by="operator",
             submitted_at=datetime.now(UTC), phase="queued", executor=chosen.kind,
@@ -384,6 +347,8 @@ async def submit(body: SubmitRequest) -> RunAccepted:
         try:
             launcher.write_params(run_id, {k: v.model_dump() if isinstance(v, Staged) else v
                                            for k, v in body.params.items()})
+            if body.data is not None:
+                Manifest(data=body.data).write(launcher.work_dir(run_id))
         except OSError as exc:
             raise HTTPException(status_code=507, detail=coded(
                 "MW0101", f"the run's parameters could not be written: {exc.strerror}",
@@ -414,7 +379,7 @@ def board(phase: RunPhase | None = None, who: str | None = None, executor: str |
                                            executor=executor, after=after, limit=limit)
         counts = repository.task_counts(session, settings.lab_id, [r.id for r in page])
         # One statement for the page, like the tallies above — never one lookup per row.
-        digests = repository.pipeline_digests(
+        digests = repository.run_identities(
             session, settings.lab_id, [r.artifact_id for r in page]
         )
         names = repository.artifact_names(
@@ -430,7 +395,7 @@ def board(phase: RunPhase | None = None, who: str | None = None, executor: str |
                        ended_at=r.ended_at,
                        tasks_done=counts.get(r.id, (0, 0))[0],
                        tasks_seen=counts.get(r.id, (0, 0))[1],
-                       pipeline_digest=digests.get(r.artifact_id),
+                       run_identity=digests.get(r.artifact_id),
                        name=names.get(r.artifact_id, ""),
                        analysis=analyses.get(r.artifact_id, ""))
                 for r in page
@@ -495,6 +460,8 @@ def read(run_id: str, request: Request, response: Response) -> dict:
         state["runner"] = row.runner
         # Part H: retention deleted its working files; results and record stay.
         state["work_cleared"] = row.work_cleared_at is not None
+        # Why it ended before Nextflow could say (audit 2, D8).
+        state["stopped"] = launcher.stopped_because(run_id)
     return state
 
 
@@ -747,7 +714,7 @@ def _report_page(run_id: str, fmt: Literal["html", "md"]) -> str | None:
         artifact = repository.artifact(session, settings.lab_id, row.artifact_id)
         name = (artifact.name if artifact else "") or ""
         state = restored(session, settings.lab_id, run_id)
-    text = (settings.artifact_root / row.artifact_id / "pipeline.yml").read_text()
+    text = artifacts.pipeline_text(row.artifact_id)
     got = overview(state, [step.process for step in pipeline.steps])
     run = RunFacts(phase=str(state.phase), started_ms=state.started_at_ms,
                    ended_ms=state.ended_at_ms, rows=list(got.rows))
@@ -998,6 +965,8 @@ class ResultFile(BaseModel):
     modified_ms: int
     viewable: bool = False
     """Whether a browser can show it: text, HTML, an image or a PDF. A BAM or a gzip cannot."""
+    kind: str = "other"
+    """What it is, from its name (`wiener_api.outputs`): a table, an alignment, an index."""
 
 
 class ResultsOut(BaseModel):
@@ -1017,6 +986,8 @@ class ResultsOut(BaseModel):
     published: bool
     """Whether this run has a results directory at all. `False` means the run was launched
     before `publishDir` existed, or has not reached `launch()` — never that it made nothing."""
+    home: Homecoming = Homecoming()
+    """Whether everything published is here: a cluster's results are copied home afterwards."""
 
 
 @router.get("/runs/{run_id}/results", operation_id="readResults",
@@ -1052,13 +1023,66 @@ def run_results(run_id: str, after: int = 0, limit: int = 200) -> ResultsOut:
                 size_bytes=path.stat().st_size,
                 modified_ms=int(path.stat().st_mtime * 1000),
                 viewable=_viewable(path),
+                kind=kind_of_file("/".join(path.relative_to(root).parts[1:]) or path.name).kind,
             )
             for path in page
         ],
         total=len(found),
         bytes=sum(path.stat().st_size for path in found),
         published=True,
+        home=Homecoming.of(launcher.work_dir(run_id)),
     )
+
+
+@router.post("/runs/{run_id}/results/fetch", status_code=202, operation_id="fetchResults",
+             summary="Copy a finished run's results home again")
+async def fetch_results(run_id: str) -> Homecoming:
+    """For a run on a cluster whose results did not all arrive: they are still there until the
+    run's working files are cleared."""
+    with db.session_scope() as session:
+        row = repository.run(session, settings.lab_id, run_id)
+        if row is None:
+            raise HTTPException(status_code=404)
+        phase, cleared = row.phase, row.work_cleared_at is not None
+    home = Homecoming.of(launcher.work_dir(run_id))
+    if phase not in ENDED or home.state != "incomplete" or cleared:
+        raise HTTPException(status_code=409, detail=(
+            "this run's files on the cluster were cleared" if cleared
+            else "this run's results are not waiting to be fetched"))
+    Homecoming(state="away").write(launcher.work_dir(run_id))
+    await jobs.enqueue("fetch_results_job", run_id)
+    return Homecoming(state="away")
+
+
+@router.get("/runs/{run_id}/pipeline", operation_id="readRunPipeline",
+            summary="The pipeline file a run used", response_class=PlainTextResponse)
+def run_pipeline(run_id: str) -> PlainTextResponse:
+    """The file itself: what ran, whatever its analysis has become since."""
+    with db.session_scope() as session:
+        row = repository.run(session, settings.lab_id, run_id)
+        if row is None:
+            raise HTTPException(status_code=404)
+        artifact_id = row.artifact_id
+    try:
+        text = artifacts.pipeline_text(artifact_id)
+    except OSError:
+        raise HTTPException(status_code=404,
+                            detail="this run's pipeline file is no longer kept") from None
+    return PlainTextResponse(text)
+
+
+@router.get("/runs/{run_id}/manifest", operation_id="readRunManifest",
+            summary="The data a run read, and where each file went")
+def run_manifest(run_id: str) -> Manifest:
+    """As it was when the run was sent, whatever the analysis holds now. A 404 for a run from before
+    0.0.5, which kept none."""
+    with db.session_scope() as session:
+        if repository.run(session, settings.lab_id, run_id) is None:
+            raise HTTPException(status_code=404)
+    found = Manifest.of(launcher.work_dir(run_id))
+    if found is None:
+        raise HTTPException(status_code=404, detail="this run kept no record of its data")
+    return found
 
 
 @router.get("/runs/{run_id}/results.zip", operation_id="downloadResults",
@@ -1073,9 +1097,12 @@ def download_results(run_id: str) -> StreamingResponse:
         if row is None:
             raise HTTPException(status_code=404)
         phase = row.phase
-    if phase not in TERMINAL:
+    if phase not in ENDED:
         raise HTTPException(status_code=409, detail="this run has not finished, so its results "
                                                     "may still change")
+    if Homecoming.of(launcher.work_dir(run_id)).state == "away":
+        raise HTTPException(status_code=409, detail="this run's results are still being copied "
+                                                    "home")
     root = launcher.results_dir(run_id)
     if not root.is_dir() or not results_zip.published(root):
         raise HTTPException(status_code=404, detail="this run published no results")
@@ -1144,7 +1171,6 @@ _ACTIVE = frozenset({"text/html", "application/xhtml+xml", "image/svg+xml", "tex
                      "application/xml"})
 
 
-TERMINAL = {"succeeded", "failed", "cancelled", "lost"}
 
 
 @router.websocket("/runs/{run_id}/stream")
@@ -1180,7 +1206,7 @@ async def tail(socket: WebSocket, run_id: str) -> None:
                 # is what decides terminality and it takes both events into account.
                 with db.session_scope() as session:
                     row = repository.run(session, settings.lab_id, run_id)
-                    if row is not None and row.phase in TERMINAL:
+                    if row is not None and row.phase in ENDED:
                         await socket.close(code=1000)
                         return
     except WebSocketDisconnect:

@@ -22,11 +22,11 @@ export const usable = (r: Runner) => !(r.problems ?? []).length;
 
 /** The place this analysis's next run goes: the one chosen last for it, while it can still be
  *  used, else this machine. Kept by this browser. */
-export function useChosenRunner(draftId: string, runners: Runner[]) {
-  const [chosen, setChosen] = useState(() => localStorage.getItem(remembered(draftId)) ?? "local");
-  const choice = runners.find((r) => r.name === chosen && usable(r)) ? chosen : "local";
+export function useChosenRunner(draftId: string, runners: Runner[], fallback: string) {
+  const [chosen, setChosen] = useState(() => localStorage.getItem(remembered(draftId)) ?? fallback);
+  const choice = runners.find((r) => r.name === chosen && usable(r)) ? chosen : fallback;
   const choose = (name: string) => { localStorage.setItem(remembered(draftId), name); setChosen(name); };
-  return [choice, choose, chosen !== "local" && choice === chosen] as const;
+  return [choice, choose, chosen !== fallback && choice === chosen] as const;
 }
 
 /** What a run would read in place and copy on `runner`, counted by Wiener before anything is sent. */
@@ -35,7 +35,7 @@ export function useCopies(runner: Runner | undefined, params: Params) {
     queryKey: ["runner-copies", runner?.name, params],
     queryFn: () => toWiener<Copies>(`/api/wiener/runners/${encodeURIComponent(runner!.name)}/copies`, { params }),
     // This machine too when the run names cloud data (#516): whether it can read it, and how much.
-    enabled: !!runner && params !== null && (runner.kind !== "local" || JSON.stringify(params).includes("://")),
+    enabled: !!runner && params !== null && (runner.remote || JSON.stringify(params).includes("://")),
   });
 }
 

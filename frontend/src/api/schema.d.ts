@@ -162,6 +162,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/kinds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mendel's kinds and their words */
+        get: operations["readKinds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tool-tests": {
         parameters: {
             query?: never;
@@ -231,6 +248,27 @@ export interface paths {
         get: operations["examplePipeline"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pipeline/drawing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Draw a saved pipeline file
+         * @description **Any file, whoever has it**: a run's page draws the pipeline that run used, which the
+         *     analysis may have changed since. Nothing is stored, and nothing is resolved again.
+         */
+        post: operations["drawPipelineFile"];
         delete?: never;
         options?: never;
         head?: never;
@@ -431,7 +469,7 @@ export interface paths {
         };
         /** A draft as it stands */
         get: operations["readDraft"];
-        /** Save a checked draft */
+        /** Rename a draft */
         put: operations["saveDraft"];
         post?: never;
         /**
@@ -579,54 +617,6 @@ export interface paths {
         get: operations["pipelineReport"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/pipeline/compare": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Your graph beside the one the resolver would build
-         * @description **One call, not two.** Deciding what counts as the same step is a judgement — HISAT2
-         *     where Mendel put STAR fills one slot rather than being two unrelated steps — and a judgement
-         *     made in the browser is one the agent driving this API cannot reach.
-         */
-        post: operations["comparePipeline"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/pipeline/draw": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Lay out a hand-drawn graph, in the shape the canvas already renders
-         * @description **Layout stays in Python.** `CLAUDE.md`: the DAG layout is computed server-side so the
-         *     canvas is as deterministic as the emitted `.nf`. A drawn graph gets the same treatment — a
-         *     browser laying out its own nodes would be the one part of the picture that could differ
-         *     between two people looking at the same pipeline.
-         *
-         *     Returns a `BuiltPipeline`, which is what `/pipeline` already returns, so Plan 3C's canvas
-         *     draws a hand-drawn graph without a component changing.
-         */
-        post: operations["drawPipeline"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1312,7 +1302,8 @@ export interface paths {
         get?: never;
         /**
          * Set one sample's value in a column
-         * @description One cell, so two cells edited one after the other both stand.
+         * @description One cell, so two cells edited one after the other both stand. `sample` is the sample's id:
+         *     what is typed stays with its files.
          */
         put: operations["setDataCell"];
         post?: never;
@@ -2417,28 +2408,6 @@ export interface components {
              */
             concurrency: number;
         };
-        /** AlignedStep */
-        AlignedStep: {
-            state: components["schemas"]["Alignment"];
-            /** Yours Node */
-            yours_node?: string | null;
-            /** Yours Contract */
-            yours_contract?: string | null;
-            /** Mendel Node */
-            mendel_node?: string | null;
-            /** Mendel Contract */
-            mendel_contract?: string | null;
-            /**
-             * Why
-             * @default
-             */
-            why: string;
-        };
-        /**
-         * Alignment
-         * @enum {string}
-         */
-        Alignment: "same" | "differs" | "yours-only" | "mendel-only";
         /**
          * AnalysisDataView
          * @description An analysis's data as the Data pages read it: everything but the file list, which is paged
@@ -2505,7 +2474,7 @@ export interface components {
              * References
              * @default []
              */
-            references: components["schemas"]["Reference"][];
+            references: components["schemas"]["ReferenceView"][];
             /**
              * Columns
              * @default {}
@@ -2631,6 +2600,11 @@ export interface components {
              * Format: date-time
              */
             at: string;
+            /**
+             * Purpose Words
+             * @description What the call was for, in words; a purpose no longer declared reads as its id.
+             */
+            readonly purpose_words: string;
         };
         /**
          * AuthoringChanged
@@ -2702,7 +2676,7 @@ export interface components {
              * Facts
              * @default []
              */
-            facts: components["schemas"]["Fact"][];
+            facts: components["schemas"]["KnownFact"][];
             /**
              * Inputs
              * @default []
@@ -2747,6 +2721,11 @@ export interface components {
              * @default 0
              */
             steps_total: number;
+            /**
+             * Not Applied
+             * @default []
+             */
+            not_applied: components["schemas"]["NotAppliedView"][];
             /**
              * Placement
              * @default {}
@@ -2905,6 +2884,7 @@ export interface components {
             params: {
                 [key: string]: unknown;
             };
+            data?: components["schemas"]["Dataset"] | null;
             /**
              * Missing
              * @default []
@@ -2978,11 +2958,11 @@ export interface components {
              */
             total: number;
         };
-        /** CanvasFrame */
+        /**
+         * CanvasFrame
+         * @description The drawing of a pipeline being built, and what it was drawn against.
+         */
         CanvasFrame: {
-            context: components["schemas"]["OfferContext"];
-            /** Current */
-            current: boolean;
             graph: components["schemas"]["DraftGraph"];
             /** Steps */
             steps: components["schemas"]["StepView"][];
@@ -2994,6 +2974,9 @@ export interface components {
                     [key: string]: number;
                 };
             };
+            context: components["schemas"]["OfferContext"];
+            /** Current */
+            current: boolean;
         };
         /** CardEvent */
         CardEvent: {
@@ -3122,11 +3105,13 @@ export interface components {
         Check: {
             /** Sample */
             sample: string;
+            /** Name */
+            name: string;
             /**
              * Kind
              * @enum {string}
              */
-            kind: "missing_mate" | "odd_fact";
+            kind: "missing_mate" | "odd_fact" | "said_otherwise";
             /** Detail */
             detail: string;
             /** Fixes */
@@ -3227,18 +3212,6 @@ export interface components {
             /** Median */
             median: number;
         };
-        /** CompareIn */
-        CompareIn: {
-            graph: components["schemas"]["DraftGraph"];
-            goal: components["schemas"]["Goal-Input"];
-        };
-        /** Comparison */
-        Comparison: {
-            yours: components["schemas"]["Verdict"];
-            mendel: components["schemas"]["BuiltPipeline"];
-            /** Alignment */
-            alignment: components["schemas"]["AlignedStep"][];
-        };
         /**
          * Compatibility
          * @description Serializable lookup tables for interactive port compatibility checks.
@@ -3279,9 +3252,8 @@ export interface components {
             /**
              * Provider
              * @default custom
-             * @enum {string}
              */
-            provider: "custom" | "ollama" | "lmstudio" | "openai" | "anthropic" | "gemini" | "openrouter";
+            provider: string;
             /** Endpoint */
             endpoint: string;
             /** Key */
@@ -3415,6 +3387,31 @@ export interface components {
          */
         Coverage: "head" | "all";
         /**
+         * DataFile
+         * @description One file, where it is, and which bytes it held when it was read.
+         */
+        DataFile: {
+            /** At */
+            at: string;
+            /** Name */
+            name: string;
+            /**
+             * Folder
+             * @default
+             */
+            folder: string;
+            /**
+             * Size
+             * @default 0
+             */
+            size: number;
+            /**
+             * Stamp
+             * @default
+             */
+            stamp: string;
+        };
+        /**
          * DataProfile
          * @description Measured properties of the input data.
          *
@@ -3430,11 +3427,16 @@ export interface components {
         };
         /**
          * DataSample
-         * @description One sample: its files (paths, read 1 first) and what was measured on it.
+         * @description One sample as the Data pages show it: its files (paths, read 1 first) and what was measured
+         *     on it. Choices and labels are sent back by `id`, which is its files; its name is only shown.
          */
         DataSample: {
+            /** Id */
+            id: string;
             /** Name */
             name: string;
+            /** Key */
+            key: string;
             /** Files */
             files: string[];
             /** Outcome */
@@ -3445,7 +3447,7 @@ export interface components {
              * Facts
              * @default []
              */
-            facts: components["schemas"]["SampleFact"][];
+            facts: components["schemas"]["Fact"][];
             /**
              * Left Out
              * @default false
@@ -3465,6 +3467,31 @@ export interface components {
             scan: string;
             /** Folders */
             folders: number;
+        };
+        /**
+         * Dataset
+         * @description Everything an analysis reads, as it was when it was read.
+         */
+        Dataset: {
+            /**
+             * Samples
+             * @default []
+             */
+            samples: components["schemas"]["Sample"][];
+            /**
+             * References
+             * @default []
+             */
+            references: components["schemas"]["Reference"][];
+            /**
+             * Labels
+             * @default {}
+             */
+            labels: {
+                [key: string]: {
+                    [key: string]: string;
+                };
+            };
         };
         /** DecideForgeItem */
         DecideForgeItem: {
@@ -3656,10 +3683,11 @@ export interface components {
         };
         /**
          * DraftIn
-         * @description What a client sends to open or update a draft.
+         * @description What a client sends to open a draft: its name. **Never a drawing**: a draft's pipeline is
+         *     what the engine builds from its decisions (audit 1, 2026-12-19). A pipeline someone already
+         *     has is opened as its file (`openPipelineFile`).
          */
         DraftIn: {
-            graph: components["schemas"]["DraftGraph"];
             /** Name */
             name?: string | null;
         };
@@ -3749,27 +3777,26 @@ export interface components {
              * @default false
              */
             changed_since_kept: boolean;
-            /** Digest */
-            digest?: string | null;
+            /** Run Identity */
+            run_identity?: string | null;
             provenance?: components["schemas"]["Provenance"] | null;
-            /** Open Values */
-            open_values?: components["schemas"]["OpenValue"][];
+            /** Questions */
+            questions?: components["schemas"]["OpenQuestion"][];
             /**
-             * Open Not Named
+             * Questions Not Named
              * @default 0
              */
-            open_not_named: number;
+            questions_not_named: number;
         };
         /**
          * DraftSave
-         * @description A checked save; omitting graph permits a metadata-only rename.
+         * @description A checked rename. What a draft builds is changed through its decisions.
          */
         DraftSave: {
             /** Expected Revision */
             expected_revision: number;
-            graph?: components["schemas"]["DraftGraph"] | null;
             /** Name */
-            name?: string | null;
+            name: string;
         };
         /** DraftSession */
         DraftSession: {
@@ -3785,6 +3812,24 @@ export interface components {
             drafts: components["schemas"]["DraftRow"][];
             /** Total */
             total: number;
+        };
+        /**
+         * Drawing
+         * @description A pipeline as a page draws it: its steps, the wires between them, and where each sits. The
+         *     same for one being built and for the file a run used.
+         */
+        Drawing: {
+            graph: components["schemas"]["DraftGraph"];
+            /** Steps */
+            steps: components["schemas"]["StepView"][];
+            /** Channels */
+            channels: components["schemas"]["ChannelView"][];
+            /** Placement */
+            placement: {
+                [key: string]: {
+                    [key: string]: number;
+                };
+            };
         };
         /**
          * EditAuthoringDraft
@@ -3861,35 +3906,22 @@ export interface components {
         };
         /**
          * Fact
-         * @description One thing gathering learned, and who it came from. Nothing is guessed (protocol rule 5).
+         * @description One thing measured on one sample or reference.
          */
         Fact: {
-            kind: components["schemas"]["FactKind"];
-            /** Subject */
-            subject: string;
+            /** Measurement */
+            measurement: string;
             /** Value */
-            value?: number | boolean | string | null | (number | boolean | string | null)[];
-            /**
-             * States
-             * @default []
-             */
-            states: string[];
-            source: components["schemas"]["FactSource"];
-            /** Sample */
-            sample?: string | null;
+            value?: number | boolean | string | null;
+            /** Undetermined */
+            undetermined?: string | null;
+            /** Coverage */
+            coverage?: ("head" | "all") | null;
             /**
              * Pieces
              * @default []
              */
             pieces: string[];
-            /** Evidence */
-            evidence?: {
-                [key: string]: number;
-            } | null;
-            /** Coverage */
-            coverage?: ("head" | "all") | null;
-            /** Heard */
-            heard?: string | null;
         };
         /** FactHistoryEntry */
         FactHistoryEntry: {
@@ -4042,6 +4074,11 @@ export interface components {
             kind: "use_file" | "leave_out" | "keep";
             /** Sample */
             sample: string;
+            /**
+             * Name
+             * @default
+             */
+            name: string;
             /** File */
             file?: string | null;
             /** Measurement */
@@ -4476,6 +4513,22 @@ export interface components {
              * @default false
              */
             at_run: boolean;
+            /**
+             * Heading
+             * @description A group's heading on the Step tab (*Pick exactly one*); none for a rule between two
+             *     inputs (`RuleShape.heading`).
+             */
+            readonly heading: string | null;
+            /**
+             * Control
+             * @description How a group's members are set (`one`, `any`, `all`); none for a rule between two.
+             */
+            readonly control: string | null;
+            /**
+             * Tag
+             * @description The rule, broken, in a few words on the step's card.
+             */
+            readonly tag: string;
         };
         /**
          * InputState
@@ -4502,6 +4555,38 @@ export interface components {
          * @enum {string}
          */
         Kind: "choice" | "text" | "number" | "toggle" | "secret" | "readonly" | "model" | "collection";
+        /**
+         * KnownFact
+         * @description One thing gathering learned, and who it came from. Nothing is guessed (protocol rule 5).
+         */
+        KnownFact: {
+            kind: components["schemas"]["FactKind"];
+            /** Subject */
+            subject: string;
+            /** Value */
+            value?: number | boolean | string | null | (number | boolean | string | null)[];
+            /**
+             * States
+             * @default []
+             */
+            states: string[];
+            source: components["schemas"]["FactSource"];
+            /** Sample */
+            sample?: string | null;
+            /**
+             * Pieces
+             * @default []
+             */
+            pieces: string[];
+            /** Evidence */
+            evidence?: {
+                [key: string]: number;
+            } | null;
+            /** Coverage */
+            coverage?: ("head" | "all") | null;
+            /** Heard */
+            heard?: string | null;
+        };
         /** LastSweep */
         LastSweep: {
             /**
@@ -4522,11 +4607,8 @@ export interface components {
         Level: "illegal" | "unmet" | "advisory";
         /** LocalProvider */
         LocalProvider: {
-            /**
-             * Provider
-             * @enum {string}
-             */
-            provider: "ollama" | "lmstudio";
+            /** Provider */
+            provider: string;
         };
         /**
          * Looks
@@ -4659,6 +4741,11 @@ export interface components {
             runs: ("server" | "pipeline")[];
             /** Trusted */
             trusted: boolean;
+        };
+        /** MendelKinds */
+        MendelKinds: {
+            /** Providers */
+            providers: components["schemas"]["ProviderView"][];
         };
         /** Menu */
         Menu: {
@@ -4916,6 +5003,21 @@ export interface components {
             datasets: string[];
         };
         /**
+         * NotAppliedView
+         * @description A choice somebody made that the pipeline does not show, and why.
+         */
+        NotAppliedView: {
+            /** Choice */
+            choice: string;
+            /** Why */
+            why: string;
+            /**
+             * By
+             * @enum {string}
+             */
+            by: "person" | "model";
+        };
+        /**
          * OfferContext
          * @description What the frame was drawn against, so a stale frame is recognisable.
          */
@@ -4960,14 +5062,29 @@ export interface components {
             } | null;
         };
         /**
-         * OpenValue
-         * @description One tier-4 value nobody has answered, named.
+         * OpenQuestion
+         * @description One thing only a person can settle, and where it is asked.
          */
-        OpenValue: {
+        OpenQuestion: {
+            /** Key */
+            key: string;
+            kind: components["schemas"]["QuestionKind"];
             /** Step */
-            step: string;
-            /** Setting */
-            setting: string;
+            step?: string | null;
+            /** Subject */
+            subject: string;
+            /** What */
+            what: string;
+            /**
+             * Why Open
+             * @default
+             */
+            why_open: string;
+            /**
+             * Choices
+             * @default []
+             */
+            choices: string[];
         };
         /**
          * OpenedFile
@@ -5089,6 +5206,14 @@ export interface components {
              * @default
              */
             name: string;
+        };
+        /**
+         * PipelineText
+         * @description A `pipeline.yml`, as text.
+         */
+        PipelineText: {
+            /** Text */
+            text: string;
         };
         /** PlacedNode */
         PlacedNode: {
@@ -5217,6 +5342,28 @@ export interface components {
              * @default false
              */
             gathers: boolean;
+            /** Blocked By */
+            blocked_by?: string | null;
+            /**
+             * Brings
+             * @default []
+             */
+            brings: string[];
+            /**
+             * Needs
+             * @default []
+             */
+            needs: string[];
+            /**
+             * Needed By
+             * @default []
+             */
+            needed_by: string[];
+            /**
+             * Not With
+             * @default []
+             */
+            not_with: string[];
         };
         /** PreparedTest */
         PreparedTest: {
@@ -5420,6 +5567,38 @@ export interface components {
             /** By Model */
             by_model: number;
         };
+        /**
+         * ProviderView
+         * @description A provider a person can connect, as the setup form offers it.
+         */
+        ProviderView: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Category */
+            category: string;
+            /** Mark */
+            mark: string;
+            /** Server */
+            server: string;
+            /** Endpoint */
+            endpoint: string;
+            /** Detail */
+            detail: string;
+            /** Docs */
+            docs: string;
+            /** Key Url */
+            key_url: string;
+            /** Prefix */
+            prefix: string;
+            /** Probed */
+            probed: boolean;
+            /** Detects */
+            detects: boolean;
+            /** Custom */
+            custom: boolean;
+        };
         /** PublishForgeProposal */
         PublishForgeProposal: {
             /**
@@ -5428,6 +5607,11 @@ export interface components {
              */
             no_own_data: boolean;
         };
+        /**
+         * QuestionKind
+         * @enum {string}
+         */
+        QuestionKind: "tool" | "setting" | "fact";
         /**
          * ReadOnlyHere
          * @description Reported here, set somewhere else.
@@ -5498,9 +5682,36 @@ export interface components {
         };
         /**
          * Reference
-         * @description A study-wide file (a genome, an annotation), named with its type by the person.
+         * @description A file of the whole study, such as a genome, with its type.
          */
         Reference: {
+            file: components["schemas"]["DataFile"];
+            /** Type Id */
+            type_id: string;
+            /**
+             * Origin
+             * @default you
+             * @enum {string}
+             */
+            origin: "you" | "ai";
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Facts
+             * @default []
+             */
+            facts: components["schemas"]["Fact"][];
+            /**
+             * Measured
+             * @default true
+             */
+            measured: boolean;
+        };
+        /**
+         * ReferenceView
+         * @description A study-wide file (a genome, an annotation) as the Data pages show it.
+         */
+        ReferenceView: {
             /** Path */
             path: string;
             /** Name */
@@ -5519,7 +5730,7 @@ export interface components {
              * Facts
              * @default []
              */
-            facts: components["schemas"]["SampleFact"][];
+            facts: components["schemas"]["Fact"][];
             /**
              * Measured
              * @default true
@@ -5807,21 +6018,35 @@ export interface components {
             };
         };
         /**
-         * SampleFact
-         * @description One fact measured on one uploaded sample (#466).
+         * Sample
+         * @description One sample: its files, read 1 first, and what is known of it.
          */
-        SampleFact: {
-            /** Measurement */
-            measurement: string;
-            /** Value */
-            value?: number | boolean | string | null;
-            /** Coverage */
-            coverage?: ("head" | "all") | null;
+        Sample: {
+            /** Files */
+            files: components["schemas"]["DataFile"][];
+            /** Name */
+            name: string;
+            /** Key */
+            key: string;
             /**
-             * Pieces
+             * Outcome
+             * @default
+             */
+            outcome: string;
+            /** Type Id */
+            type_id?: string | null;
+            /**
+             * Facts
              * @default []
              */
-            pieces: string[];
+            facts: components["schemas"]["Fact"][];
+            /**
+             * Left Out
+             * @default false
+             */
+            left_out: boolean;
+            /** Measured Under */
+            measured_under?: string | null;
         };
         /** SampleValue */
         SampleValue: {
@@ -5906,10 +6131,12 @@ export interface components {
             ][];
             /** Finished At */
             finished_at?: string | null;
+            /** Read */
+            read?: string[] | null;
         };
         /**
          * ScannedFile
-         * @description One file in a ticked folder, and what it turned out to be.
+         * @description A listed file as the Files page shows it.
          */
         ScannedFile: {
             /** Path */
@@ -5988,6 +6215,17 @@ export interface components {
             of?: string | null;
         };
         /**
+         * SettingGroup
+         * @description One group of a step's values on its card, with its heading.
+         */
+        SettingGroup: {
+            standing: components["schemas"]["Standing"];
+            /** Heading */
+            heading: string;
+            /** Names */
+            names: string[];
+        };
+        /**
          * SettingView
          * @description One resolved parameter, as the settings card needs it.
          *
@@ -6021,6 +6259,11 @@ export interface components {
             /** Axis Reason */
             axis_reason: string;
             /**
+             * Open
+             * @default false
+             */
+            open: boolean;
+            /**
              * Premise
              * @default []
              */
@@ -6031,6 +6274,8 @@ export interface components {
              */
             optional: boolean;
             at_run?: components["schemas"]["AtRunView"] | null;
+            /** @default settled */
+            standing: components["schemas"]["Standing"];
             /** Evidence */
             evidence?: ("measured" | "read_by_ai" | "not_measured") | null;
         };
@@ -6229,6 +6474,13 @@ export interface components {
             sets: components["schemas"]["StandardView"][];
         };
         /**
+         * Standing
+         * @description How one value stands, said once, here: the step card, the totals, the pipeline file and
+         *     the tool form all read it rather than working it out again (audit 4, X12). In card order.
+         * @enum {string}
+         */
+        Standing: "open" | "optional" | "measured" | "read" | "settled";
+        /**
          * State
          * @enum {string}
          */
@@ -6265,6 +6517,11 @@ export interface components {
             tier: number;
             /** Reason */
             reason: string;
+            /**
+             * Open
+             * @default false
+             */
+            open: boolean;
             /** Ports */
             ports: components["schemas"]["PortView"][];
             /**
@@ -6281,6 +6538,11 @@ export interface components {
              * @default []
              */
             rules: components["schemas"]["InputRule"][];
+            /**
+             * Groups
+             * @default []
+             */
+            groups: components["schemas"]["SettingGroup"][];
         };
         /**
          * Strip
@@ -6444,6 +6706,19 @@ export interface components {
             note?: {
                 [key: string]: unknown;
             };
+            /**
+             * Writes
+             * @default false
+             */
+            writes: boolean;
+            /**
+             * @default {
+             *       "name": "other",
+             *       "one": "used a tool",
+             *       "many": "used {n} tools"
+             *     }
+             */
+            family: components["schemas"]["ToolFamily"];
         };
         /** ToolChoice */
         ToolChoice: {
@@ -6457,6 +6732,19 @@ export interface components {
             makes: string[];
             /** Feeds */
             feeds: string[];
+        };
+        /**
+         * ToolFamily
+         * @description What a run of calls of this kind did, in a person's words: *read 3 steps*. `many` holds
+         *     `{n}`; a family said once whatever the count gives the same words twice.
+         */
+        ToolFamily: {
+            /** Name */
+            name: string;
+            /** One */
+            one: string;
+            /** Many */
+            many: string;
         };
         /** ToolResultEvent */
         ToolResultEvent: {
@@ -6980,6 +7268,26 @@ export interface operations {
             };
         };
     };
+    readKinds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MendelKinds"];
+                };
+            };
+        };
+    };
     listRegisteredTestCases: {
         parameters: {
             query: {
@@ -7120,6 +7428,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BuiltPipeline"];
+                };
+            };
+        };
+    };
+    drawPipelineFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PipelineText"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Drawing"];
+                };
+            };
+            /** @description The id in the path names nothing. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
                 };
             };
         };
@@ -7738,90 +8088,6 @@ export interface operations {
                 content: {
                     "text/html": unknown;
                     "text/markdown": unknown;
-                };
-            };
-            /** @description The id in the path names nothing. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-        };
-    };
-    comparePipeline: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CompareIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Comparison"];
-                };
-            };
-            /** @description The id in the path names nothing. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Refusal"];
-                };
-            };
-        };
-    };
-    drawPipeline: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DraftGraph"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BuiltPipeline"];
                 };
             };
             /** @description The id in the path names nothing. */

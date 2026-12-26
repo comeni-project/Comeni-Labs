@@ -34,7 +34,7 @@ it("clicking a gantt bar selects that step's tasks", async () => {
   // One row a sample: two seen, the third still to come.
   expect((await screen.findByTestId("task-row-WT_REP1")).textContent).toContain("done");
   expect(screen.getByTestId("task-row-WT_REP2").textContent).toContain("running");
-  expect(screen.getByTestId("task-row-RAP1").textContent).toContain("did not run");
+  expect(screen.getByTestId("task-row-RAP1 (late)").textContent).toContain("did not run");
 });
 
 it("a run whose pipeline file is gone is drawn from the tasks it recorded, and says so", async () => {

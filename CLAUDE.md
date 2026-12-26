@@ -37,11 +37,14 @@ a model's contribution must remain visible and reviewable.
 - Specs and plans live in `docs/superpowers/specs/` and `docs/superpowers/plans/`.
   Ground them in existing code. Tick completed steps, record deviations, and archive finished
   documents beside them. Do not backfill old plans.
-- Abstract by default and follow good object-oriented design. Where something comes in kinds, or
-  will gain more, give each kind a class behind a shared interface and list it in one registry.
-  Callers loop over the registry and never branch on a kind. Keep each class to one
-  responsibility, prefer composition to deep inheritance, and extend an existing abstraction
-  before adding another. Audit a plan's abstractions before building it.
+- Write code that is easy to follow and not glued together (A Philosophy of Software Design,
+  Refactoring, SOLID and GRASP). Each piece of knowledge has one owner; others import it, and the
+  browser reads it from the API. Modules are deep: a simple interface over hidden decisions, no
+  pass-through layers. Where something comes in kinds, give each kind a class behind one
+  interface in one registry; nobody switches on a kind's name. A replacement deletes what it
+  replaces. Parse data once into a typed object at the boundary. Use the `code-health` skill
+  (`.claude/skills/code-health/`) before implementing a task that adds a kind, a shared value or
+  a boundary, before committing such a change, and on each plan's branch when it ends.
 - Execute the agreed plan yourself. Subagents are for review or design when requested,
   rather than the default implementation workflow.
 - If the work grows to roughly twice the estimate, explain the cause and revised cost.

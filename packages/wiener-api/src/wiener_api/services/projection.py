@@ -15,7 +15,7 @@ from datetime import UTC, datetime
 
 from redis.exceptions import RedisError
 from sqlalchemy.orm import Session
-from wiener_core.events import EventKind, RunEvent, admit, heartbeat
+from wiener_core.events import EventKind, RunEvent, admit, heartbeat, launched, lost
 from wiener_core.state import (
     EMPTY,
     Attempt,
@@ -34,43 +34,14 @@ from wiener_api.services import stream, telemetry
 
 log = logging.getLogger(__name__)
 
-_TERMINAL = {RunPhase.SUCCEEDED, RunPhase.FAILED, RunPhase.CANCELLED, RunPhase.LOST}
-
-_PIPELINES: dict = {}
-"""Read artifacts by path, oldest dropped first past 64 (#568)."""
-
-
 def _artifact_pipeline(session, lab_id: str, run_id: str):
-    """The run's own `pipeline.yml`: for `cicd.pipeline.name`, and for what the run may have
-    measured (#465).
-
-    Read from the artifact Wiener owns — §12 — so this reaches no Mendel package. Returns
-    `None` when it cannot be read, and the name falls back to `unknown` rather than the export
-    failing: a run whose artifact is unreadable is still a run worth having a trace for.
-    """
-    from comeni_core import yaml_strict
-    from comeni_core.artifact.pipeline import Pipeline
-
+    """The run's own `pipeline.yml` (`artifacts.pipeline_of`): for `cicd.pipeline.name`, and for
+    what the run may have measured (#465). `None` when it cannot be read."""
     from wiener_api import repository
-    from wiener_api.settings import settings
+    from wiener_api.services import artifacts
 
     row = repository.run(session, lab_id, run_id)
-    if row is None:
-        return None
-    path = settings.artifact_root / row.artifact_id / "pipeline.yml"
-    # **Read once per artifact** (#568): an artifact is never changed after upload, and `/graph`
-    # and `/overview` parsed it on every 4 s poll, `append` up to three times at a run's end.
-    # Only a pipeline that was read is kept; an unreadable one is tried again next time.
-    if (kept := _PIPELINES.get(path)) is not None:
-        return kept
-    try:
-        pipeline = Pipeline.model_validate(yaml_strict.load(path))
-    except Exception:  # noqa: BLE001 — an unreadable artifact is not a reason to lose a trace
-        return None
-    if len(_PIPELINES) >= 64:
-        _PIPELINES.pop(next(iter(_PIPELINES)))
-    _PIPELINES[path] = pipeline
-    return pipeline
+    return artifacts.pipeline_of(row.artifact_id) if row is not None else None
 
 
 def state_of(session: Session, lab_id: str, run_id: str) -> RunState:
@@ -100,6 +71,7 @@ def _restore(run, run_id: str, tasks: dict[int, TaskState]) -> RunState:
         ended_at_ms=round(run.ended_at.timestamp() * 1000) if run.ended_at else None,
         terminal_seen=frozenset(EventKind(kind) for kind in run.terminal_seen or ()),
         run_succeeded=run.run_succeeded,
+        phase=RunPhase(run.phase),
     )
 
 
@@ -149,6 +121,12 @@ def record(session: Session, lab_id: str, run_id: str, payload: dict) -> RunStat
     if event.kind is EventKind.COMPLETED:
         state = _read_measured(session, lab_id, run_id, event.at_ms) or state
     return state
+
+
+def read_measured(session: Session, lab_id: str, run_id: str) -> None:
+    """Again, once a cluster's results are home: they were not when `completed` arrived."""
+    if (run := repository.run(session, lab_id, run_id)) is not None and run.ended_at is not None:
+        _read_measured(session, lab_id, run_id, round(run.ended_at.timestamp() * 1000))
 
 
 def _read_measured(session: Session, lab_id: str, run_id: str, at_ms: int) -> RunState | None:
@@ -306,11 +284,15 @@ def append(session: Session, lab_id: str, run_id: str, event: RunEvent) -> RunSt
         # that only goes up is worse than no gauge.
         telemetry.in_flight(+1, _artifact_pipeline(session, lab_id, run_id))
 
-    # A run's measurements, appended after its end, export nothing: they are not Nextflow
-    # telling Wiener how the run went (#465). Every other terminal event exports as before.
-    if state.phase in _TERMINAL and event.kind is not EventKind.MEASURED:
-        if prior.phase is RunPhase.RUNNING:
-            telemetry.in_flight(-1, _artifact_pipeline(session, lab_id, run_id))
+    if prior.phase is RunPhase.RUNNING and state.phase is not RunPhase.RUNNING:
+        # Running no more: it ended, or the worker gave up on it (`LOST`). A lost run that speaks
+        # again is counted again by the rule above (audit 4, X6).
+        telemetry.in_flight(-1, _artifact_pipeline(session, lab_id, run_id))
+
+    # **Exported once, when the run truly ends**: the first terminal event (audit 4, X6). Being
+    # given up on is not an end, since a lost run may come back; and a run's measurements,
+    # appended after its end, are not Nextflow telling Wiener how it went (#465).
+    if state.terminal_seen and not prior.terminal_seen:
         # **After the flush, like the stream publish, and for the same reason**: telemetry for
         # an event Postgres has not accepted disagrees with the record. Failing to export must
         # not fail the ingest — §8 is that the backend is a lens and the record is not.
@@ -325,10 +307,28 @@ def append(session: Session, lab_id: str, run_id: str, event: RunEvent) -> RunSt
             log.warning("run %s: recorded but not exported: %s", run_id, exc)
 
     try:
-        stream.publish(run_id, event, ended=state.phase in _TERMINAL)
+        stream.publish(run_id, event, ended=bool(state.terminal_seen))
     except RedisError as exc:
         # **The tail is lossy by design; the record is not.** Losing Redis must not lose an
         # event, so this cannot raise — but a dead tail that nobody notices is a console that
         # silently stops updating, so it does not pass quietly either.
         log.warning("run %s: event %s recorded but not published: %s", run_id, event.seq, exc)
     return state
+
+
+def give_up(session: Session, lab_id: str, run_id: str, at_ms: int) -> RunState:
+    """The worker giving up on a quiet run (§17): recorded as a `LOST` event, so everything that
+    replays the run says lost, and a later Nextflow event brings it back (audit 4, X6)."""
+    seq = next_seq(session, lab_id, run_id)
+    return append(session, lab_id, run_id, lost(run_id, at_ms, seq))
+
+
+def mark_launched(session: Session, lab_id: str, run_id: str, at_ms: int):
+    """Take a queued run to launch it: the row locked and checked still `queued`, so two workers
+    never launch one run, and a `LAUNCHED` event appended in the same transaction. `None` when
+    it is no longer queued."""
+    run = repository.run(session, lab_id, run_id, lock=True)
+    if run is None or run.phase != RunPhase.QUEUED:
+        return None
+    append(session, lab_id, run_id, launched(run_id, at_ms, next_seq(session, lab_id, run_id)))
+    return run

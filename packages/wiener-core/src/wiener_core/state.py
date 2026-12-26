@@ -14,7 +14,20 @@ from pydantic import BaseModel, ConfigDict
 from wiener_core.events import FROM_NEXTFLOW, EventKind, RunEvent, TaskStatus
 
 
+class Tone(StrEnum):
+    """How a phase looks: the browser keeps the one table from tone to colour."""
+
+    WAITING = "waiting"
+    HAPPENING = "happening"
+    DONE = "done"
+    WRONG = "wrong"
+    STOPPED = "stopped"
+
+
 class RunPhase(StrEnum):
+    """Where a run is. Each phase says whether it has ended, its words and its tone
+    (audit 4, X7); nothing else lists them."""
+
     QUEUED = "queued"
     LAUNCHING = "launching"
     RUNNING = "running"
@@ -22,6 +35,34 @@ class RunPhase(StrEnum):
     FAILED = "failed"
     CANCELLED = "cancelled"
     LOST = "lost"
+
+    @property
+    def ended(self) -> bool:
+        """Nothing more will happen to the run."""
+        return self in _ENDS
+
+    @property
+    def words(self) -> str:
+        """The phase as a person reads it: *Starting*, not *launching*."""
+        return _SAID[self][0]
+
+    @property
+    def tone(self) -> "Tone":
+        return _SAID[self][1]
+
+
+_ENDS = {RunPhase.SUCCEEDED, RunPhase.FAILED, RunPhase.CANCELLED, RunPhase.LOST}
+_SAID: dict[RunPhase, tuple[str, Tone]] = {
+    RunPhase.QUEUED: ("Queued", Tone.WAITING),
+    RunPhase.LAUNCHING: ("Starting", Tone.WAITING),
+    RunPhase.RUNNING: ("Running", Tone.HAPPENING),
+    RunPhase.SUCCEEDED: ("Done", Tone.DONE),
+    RunPhase.FAILED: ("Went wrong", Tone.WRONG),
+    RunPhase.CANCELLED: ("Stopped", Tone.STOPPED),
+    RunPhase.LOST: ("Lost", Tone.WRONG),
+}
+ENDED: frozenset[RunPhase] = frozenset(p for p in RunPhase if p.ended)
+"""The phases after which nothing more happens to a run."""
 
 
 class Attempt(BaseModel):
@@ -102,6 +143,10 @@ class RunState(BaseModel):
     a dead head process would look alive precisely because Wiener kept talking to itself."""
     terminal_seen: frozenset[EventKind] = frozenset()
     run_succeeded: bool | None = None
+    lost: bool = False
+    """The worker gave up on it (`LOST`), and Nextflow has said nothing since."""
+    launching: bool = False
+    """The launcher took it (`LAUNCHED`), and Nextflow has not yet said anything."""
 
 
 EMPTY = RunState()
@@ -146,7 +191,8 @@ def _shifted(counts: Counts, was: TaskStatus | None, now: TaskStatus) -> Counts:
     return Counts(**moved)
 
 
-def _phase(seen: frozenset[EventKind], succeeded: bool | None, started: bool) -> RunPhase:
+def _phase(seen: frozenset[EventKind], succeeded: bool | None, started: bool,
+           lost: bool = False, launching: bool = False) -> RunPhase:
     # **First, and above `ERROR`.** Cancelling a run makes Nextflow exit non-zero, so a cancel
     # and the error it causes arrive together — and *a person stopped this* is the truer
     # sentence. Reading it as `failed` would send somebody looking for a defect that is a
@@ -157,7 +203,11 @@ def _phase(seen: frozenset[EventKind], succeeded: bool | None, started: bool) ->
         return RunPhase.FAILED
     if EventKind.COMPLETED in seen:
         return RunPhase.SUCCEEDED if succeeded is not False else RunPhase.FAILED
-    return RunPhase.RUNNING if started else RunPhase.QUEUED
+    if lost:
+        return RunPhase.LOST
+    if started:
+        return RunPhase.RUNNING
+    return RunPhase.LAUNCHING if launching else RunPhase.QUEUED
     # `started` rather than "any event has arrived" — A175 put a HEARTBEAT in the stream, and
     # time passing is not a run beginning. `LAUNCHING` is set by the launcher (Task 7), which
     # is the only thing that knows a subprocess exists.
@@ -235,6 +285,12 @@ def _advanced(state: RunState, event: RunEvent, tasks: Mapping[int, TaskState],
     if event.kind in FROM_NEXTFLOW:
         activity = max(event.at_ms, activity) if activity is not None else event.at_ms
     started = started_at is not None
+    # Nextflow speaking clears both: a quiet run that speaks again was never gone, and a run
+    # that speaks has started (audit 4, X6).
+    heard = event.kind in FROM_NEXTFLOW
+    lost = (state.lost or event.kind is EventKind.LOST) and not heard
+    launching = (state.launching or event.kind is EventKind.LAUNCHED) and not heard \
+        and event.kind is not EventKind.LOST
 
     return state.model_copy(update={
         "run_id": event.run_id or state.run_id,
@@ -246,7 +302,9 @@ def _advanced(state: RunState, event: RunEvent, tasks: Mapping[int, TaskState],
         "run_succeeded": succeeded,
         "started_at_ms": started_at,
         "ended_at_ms": event.at_ms if seen and not state.ended_at_ms else state.ended_at_ms,
-        "phase": _phase(seen, succeeded, started),
+        "lost": lost,
+        "launching": launching,
+        "phase": _phase(seen, succeeded, started, lost, launching),
     })
 
 
@@ -291,11 +349,16 @@ def restore(
     ended_at_ms: int | None,
     terminal_seen: frozenset[EventKind],
     run_succeeded: bool | None,
+    phase: RunPhase | None = None,
 ) -> RunState:
     """A run's state rebuilt from the facts a projection stores, so the fold can go on from it
     without replaying the record (issue 282). **Counts and phase are not inputs**: they are
     worked out here as `fold` works them out, so the projection cannot store a second answer.
-    `restore(<a state's own facts>) == state` for every state `replay` produces."""
+    `restore(<a state's own facts>) == state` for every state `replay` produces.
+
+    `phase` is the stored phase, read only for what no other column holds: whether the run was
+    lost or launching (no migration, audit 4, X6)."""
+    lost, launching = phase is RunPhase.LOST, phase is RunPhase.LAUNCHING
     return RunState(
         run_id=run_id,
         tasks=dict(tasks),
@@ -306,7 +369,10 @@ def restore(
         last_activity_ms=last_activity_ms,
         terminal_seen=frozenset(terminal_seen),
         run_succeeded=run_succeeded,
-        phase=_phase(frozenset(terminal_seen), run_succeeded, started_at_ms is not None),
+        lost=lost,
+        launching=launching,
+        phase=_phase(frozenset(terminal_seen), run_succeeded, started_at_ms is not None, lost,
+                     launching),
     )
 
 

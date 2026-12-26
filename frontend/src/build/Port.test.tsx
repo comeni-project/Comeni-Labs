@@ -3,8 +3,10 @@ import { describe, expect, it, vi } from "vitest";
 
 import { Port } from "./Port";
 
-const out = { name: "bam", type_id: "alignment.bam", accepts: [], side: "out" as const, met: true, states: [], gathers: false, optional: false, adds: [] };
-const inp = { name: "bam", type_id: "alignment.bam", accepts: [], side: "in" as const, met: false, states: [], gathers: false, optional: false, adds: [] };
+const out = { name: "bam", type_id: "alignment.bam", accepts: [], side: "out" as const, met: true, states: [], gathers: false, optional: false, adds: [],
+  brings: [], needs: [], needed_by: [], not_with: [] };
+const inp = { name: "bam", type_id: "alignment.bam", accepts: [], side: "in" as const, met: false, states: [], gathers: false, optional: false, adds: [],
+  brings: [], needs: [], needed_by: [], not_with: [] };
 
 describe("drag-to-connect", () => {
   it("an output starts a wire and an input does not", () => {

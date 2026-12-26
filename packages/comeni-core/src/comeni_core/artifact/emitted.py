@@ -8,9 +8,10 @@ so peak file-buffer memory depends on the largest selected file.
 from collections.abc import Sequence
 from pathlib import Path
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from comeni_core.artifact.digest import digest_of_bytes
+from comeni_core.identity import Identity
 from comeni_core.spell.marks import Digest, NfPath
 
 
@@ -34,6 +35,8 @@ class Emitted(BaseModel):
     files: list[EmittedFile] = []
     from_digest: Digest | None = None
     """Source pipeline content digest, calculated with emitted set to None; None if unrecorded."""
+    runs: Identity | None = Field(default=None, exclude_if=lambda runs: runs is None)
+    """The identity of everything that runs, tool code included (`bundle.Bundle`)."""
 
     @classmethod
     def of(
@@ -42,6 +45,7 @@ class Emitted(BaseModel):
         names: Sequence[str],
         from_digest: Digest | None = None,
         schema_version: int = 1,
+        runs: Identity | None = None,
     ) -> "Emitted":
         """Fingerprint the named generated files in deterministic name order."""
         return cls(
@@ -51,4 +55,5 @@ class Emitted(BaseModel):
             ],
             from_digest=from_digest,
             schema_version=schema_version,
+            runs=runs,
         )

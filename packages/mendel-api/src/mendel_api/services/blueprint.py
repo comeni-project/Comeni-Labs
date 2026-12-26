@@ -13,21 +13,15 @@ stays in `authoring/resolver.py`, unwired, for a later Tier-4 answers fork.
 **A choice's options are the resolver's, never a model's**: the producer decision's own
 candidates, offered by the building stage (`stages/building.step_payload`, spec §13.6).
 
-**This module holds no rows.** It turns a goal into a `Blueprint`. The blueprint type itself,
-and `committed` (an accepted step into the draft), live in the pure `mendel_authoring.blueprint`
-since 14.7.8.2 and are re-exported here. The building stage
-(`stages/building.py`) is what reads and writes them inside one transaction.
+**This module holds no rows.** It turns a goal into a `Build`; `services.builds` stores it.
 """
 
 from collections.abc import Sequence
 from pathlib import Path
 
-from mendel_authoring.blueprint import (  # re-exported: the shell's callers keep `bp.<name>`
-    PRESENCE_AXIS,
-    SELECTION_AXIS,
-    Blueprint,
-    committed,
-)
+from comeni_core.artifact.build import Build
+from comeni_core.artifact.pipeline import AiPoint, Pipeline
+from comeni_core.plan.tiers import ValueSource
 from mendel_compiler import layout, orchestrate
 from mendel_resolver.goal import Goal
 from mendel_resolver.ports import FlagOnlyResolver
@@ -37,11 +31,8 @@ from mendel_api.settings import registry_roots
 
 __all__ = [
     "KEEP",
-    "PRESENCE_AXIS",
-    "SELECTION_AXIS",
-    "Blueprint",
+    "Build",
     "candidates",
-    "committed",
     "registry_digest",
     "resolve",
 ]
@@ -94,7 +85,7 @@ def _after_measurers(order: list[str], pipeline) -> list[str]:
     return placed
 
 
-def resolve(goal: Goal, *, roots: Sequence[Path] | None = None, ai=None) -> tuple[Blueprint, list]:
+def resolve(goal: Goal, *, roots: Sequence[Path] | None = None, ai=None) -> tuple[Build, list]:
     """Resolve `goal` once and fix the reveal order. **Tier 4 is resolved with the flag**: the
     questions stay open, visibly, for a person in the walk; nothing is guessed. The second value
     is the model calls made, always none now, kept so a later Tier-4 answers fork can return
@@ -119,18 +110,29 @@ def resolve(goal: Goal, *, roots: Sequence[Path] | None = None, ai=None) -> tupl
     order = _after_measurers(
         [node.id for node in sorted(placed.nodes, key=lambda n: (n.rank, n.order, n.id))],
         built.pipeline)
-    blueprint = Blueprint(
+    blueprint = Build(
         # The digests the build pinned, combined: no second walk of the layers (#545).
         registry=registry.combine(list(prepared.digests)),
         order=order,
         placed={node.id: (node.x, node.y) for node in placed.nodes},
-        pipeline=built.pipeline,
+        pipeline=_used(built.pipeline),
         sites={node.id: node.site for node in built.ir.nodes if node.site is not None},
     )
     return blueprint, []
 
 
-def candidates(blueprint: Blueprint, node_id: str) -> list[str]:
+def _used(pipeline: Pipeline) -> Pipeline:
+    """The pipeline saying which AI points it used: tier 4 when a model settled any of it, read
+    from the pipeline, so the two cannot disagree."""
+    settled = [w for step in pipeline.steps for w in (step.why, *(s.why for s in step.settings))]
+    if AiPoint.TIER_4 in (pipeline.ai.available or []) and any(
+            w.source is ValueSource.MODEL for w in settled):
+        ai = pipeline.ai.model_copy(update={"used": [AiPoint.PROMPT, AiPoint.TIER_4]})
+        return pipeline.model_copy(update={"ai": ai})
+    return pipeline
+
+
+def candidates(blueprint: Build, node_id: str) -> list[str]:
     """The router's own candidates at the site `node_id`'s tool was chosen at (§14.3 of the
     consultant build), in the registry's order. One that would cycle or fill an absent role
     shows up in `alternatives_of` as a refusal or as no change, never as a silent option."""

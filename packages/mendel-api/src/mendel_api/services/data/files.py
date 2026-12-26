@@ -1,8 +1,8 @@
 """A file Data reads, wherever it is (#516): on this machine under a data root, or an object in a
 cloud data source that Wiener holds the keys to.
 
-The scan, a re-pairing fix and the bindings see only `DataFile`: a name, the name of its folder,
-a size, a version for the reuse key (#570), and its first bytes. **A local file reads exactly as
+A `FileReader` opens one file; what is kept of it is a `DataFile` (`comeni_core.data.dataset`), with
+a stamp that changes when its bytes do. **A local file reads exactly as
 it always has**: opened without following a link, a regular file only, and its reuse key the
 same as before, so nothing scanned earlier is measured again. A cloud file asks Wiener for its
 head, capped at the scan's 4 MB; Mendel never holds a source's keys.
@@ -14,12 +14,8 @@ from abc import ABC, abstractmethod
 from pathlib import Path, PurePosixPath
 
 import httpx
-
-CLOUD = ("s3://", "az://")
-
-
-def is_cloud(uri: str) -> bool:
-    return uri.startswith(CLOUD)
+from comeni_core.data.dataset import DataFile, stamp
+from comeni_core.data.placement import is_cloud
 
 
 class CloudError(OSError):
@@ -27,11 +23,15 @@ class CloudError(OSError):
     treats a local file that went away."""
 
 
-class DataFile(ABC):
-    """One file of an analysis's data."""
+class FileReader(ABC):
+    """Reads one file of an analysis's data, wherever it is."""
 
-    def __init__(self, uri: str):
+    def __init__(self, uri: str, name: str | None = None, folder: str | None = None):
         self.uri = uri
+        where = PurePosixPath(uri)
+        self.name = name or where.name
+        """The name it was found under: a link's own, never its target's."""
+        self.folder = folder or str(where.parent)
 
     def __repr__(self) -> str:
         return f"{type(self).__name__}({self.uri!r})"
@@ -40,16 +40,21 @@ class DataFile(ABC):
         return self.uri
 
     @property
-    def name(self) -> str:
-        return PurePosixPath(self.uri).name
-
-    @property
     def folder_name(self) -> str:
-        return PurePosixPath(self.uri).parent.name
+        return PurePosixPath(self.folder).name
+
+    def record(self) -> DataFile:
+        """What is kept of it. Raises `OSError` for a file that is gone."""
+        return DataFile(at=self.uri, name=self.name, folder=self.folder, size=self.size(),
+                        stamp=self.stamp())
 
     @abstractmethod
     def size(self) -> int:
         """Bytes; raises `OSError` for a file that is gone."""
+
+    @abstractmethod
+    def stamp(self) -> str:
+        """What changes when its bytes do, compared before a run."""
 
     @abstractmethod
     def key_part(self) -> list:
@@ -60,11 +65,15 @@ class DataFile(ABC):
         """The first `size` bytes, read and nothing more."""
 
 
-class LocalFile(DataFile):
+def local_stamp(found: os.stat_result) -> str:
+    return stamp(found.st_size, found.st_mtime_ns)
+
+
+class LocalFile(FileReader):
     """A file under a data root: today's reading, unchanged."""
 
-    def __init__(self, path: Path):
-        super().__init__(str(path))
+    def __init__(self, path: Path, name: str | None = None, folder: str | None = None):
+        super().__init__(str(path), name, folder)
         self.path = path
         self._stat: os.stat_result | None = None
 
@@ -73,13 +82,8 @@ class LocalFile(DataFile):
             self._stat = self.path.stat()
         return self._stat
 
-    @property
-    def name(self) -> str:
-        return self.path.name
-
-    @property
-    def folder_name(self) -> str:
-        return self.path.parent.name
+    def stamp(self) -> str:
+        return local_stamp(self._stat_once())
 
     def size(self) -> int:
         return self._stat_once().st_size
@@ -102,7 +106,7 @@ class LocalFile(DataFile):
             os.close(fd)
 
 
-class CloudFile(DataFile):
+class CloudFile(FileReader):
     """An object in a cloud data source, as Wiener listed it."""
 
     def __init__(self, uri: str, size: int, version: str, client: "WienerSources"):
@@ -111,6 +115,9 @@ class CloudFile(DataFile):
 
     def size(self) -> int:
         return self._size
+
+    def stamp(self) -> str:
+        return stamp(self._size, self.version)
 
     def key_part(self) -> list:
         return [self.uri, self._size, self.version]
@@ -147,7 +154,7 @@ class WienerSources:
         """The configured source a URI is in, the longest root first."""
         if self._roots is None:
             page = self._call("GET", "/api/wiener/sources").json()
-            self._roots = {s["uri"]: s["name"] for s in page.get("sources", [])}
+            self._roots = {found["uri"]: found["name"] for found in page.get("sources", [])}
         found = [root for root in self._roots if uri.startswith(root)]
         if not found:
             raise CloudError(f"{uri} is in no cloud data source Comeni can read")
@@ -183,14 +190,29 @@ def cloud() -> WienerSources:
     return _client
 
 
-def file_of(uri: str, roots: list[Path]) -> DataFile:
-    """One stored file again, checked: a local path inside the data roots, or a cloud URI."""
-    if is_cloud(uri):
-        folder = uri.rsplit("/", 1)[0] + "/"
+def reader(file: DataFile, roots: list[Path]) -> FileReader:
+    """A recorded file, to be read again: checked to be inside the data roots, or in its source."""
+    if is_cloud(file.at):
+        folder = file.at.rsplit("/", 1)[0] + "/"
         for found in cloud().files(folder):
-            if found.uri == uri:
+            if found.uri == file.at:
                 return found
-        raise CloudError(f"{PurePosixPath(uri).name} is gone from its cloud folder")
+        raise CloudError(f"{file.name} is gone from its cloud folder")
     from mendel_api.services.data.roots import inside_roots
 
-    return LocalFile(inside_roots(uri, roots))
+    return LocalFile(inside_roots(file.at, roots), file.name, file.folder or None)
+
+
+def trouble(file: DataFile) -> str | None:
+    """Why a run may not read this file, or `None`: it is gone, or it is not what was measured. A
+    cloud file is not looked at here: Mendel's API holds no keys, and the run service compares it
+    (#516)."""
+    if is_cloud(file.at):
+        return None
+    try:
+        now = local_stamp(os.stat(file.at))
+    except OSError:
+        return f"file not found: {file.name}"
+    if file.stamp and now != file.stamp:
+        return f"{file.name} changed after it was read: press Read again on Data"
+    return None

@@ -188,13 +188,13 @@ def test_a_symlinked_file_pointing_outside_is_not_read(clean, client, root, tmp_
     folder = pairs(root / "liver", "L01")
     os.symlink(secret, folder / "L09_R1.fq")
     opened = []
-    real = scanning._head
+    real = LocalFile.head
 
-    def spy(path, size):
-        opened.append(str(path))
-        return real(path, size)
+    def spy(file, size):
+        opened.append(str(file))
+        return real(file, size)
 
-    monkeypatch.setattr(scanning, "_head", spy)
+    monkeypatch.setattr(LocalFile, "head", spy)
     tick(client, d, folder)
     scanning.scan(d, who="ana")
     got = view(client, d)
@@ -229,7 +229,7 @@ def test_a_stale_scan_does_not_overwrite_a_newer_one(clean, client, root):
     assert [s["name"] for s in got["samples"]] == ["SA", "SB"] and got["scan"]["state"] == "done"
 
 
-def test_a_failed_scan_does_not_keep_another_selections_samples(clean, client, root, monkeypatch):
+def test_a_failed_scan_keeps_what_was_last_read(clean, client, root, monkeypatch):
     d = draft(client)
     tick(client, d, pairs(root / "a", "SA"))
     scanning.scan(d, who="ana")
@@ -240,7 +240,11 @@ def test_a_failed_scan_does_not_keep_another_selections_samples(clean, client, r
     monkeypatch.setattr(inspect, "inspect_sample", broken)
     scanning.scan(d, who="ana")
     got = view(client, d)
-    assert got["scan"]["state"] == "failed" and got["samples"] == []
+    assert got["scan"]["state"] == "failed" and got["scan"]["error"] == "x"
+    # What was last read well, and of which folders (audit 2, D10): never passed off as these.
+    assert [s["name"] for s in got["samples"]] == ["SA"]
+    assert got["scan"]["read"] == [str(root / "a")] and got["scan"]["finished_at"]
+    assert got["folders"] == [str(root / "b")]
 
 
 def test_a_draft_deleted_mid_scan_ends_the_scan_quietly(clean, client, root, monkeypatch):
@@ -517,7 +521,7 @@ def test_a_rescan_reuses_what_unchanged_samples_measured(clean, client, root, mo
     scanning.scan(d, who="ana")
     assert measured[0] == 3, "an unchanged sample was measured again"
     assert view(client, d)["samples"] == first["samples"]
-    assert all("key" not in s for s in first["samples"]), "the reuse key is not the page's"
+    assert all("measured_under" not in s for s in first["samples"]), "not the page's"
 
     changed = folder / "L02_R1.fq.gz"
     changed.write_bytes(changed.read_bytes())

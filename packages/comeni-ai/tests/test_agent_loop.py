@@ -45,10 +45,12 @@ def _boom(ctx, args: Sum) -> Total:
 
 
 TOOLS = Toolset([
-    Tool("add", "Add two numbers.", Sum, _add),
-    Tool("ask", "Ask the person.", Question, _ask, outcome=Outcome.ASKS, card="question"),
-    Tool("reply", "Not special: continues like any tool.", Sum, _add),
-    Tool("boom", "Fails.", Sum, _boom),
+    Tool("add", "Add two numbers.", Sum, _add, done="Did add", doing="Doing add"),
+    Tool("ask", "Ask the person.", Question, _ask, outcome=Outcome.ASKS, card="question",
+         done="Did ask", doing="Doing ask"),
+    Tool("reply", "Not special: continues like any tool.", Sum, _add,
+         done="Did reply", doing="Doing reply"),
+    Tool("boom", "Fails.", Sum, _boom, done="Did boom", doing="Doing boom"),
 ])
 USAGE = Usage(model="fake/test", duration_ms=1, input_tokens=100, output_tokens=10)
 
@@ -269,9 +271,11 @@ def test_a_note_that_raises_fails_the_turn_rather_than_leaving_it_pending():
 
 
 WRITES = Toolset([
-    Tool("add", "Add two numbers.", Sum, _add),
-    Tool("write", "Change something.", Sum, _add, writes=True),
-    Tool("ask", "Ask the person.", Question, _ask, outcome=Outcome.ASKS, card="question"),
+    Tool("add", "Add two numbers.", Sum, _add, done="Did add", doing="Doing add"),
+    Tool("write", "Change something.", Sum, _add, writes=True,
+         done="Did write", doing="Doing write"),
+    Tool("ask", "Ask the person.", Question, _ask, outcome=Outcome.ASKS, card="question",
+         done="Did ask", doing="Doing ask"),
 ])
 
 

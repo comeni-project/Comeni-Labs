@@ -1,6 +1,8 @@
 """Module contracts: what a module consumes and produces, in typed terms."""
 
 from collections import Counter
+from collections.abc import Iterable
+from collections.abc import Set as AbstractSet
 from enum import StrEnum
 from pathlib import Path
 from typing import Annotated, Any
@@ -18,12 +20,13 @@ from pydantic import (
 )
 
 from comeni_core import yaml_strict
+from comeni_core.declared.fact_kinds import fact_kind
 from comeni_core.declared.measurement import MeasurementKind
 from comeni_core.declared.signature import states_in_type
 from comeni_core.declared.vocabulary import Vocabulary
 from comeni_core.diagnostics import coded
+from comeni_core.logic.condition import When
 from comeni_core.plan.tiers import Grain
-from comeni_core.spell.directives import LEGAL_DIRECTIVES, NEXTFLOW_VERSION, UNIT_TEMPLATES
 from comeni_core.spell.marks import (
     ContainerRef,
     ContractId,
@@ -32,16 +35,22 @@ from comeni_core.spell.marks import (
     NfIdentifier,
     NfPath,
     NfTemplate,
-    ParamValue,
     PortName,
     RoleName,
     TypeId,
     substitutable,
 )
-from comeni_core.spell.routes import TEMPLATED, ExtKey, Join, Via
+from comeni_core.spell.routes import ExtKey, Join, Via, route
 
 _NO_EXTRAS = ConfigDict(extra="forbid")
 """Shared strict configuration for every model nested in a contract."""
+
+
+def fills(type_id: str, states: Iterable[str], wanted_type: str,
+          wanted_states: AbstractSet[str]) -> bool:
+    """Whether data of `type_id` in `states` fills a want of `wanted_type` in `wanted_states`:
+    the same type, and every wanted state held. **The one rule** (audit 4, X16)."""
+    return type_id == wanted_type and set(wanted_states).issubset(states)
 
 
 class Alternative(BaseModel):
@@ -60,6 +69,10 @@ class Alternative(BaseModel):
     @field_serializer("states")
     def _sorted(self, states: frozenset[str]) -> list[str]:
         return sorted(states)
+
+    def accepts(self, type_id: str, states: Iterable[str]) -> bool:
+        """Whether data of `type_id` in `states` fills this shape (`fills`)."""
+        return fills(type_id, states, self.type_id, self.states)
 
 
 class InputPort(BaseModel):
@@ -100,10 +113,22 @@ class InputPort(BaseModel):
     """One invocation takes every item of a finer grain at once, gathered with `.collect()`:
     MultiQC reads every sample's report in one run. Declared with `grain: study`, since a sample
     has nothing finer to gather until units and parts arrive (per-sample design, Goal A)."""
-    select: dict[MeasurementId, ParamValue] | None = Field(default=None,
-                                                           exclude_if=lambda s: s is None)
+    select: When | None = Field(default=None, exclude_if=lambda s: s is None)
     """Only the samples whose facts meet these conditions, written as a rule's `when`: a tumour
     port selects `{status: tumor}`, a ChIP port `{control: present}` (#466)."""
+
+    @field_validator("select")
+    @classmethod
+    def _selects_by_presence_or_value(cls, select: When | None) -> When | None:
+        """A port selects samples by a fact's presence or one value, as it always has: its keys
+        are measurement ids, its tests `present`, `absent` or a value (#466)."""
+        for fact, test in (select or When()).items():
+            if not fact.isidentifier() or fact != fact.lower():
+                raise ValueError(f"select: {fact!r} is not a measurement id")
+            if not (test.about_presence() or test.one_value()):
+                raise ValueError(f"select: {fact}: {test.source!r} — a port selects by a fact's "
+                                 "presence or one value")
+        return select
     by: MeasurementId | None = Field(default=None, exclude_if=lambda by: by is None)
     """With `many`, gather per value of this key rather than over the study (#466): a
     co-assembler reads every sample of one group in one call. The key comes from each
@@ -206,7 +231,7 @@ class OutputPort(BaseModel):
     """The file formats it writes, as `main.nf` says (`tsv`; `folder` for a directory). Shown
     to people and checked against the module; it takes no part in matching, so tools writing
     the same content in different layouts stay interchangeable."""
-    produced_when: dict[str, Any] | None = None
+    produced_when: When | None = None
     """When the process writes this output (#460): `None` is always, otherwise a `when` over
     `given.<input>` and `param.<name>` facts. QUAST's misassemblies exist only with a reference."""
     fans_out: Grain | None = Field(default=None, exclude_if=lambda grain: grain is None)
@@ -258,24 +283,16 @@ class ParamDomain(BaseModel):
         context or have to be caught and re-raised — which is the shape `measurements.get`
         already has to be wrapped for.
         """
-        if self.kind is MeasurementKind.ENUM:
-            if value in self.values:
-                return None
-            return (
-                f"{name} accepts {', '.join(self.values)}, and {value!r} is none of them"
-            )
-        if self.kind is MeasurementKind.BOOLEAN:
-            return None if isinstance(value, bool) else f"{name} accepts a boolean"
-        if isinstance(value, bool) or not isinstance(value, int | float):
-            noun = "an integer" if self.kind is MeasurementKind.INTEGER else "a number"
-            return f"{name} accepts {noun}"
-        if self.kind is MeasurementKind.INTEGER and not isinstance(value, int):
-            return f"{name} accepts an integer"
-        if self.minimum is not None and value < self.minimum:
-            return f"{name} has minimum {self.minimum:g}, and {value!r} is below it"
-        if self.maximum is not None and value > self.maximum:
-            return f"{name} has maximum {self.maximum:g}, and {value!r} is above it"
-        return None
+        return fact_kind(self.kind).refuse(name, value, values=self.values,
+                                           minimum=self.minimum, maximum=self.maximum)
+
+    @model_validator(mode="after")
+    def _a_setting_kind(self) -> "ParamDomain":
+        """A key or another row's sample is read from each samplesheet row, never set."""
+        if not fact_kind(self.kind).settable:
+            raise ValueError(f"a setting cannot take a {self.kind}: it is read from each "
+                             "samplesheet row")
+        return self
 
 
 class Param(BaseModel):
@@ -312,51 +329,12 @@ class Param(BaseModel):
         key off `ext`, a template that discards the value or sits where nothing composes, and a
         directive name Nextflow would ignore.
         """
-        if self.via is Via.EXT and self.key is None:
-            raise ValueError(coded("MD0205", f"{self.name} declares via: ext without a key"))
-        if self.via is not Via.EXT and self.key is not None:
-            raise ValueError(
-                coded(
-                    "MD0205",
-                    f"{self.name} declares key: {self.key} on via: {self.via}, which has "
-                    "no keyspace")
-            )
-        if self.via is Via.DIRECTIVE and self.name not in LEGAL_DIRECTIVES:
-            raise ValueError(
-                coded(
-                    "MD0209",
-                    f"{self.name} is not a process directive Nextflow {NEXTFLOW_VERSION} "
-                    "accepts. An unknown directive inside a `withName` block is silently ignored, "
-                "so this would be a setting that does nothing.")
-            )
-
-        composes = self.via is Via.EXT and self.key in TEMPLATED
-        if composes and (self.template is None or "{value}" not in self.template):
-            raise ValueError(
-                coded("MD0204", f"{self.name} routes to ext.{self.key} but its template does not "
-                "mention {value}, so the resolved value would be discarded while real flags "
-                "were emitted")
-            )
-        if self.via is Via.DIRECTIVE and self.template is not None:
-            units = UNIT_TEMPLATES.get(self.name)
-            if units is None or self.template not in units:
-                allowed = ", ".join(sorted(units)) if units else "none"
-                raise ValueError(
-                    coded("MD0204", f"{self.name} routes to directive with template "
-                          f"{self.template!r}; a directive takes one typed value, and the only "
-                          f"templates {self.name} takes are: {allowed}")
-                )
-        elif not composes and self.template is not None:
-            raise ValueError(
-                coded(
-                    "MD0204",
-                    f"{self.name} routes to {self.via}, which takes one typed value rather "
-                    "than an argument string, so a template has nothing to compose into")
-            )
+        if (refused := route(self.via).refusal(self.name, self.key, self.template)) is not None:
+            raise ValueError(refused)
         # The default becomes the step's setting, which refuses this at MD0221 on every build
         # (issue 477). A module that falls back on its own (`task.ext.prefix ?: meta.id`) needs
         # no default: an unset value contributes no fragment.
-        if (self.via is Via.EXT and self.template is None and self.default is not None
+        if (route(self.via).written_raw(self.template) and self.default is not None
                 and not substitutable(self.default)):
             raise ValueError(
                 coded("MD0221", f"{self.name}'s default {self.default!r} routes to "
@@ -499,7 +477,7 @@ class ConstraintRow(BaseModel):
 
     model_config = _NO_EXTRAS
 
-    when: dict[str, Any] = Field(default_factory=dict)
+    when: When = Field(default_factory=When)
     """A condition over `given.<port>` and `param.<name>` facts, in rules' `when` syntax."""
     requires: list[str] = Field(default_factory=list)
     forbids: list[str] = Field(default_factory=list)
@@ -529,25 +507,26 @@ class Group(BaseModel):
 
     kind: GroupKind
     members: list[str] = Field(min_length=2)
-    when: dict[str, Any] = Field(default_factory=dict)
+    when: When = Field(default_factory=When)
     because: str = Field(min_length=1)
 
 
-def _when_keys(when: dict[str, Any], ports: dict[str, set[str]], params: set[str]) -> list[str]:
+def _when_keys(when: When, ports: dict[str, set[str]], params: set[str]) -> list[str]:
     """The keys of a contract's `when` that name nothing in it. A condition reads
     `given.<port>`, `param.<name>`, `type.<port>`, the type connected to a port (#464), and
     `fact.<measurement>`, a fact each sample has (#466); `ports` maps each port to the types it
     accepts."""
     wrong = []
-    for key, value in when.items():
+    for key, test in when.items():
         space, _, name = key.partition(".")
-        if space == "given" and name in ports and value not in ("present", "absent"):
-            wrong.append(f"{key}: {value!r} (an input is `present` or `absent`)")
+        if space == "given" and name in ports and not test.about_presence():
+            wrong.append(f"{key}: {test.source!r} (an input is `present` or `absent`)")
         elif space == "type" and name in ports:
-            named = _types_named(value)
+            named = _types_named(test)
             accepted = ports[name]
-            if named is None or not named or not named <= accepted:
-                wrong.append(f"{key}: {value!r} (`{name}` accepts {', '.join(sorted(accepted))})")
+            if not named or not named <= accepted:
+                wrong.append(f"{key}: {test.source!r} (`{name}` accepts "
+                             f"{', '.join(sorted(accepted))})")
         elif space == "fact" and name.isidentifier():
             # A per-sample fact (#466): which measurement it names is checked at load, where
             # the measurements are known (MD0336).
@@ -557,16 +536,12 @@ def _when_keys(when: dict[str, Any], ports: dict[str, set[str]], params: set[str
     return wrong
 
 
-def _types_named(value: Any) -> set[str] | None:
-    """The type ids a `type.<port>` condition names: one id, `{in: [...]}` or `{not: id}`."""
-    if isinstance(value, str) and value not in ("present", "absent") and " " not in value:
-        return {value}
-    if isinstance(value, dict) and len(value) == 1:
-        if isinstance(value.get("in"), list) and all(isinstance(v, str) for v in value["in"]):
-            return set(value["in"])
-        if isinstance(value.get("not"), str):
-            return {value["not"]}
-    return None
+def _types_named(test) -> set[str]:
+    """The type ids a `type.<port>` condition names (one id, `{in: [...]}`, `{not: id}`); empty
+    for a test that names none, such as `present` or a comparison."""
+    named = test.literals()
+    return {v for v in named if isinstance(v, str) and " " not in v} \
+        if named and all(isinstance(v, str) for v in named) else set()
 
 
 def accepted_types(port: "InputPort") -> set[str]:
@@ -641,10 +616,11 @@ class ModuleContract(BaseModel):
         accepts = {p.name: accepted_types(p) for p in self.consumes}
         ports = set(accepts)
         params = {p.name for p in self.params}
+        domains = {p.name: p.domain for p in self.params if p.domain is not None}
         clauses = [("a constraint row", r.when, [*r.requires, *r.forbids])
                    for r in self.constraints]
         clauses += [(f"a {g.kind} group", g.when, g.members) for g in self.groups]
-        clauses += [(f"output {o.name!r}", o.produced_when or {}, []) for o in self.produces]
+        clauses += [(f"output {o.name!r}", o.produced_when or When(), []) for o in self.produces]
         for where, when, names in clauses:
             unknown = _when_keys(when, accepts, params)
             unknown += [n for n in names if n not in ports | params]
@@ -654,6 +630,12 @@ class ModuleContract(BaseModel):
                     "input or param of this contract, or a type it does not accept. Conditions "
                     "test `given.<input>`, `param.<name>` or `type.<input>`; a measurement "
                     "waits for per-sample facts (#466)"))
+            for key, test in when.items():
+                domain = domains.get(key.partition(".")[2]) if key.startswith("param.") else None
+                why = test.refusal(fact_kind(domain.kind)) if domain is not None else None
+                if why is not None:
+                    # The setting's kind, as a rule's fact has its measurement's (plan 1 review).
+                    raise ValueError(coded("MD0602", f"{self.id}: {where} tests {key}: {why}"))
         self._optional_slots_can_be_emitted(ports)
         return self
 

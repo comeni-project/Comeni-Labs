@@ -62,15 +62,15 @@ class S3Store(ObjectStore):
         self._call("write", lambda: self._client.upload_file(str(path), self.bucket,
                                                              self._key(key)))
 
-    def exists(self, key: str) -> bool:
+    def size(self, key: str) -> int | None:
         from botocore.exceptions import ClientError
 
         try:
-            self._client.head_object(Bucket=self.bucket, Key=self._key(key))
-            return True
+            return self._client.head_object(Bucket=self.bucket,
+                                            Key=self._key(key))["ContentLength"]
         except ClientError as missing:
             if missing.response.get("Error", {}).get("Code") in ("404", "NoSuchKey", "NotFound"):
-                return False
+                return None
             raise StoreError(f"S3 refused to read {self.bucket}") from None
 
     def delete(self, prefix: str) -> int:

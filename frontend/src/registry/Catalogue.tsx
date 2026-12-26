@@ -8,10 +8,10 @@ import { ModuleTable } from "./ModuleTable";
 import { RegistryTabs } from "./RegistryTabs";
 import { SearchBar } from "./SearchBar";
 import { Selected } from "./Selected";
-import { ago } from "./states";
 import type { CataloguePage } from "./useCatalogue";
 import { useCatalogue, useFilters } from "./useCatalogue";
 import { useSyncNow } from "./useSyncNow";
+import { ago } from "../format";
 
 /** `/registry` · **Tools** (board "7 · Registry", #511): search with the filters on as chips; the
  *  formats overview across the page; then one workspace of three columns — filters, the tool list

@@ -17,12 +17,12 @@ from typing import Protocol
 
 from comeni_core import yaml_strict
 from comeni_core.diagnostics import coded
-from mendel_forge.pieces import KindName, MeasuringKind, PieceRef, kind_of
+from mendel_forge.pieces import KINDS, KindName, MeasuringKind, PieceRef, kind_of
 from mendel_forge.pieces.checks import check
 from mendel_forge.proposals.draft import Actor, Command, Move, Piece, Refused, Status
 from mendel_forge.proposals.proposal import Proposal
 from mendel_forge.publishing import fragment
-from mendel_forge.workshop.prove import prove, prove_on
+from mendel_forge.workshop.proofs import PROOFS
 
 from mendel_api.services.forge import proposals, store
 from mendel_api.settings import active_registry
@@ -51,7 +51,7 @@ class ToolWork:
     needs_wiener = True
 
     def refs(self, proposal: Proposal) -> list[PieceRef]:
-        return [p for p in proposal.pieces if p.kind is KindName.TOOL]
+        return [p for p in proposal.pieces if kind_of(p.kind).work == "tool"]
 
     def check_value(self, proposal: Proposal, ref: PieceRef, command: Command) -> None:
         """A person's value passes the checks the AI's does: its shape, then the module."""
@@ -88,7 +88,7 @@ class MeasuringWork:
     needs_wiener = False
 
     def refs(self, proposal: Proposal) -> list[PieceRef]:
-        return [p for p in proposal.pieces if isinstance(kind_of(p.kind), MeasuringKind)]
+        return [p for p in proposal.pieces if kind_of(p.kind).work == "measuring"]
 
     def check_value(self, proposal: Proposal, ref: PieceRef, command: Command) -> None:
         """A person's declaration must load as its kind's spec; code is held to the rules when
@@ -156,7 +156,7 @@ class MeasuringWork:
         from mendel_api.services.forge import samples
 
         problems = [p for ref in self.refs(proposal)
-                    for p in prove(ref, out / self._place(ref), active_registry())]
+                    for p in PROOFS[ref.kind].prove(ref, out / self._place(ref), active_registry())]
         for row in samples.rows(proposal_id):
             if row.origin != "person":
                 continue
@@ -167,8 +167,8 @@ class MeasuringWork:
                 problems.append(_said(str(error)))
                 continue
             problems += [p for ref in self.refs(proposal)
-                         for p in prove_on(ref, out / self._place(ref), active_registry(), label,
-                                           data)]
+                         for p in PROOFS[ref.kind].prove_on(ref, out / self._place(ref),
+                                                            active_registry(), label, data)]
         says = "; ".join(p.says for p in problems) or None
         store.update(proposal_id, lambda p: p.tested(digest, passed=not problems, says=says))
 
@@ -228,8 +228,6 @@ def _said(says: str):
 def record(proposal_id: str) -> Proposal:
     """Each public case with no expected report gets one, from a run of the assembled piece:
     proposed as the registry's, for a person to read. Unreviewed code is never run."""
-    from mendel_forge.workshop.prove import record_missing
-
     proposal = store.load(proposal_id)
     if proposal.assembly is None:
         raise Refused(coded("MF0506", "assemble it first: a report is recorded from the "
@@ -241,7 +239,7 @@ def record(proposal_id: str) -> Proposal:
     out = proposals.draft_dir(proposal_id)
     for ref in MEASURING.refs(proposal):
         folder = out / MeasuringWork._place(ref)
-        written, refused = record_missing(ref, folder, active_registry())
+        written, refused = PROOFS[ref.kind].record_missing(ref, folder, active_registry())
         if refused:
             raise Refused(coded("MF0540", "; ".join(p.says for p in refused)))
         for path in written:
@@ -257,8 +255,9 @@ RECORDED = "recorded from a run: check it says what the file holds"
 
 TOOL = ToolWork()
 MEASURING = MeasuringWork()
-WORK: dict[KindName, Work] = {KindName.TOOL: TOOL, KindName.CODEC: MEASURING,
-                              KindName.FORMAT: MEASURING, KindName.CODE_MEASURER: MEASURING}
+WORK: dict[KindName, Work] = {name: {"tool": TOOL, "measuring": MEASURING}[kind.work]
+                              for name, kind in KINDS.items()}
+"""Each kind's work, from what the kind says it takes (`PieceKind.work`)."""
 
 
 def works_of(proposal: Proposal) -> list[Work]:

@@ -8,8 +8,11 @@ inputs give the same facts.
 
 from datetime import date
 
+from comeni_core.artifact import outputs
 from comeni_core.artifact.about import RegistryNote, ToolNote, tool_of
 from comeni_core.artifact.pipeline import AiChoice, Pipeline, Why
+from comeni_core.artifact.questions import open_questions
+from comeni_core.artifact.wiring import last_steps
 from comeni_core.goal.premise import PremiseOrigin
 from comeni_core.plan.at_run import AtRun
 from comeni_core.plan.decision import DecisionKind
@@ -24,7 +27,7 @@ from comeni_report import wording as w
 _FROZEN = ConfigDict(extra="forbid", frozen=True)
 WHOLE = "Whole pipeline"
 """Where a decision that belongs to no one step is listed."""
-MEASURER_PREFIX = "comeni/measure/"
+MEASURER_PREFIX = outputs.MEASURE_PREFIX
 """Comeni's own measuring steps: they read a fact for a setting decided in the run (#625)."""
 
 
@@ -141,6 +144,8 @@ class ReportFacts(BaseModel):
     """Tools whose source could not be checked against what the registry declares."""
     terminal: list[str]
     """Steps nothing else reads from: where the results are."""
+    questions: list[str] = []
+    """What the pipeline still needs a person for (`open_questions`), in words."""
     diagram: Diagram
     pipeline_text: str | None
     run: RunFacts | None
@@ -262,10 +267,9 @@ def _named(decisions: list[DecisionFact], steps: list[StepFact]) -> list[Decisio
 
 
 def _terminal(pipeline: Pipeline) -> list[str]:
-    fed = {i.source.rpartition(".")[0] for s in pipeline.steps for i in s.inputs
-           if i.source is not None}
+    last = set(last_steps(pipeline))
     # A measuring step hands a fact to a setting at run time, not a result to anybody.
-    return [s.id for s in pipeline.steps if s.id not in fed
+    return [s.id for s in pipeline.steps if s.id in last
             and not s.module.contract_id.startswith(MEASURER_PREFIX)]
 
 
@@ -309,6 +313,7 @@ def facts_of(inputs: ReportInputs) -> ReportFacts:
         steps=steps, decisions=_named(_decisions(pipeline), steps),
         tools=list(about.tools) if about else [], registry=about.registry if about else None,
         has_about=about is not None, unverified=unverified, terminal=_terminal(pipeline),
+        questions=[q.what for q in open_questions(pipeline)],
         diagram=_diagram(pipeline, steps),
         pipeline_text=inputs.pipeline_text, run=inputs.run,
     )

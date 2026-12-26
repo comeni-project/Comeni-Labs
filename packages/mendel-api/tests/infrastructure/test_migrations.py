@@ -129,8 +129,18 @@ def test_no_foreign_key_cascades(ddl):
     assert cascades == [], f"these foreign keys cascade: {cascades}"
 
 
+def test_a_file_saved_before_builds_reads_as_changed(ddl):
+    """Audit 1: files saved from the drawing can be wrong, and their drawing has not changed since.
+    Found by rehearsing the update on a real analysis, which still read as up to date."""
+    from comeni_core.plan.draft import DraftGraph
+    from mendel_api.services.drafts import _changed
+
+    assert "SET kept_graph = NULL WHERE build <> '{}'::jsonb" in ddl
+    assert _changed(build=None, kept_build=None, graph=DraftGraph(), kept_graph=None)
+
+
 def test_stored_blueprints_lose_their_mode(ddl):
-    """14.7.8.2: `Blueprint` has no `mode`, so a stored one holding it would fail to load."""
+    """14.7.8.2: `Build` has no `mode`, so a stored one holding it would fail to load."""
     assert "blueprint::jsonb - 'mode'" in ddl
 
 

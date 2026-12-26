@@ -6,9 +6,8 @@ import httpx
 import pytest
 from mendel_api.services.data import files as data_files
 from mendel_api.services.data import scan as scanning
-from mendel_api.services.data.bindings import _gone
 from mendel_api.services.data.files import WienerSources
-from mendel_api_tests.data import PAIR, draft, tick, view
+from mendel_api_tests.data import PAIR, a_file, draft, tick, view
 from mendel_api_tests.database import reachable
 
 ROOT = "s3://lab-data/runs/"
@@ -87,7 +86,9 @@ def test_a_folder_outside_every_source_says_so(wiener):
 
 
 def test_bindings_do_not_look_for_a_cloud_file_on_this_machine():
-    assert _gone([f"{ROOT}2026/L01_R1.fq.gz", "/nowhere/x.fq.gz"]) == ["x.fq.gz"]
+    found = [data_files.trouble(a_file(p))
+             for p in (f"{ROOT}2026/L01_R1.fq.gz", "/nowhere/x.fq.gz")]
+    assert found == [None, "file not found: x.fq.gz"]
 
 
 needs_db = pytest.mark.skipif(not reachable(), reason="needs throwaway Postgres")

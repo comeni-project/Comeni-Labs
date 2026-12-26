@@ -3,17 +3,15 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 
 import { post as toWiener } from "../../wiener/api/client";
-import { ago } from "../../preferences/Runners";
-import { bytes } from "../data/values";
 import { type Copies, type Params, type Runner, usable, useCopies } from "./runners";
+import { GiB, ago, bytes } from "../../format";
 
 export { type Runner, useChosenRunner, useRunners } from "./runners";
 
-const KIND: { [kind: string]: string } = { awsbatch: "AWS Batch", azurebatch: "Azure Batch", ssh: "Cluster over SSH" };
 /** What the place does with the data, in one line, as the menu and the panel say it. */
 function doesLine(runner: Runner, copies?: Copies): string {
   const fetched = copies?.downloads ? ` · downloads ${downloads(copies.downloads)}` : "";
-  if (runner.kind === "local") return `Steps run here · nothing leaves this machine${fetched}`;
+  if (!runner.remote) return `Steps run here · nothing leaves this machine${fetched}`;
   if (!copies) return "Counting what would be copied…";
   const copied = copies.files ? `copies ${copies.files} ${copies.files === 1 ? "file" : "files"} (${bytes(copies.bytes)})` : "copies nothing";
   const line = copies.in_place ? `Reads ${copies.in_place} in place, ${copied}` : copied.charAt(0).toUpperCase() + copied.slice(1);
@@ -32,7 +30,7 @@ function downloadsFact(n: number): string {
 
 function statusOf(runner: Runner): { text: string; tone: "ok" | "bad" | "quiet" } {
   const problems = runner.problems ?? [];
-  if (runner.kind === "local") return { text: "Ready", tone: "ok" };
+  if (!runner.remote) return { text: "Ready", tone: "ok" };
   if (problems.length) return { text: `${problems[0]} · fix it in Settings`, tone: "bad" };
   if (!runner.checked_at) return { text: "Not checked yet", tone: "quiet" };
   return { text: `Checked ${ago(runner.checked_at)}`, tone: "ok" };
@@ -49,7 +47,7 @@ export function RunOn({ runners, unusable, chosen, onChoose, onRun, disabled, se
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const place = runners.find((r) => r.name === chosen);
-  const label = !place || place.kind === "local" ? "this machine" : place.label;
+  const label = !place || !place.remote ? "this machine" : place.label;
   const blocked = (useCopies(place, params).data?.cannot ?? []).length > 0;
   useEffect(() => {
     if (!open) return;
@@ -108,8 +106,8 @@ function PlaceOption({ runner, selected, params, onPick }: {
             className={`flex flex-col items-start gap-[3px] w-full px-3 py-[10px] rounded-control text-left border cursor-pointer disabled:cursor-not-allowed
                         ${selected ? "border-now-line bg-now-soft" : ok ? "border-transparent bg-surface hover:bg-hover" : "border-transparent bg-surface-2"}`}>
       <span className={`text-[14px] font-semibold ${ok ? "text-ink" : "text-ink-3"}`}>
-        {runner.kind === "local" ? "This machine" : runner.label}
-        {runner.kind !== "local" && <span className="font-medium text-ink-3"> · {KIND[runner.kind] ?? runner.kind}</span>}
+        {runner.remote ? runner.label : "This machine"}
+        {runner.remote && <span className="font-medium text-ink-3"> · {runner.detail}</span>}
       </span>
       <span className="text-[12.5px] text-ink-2">{doesLine(runner, copies.data)}</span>
       <span className={`text-[12px] ${TONE[status.tone]}`}>{status.text}</span>
@@ -129,14 +127,11 @@ export function WhatHappens({ runner, params, machine }: {
     onSettled: () => void client.invalidateQueries({ queryKey: ["runners"] }),
   });
   if (!runner) return null;
-  const local = runner.kind === "local";
+  const local = !runner.remote;
   const status = statusOf(runner);
-  const [where, ...on] = runner.summary.split(" · ");
-  const head = runner.kind === "ssh"
-    ? `Nextflow runs on ${where} and submits each step${on.length ? ` (${on.join(", ")})` : ""}.`
-    : `Nextflow runs here; each step runs on ${KIND[runner.kind] ?? runner.kind} (${runner.summary}).`;
+  const head = runner.how_it_runs;
   const facts = local
-    ? [machine ? `Every step runs here: ${machine.cpus} cores, ${Math.round(machine.memory_free_gb)} GB free now.` : "Every step runs here.",
+    ? [machine ? `Every step runs here: ${machine.cpus} cores, ${bytes(machine.memory_free_gb * GiB)} free now.` : "Every step runs here.",
        "Files on this machine are read where they are.",
        ...(copies.data?.downloads ? [downloadsFact(copies.data.downloads)] : []),
        "Results go to this run's folder."]

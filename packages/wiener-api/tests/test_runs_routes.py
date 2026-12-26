@@ -69,7 +69,7 @@ def test_a_hole_left_unfilled_is_refused(client, a_bundle):
                                               "params": {"input": "x"}})
     assert response.status_code == 422
     assert response.json()["detail"] == {
-        "message": "a run fills exactly the parameters the artifact leaves null",
+        "message": "MW0102: a run fills exactly the parameters the artifact leaves null",
         "declared": ["fasta", "input"], "unknown": [], "missing": ["fasta"],
     }
 
@@ -208,44 +208,17 @@ def test_an_unknown_run_has_no_graph(client):
 # --- the join key, which was a declared column with no assignment until 2026-08-30 -------
 
 
-def test_an_uploaded_artifact_records_which_pipeline_it_is(client, a_real_bundle, session):
-    """`RunArtifact.pipeline_digest` was declared in W1 and **never written** — the right type,
-    the right nullability, and no assignment anywhere in the repository.
-
-    It is what lets a page put runs beside pipelines. Mendel reports the same value for every
-    pipeline it holds, computed by the same method over the same bytes, so **neither server
-    learns the other's identifiers** — `wiener.md` §12's whole shape.
-    """
+def test_an_uploaded_artifact_records_what_it_runs(client, a_real_bundle, session):
+    """What lets a page put runs beside pipelines. Mendel reports the same for what it saved,
+    worked out from the same bytes, so **neither server learns the other's identifiers**."""
+    from comeni_core.artifact.bundle import Bundle
     from wiener_api.models import RunArtifact
+    from wiener_api.settings import settings
 
     stored = client.post("/api/artifacts", files={"bundle": ("p.zip", a_real_bundle)}).json()
     row = session.get(RunArtifact, stored["artifact_id"])
-
-    assert row.pipeline_digest, "the column is decoration again"
-    assert row.pipeline_digest.startswith("sha256:")
-    assert row.pipeline_digest != row.digest, (
-        "the TREE digest covers the vendored modules, so re-vendoring one would make the same "
-        "pipeline look like a different pipeline. This must be the artifact's own document."
-    )
-
-
-def test_an_artifact_without_a_readable_pipeline_records_no_key(client):
-    """**A wrong key is worse than an absent one.** A run that cannot be attributed shows under
-    *every run* without a pipeline, which is true, rather than under somebody else's."""
-    import io
-    import zipfile
-
-    from wiener_api import db
-    from wiener_api.models import RunArtifact
-
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w") as archive:
-        archive.writestr("nextflow.config", "params {\n    input = null\n}\n")
-        archive.writestr("main.nf", "workflow {}\n")
-
-    stored = client.post("/api/artifacts", files={"bundle": ("p.zip", buf.getvalue())}).json()
-    with db.session_scope() as check:
-        assert check.get(RunArtifact, stored["artifact_id"]).pipeline_digest is None
+    held = Bundle.in_directory(settings.artifact_root / stored["artifact_id"])
+    assert row.run_identity == held.identity and held.files
 
 
 def test_the_board_hands_back_the_join_key(client, a_run, a_real_bundle, session):
@@ -255,8 +228,8 @@ def test_the_board_hands_back_the_join_key(client, a_run, a_real_bundle, session
     session.commit()
 
     row = next(r for r in client.get("/api/runs").json()["runs"] if r["id"] == a_run.id)
-    assert row["pipeline_digest"], "the board cannot join a run to its pipeline"
-    assert row["pipeline_digest"].startswith("sha256:")
+    assert row["run_identity"], "the board cannot join a run to its pipeline"
+    assert row["run_identity"].startswith("run:sha256:")
 
 
 def test_an_unknown_phase_or_status_is_a_422_naming_the_vocabulary(client, a_run):
@@ -282,9 +255,9 @@ def test_an_empty_value_for_a_required_hole_is_refused(client, a_bundle):
 
 
 def test_an_optional_hole_may_be_left_empty(client, a_bundle, monkeypatch):
-    from wiener_api.routes import runs
+    from wiener_api.services import artifacts
 
-    monkeypatch.setattr(runs, "optional_holes", lambda artifact_id: {"fasta"})
+    monkeypatch.setattr(artifacts, "optional_holes", lambda artifact_id: {"fasta"})
     artifact = client.post("/api/artifacts", files={"bundle": ("p.zip", a_bundle)}).json()
     response = client.post("/api/runs", json={"artifact_id": artifact["artifact_id"],
                                               "params": {"input": "x", "fasta": ""}})

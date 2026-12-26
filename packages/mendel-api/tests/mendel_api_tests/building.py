@@ -29,19 +29,27 @@ class Case(NamedTuple):
     draft_id: str
 
 
-@pytest.fixture
-def authoring_case(clean) -> Case:
-    """A conversation whose pipeline is built: the example goal recorded and resolved, a turn
-    said and answered, as the agent's loop leaves one."""
-    from comeni_core.plan.draft import DraftGraph
+def built(name: str = "rnaseq", goal=None) -> Case:
+    """**A draft as the app makes one**: a conversation, the goal recorded, and the engine's build.
+    The example RNA-seq goal unless another is given. The one way a test gets a built draft."""
     from mendel_agent import direct, loop
     from mendel_api.services import decisions, drafts
     from mendel_resolver.goal import Goal
     from support.example import example_mapping
 
-    draft_id = drafts.create(DraftGraph(), "rnaseq", "ana")
+    draft_id = drafts.create(name, "ana")
     session_id = loop.start_session(draft_id, who="ana")
-    decisions.import_goal(draft_id, Goal.model_validate(example_mapping()), who="ana")
+    decisions.import_goal(draft_id, goal or Goal.model_validate(example_mapping()), who="ana")
     direct._rebuild(session_id, draft_id, "ana")
-    loop.add_person_turn(session_id, "gene counts from my reads")
     return Case(session_id, draft_id)
+
+
+@pytest.fixture
+def authoring_case(clean) -> Case:
+    """A conversation whose pipeline is built: the example goal recorded and resolved, a turn
+    said and answered, as the agent's loop leaves one."""
+    from mendel_agent import loop
+
+    case = built()
+    loop.add_person_turn(case.session_id, "gene counts from my reads")
+    return case

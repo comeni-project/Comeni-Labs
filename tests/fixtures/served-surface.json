@@ -286,6 +286,11 @@
    "registryHealth"
   ],
   [
+   "GET",
+   "/api/kinds",
+   "readKinds"
+  ],
+  [
    "MOUNT",
    "/api/mcp",
    null
@@ -406,11 +411,6 @@
    "listCandidates"
   ],
   [
-   "POST",
-   "/api/pipeline/compare",
-   "comparePipeline"
-  ],
-  [
    "GET",
    "/api/pipeline/compatibility",
    "compatibilityIndex"
@@ -492,8 +492,8 @@
   ],
   [
    "POST",
-   "/api/pipeline/draw",
-   "drawPipeline"
+   "/api/pipeline/drawing",
+   "drawPipelineFile"
   ],
   [
    "GET",

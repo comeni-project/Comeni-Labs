@@ -184,7 +184,9 @@ SERIALISED_SHAPE = {
     "CallArg": ["ports", "literal", "empty_width", "from_setting", "join", "key", "joins",
                 "pad", "why"],
     "MetaEntry": ["key", "value", "why"],
-    "Emitted": ["schema_version", "files", "from_digest"],
+    # `runs` (0.0.5) moved no digest: `emitted` is left out of `content_digest` and `runs` is
+    # omitted when absent, so version 11 stands and files from 0.0.4 still open.
+    "Emitted": ["schema_version", "files", "from_digest", "runs"],
     "ParamDecision": [
         "key",
         "subject",

@@ -6,12 +6,12 @@ MultiQC has no tool description on purpose: a card leaves *does* out rather than
 """
 
 import pytest
+from comeni_core.artifact.build import Build
 from comeni_core.artifact.pipeline import Channel, ModuleRef, Pipeline, Setting, Step, Why
 from comeni_core.goal.asked import Goal
 from comeni_core.goal.premise import PremiseOrigin, PremiseRecord
 from comeni_core.plan.decision import ParamDecision, ProducerDecision
 from comeni_core.plan.tiers import Tier, ValueSource
-from mendel_authoring.blueprint import Blueprint
 
 DIGEST = "sha256:" + "0" * 64
 FASTQC = "nf-core/fastqc@0.12.1"
@@ -80,7 +80,7 @@ def rnaseq():
     """`rnaseq(read_length=150)` settles the aligner at tier 3; `read_length=None` leaves it open
     on the fact; `strandedness_open=True` adds a tier-4 setting with no value."""
 
-    def build(read_length: int | None, strandedness_open: bool = False) -> Blueprint:
+    def build(read_length: int | None, strandedness_open: bool = False) -> Build:
         if read_length is None:
             star_why = _why(
                 Tier.AMBIGUOUS,
@@ -158,7 +158,7 @@ def rnaseq():
             ],
             decisions=decisions,
         )
-        return Blueprint(registry=DIGEST, order=[s.id for s in steps], pipeline=pipeline)
+        return Build(registry=DIGEST, order=[s.id for s in steps], pipeline=pipeline)
 
     return build
 
@@ -167,7 +167,7 @@ def rnaseq():
 def blueprint_of():
     """`blueprint_of({"node": "contract", …}, sites={"node": Site(…)})`: a blueprint of those
     steps in that order, at tier 2 — for tests about which steps exist, not why."""
-    def build(tools: dict[str, str], sites: dict | None = None) -> Blueprint:
+    def build(tools: dict[str, str], sites: dict | None = None) -> Build:
         steps = [
             _step(node, contract, _why(Tier.CONVENTION, "x")) for node, contract in tools.items()
         ]
@@ -176,6 +176,6 @@ def blueprint_of():
             facts=_GOAL.facts,
             steps=steps,
         )
-        return Blueprint(registry=DIGEST, order=list(tools), pipeline=pipeline, sites=sites or {})
+        return Build(registry=DIGEST, order=list(tools), pipeline=pipeline, sites=sites or {})
 
     return build

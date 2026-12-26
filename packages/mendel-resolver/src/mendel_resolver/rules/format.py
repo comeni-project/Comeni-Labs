@@ -5,58 +5,22 @@ match rows, aggregate a cohort measurement, or transform one source fact. The co
 is shared by load-time validation and runtime matching so both interpret rule text identically.
 """
 
-import operator
 from enum import StrEnum
 from typing import Literal
 
 from comeni_core.declared.measurement import MeasurementKind
 from comeni_core.diagnostics import coded
 from comeni_core.goal.premise import PremiseRecord
-from comeni_core.goal.profile import DataProfile
+from comeni_core.logic.condition import When
 from comeni_core.plan.tiers import Tier
 from comeni_core.spell.marks import ContractId, LayerName, MeasurementId, ParamValue, RoleName
 from pydantic import BaseModel, ConfigDict, Field, model_validator
-
-_OPS = {
-    ">=": operator.ge,
-    ">": operator.gt,
-    "<=": operator.le,
-    "<": operator.lt,
-    "==": operator.eq,
-    "!=": operator.ne,
-}
-
 
 
 class RuleValidationError(ValueError):
     """Raised when a rule table cannot fire against the registry it was loaded with."""
 
 
-def _comparison(expected: ParamValue) -> tuple[str, float] | None:
-    """`">= 70"` as (symbol, literal), or None if this is an equality test.
-
-    Written as one function because the load-time validator and the runtime matcher must
-    agree on what counts as a comparison. Two copies of this predicate is how a rule
-    passes validation and then fails to fire.
-    """
-    if not isinstance(expected, str):
-        return None
-    symbol, _, literal = expected.partition(" ")
-    if symbol not in _OPS:
-        return None
-    try:
-        return symbol, float(literal)
-    except ValueError as exc:
-        raise RuleValidationError(
-            f"{expected!r} looks like a comparison but {literal!r} is not a number. "
-            f"Write it as `\"{symbol} 70\"`, with a space."
-        ) from exc
-
-
-_GOAL_FACTS = frozenset({"required_states"})
-"""Premises the goal supplies rather than any measurement. Kept beside the rule validator
-because this is the list a `when` key is checked against; `premises.py` is where they are
-built. Two places, one fact — which is why the name is shared rather than the literal."""
 
 
 class Effect(StrEnum):
@@ -88,10 +52,6 @@ class DecisionTarget(BaseModel):
         return f"{self.effect}:{self.of}" + (f":{self.name}" if self.name else "")
 
 
-Predicate = ParamValue | dict[str, ParamValue | list[ParamValue]]
-"""A literal, comparison, presence test, negation, or membership predicate in ``when``."""
-
-
 class FactRef(BaseModel):
     """`then: {fact: <id>}`: a setting takes the value of a measured or derived fact (#461).
 
@@ -109,7 +69,7 @@ class FactRef(BaseModel):
 class DecisionRow(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    when: dict[str, Predicate] = Field(default_factory=dict)
+    when: When = Field(default_factory=When)
     then: FactRef | ParamValue = None
 
     def value(self, premises: "dict[str, object]") -> tuple[bool, ParamValue]:
@@ -123,20 +83,6 @@ class DecisionRow(BaseModel):
         return True, getattr(premise, "value", premise)
     because: str | None = None
     cite: str | None = None
-
-    def matches(self, profile: DataProfile) -> bool:
-        for measurement_id, expected in self.when.items():
-            actual = profile.get(measurement_id)
-            if actual is None:
-                return False
-            comparison = _comparison(expected)
-            if comparison is not None:
-                symbol, literal = comparison
-                if not _OPS[symbol](actual, literal):
-                    return False
-            elif actual != expected:
-                return False
-        return True
 
 
 class Decision(BaseModel):

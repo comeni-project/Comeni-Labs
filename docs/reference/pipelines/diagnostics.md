@@ -152,6 +152,7 @@ decline to curate one.
 | `MD0330` | a setting decided at run time cannot be carried: it routes outside `ext` and a sized directive, or its template does not hold `{value}` once |
 | `MD0335` | a fact that differs between samples has no samplesheet column to carry it |
 | `MD0337` | every sample breaks a tool's rule, their facts known before the build |
+| `MW0109` | the files that would run are not the ones the pipeline was saved with |
 
 ## Routing and resolution
 
@@ -184,6 +185,8 @@ decline to curate one.
 | `MD0339` | a tool chosen per sample needs routes that differ only after the choice and rejoin at one type |
 | `MD0340` | an input said to span several rows per sample is not one the goal has, one item per sample |
 | `MD0341` | an input may span several rows per sample, and nothing in the registry merges its type |
+| `MD0349` | a choice you or the AI made has no effect on this pipeline |
+| `MD0350` | a `when` comparison does not compare a number |
 | `MD0608` | an output a later step needs is not written with this step's settings |
 | `MD0609` | a tool's input is needed, but it was switched off or cannot be connected |
 | `MD0610` | a connection or setting is forbidden by the tool's constraints |
@@ -267,6 +270,7 @@ decline to curate one.
 
 | Code | Says |
 |---|---|
+| `MI0236` | that is not a provider whose models can be listed here |
 | `MI0300` | this setting is locked and cannot be changed here |
 | `MI0301` | a setting was saved with no value |
 | `MI0302` | this value is not one this setting can hold |
@@ -282,6 +286,10 @@ decline to curate one.
 | `MW0101` | a run's parameters could not be written; nothing was queued |
 | `MW0102` | a run had no parameters to launch with, so it was failed rather than started empty |
 | `MW0103` | a run's input is outside the folders runs read from |
+| `MW0110` | a file this run would read is not the one that was measured |
+| `MW0111` | a run could not be started |
+| `MW0112` | Nextflow stopped without saying how the run ended |
+| `MW0113` | a run names a file Comeni cannot place |
 
 ## Wiener — what may enter
 

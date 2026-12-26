@@ -31,6 +31,8 @@ def test_every_operation_is_named_by_hand():
     got = {(p, m): op.get("operationId") for p, m, op in _operations(_schema())}
     assert got == {
         ("/api/registry/types/{id}", "get"): "lookupType",
+        # Mendel's kinds, served for the browser (audit 4, X15).
+        ("/api/kinds", "get"): "readKinds",
         # The tier vocabulary, served rather than retyped into an interface.
         ("/api/registry/tiers", "get"): "listTiers",
         # What a person can pick from (the registry redesign).
@@ -93,13 +95,12 @@ def test_every_operation_is_named_by_hand():
         # document — profile, wants, producer pins — and a URL is the wrong place for one.
         ("/api/pipeline", "post"): "buildPipeline",
         ("/api/pipeline/example", "get"): "examplePipeline",
+        ("/api/pipeline/drawing", "post"): "drawPipelineFile",
         ("/api/pipeline/compatibility", "get"): "compatibilityIndex",
         ("/api/pipeline/candidates", "get"): "listCandidates",
         # Every landed contract, for the builder's picker.
         ("/api/pipeline/modules", "get"): "listModules",
         ("/api/pipeline/validate", "post"): "validatePipeline",
-        ("/api/pipeline/compare", "post"): "comparePipeline",
-        ("/api/pipeline/draw", "post"): "drawPipeline",
         # **The builder agent** (#463). Saying something and answering its question are answered
         # by the AI worker and return before the answer exists; the person's own changes answer
         # in the response, because a click is not put behind the slow queue.

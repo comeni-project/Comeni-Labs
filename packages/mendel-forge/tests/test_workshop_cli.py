@@ -171,7 +171,6 @@ def test_a_codec_whose_samples_open_into_no_format_is_not_proven(tmp_path):
     import shutil
 
     from mendel_forge.pieces import PieceRef
-    from mendel_forge.workshop.prove import prove
     folder = tmp_path / "gzip"
     shutil.copytree(REGISTRY / "measurers" / "codecs" / "gzip", folder,
                     ignore=shutil.ignore_patterns("__pycache__"))
@@ -198,3 +197,16 @@ def test_propose_sends_the_pieces_files_as_items(capsys, here, monkeypatch):
     assert url == "http://localhost:8000/api/forge/proposals"
     assert body["piece"] == "format" and body["id"] == "bed" and body["kind"] == "import"
     assert "declaration" in body["items"] and "code:bed.py" in body["items"]
+
+
+def prove(ref, folder, registry):
+    """The piece's proof (`PROOFS`), as the workshop asks it."""
+    from mendel_forge.workshop.proofs import PROOFS
+
+    return PROOFS[ref.kind].prove(ref, folder, registry)
+
+
+def prove_on(ref, folder, registry, label, data):
+    from mendel_forge.workshop.proofs import PROOFS
+
+    return PROOFS[ref.kind].prove_on(ref, folder, registry, label, data)

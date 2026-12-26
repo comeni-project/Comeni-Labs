@@ -1,10 +1,9 @@
-"""Every pipeline has a conversation (one builder, #395): a draft drawn by hand opens with an empty
-one, and a draft that has one opens it."""
+"""Every pipeline has a conversation (one builder, #395): a draft with none opens an empty one, and
+a draft that has one opens it."""
 
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
-from comeni_core.plan.draft import DraftEdge, DraftGraph, DraftNode
 from fastapi.testclient import TestClient
 from mendel_agent import view
 from mendel_agent.main import create_app
@@ -16,16 +15,9 @@ from mendel_api_tests.database import reachable
 
 pytestmark = pytest.mark.skipif(not reachable(), reason="needs throwaway Postgres")
 
-TRIM = "nf-core/trimgalore@2.3.0"
-FASTQC = "nf-core/fastqc@0.12.1"
-
-
 def _drawn():
-    graph = DraftGraph(
-        nodes=[DraftNode(id="trim", contract_id=TRIM), DraftNode(id="qc", contract_id=FASTQC)],
-        edges=[DraftEdge(from_node="trim", from_port="reads", to_node="qc", to_port="reads")],
-    )
-    return drafts.create(graph, "drawn", "ana"), graph
+    """A draft with no conversation yet, as one opened from a file is."""
+    return drafts.create("no conversation", "ana"), None
 
 
 def _open(draft_id):
@@ -34,12 +26,11 @@ def _open(draft_id):
     return response.json()["session_id"]
 
 
-def test_opening_a_drawn_draft_starts_an_empty_conversation_that_shows_it(clean):
-    draft_id, graph = _drawn()
+def test_opening_a_draft_with_none_starts_an_empty_conversation(clean):
+    draft_id, _ = _drawn()
     picture = view.read(_open(draft_id))
-    assert picture["graph"] == graph.model_dump(mode="json")
     assert picture["turns"] == []
-    assert picture["canvas"] is not None
+    assert picture["canvas"] is None, "nothing is built until something is wanted"
 
 
 def test_opening_a_draft_with_a_session_returns_it(clean):

@@ -10,12 +10,11 @@ from collections.abc import Callable, Mapping
 from typing import NamedTuple
 
 from comeni_core.declared.constraints import rows_of, sentence
-from comeni_core.declared.contract import InputPort, ModuleContract
+from comeni_core.declared.contract import InputPort, ModuleContract, fills
 from comeni_core.declared.registry import Registry
 from comeni_core.diagnostics import coded
 from comeni_core.goal.asked import InputState, ProducerPin, Site, SourcePin
 from comeni_core.goal.premise import PremiseRecord
-from comeni_core.logic.when import matches
 from comeni_core.plan.decision import DecisionRecord, ProducerAsked, ProducerDecision
 from comeni_core.plan.ir import InputDecider, InputRecord, Tier
 from comeni_core.plan.tiers import ValueSource
@@ -125,7 +124,7 @@ def _node_id(contract: ModuleContract) -> str:
 
 
 def _have_satisfies(goal: Goal, type_id: str, states: frozenset[str]) -> bool:
-    return any(held.type_id == type_id and states <= held.states for held in goal.have)
+    return any(fills(held.type_id, held.states, type_id, states) for held in goal.have)
 
 
 def _kinds_reaching(registry: Registry, goal: Goal, port: InputPort,
@@ -181,7 +180,7 @@ def _surplus(contract: ModuleContract, type_id: str, states: frozenset[str]) -> 
     return min(
         len(port.state - states)
         for port in contract.produces
-        if port.type_id == type_id and states <= port.state
+        if fills(port.type_id, port.state, type_id, states)
     )
 
 
@@ -500,7 +499,7 @@ def _feeding(registry: Registry, port: InputPort, source: SourcePin):
     producer = registry.contracts.get(source.producer)
     for alternative in port.alternatives():
         for made in producer.produces if producer is not None else ():
-            if made.type_id == alternative.type_id and alternative.states <= set(made.state):
+            if alternative.accepts(made.type_id, made.state):
                 return made
     raise IntentConflict(
         coded("MD0321", f"you chose {source.producer} to feed {source.consumer}'s "
@@ -534,7 +533,7 @@ def _not_ruled_out(goal: Goal, registry: Registry, source: SourcePin, made,
 def _matched_output(contract: ModuleContract, type_id: str, states: frozenset[str]):
     """The output of `contract` that satisfies `type_id` with `states` here, first declared."""
     return next((o for o in contract.produces
-                 if o.type_id == type_id and states <= frozenset(o.state)), None)
+                 if fills(o.type_id, o.state, type_id, states)), None)
 
 
 _STRENGTH = {InputState.OFF: 0, InputState.OPTIONAL: 1, InputState.REQUIRED: 2}
@@ -605,7 +604,7 @@ def _optional_states(goal: Goal, contract: ModuleContract, needed,
         facts = {f"given.{p}": _On(True) for p in on}
         facts.update({f"type.{p}": _On(t) for p, t in (types or {}).items() if p in on})
         for row in rows_of(contract):
-            if not matches(row.when, facts):
+            if not row.when.matches(facts):
                 continue
             subjects = [k.partition(".")[2] for k in row.when if k.startswith("given.")]
             strongest = max((records[s].state for s in subjects if s in records),

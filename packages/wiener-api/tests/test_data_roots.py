@@ -3,7 +3,8 @@ the run's own folder so exactly they are read."""
 
 import os
 
-from wiener_api.services.launcher import _materialise_tables, paths_outside
+from wiener_api.services.admission import paths_outside
+from wiener_files import staged
 
 
 def files(tmp_path, *names):
@@ -21,21 +22,21 @@ def test_staged_pairs_become_links_and_one_pattern(tmp_path):
     work.mkdir()
     y1 = files(data, "Y1_R1.fastq.gz", "Y1_R2.fastq.gz")
     y4 = files(data, "Y4_R1.fastq.gz", "Y4_2.fq.gz")
-    written = _materialise_tables({"input": {"stage": [{"sample": "Y1", "files": y1},
-                                                       {"sample": "Y4", "files": y4}]}}, work)
-    staged = work / "input"
-    assert written["input"] == f"{staged}/*_R{{1,2}}.*"
-    assert sorted(os.listdir(staged)) == ["Y1_R1.fastq.gz", "Y1_R2.fastq.gz",
+    written = staged({"input": {"stage": [{"sample": "Y1", "files": y1},
+                                         {"sample": "Y4", "files": y4}]}}, work)
+    folder = work / "input"
+    assert written["input"] == f"{folder}/*_R{{1,2}}.*"
+    assert sorted(os.listdir(folder)) == ["Y1_R1.fastq.gz", "Y1_R2.fastq.gz",
                                           "Y4_R1.fastq.gz", "Y4_R2.fq.gz"]
-    assert os.readlink(staged / "Y4_R2.fq.gz") == y4[1]
+    assert os.readlink(folder / "Y4_R2.fq.gz") == y4[1]
 
 
 def test_staged_single_files_become_one_pattern_each(tmp_path):
     work = tmp_path / "work"
     work.mkdir()
     a, b = files(tmp_path, "a.fasta", "b.fasta")
-    written = _materialise_tables({"assemblies": {"stage": [{"sample": "a", "files": [a]},
-                                                            {"sample": "b", "files": [b]}]}}, work)
+    written = staged({"assemblies": {"stage": [{"sample": "a", "files": [a]},
+                                              {"sample": "b", "files": [b]}]}}, work)
     assert written["assemblies"] == f"{work / 'assemblies'}/*"
     assert sorted(os.listdir(work / "assemblies")) == ["a.fasta", "b.fasta"]
 
@@ -129,7 +130,7 @@ def test_a_url_is_refused_and_a_file_url_is_checked(tmp_path):
     inside = files(tmp_path / "data", "a.fq")[0]
     got = paths_outside({"x": "file:///etc/passwd", "y": "s3://bucket/a.fq",
                          "z": f"file://{inside}"}, [tmp_path / "data"])
-    assert got == ["file:///etc/passwd", "s3://bucket/a.fq"]
+    assert got == ["/etc/passwd", "s3://bucket/a.fq"]  # a file URL is the path it names
 
 
 def test_a_relative_staged_file_is_refused(tmp_path):
@@ -140,7 +141,7 @@ def test_a_relative_staged_file_is_refused(tmp_path):
 
 def test_the_csv_header_is_every_rows_columns_in_first_seen_order(tmp_path):
     """Checkpoint B, I9: a short first row drops no column for the rest."""
-    written = _materialise_tables({"input": [{"sample": "a", "reads_1": "/d/a.fq"},
+    written = staged({"input": [{"sample": "a", "reads_1": "/d/a.fq"},
                                              {"sample": "b", "reads_1": "/d/b1.fq",
                                               "reads_2": "/d/b2.fq"}]}, tmp_path)
     lines = (tmp_path / "input.csv").read_text().splitlines()
@@ -175,3 +176,23 @@ def test_a_run_cannot_name_another_runs_files(client, tmp_path, monkeypatch):
     refused = client.post("/api/runs", json={"artifact_id": second["artifact_id"],
                                              "params": {"fasta": other}})
     assert refused.status_code == 422 and "MW0103" in refused.text
+
+
+def test_unplaceable_values_are_refused(client, tmp_path, monkeypatch):
+    """Audit 4, X5: a home folder or a store Comeni does not read names no place a run can
+    deliver from; it is refused with why, before the run starts."""
+    from wiener_api.settings import settings
+
+    (tmp_path / "data").mkdir()
+    monkeypatch.setattr(settings, "data_roots", [tmp_path / "data"])
+    stored = client.post("/api/artifacts", files={"bundle": ("run.zip", _bundle_with(["fasta"]))})
+    for value in ("~/a.fq", "gs://b/a.fq"):
+        refused = client.post("/api/runs", json={"artifact_id": stored.json()["artifact_id"],
+                                                 "params": {"fasta": value}})
+        assert refused.status_code == 422 and "MW0113" in refused.text, refused.text
+
+
+def test_a_file_url_inside_the_data_roots_is_the_path_it_names(tmp_path):
+    (tmp_path / "data").mkdir()
+    ref = files(tmp_path / "data", "genome.fasta")[0]
+    assert paths_outside({"fasta": f"file://{ref}"}, [tmp_path / "data"]) == []

@@ -13,12 +13,13 @@ import type { ProcessRow } from "./model";
 import { useAnalysisRuns, useBuildCanvas } from "./useRuns";
 import { useSend } from "./useSend";
 import { RunOn, useChosenRunner, useRunners, WhatHappens } from "./RunOn";
+import { GiB, bytes } from "../../format";
+import { useWienerKinds, wordsOf } from "../../wiener/kinds";
 
 type Machine = components["schemas"]["Machine"];
 type State = "ok" | "warn" | "fail";
 type Check = { key: string; state: State; title: string; detail: string; fix?: { to: string; words: string } };
 
-const GB = 2 ** 30;
 
 /** **New run** (#511, board *New run*): what it reads, the pre-flight checks, what it will make,
  *  and where it runs; **Run on this machine** once nothing fails. No form: every input is answered
@@ -28,7 +29,8 @@ export function Send({ draftId, kept }: { draftId: string; kept: boolean }) {
   const navigate = useNavigate();
   const runners = useRunners();
   const places = runners.data?.runners ?? [];
-  const [where, setWhere] = useChosenRunner(draftId, places);
+  // Wiener's default place (this machine) when nothing else is chosen, or until the list loads.
+  const [where, setWhere] = useChosenRunner(draftId, places, runners.data?.default ?? "");
   const sending = useSend(draftId, { name, keep: !kept, runner: where });
   const base = `/a/${encodeURIComponent(draftId)}`;
   const typeName = useTypeNames();
@@ -37,6 +39,7 @@ export function Send({ draftId, kept }: { draftId: string; kept: boolean }) {
   const machine = useQuery({ queryKey: ["machine"], queryFn: () => get<Machine>("/data/machine"), retry: false });
   const runs = useAnalysisRuns(draftId);
   const previous = runs.list[0]?.run;
+  const kinds = useWienerKinds().data;
   const before = useQuery({
     queryKey: ["overview", previous?.id],
     queryFn: () => fromWiener<{ rows: ProcessRow[] }>(`/api/runs/${previous!.id}/overview`),
@@ -66,13 +69,13 @@ export function Send({ draftId, kept }: { draftId: string; kept: boolean }) {
   });
 
   // ── Pre-flight checks ────────────────────────────────────────────────────────────────────
-  const open = steps.flatMap((s) => s.settings.filter((x) => x.tier === 4 && x.value == null && !x.optional)
+  const open = steps.flatMap((s) => s.settings.filter((x) => x.open)
     .map((x) => ({ step: s.does ?? s.process, name: x.name })));
   const unreviewed = canvas.data?.ai_unreviewed ?? [];
   const files = kept_.reduce((n, s) => n + s.files.length, 0) + refs.length;
   const gone = missing.filter((x) => x.why.startsWith("file not found"));
   // One entry a sample: a sample odd in two measurements is one to check.
-  const odd = [...new Map((data.data?.checks ?? []).filter((c) => !out.some((s) => s.name === c.sample))
+  const odd = [...new Map((data.data?.checks ?? []).filter((c) => !out.some((s) => s.id === c.sample))
     .map((c) => [c.sample, c])).values()];
   const length = kept_[0]?.facts.find((f) => f.measurement === "read_length")?.value;
   const asked = Math.max(0, ...(before.data?.rows ?? []).map((r) => r.memory_asked_bytes ?? 0));
@@ -90,18 +93,18 @@ export function Send({ draftId, kept }: { draftId: string; kept: boolean }) {
         }))),
     gone.length ? { key: "files", state: "fail", title: "Some files are gone", detail: gone.map((g) => g.why.replace("file not found: ", "")).join(", "), fix: { to: `${base}/data/files`, words: "Open Files" } }
       : { key: "files", state: "ok", title: `All ${files} files are there`, detail: "Read just now, where they are" },
-    odd.length ? { key: "agree", state: "warn", title: `${odd.length} ${odd.length === 1 ? "sample" : "samples"} to check`, detail: odd.map((c) => c.sample).join(", "), fix: { to: `${base}/data`, words: "Check in Data" } }
+    odd.length ? { key: "agree", state: "warn", title: `${odd.length} ${odd.length === 1 ? "sample" : "samples"} to check`, detail: odd.map((c) => c.name).join(", "), fix: { to: `${base}/data`, words: "Check in Data" } }
       : { key: "agree", state: "ok", title: "Samples agree", detail: length ? `Same read length (${String(length)}) and pairing` : `${kept_.length} read alike` },
     open.length ? { key: "values", state: "fail", title: `${open.length} ${open.length === 1 ? "setting needs" : "settings need"} a value`, detail: open.map((o) => `${o.name}, on ${o.step}`).join("; "), fix: { to: `${base}/build`, words: "Set in Build" } }
       : { key: "values", state: "ok", title: "No setting needs a value", detail: `${steps.reduce((n, s) => n + s.settings.length, 0)} settled` },
     unreviewed.length ? { key: "ai", state: "warn", title: `${unreviewed.length} AI ${unreviewed.length === 1 ? "choice" : "choices"} to review`, detail: "It can run; you can review after", fix: { to: `${base}/build`, words: "Review in Build" } }
       : { key: "ai", state: "ok", title: "AI choices reviewed", detail: "Nothing waiting" },
-    ...(m && asked ? [asked / GB > m.memory_free_gb
-      ? { key: "memory", state: "warn" as const, title: "Memory", detail: `${heaviest ? `${steps.find((x) => x.process === heaviest.process)?.does ?? heaviest.process} asked` : "Asks"} ${Math.round(asked / GB)} GB last time, ${Math.round(m.memory_free_gb)} GB free`, fix: { to: `${base}/build`, words: "Change in Build" } }
-      : { key: "memory", state: "ok" as const, title: "Memory", detail: `Largest step asked ${Math.round(asked / GB)} GB last time, ${Math.round(m.memory_free_gb)} GB free` }] : []),
+    ...(m && asked ? [asked > m.memory_free_gb * GiB
+      ? { key: "memory", state: "warn" as const, title: "Memory", detail: `${heaviest ? `${steps.find((x) => x.process === heaviest.process)?.does ?? heaviest.process} asked` : "Asks"} ${bytes(asked)} last time, ${bytes(m.memory_free_gb * GiB)} free`, fix: { to: `${base}/build`, words: "Change in Build" } }
+      : { key: "memory", state: "ok" as const, title: "Memory", detail: `Largest step asked ${bytes(asked)} last time, ${bytes(m.memory_free_gb * GiB)} free` }] : []),
     ...(m ? [m.disk_free_gb < 10
-      ? { key: "disk", state: "warn" as const, title: "Disk space", detail: `Only ${Math.round(m.disk_free_gb)} GB free where runs are written` }
-      : { key: "disk", state: "ok" as const, title: "Disk space", detail: `${Math.round(m.disk_free_gb)} GB free where runs are written` }] : []),
+      ? { key: "disk", state: "warn" as const, title: "Disk space", detail: `Only ${bytes(m.disk_free_gb * GiB)} free where runs are written` }
+      : { key: "disk", state: "ok" as const, title: "Disk space", detail: `${bytes(m.disk_free_gb * GiB)} free where runs are written` }] : []),
   ];
   const failing = checks.filter((c) => c.state === "fail");
   const looking = checks.filter((c) => c.state === "warn");
@@ -167,7 +170,7 @@ export function Send({ draftId, kept }: { draftId: string; kept: boolean }) {
                         <span className="text-[13.5px] text-ink"><b>{mine.length} {mine.length === 1 ? "sample" : "samples"}</b>, {mine.reduce((n, s) => n + s.files.length, 0)} files</span>
                         <span className="flex flex-wrap gap-[6px]">
                           {mine.map((s) => (
-                            <span key={s.name} className="px-2 py-[2px] rounded-control bg-surface-2 border border-line font-data text-[11.5px] text-ink">{s.name}</span>
+                            <span key={s.id} className="px-2 py-[2px] rounded-control bg-surface-2 border border-line font-data text-[11.5px] text-ink">{s.name}</span>
                           ))}
                         </span>
                         {out.length > 0 && (
@@ -254,7 +257,7 @@ export function Send({ draftId, kept }: { draftId: string; kept: boolean }) {
                 <h2 className="m-0 text-[15.5px] font-semibold text-ink">Last time</h2>
                 <span className="text-[13px] text-ink-2">
                   <Link to={`${base}/run/${encodeURIComponent(previous.id)}`} className="font-semibold text-now-ink no-underline hover:underline">Run {runs.list[0].n}</Link>
-                  {" "}{previous.phase === "succeeded" ? "finished" : previous.phase === "failed" ? "went wrong" : previous.phase}
+                  {" "}{wordsOf(kinds, previous.phase).toLowerCase()}
                   {previous.ended_at ? ` in ${spanOf(previous.submitted_at, previous.ended_at)}` : ""}.
                 </span>
                 <span className="text-[12px] text-ink-3">Finished tasks are reused where nothing changed.</span>

@@ -2,7 +2,7 @@
 
 from comeni_core.plan.draft import DraftEdge, DraftGraph, DraftNode
 from comeni_core.plan.tiers import Tier, ValueSource
-from mendel_resolver.materialise import goal_of, ir_of
+from support.drawn import goal_of, ir_of
 
 STAR = "nf-core/star/align@2.7.11b"
 SORT = "nf-core/samtools/sort@1.24"

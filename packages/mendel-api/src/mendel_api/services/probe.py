@@ -7,6 +7,7 @@ import asyncio
 import contextlib
 
 import httpx
+from comeni_core.settings.providers import Provider
 
 PROBE_SECONDS = 2.0
 """How long the model probe waits before saying *did not answer*.
@@ -45,18 +46,14 @@ async def answers(base_url: str) -> bool:
 TRANSPORT: httpx.AsyncBaseTransport | None = None
 """A seam for tests: `httpx.MockTransport`. `None` is the real network."""
 
-PREFIX = {"ollama": "ollama_chat/", "openai_compatible": "openai/"}
-"""LiteLLM's prefix per server. `ollama_chat/`, not `ollama/`: issue 179."""
-
-
 class ProbeFailed(Exception):
     pass
 
 
-async def listed(
-    endpoint: str, server: str | None, key: str | None = None, provider: str = "custom"
-) -> list[str]:
-    """`GET <endpoint>/v1/models`. **No prompt is sent**: this asks what a server holds."""
+async def listed(endpoint: str, provider: "Provider", server: str | None,
+                 key: str | None = None) -> list[str]:
+    """`GET <endpoint>/v1/models`. **No prompt is sent**: this asks what a server holds. Each id
+    gets the provider's prefix, so it is called through its dialect."""
     try:
         async with httpx.AsyncClient(timeout=PROBE_SECONDS, transport=TRANSPORT) as http:
             # An OpenAI-compatible endpoint is usually written with `/v1` already (review M2),
@@ -66,10 +63,7 @@ async def listed(
             base = endpoint.rstrip("/")
             if not urlsplit(base).path:
                 base += "/v1"
-            headers = {"Authorization": f"Bearer {key}"} if key else {}
-            if provider == "anthropic":
-                headers = {"anthropic-version": "2023-06-01", **({"x-api-key": key} if key else {})}
-            answer = await http.get(base + "/models", headers=headers)
+            answer = await http.get(base + "/models", headers=provider.headers(key))
             answer.raise_for_status()
             ids = [item["id"] for item in answer.json()["data"]]
     except httpx.HTTPStatusError as failed:
@@ -82,11 +76,5 @@ async def listed(
         raise ProbeFailed(message or f"The provider returned HTTP {status}.") from None
     except (httpx.HTTPError, KeyError, TypeError, ValueError) as failed:
         raise ProbeFailed(type(failed).__name__) from None
-    prefix = (
-        "anthropic/"
-        if provider == "anthropic"
-        else "openai/"
-        if provider in {"openai", "openrouter", "gemini"}
-        else PREFIX.get(server or "", "")
-    )
+    prefix = provider.prefix(server or provider.server)
     return sorted(prefix + i for i in ids)

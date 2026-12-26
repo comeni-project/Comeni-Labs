@@ -12,7 +12,7 @@ from comeni_core.declared.layered import Displacement
 from comeni_core.diagnostics import coded
 from mendel_resolver.diff import diff_pipeline
 
-from mendel_compiler.emit import emit, emit_config
+from mendel_compiler.emission import emitted
 
 
 def _report_upgrade(previous, fresh, ir, registry, paths, resolver) -> int:
@@ -124,10 +124,7 @@ def _verdict(previous, fresh, changes: list) -> list[str]:
             "be checked — only what the diff below can see."
         ]
 
-    would_be = {
-        "main.nf": digest_of_bytes(emit(fresh).encode()),
-        "nextflow.config": digest_of_bytes(emit_config(fresh).encode()),
-    }
+    would_be = {name: digest_of_bytes(text.encode()) for name, text in emitted(fresh).items()}
     recorded = {file.name: file.digest for file in previous.emitted.files}
     # Only what is regenerated here: a staged measuring step's files are pinned by their
     # contract's digest and checked by `hand_edited`, not re-rendered by this report (#465).

@@ -23,6 +23,17 @@ x-python-build: &python-build
     RUNTIME_UID: ${DOCKER_UID:-1000}
     RUNTIME_GID: ${DOCKER_GID:-1000}
 
+# Every Wiener service reads one database, one queue and one artifact store; the three that run or
+# serve runs also share the work folder, the token and the data folders. One contract each.
+x-wiener-environment: &wiener-environment
+  WIENER_DATABASE_URL: postgresql+psycopg://wiener:${WIENER_DB_PASSWORD:-wiener}@postgres:5432/wiener
+  WIENER_REDIS_URL: redis://redis:6379/1
+  WIENER_ARTIFACT_ROOT: ${PWD}/.run/wiener/artifacts
+x-wiener-run-environment: &wiener-run-environment
+  WIENER_WORK_ROOT: ${PWD}/.run/wiener/work
+  WIENER_API_TOKEN: ${WIENER_API_TOKEN:-}
+  WIENER_DATA_ROOTS: '["${COMENI_DATA_ROOT:-${PWD}/.run/data}", "${COMENI_REFERENCE_ROOT:-${PWD}/.run/references}"]'
+
 # The API reports model health and queues work; both workers execute work from the same settings.
 # Keep their database, filesystem, model, credential, and Forge configuration one contract.
 x-mendel-environment: &mendel-environment
@@ -303,9 +314,7 @@ services:
       wiener-api: {condition: service_healthy}
       postgres: {condition: service_healthy}
     environment:
-      WIENER_DATABASE_URL: postgresql+psycopg://wiener:${WIENER_DB_PASSWORD:-wiener}@postgres:5432/wiener
-      WIENER_REDIS_URL: redis://redis:6379/1
-      WIENER_ARTIFACT_ROOT: ${PWD}/.run/wiener/artifacts
+      <<: *wiener-environment
     volumes: ["${PWD}/.run/wiener:${PWD}/.run/wiener"]
     # Listen on the Compose network without publishing a host port.
     command: uvicorn wiener_api.main:create_ingest_app --factory --host 0.0.0.0 --port 8099
@@ -321,16 +330,11 @@ services:
       postgres: {condition: service_healthy}
       redis: {condition: service_healthy}
     environment:
-      WIENER_DATABASE_URL: postgresql+psycopg://wiener:${WIENER_DB_PASSWORD:-wiener}@postgres:5432/wiener
-      WIENER_REDIS_URL: redis://redis:6379/1
-      WIENER_ARTIFACT_ROOT: ${PWD}/.run/wiener/artifacts
-      WIENER_WORK_ROOT: ${PWD}/.run/wiener/work
+      <<: [*wiener-environment, *wiener-run-environment]
       WIENER_INGEST_BASE_URL: http://wiener-ingest:8099
       WIENER_CONTAINER_PROFILE: docker
-      WIENER_API_TOKEN: ${WIENER_API_TOKEN:-}
       # Opens a runner's sealed credentials (#618): the same key Mendel seals with.
       COMENI_SETTINGS_KEY: ${COMENI_SETTINGS_KEY:-}
-      WIENER_DATA_ROOTS: '["${COMENI_DATA_ROOT:-${PWD}/.run/data}", "${COMENI_REFERENCE_ROOT:-${PWD}/.run/references}"]'
     volumes:
       # Let Nextflow launch task containers through the host Docker daemon.
       # Socket access grants host-level control; run trusted pipelines.
@@ -356,13 +360,8 @@ services:
       wiener-api: {condition: service_healthy}
       postgres: {condition: service_healthy}
     environment:
-      WIENER_DATABASE_URL: postgresql+psycopg://wiener:${WIENER_DB_PASSWORD:-wiener}@postgres:5432/wiener
-      WIENER_REDIS_URL: redis://redis:6379/1
-      WIENER_ARTIFACT_ROOT: ${PWD}/.run/wiener/artifacts
-      WIENER_WORK_ROOT: ${PWD}/.run/wiener/work
+      <<: [*wiener-environment, *wiener-run-environment]
       WIENER_CONTAINER_PROFILE: docker
-      WIENER_API_TOKEN: ${WIENER_API_TOKEN:-}
-      WIENER_DATA_ROOTS: '["${COMENI_DATA_ROOT:-${PWD}/.run/data}", "${COMENI_REFERENCE_ROOT:-${PWD}/.run/references}"]'
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - ${PWD}/.run/wiener:${PWD}/.run/wiener
@@ -381,15 +380,10 @@ services:
       postgres: {condition: service_healthy}
       redis: {condition: service_healthy}
     environment:
-      WIENER_DATABASE_URL: postgresql+psycopg://wiener:${WIENER_DB_PASSWORD:-wiener}@postgres:5432/wiener
-      WIENER_REDIS_URL: redis://redis:6379/1
-      WIENER_ARTIFACT_ROOT: ${PWD}/.run/wiener/artifacts
-      WIENER_WORK_ROOT: ${PWD}/.run/wiener/work
+      <<: [*wiener-environment, *wiener-run-environment]
       # Require a bearer token for run-management requests; unset disables authentication.
-      WIENER_API_TOKEN: ${WIENER_API_TOKEN:-}
       # Opens a runner's sealed credentials (#618): the same key Mendel seals with.
       COMENI_SETTINGS_KEY: ${COMENI_SETTINGS_KEY:-}
-      WIENER_DATA_ROOTS: '["${COMENI_DATA_ROOT:-${PWD}/.run/data}", "${COMENI_REFERENCE_ROOT:-${PWD}/.run/references}"]'
     # Share run artifacts and work paths with the worker and event receiver.
     volumes: ["${PWD}/.run/wiener:${PWD}/.run/wiener"]
     # Migrate before serving. The web service proxies requests to this internal API.

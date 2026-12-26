@@ -46,17 +46,20 @@ def _declared(path, body: str) -> str:
 # whose shape implies there is none. An honest banlist is better than a dishonest allowlist.
 CLOSED_PACKAGES = {
     "comeni-core": {
+        "abc",  # an interface with one class per kind, such as each kind of choice (Task 3)
         "collections",
         "collections.abc",
         "datetime",
         "enum",
         "hashlib",
+        "importlib.metadata",  # `__version__` from the manifest (audit 4, X8): reads, opens nothing
         "itertools",  # constraint checks enumerate setups (#460)
         "math",  # the constraint checks' bound on setups (#460)
         "operator",  # the shared `when` evaluator moved here from mendel-resolver (#460)
         "pathlib",
         "typing",
         "pydantic",
+        "pydantic_core",  # pydantic's own engine, for a type's schema hooks (`When`): no I/O
         "yaml",
         "comeni_core",
         # The settings codec (#618, operator 2026-12-07): Fernet seals secrets in memory and does
@@ -72,6 +75,7 @@ CLOSED_PACKAGES = {
         "collections.abc",
         "dataclasses",
         "enum",
+        "importlib.metadata",  # `__version__` from the manifest (audit 4, X8): reads, opens nothing
         "itertools",  # the rule table check's product of cases (#461)
         "math",
         "operator",
@@ -565,7 +569,8 @@ def _outside_allowlist(path: pathlib.Path, root: pathlib.Path, allowed: set[str]
         found += [
             f"{where} imports {n}, which is not on this package's allowlist"
             for n in names
-            if n.split(".")[0] not in allowed
+            # A listed dotted name (`importlib.metadata`) is allowed without its whole root.
+            if n not in allowed and n.split(".")[0] not in allowed
         ]
     return found
 

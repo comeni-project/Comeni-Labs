@@ -3,9 +3,9 @@ channels."""
 
 import hashlib
 
+from comeni_core.artifact.build import Build
 from pydantic import BaseModel, ConfigDict, Field
 
-from mendel_authoring.blueprint import Blueprint
 from mendel_authoring.canonical import canonical_json
 from mendel_authoring.decisions import ActorKind
 
@@ -20,7 +20,7 @@ class Reviewed(BaseModel):
     fingerprint: str = Field(min_length=64, max_length=64)
 
 
-def fingerprint(blueprint: Blueprint, node: str) -> str:
+def fingerprint(blueprint: Build, node: str) -> str:
     step = blueprint.step(node)
     channels = {i.channel for i in step.inputs if i.channel is not None}
     # Producer decisions use a stable site key; other decisions belong to one node.
@@ -42,7 +42,7 @@ def fingerprint(blueprint: Blueprint, node: str) -> str:
     ).hexdigest()
 
 
-def review(blueprint: Blueprint, node: str, by: str, *, actor_kind=ActorKind.PERSON) -> Reviewed:
+def review(blueprint: Build, node: str, by: str, *, actor_kind=ActorKind.PERSON) -> Reviewed:
     return Reviewed(
         node=node,
         by=by,

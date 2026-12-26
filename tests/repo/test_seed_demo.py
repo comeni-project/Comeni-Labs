@@ -1,4 +1,4 @@
-"""The demo seeder projects goals, refreshes drafts and guards its fake-run writes."""
+"""The demo seeder opens its draft through the routes it calls, and guards its fake-run writes."""
 
 import argparse
 import sys
@@ -11,81 +11,74 @@ sys.path.insert(0, str(ROOT / "tools"))
 import seed_demo  # noqa: E402
 
 
-def test_the_demo_graph_uses_the_example_profile():
-    built = {
-        "steps": [
-            {"id": "index", "contract_id": "nf-core/star/genomegenerate@2.7.11b"},
-            {"id": "align", "contract_id": "nf-core/star/align@2.7.11b"},
-        ],
-        "layout": {
-            "wires": [
-                {
-                    "from_node": "index",
-                    "from_port": "index",
-                    "to_node": "align",
-                    "to_port": "index",
-                }
-            ]
-        },
-    }
-    goal = seed_demo.load_goal(ROOT / "examples" / "rnaseq.yml")
+class _RecordingApi:
+    """Records each request and answers as Mendel would; the requests are then checked against
+    the real routes, so a seed that sends what the API no longer takes fails here."""
 
-    graph = seed_demo.graph_of(built, goal)
+    sent: list = []
 
-    assert graph["nodes"] == [
-        {"id": "index", "contract_id": "nf-core/star/genomegenerate@2.7.11b", "params": []},
-        {"id": "align", "contract_id": "nf-core/star/align@2.7.11b", "params": []},
-    ]
-    assert graph["edges"] == [
-        {
-            "from_node": "index",
-            "from_port": "index",
-            "to_node": "align",
-            "to_port": "index",
-        }
-    ]
-    assert graph["profile"]["read_length"] == 150
-    assert graph["profile"]["strandedness"] == "reverse"
+    def __init__(self, base, timeout):
+        pass
+
+    def request(self, method, path, body=None):
+        _RecordingApi.sent.append((method, path, body))
+        if (method, path) == ("GET", "/pipeline/drafts"):
+            return {"drafts": _RecordingApi.drafts}
+        if (method, path) == ("POST", "/pipeline/drafts/import"):
+            return {"draft_id": "abc123", "session_id": "s1", "kept": False,
+                    "differences": ["a starter always differs from its build"]}
+        if (method, path) == ("POST", "/pipeline/drafts/abc123/keep"):
+            return {"path": "/app/drafts/abc123/pipeline.yml"}
+        raise AssertionError((method, path, body))
 
 
-def test_seeding_refreshes_a_named_demo_draft():
-    class FakeApi:
-        def __init__(self, base, timeout):
-            self.calls = []
+def _seed(monkeypatch, drafts):
+    _RecordingApi.sent, _RecordingApi.drafts = [], drafts
+    monkeypatch.setattr(seed_demo, "Api", _RecordingApi)
+    return seed_demo.seed(argparse.Namespace(
+        api="http://api/api", web="http://web", starter=ROOT / "examples" / "rnaseq.yml",
+        name="RNA-seq demo", fresh=False, keep=True, timeout=1))
 
-        def request(self, method, path, body=None):
-            self.calls.append((method, path, body))
-            if path == "/pipeline/drafts":
-                return {"drafts": [{"id": "abc123", "name": "RNA-seq demo"}]}
-            if path == "/pipeline":
-                return {"steps": [], "layout": {"wires": []}}
-            if path == "/pipeline/drafts/abc123":
-                return {"id": "abc123"}
-            if path == "/pipeline/drafts/abc123/keep":
-                return {"path": "/app/drafts/abc123/pipeline.yml"}
-            raise AssertionError((method, path, body))
 
-    old = seed_demo.Api
-    seed_demo.Api = FakeApi
-    try:
-        result = seed_demo.seed(
-            argparse.Namespace(
-                api="http://api/api",
-                web="http://web",
-                starter=ROOT / "examples" / "rnaseq.yml",
-                name="RNA-seq demo",
-                fresh=False,
-                keep=True,
-                timeout=1,
-            )
-        )
-    finally:
-        seed_demo.Api = old
+def test_every_seed_request_matches_the_api(monkeypatch):
+    from mendel_agent.main import create_app
+    from support.api_contract import RequestChecker
 
-    assert result["action"] == "refreshed"
+    result = _seed(monkeypatch, drafts=[])
+    assert _RecordingApi.sent, "the seed sent nothing"
+    checker = RequestChecker(create_app())
+    for method, path, body in _RecordingApi.sent:
+        checker.check(method, path, body)
+    assert result["action"] == "created"
     assert result["draft_id"] == "abc123"
     assert result["builder_url"] == "http://web/build?draft=abc123"
     assert result["artifact"] == "/app/drafts/abc123/pipeline.yml"
+
+
+def test_a_named_demo_draft_is_found_not_made_again(monkeypatch):
+    result = _seed(monkeypatch, drafts=[{"id": "abc123", "name": "RNA-seq demo"}])
+    assert result["action"] == "found"
+    assert ("POST", "/pipeline/drafts/import") not in [(m, p) for m, p, _ in _RecordingApi.sent]
+
+
+def test_the_checker_sees_routes():
+    from mendel_agent.main import create_app
+    from support.api_contract import RequestChecker
+    from support.api_routes import routes_of
+
+    app = create_app()
+    assert any("POST" in route.methods and route.body_field is not None
+               for _, route in routes_of(app))
+    with pytest.raises(AssertionError, match="refuses the body"):
+        RequestChecker(app).check("POST", "/pipeline/drafts", {"graph": {}})
+    with pytest.raises(AssertionError, match="no route"):
+        RequestChecker(app).check("POST", "/pipeline/nowhere", {})
+
+
+def test_the_starter_is_a_pipeline_file():
+    from mendel_api.services import imported
+
+    assert imported.parse((ROOT / "examples" / "rnaseq.yml").read_text()) is not None
 
 
 def test_fake_run_seeding_is_idempotent_for_a_named_run():
@@ -100,36 +93,34 @@ def test_fake_run_seeding_is_idempotent_for_a_named_run():
     assert seed_demo.seed_fake_runs(ExistingApi(), "draft-1", "RNA-seq demo", []) == []
 
 
-def test_fake_run_seeding_reports_a_failed_database_write(monkeypatch):
+def test_fake_runs_are_events_wiener_reads_and_no_sql():
+    """Audit 4, X14: demo runs wrote phases and task statuses in SQL, around Wiener's fold."""
+    from wiener_api.demo import DemoRuns
+    from wiener_core.state import RunPhase, replay
+
+    steps = [{"id": "align", "process": "STAR_ALIGN"}, {"id": "count", "process": "COUNT"}]
+    runs = DemoRuns.model_validate(seed_demo.demo_runs("draft-1", "a" * 32, steps))
+    assert [replay(r.events).phase for r in runs.runs] == [
+        RunPhase.SUCCEEDED, RunPhase.SUCCEEDED, RunPhase.SUCCEEDED, RunPhase.FAILED]
+    going = DemoRuns.model_validate(seed_demo.demo_runs("draft-1", "a" * 32, steps, running=True))
+    assert [replay(r.events).phase for r in going.runs] == [RunPhase.RUNNING]
+    assert "INSERT INTO" not in (ROOT / "tools/seed_demo.py").read_text()
+    # A finished demo run lasts as its tasks did, minutes, not the seconds its events numbered.
+    lasted = [replay(r.events).ended_at_ms - replay(r.events).started_at_ms for r in runs.runs]
+    assert min(lasted) > 5 * 60_000
+
+
+def test_fake_run_seeding_says_why_wiener_refused(monkeypatch):
     class EmptyApi:
         def request(self, method, path):
-            assert (method, path) == ("GET", "/runs?limit=200")
             return {"runs": []}
 
         def upload(self, bundle, name):
-            assert bundle == b"bundle"
-            assert name == "RNA-seq demo"
-            return {"artifact_id": "artifact-1"}
-
-    captured = {}
-
-    def failed_run(command, **kwargs):
-        captured["command"] = command
-        captured["input"] = kwargs["input"].decode()
-        return SimpleNamespace(returncode=1)
+            return {"artifact_id": "a" * 32}
 
     monkeypatch.setattr(seed_demo, "bundle_of", lambda draft_id: b"bundle")
-    monkeypatch.setattr(seed_demo.subprocess, "run", failed_run)
-
-    with pytest.raises(RuntimeError, match="could not seed fake Wiener runs"):
-        seed_demo.seed_fake_runs(
-            EmptyApi(),
-            "draft-1",
-            "RNA-seq demo",
-            [{"id": "align", "process": "STAR_ALIGN"}],
-        )
-
-    assert captured["command"][:4] == ["docker", "compose", "exec", "-T"]
-    assert captured["input"].count("INSERT INTO run (") == 4
-    assert "INSERT INTO run_event" in captured["input"]
-    assert "INSERT INTO run_task" in captured["input"]
+    monkeypatch.setattr(seed_demo.subprocess, "run", lambda command, **kwargs: SimpleNamespace(
+        returncode=1, stderr=b"no such service: wiener-api"))
+    with pytest.raises(RuntimeError, match="no such service"):
+        seed_demo.seed_fake_runs(EmptyApi(), "draft-1", "RNA-seq demo",
+                                 [{"id": "align", "process": "STAR_ALIGN"}])

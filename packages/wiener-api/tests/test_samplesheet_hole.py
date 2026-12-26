@@ -16,8 +16,8 @@ import json
 import pathlib
 
 from wiener_api.services.artifacts import input_shape
-from wiener_api.services.launcher import _materialise_tables
 from wiener_api.settings import settings
+from wiener_files import staged
 
 HERE = pathlib.Path(__file__).parent
 
@@ -86,7 +86,7 @@ def test_a_run_scoped_channel_contributes_no_column(tmp_path):
 
 
 def test_an_unreadable_artifact_says_direct_rather_than_failing(tmp_path):
-    """Same posture as `pipeline_digest`: an artifact with no readable `pipeline.yml` is a thing
+    """Same posture as `run_identity`: an artifact with no readable `pipeline.yml` is a thing
     somebody uploaded, and refusing to describe it is worse than saying nothing."""
     settings.artifact_root = tmp_path
     (tmp_path / "gone").mkdir()
@@ -104,7 +104,7 @@ def test_a_submitted_table_becomes_a_csv_in_the_workdir(tmp_path):
         {"sample": "A", "reads_1": "/lab/a_1.fq", "reads_2": "/lab/a_2.fq"},
         {"sample": "B", "reads_1": "/lab/b_1.fq", "reads_2": "/lab/b_2.fq"},
     ]
-    written = _materialise_tables({"input": rows, "fasta": "/lab/ref.fa"}, tmp_path)
+    written = staged({"input": rows, "fasta": "/lab/ref.fa"}, tmp_path)
 
     assert written["fasta"] == "/lab/ref.fa", "a plain path must pass through untouched"
     csv = pathlib.Path(str(written["input"]))
@@ -119,7 +119,7 @@ def test_a_submitted_table_becomes_a_csv_in_the_workdir(tmp_path):
 def test_a_path_is_still_accepted_for_the_samplesheet(tmp_path):
     """A laboratory that already has a samplesheet gives its path. The table editor is a
     convenience over that, not a gate in front of it."""
-    written = _materialise_tables({"input": "/lab/samples.csv"}, tmp_path)
+    written = staged({"input": "/lab/samples.csv"}, tmp_path)
     assert written == {"input": "/lab/samples.csv"}
     assert not list(tmp_path.glob("*.csv"))
 
@@ -128,7 +128,7 @@ def test_the_csv_is_json_serialisable_after_materialising(tmp_path):
     """`launch` writes `params.json` from this, so a value that survives here and not there
     would fail at the last step with a message about JSON."""
     rows = [{"sample": "A", "gtf": "/lab/a.gtf"}]
-    written = _materialise_tables({"input": rows}, tmp_path)
+    written = staged({"input": rows}, tmp_path)
     assert json.loads(json.dumps(written))["input"].endswith("input.csv")
 
 
@@ -162,7 +162,7 @@ def test_a_comma_in_a_cell_stays_in_its_column(tmp_path):
     import csv
 
     rows = [{"sample": "A, rep 1", "reads_1": "/lab/a,1.fq", "strandedness": "reverse"}]
-    written = _materialise_tables({"input": rows}, tmp_path)
+    written = staged({"input": rows}, tmp_path)
     with open(written["input"], newline="") as sheet:
         (row,) = list(csv.DictReader(sheet))
     assert row == {"sample": "A, rep 1", "reads_1": "/lab/a,1.fq", "strandedness": "reverse"}

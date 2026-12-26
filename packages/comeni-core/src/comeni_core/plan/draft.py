@@ -7,11 +7,9 @@ Resolver-derived types, states, tiers, and reasons belong to :mod:`comeni_core.p
 from pydantic import BaseModel, ConfigDict, Field
 
 from comeni_core.goal.profile import DataProfile
-from comeni_core.plan.tiers import Grain, Tier
-from comeni_core.review.answer import ValueSource
+from comeni_core.plan.tiers import Grain
 from comeni_core.spell.marks import (
     ContractId,
-    DecisionKey,
     HumanParamValue,
     Line,
     NfIdentifier,
@@ -21,16 +19,11 @@ from comeni_core.spell.marks import (
 )
 
 __all__ = [
-    "ChannelSettled",
     "DraftChannel",
-    "DraftProvenance",
     "DraftEdge",
     "DraftGraph",
     "DraftLabel",
     "DraftNode",
-    "NodeSettled",
-    "ParamSettled",
-    "Settled",
     "DraftParam",
 ]
 
@@ -114,75 +107,3 @@ class DraftGraph(BaseModel):
     """Known measurements used when validating advisory rule premises."""
 
 
-class Settled(BaseModel):
-    """Trusted provenance retained for one decision while a draft is edited."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    source: ValueSource
-    tier: Tier
-    reason: Line = ""
-    axis_reason: Line = ""
-    by: Line = ""
-    """Model ID when `source` is `MODEL`; empty for other sources."""
-
-
-class NodeSettled(BaseModel):
-    """Independent provenance for a node's presence and selected contract."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    node: NodeId
-    selection: Settled | None = None
-    presence: Settled | None = None
-
-
-class ParamSettled(BaseModel):
-    """Provenance for one setting, keyed as `<node>.<param>`."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    key: DecisionKey
-    settled: Settled
-
-
-class ChannelSettled(BaseModel):
-    """Provenance for a grain override, keyed by its stable input sockets."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    ports: tuple[SocketKey, ...]
-    settled: Settled
-
-
-class DraftProvenance(BaseModel):
-    """Server-owned provenance sidecar for draft nodes, parameters, and channels.
-
-    The browser-writable `DraftGraph` does not accept these trusted fields. Typed record lists
-    provide validated keys and deterministic ordering; empty lists mean no provenance is recorded.
-    """
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    nodes: list[NodeSettled] = Field(default_factory=list)
-    params: list[ParamSettled] = Field(default_factory=list)
-    channels: list[ChannelSettled] = Field(default_factory=list)
-
-    def node(self, node_id: str) -> NodeSettled | None:
-        return next((n for n in self.nodes if n.node == node_id), None)
-
-    def param(self, key: str) -> Settled | None:
-        return next((p.settled for p in self.params if p.key == key), None)
-
-    def channel(self, ports: tuple[str, ...]) -> Settled | None:
-        return next((c.settled for c in self.channels if tuple(c.ports) == tuple(ports)), None)
-
-    def retaining(
-        self, *, nodes: set[str], params: set[str], channels: set[tuple[str, ...]]
-    ) -> "DraftProvenance":
-        """Return a sidecar containing only subjects that remain in the edited graph."""
-        return DraftProvenance(
-            nodes=[n for n in self.nodes if n.node in nodes],
-            params=[p for p in self.params if p.key in params],
-            channels=[c for c in self.channels if tuple(c.ports) in channels],
-        )

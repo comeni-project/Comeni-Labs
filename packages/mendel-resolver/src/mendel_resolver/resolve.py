@@ -8,10 +8,12 @@ Values and selections retain the tier, source, reason, and premise evidence that
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 
+from comeni_core.artifact import outputs
 from comeni_core.declared.constraints import Verdict, condition_words, evaluate, setup_of
 from comeni_core.declared.contract import InputPort, ModuleContract, OutputPort, Param
+from comeni_core.declared.fact_kinds import fact_kind
 from comeni_core.declared.inspection import InspectionCatalogue
-from comeni_core.declared.measurement import MeasurementKind, MeasurementRegistry
+from comeni_core.declared.measurement import MeasurementRegistry
 from comeni_core.declared.registry import Registry
 from comeni_core.declared.vocabulary import UnknownTypeError, Vocabulary
 from comeni_core.diagnostics import coded
@@ -117,7 +119,7 @@ def _not_withheld(withheld: list, port: InputPort, consumer: str) -> None:
     """MD0608 when the only output that could feed `port` is one its step does not write."""
     for _node, output, producer in withheld:
         for alternative in port.alternatives():
-            if output.type_id == alternative.type_id and alternative.states <= output.state:
+            if alternative.accepts(output.type_id, output.state):
                 raise ConstraintViolation(coded(
                     "MD0608", f"{consumer}'s {port.name} needs {producer}'s {output.name}, "
                     f"which is written only with {condition_words(output.produced_when)}, and "
@@ -542,7 +544,7 @@ def _resolve_once(
             # or the step is wired and checked with a type the router never chose (#464).
             if source is not None and pinned is None and held_at is not None and held_at < next(
                     n for n, a in enumerate(alternatives)
-                    if a.type_id == source[2] and a.states <= source[3]):
+                    if a.accepts(source[2], source[3])):
                 sources[port.name] = None
             if sources[port.name] is not None:
                 types[port.name] = sources[port.name][2]
@@ -616,13 +618,13 @@ def _gather_every_producer(ir: PipelineIR, registry: Registry, goal: Goal,
             if not wired:
                 continue
             alternative = next(a for a in port.alternatives()
-                               if a.type_id == wired[0].type_id and a.states <= wired[0].states)
+                               if a.accepts(wired[0].type_id, wired[0].states))
             after = _downstream(ir, node.id)
             feeding = {e.from_node for e in wired}
             for from_node, from_port, type_id, states in produced:
                 if from_node in after or from_node in feeding:
                     continue
-                if type_id == alternative.type_id and alternative.states <= states:
+                if alternative.accepts(type_id, states):
                     feeding.add(from_node)
                     ir.edges.append(IREdge(from_node=from_node, from_port=from_port,
                                            to_node=node.id, to_port=port.name,
@@ -673,7 +675,7 @@ def _source_for(
         qualifying = [
             source
             for source in produced
-            if source[2] == alternative.type_id and alternative.states <= source[3]
+            if alternative.accepts(source[2], source[3])
         ]
         if qualifying:
             required = alternative.states
@@ -766,9 +768,7 @@ def _blocking_absence(goal, registry, rules, premises, absent, person) -> RoleAb
 
 def _values_of(measurement) -> list:
     """The answers a person can give: an enum's values, or yes and no."""
-    if measurement.kind is MeasurementKind.BOOLEAN:
-        return [True, False]
-    return list(measurement.values)
+    return fact_kind(measurement.kind).choices(measurement.values) or []
 
 
 def _roles_in(registry: Registry) -> list[str]:
@@ -803,7 +803,17 @@ def _resolve_param(
             overrode=(Overrode(rule=ruled.reason, value=ruled.value, cite=ruled.axis_reason)
                       if ruled.tier is Tier.DATA_PROFILED
                       or any(p.contradicted for p in ruled.premise) else None),
-        ), None
+        ), ParamDecision(
+            # Recorded where it is made, as the router records the AI's tools: a value the AI set
+            # that no decision names is one nobody can count or review from the file.
+            key=f"{context.node_id}.{param.name}",
+            subject=param.name,
+            chosen=override.value,
+            reason=f"the AI set {param.name} to {override.value}{because}",
+            resolved_by="model",
+            model_override=override.value,
+            model_override_by="builder-agent",
+        )
     if override is not None:
         return ResolvedValue(
             value=override.value,
@@ -926,7 +936,7 @@ def _at_run(
 
     fallback, why, kind, decision = at_run.fallback_of(param, ask)
     # Named once the graph exists (`_name_the_measurers`): the router picks the steps.
-    pending = {f: "comeni/measure/pending@0.0.0" for f in need.facts}
+    pending = {f: f"{outputs.MEASURE_PREFIX}pending@0.0.0" for f in need.facts}
     lookup = at_run.lookup(need, rows, pending, fallback, why).model_copy(
         update={"fallback_is": kind})
     return ResolvedValue(

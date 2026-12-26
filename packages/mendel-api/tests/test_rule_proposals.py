@@ -67,7 +67,7 @@ def keep(answer=HISAT2) -> str:
     now = datetime.now(UTC)
     with session_scope() as db:
         db.add(PipelineDraft(id=draft_id, who="tester", name="d",
-                             graph={"nodes": [], "edges": []}, updated_at=now, provenance={},
+                             graph={"nodes": [], "edges": []}, updated_at=now,
                              revision=0, kept_at=now, kept_digest=pipeline.content_digest()))
     return draft_id
 
@@ -224,7 +224,7 @@ def test_two_hundred_kept_pipelines_read_quickly():
             shutil.copytree(settings.draft_root / first, settings.draft_root / draft_id)
             db.add(PipelineDraft(id=draft_id, who="tester", name="d",
                                  graph={"nodes": [], "edges": []}, updated_at=now,
-                                 provenance={}, revision=0, kept_at=now, kept_digest=digest))
+                                 revision=0, kept_at=now, kept_digest=digest))
     started = time.monotonic()
     view = proposals.read()
     # 5 s: catches a read many times slower, not a slower runner (1.2 s here, 2.3 s on CI).

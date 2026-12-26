@@ -8,17 +8,11 @@ import { Segmented } from "../../ui/Segmented";
 import { Panel } from "../../ui/Panel";
 import { allFiles } from "./files";
 import { FileLocation } from "./FileLocation";
+import { bytes } from "../../format";
 
 type FilesPage = components["schemas"]["FilesPage"];
 type File = FilesPage["files"][number];
 
-function size(bytes: number): string {
-  const units = ["B", "KB", "MB", "GB", "TB"];
-  let n = bytes;
-  let unit = 0;
-  while (n >= 1024 && unit < units.length - 1) { n /= 1024; unit += 1; }
-  return unit === 0 ? `${n} B` : `${n.toFixed(1)} ${units[unit]}`;
-}
 
 /** Data · Files (#511): every file in the ticked folders and what it was recognised as. */
 export function Files({ draftId }: { draftId: string }) {
@@ -46,7 +40,7 @@ export function Files({ draftId }: { draftId: string }) {
                 : "did not fit the rule"}
             </span>
           ) },
-          { id: "size", header: "Size", width: "90px", cell: (f) => <span className="font-data text-[12px] text-ink-3">{size(f.size)}</span> },
+          { id: "size", header: "Size", width: "90px", cell: (f) => <span className="font-data text-[12px] text-ink-3">{bytes(f.size)}</span> },
         ]} />
     </Panel>
   );

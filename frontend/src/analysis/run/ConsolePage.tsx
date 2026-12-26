@@ -9,9 +9,10 @@ import { useAuthoringSession } from "../../build/living/useAuthoringSession";
 import { useAiConfigured } from "../../home/useAiConfigured";
 import { get as fromWiener, post as toWiener } from "../../wiener/api/client";
 import { Commands, type Command } from "./Commands";
-import { TERMINAL, type Task } from "./model";
+import { hasEnded, phaseOf, useWienerKinds } from "../../wiener/kinds";
+import type { Task } from "./model";
 import { Terminal, type TerminalHandle } from "./Terminal";
-import { factsOf, useBuildCanvas, useRun } from "./useRuns";
+import { factsOf, nameOfSample, useRun, useRunData, useRunDrawing } from "./useRuns";
 
 
 const PANE = "flex items-center gap-[10px] px-[14px] py-[9px] bg-surface-2 border-b border-line-soft";
@@ -34,14 +35,17 @@ export function ConsolePage({ draftId, runId, phase, remoteOn }: {
   const [cwd, setCwd] = useState("");
   const [shellKey, setShellKey] = useState(0);
   const [commands, setCommands] = useState(false);
-  const [assistant, setAssistant] = useState(phase === "failed");
+  const kinds = useWienerKinds().data;
+  // A run that went wrong opens with the assistant beside it, and reads its failure.
+  const wrong = phaseOf(kinds, phase)?.tone === "wrong";
+  const [assistant, setAssistant] = useState(wrong);
   const [split, setSplit] = useState(0.52);
   const [live, setLive] = useState<"connecting" | "open" | "closed">("connecting");
   const area = useRef<HTMLDivElement>(null);
-  const over = TERMINAL.has(phase);
+  const over = hasEnded(kinds, phase);
   const base = `/api/runs/${encodeURIComponent(runId)}/terminal`;
 
-  const failed = useFailure(draftId, runId, phase === "failed");
+  const failed = useFailure(draftId, runId, wrong);
   const list = useQuery({
     queryKey: ["terminal-commands", runId],
     queryFn: () => fromWiener<{ commands: Command[] }>(`${base}/commands`),
@@ -145,7 +149,8 @@ export function ConsolePage({ draftId, runId, phase, remoteOn }: {
 /** The failed step of a failed run, and its task's folder from Nextflow's own error (`Work dir:`). */
 function useFailure(draftId: string, runId: string, enabled: boolean) {
   const run = useRun(runId);
-  const facts = factsOf(useBuildCanvas(draftId).data);
+  const { samples } = useRunData(runId, draftId);
+  const facts = factsOf(useRunDrawing(runId).data);
   const failed = useQuery({
     queryKey: ["failed-tasks", runId, "first"],
     queryFn: () => fromWiener<{ tasks: Task[] }>(`/api/runs/${runId}/tasks?status=FAILED&limit=1`),
@@ -163,7 +168,7 @@ function useFailure(draftId: string, runId: string, enabled: boolean) {
   const dir = /Work dir:\s*\n\s*(\S+)/.exec(text.data?.text ?? "")?.[1];
   return {
     step: facts[node?.id ?? ""]?.does ?? task.process,
-    tag: task.tag,
+    tag: task.tag ? nameOfSample(samples, task.tag) : task.tag,
     exit: task.latest_exit ?? null,
     folder: dir && dir.includes("/work/") ? `work/${dir.split("/work/")[1]}` : null,
   };

@@ -17,11 +17,12 @@ class OfferContext(BaseModel):
     registry: str
 
 
-class CanvasFrame(BaseModel):
+class Drawing(BaseModel):
+    """A pipeline as a page draws it: its steps, the wires between them, and where each sits. The
+    same for one being built and for the file a run used."""
+
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    context: OfferContext
-    current: bool
     graph: DraftGraph
     steps: list[StepView]
     channels: list[ChannelView]
@@ -44,3 +45,10 @@ class CanvasFrame(BaseModel):
         if any(not c.ports or not set(c.ports) <= ports for c in self.channels):
             raise ValueError("channels must feed visible input ports")
         return self
+
+
+class CanvasFrame(Drawing):
+    """The drawing of a pipeline being built, and what it was drawn against."""
+
+    context: OfferContext
+    current: bool

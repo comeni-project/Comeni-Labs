@@ -1,0 +1,5 @@
+<{{ "ol" if b.numbered else "ul" }}>
+{% for item in b.items %}
+<li>{% for c in item %}{{ cell(c) }}{{ " " if not loop.last }}{% endfor %}</li>
+{% endfor %}
+</{{ "ol" if b.numbered else "ul" }}>

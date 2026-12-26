@@ -3,12 +3,12 @@ import { LivingCanvas } from "../../build/living/LivingCanvas";
 import { Loading } from "../../ui/States";
 import type { StepProgress } from "../../build/living/LivingNode";
 import { progressOf, type RunNode, type StepFacts } from "./model";
-import { factsOf, useBuildCanvas, useReferences } from "./useRuns";
+import { factsOf, useRunData, useRunDrawing } from "./useRuns";
 
-/** **The run, drawn on Build's canvas** (#511, `Run.dc.html`): the same steps where Build put them,
- *  each with how far it has got. Every run is drawn here, an earlier one too: a step it did not
- *  run shows as waiting. The one other drawing is of a run whose pipeline file is gone (#613). */
-export function RunCanvas({ draftId, nodes, inferred = false, samples, live, selected, onSelect, lit = null, focus = null, fit = true, fitTo = null }: {
+/** **The run, drawn on Build's canvas** (#511, `Run.dc.html`): the steps of the pipeline it used,
+ *  from the run's own file, each with how far it has got. The one other drawing is of a run whose
+ *  pipeline file is gone (#613). */
+export function RunCanvas({ draftId, runId, nodes, inferred = false, samples, live, selected, onSelect, lit = null, focus = null, fit = true, fitTo = null }: {
   draftId: string;
   runId: string;
   nodes: RunNode[];
@@ -27,19 +27,19 @@ export function RunCanvas({ draftId, nodes, inferred = false, samples, live, sel
   /** Steps fitted in view when they change (Outputs: the lit path). */
   fitTo?: string[] | null;
 }) {
-  const canvas = useBuildCanvas(draftId);
-  const given = useReferences(draftId);
+  const drawing = useRunDrawing(runId);
+  const { references } = useRunData(runId, draftId);
   if (inferred) return <Recorded nodes={nodes} live={live} selected={selected} onSelect={onSelect} />;
-  if (canvas.isPending) return <Loading what="the pipeline" />;
-  const frame = canvas.data?.canvas;
-  if (!frame) return <p className="m-0 p-4 text-[13px] text-ink-3">The pipeline could not be drawn.</p>;
-  const facts = factsOf(canvas.data);
+  if (drawing.isPending) return <Loading what="the pipeline" />;
+  const frame = drawing.data;
+  if (!frame) return <p className="m-0 p-4 text-[13px] text-ink-3">The pipeline this run used could not be drawn.</p>;
+  const facts = factsOf(frame);
   const byId = Object.fromEntries(nodes.map((n) => [n.id, n]));
   const progress = Object.fromEntries(frame.steps.map((s) => [s.id, progressOf(byId[s.id], facts[s.id], samples, live)]));
   return (
     <LivingCanvas
       graph={frame.graph}
-      positions={{ ...(canvas.data?.placement as Positions | undefined), ...(frame.placement as Positions | undefined) }}
+      positions={frame.placement as Positions}
       steps={Object.fromEntries(frame.steps.map((s) => [s.id, s]))}
       channels={frame.channels.map((channel) => channel.grain === "sample"
         ? { ...channel, count: samples } : channel)}
@@ -49,7 +49,7 @@ export function RunCanvas({ draftId, nodes, inferred = false, samples, live, sel
       samples={samples || undefined}
       progress={progress}
       animateProgress={live}
-      given={given}
+      given={references}
       lit={lit}
       focus={focus}
       fitOnOpen={fit}

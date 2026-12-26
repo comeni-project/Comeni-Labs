@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { get } from "../../api/client";
 import { CallPanel } from "./CallPanel";
-import { purposeWords, usageWords } from "./format";
+import { usageWords } from "./format";
 
 vi.mock("../../api/client", async (original) => ({
   ...(await original<typeof import("../../api/client")>()),
@@ -12,7 +12,8 @@ vi.mock("../../api/client", async (original) => ({
 }));
 
 const CALL = {
-  id: "c1", purpose: "goal", model: "ollama_chat/gemma3:12b", input: 3000, output: 40,
+  // What Mendel sends: the purpose and its words (`Purpose.words`).
+  id: "c1", purpose: "agent", purpose_words: "working on your pipeline", model: "ollama_chat/gemma3:12b", input: 3000, output: 40,
   cached: null, duration_ms: 17000, state: "succeeded", response: '{"want": ["counts.matrix"]}',
   at: "2026-09-29T10:00:00Z",
 };
@@ -33,12 +34,6 @@ describe("the session's token count (issue 191)", () => {
     expect(usageWords({ input: 0, output: 0, cached: 0, calls: 0, in_flight: false })).toBeNull();
   });
 
-  it("names each call's purpose in plain words", () => {
-    expect(purposeWords("goal")).toBe("reading your request");
-    expect(purposeWords("gap")).toBe("reading your reply");
-    expect(purposeWords("tier4")).toBe("choosing between tools");
-    expect(purposeWords("family")).toBe("choosing the kind of result");
-  });
 });
 
 describe("the call panel", () => {
@@ -51,7 +46,7 @@ describe("the call panel", () => {
 
   it("lists each call, and shows its reply only when asked", async () => {
     mount(<CallPanel sessionId="s1" calls={1} open />);
-    expect(await screen.findByText("reading your request")).toBeInTheDocument();
+    expect(await screen.findByText("working on your pipeline")).toBeInTheDocument();
     expect(screen.getByText(/3,000 in · 40 out/)).toBeInTheDocument();
     expect(screen.queryByText(/counts\.matrix/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /reply/ }));
@@ -74,7 +69,7 @@ describe("the call panel", () => {
       </QueryClientProvider>
     );
     const { rerender } = render(at(1));
-    await screen.findByText("reading your request");
+    await screen.findByText("working on your pipeline");
     rerender(at(1));
     expect(get).toHaveBeenCalledTimes(1);
     rerender(at(2));
@@ -94,7 +89,7 @@ describe("the header's count (issue 191)", () => {
                         running={false} />);
     expect(get).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "3.0k tokens · 1 call" }));
-    expect(await screen.findByText("reading your request")).toBeInTheDocument();
+    expect(await screen.findByText("working on your pipeline")).toBeInTheDocument();
   });
 
   it("shows no count before the first call", async () => {

@@ -7,7 +7,7 @@ from typing import ClassVar
 from comeni_core.zipstream import Entry
 
 from mendel_api.services.data import portable
-from mendel_api.services.data.portable import Placed
+from mendel_api.services.data.portable import Carried
 from mendel_api.services.download.base import Context, DownloadOption, Offer, Subject
 
 
@@ -22,7 +22,7 @@ class DataOption(DownloadOption):
     noun: ClassVar[str]
 
     @abstractmethod
-    def place(self, subject: Subject) -> Placed:
+    def place(self, subject: Subject) -> Carried:
         """The files, and the inputs they answer."""
 
     def offer(self, subject: Subject) -> Offer:
@@ -48,7 +48,7 @@ class SamplesOption(DataOption):
               "them.")
     noun = "sample"
 
-    def place(self, subject: Subject) -> Placed:
+    def place(self, subject: Subject) -> Carried:
         return portable.samples(subject.pipeline, subject.bound, subject.roots)
 
     def readme(self, subject: Subject, context: Context) -> str:
@@ -63,5 +63,5 @@ class ReferencesOption(DataOption):
     about = "The genome, annotation and other files the whole study shares"
     noun = "reference"
 
-    def place(self, subject: Subject) -> Placed:
+    def place(self, subject: Subject) -> Carried:
         return portable.references(subject.pipeline, subject.bound, subject.roots)

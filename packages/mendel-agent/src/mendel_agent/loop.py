@@ -42,8 +42,8 @@ def start_session(draft_id: str, *, who: str) -> str:
     try:
         with session_scope() as db:
             db.add(PipelineAuthoringSession(
-                id=session_id, draft_id=draft_id, conversation_id=conversation_id, blueprint={},
-                registry_digest="", row_version=1, created_at=service._now(),
+                id=session_id, draft_id=draft_id, conversation_id=conversation_id,
+                row_version=1, created_at=service._now(),
                 updated_at=service._now(), who=who))
     except IntegrityError:
         with session_scope() as db:

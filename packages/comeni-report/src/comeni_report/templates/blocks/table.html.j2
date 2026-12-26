@@ -1,0 +1,9 @@
+<p class="cap"><strong>Table {{ b.number }}.</strong> {{ b.caption }}</p>
+<div class="scroll"><table>
+<thead><tr>{% for h in b.head %}<th scope="col">{{ h }}</th>{% endfor %}</tr></thead>
+<tbody>
+{% for row in b.rows %}
+<tr>{% for c in row %}<td data-label="{{ b.head[loop.index0] }}">{{ cell(c) }}</td>{% endfor %}</tr>
+{% endfor %}
+</tbody>
+</table></div>

@@ -116,8 +116,8 @@ function SampleTable({ data, undoFix, setCell, addColumn, busy = false, kind, ru
   const odd = useMemo(() => new Set(data.checks.map((c) => `${c.sample}|${c.measurement ?? ""}`)), [data.checks]);
   const ofKind = data.samples.filter((s) => (s.type_id ?? null) === kind);
   const title = kind ? typeName(kind) : "Other samples";
-  const flaggedCount = ofKind.filter((sample) => flagged.has(sample.name)).length;
-  const rows = ofKind.filter((s) => (filter === "all" || flagged.has(s.name))
+  const flaggedCount = ofKind.filter((sample) => flagged.has(sample.id)).length;
+  const rows = ofKind.filter((s) => (filter === "all" || flagged.has(s.id))
     && s.name.toLowerCase().includes(find.trim().toLowerCase()));
 
   const paired = ofKind.filter((s) => s.files.length === 2).length > ofKind.length / 2;
@@ -131,7 +131,10 @@ function SampleTable({ data, undoFix, setCell, addColumn, busy = false, kind, ru
     { id: "name", header: "Sample", width: "minmax(140px,1.2fr)", cell: (s) => (
       <span className="flex items-center gap-2 min-w-0">
         <span className={`truncate font-medium ${s.left_out ? "text-ink-3 line-through" : "text-ink"}`}>{s.name}</span>
-        {s.left_out && <BringBack sample={s.name} data={data} undoFix={undoFix} busy={busy} />}
+        {s.key !== s.name && (
+          <span className="font-data text-[11.5px] text-ink-3 truncate" title="What its results are called: a tool cannot be given every name.">{s.key}</span>
+        )}
+        {s.left_out && <BringBack sample={s} data={data} undoFix={undoFix} busy={busy} />}
       </span>
     ) },
     { id: "usage", header: "Pipeline use", width: "180px", cell: (s) => {
@@ -148,7 +151,7 @@ function SampleTable({ data, undoFix, setCell, addColumn, busy = false, kind, ru
     ...facts.map((m) => ({ id: `fact-${m}`, header: words(m), width: top[m] > 0 ? "170px" : "110px", cell: (s: Sample) => {
       const value = s.facts.find((f) => f.measurement === m)?.value;
       if (typeof value !== "number" || top[m] <= 0) return <Mono>{plain(value, units[m])}</Mono>;
-      const amber = odd.has(`${s.name}|${m}`);
+      const amber = odd.has(`${s.id}|${m}`);
       return (
         <span className="flex items-center gap-2 min-w-0">
           <span aria-hidden="true" className="shrink-0 w-[72px] h-[6px] rounded-full bg-surface-2 flex overflow-hidden">
@@ -161,9 +164,9 @@ function SampleTable({ data, undoFix, setCell, addColumn, busy = false, kind, ru
     } })),
     ...Object.entries(data.columns).map(([name, values]) => ({ id: `col-${name}`, header: name, width: "130px",
       cell: (s: Sample) => (
-        <input aria-label={`${name} for ${s.name}`} defaultValue={values[s.name] ?? ""}
-               onBlur={(e) => { if ((values[s.name] ?? "") !== e.target.value.trim())
-                 setCell(name, s.name, e.target.value.trim()); }}
+        <input aria-label={`${name} for ${s.name}`} defaultValue={values[s.id] ?? ""}
+               onBlur={(e) => { if ((values[s.id] ?? "") !== e.target.value.trim())
+                 setCell(name, s.id, e.target.value.trim()); }}
                className="w-full h-7 px-2 border border-line rounded-control bg-surface text-[12.5px] text-ink" />
       ) })),
   ];
@@ -195,8 +198,8 @@ function SampleTable({ data, undoFix, setCell, addColumn, busy = false, kind, ru
           {onSheet && <SheetButton onSheet={onSheet} busy={busy} />}
         </span>
       }>
-        <DataTable label={`${title} samples`} rows={rows} columns={columns} rowKey={(s) => s.name}
-                   height={Math.min(560, 38 * Math.max(rows.length, 3))} highlight={(s) => flagged.has(s.name)} />
+        <DataTable label={`${title} samples`} rows={rows} columns={columns} rowKey={(s) => s.id}
+                   height={Math.min(560, 38 * Math.max(rows.length, 3))} highlight={(s) => flagged.has(s.id)} />
         <p className="m-0 px-5 py-3 border-t border-line-soft text-[12.5px] text-ink-3">
           Pipeline use shows which samples enter the current pipeline; left-out samples are excluded.
           {" "}
@@ -212,13 +215,13 @@ function Mono({ children }: { children: React.ReactNode }) {
   return <span className="font-data text-[12px] text-ink-2 truncate">{children}</span>;
 }
 
-function BringBack({ sample, data, undoFix, busy }: { sample: string; data: AnalysisData; undoFix: (i: number) => void; busy: boolean }) {
-  const index = data.fixes.findIndex((f) => f.kind === "leave_out" && f.sample === sample);
+function BringBack({ sample, data, undoFix, busy }: { sample: Sample; data: AnalysisData; undoFix: (i: number) => void; busy: boolean }) {
+  const index = data.fixes.findIndex((f) => f.kind === "leave_out" && f.sample === sample.id);
   if (index < 0) return null;
   return (
     <>
     {data.fixes[index].by === "ai" && <SourceTag source="ai" />}
-    <button type="button" disabled={busy} onClick={() => undoFix(index)} aria-label={`Bring ${sample} back`}
+    <button type="button" disabled={busy} onClick={() => undoFix(index)} aria-label={`Bring ${sample.name} back`}
             className="shrink-0 h-6 px-2 rounded-control border border-line-2 bg-surface text-[11.5px] text-ink-2 cursor-pointer">
       left out · undo
     </button>

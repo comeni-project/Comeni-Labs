@@ -14,7 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 KEY = re.compile(r"^\s*(?:export\s+)?([A-Za-z_][A-Za-z_0-9]*)\s*=", re.MULTILINE)
-SETTINGS = {"WIKI_HOST_PORT", "OLLAMA_GPU", "AI_MODEL", "DOCKER_UID", "DOCKER_GID",
+SETTINGS = {"WIKI_HOST_PORT", "OLLAMA_GPU", "COMENI_AI_MODEL", "DOCKER_UID", "DOCKER_GID",
             "COMENI_MEMORY"}
 
 

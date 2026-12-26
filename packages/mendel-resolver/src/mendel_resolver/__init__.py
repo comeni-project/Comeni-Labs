@@ -24,6 +24,8 @@ The resolver has no model-provider dependency. Alternative ambiguity resolvers p
 the protocol in :mod:`mendel_resolver.ports`.
 """
 
+import importlib.metadata
+
 from mendel_resolver import layers
 from mendel_resolver.goal import (
     Constraints,
@@ -52,7 +54,7 @@ from mendel_resolver.rules import (
     RuleValidationError,
 )
 
-__version__ = "0.1.0"
+__version__ = importlib.metadata.version("mendel-resolver")
 
 __all__ = [
     "AmbiguityResolver",

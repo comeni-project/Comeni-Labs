@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { AnsweredStep } from "../useBuilder";
 import { FAKE_SESSION, FAKE_STEPS } from "./fake";
 import { StepCard, type CardKind } from "./StepCard";
+import { served } from "../../testing/served";
 
 function sheet(overrides = {}) {
   const props = {
@@ -35,16 +36,16 @@ describe("a step's Settings card (issue 499)", () => {
   });
 
   it("asks what still needs the person first", () => {
-    const open = { name: "strandedness", value: null, via: "ext", tier: 4, reason: "", because: "",
+    const open = { name: "strandedness", value: null, via: "ext", tier: 4, open: true, reason: "", because: "",
       axis_reason: "", optional: false, premise: [] };
-    sheet({ step: { ...FAKE_STEPS.star_align, settings: [...FAKE_STEPS.star_align.settings, open] } });
+    sheet({ step: served({ ...FAKE_STEPS.star_align, settings: [...FAKE_STEPS.star_align.settings, open] }) as AnsweredStep });
     expect(screen.getByRole("region", { name: "Needs you" })).toHaveTextContent("strandedness");
   });
 
   it("puts an optional value under Optional, not Needs you (issue 494)", () => {
     const optional = { name: "prefix", value: null, via: "ext", tier: 4, reason: "", because: "",
       axis_reason: "", optional: true, premise: [] };
-    sheet({ step: { ...FAKE_STEPS.star_align, settings: [...FAKE_STEPS.star_align.settings, optional] } });
+    sheet({ step: served({ ...FAKE_STEPS.star_align, settings: [...FAKE_STEPS.star_align.settings, optional] }) as AnsweredStep });
     expect(screen.queryByRole("region", { name: "Needs you" })).toBeNull();
     expect(screen.getByRole("region", { name: "Optional to answer" })).toHaveTextContent("prefix");
   });

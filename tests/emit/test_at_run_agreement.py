@@ -11,7 +11,7 @@ import subprocess
 
 import pytest
 import yaml
-from comeni_core.logic.when import matches
+from comeni_core.logic.condition import When
 from comeni_core.plan.at_run import AtRun, AtRunFact, AtRunFallback, AtRunSource
 from mendel_compiler.groovy_lookup import closure
 from mendel_resolver import layers
@@ -105,7 +105,7 @@ def _table_case(tmp_path, rows: str, facts: list[str], fallback, extra=(),
     for case in every:
         premises = {f: Premise(id=f, value=v, origin=PremiseOrigin.MEASURED)
                     for f, v in case.items() if v is not UNDETERMINED}
-        row = next((r for r in decision.rows if matches(r.when, premises)
+        row = next((r for r in decision.rows if When.parse(r.when).matches(premises)
                     and not (isinstance(r.then, FactRef) and r.then.fact not in premises)),
                    None)
         if row is None:

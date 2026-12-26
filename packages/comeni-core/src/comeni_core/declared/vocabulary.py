@@ -2,9 +2,16 @@
 
 from collections.abc import Iterable, Sequence
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_serializer, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_serializer,
+    model_validator,
+)
 
 from comeni_core import yaml_strict
 from comeni_core.artifact.param_refs import extract_param_refs
@@ -91,6 +98,10 @@ class StandardSet(BaseModel):
         return sum(f.file.size for f in self.files)
 
 
+Extension = Annotated[str, StringConstraints(pattern=r"^\.[a-z0-9]+(\.[a-z0-9]+)*$")]
+"""A file ending, lower-case, with its dot: `.gff3`, `.fa.fai`."""
+
+
 class TypeDeclaration(BaseModel):
     """One data type, including its closed states and default pipeline-entry settings."""
 
@@ -123,6 +134,9 @@ class TypeDeclaration(BaseModel):
     """Short user-facing explanation of the type and its usual source."""
     standard: list[StandardFile] = Field(default_factory=list)
     """Standard references of this type, downloadable once per machine (#514)."""
+    extensions: list[Extension] = []
+    """The file endings a file of this type has (`.gff`, `.gff3`), without compression. A file is
+    recognised as this type by them (audit 4, X4); none declared, its id's last word is used."""
 
     @model_validator(mode="after")
     def _an_entry_channel_names_no_param_of_its_own(self) -> "TypeDeclaration":
@@ -238,6 +252,36 @@ class Vocabulary(BaseModel):
     """Entry-channel expressions keyed by type ID; absent entries use compiler defaults."""
     standards: list[StandardSet] = []
     """Standard reference sets, each gathering its files across types, sorted by set (#514)."""
+    extensions: dict[str, list[str]] = {}
+    """Each type's declared file endings (`TypeDeclaration.extensions`)."""
+
+    def study_types(self) -> list[str]:
+        """The types that are one file for the whole study: what a reference can be."""
+        return sorted(t for t, grain in self.grains.items() if grain is Grain.STUDY)
+
+    def is_per_sample(self, type_id: str | None) -> bool:
+        return type_id is not None and self.grains.get(type_id) is Grain.SAMPLE
+
+    def types_named(self, file_name: str, codecs: Sequence[str] = (),
+                    families: Sequence[frozenset[str]] = ()) -> list[str]:
+        """The study types a file's name says it is, by the extensions each declares; the longest
+        ending wins (`genome.fa.fai` is an index, not a genome). `codecs` are compression endings
+        read through; `families` are the readers' extension sets, used only for a type that
+        declares none (`_guessed`)."""
+        name = file_name.lower()
+        name = next((name[: -len(c)] for c in sorted(codecs, key=len, reverse=True)
+                     if name.endswith(c.lower())), name)
+        matched = {t: max((len(e) for e in self._endings(t, families) if name.endswith(e)),
+                          default=0) for t in self.study_types()}
+        best = max(matched.values(), default=0)
+        return sorted(t for t, length in matched.items() if length and length == best)
+
+    def types_ending(self, extension: str, families: Sequence[frozenset[str]] = ()) -> list[str]:
+        """The study types that declare `extension` (`.fa`) as one of their endings."""
+        return sorted(t for t in self.study_types() if extension in self._endings(t, families))
+
+    def _endings(self, type_id: str, families: Sequence[frozenset[str]]) -> list[str]:
+        return self.extensions.get(type_id) or _guessed(type_id, families)
 
     @field_serializer("types")
     def _sorted(self, types: dict[str, frozenset[str]]) -> dict[str, list[str]]:
@@ -268,6 +312,7 @@ class Vocabulary(BaseModel):
         names: dict[str, str] = {}
         explains: dict[str, str] = {}
         sets: dict[str, list[StandardSetFile]] = {}
+        extensions: dict[str, list[str]] = {}
         for type_id, entry in stacked.entries.items():
             if isinstance(entry, TypeExtension):
                 raise ValueError(
@@ -288,6 +333,8 @@ class Vocabulary(BaseModel):
                 explains[type_id] = entry.explain
             if entry.test_data:
                 test_data[type_id] = entry.test_data
+            if entry.extensions:
+                extensions[type_id] = list(entry.extensions)
             for standard in entry.standard:
                 sets.setdefault(standard.set, []).append(
                     StandardSetFile(type_id=type_id, file=standard))
@@ -302,6 +349,7 @@ class Vocabulary(BaseModel):
             explains=explains,
             test_data=test_data,
             standards=_standards(sets),
+            extensions=extensions,
             displaced=list(stacked.displaced),
         )
 
@@ -347,3 +395,10 @@ class Vocabulary(BaseModel):
                     type_id=type_id,
                     state=state,
                 )
+
+
+def _guessed(type_id: str, families: Sequence[frozenset[str]]) -> list[str]:
+    """**The fallback until every type declares its extensions** (registry v0.9.3): the id's last
+    word as an ending (`annotation.gtf` → `.gtf`), with the readers' family that holds it."""
+    suffix = "." + type_id.rsplit(".", 1)[-1]
+    return sorted(next((f for f in families if suffix in f), {suffix}))

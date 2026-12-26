@@ -15,6 +15,138 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 ## [Unreleased]
 
+## [0.0.5] - 2026-12-26
+
+**Runs to repeat.** Until this release the app saved and ran its drawing of a pipeline, not the
+pipeline it had built. Repeat a run made in the app with 0.0.4 or earlier if a person or the AI had
+set a value, if its samples differ in read length, or if a question about the pipeline was open. Also
+repeat a run on AWS, Azure or a cluster where two samples had files of the same name.
+
+**Paired-end counts were doubled.** featureCounts counted each read of a pair on its own, so every
+count from paired reads was about twice the number of fragments. Registry v0.9.2, which this release
+uses, counts one per read pair. Repeat any counting run on paired reads; single-end counts are
+unchanged.
+
+### comeni-core
+
+- **One identity for each thing**: a digest over every field, saying what it is of. Data files,
+  samples, datasets, builds and what runs each have one class, and a field left out of its identity
+  says why.
+- **One plan for where files go** (`comeni_core.data.placement`), used by every runner and the
+  download. A place belongs to one file.
+- **A saved `pipeline.yml` names what runs** (`emitted.runs`): the workflow, its config and all the
+  tool code.
+- **One rule says which value is a file** (`placement.file_at`): a `file:///…` value is placed as
+  the path it names, and `~`, `gs://` or a path that climbs out is refused before the run starts
+  (`MW0113`). Run parameters, the run outputs' layout and a type's file endings each have one
+  typed owner (`data.params`, `artifact.outputs`, `TypeDeclaration.extensions`).
+- **A rule or contract condition is read once, when it loads** (`logic.condition.When`), and
+  every reader asks it. A condition the validator accepted no longer crashes a build, and one
+  written two ways is refused with the file and decision named: both `not` and `in` (`MD0305`), or
+  a comparison with something that is not a number, such as `< beta` (`MD0350`). A contract's
+  `select` keeps its grammar: a presence test or one value.
+- Each kind of measured fact (whole number, number, yes/no, list of values, key, sample) is one
+  class, and a value is checked and worded one way wherever it is read.
+
+### mendel-api
+
+- **A draft is never made or changed from a drawing.** `POST /api/pipeline/drafts` takes a name,
+  `PUT /api/pipeline/drafts/{id}` renames, and a draft's pipeline is only ever what the engine built
+  from its decisions. The `/api/pipeline/draw` and `/api/pipeline/compare` routes are gone. A pipeline
+  someone already has is opened as its file.
+- **What was built is what is saved, downloaded and run.** Values a person or the AI set, the rule
+  sending each sample to one tool, and open questions are no longer lost when a pipeline is saved.
+- **Samples are known by their files.** Labels, columns and left-out samples stay with them when
+  folders change or a repeated name is renumbered.
+- **A file that changed after it was read is not sent**, and is named.
+- Each sample that measures otherwise than a person said is listed, even when the samples also differ
+  from each other.
+- A linked file is read under its own name, not its target's.
+- A scan that fails keeps what was last read, and says when that was.
+- A choice that has no effect on the pipeline is named, with why (`MD0349`).
+- In a download, each sample's files are in a folder of its own.
+
+- On the canvas, a measured fact that decides several settings of one step is one line with one
+  label naming them all; two labels used to be drawn on one spot.
+- **A `.gff3` annotation is offered as a reference** once the registry declares each type's
+  endings (registry v0.9.3); until then the old matching stays. A step card lists each value
+  once, where the totals count it: the server says how each value stands.
+- **The forge counts a crashed or killed inspection as unreadable**, never as a file it read.
+
+### mendel-compiler
+
+- **The workflow refuses a sample name that is not safe in a script.** A name such as `S1$(id -u)`
+  ran as a command. Comeni now gives tools a safe key; a name that is already safe is unchanged.
+- Opening a file names every difference that would change the run.
+- A module call is built as a structure, not re-split from its text, so a bracket inside a string
+  no longer moves an argument. One function writes a pipeline's files.
+
+### mendel-resolver
+
+- **One coverage check for a rule table, over one fact or several.** Tables that passed before
+  and left a gap are now refused (`MD0311`), naming the uncovered value: `> 70` with `< 70` (no row
+  at 70), a yes/no table naming only one answer, an equality table over a number, and a table
+  naming every value of a fact an overlay may extend (it needs a catch-all row).
+- Whether an output fills an input is one rule (`fills`), asked everywhere it was written out.
+
+### wiener-api
+
+- **Samples no longer read each other's files** on AWS, Azure and clusters when the files share a
+  name.
+- **Altered files are refused** when a pipeline arrives and again before it runs (`MW0109`).
+- **A run that cannot start ends with its reason** (`MW0110` to `MW0112`). A failed upload used to leave
+  it *queued* and start it again later; a run whose Nextflow died first read *launching* for good.
+- **Results that did not all come home from a cluster are reported**, and can be copied again. What
+  such a run measured is now recorded.
+- A run keeps what it read: each sample, file and stamp, and where it was placed.
+- A run can be cancelled while its files are being sent, and sending them no longer has a time limit.
+- Runs are matched to a pipeline by what runs, so reviewing a choice no longer makes an earlier run
+  look like another version's.
+- **Submit, the copies preview and launch check a run the same way** (`services.admission`); the
+  preview says what would be refused and counts what staging really sends.
+- **A lost run reads lost** in its report and telemetry, as on the board, and its outcome is
+  exported once, when it truly ends. A launching run is recorded the same way.
+- **Demo runs are replayed through Wiener's own fold** instead of written in SQL.
+
+### comeni-ai
+
+- A ChatGPT model is always called at temperature 1, which its reasoning models need; the settings
+  page no longer adds it. Claude reached through another provider's ids is marked for the prompt
+  cache on every path.
+
+### mendel-agent
+
+- **The chat says what each tool did, from the tool.** A run of reads is never summed up as changes,
+  and five tools that had no words now say what they did.
+
+### frontend
+
+- **Run phases, places to run, cloud data kinds, model providers and output kinds come from the
+  servers.** A queued run is drawn the same colour everywhere, a starting run reads *Starting*, and
+  the command palette shows a run's words, not its id.
+- **Outputs in a folder are filed by what they are.** A sample's BAM under `sample1/` is an
+  alignment, not an index.
+- Every model call in the call panel says what it was for; an agent's calls read *working on your
+  pipeline*, not *agent*.
+- The Step tab and the step cards read what a tool's input rules mean from the server.
+
+### comeni-report
+
+- The Markdown report names the saved pipeline file, which it used to drop.
+
+### Upgrading
+
+- Databases are migrated when the app starts, and cannot be moved back to 0.0.4. Back them up first.
+- `make ai-up` names the local model from `COMENI_AI_MODEL`, when it is an Ollama one; an `AI_MODEL`
+  line in `.env` is no longer read (pass `AI_MODEL=` on the command line instead). `make ai-pull`
+  still takes `MODEL=`, and suggests the app's model.
+- Every pipeline saved with 0.0.4 reads *changed since saved* until it is saved or downloaded again:
+  its saved file is written anew from its build.
+- Runs made with 0.0.4 are listed under their analysis, but are no longer matched to a pipeline
+  version, since that match now uses what runs.
+- Pull requests now run `make check` itself, so documentation and architecture checks that only ran
+  at release run on every pull request.
+
 ## [0.0.4] - 2026-12-19
 
 ### comeni-ai

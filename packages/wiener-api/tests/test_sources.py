@@ -7,6 +7,7 @@ import zipfile
 from types import SimpleNamespace
 
 import pytest
+from comeni_core.data.params import StagedSample
 from pydantic import SecretStr
 from wiener_api import runners, sources
 from wiener_api.runners.aws import AwsBatchConfig, AwsBatchRunner
@@ -14,7 +15,8 @@ from wiener_api.runners.azure import AzureBatchConfig, AzureBatchRunner
 from wiener_api.runners.local import LocalRunner
 from wiener_api.runners.ssh import SshConfig, SshRunner
 from wiener_api.runners.store import MemoryStore, StoreError
-from wiener_api.services import launcher
+from wiener_api.services import admission, launcher
+from wiener_files import sent
 
 S3_KEY = "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
 S3 = {
@@ -139,8 +141,8 @@ def test_paths_outside_accepts_only_urls_a_source_owns(tmp_path):
         "local": str(tmp_path / "a.fa"),
     }
     owned = lambda uri: built.owner(uri) is not None  # noqa: E731
-    assert launcher.paths_outside(params, [tmp_path], owned=owned) == ["s3://someone-else/x"]
-    assert "s3://lab-data/runs/2026/S1_R1.fq.gz" in launcher.paths_outside(params, [tmp_path])
+    assert admission.paths_outside(params, [tmp_path], owned=owned) == ["s3://someone-else/x"]
+    assert "s3://lab-data/runs/2026/S1_R1.fq.gz" in admission.paths_outside(params, [tmp_path])
     assert launcher.cloud_uris(params) == [
         "s3://lab-data/runs/2026/S1_R1.fq.gz",
         "s3://someone-else/x",
@@ -274,7 +276,7 @@ def test_a_saved_direct_patterns_keys_reach_the_environment_only(
     monkeypatch.setattr(settings, "artifact_root", tmp_path / "artifacts")
     monkeypatch.setattr(settings, "work_root", tmp_path / "work")
     (settings.artifact_root / a_run.artifact_id / "modules").mkdir(parents=True)
-    launcher.write_params(a_run.id, {"reads": {"stage": [{"sample": "S1", "files": [
+    sent(a_run, {"reads": {"stage": [{"sample": "S1", "files": [
         "s3://lab-data/runs/2026/S1_R1.fq.gz", "s3://lab-data/runs/2026/S1_R2.fq.gz"]}]}})
     session.commit()
     seen = {}
@@ -292,12 +294,9 @@ def test_a_saved_direct_patterns_keys_reach_the_environment_only(
 
 def test_staged_cloud_samples_named_as_staging_would_are_read_in_place_by_pattern():
     built = _sources()
-    samples = [
-        {
-            "sample": "S1",
-            "files": ["s3://lab-data/runs/2026/S1_R1.fq.gz", "s3://lab-data/runs/2026/S1_R2.fq.gz"],
-        }
-    ]
+    samples = [StagedSample(
+        sample="S1",
+        files=["s3://lab-data/runs/2026/S1_R1.fq.gz", "s3://lab-data/runs/2026/S1_R2.fq.gz"])]
     assert sources.in_place_pattern(samples, built) == (
         "s3://lab-data/runs/2026/*_R{1,2}.fq.gz",
         "",
@@ -305,12 +304,9 @@ def test_staged_cloud_samples_named_as_staging_would_are_read_in_place_by_patter
     built.sources["lab-bucket"].store.objects["2026/S9_R1.fq.gz"] = b"x"
     pattern, why = sources.in_place_pattern(samples, built)
     assert pattern is None and "S9_R1.fq.gz" in why, "another matching file would be read too"
-    misnamed = [
-        {
-            "sample": "liver",
-            "files": ["s3://lab-data/runs/2026/S1_R1.fq.gz", "s3://lab-data/runs/2026/S1_R2.fq.gz"],
-        }
-    ]
+    misnamed = [StagedSample(
+        sample="liver",
+        files=["s3://lab-data/runs/2026/S1_R1.fq.gz", "s3://lab-data/runs/2026/S1_R2.fq.gz"])]
     pattern, why = sources.in_place_pattern(misnamed, built)
     assert pattern is None and "liver_R1.fq.gz" in why
 
@@ -323,9 +319,7 @@ def test_a_launched_run_reads_staged_cloud_samples_by_pattern_and_links_nothing(
     monkeypatch.setattr(settings, "artifact_root", tmp_path / "artifacts")
     monkeypatch.setattr(settings, "work_root", tmp_path / "work")
     (settings.artifact_root / a_run.artifact_id / "modules").mkdir(parents=True)
-    launcher.write_params(
-        a_run.id,
-        {
+    sent(a_run, {
             "reads": {
                 "stage": [
                     {
@@ -370,7 +364,7 @@ def test_staging_hands_each_cloud_cell_and_file_as_its_places_input(tmp_path):
                    "reads_2": "s3://lab-data/runs/2026/S1_R2.fq.gz"}],
         "fasta": "s3://lab-data/runs/readme.txt",
         "reads": {"pattern": "s3://lab-data/runs/2026/*_R{1,2}.fq.gz"},
-    }, tmp_path, built)
+    }, tmp_path, built).params
     sheet = (tmp_path / "input.csv").read_text()
     assert "https://memory.invalid/" in sheet and "s3://" not in sheet
     assert staged["fasta"].startswith("https://memory.invalid/")
@@ -387,8 +381,7 @@ def test_a_launched_run_reads_cloud_cells_through_links_and_no_keys(
     monkeypatch.setattr(settings, "artifact_root", tmp_path / "artifacts")
     monkeypatch.setattr(settings, "work_root", tmp_path / "work")
     (settings.artifact_root / a_run.artifact_id / "modules").mkdir(parents=True)
-    launcher.write_params(
-        a_run.id, {"input": [{"sample": "S1", "fastq_1": "s3://lab-data/runs/2026/S1_R1.fq.gz"}]}
+    sent(a_run, {"input": [{"sample": "S1", "fastq_1": "s3://lab-data/runs/2026/S1_R1.fq.gz"}]}
     )
     session.commit()
     seen = {}
@@ -415,8 +408,7 @@ def test_a_run_whose_cloud_file_cannot_be_read_is_refused_naming_its_source(
     monkeypatch.setattr(settings, "artifact_root", tmp_path / "artifacts")
     monkeypatch.setattr(settings, "work_root", tmp_path / "work")
     (settings.artifact_root / a_run.artifact_id / "modules").mkdir(parents=True)
-    launcher.write_params(
-        a_run.id, {"input": [{"sample": "S1", "fastq_1": "s3://lab-data/runs/2026/gone.fq.gz"}]}
+    sent(a_run, {"input": [{"sample": "S1", "fastq_1": "s3://lab-data/runs/2026/gone.fq.gz"}]}
     )
     session.commit()
     spawned = []
@@ -458,8 +450,7 @@ def test_the_launchs_cloud_read_holds_no_database_lock(a_run, session, offered, 
     monkeypatch.setattr(settings, "artifact_root", tmp_path / "artifacts")
     monkeypatch.setattr(settings, "work_root", tmp_path / "work")
     (settings.artifact_root / a_run.artifact_id / "modules").mkdir(parents=True)
-    launcher.write_params(
-        a_run.id, {"input": [{"sample": "S1", "fastq_1": "s3://lab-data/runs/2026/S1_R1.fq.gz"}]}
+    sent(a_run, {"input": [{"sample": "S1", "fastq_1": "s3://lab-data/runs/2026/S1_R1.fq.gz"}]}
     )
     session.commit()
     open_scopes = []

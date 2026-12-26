@@ -14,6 +14,7 @@ from typing import ClassVar
 from comeni_core.artifact.pipeline import Pipeline
 from comeni_core.zipstream import Entry
 
+from mendel_api.services import bundle
 from mendel_api.services.data import bindings
 from mendel_api.settings import settings
 
@@ -35,11 +36,17 @@ class Subject:
 
     draft_id: str
     name: str
-    text: str
-    """`pipeline.yml` as kept."""
-    pipeline: Pipeline
-    modules: list[tuple[str, Path]]
+    kept: bundle.Kept
     made_on: date
+
+    @property
+    def text(self) -> str:
+        """`pipeline.yml` as kept."""
+        return self.kept.text
+
+    @property
+    def pipeline(self) -> Pipeline:
+        return self.kept.pipeline
 
     @cached_property
     def bound(self) -> bindings.Bindings:

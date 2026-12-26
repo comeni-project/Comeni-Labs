@@ -23,11 +23,11 @@ from mendel_resolver.goal import Goal
 from pydantic import BaseModel, ConfigDict, Field
 
 from mendel_api import agent_hook, identity, jobs
+from mendel_api.authoring.canvas import Drawing
 from mendel_api.refusals import REFUSES, Refusal
+from mendel_api.services import authoring_canvas, candidates, deletion, draft_mutations, registry
 from mendel_api.services import build as service
 from mendel_api.services import bundle as bundle_service
-from mendel_api.services import candidates, deletion, draft_mutations, registry
-from mendel_api.services import compare as compare_service
 from mendel_api.services import drafts as draft_service
 from mendel_api.services import gates as gate_service
 from mendel_api.services import validate as validation
@@ -50,6 +50,22 @@ def example() -> BuiltPipeline:
     goal, not a fixture: if the registry changes underneath it, this changes.
     """
     return service.example()
+
+
+class PipelineText(BaseModel):
+    """A `pipeline.yml`, as text."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    text: str
+
+
+@router.post("/drawing", operation_id="drawPipelineFile",
+             summary="Draw a saved pipeline file", responses=REFUSES)
+def draw_file(body: PipelineText) -> Drawing:
+    """**Any file, whoever has it**: a run's page draws the pipeline that run used, which the
+    analysis may have changed since. Nothing is stored, and nothing is resolved again."""
+    return authoring_canvas.drawing(pipeline_file.loads(body.text), registry.stack())
 
 
 @router.get(
@@ -151,22 +167,21 @@ def list_candidates(type_id: str, states: str = "", side: str = "producing") -> 
 
 
 class DraftIn(BaseModel):
-    """What a client sends to open or update a draft."""
+    """What a client sends to open a draft: its name. **Never a drawing**: a draft's pipeline is
+    what the engine builds from its decisions (audit 1, 2026-12-19). A pipeline someone already
+    has is opened as its file (`openPipelineFile`)."""
 
     model_config = ConfigDict(extra="forbid")
 
-    graph: DraftGraph
     name: str | None = None
-    """`None` leaves a saved draft's name as it is (issue 271); a new draft gets `""`."""
 
 
 class DraftSave(BaseModel):
-    """A checked save; omitting graph permits a metadata-only rename."""
+    """A checked rename. What a draft builds is changed through its decisions."""
 
     model_config = ConfigDict(extra="forbid")
     expected_revision: int = Field(ge=0)
-    graph: DraftGraph | None = None
-    name: str | None = None
+    name: str
 
 
 class DraftOut(BaseModel):
@@ -223,8 +238,8 @@ def create_draft(body: DraftIn) -> DraftOut:
     """The id is opaque and server-generated. `routes/build.py`'s own header records why the
     API cannot take a path, and a draft addressed by one would be that rule undone."""
     name = body.name or ""
-    draft_id = draft_service.create(body.graph, name, identity.default_author())
-    return DraftOut(id=draft_id, name=name, graph=body.graph, revision=0)
+    draft_id = draft_service.create(name, identity.default_author())
+    return DraftOut(id=draft_id, name=name, graph=DraftGraph(), revision=0)
 
 
 class PipelineFileIn(BaseModel):
@@ -310,12 +325,12 @@ def open_draft_session(draft_id: str) -> DraftSession:
     return DraftSession(session_id=opened)
 
 
-@router.put("/drafts/{draft_id}", operation_id="saveDraft", summary="Save a checked draft",
+@router.put("/drafts/{draft_id}", operation_id="saveDraft", summary="Rename a draft",
             responses={**REFUSES, 409: {"model": Refusal,
                         "description": "MI0201: stale save."}})
 def save_draft(draft_id: str, body: DraftSave) -> DraftOut:
     try:
-        row = draft_mutations.save(draft_id, graph=body.graph, name=body.name,
+        row = draft_mutations.save(draft_id, name=body.name,
                                    expected_revision=body.expected_revision)
     except KeyError:
         raise HTTPException(status_code=404, detail=f"no draft {draft_id}") from None
@@ -482,37 +497,6 @@ def pipeline_report(draft_id: str, format: Literal["html", "md"] = "html") -> Re
         content=page, media_type=f"{kind}; charset=utf-8",
         headers={"Content-Disposition": f'inline; filename="report-{draft_id[:8]}.{suffix}"'},
     )
-
-
-@router.post(
-    "/compare",
-    operation_id="comparePipeline",
-    summary="Your graph beside the one the resolver would build",
-    responses=REFUSES,
-)
-def compare_pipeline(body: compare_service.CompareIn) -> compare_service.Comparison:
-    """**One call, not two.** Deciding what counts as the same step is a judgement — HISAT2
-    where Mendel put STAR fills one slot rather than being two unrelated steps — and a judgement
-    made in the browser is one the agent driving this API cannot reach."""
-    return compare_service.of(body.graph, body.goal)
-
-
-@router.post(
-    "/draw",
-    operation_id="drawPipeline",
-    summary="Lay out a hand-drawn graph, in the shape the canvas already renders",
-    responses=REFUSES,
-)
-def draw(graph: DraftGraph) -> BuiltPipeline:
-    """**Layout stays in Python.** `CLAUDE.md`: the DAG layout is computed server-side so the
-    canvas is as deterministic as the emitted `.nf`. A drawn graph gets the same treatment — a
-    browser laying out its own nodes would be the one part of the picture that could differ
-    between two people looking at the same pipeline.
-
-    Returns a `BuiltPipeline`, which is what `/pipeline` already returns, so Plan 3C's canvas
-    draws a hand-drawn graph without a component changing.
-    """
-    return service.drawn(graph)
 
 
 class GateIn(BaseModel):

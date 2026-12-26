@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { makeClient } from "../app/queryClient";
 import { Settings } from "./Settings";
+import { withStanding } from "../testing/served";
 
 /** **The card reads the tier vocabulary from the API now**, so it needs a client — the group
  *  headings were typed into this file until the operator pointed out that nothing in the
@@ -34,6 +35,8 @@ afterEach(() => vi.unstubAllGlobals());
 
 const setting = (name: string, tier: number, value: string | null) => ({
   name, value, via: "ext", tier, reason: `because ${name}`, axis_reason: "", optional: false, premise: [], because: "", explain: "",
+  open: tier === 4 && value === null,
+  standing: (tier === 4 && value === null ? "open" : "settled") as "open" | "settled",
 });
 
 const STEP = {
@@ -41,12 +44,14 @@ const STEP = {
   process: "STAR_ALIGN",
   contract_id: "nf-core/star/align@2.7.11b",
   tier: 3,
+  open: false,
   runs: "per_item" as const,
   reason: "a rule matched",
   ports: [],
   checked_per_sample: [] as string[],
   measures: false,
   rules: [],
+  groups: [],
   settings: [
     setting("seq_platform", 4, null),
     setting("star_ignore_sjdbgtf", 2, "False"),
@@ -129,7 +134,7 @@ describe("answering a parameter", () => {
     domain: { kind: "enum", values: ["bai", "csi"], minimum: null, maximum: null },
   };
   const freeSetting = {
-    name: "seq_platform", value: null, via: "ext", tier: 4,
+    name: "seq_platform", value: null, via: "ext", tier: 4, open: true,
     reason: "no rule matched", axis_reason: "", optional: false, premise: [], because: "", explain: "",
     domain: null,
   };
@@ -143,9 +148,9 @@ describe("answering a parameter", () => {
     reason: "no rule matched", axis_reason: "", optional: false, premise: [], because: "", explain: "",
     domain: { kind: "integer", values: [], minimum: null, maximum: null },
   };
-  const step = (settings: unknown[]) =>
+  const step = (settings: (Parameters<typeof withStanding>[0] & Record<string, unknown>)[]) =>
     ({ id: "sort", process: "SAMTOOLS_SORT", contract_id: "nf-core/samtools/sort@1.24",
-       tier: 2, reason: "", ports: [], settings }) as never;
+       tier: 2, reason: "", ports: [], settings: settings.map(withStanding) }) as never;
 
   it("renders CHOICES, not a dropdown, where the contract enumerates", () => {
     // `impl-settled`: *no-rule values first as CHOICES not a text field*. A `<select>` hides

@@ -58,10 +58,10 @@ components:
   ui:
     title: Shared UI
     description: Buttons, tables and the other pieces every page uses.
-    paths: [frontend/src/ui]
+    paths: [frontend/src/ui, frontend/src/format.ts, frontend/src/kinds.ts]
     crosscutting: true
   test_support:
     title: Test setup
     description: Setup shared by the app's tests.
-    paths: [frontend/src/setupTests.ts]
+    paths: [frontend/src/setupTests.ts, frontend/src/testing]
     tag: test-support

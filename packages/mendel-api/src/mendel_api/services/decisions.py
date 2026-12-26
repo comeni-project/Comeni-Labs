@@ -434,8 +434,25 @@ def read(draft_id):
         return _with_data(db, draft_id, decided)
 
 
+def said(db, draft_ids) -> dict[str, dict[str, object]]:
+    """What a person said of each analysis's facts, by measurement: what each sample is compared
+    with. One statement however many analyses are listed."""
+    subject, revision = _FAMILIES["fact"]
+    found: dict[str, dict[str, object]] = {}
+    for draft_id, key, observation in db.execute(
+            select(subject.draft_id, subject.subject_key, PipelineObservation)
+            .join(revision, subject.current_id == revision.id)
+            .join(PipelineObservation, revision.observation_id == PipelineObservation.id)
+            .where(subject.draft_id.in_(list(draft_ids)))):
+        fact = _fact(observation, key)
+        if fact.origin is FactOrigin.PERSON_SAID:
+            found.setdefault(draft_id, {})[key] = fact.value
+    return found
+
+
 def _with_data(db, draft_id, decided):
     from mendel_api.models import AnalysisData
+    from mendel_api.services.data import stored
     from mendel_api.services.data.facts import merge
 
     # Only the two columns facts come from: the file list of a large analysis is not read here.
@@ -443,8 +460,8 @@ def _with_data(db, draft_id, decided):
                        .where(AnalysisData.draft_id == draft_id)).first()
     if found is None or not (found.samples or found.references):
         return decided
-    facts, inputs = merge(decided.facts, decided.inputs, list(found.samples or []),
-                          list(found.references or []))
+    facts, inputs = merge(decided.facts, decided.inputs, stored.samples(found.samples),
+                          stored.references(found.references))
     return decided.model_copy(update={"facts": facts, "inputs": inputs})
 
 

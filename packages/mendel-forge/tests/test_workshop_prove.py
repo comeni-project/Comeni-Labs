@@ -6,7 +6,6 @@ import shutil
 
 import pytest
 from mendel_forge.pieces import PieceRef
-from mendel_forge.workshop.prove import prove
 from support.paths import ROOT
 
 REGISTRY = ROOT / "registry"
@@ -90,9 +89,36 @@ def test_the_proof_does_not_see_the_servers_environment(tmp_path, monkeypatch):
 def test_a_codec_proves_on_a_persons_file_when_any_format_reads_it(tmp_path):
     """Final review (slice 4): a person's `.fq.gz` is opened and read by FASTQ, not failed for
     not being the registry's first format."""
-    from mendel_forge.workshop.prove import prove_on
-
+    
     folder = _copy(tmp_path, "codecs", "gzip")
     fq = MEASURERS / "formats" / "fastq" / "piece" / "fixtures" / "few" / "f.fq"
     assert prove_on(PieceRef(kind="codec", id="gzip"), folder, REGISTRY, "your file x",
                     gzip.compress(fq.read_bytes())) == []
+
+
+def test_a_crashed_inspection_is_not_a_read(tmp_path, monkeypatch):
+    """Audit 4, X3: the runner died with nothing on stdout, and the forge took the empty answer
+    for a report with no `unreadable` in it, so a format "read" a file it never got through."""
+    import sys
+
+    from mendel_forge.workshop import prove as prove_module
+    
+    monkeypatch.setattr(prove_module, "runner_command",
+                        lambda memory: [sys.executable, "-c", "raise SystemExit(1)"])
+    folder = _copy(tmp_path, "formats", "fasta")
+    problems = prove_on(PieceRef(kind="format", id="fasta"), folder, REGISTRY, "your file x",
+                        b">a\nACGT\n")
+    assert [p.says for p in problems] == ["your file x: the piece did not read it"]
+
+
+def prove(ref, folder, registry):
+    """The piece's proof (`PROOFS`), as the workshop asks it."""
+    from mendel_forge.workshop.proofs import PROOFS
+
+    return PROOFS[ref.kind].prove(ref, folder, registry)
+
+
+def prove_on(ref, folder, registry, label, data):
+    from mendel_forge.workshop.proofs import PROOFS
+
+    return PROOFS[ref.kind].prove_on(ref, folder, registry, label, data)

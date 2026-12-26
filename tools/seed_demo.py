@@ -1,12 +1,12 @@
 #!/usr/bin/env python
-"""Create or refresh a demo draft through the running Mendel API.
+"""Create a demo draft through the running Mendel API.
 
-Read the goal, build its draft graph and save it by name. Keep the draft as an artifact by
-default; --no-keep skips that write, and --fresh bypasses reuse of an existing draft.
+Open the starter as a pipeline file, by name, unless a draft of that name exists. Keep the draft
+as an artifact by default; --no-keep skips that write, and --fresh opens a new one anyway.
 
-Fake-run options also upload a kept bundle to Wiener and insert simulated execution data
-through Docker Compose's shared postgres service using psql. They require local kept draft
-files, write database/projection rows and do not launch Nextflow. Use a demo stack."""
+Fake-run options also upload a kept bundle to Wiener and replay simulated events through
+Wiener's own fold, inside its container. They require local kept draft files and do not launch
+Nextflow. Use a demo stack."""
 
 from __future__ import annotations
 
@@ -94,44 +94,16 @@ class Api:
             raise RuntimeError(f"POST {req.full_url} failed: {detail}") from error
 
 
-def load_goal(path: Path) -> dict[str, Any]:
-    """A starter (`intent` and `facts`) as the goal the build route takes, with its
-    measurements as a `{measurement: value}` profile."""
+def read_starter(path: Path) -> str:
+    """The starter's text, refused before anything is sent when it is not a starter."""
     try:
-        loaded = yaml.safe_load(path.read_text(encoding="utf-8"))
+        text = path.read_text(encoding="utf-8")
     except FileNotFoundError as error:
         raise RuntimeError(f"starter file does not exist: {path}") from error
+    loaded = yaml.safe_load(text)
     if not isinstance(loaded, dict) or "intent" not in loaded:
         raise RuntimeError(f"not a starter (`intent:` and `facts:`): {path}")
-    intent, facts = loaded["intent"], loaded.get("facts") or {}
-    return {
-        "have": facts.get("inputs") or [],
-        "want": intent.get("want") or [],
-        "constraints": intent.get("constraints") or {},
-        "profile": {m["measurement"]: m["value"] for m in facts.get("measurements") or []},
-    }
-
-
-def graph_of(built: dict[str, Any], goal: dict[str, Any]) -> dict[str, Any]:
-    """The frontend's `graphOf`, plus the goal profile the API view does not carry."""
-    graph: dict[str, Any] = {
-        "nodes": [
-            {"id": step["id"], "contract_id": step["contract_id"], "params": []}
-            for step in built.get("steps", [])
-        ],
-        "edges": [
-            {
-                "from_node": wire["from_node"],
-                "from_port": wire["from_port"],
-                "to_node": wire["to_node"],
-                "to_port": wire["to_port"],
-            }
-            for wire in built.get("layout", {}).get("wires", [])
-        ],
-    }
-    if isinstance(goal.get("profile"), dict):
-        graph["profile"] = goal["profile"]
-    return graph
+    return text
 
 
 def existing_draft(api: Api, name: str) -> str | None:
@@ -140,6 +112,12 @@ def existing_draft(api: Api, name: str) -> str | None:
         if row.get("name") == name:
             return row.get("id")
     return None
+
+
+def steps_of(api: Api, draft_id: str) -> list[dict[str, Any]]:
+    """The kept pipeline's steps, as its file has them (`id`, `process`)."""
+    artifact = api.request("GET", f"/pipeline/drafts/{draft_id}/artifact")
+    return yaml.safe_load(artifact["text"]).get("steps") or []
 
 
 def bundle_of(draft_id: str) -> bytes:
@@ -154,271 +132,123 @@ def bundle_of(draft_id: str) -> bytes:
     return buffer.getvalue()
 
 
-def seed_fake_runs(
-    api: Api, draft_id: str, name: str, steps: list[dict[str, Any]], running: bool = False
-) -> list[str]:
-    """Insert demo runs and replay their events through the projection tables.
+def demo_runs(draft_id: str, artifact_id: str, steps: list[dict[str, Any]],
+              running: bool = False) -> dict[str, Any]:
+    """The demo runs as their events, in the shape `wiener_api.demo.DemoRuns` reads: four
+    finished runs (the last failed), or one still going. Wiener folds the events into the runs'
+    state, as it does a real run's; nothing here says a phase or a task's status directly.
 
-    Wiener deliberately has no public "fake run" endpoint. This uses psql only from this
-    operator-facing demo command, while the event payloads remain the same shape as a real run.
-    """
-    existing = api.request("GET", "/runs?limit=200")
-    if any(row.get("name") == name for row in existing.get("runs", [])):
-        return []
-
-    artifact = api.upload(bundle_of(draft_id), name)
-    artifact_id = artifact["artifact_id"]
+    The running one has no Nextflow behind it, so after half an hour of silence the worker
+    gives up on it and it reads *lost*, which is the truth about it."""
     now = datetime.now(UTC).replace(microsecond=0)
-    statements: list[str] = []
+    runs = []
     specs = ((5, False),) if running else tuple(enumerate((False, False, False, True), start=1))
     for run_number, failed in specs:
         run_id = hashlib.sha256(f"comeni-demo:{draft_id}:{run_number}".encode()).hexdigest()[:32]
-        started = (
-            now - timedelta(minutes=3)
-            if running
-            else now - timedelta(days=run_number - 1, hours=run_number)
-        )
+        started = (now - timedelta(minutes=3) if running
+                   else now - timedelta(days=run_number - 1, hours=run_number))
         base_ms = int(started.timestamp() * 1000)
-        ended = started + timedelta(minutes=31 + run_number * 4)
-        phase = "running" if running else ("failed" if failed else "succeeded")
-        sql_time = started.isoformat()
-        sql_end = ended.isoformat()
-        exit_code = "NULL" if running else (1 if failed else 0)
-        end_value = "NULL" if running else f"'{sql_end}'"
-        statements.append(
-            "INSERT INTO run (id, lab_id, artifact_id, submitted_by, submitted_at, phase, "
-            "executor, ingest_secret, nextflow_run_name, exit_code, ended_at) "
-            f"VALUES ('{run_id}', 'local', '{artifact_id}', 'demo', '{sql_time}', "
-            f"'{phase}', 'local', '{run_id}demo', 'rnaseq-demo-{run_number}', "
-            f"{exit_code}, {end_value}) ON CONFLICT (id) DO NOTHING;"
-        )
-
         task_total = 21 if running else (2, 5, 8, 5)[run_number - 1]
-        stage_indices = [
-            min((task_id - 1) * len(steps) // task_total, len(steps) - 1)
-            for task_id in range(1, task_total + 1)
-        ]
-        event_rows = [{"kind": "started", "trace": None, "manifest": None}]
-        tasks: list[tuple[int, dict[str, Any], str]] = []
+        stage_indices = [min((task_id - 1) * len(steps) // task_total, len(steps) - 1)
+                         for task_id in range(1, task_total + 1)]
+        events: list[dict[str, Any]] = [{"kind": "started", "at_ms": base_ms}]
         for task_id in range(1, task_total + 1):
             stage_index = stage_indices[task_id - 1]
             stage_order = stage_indices[: task_id - 1].count(stage_index)
-            step = steps[stage_index]
+            process = steps[stage_index].get("process", steps[stage_index].get("id", "STEP"))
             task_failed = failed and task_id == task_total
-            process = step.get("process", step.get("id", "STEP"))
             task_running = running and task_id > task_total - 4
-            status = "RUNNING" if task_running else ("FAILED" if task_failed else "COMPLETED")
             # Tight spacing lets repeated samples overlap in the same process lane, making
             # parallel cores visible rather than looking like a serial pipeline.
             start_gap = 55000 if running else 120000 + run_number * 7000
-            start_ms = (
-                base_ms + stage_index * start_gap + stage_order * 5000
-                if running
-                else base_ms + task_id * start_gap
-            )
-            complete_ms = (
-                base_ms + stage_index * start_gap + 50000 + stage_order * 1000
-                if running
-                else start_ms + 120000 + task_id * 18000 + run_number * 5000
-            )
-            cpus = (2, 4, 8, 6, 12)[(task_id + run_number - 2) % 5]
+            start_ms = (base_ms + stage_index * start_gap + stage_order * 5000 if running
+                        else base_ms + task_id * start_gap)
+            complete_ms = (base_ms + stage_index * start_gap + 50000 + stage_order * 1000
+                           if running else start_ms + 120000 + task_id * 18000 + run_number * 5000)
             memory_bytes = (4, 8, 16, 8, 32)[(task_id + run_number - 2) % 5] * 1024**3
-            peak_rss_bytes = int(memory_bytes * (0.28 + task_id * 0.06))
-            pct_cpu = 42.5 + ((task_id * 19 + run_number * 11) % 53)
             trace = {
-                "task_id": task_id,
-                "process": process,
-                "name": f"{process} (demo)",
-                "status": status,
-                "exit": None if task_running else (1 if task_failed else 0),
-                "attempt": 1,
-                "submit_ms": start_ms - 500,
-                "start_ms": start_ms,
-                "complete_ms": None if task_running else complete_ms,
-                "duration_ms": None if task_running else complete_ms - start_ms,
-                "realtime_ms": None if task_running else complete_ms - start_ms - 12000,
-                "cpus": cpus,
+                "task_id": task_id, "process": process, "name": f"{process} (demo)",
+                "status": "FAILED" if task_failed else "COMPLETED",
+                "exit": 1 if task_failed else 0, "attempt": 1,
+                "submit_ms": start_ms - 500, "start_ms": start_ms, "complete_ms": complete_ms,
+                "duration_ms": complete_ms - start_ms,
+                "realtime_ms": complete_ms - start_ms - 12000,
+                "cpus": (2, 4, 8, 6, 12)[(task_id + run_number - 2) % 5],
                 "memory_bytes": memory_bytes,
-                "peak_rss_bytes": peak_rss_bytes,
-                "pct_cpu": pct_cpu,
+                "peak_rss_bytes": int(memory_bytes * (0.28 + task_id * 0.06)),
+                "pct_cpu": 42.5 + ((task_id * 19 + run_number * 11) % 53),
                 "read_bytes": (40 + task_id * 35) * 1024**2,
                 "write_bytes": (18 + task_id * 21) * 1024**2,
-                "hash": f"demo/{task_id:06x}",
-                "tag": f"sample_{task_id:02d}",
+                "hash": f"demo/{task_id:06x}", "tag": f"sample_{task_id:02d}",
             }
-            event_rows.extend(
-                [
-                    {
-                        "kind": "process_submitted",
-                        "trace": {
-                            **trace,
-                            "status": "SUBMITTED",
-                            "exit": None,
-                            "start_ms": None,
-                            "complete_ms": None,
-                            "duration_ms": None,
-                            "realtime_ms": None,
-                        },
-                    },
-                    {
-                        "kind": "process_started",
-                        "trace": {
-                            **trace,
-                            "status": "RUNNING",
-                            "exit": None,
-                            "complete_ms": None,
-                            "duration_ms": None,
-                            "realtime_ms": None,
-                        },
-                    },
-                    *(
-                        []
-                        if task_running
-                        else [{"kind": "process_completed", "trace": trace, "manifest": None}]
-                    ),
-                ]
-            )
-            attempts = json.dumps(
-                [
-                    {
-                        "n": 1,
-                        "status": status,
-                        "exit": None if task_running else (1 if task_failed else 0),
-                        "at_ms": start_ms,
-                        "memory_bytes": trace["memory_bytes"],
-                        "peak_rss_bytes": trace["peak_rss_bytes"],
-                        "cpus": trace["cpus"],
-                        "pct_cpu": trace["pct_cpu"],
-                        "read_bytes": trace["read_bytes"],
-                        "write_bytes": trace["write_bytes"],
-                        "realtime_ms": trace["realtime_ms"],
-                        "start_ms": start_ms,
-                        "complete_ms": None if task_running else complete_ms,
-                    }
-                ]
-            ).replace("'", "''")
-            labels = json.dumps(
-                [
-                    {
-                        "n": 1,
-                        "tag": trace["tag"],
-                        "name": trace["name"],
-                        "hash": trace["hash"],
-                        "workdir": f"/demo/{run_id}/{task_id}",
-                    }
-                ]
-            ).replace("'", "''")
-            tasks.append(
-                (
-                    task_id,
-                    {
-                        "process": process,
-                        "status": status,
-                        "exit": "NULL" if task_running else (1 if task_failed else 0),
-                        "last": complete_ms,
-                        "peak": trace["peak_rss_bytes"],
-                        "real": "NULL" if task_running else trace["realtime_ms"],
-                        "cpu": trace["pct_cpu"],
-                        "attempts": attempts,
-                        "labels": labels,
-                    },
-                    status,
-                )
-            )
+            unfinished = {"exit": None, "complete_ms": None, "duration_ms": None,
+                          "realtime_ms": None}
+            events.append({"kind": "process_submitted", "at_ms": start_ms - 500,
+                           "trace": {**trace, **unfinished, "status": "SUBMITTED",
+                                     "start_ms": None}})
+            events.append({"kind": "process_started", "at_ms": start_ms,
+                           "trace": {**trace, **unfinished, "status": "RUNNING"}})
+            if not task_running:
+                events.append({"kind": "process_completed", "at_ms": complete_ms,
+                               "trace": trace})
         if not running:
-            event_rows.append(
-                {
-                    "kind": "completed",
-                    "trace": None,
-                    "manifest": {
-                        "success": not failed,
-                        "exit_status": 1 if failed else 0,
-                    "succeeded": task_total - int(failed),
-                        "failed": int(failed),
-                        "cached": 0,
-                        "ignored": 0,
-                        "report": "demo failure" if failed else None,
-                    },
-                }
-            )
-        for seq, event in enumerate(event_rows):
-            event_payload = {
-                "kind": event["kind"],
-                "run_id": run_id,
-                "at_ms": base_ms + seq * 1000,
-                "seq": seq,
-                "trace": event.get("trace"),
-                "manifest": event.get("manifest"),
-            }
-            payload = json.dumps(event_payload).replace("'", "''")
-            statements.append(
-                "INSERT INTO run_event (run_id, lab_id, seq, kind, at_ms, payload, received_at) "
-                f"VALUES ('{run_id}', 'local', {seq}, '{event['kind']}', "
-                f"{base_ms + seq * 1000}, '{payload}', '{sql_time}') "
-                "ON CONFLICT DO NOTHING;"
-            )
-        for task_id, task, _ in tasks:
-            statements.append(
-                "INSERT INTO run_task (run_id, lab_id, task_id, process, status, attempts, "
-                "latest_exit, last_change_ms, peak_rss_bytes, realtime_ms, pct_cpu, labels, tag) "
-                f"VALUES ('{run_id}', 'local', {task_id}, '{task['process']}', "
-                f"'{task['status']}', '{task['attempts']}', {task['exit']}, {task['last']}, "
-                f"{task['peak']}, {task['real']}, {task['cpu']}, '{task['labels']}', "
-                f"'sample_{task_id:02d}') ON CONFLICT DO NOTHING;"
-            )
+            last = max(e["at_ms"] for e in events)
+            events.append({"kind": "completed", "at_ms": last + 60_000, "manifest": {
+                "success": not failed, "exit_status": 1 if failed else 0,
+                "succeeded": task_total - int(failed), "failed": int(failed), "cached": 0,
+                "ignored": 0, "report": "demo failure" if failed else None}})
+        runs.append({
+            "run_id": run_id, "artifact_id": artifact_id, "name": f"rnaseq-demo-{run_number}",
+            "submitted_at_ms": base_ms,
+            # Each event at the time it describes, in that order: the run lasts as its tasks did.
+            "events": [{**event, "run_id": run_id, "seq": seq} for seq, event in
+                       enumerate(sorted(events, key=lambda e: e["at_ms"]))]})
+    return {"runs": runs}
 
+
+def seed_fake_runs(
+    api: Api, draft_id: str, name: str, steps: list[dict[str, Any]], running: bool = False
+) -> list[str]:
+    """Demo runs, replayed through Wiener's own fold (`python -m wiener_api.demo`) in its
+    container. Wiener has no public "fake run" route on purpose."""
+    existing = api.request("GET", "/runs?limit=200")
+    if any(row.get("name") == name for row in existing.get("runs", [])):
+        return []
+    artifact = api.upload(bundle_of(draft_id), name)
+    runs = demo_runs(draft_id, artifact["artifact_id"], steps, running)
     result = subprocess.run(
-        [
-            "docker",
-            "compose",
-            "exec",
-            "-T",
-            "postgres",
-            "psql",
-            "-U",
-            "wiener",
-            "-d",
-            "wiener",
-            "-v",
-            "ON_ERROR_STOP=1",
-        ],
-        input="\n".join(statements).encode(),
-        check=False,
-    )
+        ["docker", "compose", "exec", "-T", "wiener-api", "python", "-m", "wiener_api.demo"],
+        input=json.dumps(runs).encode(), capture_output=True, check=False)
     if result.returncode:
-        raise RuntimeError("could not seed fake Wiener runs")
-    numbers = (5,) if running else range(1, 5)
-    return [
-        hashlib.sha256(f"comeni-demo:{draft_id}:{n}".encode()).hexdigest()[:32] for n in numbers
-    ]
+        raise RuntimeError("could not seed fake Wiener runs: "
+                           + result.stderr.decode(errors="replace")[-300:])
+    return [run["run_id"] for run in runs["runs"]]
 
 
 def seed(args: argparse.Namespace) -> dict[str, str | None]:
     api = Api(args.api, args.timeout)
-    goal = load_goal(args.starter)
-    built = api.request("POST", "/pipeline", goal)
-    graph = graph_of(built, goal)
-    body = {"graph": graph, "name": args.name}
-
+    text = read_starter(args.starter)
     draft_id = None if args.fresh else existing_draft(api, args.name)
     if draft_id is None:
-        created = api.request("POST", "/pipeline/drafts", body)
-        draft_id = created["id"]
+        # The engine builds the starter. A starter never matches its build exactly, so the
+        # answer says `kept: false` with the differences; that is expected, not a failure.
+        opened = api.request("POST", "/pipeline/drafts/import",
+                             {"text": text, "name": args.name})
+        draft_id = opened["draft_id"]
         action = "created"
     else:
-        api.request("PUT", f"/pipeline/drafts/{draft_id}", body)
-        action = "refreshed"
+        action = "found"
 
     kept = None
     if args.keep:
-        kept = api.request("POST", f"/pipeline/drafts/{draft_id}/keep", {})
+        kept = api.request("POST", f"/pipeline/drafts/{draft_id}/keep")
 
     fake_runs = (
         seed_fake_runs(
             Api(args.wiener, args.timeout),
             draft_id,
             args.running_name if args.fake_running else args.name,
-            built.get("steps", []),
+            steps_of(api, draft_id),
             running=args.fake_running,
         )
         if getattr(args, "fake_runs", False) or getattr(args, "fake_running", False)

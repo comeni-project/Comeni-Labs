@@ -389,7 +389,8 @@ def test_a_scalar_join_keeps_its_digest():
     (#464) must not change that contract's digest, or every lockfile pinning it goes dirty. Repinned
     on 2026-11-16 when its setting gained an `explain` line (#511): a content change. An empty
     `explain` is not written, so a contract without one keeps its digest. Repinned on 2026-11-20
-    when its container gained its digest (#308)."""
+    when its container gained its digest (#308), and on 2026-12-21 when it gained
+    `--countReadPairs` (registry v0.9.2): a content change."""
     import yaml
     from support.paths import ROOT
 
@@ -397,4 +398,13 @@ def test_a_scalar_join_keeps_its_digest():
                           .read_text())
     data.pop("declares", None)
     assert digest_of(ModuleContract.model_validate(data)) == (
-        "sha256:858123594e33cd57e5cc778974cb2e0ea94f0b0b991f2103705cf47c580106db")
+        "sha256:2349008ad3a4942d8449d9a0be16c2ff3da08ebc4f6287da85142084e8a60b70")
+
+
+def test_the_role_vocabulary_serialises_its_names_in_order():
+    """Its `names` set was written in hash order, so its digest changed on every run (plan 1
+    review)."""
+    from comeni_core.declared.roles import RoleVocabulary
+
+    roles = RoleVocabulary(names=frozenset({"trim", "align", "count", "quantify", "index"}))
+    assert roles.model_dump(mode="json")["names"] == sorted(roles.names)

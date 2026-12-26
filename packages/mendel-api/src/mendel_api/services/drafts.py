@@ -12,35 +12,30 @@ only a developer machine could check.
 import hashlib
 import logging
 import secrets
+import shutil
 from datetime import UTC, datetime
 from functools import lru_cache
 from pathlib import Path
 from typing import NamedTuple
 
-from comeni_core.artifact.about import RegistryNote, about_of
-from comeni_core.artifact.pipeline import AiChoice, AiProvenance, Pipeline, Why
+from comeni_core.artifact.build import Build
+from comeni_core.artifact.bundle import CONFIG, WORKFLOW, Bundle
+from comeni_core.artifact.pipeline import AiProvenance, Pipeline, Why
+from comeni_core.artifact.questions import OpenQuestion, open_questions
 from comeni_core.diagnostics import coded
-from comeni_core.goal.asked import Goal
 from comeni_core.plan.draft import (
-    ChannelSettled,
     DraftGraph,
-    DraftProvenance,
-    NodeSettled,
-    ParamSettled,
-    Settled,
 )
 from comeni_core.plan.ir import ValueSource
-from comeni_core.plan.tiers import Tier
-from comeni_core.spell.marks import NodeId, PortName
 from comeni_core.spell.routes import OMITTABLE
 from mendel_authoring.canonical import canonical_json
-from mendel_compiler import locate, pipeline_file, staging
-from mendel_resolver.materialise import goal_of, ir_of
+from mendel_compiler import emission, locate, pipeline_file, staging
 from pydantic import BaseModel, ConfigDict, Field
 
+from mendel_api import agent_hook
 from mendel_api.db import session_scope
 from mendel_api.models import PipelineAuthoringSession, PipelineDraft
-from mendel_api.services import decisions, registry
+from mendel_api.services import builds, decisions, registry
 from mendel_api.services import validate as validation
 from mendel_api.settings import settings
 
@@ -97,15 +92,6 @@ class Provenance(BaseModel):
     """
 
 
-class OpenValue(BaseModel):
-    """One tier-4 value nobody has answered, named."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    step: NodeId
-    setting: PortName
-
-
 class DataSummary(BaseModel):
     """An analysis's data at a glance, for its card on Home (#511)."""
 
@@ -159,20 +145,10 @@ class DraftRow(BaseModel):
     changed_since_kept: bool = False
     """Whether the graph differs from the one that was kept (issue 277), compared by content, so
     the digest and outputs beside it describe an older state. Always false for an unkept draft."""
-    digest: str | None = None
-    """`Pipeline.content_digest()` of the kept artifact — **the join key to a run.**
-
-    Wiener computes the same digest from the same file when the bundle is uploaded, so the
-    browser can put runs beside pipelines **without either server learning the other exists**
-    (`wiener.md` §12, and `useSubmit.ts`'s header). Content-addressed is what makes that work:
-    neither half has to know the other's identifiers, only the bytes they both hold.
-
-    `content_digest()` rather than `emitted.from_digest`: the recorded one is only present once
-    a pipeline has been emitted, and a kept draft that has never been gated still deserves to be
-    matched to its runs. The two agree by construction — `from_digest` records this value.
-
-    `None` until the draft is kept.
-    """
+    run_identity: str | None = None
+    """What the kept pipeline runs: **the join key to a run.** Wiener works out the same from the
+    files it was sent, so the browser puts runs beside pipelines without either server learning the
+    other exists. `None` until the draft is kept."""
 
     provenance: Provenance | None = None
     """**Absent, not three zeroes**, for a draft that has never been kept.
@@ -180,13 +156,10 @@ class DraftRow(BaseModel):
     A bar of three empty segments claims a pipeline with nothing open, which is the opposite of
     *we have not looked*. Same rule as `ProcessRow.reported_resources`: a dash never means zero.
     """
-    open_values: list[OpenValue] = Field(default_factory=list)
-    """Which tier-4 values are unanswered, **named rather than counted**.
-
-    `ov-settled`: *waiting on a person names the values — 'strandedness and fragment size', not
-    '2 items'. A count is what you write when you have not looked.*
-    """
-    open_not_named: int = 0
+    questions: list[OpenQuestion] = Field(default_factory=list)
+    """What the kept pipeline still needs the person for, **named rather than counted**
+    (`ov-settled`: *'strandedness and fragment size', not '2 items'*). At most a few."""
+    questions_not_named: int = 0
     """How many more there are than `open_values` lists, so a cap never reads as the total."""
 
 
@@ -197,59 +170,36 @@ carried as a number so the page can say *and four more* rather than silently tru
 
 log = logging.getLogger(__name__)
 
-def _provenance_of(pipeline: Pipeline) -> tuple[Provenance, list[OpenValue], int]:
-    """Count tiers over every decision the artifact records — steps **and** settings.
-
-    Both carry a tier and both can be tier 4. `services/build.py` makes the same argument at
-    length: counting steps only reported *0 needing your decision* on a pipeline whose
-    `seq_platform` exits at tier 4, understating on the one element that carries the claim.
-    """
+def _provenance_of(pipeline: Pipeline) -> tuple[Provenance, list[OpenQuestion], int]:
+    """Count tiers over every decision the artifact records, steps **and** settings, and name the
+    open questions (`open_questions`): the same list the canvas and the agent ask."""
     tally = {"settled": 0, "measured": 0, "open": 0, "optional": 0, "by_person": 0, "by_model": 0}
-    named: list[OpenValue] = []
-    unnamed = 0
+    asked = open_questions(pipeline)
+    keys = {q.key for q in asked}
 
-    def count(
-        why: Why, step: str | None = None, setting: str | None = None, optional: bool = False
-    ) -> None:
-        nonlocal unnamed
+    def count(why: Why, key: str, optional: bool = False) -> None:
         tier = int(why.tier)
         if tier in (1, 2):
             tally["settled"] += 1
-            return
-        if tier == 3:
+        elif tier == 3:
             tally["measured"] += 1
-            return
-        # **Tier 4 is three different facts and only one of them needs a person.**
-        # `why.source` is the discriminator the artifact already uses: `MD0220` says
-        # `source: human` is what CLEARS a review, and it must be backed by a decision
-        # recording the answer. Reading the tier alone reports every hand-drawn step as open.
-        if why.source is ValueSource.HUMAN:
+        elif why.source is ValueSource.HUMAN:
             tally["by_person"] += 1
-            return
-        if why.source is ValueSource.MODEL:
+        elif why.source is ValueSource.MODEL:
             tally["by_model"] += 1
-            return
-        if optional:
+        elif key in keys:
+            tally["open"] += 1
+        elif optional:
             tally["optional"] += 1
-            return
-        tally["open"] += 1
-        if step is None or setting is None:
-            return
-        if len(named) < _NAMED_AT_MOST:
-            named.append(OpenValue(step=step, setting=setting))
         else:
-            unnamed += 1
+            tally["settled"] += 1  # decided in the run, or by a fact the sheet gives
 
     for step in pipeline.steps:
-        # A tier-4 *step* is an unanswered module choice rather than an unanswered value, so it
-        # is counted and never named — the page's sentence is about values, and naming a step
-        # there would read as a value called nothing.
-        count(step.why)
+        count(step.why, step.id)
         for setting in step.settings:
-            count(setting.why, step=step.id, setting=setting.name,
-                  optional=setting.via in OMITTABLE)
-
-    return Provenance(**tally), named, unnamed
+            count(setting.why, f"{step.id}.{setting.name}", optional=setting.via in OMITTABLE)
+    tally["open"] += sum(1 for q in asked if q.step is None)
+    return Provenance(**tally), asked[:_NAMED_AT_MOST], max(0, len(asked) - _NAMED_AT_MOST)
 
 
 LIMIT = 200
@@ -290,24 +240,30 @@ def list_drafts(*, after: int = 0, limit: int = 50) -> tuple[list[DraftRow], int
         )
         listed = [
             (row.id, row.name, row.who, row.updated_at, DraftGraph.model_validate(row.graph),
-             row.kept_at is not None, row.kept_graph, row.kept_digest)
+             row.kept_at is not None, _changed(
+                 build=row.build_identity, kept_build=row.kept_build,
+                 graph=DraftGraph.model_validate(row.graph), kept_graph=row.kept_graph),
+             row.kept_digest, row.kept_runs)
             for row in rows
         ]
         # Each listed analysis's data, without its file list (#511).
         from mendel_api.models import AnalysisData
-        from mendel_api.services.data.rule import Fix, checks, to_check
+        from mendel_api.services.data import stored
+        from mendel_api.services.data.rule import checks, to_check
 
+        said = decisions.said(session, [row.id for row in rows])
         data = {
             draft_id: DataSummary(
-                samples=sum(1 for s in samples or [] if not s.get("left_out")),
-                checks=to_check(checks(list(samples or []), list(unfit or []),
-                                       [Fix(**f) for f in fixes or []])),
+                samples=sum(1 for s in samples if not s.left_out),
+                checks=to_check(checks(samples, list(unfit or []),
+                                       stored.fixes(fixes), said.get(draft_id))),
                 scan=(scan or {}).get("state", "idle"), folders=len(folders or []))
-            for draft_id, samples, unfit, fixes, scan, folders in session.query(
+            for draft_id, rows_of, unfit, fixes, scan, folders in session.query(
                 AnalysisData.draft_id, AnalysisData.samples, AnalysisData.unfit,
                 AnalysisData.fixes, AnalysisData.scan, AnalysisData.folders)
             .filter(AnalysisData.draft_id.in_([row.id for row in rows])).all()
             if folders
+            for samples in [stored.samples(rows_of)]
         }
         # The newest conversation on each listed draft; later rows win.
         conversations = dict(
@@ -318,7 +274,7 @@ def list_drafts(*, after: int = 0, limit: int = 50) -> tuple[list[DraftRow], int
         )
 
     out: list[DraftRow] = []
-    for draft_id, name, who, updated_at, graph, was_kept, kept_graph, digest in listed:
+    for draft_id, name, who, updated_at, graph, was_kept, changed, digest, runs in listed:
         row = DraftRow(id=draft_id, name=name, who=who, updated_at=updated_at,
                        steps=len(graph.nodes), kept=False, session=conversations.get(draft_id),
                        data=data.get(draft_id))
@@ -334,15 +290,15 @@ def list_drafts(*, after: int = 0, limit: int = 50) -> tuple[list[DraftRow], int
                 log.warning("draft %s: its kept pipeline.yml cannot be read: %s", draft_id,
                             str(refused).splitlines()[0])
                 out.append(row.model_copy(update={"kept": True, "changed_since_kept": True,
-                                                  "digest": digest}))
+                                                  "run_identity": runs}))
                 continue
             row = row.model_copy(update={
                 "kept": True,
-                "changed_since_kept": fingerprint(graph) != kept_graph,
-                "digest": digest,
+                "changed_since_kept": changed,
+                "run_identity": runs,
                 "provenance": provenance,
-                "open_values": list(named),
-                "open_not_named": unnamed,
+                "questions": list(named),
+                "questions_not_named": unnamed,
                 "makes": list(makes),
             })
         out.append(row)
@@ -364,87 +320,7 @@ def artifact_path(draft_id: str) -> Path | None:
 _HAND = "changed in the builder by a person"
 
 
-def _by_hand(axis: str) -> Settled:
-    """The stamp a server puts on something a person just changed.
-
-    **Written explicitly rather than left to `ir_of`'s fallback**, and the difference matters on
-    exactly the pipelines this whole task is about. Dropping the entry would let the fallback
-    decide, and the fallback follows the whole-draft `by` — so a person editing one step of a
-    Spawn draft that is later kept with `by=<model>` would have their edit recorded as the
-    model's. An explicit stamp cannot be reinterpreted by whoever calls `keep`.
-    """
-    return Settled(source=ValueSource.HUMAN, tier=Tier.AMBIGUOUS, reason=_HAND, axis_reason=axis)
-
-
-def _restamped(new: DraftGraph, old: DraftGraph, prior: DraftProvenance) -> DraftProvenance:
-    """The sidecar after an edit: unchanged decisions keep their author, changed ones become the
-    person's, and anything no longer in the graph is dropped.
-
-    **Per decision, not per node.** Replacing a step's contract changes *which contract fills
-    this step* and changes nothing about *whether this step exists* — so the selection is
-    restamped and the presence is retained. Collapsing the two would relabel a resolver's
-    structural reasoning as a person's the moment somebody swapped an aligner.
-
-    **A position move is not an edit here, and cannot be.** `DraftGraph` carries no coordinates —
-    layout is `dag-core`'s, computed from the graph — so moving a node produces a byte-identical
-    graph and this function is never even reached with a difference to find.
-    """
-    was_node = {n.id: n for n in old.nodes}
-    nodes: list[NodeSettled] = []
-    for node in new.nodes:
-        before = was_node.get(node.id)
-        kept = prior.node(node.id)
-        if before is not None and before.contract_id == node.contract_id:
-            if kept is not None:
-                nodes.append(kept)
-            continue
-        nodes.append(
-            NodeSettled(
-                node=node.id,
-                selection=_by_hand("which contract fills this step"),
-                # A replaced step still exists for whatever reason it existed; only a *new* one
-                # is here because a person put it here.
-                presence=(
-                    kept.presence
-                    if before is not None and kept is not None and kept.presence is not None
-                    else _by_hand("whether this step exists at all")
-                ),
-            )
-        )
-
-    was_param = {
-        f"{n.id}.{param.name}": param for n in old.nodes for param in n.params
-    }
-    params: list[ParamSettled] = []
-    for node in new.nodes:
-        for param in node.params:
-            key = f"{node.id}.{param.name}"
-            before = was_param.get(key)
-            kept = prior.param(key)
-            if before is not None and before.value == param.value and before.why == param.why:
-                if kept is not None:
-                    params.append(ParamSettled(key=key, settled=kept))
-                continue
-            params.append(ParamSettled(key=key, settled=_by_hand("a declared setting")))
-
-    was_channel = {tuple(sorted(c.ports)): c for c in old.channels}
-    channels: list[ChannelSettled] = []
-    for channel in new.channels:
-        ports = tuple(sorted(channel.ports))
-        before = was_channel.get(ports)
-        kept = prior.channel(ports)
-        if before is not None and before.grain == channel.grain and before.why == channel.why:
-            if kept is not None:
-                channels.append(ChannelSettled(ports=ports, settled=kept))
-            continue
-        channels.append(
-            ChannelSettled(ports=ports, settled=_by_hand("how many times this channel delivers"))
-        )
-
-    return DraftProvenance(nodes=nodes, params=params, channels=channels)
-
-
-def create(graph: DraftGraph, name: str, who: str) -> str:
+def create(name: str, who: str) -> str:
     """`token_hex(16)` rather than a serial: `routes/build.py` records that the API may not
     accept a path, and a guessable id is the next-worst thing."""
     draft_id = secrets.token_hex(16)
@@ -454,7 +330,7 @@ def create(graph: DraftGraph, name: str, who: str) -> str:
                 id=draft_id,
                 who=who,
                 name=name,
-                graph=graph.model_dump(mode="json"),
+                graph=DraftGraph().model_dump(mode="json"),
                 updated_at=datetime.now(UTC),
             )
         )
@@ -471,12 +347,11 @@ class Stored(NamedTuple):
     """
 
     graph: DraftGraph
-    provenance: DraftProvenance | None
-    goal: Goal | None
     projection_current: bool = True
+    build: Build | None = None
 
 
-def _record_kept(draft_id: str, graph: str, digest: str) -> None:
+def _record_kept(draft_id: str, graph: str, build: str, digest: str, runs: str) -> None:
     """The storage seam `keep` writes through, beside `_load`: what was kept, and when."""
     with session_scope() as session:
         row = session.get(PipelineDraft, draft_id)
@@ -484,14 +359,14 @@ def _record_kept(draft_id: str, graph: str, digest: str) -> None:
             raise KeyError(draft_id)
         row.kept_at = datetime.now(UTC)
         row.kept_graph = graph
+        row.kept_build = build
         row.kept_digest = digest
+        row.kept_runs = runs
 
 
 def _load(draft_id: str) -> Stored:
     """The storage seam. Raises `KeyError` for an unknown draft; the route maps it to 404.
 
-    `provenance` and `goal` are `None` for every draft written before those columns existed, and
-    every path downstream reads `None` as *carry on exactly as before*.
     """
     with session_scope() as session:
         row = session.get(PipelineDraft, draft_id)
@@ -499,9 +374,8 @@ def _load(draft_id: str) -> Stored:
             raise KeyError(draft_id)
         return Stored(
             graph=DraftGraph.model_validate(row.graph),
-            provenance=DraftProvenance.model_validate(row.provenance) if row.provenance else None,
-            goal=decisions.confirmed_goal(draft_id),
             projection_current=row.projection_current,
+            build=builds.stored(row),
         )
 
 
@@ -518,64 +392,76 @@ def read(draft_id: str) -> PipelineDraft:
         return row
 
 
-def update(draft_id: str, graph: DraftGraph, *, name: str | None = None,
-           expected_revision: int | None = None) -> str:
-    """Internal saves share the revision owner; HTTP requires an expected revision."""
-    from mendel_api.services import draft_mutations
-
-    return draft_mutations.save(draft_id, graph=graph, name=name,
-                                expected_revision=expected_revision).name
-
+def _build_of(draft_id: str, *, by: str = "", ai: AiProvenance | None = None) -> Build | None:
+    """The draft's build: what the engine built from its decisions, **the only way a draft has
+    one** (audit 1). `None` when nothing has been built yet."""
+    stored = _load(draft_id)
+    if not stored.projection_current:
+        raise ValueError(builds.outdated())
+    return stored.build
 
 
 def keep(draft_id: str, *, by: str = "", ai: AiProvenance | None = None) -> Path:
-    """Validate, refuse anything illegal, write the artifact.
+    """Write the draft's build as its `pipeline.yml`, with the code of its tools beside it.
 
-    **`validate` reports and this refuses.** That split is the spec's, and it is the whole of
-    why `validate` answers 200 on a broken graph: a person mid-gesture wants three problems at
-    once, and a person pressing *keep* wants one answer.
-
-    An `unmet` port is **not** refused. A half-drawn graph is a legal thing to hold, and the
-    emitted Nextflow will simply have an input nothing fills — which the gates catch, loudly,
-    at the point where that actually costs something.
+    **Nothing is resolved here**: the build the canvas shows is the one written. When the tools
+    changed since it was built it is built again first, so the file never names one version of a
+    tool and sits beside another. A drawing is refused when it is illegal; an unmet port is not.
     """
     stored = _load(draft_id)
-    graph = stored.graph
-    verdict = validation.of(graph)
-    if verdict.illegal:
-        first = verdict.illegal[0]
-        raise ValueError(
-            coded(
-                first.code,
-                f"this graph cannot be kept: {first.message}. "
-                f"{len(verdict.illegal)} illegal finding(s) in total.",
+    if stored.build is None:
+        verdict = validation.of(stored.graph)
+        if verdict.illegal:
+            first = verdict.illegal[0]
+            raise ValueError(
+                coded(
+                    first.code,
+                    f"this graph cannot be kept: {first.message}. "
+                    f"{len(verdict.illegal)} illegal finding(s) in total.",
+                )
             )
-        )
-
+    elif stored.projection_current and builds.moved(stored.build):
+        _built_again(draft_id)
+    build = _build_of(draft_id, by=by, ai=ai)
+    if build is None:
+        raise ValueError(coded("MI0219", "there is no pipeline to keep yet"))
     stack = registry.stack()
     out = _output_root() / draft_id
     out.mkdir(parents=True, exist_ok=True)
-    pipeline = _materialised(draft_id, stored, stack, by=by, ai=ai)
-    # The compiler's writer, not a second one: `mendel build` writes through this and a
-    # kept draft must produce the same file, or `mendel emit` is only true of pipelines
-    # the resolver wrote.
-    pipeline_file.write(out, pipeline)
+    # The compiler's writer, not a second one: it reads the file back and refuses a difference.
+    pipeline = pipeline_file.write(out, builds.document(draft_id, build))
+    stage_modules(pipeline, stack, out)
+    for name, text in emission.emitted(pipeline).items():
+        (out / name).write_text(text)
+    pipeline = pipeline_file.stamp(out, pipeline)
+    _record_kept(draft_id, fingerprint(stored.graph), build.identity, pipeline.content_digest(),
+                 pipeline.emitted.runs)
+    return out / "pipeline.yml"
 
-    # **MD0210 found this.** `mendel build` copies the vendored modules beside the artifact and
-    # `keep` did not, so every `include` in the emitted workflow pointed at nothing and
-    # `mendel emit` refused the file this had just written. A kept draft that cannot be emitted
-    # is not a pipeline, whatever the header says.
-    #
-    # `nf_include` is where a module lands in the GENERATED pipeline; the layer is where the
-    # source lives. Deliberately not the same path, and since Plan 5A the layer carries both —
-    # so `staging.stage` is one implementation shared with `mendel build` rather than a second
-    # `copytree` that can go missing again.
+
+def stage_modules(pipeline: Pipeline, stack, out: Path) -> None:
+    """The code of the pipeline's tools, and only theirs: a tool it no longer uses leaves nothing
+    behind to be run or sent."""
     from mendel_resolver.measure_steps import steps_for
 
+    shutil.rmtree(out / "modules", ignore_errors=True)
     staging.stage(pipeline, stack.modules, out,
                   measuring=steps_for(stack.inspection, stack.registry))
-    _record_kept(draft_id, fingerprint(graph), pipeline.content_digest())
-    return out / "pipeline.yml"
+
+
+def _built_again(draft_id: str) -> None:
+    with session_scope() as db:
+        owned = db.query(PipelineAuthoringSession.id).filter_by(draft_id=draft_id).scalar()
+        who = db.get(PipelineDraft, draft_id).who
+    if owned:
+        agent_hook.agent().rebuilt_view(draft_id, owned, who)
+
+
+def _changed(*, build: str | None, kept_build: str | None, graph: DraftGraph,
+             kept_graph: str | None) -> bool:
+    """Whether a kept draft moved since: its build is another one. A drawn draft has no stored
+    build, so its drawing is compared."""
+    return build != kept_build if build is not None else fingerprint(graph) != kept_graph
 
 
 def up_to_date(draft_id: str) -> bool:
@@ -585,15 +471,19 @@ def up_to_date(draft_id: str) -> bool:
         row = session.get(PipelineDraft, draft_id)
         if row is None:
             raise KeyError(draft_id)
-        kept, graph = row.kept_graph, DraftGraph.model_validate(row.graph)
+        changed = _changed(build=row.build_identity, kept_build=row.kept_build,
+                           graph=DraftGraph.model_validate(row.graph), kept_graph=row.kept_graph)
+        current = row.projection_current
     artifact = artifact_path(draft_id)
-    if artifact is None or kept != fingerprint(graph):
+    if artifact is None or changed or not current:
         return False
     try:
-        pipeline_file.load(artifact)
+        saved = pipeline_file.load(artifact)
     except ValueError:
         return False  # kept by an older Mendel (MD0207): keeping it again rewrites it
-    return True
+    # The folder beside it still holds what it was saved with: otherwise it is saved again.
+    return saved.emitted is not None and saved.emitted.runs == Bundle.in_directory(
+        artifact.parent).identity
 
 
 def fingerprint(graph: DraftGraph) -> str:
@@ -649,11 +539,12 @@ def _previewed(draft_id: str, *, ai: AiProvenance | None
             "the selected facts changed; resolve the corrected pipeline before keeping it")]
     if not stored.graph.nodes:
         return revision, "empty", None, []
-    verdict = validation.of(stored.graph)
-    if verdict.illegal:
+    verdict = validation.of(stored.graph) if stored.build is None else None
+    if verdict is not None and verdict.illegal:
         return revision, "illegal", None, [f"{f.code}: {f.message}" for f in verdict.illegal[:5]]
     try:
-        pipeline = _materialised(draft_id, stored, registry.stack(), by="", ai=ai)
+        build = _build_of(draft_id, ai=ai)
+        pipeline = builds.document(draft_id, build)
     except ValueError as refused:
         return revision, "unavailable", None, [str(refused).splitlines()[0]]
     # What the file cannot do on its own is said beside it (review #3 of Plan B).
@@ -674,61 +565,9 @@ def emitted(draft_id: str, *, ai: AiProvenance | None = None) -> Emitted:
     **The preview's materialisation and the bundle's emission**, so what is compiled is what the
     file shows and what a run would ship. A draft whose preview is not ready has no pipeline to
     emit, and says why (`MI0219`) rather than answering with an empty workflow."""
-    from mendel_compiler.emit import emit, emit_config
-
     revision, state, pipeline, findings = _previewed(draft_id, ai=ai)
     if pipeline is None:
         why = findings[0] if findings else state
         raise ValueError(coded("MI0219", f"there is no pipeline to compile yet: {why}"))
-    return Emitted(revision, emit(pipeline), emit_config(pipeline))
-
-
-def _materialised(draft_id: str, stored: "Stored", stack, *, by: str,
-                  ai: AiProvenance | None) -> Pipeline:
-    """A stored draft as a `Pipeline`, for `keep` and `preview` alike."""
-    if not stored.projection_current:
-        raise ValueError(coded("MI0201",
-            "the selected facts changed; resolve the corrected pipeline before keeping it"))
-    graph = stored.graph
-    pipeline = Pipeline.of(
-        ir_of(graph, stack, by=by, provenance=stored.provenance, goal=stored.goal),
-        # **Stated by the caller, never derived from the sidecar.** `MD0225` refuses a setting
-        # that claims a model settled it in a build recording that no AI point was available —
-        # and deriving `available` from the very values it checks would make that circular: a
-        # value claiming a model settled it would certify that a model was there to settle it.
-        # So a Spawn draft kept without this is *refused*, which is the check working. Task 6's
-        # authoring service is what knows the configuration and supplies it.
-        stack.routing,
-        stack.vocabulary,
-        stack.measurements,
-        stack.paths,
-        # **The confirmed goal when there is one** — §1.9. A conversational draft was built from
-        # what the researcher asked for; `goal_of` derives a goal from whichever nodes happen to
-        # be on the canvas, which is narrower and drifts as the graph grows. An old or manual
-        # draft has no stored goal and keeps deriving one, exactly as it always has.
-        goal=stored.goal or goal_of(graph, stack),
-        ai=ai,
-        # Where each layer is fetched from (Plan B, spec §8.2): kept and previewed files say it.
-        locators=locate.locators(stack.paths),
-    )
-    # **What the builder agent chose, and whether anyone reviewed it** (#463): recorded, never a
-    # reason to refuse. Read here so the preview and the kept file say the same.
-    from mendel_api.services import session as authoring_session
-
-    chosen = authoring_session.ai_choices_for_draft(draft_id)
-    pipeline = pipeline.model_copy(update={"ai_choices": [
-        AiChoice(node=c["node"], what=c["what"], reviewed=c["reviewed"]) for c in chosen]}) \
-        if chosen else pipeline
-    # **What the report needs, recorded in the file** (the pipeline report): the tools as this
-    # registry describes them and the release followed, so a later report needs no registry.
-    return pipeline.model_copy(update={"about": about_of(
-        pipeline, stack.tools, stack.vocabulary, _registry_note())})
-
-
-def _registry_note() -> RegistryNote:
-    """The release this server follows and what its signature showed; a checkout that is not
-    a release has none to show."""
-    from mendel_api.services import registry_releases
-
-    followed = registry_releases.status()
-    return RegistryNote(release=followed.using, signature=followed.signature or "not applicable")
+    files = emission.emitted(pipeline)
+    return Emitted(revision, files[WORKFLOW], files[CONFIG])

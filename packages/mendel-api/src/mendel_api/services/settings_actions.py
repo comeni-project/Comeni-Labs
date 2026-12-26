@@ -7,6 +7,7 @@ button for each name it is served.
 import asyncio
 from collections.abc import Awaitable, Callable
 
+from comeni_core.settings.providers import provider_of
 from pydantic import BaseModel, ConfigDict
 
 from mendel_api.services import probe
@@ -31,7 +32,11 @@ async def _test(record: dict) -> ActionResult:
 
 
 async def _models(record: dict) -> ActionResult:
-    if record.get("provider") == "chatgpt":
+    try:
+        provider = provider_of(record.get("provider") or "custom")
+    except KeyError:
+        provider = provider_of("custom")
+    if not provider.probed:
         from mendel_api.services.chatgpt_signin import models
 
         try:
@@ -48,9 +53,9 @@ async def _models(record: dict) -> ActionResult:
         key = record.get("key")  # a SecretStr, opened only for this request
         values = await probe.listed(
             endpoint,
+            provider,
             record.get("server"),
             key.get_secret_value() if key else None,
-            provider=record.get("provider", "custom"),
         )
     except probe.ProbeFailed as failed:
         return ActionResult(ok=False, says=f"Could not list models at {endpoint} ({failed}).")

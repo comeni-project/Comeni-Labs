@@ -4,13 +4,12 @@ remote runner would copy, said before it is launched (safety audit D1, D7)."""
 import os
 from datetime import UTC, datetime
 
+from comeni_core.data.placement import PlaceClash, is_cloud, plan
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, JsonValue
 
 from wiener_api import db, repository, runners
-from wiener_api.runners.batch import BatchRunner
-from wiener_api.runners.ssh import SshRunner
-from wiener_api.services import launcher
+from wiener_api.services import admission, launcher
 from wiener_api.settings import settings
 
 router = APIRouter(prefix="/api/wiener/runners", tags=["runners"])
@@ -20,6 +19,12 @@ class RunnerView(BaseModel):
     name: str
     label: str
     kind: str
+    kind_label: str
+    """The kind as a person reads it: *AWS Batch*, *Cluster over SSH*."""
+    detail: str = ""
+    """What it is, after its label: its kind, or a cluster's scheduler; empty for this machine."""
+    how_it_runs: str = ""
+    """Where Nextflow and the steps run, in one sentence."""
     remote: bool
     """Its steps run elsewhere, so the files a run uses are copied there for that run."""
     destination: str = ""
@@ -38,23 +43,19 @@ class RunnerProblem(BaseModel):
 
 
 class RunnersPage(BaseModel):
+    default: str = runners.LOCAL
+    """The place a run goes when nobody chose one: this machine."""
     runners: list[RunnerView]
     unusable: list[RunnerProblem]
     """Configured runners that cannot be built, and why: shown in Settings, never offered."""
 
 
-def _destination(runner: runners.Runner) -> str:
-    if isinstance(runner, BatchRunner):
-        return runner.store.uri("")
-    if isinstance(runner, SshRunner):
-        return f"{runner.config.host}:{runner.config.remote_root}"
-    return ""
-
-
 def _view(runner: runners.Runner, checks: dict) -> RunnerView:
     checked_at, problems = checks.get(runner.name, (None, []))
     return RunnerView(name=runner.name, label=runner.label, kind=runner.kind,
-                      remote=runner.kind != "local", destination=_destination(runner),
+                      kind_label=runner.kind_label, detail=runner.detail(),
+                      how_it_runs=runner.how_it_runs(), remote=runner.remote,
+                      destination=runner.destination_uri(),
                       summary=runner.summary(), checked_at=checked_at, problems=problems)
 
 
@@ -137,6 +138,15 @@ class CopiesIn(BaseModel):
     params: dict[str, JsonValue]
 
 
+class RefusalView(BaseModel):
+    """Why a run with these values would be refused, by the checks its submit runs."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    code: str
+    says: str
+
+
 class Copies(BaseModel):
     """What a run on this runner would do with the files it names, before anything is sent."""
 
@@ -149,6 +159,8 @@ class Copies(BaseModel):
     """The size of those copies."""
     cannot: list[str] = []
     """Why this place cannot read the cloud data the run names (#516); empty when it can."""
+    refusals: list[RefusalView] = []
+    """Why a run with these values would be refused (`services.admission`); empty when it may go."""
     downloads: int = 0
     """Cloud files Nextflow downloads into the run's work folder, through signed links (#654):
     those this place's steps do not read from the bucket themselves."""
@@ -157,27 +169,27 @@ class Copies(BaseModel):
 @router.post("/{name}/copies", operation_id="previewRunnerCopies",
              summary="What a run would read in place and what it would copy, before it is sent")
 def preview_copies(name: str, body: CopiesIn) -> Copies:
-    """Counted from the same paths the launcher would stage, each once, and only those inside the
-    data roots: the run is refused anyway if any other is named. The runner says which it reads
-    in place (`Runner.reads_in_place`)."""
+    """Counted from the files placement gives the run, each once; the runner says which it reads
+    in place (`Runner.reads_in_place`). Refused values are said by the submit's own checks."""
     runner = _runner(name)
-    paths = sorted({p for value in body.params.values() for p in launcher._paths(value)})
-    roots = settings.data_roots
-    outside = set(launcher.paths_outside({"p": paths}, roots)) if roots else set()
-    counted = [p for p in paths if p not in outside and os.path.isfile(p)]
+    request = admission.AdmissionRequest.of(body.params, runner=runner)
+    refusals = [RefusalView(code=r.code, says=r.says()) for r in admission.admit(request)]
+    cloud, known = launcher.cloud_uris(body.params), request.sources
+    # Counted from the files placement would give the run (each once), as staging sends them.
+    try:
+        placed = plan(dict(body.params)).files
+    except PlaceClash:
+        placed = []
+    counted = [p.file.at for p in placed if not is_cloud(p.file.at) and os.path.isfile(p.file.at)]
     copied = [p for p in counted if not runner.reads_in_place(p)]
     # A cloud object is read from its bucket where the place's steps can, else downloaded into
     # the run's work folder through a signed link (#651, #654).
-    cloud = launcher.cloud_uris({"p": paths})
     cannot: list[str] = []
     in_bucket = 0
-    if cloud:
-        from wiener_api import sources
-
-        known = sources.of_installation()
+    if known is not None:
         cannot = runner.cannot_read(launcher.pattern_sources(body.params, known))
         in_bucket = sum(1 for u in cloud if (s := known.owner(u)) and runner.reads_bucket(s))
-    return Copies(destination=_destination(runner),
+    return Copies(destination=runner.destination_uri(),
                   in_place=len(counted) - len(copied) + in_bucket,
                   files=len(copied), bytes=sum(os.path.getsize(p) for p in copied),
-                  cannot=cannot, downloads=len(cloud) - in_bucket)
+                  cannot=cannot, downloads=len(cloud) - in_bucket, refusals=refusals)

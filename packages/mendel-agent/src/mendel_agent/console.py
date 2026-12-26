@@ -12,6 +12,7 @@ import re
 from comeni_core.egress.agent import CommandView
 from pydantic import BaseModel, Field
 
+from mendel_agent import families
 from mendel_agent.tools import Tool, ToolContext
 
 _PATH = re.compile(r"(?<![\w.~-])(?:/[\w.@+-]+){3,}")
@@ -48,4 +49,5 @@ def suggest_command(ctx: ToolContext, a: SuggestArgs) -> CommandView:
 
 TOOLS = (Tool("suggest_command", "Run → Console: one shell command in the run's folder. "
               "Read-only ones run and come back; the person runs the rest.",
-              SuggestArgs, suggest_command, card="command"),)
+              SuggestArgs, suggest_command, card="command",
+         done='Suggested a command', doing='Suggesting a command', family=families.COMMAND),)

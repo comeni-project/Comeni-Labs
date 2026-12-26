@@ -127,5 +127,38 @@ def test_a_unique_rule_over_a_study_fact_may_still_tie():
     from mendel_resolver.rules.validate import check_table
 
     decision = _decision([_row({"genome_length": ">= 70"}, 8),
-                          _row({"genome_length": ">= 50"}, 4)], hit="unique")
+                          _row({"genome_length": ">= 50"}, 4),
+                          _row({"genome_length": "< 50"}, 2)], hit="unique")
     assert check_table(decision, measurements=LOADED.measurements, derived={}) == []
+
+
+# ── one coverage check for one fact or several (audit 4, X2) ────────────────────────────────
+
+
+def _gaps(rows: list[dict]) -> list[str]:
+    from mendel_resolver.rules.validate import check_table
+
+    return [f for f in check_table(_decision(rows), measurements=LOADED.measurements, derived={})
+            if f.startswith("MD0311")]
+
+
+def test_strict_bounds_leave_the_boundary_uncovered():
+    """`> 70` and `< 70` passed as covering every read length; at 70 no row fires."""
+    (gap,) = _gaps([_row({"read_length": "> 70"}, 1), _row({"read_length": "< 70"}, 2)])
+    assert "read_length = 70" in gap and "`>= 70` and `< 70`" in gap
+
+
+def test_an_extensible_enum_needs_a_catch_all():
+    values = LOADED.measurements.get("library_prep").values
+    (gap,) = _gaps([_row({"library_prep": v}, n) for n, v in enumerate(values)])
+    assert "overlay" in gap and "catch-all" in gap
+
+
+def test_a_declared_minimum_is_no_gap():
+    """`read_length` declares `minimum: 1`: nothing below it is a case to cover."""
+    assert _gaps([_row({"read_length": ">= 1"}, 1)]) == []
+
+
+def test_one_fact_boolean_and_equality_tables_are_checked():
+    assert _gaps([_row({"paired": True}, 1)])
+    assert _gaps([_row({"n_samples": 1}, 1), _row({"n_samples": 2}, 2)])

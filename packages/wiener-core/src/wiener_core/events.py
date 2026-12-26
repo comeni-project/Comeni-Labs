@@ -49,7 +49,18 @@ class EventKind(StrEnum):
     never authors one: it is read from files, through closed payloads (`wiener_core.measured`).
     """
 
-FROM_NEXTFLOW: Final = frozenset(EventKind) - {EventKind.HEARTBEAT, EventKind.MEASURED}
+    LOST = "lost"
+    """**Wiener's own.** The worker gave up waiting for a run that went quiet (§17). Not sticky:
+    a later Nextflow event brings it back. Recorded as an event, not written on the row, so the
+    report and telemetry, which replay events, say lost too (audit 4, X6)."""
+
+    LAUNCHED = "launched"
+    """**Wiener's own.** The launcher took a queued run to start it; it is *launching* until
+    Nextflow says it started (audit 4, X6)."""
+
+
+FROM_NEXTFLOW: Final = frozenset(EventKind) - {EventKind.HEARTBEAT, EventKind.MEASURED,
+                                               EventKind.LOST, EventKind.LAUNCHED}
 """What an external party may author. Smaller than `EventKind` on purpose — A175."""
 
 
@@ -219,6 +230,16 @@ def heartbeat(run_id: str, at_ms: int, seq: int) -> RunEvent:
     """The timer speaking. The **only** way a `HEARTBEAT` is constructed — `admit()` refuses
     one from the network, so this function is the whole of that kind's provenance."""
     return RunEvent(kind=EventKind.HEARTBEAT, run_id=run_id, at_ms=at_ms, seq=seq)
+
+
+def lost(run_id: str, at_ms: int, seq: int) -> RunEvent:
+    """The worker giving up on a quiet run: the **only** way a `LOST` is made."""
+    return RunEvent(kind=EventKind.LOST, run_id=run_id, at_ms=at_ms, seq=seq)
+
+
+def launched(run_id: str, at_ms: int, seq: int) -> RunEvent:
+    """The launcher taking a queued run: the **only** way a `LAUNCHED` is made."""
+    return RunEvent(kind=EventKind.LAUNCHED, run_id=run_id, at_ms=at_ms, seq=seq)
 
 
 def measured(run_id: str, at_ms: int, seq: int, *, fact: "MeasuredFact | None" = None,

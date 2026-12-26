@@ -139,9 +139,7 @@ def consuming(type_id: str, states: frozenset[str]) -> Candidates:
     for contract in stack.registry.all():
         for inp in contract.consumes:
             for alternative in inp.alternatives():
-                if alternative.type_id != type_id:
-                    continue
-                if not alternative.states <= states:
+                if not alternative.accepts(type_id, states):
                     continue
                 asked = len(alternative.states)
                 rows.append(

@@ -7,24 +7,25 @@ directory is, the site facts it adds to `site.config`, the credentials Nextflow 
 inputs reach the tasks, and what to delete afterwards. Nothing else in Wiener branches on a
 runner's kind.
 
-Staging is a template method. `stage` walks a run's parameters the same way for every runner,
-writes a samplesheet into the run's folder, and asks two hooks where each file goes:
-`place_sample` for a sample's file staged under a name of its own, `place_file` for any other.
-A runner on this machine links or keeps the path; a batch runner uploads the file. Only the
-files the parameters name are staged, never their folders (safety audit D1).
+Staging is a template method. Every file's place is planned once (`comeni_core.data.placement`), the
+same for every runner, and the runner's `destination` only delivers each one. Only the files the
+parameters name are staged, never their folders (safety audit D1).
 """
 
 import csv
-import os
 from abc import ABC, abstractmethod
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import ClassVar
+from typing import TYPE_CHECKING, ClassVar, NamedTuple
+
+from comeni_core.data.dataset import DataFile
+from comeni_core.data.placement import Placement, deliver, plan
 
 from wiener_api.models import Run
 
-CLOUD = ("s3://", "az://")
-"""The cloud objects a run may name, inside a configured source (#516)."""
+if TYPE_CHECKING:
+    from wiener_api.runners.destination import RunDestination
 
 
 @dataclass(frozen=True)
@@ -34,9 +35,17 @@ class Problem:
     what: str
 
 
-def _suffix(path: str) -> str:
-    name = os.path.basename(path)
-    return name[name.index("."):] if "." in name else ""
+class Staged(NamedTuple):
+    """A run's inputs, delivered."""
+
+    params: dict[str, object]
+    placement: Placement
+    where: dict[str, str]
+    """Each place's address. **It can hold a signed link**, so it is never kept."""
+
+
+def _is_table(value: object) -> bool:
+    return isinstance(value, list) and bool(value) and all(isinstance(r, dict) for r in value)
 
 
 class Runner(ABC):
@@ -44,13 +53,21 @@ class Runner(ABC):
 
     kind: ClassVar[str]
     """The kind of place (`local`, `awsbatch`), which is also the executor profile's name."""
+    kind_label: ClassVar[str]
+    """The kind as a person reads it: *AWS Batch*, *Cluster over SSH*."""
+    says: ClassVar[str] = ""
+    """What a place of this kind does, in a few words, as the form offers it."""
+    remote: ClassVar[bool] = True
+    """Its steps run elsewhere, so the files a run uses are copied there for that run."""
+    reads: ClassVar[frozenset[str] | None] = None
+    """The kinds of cloud data its steps read themselves (`DataSource.kind`); `None` for a place
+    that reads any kind, its own way."""
     console_shell: ClassVar[bool] = False
     """Whether Run → Console may open a shell beside the run (audit D6: only on this machine)."""
 
     def __init__(self, name: str, label: str):
         self.name = name
         self.label = label
-        self._sources = None
 
     def __repr__(self) -> str:
         return f"{type(self).__name__}({self.name!r})"
@@ -92,78 +109,47 @@ class Runner(ABC):
     # ---- the inputs ---------------------------------------------------------------------------
 
     @abstractmethod
-    def place_file(self, run: Run, path: str, key: str) -> str:
-        """Where the tasks read `path`, a file the parameters name. `key` is the name it may be
-        given under the run (`<param>/<file>`)."""
+    def destination(self, run: Run, workdir: Path, sources=None) -> "RunDestination":
+        """Where this run's files are delivered."""
 
-    @abstractmethod
-    def place_sample(self, run: Run, path: str, key: str, workdir: Path) -> None:
-        """Put one sample's file at `key` under the run's sample folder, under its new name."""
+    def stage(self, run: Run, params: dict[str, object], workdir: Path, sources=None,
+              known: Iterable[DataFile] = ()) -> Staged:
+        """Every file these parameters name delivered, and each parameter as the tasks read it: a
+        samplesheet is written as a CSV in the run's folder. `known` is the run's dataset, which
+        says what each file was found as. The paths and URIs were checked before this."""
+        placement = plan(params, known)
+        where = deliver(placement, self.destination(run, workdir, sources))
+        written = {name: self._samplesheet(name, value, workdir) if _is_table(value) else value
+                   for name, value in placement.answered(where).items()}
+        return Staged(written, placement, where)
 
-    @abstractmethod
-    def sample_folder(self, run: Run, name: str, workdir: Path) -> str:
-        """Where the files `place_sample` put for parameter `name` are read from."""
-
-    def stage(self, run: Run, params: dict[str, object], workdir: Path,
-              sources=None) -> dict[str, object]:
-        """Each parameter as the tasks read it: samples placed under their names, a samplesheet
-        written as a CSV in the run's folder with its file cells placed, a path placed, a cloud
-        object as `cloud_input` gives it (`sources` says whose it is), and a saved direct
-        pipeline's cloud pattern (`{"pattern": …}`) as it is. Anything else passes through. The
-        paths and URIs were checked before this."""
-        self._sources = sources
-        written: dict[str, object] = {}
-        for name, value in params.items():
-            if isinstance(value, dict) and isinstance(value.get("stage"), list):
-                written[name] = self._stage_samples(run, name, value["stage"], workdir)
-            elif isinstance(value, dict) and isinstance(value.get("pattern"), str):
-                written[name] = value["pattern"]
-            elif isinstance(value, list) and value and all(isinstance(r, dict) for r in value):
-                written[name] = self._samplesheet(run, name, value, workdir)
-            else:
-                written[name] = self._cell(run, name, value)
-        return written
-
-    def _stage_samples(self, run: Run, name: str, samples: list[dict], workdir: Path) -> str:
-        """Each sample's files under its own name, read 1 and read 2 as `_R1`/`_R2`, and the
-        parameter a pattern over that folder, so Nextflow reads exactly these files."""
-        paired = any(len(s["files"]) == 2 for s in samples)
-        for sample in samples:
-            stem = str(sample["sample"]).replace(os.sep, "_")
-            files = list(sample["files"])
-            names = ([f"{stem}_R{i}{_suffix(f)}" for i, f in enumerate(files, 1)]
-                     if len(files) == 2 else [f"{stem}{_suffix(files[0])}"])
-            for link, target in zip(names, files, strict=True):
-                self.place_sample(run, target, f"{name}/{link}", workdir)
-        folder = self.sample_folder(run, name, workdir)
-        return f"{folder}/*_R{{1,2}}.*" if paired else f"{folder}/*"
-
-    def _samplesheet(self, run: Run, name: str, rows: list[dict], workdir: Path) -> str:
-        """A samplesheet as a CSV in the run's own folder, never in a table (invariant 15): its
-        file cells placed, every row's columns in first-seen order so a short first row drops
-        none, and quoted where a cell needs it."""
+    @staticmethod
+    def _samplesheet(name: str, rows: list[dict], workdir: Path) -> str:
+        """A samplesheet as a CSV in the run's own folder, never in a table (invariant 15): every
+        row's columns in first-seen order so a short first row drops none, and quoted where a
+        cell needs it."""
         columns = list(dict.fromkeys(column for row in rows for column in row))
-        placed = [{column: self._cell(run, name, row.get(column, "")) for column in columns}
-                  for row in rows]
         path = workdir / f"{name}.csv"
         with path.open("w", newline="") as sheet:
             out = csv.writer(sheet, lineterminator="\n")
             out.writerow(columns)
-            out.writerows([str(row[column]) for column in columns] for row in placed)
+            out.writerows([str(row.get(column, "")) for column in columns] for row in rows)
         return str(path)
-
-    def _cell(self, run: Run, name: str, value: object) -> object:
-        if isinstance(value, str) and value.startswith("/"):
-            return self.place_file(run, value, f"{name}/{os.path.basename(value)}")
-        if isinstance(value, str) and value.startswith(CLOUD):
-            source = self._sources.owner(value) if self._sources is not None else None
-            if source is None:
-                raise ValueError(f"{value} is in no cloud data source")
-            return self.cloud_input(source, value)
-        return value
 
     def summary(self) -> str:
         """One line a person reads under the runner's name: where, and on what."""
+        return ""
+
+    def destination_uri(self) -> str:
+        """Where a run's copies go, e.g. `s3://lab-bucket/comeni/`; empty for this machine."""
+        return ""
+
+    def detail(self) -> str:
+        """What it is, after its own label: its kind, or for a cluster its scheduler."""
+        return self.kind_label
+
+    def how_it_runs(self) -> str:
+        """Where Nextflow and the steps run, in one sentence, as the run sheet says it."""
         return ""
 
     def reads_in_place(self, path: str) -> bool:
@@ -199,6 +185,10 @@ class Runner(ABC):
         return {}
 
     # ---- afterwards ---------------------------------------------------------------------------
+
+    def fetch_results(self, run: Run, workdir: Path) -> None:
+        """Bring this run's results home again. Nothing, where the head publishes them here."""
+        return None
 
     def clean(self, run: Run) -> None:
         """Delete what this run left outside its own folder (audit D5). Nothing, here."""

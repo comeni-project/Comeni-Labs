@@ -1,0 +1,179 @@
+{
+  "phases": [
+    {
+      "phase": "queued",
+      "words": "Queued",
+      "tone": "waiting",
+      "ended": false
+    },
+    {
+      "phase": "launching",
+      "words": "Starting",
+      "tone": "waiting",
+      "ended": false
+    },
+    {
+      "phase": "running",
+      "words": "Running",
+      "tone": "happening",
+      "ended": false
+    },
+    {
+      "phase": "succeeded",
+      "words": "Done",
+      "tone": "done",
+      "ended": true
+    },
+    {
+      "phase": "failed",
+      "words": "Went wrong",
+      "tone": "wrong",
+      "ended": true
+    },
+    {
+      "phase": "cancelled",
+      "words": "Stopped",
+      "tone": "stopped",
+      "ended": true
+    },
+    {
+      "phase": "lost",
+      "words": "Lost",
+      "tone": "wrong",
+      "ended": true
+    }
+  ],
+  "runners": [
+    {
+      "kind": "local",
+      "label": "This machine",
+      "says": "",
+      "remote": false,
+      "fields": []
+    },
+    {
+      "kind": "awsbatch",
+      "label": "AWS Batch",
+      "says": "Steps on Batch; files via S3",
+      "remote": true,
+      "fields": [
+        "region",
+        "queue",
+        "bucket",
+        "prefix",
+        "cli_path",
+        "access_key_id",
+        "secret_access_key"
+      ]
+    },
+    {
+      "kind": "azurebatch",
+      "label": "Azure Batch",
+      "says": "Steps on Batch pools; files via Blob",
+      "remote": true,
+      "fields": [
+        "location",
+        "batch_account",
+        "batch_account_key",
+        "storage_account",
+        "storage_account_key",
+        "container",
+        "prefix"
+      ]
+    },
+    {
+      "kind": "ssh",
+      "label": "Cluster over SSH",
+      "says": "Slurm, PBS, LSF, SGE, or one server",
+      "remote": true,
+      "fields": [
+        "host",
+        "port",
+        "user",
+        "host_key",
+        "private_key",
+        "remote_root",
+        "scheduler",
+        "queue",
+        "shared_here",
+        "shared_there"
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "kind": "s3",
+      "label": "Amazon S3",
+      "says": "A bucket, read with a key that can list and read it",
+      "fields": [
+        "region",
+        "bucket",
+        "prefix",
+        "access_key_id",
+        "secret_access_key"
+      ]
+    },
+    {
+      "kind": "azure",
+      "label": "Azure Blob",
+      "says": "A container, read with its storage account key",
+      "fields": [
+        "storage_account",
+        "storage_account_key",
+        "container",
+        "prefix"
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "kind": "fact",
+      "label": "Measurement",
+      "plural": "Measurements",
+      "result": false,
+      "feeds": true
+    },
+    {
+      "kind": "index",
+      "label": "Index",
+      "plural": "Indexes",
+      "result": true,
+      "feeds": false
+    },
+    {
+      "kind": "alignment",
+      "label": "Alignment",
+      "plural": "Alignments",
+      "result": true,
+      "feeds": true
+    },
+    {
+      "kind": "reads",
+      "label": "Reads",
+      "plural": "Reads",
+      "result": true,
+      "feeds": true
+    },
+    {
+      "kind": "table",
+      "label": "Table",
+      "plural": "Tables",
+      "result": true,
+      "feeds": true
+    },
+    {
+      "kind": "log",
+      "label": "Log or report",
+      "plural": "Logs and reports",
+      "result": false,
+      "feeds": false
+    },
+    {
+      "kind": "other",
+      "label": "Other",
+      "plural": "Other",
+      "result": true,
+      "feeds": true
+    }
+  ]
+}

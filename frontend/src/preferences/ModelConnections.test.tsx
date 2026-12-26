@@ -60,5 +60,6 @@ it("reuses an existing subscription sign-in and offers clickable account models"
   await userEvent.click(screen.getByRole("button", { name: "Finish setup" }));
   await screen.findByText("ChatGPT subscription saved and set as the default.");
   expect(writes[0].value).toEqual([{ provider: "chatgpt", name: "ChatGPT subscription", server: "hosted", endpoint: "", key: null }]);
-  expect(writes[1].value).toEqual({ connection: "ChatGPT subscription", model: "chatgpt/plan-model", temperature: 1 });
+  // No temperature: the server fixes what a ChatGPT model accepts (`ChatGptDialect.fixed`).
+  expect(writes[1].value).toEqual({ connection: "ChatGPT subscription", model: "chatgpt/plan-model" });
 });

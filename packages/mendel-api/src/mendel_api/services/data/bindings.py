@@ -13,15 +13,18 @@ Anything else is `missing`, with why, and the run is not sent. Built when the ru
 written to the draft or to a table (invariant 15).
 """
 
-import os
 from abc import ABC, abstractmethod
 from typing import Any
 
 from comeni_core.artifact.pipeline import InputForm, Pipeline
+from comeni_core.data.dataset import DataFile, Dataset, Sample
+from comeni_core.data.params import Staged, StagedSample
 from pydantic import BaseModel
 
+from mendel_api.services.data.files import trouble
+
 SAMPLE = "sample"
-"""The samplesheet's first column, the sample's name (`build/Samplesheet.tsx`, Wiener's CSV)."""
+"""The samplesheet's first column, the sample's key (`build/Samplesheet.tsx`, Wiener's CSV)."""
 
 
 class Missing(BaseModel):
@@ -32,6 +35,9 @@ class Missing(BaseModel):
 
 class Bindings(BaseModel):
     params: dict[str, Any] = {}
+    data: Dataset | None = None
+    """The dataset `params` is answered from, sent with it: the run keeps it, and refuses to start
+    on a file that is not the one it describes."""
     missing: list[Missing] = []
     summary: str = ""
 
@@ -46,22 +52,22 @@ class SampleBinding(ABC):
     the form."""
 
     @abstractmethod
-    def bind_channel(self, pipeline: Pipeline, channel, mine: list[dict],
+    def bind_channel(self, pipeline: Pipeline, channel, mine: list[Sample],
                      params: dict[str, Any], rows: dict[str, dict[str, str]],
                      missing: list[Missing]) -> None:
         """Answer one per-sample channel with its samples, `mine`."""
 
-    def finish(self, pipeline: Pipeline, kept: list[dict], rows: dict[str, dict[str, str]],
-               columns: dict[str, dict[str, str]], missing: list[Missing],
+    def finish(self, pipeline: Pipeline, data: Dataset, rows: dict[str, dict[str, str]],
+               missing: list[Missing],
                params: dict[str, Any]) -> None:
         """Anything the whole form needs once every channel is answered."""
         return None
 
 
-def _lone(channel, mine: list[dict], missing: list[Missing]) -> bool:
+def _lone(channel, mine: list[Sample], missing: list[Missing]) -> bool:
     """A pair channel given a sample with one file: refused with its names, never dropped (a
     pattern) or failed inside Nextflow (a sheet's required second column)."""
-    lone = [s["name"] for s in mine if len(s["files"]) != 2]
+    lone = [s.name for s in mine if len(s.files) != 2]
     if len(channel.columns) != 2 or not lone:
         return False
     missing.append(Missing(channel=channel.name, type_id=channel.type_id,
@@ -71,18 +77,18 @@ def _lone(channel, mine: list[dict], missing: list[Missing]) -> bool:
 
 class StagedBinding(SampleBinding):
     """A direct pipeline: each channel's samples sent as `stage`, which Wiener links into the
-    run's own folder under their names."""
+    run's own folder under their keys."""
 
     def bind_channel(self, pipeline, channel, mine, params, rows, missing) -> None:
         # `fromFilePairs` reads pairs only: a lone file would be dropped without a word.
         if not _lone(channel, mine, missing):
-            params[channel.param] = {"stage": [{"sample": s["name"], "files": s["files"]}
-                                               for s in mine]}
+            params[channel.param] = Staged(stage=[
+                StagedSample(sample=s.key, files=s.paths) for s in mine]).model_dump()
 
 
 class RowBinding(SampleBinding):
-    """A samplesheet pipeline: each sample is a row, its files in the channel's columns, and
-    the sheet's facts filled from measurements or the person's columns."""
+    """A samplesheet pipeline: each sample is a row under its key, its files in the channel's
+    columns, and the sheet's facts filled from measurements or the person's columns."""
 
     def bind_channel(self, pipeline, channel, mine, params, rows, missing) -> None:
         # The second column may be blank only where a sheet fact reads the row (#466).
@@ -91,13 +97,13 @@ class RowBinding(SampleBinding):
         if not blank and _lone(channel, mine, missing):
             return
         for s in mine:
-            row = rows.setdefault(s["name"], {SAMPLE: s["name"]})
-            row.update(dict(zip(channel.columns, s["files"], strict=False)))
+            row = rows.setdefault(s.key, {SAMPLE: s.key})
+            row.update(dict(zip(channel.columns, s.paths, strict=False)))
 
-    def finish(self, pipeline, kept, rows, columns, missing, params) -> None:
+    def finish(self, pipeline, data, rows, missing, params) -> None:
         if not rows:
             return
-        by_name = {s["name"]: s for s in kept}
+        by_key = {s.key: s for s in data.kept}
         # **Every row has every column**, blank where empty: Wiener writes the CSV's header from
         # the rows, and a short first row would drop a column for every sample (Checkpoint B).
         header = [SAMPLE, *[c for ch in pipeline.channels if ch.grain.value == "sample"
@@ -106,18 +112,18 @@ class RowBinding(SampleBinding):
             if fact.from_row is not None:
                 continue  # the row states it: its file cell is there or blank (Checkpoint B)
             header.append(fact.column)
-            given = columns.get(fact.measurement, {})
-            for name, row in rows.items():
-                values = {f["measurement"]: f.get("value") for f in by_name[name]["facts"]}
-                value = values.get(fact.measurement)
-                if value is None and given.get(name, "").strip():
-                    value = given[name].strip()
+            for key, row in rows.items():
+                sample = by_key[key]
+                value = sample.value(fact.measurement)
+                if value is None:
+                    value = data.label(fact.measurement, sample) or None
                 if value is not None:
                     row[fact.column] = str(value).lower() if isinstance(value, bool) else str(value)
                 elif fact.required:
                     missing.append(Missing(channel=fact.column, type_id=fact.describes,
-                                           why=f"{name} has no {fact.measurement}: measure it or "
-                                               f"give it in a column named {fact.measurement}"))
+                                           why=f"{sample.name} has no {fact.measurement}: measure "
+                                               f"it or give it in a column named "
+                                               f"{fact.measurement}"))
         params["input"] = [{column: row.get(column, "") for column in dict.fromkeys(header)}
                            for row in rows.values()]
 
@@ -128,22 +134,19 @@ BINDINGS: dict[InputForm, SampleBinding] = {
 }
 
 
-def _gone(paths: list[str]) -> list[str]:
-    """Local files that are not there now. A cloud file is not looked for here: Mendel's API
-    holds no keys, and Wiener refuses a run whose object it cannot read (#516)."""
-    return [os.path.basename(p) for p in paths
-            if not p.startswith(("s3://", "az://")) and not os.path.exists(p)]
+def _trouble(files: list[DataFile]) -> str | None:
+    """Why these files may not be sent: one is gone, or is not what was measured (audit 2, D3)."""
+    found = [said for f in files if (said := trouble(f)) is not None]
+    return "; ".join(found[:3]) or None
 
 
-def bind(pipeline: Pipeline | None, samples: list[dict], references: list[dict],
-         columns: dict[str, dict[str, str]] | None = None) -> Bindings:
-    """`columns` are the person's (`{name: {sample: value}}`): a fact the pipeline's samplesheet
-    asks for and nothing measured is taken from the column of that measurement's name."""
-    columns = columns or {}
+def bind(pipeline: Pipeline | None, data: Dataset) -> Bindings:
+    """A fact the pipeline's samplesheet asks for and nothing measured is taken from the person's
+    column of that measurement's name."""
     if pipeline is None:
         return Bindings(missing=[Missing(channel="", type_id="",
                                          why="keep the pipeline first: a run is of a kept one")])
-    kept = [s for s in samples if not s.get("left_out")]
+    kept = data.kept
     params: dict[str, Any] = {}
     missing: list[Missing] = []
     rows: dict[str, dict[str, str]] = {}
@@ -156,7 +159,7 @@ def bind(pipeline: Pipeline | None, samples: list[dict], references: list[dict],
                                    why="a table of several items is not answered from Data yet"))
             continue
         if channel.grain.value == "sample":
-            mine = [s for s in kept if s.get("type_id") == channel.type_id]
+            mine = [s for s in kept if s.type_id == channel.type_id]
             if not mine:
                 if channel.optional:
                     params[channel.param] = ""
@@ -164,43 +167,50 @@ def bind(pipeline: Pipeline | None, samples: list[dict], references: list[dict],
                     missing.append(Missing(channel=channel.name, type_id=channel.type_id,
                                            why=f"no kept sample is {channel.type_id}"))
                 continue
-            gone = [f for s in mine for f in _gone(s["files"])]
-            if gone:
-                missing.append(Missing(channel=channel.name, type_id=channel.type_id,
-                                       why=f"file not found: {', '.join(gone[:3])}"))
+            if why := _trouble([f for s in mine for f in s.files]):
+                missing.append(Missing(channel=channel.name, type_id=channel.type_id, why=why))
                 continue
-            used_samples.update(s["name"] for s in mine)
+            used_samples.update(s.key for s in mine)
             form.bind_channel(pipeline, channel, mine, params, rows, missing)
             continue
-        of_kind = [r for r in references if r["type_id"] == channel.type_id]
+        of_kind = [r for r in data.references if r.type_id == channel.type_id]
         if len(of_kind) > 1:
             missing.append(Missing(channel=channel.name, type_id=channel.type_id,
                                    why=f"two references are {channel.type_id} "
-                                       f"({', '.join(r['name'] for r in of_kind)}): remove one"))
+                                       f"({', '.join(r.file.name for r in of_kind)}): remove one"))
             continue
         ref = of_kind[0] if of_kind else None
         if ref is not None:
-            if _gone([ref["path"]]):
-                missing.append(Missing(channel=channel.name, type_id=channel.type_id,
-                                       why=f"file not found: {ref['name']}"))
+            if why := _trouble([ref.file]):
+                missing.append(Missing(channel=channel.name, type_id=channel.type_id, why=why))
                 continue
-            params[channel.param] = ref["path"]
-            used_refs.add(ref["path"])
+            params[channel.param] = ref.file.at
+            used_refs.add(ref.file.at)
             continue
-        single = [s for s in kept if s.get("type_id") == channel.type_id and len(s["files"]) == 1]
-        if len(single) == 1 and not _gone(single[0]["files"]):
-            params[channel.param] = single[0]["files"][0]
+        single = [s for s in kept if s.type_id == channel.type_id and len(s.files) == 1]
+        if len(single) == 1:
+            if why := _trouble(single[0].files):
+                missing.append(Missing(channel=channel.name, type_id=channel.type_id, why=why))
+            else:
+                params[channel.param] = single[0].files[0].at
         elif channel.optional:
             params[channel.param] = ""
         else:
             missing.append(Missing(channel=channel.name, type_id=channel.type_id,
                                    why=f"no reference is {channel.type_id}"))
-    form.finish(pipeline, kept, rows, columns, missing, params)
+    form.finish(pipeline, data, rows, missing, params)
     sample_count = len(used_samples)
     words = [_plural(sample_count, "sample")]
     if used_refs:
         words.append(_plural(len(used_refs), "reference"))
+    # What the run is given and no more: a sample left out, or of a kind this pipeline does not
+    # read, is not part of it.
+    sent = data.model_copy(update={
+        "samples": [s for s in kept if s.key in used_samples
+                    or any(params.get(c.param) == s.files[0].at for c in pipeline.channels)],
+        "references": [r for r in data.references if r.file.at in used_refs]})
     return Bindings(params=params if not missing else {}, missing=missing,
+                    data=sent if not missing else None,
                     summary=", ".join(words))
 
 
@@ -211,13 +221,19 @@ def for_draft(draft_id: str) -> tuple[Pipeline | None, Bindings]:
     from mendel_api.db import session_scope
     from mendel_api.models import AnalysisData
     from mendel_api.services import drafts as draft_service
+    from mendel_api.services.data import stored
 
     with session_scope() as db:
         row = db.get(AnalysisData, draft_id)
-        samples = list(row.samples or []) if row else []
-        references = list(row.references or []) if row else []
-        columns = dict(row.columns or {}) if row else {}
+        data = stored.dataset(row)
+        read = stored.scan(row).read if row is not None else None
+        unread = read is not None and sorted(read) != sorted(row.folders or [])
     path = draft_service.artifact_path(draft_id)
     pipeline = (Pipeline.model_validate(yaml_strict.load(path))
                 if path is not None and path.is_file() else None)
-    return pipeline, bind(pipeline, samples, references, columns)
+    if unread and pipeline is not None:
+        # The samples are still the last ones read well, from other folders.
+        return pipeline, Bindings(missing=[Missing(
+            channel="", type_id="", why="the folders chosen on Data have not been read: "
+                                        "press Read again there")])
+    return pipeline, bind(pipeline, data)

@@ -5,7 +5,7 @@ from pathlib import Path
 
 from pydantic import BaseModel, PrivateAttr
 
-from comeni_core.declared.contract import ModuleContract
+from comeni_core.declared.contract import ModuleContract, fills
 from comeni_core.declared.layered import (
     DeclaredKind,
     Displacement,
@@ -121,6 +121,6 @@ class Registry(BaseModel):
         matches = {
             contract.id: contract
             for contract, port in self._producing[1].get(type_id, ())
-            if states <= port.state
+            if fills(port.type_id, port.state, type_id, states)
         }
         return sorted(matches.values(), key=lambda c: (-c.priority, c.id))

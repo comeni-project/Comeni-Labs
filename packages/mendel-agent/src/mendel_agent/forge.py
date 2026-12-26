@@ -30,6 +30,7 @@ from comeni_core.egress.forge import (
     ForgeItemLine,
     ForgeSampleRequest,
     ForgeSampleToolResult,
+    ForgeSampleView,
     ForgeToolResult,
     ForgeTurn,
     ModuleDiffView,
@@ -37,6 +38,8 @@ from comeni_core.egress.forge import (
     ProposalStateView,
     SampleHeadView,
 )
+from comeni_core.spell.marks import Mark as DataMark
+from comeni_core.spell.marks import kinds_carrying
 from mendel_api.authoring.types import AgentName
 from mendel_api.db import session_scope
 from mendel_api.models import ForgeProposal
@@ -54,6 +57,7 @@ from mendel_forge.source import SourceUnavailable
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
 from sqlalchemy import select
 
+from mendel_agent import families
 from mendel_agent.kinds import AgentKind, Mark, register
 
 WHO = "forge-agent"
@@ -293,24 +297,35 @@ def run_tests(ctx: ForgeContext, given: Nothing) -> ProposalStateView:
 
 TOOLS = [
     Tool("read_proposal", "Where the proposal stands: its tool, reason, state, modules, and "
-                          "what still stops publishing.", Nothing, read_proposal),
+                          "what still stops publishing.", Nothing, read_proposal,
+         done='Read the proposal', doing='Reading the proposal', family=families.READ),
     Tool("read_draft", "The proposal's items, per module: each value, the registry's value, its "
-                       "status and its reason.", OneModule, read_draft),
+                       "status and its reason.", OneModule, read_draft,
+         done='Read the draft', doing='Reading the draft', family=families.READ),
     Tool("read_module", "A module's files (main.nf, meta.yml, tests) as upstream has them now.",
-         AModule, read_module),
+         AModule, read_module,
+         done='Read the module', doing='Reading the module', family=families.READ),
     Tool("read_diff", "What changed upstream in a module since the registry's commit (an update "
-                      "only): commits and a unified diff per file.", AModule, read_diff),
+                      "only): commits and a unified diff per file.", AModule, read_diff,
+         done='Read the upstream change', doing='Reading the upstream change',
+         family=families.READ),
     Tool("read_checks", "What the engine says about the draft's values: unknown types, ports "
-                        "main.nf does not have, untested measurers.", OneModule, read_checks),
+                        "main.nf does not have, untested measurers.", OneModule, read_checks,
+         done='Checked the draft', doing='Checking the draft', family=families.READ),
     Tool("propose_items", "Propose items for one module, all in one call, each with its reason: "
                           "a new item is drafted, an existing one revised. A person decides.",
-         ProposeItems, propose_items, writes=True),
+         ProposeItems, propose_items, writes=True,
+         done='Proposed {count} items', doing='Proposing {count} items', family=families.CHANGE),
     Tool("read_sample", "Read the start of one of the proposal's samples (the first 8 KB or 200 "
-                        "lines), by its fingerprint.", ASample, read_sample),
+                        "lines), by its fingerprint.", ASample, read_sample,
+         done='Read the start of a sample file',
+         doing='Reading the start of a sample file', family=families.READ),
     Tool("assemble", "Write the draft layer from the current values and prove it loads over "
-                     "the registry and conforms to main.nf.", Nothing, assemble, writes=True),
+                     "the registry and conforms to main.nf.", Nothing, assemble, writes=True,
+         done='Assembled', doing='Assembling', family=families.CHANGE),
     Tool("run_tests", "Queue the assembly's tests in Wiener; the result arrives on the "
-                      "proposal.", Nothing, run_tests, writes=True),
+                      "proposal.", Nothing, run_tests, writes=True,
+         done='Queued the tests', doing='Queueing the tests', family=families.TESTS),
 ]
 
 FORGE = AgentDescription(
@@ -339,17 +354,22 @@ def request_of(events: Sequence[Event]) -> ForgeAgentRequest | ForgeSampleReques
         elif isinstance(event, ToolReturned):
             results.append({"tool": event.name, "ok": event.ok, "view": event.view,
                             "refusal": event.refusal})
-    if any(isinstance(r["view"], dict) and r["view"].get("kind") == "sample" for r in results):
+    if any(isinstance(r["view"], dict) and r["view"].get("kind") in SAMPLE_KINDS for r in results):
         return ForgeSampleRequest(turns=turns, results=[
             ForgeSampleToolResult.model_validate(r) for r in results])
     return ForgeAgentRequest(turns=turns, results=[
         ForgeToolResult.model_validate(r) for r in results])
 
 
+SAMPLE_KINDS = kinds_carrying(DataMark.SAMPLE, ForgeSampleView)
+"""The forge's tool views that can carry a person's data, found by their marks."""
+
+
 def stored(event: Event) -> Event:
     """An event as the record keeps it. **A file's start is never logged**: a sample's view is
     kept as its tool and whether it worked; the live turn read it whole, through `forge_sample`."""
-    if isinstance(event, ToolReturned) and event.view and event.view.get("kind") == "sample":
+    if isinstance(event, ToolReturned) and event.view \
+            and event.view.get("kind") in SAMPLE_KINDS:
         return event.model_copy(update={"view": None})
     return event
 
@@ -386,12 +406,11 @@ class ProposalSubject:
 
     def annotate(self):
         def note(name: str, arguments: dict, result) -> dict:
-            label = {"propose_items": f"Proposed {len(arguments.get('items') or [])} items",
-                     "read_diff": "Read the upstream change", "read_module": "Read the module",
-                     "read_draft": "Read the draft", "read_checks": "Checked the draft",
-                     "assemble": "Assembled", "run_tests": "Queued the tests",
-                     "read_proposal": "Read the proposal"}.get(name, name)
-            return {"label": label, "doing": label}
+            tool = FORGE.toolset.get(name)
+            if tool is None:
+                return {"label": name, "doing": name}
+            given = {**arguments, "count": len(arguments.get("items") or [])}
+            return {"label": tool.said(given), "doing": tool.said(given, now=True)}
         return note
 
     def before_turn(self) -> Mark:

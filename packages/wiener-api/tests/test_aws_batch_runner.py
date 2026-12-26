@@ -10,6 +10,7 @@ from botocore.exceptions import ClientError
 from pydantic import ValidationError
 from wiener_api.runners.aws import AwsBatchConfig, AwsBatchRunner
 from wiener_api.runners.store import MemoryStore
+from wiener_files import sent
 
 SECRET = "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
 CONFIG = dict(name="lab-aws", region="eu-west-1", queue="comeni-queue", bucket="lab-bucket",
@@ -69,15 +70,15 @@ def test_inputs_are_uploaded_and_the_parameters_rewritten(tmp_path):
         "input": [{"sample": "S1", "fastq_1": str(reads / "S1_R1.fq.gz"), "strand": "auto"}],
         "fasta": str(reads / "ref.fa"),
         "min_len": 20,
-    }, workdir)
+    }, workdir).params
     assert staged["reads"] == "s3://lab-bucket/comeni/runs/r1/inputs/reads/*_R{1,2}.*"
     assert staged["fasta"] == "s3://lab-bucket/comeni/runs/r1/inputs/fasta/ref.fa"
     assert staged["min_len"] == 20
     sheet = (workdir / "input.csv").read_text().splitlines()
     assert sheet == ["sample,fastq_1,strand",
-                     "S1,s3://lab-bucket/comeni/runs/r1/inputs/input/S1_R1.fq.gz,auto"]
+                     "S1,s3://lab-bucket/comeni/runs/r1/inputs/input/S1/S1_R1.fq.gz,auto"]
     assert sorted(store.objects) == [
-        "runs/r1/inputs/fasta/ref.fa", "runs/r1/inputs/input/S1_R1.fq.gz",
+        "runs/r1/inputs/fasta/ref.fa", "runs/r1/inputs/input/S1/S1_R1.fq.gz",
         "runs/r1/inputs/reads/S1_R1.fq.gz", "runs/r1/inputs/reads/S1_R2.fq.gz"]
     assert not list(workdir.glob("reads*")), "nothing is linked here: the tasks read the store"
 
@@ -111,10 +112,10 @@ def test_a_launched_batch_run_leaves_no_secret_in_its_folder(a_run, session, tmp
     (stored / "main.nf").write_text("workflow {}\n")
     ref = tmp_path / "ref.fa"
     ref.write_text(">x\nA\n")
-    launcher.write_params(a_run.id, {"fasta": str(ref)})
+    sent(a_run, {"fasta": str(ref)})
     session.commit()
     runner = _runner()
-    monkeypatch.setattr(launcher, "runner_for", lambda run: runner)
+    monkeypatch.setattr(launcher, "runner_for", lambda run, *_: runner)
     seen = {}
 
     def _spawn(argv, cwd, env=None):

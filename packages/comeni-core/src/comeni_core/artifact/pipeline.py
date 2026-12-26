@@ -77,7 +77,7 @@ from comeni_core.spell.marks import (
     TypeId,
     substitutable,
 )
-from comeni_core.spell.routes import TEMPLATED, ExtKey, Join, Via
+from comeni_core.spell.routes import ExtKey, Join, Via, route
 
 # ---------------- CONSTANTS ----------------
 
@@ -206,8 +206,7 @@ class Setting(BaseModel):
         must satisfy the restricted substitution syntax before config generation.
         """
         if (
-            self.via is Via.EXT
-            and self.template is None
+            route(self.via).written_raw(self.template)
             and self.value is not None
             and not substitutable(self.value)
         ):
@@ -426,7 +425,7 @@ class Step(BaseModel):
         """
         writers: dict[ExtKey, list[str]] = {}
         for setting in self.settings:
-            if setting.via is Via.EXT and setting.key not in TEMPLATED:
+            if route(setting.via).one_writer(setting.key):
                 writers.setdefault(setting.key, []).append(setting.name)
         collided = sorted(
             (key, sorted(who)) for key, who in writers.items() if len(who) > 1
@@ -858,7 +857,7 @@ class Pipeline(EgressPayload):
             shadow = sorted(
                 s.name
                 for s in step.settings
-                if s.via is Via.META and s.name in measured
+                if route(s.via).carried_in_meta and s.name in measured
             )
             if shadow:
                 raise ValueError(

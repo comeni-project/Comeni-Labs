@@ -13,6 +13,7 @@ from typing import ClassVar, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
+from wiener_api.keys import aws_environment
 from wiener_api.models import Run
 from wiener_api.runners.base import Problem
 from wiener_api.runners.batch import BatchRunner
@@ -42,6 +43,9 @@ class AwsBatchConfig(BaseModel):
 
 class AwsBatchRunner(BatchRunner):
     kind: ClassVar[str] = "awsbatch"
+    kind_label: ClassVar[str] = "AWS Batch"
+    says: ClassVar[str] = "Steps on Batch; files via S3"
+    reads: ClassVar[frozenset[str]] = frozenset({"s3"})
 
     def __init__(self, config: AwsBatchConfig, store: ObjectStore | None = None,
                  batch_client=None):
@@ -71,18 +75,15 @@ class AwsBatchRunner(BatchRunner):
 
     def reads_pattern(self, source) -> str | None:
         """S3, with this runner's own key, which must be able to read the bucket."""
-        return None if source.kind == "s3" else f"{self.label} reads S3 data only"
+        return None if source.kind in self.reads else f"{self.label} reads S3 data only"
 
     def reads_bucket(self, source) -> bool:
         """The steps read S3 themselves, with this runner's key."""
-        return source.kind == "s3"
+        return source.kind in self.reads
 
     def environment(self) -> dict[str, str]:
-        return {
-            "AWS_ACCESS_KEY_ID": self.config.access_key_id,
-            "AWS_SECRET_ACCESS_KEY": self.config.secret_access_key.get_secret_value(),
-            "AWS_DEFAULT_REGION": self.config.region,
-        }
+        c = self.config
+        return aws_environment(c.access_key_id, c.secret_access_key, c.region)
 
     def _client(self):
         if self._batch is None:

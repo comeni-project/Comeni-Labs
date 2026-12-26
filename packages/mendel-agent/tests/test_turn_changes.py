@@ -4,7 +4,6 @@ import json
 
 import pytest
 from comeni_ai.agent import AgentReply, ScriptedAgentTransport, ToolCall
-from comeni_core.plan.draft import DraftGraph
 from fastapi.testclient import TestClient
 from mendel_agent import conversation, loop
 from mendel_agent.main import create_app
@@ -25,7 +24,7 @@ HISAT2 = "nf-core/hisat2/align@2.2.2"
 
 
 def _draft() -> str:
-    draft = drafts.create(DraftGraph(), "changes", "ana")
+    draft = drafts.create("changes", "ana")
     decisions.import_goal(draft, Goal.model_validate(example_mapping()), who="ana")
     return draft
 
@@ -182,12 +181,12 @@ def _built_then_failing_switch(monkeypatch):
 
 
 def test_a_failed_turn_that_changed_the_pipeline_rebuilds_it(clean, monkeypatch):
-    from mendel_api.models import PipelineAuthoringSession
+    from mendel_api.services import builds
 
     draft, session_id, seq = _built_then_failing_switch(monkeypatch)
-    with session_scope() as db:
-        built = db.get(PipelineAuthoringSession, session_id).blueprint
-    assert "hisat2" in json.dumps(built).lower(), "the canvas shows what the decisions say"
+    built = builds.current(draft).pipeline
+    said = json.dumps(built.model_dump(mode="json")).lower()
+    assert "hisat2" in said, "the canvas shows what the decisions say"
 
 
 def test_retry_goes_on_from_a_failed_turn_that_changed_something(clean, monkeypatch):

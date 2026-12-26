@@ -293,31 +293,6 @@ class MeasurementRegistry(BaseModel):
             f"  the convention is <layer>/measurements/{measurement_id}.yml."
         )
 
-    def coerce(
-        self, measurement_id: str, value: ParamValue | list[ParamValue]
-    ) -> ParamValue | list[ParamValue]:
-        """`value` read as the declaration's kind when it arrived as text, else unchanged.
-
-        Integer, decimal, and boolean text is converted only when it unambiguously matches the
-        declared kind. Other text is returned unchanged so `check` can report the mismatch.
-        """
-        if isinstance(value, list):
-            return [self.coerce(measurement_id, element) for element in value]
-        if not isinstance(value, str):
-            return value
-        kind, text = self.get(measurement_id).kind, value.strip()
-        digits = text[1:] if text[:1] in "+-" else text
-        whole = digits.isdecimal()
-        if kind is MeasurementKind.INTEGER and whole:
-            return int(text)
-        if kind is MeasurementKind.NUMBER and (
-            whole or (digits.count(".") == 1 and digits.replace(".", "", 1).isdecimal())
-        ):
-            return int(text) if whole else float(text)
-        if kind is MeasurementKind.BOOLEAN and text.lower() in ("true", "false"):
-            return text.lower() == "true"
-        return value
-
     def check(self, measurement_id: str, value: ParamValue | list[ParamValue]) -> None:
         """Raise unless `value` satisfies the declaration for `measurement_id`.
 
@@ -336,38 +311,13 @@ class MeasurementRegistry(BaseModel):
             for element in value:
                 self.check(measurement_id, element)
             return
-        kind = measurement.kind
-        if kind in (MeasurementKind.KEY, MeasurementKind.SAMPLE_REF):
-            # A laboratory's own identifiers (a patient's, say): the run reads them, never Mendel.
-            raise BadMeasurementValueError(
-                f"{measurement_id!r} is a key, read from each samplesheet row; it is never "
-                "stated for the study")
-        if kind is MeasurementKind.ENUM:
-            if value not in measurement.values:
-                raise BadMeasurementValueError(
-                    f"{value!r} is not a declared value for {measurement_id!r}; "
-                    f"allowed: {', '.join(measurement.values)}"
-                )
-            return
-        if kind is MeasurementKind.BOOLEAN:
-            if not isinstance(value, bool):
-                raise BadMeasurementValueError(f"{measurement_id!r} is a boolean, got {value!r}")
-            return
-        if isinstance(value, bool) or not isinstance(value, int | float):
-            article = "an" if kind is MeasurementKind.INTEGER else "a"
-            raise BadMeasurementValueError(
-                f"{measurement_id!r} is {article} {kind}, got {value!r}"
-            )
-        if kind is MeasurementKind.INTEGER and not isinstance(value, int):
-            raise BadMeasurementValueError(f"{measurement_id!r} is an integer, got {value!r}")
-        if measurement.minimum is not None and value < measurement.minimum:
-            raise BadMeasurementValueError(
-                f"{measurement_id!r} has minimum {measurement.minimum}, got {value!r}"
-            )
-        if measurement.maximum is not None and value > measurement.maximum:
-            raise BadMeasurementValueError(
-                f"{measurement_id!r} has maximum {measurement.maximum}, got {value!r}"
-            )
+        from comeni_core.declared.fact_kinds import fact_kind
+
+        reason = fact_kind(measurement.kind).refuse(
+            measurement_id, value, values=measurement.values, minimum=measurement.minimum,
+            maximum=measurement.maximum)
+        if reason is not None:
+            raise BadMeasurementValueError(reason)
 
     def profile(
         self,

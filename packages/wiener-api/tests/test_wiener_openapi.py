@@ -18,6 +18,7 @@ def test_every_operation_is_named_by_hand():
     assert got == {
         ("/api/artifacts", "post"): "uploadArtifact",
         ("/api/runs", "post"): "submitRun",
+        ("/api/wiener/kinds", "get"): "readWienerKinds",
         ("/api/wiener/runners", "get"): "listRunners",
         ("/api/wiener/runners/{name}/check", "post"): "checkRunner",
         ("/api/wiener/runners/check", "post"): "checkUnsavedRunner",
@@ -46,5 +47,8 @@ def test_every_operation_is_named_by_hand():
         ("/api/runs/{run_id}/timeline", "get"): "readTimeline",
         ("/api/runs/{run_id}/cancel", "post"): "cancelRun",
         ("/api/runs/{run_id}", "delete"): "deleteRun",
+        ("/api/runs/{run_id}/manifest", "get"): "readRunManifest",
+        ("/api/runs/{run_id}/pipeline", "get"): "readRunPipeline",
+        ("/api/runs/{run_id}/results/fetch", "post"): "fetchResults",
         ("/api/health", "get"): "health",
     }

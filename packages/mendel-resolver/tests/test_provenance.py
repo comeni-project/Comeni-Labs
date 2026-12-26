@@ -1,18 +1,9 @@
 """Materialisation preserves who settled each module, parameter, and channel decision."""
 
 from comeni_core.artifact.pipeline import Pipeline
-from comeni_core.plan.draft import (
-    DraftEdge,
-    DraftGraph,
-    DraftNode,
-    DraftParam,
-    DraftProvenance,
-    NodeSettled,
-    ParamSettled,
-    Settled,
-)
+from comeni_core.plan.draft import DraftEdge, DraftGraph, DraftNode, DraftParam
 from comeni_core.plan.tiers import Tier, ValueSource
-from mendel_resolver.materialise import goal_of, ir_of
+from support.drawn import DraftProvenance, NodeSettled, ParamSettled, Settled, goal_of, ir_of
 
 STAR = "nf-core/star/align@2.7.11b"
 SORT = "nf-core/samtools/sort@1.24"

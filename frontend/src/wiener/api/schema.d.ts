@@ -357,6 +357,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run_id}/results/fetch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Copy a finished run's results home again
+         * @description For a run on a cluster whose results did not all arrive: they are still there until the
+         *     run's working files are cleared.
+         */
+        post: operations["fetchResults"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/pipeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The pipeline file a run used
+         * @description The file itself: what ran, whatever its analysis has become since.
+         */
+        get: operations["readRunPipeline"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/manifest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The data a run read, and where each file went
+         * @description As it was when the run was sent, whatever the analysis holds now. A 404 for a run from before
+         *     0.0.5, which kept none.
+         */
+        get: operations["readRunManifest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run_id}/results.zip": {
         parameters: {
             query?: never;
@@ -393,6 +455,23 @@ export interface paths {
          *     (`..`, an absolute path, a link) is not served. `lab_id` scopes it as the list does.
          */
         get: operations["readResultFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/wiener/kinds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Wiener's kinds and their words */
+        get: operations["readWienerKinds"];
         put?: never;
         post?: never;
         delete?: never;
@@ -470,9 +549,8 @@ export interface paths {
         put?: never;
         /**
          * What a run would read in place and what it would copy, before it is sent
-         * @description Counted from the same paths the launcher would stage, each once, and only those inside the
-         *     data roots: the run is refused anyway if any other is named. The runner says which it reads
-         *     in place (`Runner.reads_in_place`).
+         * @description Counted from the files placement gives the run, each once; the runner says which it reads
+         *     in place (`Runner.reads_in_place`). Refused values are said by the submit's own checks.
          */
         post: operations["previewRunnerCopies"];
         delete?: never;
@@ -849,6 +927,11 @@ export interface components {
              */
             cannot: string[];
             /**
+             * Refusals
+             * @default []
+             */
+            refusals: components["schemas"]["RefusalView"][];
+            /**
              * Downloads
              * @default 0
              */
@@ -873,6 +956,81 @@ export interface components {
              * @default []
              */
             points: components["schemas"]["Point"][];
+        };
+        /**
+         * DataFile
+         * @description One file, where it is, and which bytes it held when it was read.
+         */
+        DataFile: {
+            /** At */
+            at: string;
+            /** Name */
+            name: string;
+            /**
+             * Folder
+             * @default
+             */
+            folder: string;
+            /**
+             * Size
+             * @default 0
+             */
+            size: number;
+            /**
+             * Stamp
+             * @default
+             */
+            stamp: string;
+        };
+        /**
+         * Dataset
+         * @description Everything an analysis reads, as it was when it was read.
+         */
+        "Dataset-Input": {
+            /**
+             * Samples
+             * @default []
+             */
+            samples: components["schemas"]["Sample-Input"][];
+            /**
+             * References
+             * @default []
+             */
+            references: components["schemas"]["Reference-Input"][];
+            /**
+             * Labels
+             * @default {}
+             */
+            labels: {
+                [key: string]: {
+                    [key: string]: string;
+                };
+            };
+        };
+        /**
+         * Dataset
+         * @description Everything an analysis reads, as it was when it was read.
+         */
+        "Dataset-Output": {
+            /**
+             * Samples
+             * @default []
+             */
+            samples: components["schemas"]["Sample-Output"][];
+            /**
+             * References
+             * @default []
+             */
+            references: components["schemas"]["Reference-Output"][];
+            /**
+             * Labels
+             * @default {}
+             */
+            labels: {
+                [key: string]: {
+                    [key: string]: string;
+                };
+            };
         };
         /** DayCount */
         DayCount: {
@@ -913,6 +1071,22 @@ export interface components {
             value: string;
             /** Facts */
             facts?: components["schemas"]["DecidedFact"][];
+        };
+        /**
+         * Delivered
+         * @description One file the run was given.
+         */
+        Delivered: {
+            /** At */
+            at: string;
+            /** Name */
+            name: string;
+            /** Param */
+            param: string;
+            /** Sample */
+            sample?: string | null;
+            /** Read At */
+            read_at: string;
         };
         /**
          * Designed
@@ -984,6 +1158,48 @@ export interface components {
             stream_id: string;
         };
         /**
+         * Fact
+         * @description One thing measured on one sample or reference.
+         */
+        "Fact-Input": {
+            /** Measurement */
+            measurement: string;
+            /** Value */
+            value?: number | boolean | string | null;
+            /** Undetermined */
+            undetermined?: string | null;
+            /** Evidence */
+            evidence?: {
+                [key: string]: unknown;
+            };
+            /** Coverage */
+            coverage?: ("head" | "all") | null;
+            /**
+             * Pieces
+             * @default []
+             */
+            pieces: string[];
+        };
+        /**
+         * Fact
+         * @description One thing measured on one sample or reference.
+         */
+        "Fact-Output": {
+            /** Measurement */
+            measurement: string;
+            /** Value */
+            value?: number | boolean | string | null;
+            /** Undetermined */
+            undetermined?: string | null;
+            /** Coverage */
+            coverage?: ("head" | "all") | null;
+            /**
+             * Pieces
+             * @default []
+             */
+            pieces: string[];
+        };
+        /**
          * FactColumnView
          * @description A samplesheet column each row states a fact in (#466).
          */
@@ -1038,6 +1254,30 @@ export interface components {
             /** Size */
             size: number;
         };
+        /** Homecoming */
+        Homecoming: {
+            /**
+             * State
+             * @default home
+             * @enum {string}
+             */
+            state: "away" | "home" | "incomplete";
+            /**
+             * Problem
+             * @default
+             */
+            problem: string;
+            /**
+             * Missing
+             * @default 0
+             */
+            missing: number;
+            /**
+             * Published
+             * @default 0
+             */
+            published: number;
+        };
         JsonValue: unknown;
         /**
          * Lane
@@ -1075,6 +1315,15 @@ export interface components {
             removed: {
                 [key: string]: number;
             };
+        };
+        /** Manifest */
+        Manifest: {
+            data?: components["schemas"]["Dataset-Output"] | null;
+            /**
+             * Delivered
+             * @default []
+             */
+            delivered: components["schemas"]["Delivered"][];
         };
         /**
          * MeasuredOut
@@ -1154,6 +1403,22 @@ export interface components {
             /** Says */
             readonly says: string;
         };
+        /**
+         * OutputKindView
+         * @description A kind of published file, as the Outputs tab files it.
+         */
+        OutputKindView: {
+            /** Kind */
+            kind: string;
+            /** Label */
+            label: string;
+            /** Plural */
+            plural: string;
+            /** Result */
+            result: boolean;
+            /** Feeds */
+            feeds: boolean;
+        };
         /** OverviewOut */
         OverviewOut: {
             /**
@@ -1171,6 +1436,15 @@ export interface components {
              * @default 0
              */
             steps_finished: number;
+        };
+        /** PhaseView */
+        PhaseView: {
+            phase: components["schemas"]["RunPhase"];
+            /** Words */
+            words: string;
+            tone: components["schemas"]["Tone"];
+            /** Ended */
+            ended: boolean;
         };
         /**
          * Pinned
@@ -1336,6 +1610,70 @@ export interface components {
             readonly says: string;
         };
         /**
+         * Reference
+         * @description A file of the whole study, such as a genome, with its type.
+         */
+        "Reference-Input": {
+            file: components["schemas"]["DataFile"];
+            /** Type Id */
+            type_id: string;
+            /**
+             * Origin
+             * @default you
+             * @enum {string}
+             */
+            origin: "you" | "ai";
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Facts
+             * @default []
+             */
+            facts: components["schemas"]["Fact-Input"][];
+            /**
+             * Measured
+             * @default true
+             */
+            measured: boolean;
+        };
+        /**
+         * Reference
+         * @description A file of the whole study, such as a genome, with its type.
+         */
+        "Reference-Output": {
+            file: components["schemas"]["DataFile"];
+            /** Type Id */
+            type_id: string;
+            /**
+             * Origin
+             * @default you
+             * @enum {string}
+             */
+            origin: "you" | "ai";
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Facts
+             * @default []
+             */
+            facts: components["schemas"]["Fact-Output"][];
+            /**
+             * Measured
+             * @default true
+             */
+            measured: boolean;
+        };
+        /**
+         * RefusalView
+         * @description Why a run with these values would be refused, by the checks its submit runs.
+         */
+        RefusalView: {
+            /** Code */
+            code: string;
+            /** Says */
+            says: string;
+        };
+        /**
          * ResultFile
          * @description One published file. Every field is read off the filesystem; nothing is inferred.
          */
@@ -1353,6 +1691,11 @@ export interface components {
              * @default false
              */
             viewable: boolean;
+            /**
+             * Kind
+             * @default other
+             */
+            kind: string;
         };
         /**
          * ResultsOut
@@ -1381,6 +1724,15 @@ export interface components {
             bytes: number;
             /** Published */
             published: boolean;
+            /**
+             * @default {
+             *       "state": "home",
+             *       "problem": "",
+             *       "missing": 0,
+             *       "published": 0
+             *     }
+             */
+            home: components["schemas"]["Homecoming"];
         };
         /** RunAccepted */
         RunAccepted: {
@@ -1417,6 +1769,8 @@ export interface components {
         };
         /**
          * RunPhase
+         * @description Where a run is. Each phase says whether it has ended, its words and its tone
+         *     (audit 4, X7); nothing else lists them.
          * @enum {string}
          */
         RunPhase: "queued" | "launching" | "running" | "succeeded" | "failed" | "cancelled" | "lost";
@@ -1462,8 +1816,8 @@ export interface components {
              * @default
              */
             analysis: string;
-            /** Pipeline Digest */
-            pipeline_digest?: string | null;
+            /** Run Identity */
+            run_identity?: string | null;
         };
         /**
          * RunRuleView
@@ -1486,6 +1840,22 @@ export interface components {
             /** Says */
             says: string;
         };
+        /**
+         * RunnerKindView
+         * @description A kind of place to run, as the settings form offers it.
+         */
+        RunnerKindView: {
+            /** Kind */
+            kind: string;
+            /** Label */
+            label: string;
+            /** Says */
+            says: string;
+            /** Remote */
+            remote: boolean;
+            /** Fields */
+            fields: string[];
+        };
         /** RunnerProblem */
         RunnerProblem: {
             /** Name */
@@ -1501,6 +1871,18 @@ export interface components {
             label: string;
             /** Kind */
             kind: string;
+            /** Kind Label */
+            kind_label: string;
+            /**
+             * Detail
+             * @default
+             */
+            detail: string;
+            /**
+             * How It Runs
+             * @default
+             */
+            how_it_runs: string;
             /** Remote */
             remote: boolean;
             /**
@@ -1523,6 +1905,11 @@ export interface components {
         };
         /** RunnersPage */
         RunnersPage: {
+            /**
+             * Default
+             * @default local
+             */
+            default: string;
             /** Runners */
             runners: components["schemas"]["RunnerView"][];
             /** Unusable */
@@ -1537,6 +1924,68 @@ export interface components {
             runs: components["schemas"]["RunRow"][];
             /** Total */
             total: number;
+        };
+        /**
+         * Sample
+         * @description One sample: its files, read 1 first, and what is known of it.
+         */
+        "Sample-Input": {
+            /** Files */
+            files: components["schemas"]["DataFile"][];
+            /** Name */
+            name: string;
+            /** Key */
+            key: string;
+            /**
+             * Outcome
+             * @default
+             */
+            outcome: string;
+            /** Type Id */
+            type_id?: string | null;
+            /**
+             * Facts
+             * @default []
+             */
+            facts: components["schemas"]["Fact-Input"][];
+            /**
+             * Left Out
+             * @default false
+             */
+            left_out: boolean;
+            /** Measured Under */
+            measured_under?: string | null;
+        };
+        /**
+         * Sample
+         * @description One sample: its files, read 1 first, and what is known of it.
+         */
+        "Sample-Output": {
+            /** Files */
+            files: components["schemas"]["DataFile"][];
+            /** Name */
+            name: string;
+            /** Key */
+            key: string;
+            /**
+             * Outcome
+             * @default
+             */
+            outcome: string;
+            /** Type Id */
+            type_id?: string | null;
+            /**
+             * Facts
+             * @default []
+             */
+            facts: components["schemas"]["Fact-Output"][];
+            /**
+             * Left Out
+             * @default false
+             */
+            left_out: boolean;
+            /** Measured Under */
+            measured_under?: string | null;
         };
         /**
          * Series
@@ -1649,6 +2098,20 @@ export interface components {
          * @enum {string}
          */
         Source: "default" | "installation" | "environment" | "reported";
+        /**
+         * SourceKindView
+         * @description A kind of cloud data, as the settings form offers it.
+         */
+        SourceKindView: {
+            /** Kind */
+            kind: string;
+            /** Label */
+            label: string;
+            /** Says */
+            says: string;
+            /** Fields */
+            fields: string[];
+        };
         /** SourceProblem */
         SourceProblem: {
             /** Name */
@@ -1664,6 +2127,8 @@ export interface components {
             label: string;
             /** Kind */
             kind: string;
+            /** Kind Label */
+            kind_label: string;
             /** Uri */
             uri: string;
             /** Checked At */
@@ -1709,6 +2174,7 @@ export interface components {
                     [key: string]: string;
                 }[] | components["schemas"]["Staged"];
             };
+            data?: components["schemas"]["Dataset-Input"] | null;
             /**
              * Executor
              * @default local
@@ -1817,6 +2283,12 @@ export interface components {
              */
             open: boolean;
         };
+        /**
+         * Tone
+         * @description How a phase looks: the browser keeps the one table from tone to colour.
+         * @enum {string}
+         */
+        Tone: "waiting" | "happening" | "done" | "wrong" | "stopped";
         /** Unsaved */
         Unsaved: {
             /** Record */
@@ -1843,6 +2315,17 @@ export interface components {
          * @enum {string}
          */
         Where: "installation" | "browser";
+        /** WienerKinds */
+        WienerKinds: {
+            /** Phases */
+            phases: components["schemas"]["PhaseView"][];
+            /** Runners */
+            runners: components["schemas"]["RunnerKindView"][];
+            /** Sources */
+            sources: components["schemas"]["SourceKindView"][];
+            /** Outputs */
+            outputs: components["schemas"]["OutputKindView"][];
+        };
         /**
          * Kind
          * @enum {string}
@@ -2415,6 +2898,99 @@ export interface operations {
             };
         };
     };
+    fetchResults: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Homecoming"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    readRunPipeline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    readRunManifest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Manifest"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     downloadResults: {
         parameters: {
             query?: never;
@@ -2474,6 +3050,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    readWienerKinds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WienerKinds"];
                 };
             };
         };

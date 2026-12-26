@@ -9,8 +9,9 @@ import { get as fromWiener } from "../../wiener/api/client";
 import { overAsked, progressOf, retryWhy, samplesOf, type ProcessRow, type RunNode, type Task } from "./model";
 import { Measured } from "./Measured";
 import { RunCanvas } from "./RunCanvas";
-import { bytes, seconds } from "./units";
-import { factsOf, useBuildCanvas, useRun, usePipelineSamples, type RunState } from "./useRuns";
+import { seconds } from "./units";
+import { factsOf, nameOfSample, useRun, useRunData, useRunDrawing, type RunState } from "./useRuns";
+import { GiB, bytes } from "../../format";
 
 type Machine = components["schemas"]["Machine"];
 
@@ -23,13 +24,16 @@ export function Overview({ draftId, runId, base, state, live, stop, where = "thi
 }) {
   const navigate = useNavigate();
   const run = useRun(runId);
-  const canvas = useBuildCanvas(draftId);
-  const samples = usePipelineSamples(draftId);
-  const facts = factsOf(canvas.data);
+  const { samples } = useRunData(runId, draftId);
+  const facts = factsOf(useRunDrawing(runId).data);  // the run's own steps
   const nodes = run.graph.data?.nodes ?? [];
   const rows = run.overview.data?.rows ?? [];
   const perSample = new Set(nodes.filter((n) => facts[n.id]?.perSample).map((n) => n.process));
-  const counted = samplesOf(rows, perSample, samples.length);
+  const drawing = useRunDrawing(runId);
+  const read = new Set((drawing.data?.graph.edges ?? []).map((e) => e.from_node));
+  const ends = new Set(nodes.filter((n) => facts[n.id]?.perSample && !read.has(n.id)
+    && !drawing.data?.steps.find((s) => s.id === n.id)?.measures).map((n) => n.process));
+  const counted = samplesOf(rows, perSample, samples.length, ends);
   const retried = useQuery({
     queryKey: ["retried-tasks", runId],
     queryFn: () => fromWiener<{ tasks: Task[]; total: number }>(`/api/runs/${runId}/tasks?retried_only=true&limit=20`),
@@ -109,12 +113,12 @@ export function Overview({ draftId, runId, base, state, live, stop, where = "thi
             items={[
               ...(failed.data?.tasks ?? []).map((t) => ({
                 key: `f${t.task_id}`, mark: "FAILED", tone: "needs-you" as const,
-                what: <><b>{nameOf(t.process)}</b>{t.tag ? ` · ${t.tag}` : ""} stopped{t.latest_exit != null ? ` (exit ${t.latest_exit})` : ""}.</>,
+                what: <><b>{nameOf(t.process)}</b>{t.tag ? ` · ${nameOfSample(samples, t.tag)}` : ""} stopped{t.latest_exit != null ? ` (exit ${t.latest_exit})` : ""}.</>,
                 to: stepLink(t.process),
               })),
               ...(retried.data?.tasks ?? []).map((t) => ({
                 key: `r${t.task_id}`, mark: "RETRIED", tone: "measured" as const,
-                what: <><b>{nameOf(t.process)}</b>{t.tag ? ` · ${t.tag}` : ""} {retryWhy(t, bytes)}.</>,
+                what: <><b>{nameOf(t.process)}</b>{t.tag ? ` · ${nameOfSample(samples, t.tag)}` : ""} {retryWhy(t, bytes)}.</>,
                 to: stepLink(t.process),
               })),
               ...overAsked(rows).map((m) => ({
@@ -130,7 +134,7 @@ export function Overview({ draftId, runId, base, state, live, stop, where = "thi
       </div>
       {/* What the run measured beside what it was built on (issue 465): a disagreement flags the
           decisions that rested on the estimate. */}
-      <Measured runId={runId} live={live} />
+      <Measured runId={runId} live={live} samples={samples} />
     </>
   );
 }
@@ -238,7 +242,6 @@ export function MachineCard({ runId, rows, live, nameOf, where = "this machine" 
   const tasks = curve("attempts in flight");
   const peak = (pts: { value: number }[]) => pts.reduce((n, p) => Math.max(n, p.value), 0);
   const last = (pts: { value: number }[]) => (pts.length ? pts[pts.length - 1].value : 0);
-  const gb = (b: number) => (b < 2 ** 30 ? `${Math.round(b / 2 ** 20)} MB` : `${(b / 2 ** 30).toFixed(b < 10 * 2 ** 30 ? 1 : 0)} GB`);
   const heaviest = [...rows].sort((x, y) => (y.memory_peak_bytes ?? 0) - (x.memory_peak_bytes ?? 0))[0];
   const longest = [...rows].sort((x, y) => (y.realtime_ms ?? 0) - (x.realtime_ms ?? 0))[0];
   const moved = (name: string) => {
@@ -264,20 +267,20 @@ export function MachineCard({ runId, rows, live, nameOf, where = "this machine" 
                    value={live ? `${last(cores)} reserved now${used.length ? ` · ${cpus(peak(used))} used at most` : ""}`
                      : `peak ${peak(cores)} reserved${used.length ? ` · ${cpus(peak(used))} used` : ""}`}
                    of={m ? `of ${m.cpus}` : ""} chart={chart(cores, m?.cpus ?? 0, used)} />
-            <Usage label="Memory reserved" value={live ? `${gb(last(memory))} now` : `peak ${gb(peak(memory))}`}
-                   of={m ? `of ${Math.round(m.memory_gb)} GB` : ""} chart={chart(memory, (m?.memory_gb ?? 0) * 2 ** 30)} />
+            <Usage label="Memory reserved" value={live ? `${bytes(last(memory))} now` : `peak ${bytes(peak(memory))}`}
+                   of={m ? `of ${bytes(m.memory_gb * GiB)}` : ""} chart={chart(memory, (m?.memory_gb ?? 0) * 2 ** 30)} />
             <dl data-testid="machine-run" className="m-0 grid grid-cols-2 gap-2">
               <Stat label={live ? "Tasks running" : "Tasks at once"} value={live ? String(last(tasks)) : `${peak(tasks)} at most`}
                     detail={`${rows.reduce((n, r) => n + r.done, 0)} finished in all`} />
               {heaviest?.memory_peak_bytes ? (
-                <Stat label="Most memory one task used" value={gb(heaviest.memory_peak_bytes)}
-                      detail={`${nameOf(heaviest.process)}${heaviest.memory_asked_bytes ? `, of ${gb(heaviest.memory_asked_bytes)} asked` : ""}`} />
+                <Stat label="Most memory one task used" value={bytes(heaviest.memory_peak_bytes)}
+                      detail={`${nameOf(heaviest.process)}${heaviest.memory_asked_bytes ? `, of ${bytes(heaviest.memory_asked_bytes)} asked` : ""}`} />
               ) : null}
               {longest?.realtime_ms ? (
                 <Stat label="Longest step" value={seconds(longest.realtime_ms)} detail={nameOf(longest.process)} />
               ) : null}
               {read + written > 0 && (
-                <Stat label="Data moved" value={`${gb(read)} read`} detail={`${gb(written)} written`} />
+                <Stat label="Data moved" value={`${bytes(read)} read`} detail={`${bytes(written)} written`} />
               )}
             </dl>
             {live && m && (

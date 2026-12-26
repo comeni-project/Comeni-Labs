@@ -15,7 +15,6 @@ from collections import defaultdict
 from comeni_core.artifact.digest import digest_of_bytes
 from comeni_core.artifact.pipeline import Pipeline
 from comeni_core.declared.registry import Registry
-from comeni_core.logic.when import matches
 from comeni_core.plan.decision import DecisionKind
 from comeni_core.spell.marks import ParamValue
 from pydantic import BaseModel, ConfigDict
@@ -175,7 +174,8 @@ def _narrowed(row: DecisionRow, existing: Decision, cases: list[Case],
     does not say so as one that never fires (MD0323). Only a fact a case can carry (`carried`,
     when given): a derived fact is never in a case, and is present when the build runs."""
     try:
-        reached = [case for case in cases if case.evidence and matches(row.when, _premises(case))]
+        reached = [case for case in cases
+                   if case.evidence and row.when.matches(_premises(case))]
     except (ValueError, TypeError):
         return row  # the judge names it
     tested = {fact for old in existing.rows for fact in old.when} - set(row.when)
@@ -185,7 +185,7 @@ def _narrowed(row: DecisionRow, existing: Decision, cases: list[Case],
     missing = [fact for fact in tested if reached and not any(fact in c.facts for c in reached)]
     if not missing:
         return row
-    return row.model_copy(update={"when": {**row.when, **dict.fromkeys(missing, "absent")}})
+    return row.model_copy(update={"when": row.when.extended(dict.fromkeys(missing, "absent"))})
 
 
 def table_with(target: DecisionTarget, existing: Decision | None, rows: list[DecisionRow],
@@ -213,7 +213,7 @@ def _first(table: Decision, case: Case) -> tuple[int, ParamValue] | None:
     premises = _premises(case)
     for index, row in enumerate(table.rows):
         gives, value = row.value(premises)
-        if gives and matches(row.when, premises):
+        if gives and row.when.matches(premises):
             return index, value
     return None
 
@@ -243,7 +243,7 @@ def judge(table: Decision, new: list[DecisionRow], cases: list[Case]) -> list[st
         for case in answers:
             try:
                 row.value(_premises(case))
-                matches(row.when, _premises(case))
+                row.when.matches(_premises(case))
             except (ValueError, TypeError) as exc:
                 return [f"row {n} cannot be evaluated: {exc}"]
     problems = []
@@ -269,7 +269,7 @@ def judge(table: Decision, new: list[DecisionRow], cases: list[Case]) -> list[st
                                  "change that row before a rule is learned" if index < start
                                  else f"the table would choose {value}"))
     for n, row in enumerate(table.rows[start:], start=1):
-        reached = [case for case in answers if matches(row.when, _premises(case))]
+        reached = [case for case in answers if row.when.matches(_premises(case))]
         if not reached:
             problems.append(f"row {n} matches none of the answers it was drafted from")
         elif not fired.get(start + n - 1):

@@ -13,8 +13,9 @@ from comeni_core.declared.measurement import Measurement
 from comeni_core.spell.marks import HumanParamValue
 from fastapi import APIRouter, HTTPException
 from mendel_authoring.decisions import ActorKind
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, computed_field
 
+from mendel_api.authoring.types import Purpose
 from mendel_api.db import session_scope
 from mendel_api.models import PipelineAuthoringSession
 from mendel_api.refusals import REFUSES
@@ -43,6 +44,15 @@ class AuthoringCallView(BaseModel):
     cleared: Literal["deleted", "retention"] | None = None
     reply_format: str | None = None
     at: datetime
+
+    @computed_field
+    @property
+    def purpose_words(self) -> str:
+        """What the call was for, in words; a purpose no longer declared reads as its id."""
+        try:
+            return Purpose(self.purpose).words
+        except ValueError:
+            return self.purpose
 """One event of the conversation as the page reads it: the record's event and its `seq`."""
 
 

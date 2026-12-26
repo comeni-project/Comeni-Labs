@@ -2,14 +2,10 @@
 measured is read from the analysis's data every time, so changing the data changes the facts,
 and what a person or the AI said still stands over them."""
 
+from comeni_core.data.fact import Fact
 from mendel_api.services.data.facts import derive
+from mendel_api_tests.data import sample
 from mendel_authoring.decisions import FactOrigin
-
-
-def sample(name, type_id="fastq.reads", left_out=False, **facts):
-    return {"name": name, "files": [], "outcome": "measured", "type_id": type_id,
-            "left_out": left_out,
-            "facts": [{"measurement": k, "value": v} for k, v in facts.items()]}
 
 
 def test_a_fact_every_kept_sample_agrees_on_is_measured():
@@ -87,9 +83,8 @@ def test_what_a_person_said_varies_stands_over_uniform_data():
 
 def test_a_measured_fact_keeps_what_measured_it():
     """Checkpoint B, I10: pipeline.yml says which measurer answered."""
-    s = sample("a")
-    s["facts"] = [{"measurement": "read_length", "value": 101,
-                   "pieces": ["fastq@1.1.0", "read_length@1.0.0"]}]
+    s = sample("a").model_copy(update={"facts": [Fact(
+        measurement="read_length", value=101, pieces=["fastq@1.1.0", "read_length@1.0.0"])]})
     facts, _ = derive([s])
     assert facts[0].pieces == ["fastq@1.1.0", "read_length@1.0.0"]
 
@@ -113,3 +108,18 @@ def test_a_said_fact_the_data_agrees_with_carries_nothing_beside_it():
     said = [FactDecision(subject="read_length", value=99, origin=FactOrigin.PERSON_SAID)]
     facts, _ = merge(said, [], [sample("a", read_length=99)])
     assert [f.measured for f in facts] == [None]
+
+
+def test_a_said_fact_keeps_what_each_sample_measured_when_they_differ():
+    """Audit 2, D4: 150 was said of samples measuring 101 and 50, and nothing was beside it."""
+    from mendel_api.services.data.facts import merge
+    from mendel_authoring.decisions import FactDecision
+
+    said = [FactDecision(subject="read_length", value=150, origin=FactOrigin.PERSON_SAID)]
+    facts, _ = merge(said, [], [sample("a", read_length=101), sample("b", read_length=50)])
+    assert [(f.value, f.measured) for f in facts] == [(150, [101, 50])]
+    facts, _ = merge(said, [], [sample("a", read_length=150), sample("b", read_length=50)])
+    assert [(f.value, f.measured) for f in facts] == [(150, [150, 50])]
+    # One sample measured it, and the other could not be read for it.
+    facts, _ = merge(said, [], [sample("a", read_length=50), sample("b")])
+    assert [f.measured for f in facts] == [50]

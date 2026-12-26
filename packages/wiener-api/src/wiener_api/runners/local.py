@@ -6,6 +6,7 @@ from typing import ClassVar
 
 from wiener_api.models import Run
 from wiener_api.runners.base import Runner
+from wiener_api.runners.destination import InPlace
 
 
 def resource_limits() -> str:
@@ -32,7 +33,15 @@ class LocalRunner(Runner):
     own folder under its sample's name, and any other path is read in place."""
 
     kind: ClassVar[str] = "local"
+    kind_label: ClassVar[str] = "This machine"
+    remote: ClassVar[bool] = False
     console_shell: ClassVar[bool] = True
+
+    def detail(self) -> str:
+        return ""
+
+    def how_it_runs(self) -> str:
+        return "Every step runs here."
 
     def __init__(self, name: str = "local", label: str = "This machine"):
         super().__init__(name, label)
@@ -56,27 +65,8 @@ class LocalRunner(Runner):
         return None
 
     def source_environment(self, sources: list) -> dict[str, str]:
-        env: dict[str, str] = {}
-        for s in sources:
-            c = s.config
-            if s.kind == "s3":
-                env.update(AWS_ACCESS_KEY_ID=c.access_key_id,
-                           AWS_SECRET_ACCESS_KEY=c.secret_access_key.get_secret_value(),
-                           AWS_DEFAULT_REGION=c.region)
-            elif s.kind == "azure":
-                env.update(AZURE_STORAGE_ACCOUNT_NAME=c.storage_account,
-                           AZURE_STORAGE_ACCOUNT_KEY=c.storage_account_key.get_secret_value())
-        return env
+        """Each source's own keys (`DataSource.environment`)."""
+        return {key: value for s in sources for key, value in s.environment().items()}
 
-    def place_file(self, run: Run, path: str, key: str) -> str:
-        return path
-
-    def place_sample(self, run: Run, path: str, key: str, workdir: Path) -> None:
-        link = workdir / key
-        link.parent.mkdir(parents=True, exist_ok=True)
-        link.symlink_to(path)
-
-    def sample_folder(self, run: Run, name: str, workdir: Path) -> str:
-        folder = workdir / name
-        folder.mkdir(parents=True, exist_ok=True)
-        return str(folder)
+    def destination(self, run: Run, workdir: Path, sources=None) -> InPlace:
+        return InPlace(self, run, workdir, sources)

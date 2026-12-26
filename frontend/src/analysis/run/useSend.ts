@@ -44,7 +44,7 @@ export function useSend(draftId: string, { name = "", keep = false, runner = "lo
       const stored = await upload<ArtifactStored>("/api/artifacts", "bundle", archive,
                                                   `pipeline-${draftId}.zip`, { ...(name ? { name } : {}), analysis: draftId });
       return await toWiener<RunAccepted>("/api/runs", {
-        artifact_id: stored.artifact_id, params: answered.params, runner,
+        artifact_id: stored.artifact_id, params: answered.params, data: answered.data, runner,
       });
     },
     onSuccess: () => {

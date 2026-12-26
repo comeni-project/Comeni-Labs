@@ -11,6 +11,7 @@ machine's Docker socket (tried 2026-12-19).
 from pathlib import Path
 
 from comeni_core.artifact.pipeline import Pipeline
+from comeni_core.spell.directives import NEXTFLOW_RUN
 
 from mendel_compiler.emit import test_profile_missing
 
@@ -18,7 +19,7 @@ FILENAME = "run.sh"
 PARAMS = "params.json"
 """The inputs a download answers by itself, beside the script when there are any."""
 
-IMAGE = ("nextflow/nextflow:26.10.2"
+IMAGE = (f"nextflow/nextflow:{NEXTFLOW_RUN}"
          "@sha256:8faf5c1ca30ed1f50d3802d365f07cf328765eccabcb288c575b87adaf50915d")
 """The Nextflow Comeni's own runs use (`NXF_VER` in the Dockerfile), by digest. Published for
 amd64 only."""

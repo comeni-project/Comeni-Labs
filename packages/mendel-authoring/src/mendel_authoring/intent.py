@@ -53,7 +53,7 @@ def read_edit(
 ) -> list[Reading]:
     """What `before` → `after` means. Layout-only edits mean nothing and return `[]`.
 
-    `sites` is where the plan chose each step's tool (a `Blueprint`'s `sites`); a step the plan
+    `sites` is where the plan chose each step's tool (a `Build`'s `sites`); a step the plan
     did not place is read at its output.
 
     - a step removed whose output nothing reads: that output is no longer wanted;

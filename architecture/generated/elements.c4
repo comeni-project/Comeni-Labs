@@ -30,7 +30,7 @@ model {
             color mendel
           }
           metadata {
-            modules 'comeni_ai.client, comeni_ai.formats, comeni_ai.tool_policy, comeni_ai.chat'
+            modules 'comeni_ai.client, comeni_ai.formats, comeni_ai.dialects, comeni_ai.tool_policy, comeni_ai.chat'
           }
         }
         choices = component 'Closed choices' {
@@ -123,6 +123,27 @@ model {
           }
           metadata {
             modules 'comeni_core.artifact, comeni_core.registry_manifest'
+          }
+        }
+        identity = component 'Identity' {
+          #crosscutting
+          description 'What makes a thing that thing - one digest over every field, saying what it is of.'
+          technology 'Component · Python'
+          style {
+            color shared
+          }
+          metadata {
+            modules 'comeni_core.identity'
+          }
+        }
+        data = component 'An analysis\'s data' {
+          description 'Files, samples and the dataset they make, each with one identity, and the safe key tools are given.'
+          technology 'Component · Python'
+          style {
+            color shared
+          }
+          metadata {
+            modules 'comeni_core.data'
           }
         }
         archive = component 'Download archive' {
@@ -285,7 +306,7 @@ model {
             color mendel
           }
           metadata {
-            modules 'comeni_inspect.run, comeni_inspect.measure_cli'
+            modules 'comeni_inspect.run, comeni_inspect.measure_cli, comeni_inspect.launch'
           }
         }
         harness = component 'Test harness' {
@@ -317,7 +338,7 @@ model {
             color shared
           }
           metadata {
-            modules 'comeni_report.facts, comeni_report.wording'
+            modules 'comeni_report.facts, comeni_report.wording, comeni_report.text'
           }
         }
         sections = component 'Sections' {
@@ -439,7 +460,7 @@ model {
             color mendel
           }
           metadata {
-            modules 'mendel_authoring.blueprint, mendel_authoring.diff, mendel_authoring.brief'
+            modules 'mendel_authoring.drawing, mendel_authoring.diff, mendel_authoring.brief'
           }
         }
         reviews = component 'Reviews' {
@@ -470,7 +491,7 @@ model {
             color mendel
           }
           metadata {
-            modules 'mendel_compiler.emit, mendel_compiler.groovy, mendel_compiler.sheet, mendel_compiler.inputs, mendel_compiler.groovy_lookup, mendel_compiler.measure_module, mendel_compiler.staging, mendel_compiler.layout'
+            modules 'mendel_compiler.emit, mendel_compiler.emission, mendel_compiler.groovy, mendel_compiler.sheet, mendel_compiler.inputs, mendel_compiler.groovy_lookup, mendel_compiler.measure_module, mendel_compiler.staging, mendel_compiler.layout'
           }
         }
         gates = component 'Gates' {
@@ -714,14 +735,14 @@ model {
             modules 'mendel_resolver.layers'
           }
         }
-        drawn = component 'Drawn graphs' {
-          description 'Reads a graph a person or the agent drew back into a goal, and checks it.'
+        drawn = component 'Checking a graph' {
+          description 'Checks a graph a person or the agent drew against the registry, as advice.'
           technology 'Component · Python'
           style {
             color mendel
           }
           metadata {
-            modules 'mendel_resolver.materialise, mendel_resolver.validate'
+            modules 'mendel_resolver.validate'
           }
         }
         diff = component 'Pipeline differences' {
@@ -918,7 +939,7 @@ model {
             color shared
           }
           metadata {
-            modules 'frontend/src/ui'
+            modules 'frontend/src/ui, frontend/src/format.ts, frontend/src/kinds.ts'
           }
         }
         test_support = component 'Test setup' {
@@ -929,7 +950,7 @@ model {
             color shared
           }
           metadata {
-            modules 'frontend/src/setupTests.ts'
+            modules 'frontend/src/setupTests.ts, frontend/src/testing'
           }
         }
       }
@@ -949,7 +970,7 @@ model {
             color mendel
           }
           metadata {
-            modules 'mendel_agent.builder, mendel_agent.tools, mendel_agent.read, mendel_agent.change, mendel_agent.build, mendel_agent.data, mendel_agent.draft, mendel_agent.ask, mendel_agent.console, mendel_agent.direct, mendel_agent.chat, mendel_agent.loop, mendel_agent.view, mendel_agent.hook, mendel_agent.routes'
+            modules 'mendel_agent.builder, mendel_agent.families, mendel_agent.tools, mendel_agent.read, mendel_agent.change, mendel_agent.build, mendel_agent.data, mendel_agent.draft, mendel_agent.ask, mendel_agent.console, mendel_agent.direct, mendel_agent.chat, mendel_agent.loop, mendel_agent.view, mendel_agent.hook, mendel_agent.routes'
           }
         }
         forge_agent = component 'Forge agent' {
@@ -1020,7 +1041,7 @@ model {
             color mendel
           }
           metadata {
-            modules 'mendel_api.routes.authoring, mendel_api.services.drafts, mendel_api.services.imported, mendel_api.services.decisions, mendel_api.services.changes, mendel_api.services.draft_mutations, mendel_api.services.authoring_decisions, mendel_api.services.authoring_canvas, mendel_api.services.blueprint, mendel_api.services.compare, mendel_api.services.gaps, mendel_api.services.explain, mendel_api.services.deletion, mendel_api.decision_models, mendel_api.authoring'
+            modules 'mendel_api.routes.authoring, mendel_api.services.drafts, mendel_api.services.imported, mendel_api.services.decisions, mendel_api.services.changes, mendel_api.services.change_kinds, mendel_api.services.draft_mutations, mendel_api.services.authoring_decisions, mendel_api.services.authoring_canvas, mendel_api.services.blueprint, mendel_api.services.gaps, mendel_api.services.explain, mendel_api.services.deletion, mendel_api.decision_models, mendel_api.authoring'
           }
         }
         pipeline_build = component 'Pipeline build' {
@@ -1030,7 +1051,7 @@ model {
             color mendel
           }
           metadata {
-            modules 'mendel_api.routes.build, mendel_api.services.build, mendel_api.services.validate, mendel_api.services.candidates, mendel_api.services.bundle, mendel_api.services.download, mendel_api.routes.download, mendel_api.services.lookup, mendel_api.services.module_page'
+            modules 'mendel_api.routes.build, mendel_api.services.build, mendel_api.services.validate, mendel_api.services.candidates, mendel_api.services.builds, mendel_api.services.bundle, mendel_api.services.download, mendel_api.routes.download, mendel_api.services.lookup, mendel_api.services.module_page'
           }
         }
         data = component 'Your data' {
@@ -1070,7 +1091,7 @@ model {
             color forge
           }
           metadata {
-            modules 'mendel_api.routes.registry, mendel_api.services.registry, mendel_api.services.declared, mendel_api.services.registry_choices, mendel_api.services.registry_releases, mendel_api.services.registry_trust, mendel_api.services.github_releases'
+            modules 'mendel_api.routes.registry, mendel_api.routes.kinds, mendel_api.services.registry, mendel_api.services.declared, mendel_api.services.registry_choices, mendel_api.services.registry_releases, mendel_api.services.registry_trust, mendel_api.services.github_releases'
           }
         }
         rules_learning = component 'Rules learning' {
@@ -1196,7 +1217,7 @@ model {
             color wiener
           }
           metadata {
-            modules 'wiener_api.routes.runs, wiener_api.services.verbs, wiener_api.services.deletion, wiener_api.services.measured, wiener_api.services.results_zip'
+            modules 'wiener_api.routes.runs, wiener_api.routes.kinds, wiener_api.outputs, wiener_api.services.verbs, wiener_api.services.deletion, wiener_api.services.measured, wiener_api.services.results_zip, wiener_api.services.manifest'
           }
         }
         live_stream = component 'Live stream' {
@@ -1226,7 +1247,7 @@ model {
             color wiener
           }
           metadata {
-            modules 'wiener_api.services.launcher, wiener_api.worker'
+            modules 'wiener_api.services.launcher, wiener_api.services.admission, wiener_api.worker, wiener_api.demo'
           }
         }
         runners = component 'Runners' {
@@ -1246,7 +1267,7 @@ model {
             color wiener
           }
           metadata {
-            modules 'wiener_api.sources, wiener_api.routes.sources'
+            modules 'wiener_api.sources, wiener_api.keys, wiener_api.routes.sources'
           }
         }
         terminals = component 'Terminals' {

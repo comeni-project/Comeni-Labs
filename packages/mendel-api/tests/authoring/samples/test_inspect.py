@@ -4,6 +4,7 @@ import gzip
 import subprocess
 import sys
 
+from comeni_inspect import launch as launch_module
 from mendel_api.services import inspect, registry
 from support.paths import ROOT as REPOSITORY_ROOT
 
@@ -124,14 +125,14 @@ def test_the_child_gets_no_secrets_and_no_preexec(monkeypatch):
     """Review of #134: the child ran with the API's whole environment (database URL, model keys,
     WIENER_API_TOKEN), and `preexec_fn` is unsafe from the thread pool the route calls it from."""
     seen = {}
-    real = inspect.subprocess.run
+    real = launch_module.subprocess.run
 
     def spy(command, **kwargs):
         seen.update(kwargs, command=command)
         return real(command, **kwargs)
 
     monkeypatch.setenv("WIENER_API_TOKEN", "secret-token")
-    monkeypatch.setattr(inspect.subprocess, "run", spy)
+    monkeypatch.setattr(launch_module.subprocess, "run", spy)
     got = inspect.inspect_sample(_files("few"), registry.stack())
     assert got.outcome == "measured"
     assert "preexec_fn" not in seen
@@ -204,7 +205,7 @@ def test_inspections_run_at_most_a_few_at_once(monkeypatch):
             running[0] -= 1
         raise OSError("not really started")
 
-    monkeypatch.setattr(inspect.subprocess, "run", slow)
+    monkeypatch.setattr(launch_module.subprocess, "run", slow)
     request = inspect.wire.Request.model_validate(
         {
             "format": {"id": "f", "version": "1.0.0", "path": "/x"},

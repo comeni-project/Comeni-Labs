@@ -93,6 +93,15 @@ class Grammar:
 class PieceKind(Protocol):
     name: KindName
     grammar: Grammar
+    work: str
+    """What it takes to make one: `tool` or `measuring` (`mendel_api.services.forge.work`)."""
+    pairs_with: frozenset[KindName]
+    """The kinds a piece of it connects to without a shared port: a codec opens every format."""
+
+    def matches(self, declaration: dict) -> bool:
+        """Whether a declaration in its file is one of its pieces (a `measurer.yml` holds a code
+        measurer only when it is `by: code`)."""
+        ...
 
     def signature(self, values: dict[str, JsonValue]) -> Signature: ...
 

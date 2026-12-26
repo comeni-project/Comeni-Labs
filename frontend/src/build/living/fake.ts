@@ -1,4 +1,5 @@
 import type { AuthoringSession, Step } from "../../api/types";
+import TOOLS from "../../testing/tool-families.json";
 
 /** A static session carrying **every state the agent's thread can be in** — the page to look at
  * without a server, and what the browser check compares.
@@ -7,6 +8,12 @@ import type { AuthoringSession, Step } from "../../api/types";
  * a question asked, a refusal, and a turn still working. Shaped by the generated types, so a
  * server change this page cannot draw fails `tsc` here as well as in the live path.
  */
+
+/** Each tool's family as the agents' toolsets say it, recorded (`testing/tool-families.json`, held
+ *  to them by a test), so this page sums a turn up as the live one does. */
+const toolFacts = (name: string) =>
+  (TOOLS as Record<string, { family: { name: string; one: string; many: string }; writes: boolean }>)[name]
+  ?? { family: { name: "other", one: "used a tool", many: "used {n} tools" }, writes: false };
 
 const at = (minute: number) => `2026-09-13T10:${String(minute).padStart(2, "0")}:00+00:00`;
 
@@ -42,7 +49,7 @@ function eventsOf(turns: ScriptTurn[]): AuthoringSession["events"] {
       if (b.kind === "tool") {
         const note = { label: b.label, doing: b.label, ...(b.node ? { node: b.node } : {}) };
         out.push({ seq: seq++, at: t.at, kind: "tool_call", turn: t.seq, call_id: b.id, name: b.name ?? "",
-                   arguments: {}, note });
+                   arguments: {}, note, ...toolFacts(b.name ?? "") });
         if (!b.running) {
           out.push({ seq: seq++, at: t.at, kind: "tool_result", turn: t.seq, call_id: b.id, name: b.name ?? "",
                      ok: b.ok ?? true, view: null, refusal: b.ok === false ? (b.summary || null) : null, note });
@@ -141,6 +148,12 @@ export const FAKE_SESSION = {
 const port = (name: string, type_id: string, side: "in" | "out", states: string[] = [], gathers = false) =>
   ({ name, type_id, side, met: true, states, gathers });
 
+/** A step's card groups as the server sends them (`StepView.groups`), for the fixture. */
+export const groupsOf = (names: Partial<Record<"open" | "optional" | "measured" | "read" | "settled", string[]>>) =>
+  ([["open", "Needs you"], ["optional", "Optional to answer"], ["measured", "Measured"],
+    ["read", "Read from your data by the AI"], ["settled", "Settled by a rule"]] as const)
+    .map(([standing, heading]) => ({ standing, heading, names: names[standing] ?? [] }));
+
 /** Ports for the fixture's steps, in the drawn view's shape. */
 export const FAKE_STEPS = {
   star_genomegenerate: { id: "star_genomegenerate", process: "STAR_GENOMEGENERATE", contract_id: INDEX,
@@ -153,12 +166,13 @@ export const FAKE_STEPS = {
   star_align: { id: "star_align", process: "STAR_ALIGN", contract_id: ALIGN, tier: 3, runs: "per_item", reason: "",
     settings: [
       { name: "sjdbOverhang", value: "150", via: "ext", tier: 3, reason: "Read length is 151 bp, measured from your files, minus one.",
-        because: "", axis_reason: "", optional: false, evidence: "measured", premise: ["read_length = 151"] },
+        because: "", axis_reason: "", optional: false, evidence: "measured", premise: ["read_length = 151"],
+        standing: "measured" as const },
       { name: "outSAMtype", value: "BAM Unsorted", via: "ext", tier: 1, reason: "The next step sorts, so sorting here would be done twice.",
-        because: "", axis_reason: "", optional: false, premise: [] },
+        because: "", axis_reason: "", optional: false, premise: [], standing: "settled" as const },
       { name: "twopassMode", value: "None", via: "ext", tier: 2, reason: "nf-core's default for this module.",
-        because: "", axis_reason: "", optional: false, premise: [] },
-    ], ports: [port("reads", "fastq.reads", "in", ["trimmed"]),
+        because: "", axis_reason: "", optional: false, premise: [], standing: "settled" as const },
+    ], groups: groupsOf({ measured: ["sjdbOverhang"], settled: ["outSAMtype", "twopassMode"] }), ports: [port("reads", "fastq.reads", "in", ["trimmed"]),
       port("index", "genome.index.star", "in"), port("bam", "alignment.bam", "out")] },
   samtools_sort: { id: "samtools_sort", process: "SAMTOOLS_SORT", contract_id: SORT, tier: 2, runs: "per_item",
     reason: "", settings: [], ports: [port("bam", "alignment.bam", "in"),

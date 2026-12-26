@@ -64,18 +64,6 @@ def test_looks_right_marks_every_choice_reviewed(built):
     assert choices and all(c["reviewed"] is True for c in choices)
 
 
-def test_a_pipeline_drawn_by_hand_records_no_ai_choices(clean):
-    client = TestClient(create_app())
-    draft = client.post("/api/pipeline/drafts", json={"name": "by hand", "graph": {
-        "nodes": [{"id": "fastqc", "contract_id": "nf-core/fastqc@0.12.1", "params": []}],
-        "edges": []}})
-    assert draft.status_code in (200, 201), draft.text
-    kept = client.post(f"/api/pipeline/drafts/{draft.json()['id']}/keep")
-    assert kept.status_code == 200, kept.text
-    with open(kept.json()["path"]) as f:
-        assert "ai_choices" not in yaml.safe_load(f)
-
-
 def _reply(message):
     return AgentReply(text=message)
 

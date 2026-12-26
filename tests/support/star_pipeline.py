@@ -2,7 +2,8 @@
 
 from comeni_core.artifact.pipeline import Pipeline
 from comeni_core.plan.draft import DraftChannel, DraftEdge, DraftGraph, DraftNode
-from mendel_resolver.materialise import goal_of, ir_of
+
+from support.drawn import goal_of, ir_of
 
 STAR = "nf-core/star/align@2.7.11b"
 GENOME = "nf-core/star/genomegenerate@2.7.11b"

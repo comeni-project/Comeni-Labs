@@ -54,8 +54,15 @@ class AzureBlobStore(ObjectStore):
                 self._client.upload_blob(self._key(key), data, overwrite=True)
         self._call("write", run)
 
-    def exists(self, key: str) -> bool:
-        return self._call("read", lambda: self._client.get_blob_client(self._key(key)).exists())
+    def size(self, key: str) -> int | None:
+        from azure.core.exceptions import ResourceNotFoundError
+
+        def run() -> int | None:
+            try:
+                return self._client.get_blob_client(self._key(key)).get_blob_properties().size
+            except ResourceNotFoundError:
+                return None
+        return self._call("read", run)
 
     def delete(self, prefix: str) -> int:
         target = self._key(prefix)

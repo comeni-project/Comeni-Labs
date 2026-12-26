@@ -3338,6 +3338,35 @@ MD0348:
     row (#466). A join by sample expects one item per sample on each side and would pair the
     other input with only one of those results.
 
+MD0349:
+  emitted_by: core
+  concern: routing
+  says: "a choice you or the AI made has no effect on this pipeline"
+  fires_on: [build]
+  refuses: false
+  fix: |
+    Read why beside the choice. Usually the step it was for is no longer needed: withdraw the
+    choice, or ask for the result that step makes.
+  explanation: |
+    **A choice is never dropped in silence.** Until 0.0.5 a value a person set could be lost on its
+    way to the saved pipeline while the screen still showed it. Every value, tool, exclusion and
+    connection chosen is now looked for in the finished pipeline, and one that is not there is named
+    with the reason. It stops nothing, because a choice for a step that went away is harmless, and
+    it applies again if the step comes back.
+MD0350:
+  emitted_by: core
+  concern: routing
+  says: "a `when` comparison does not compare a number"
+  fires_on: [build, upgrade]
+  refuses: true
+  fix: |
+    Compare a number (`">= 70"`), or test a value with equality or `{in: [...]}`. The message names
+    the file, the decision and the fact.
+  explanation: |
+    A comparison such as `">= 70"` orders numbers. `"< beta"` looked like one and was read three
+    ways: as a text comparison, as equality and as an error, depending on which part of the engine
+    read it. A condition is now read once, when its file loads, and a comparison of anything but a
+    number is refused there, before any build.
 MD0501:
   emitted_by: resolver
   concern: validation
@@ -4061,6 +4090,20 @@ MI0235:
     In *Ask first*, a turn that wants to change the pipeline stops and waits for you to allow or
     deny the changes. Only a turn that is waiting can be allowed or denied, once.
 
+MI0236:
+  emitted_by: api
+  concern: settings
+  says: "that is not a provider whose models can be listed here"
+  fires_on: [settings]
+  refuses: true
+  fix: |
+    Choose one of the providers Settings → Models offers. A subscription's models are listed
+    through its sign-in, not by asking a server.
+  explanation: |
+    Model discovery asks a provider's server which models it holds. Only a provider Comeni
+    offers can be asked, in the way that provider answers, and a subscription has no server to
+    ask.
+
 MI0300:
   emitted_by: api
   concern: settings
@@ -4239,3 +4282,68 @@ MW0108:
     into the run's folder under its sample's name. A cloud object cannot be renamed without being
     copied, and cloud data is read in place (#516). So the files must already be named so, in one
     folder that holds nothing else the pattern would also read.
+MW0109:
+  emitted_by: wiener-api
+  concern: pipeline-file
+  says: "the files that would run are not the ones the pipeline was saved with"
+  fires_on: [run]
+  refuses: true
+  fix: |
+    Save the pipeline again and run that. If you changed a tool's code on purpose, put the change in
+    the registry, where it has a version of its own.
+  explanation: |
+    A saved `pipeline.yml` carries the identity of everything that runs: the workflow, its config
+    and the code of every tool (`emitted.runs`). It is worked out again from the files when they
+    arrive and before they start. Until 0.0.5 nothing compared them, so altered tool code ran under
+    the name of the pipeline that had been reviewed.
+MW0110:
+  emitted_by: wiener-api
+  concern: storage
+  says: "a file this run would read is not the one that was measured"
+  fires_on: [run]
+  refuses: true
+  fix: |
+    Press **Read again** on the analysis's Data page, look at what changed, and run it again.
+  explanation: |
+    Every file is stamped when it is read: its size and the time it was last written, or a bucket's
+    ETag. Before a run starts the stamps are compared. A file that changed since would be analysed
+    with facts measured on the old one, such as its read length.
+MW0111:
+  emitted_by: wiener-api
+  concern: storage
+  says: "a run could not be started"
+  fires_on: [run]
+  refuses: true
+  fix: |
+    Read the reason on the run's page. Where it names the place the run was sent to, check that place
+    in Settings → Running, then run it again.
+  explanation: |
+    Something failed before Nextflow started, such as an upload or a connection. The run ends as
+    failed with the reason, and whatever had been sent is deleted. Until 0.0.5 it stayed *queued*, and
+    started by itself when the service was next restarted.
+MW0112:
+  emitted_by: wiener-api
+  concern: storage
+  says: "Nextflow stopped without saying how the run ended"
+  fires_on: [run]
+  refuses: false
+  fix: |
+    Open the run's Console: the last lines say what Nextflow or the connection to the cluster reported.
+  explanation: |
+    Nextflow reports a run's start and end. When its process ends and neither arrives within fifteen
+    seconds, it died first: the config could not be read, the cluster could not be reached, or it was
+    killed. Until 0.0.5 such a run read *launching* for good.
+MW0113:
+  emitted_by: wiener-api
+  concern: storage
+  says: "a run names a file Comeni cannot place"
+  fires_on: [run]
+  refuses: true
+  fix: |
+    Give the file by its full path on this machine (`/data/…`), or as an object in a configured
+    cloud source (`s3://…`, `az://…`), and send the run again.
+  explanation: |
+    A run reads a file from a place Comeni can deliver it from: a full path under the data
+    folders, or a cloud source it was given keys for. A home folder (`~`), a path that climbs out
+    (`..`) or another kind of address (`gs://`, `http://`) names no such place, so the run is
+    refused before it starts rather than failing inside Nextflow.

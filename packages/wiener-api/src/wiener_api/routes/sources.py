@@ -18,6 +18,8 @@ class SourceView(BaseModel):
     name: str
     label: str
     kind: str
+    kind_label: str
+    """The kind as a person reads it: *Amazon S3*."""
     uri: str
     """Its root, e.g. `s3://lab-bucket/runs/`: every folder it offers starts with it."""
     checked_at: datetime | None = None
@@ -50,7 +52,8 @@ def _checks() -> dict:
 def list_sources() -> SourcesPage:
     built, checks = sources.of_installation(), _checks()
     return SourcesPage(
-        sources=[SourceView(name=s.name, label=s.label, kind=s.kind, uri=s.uri_root,
+        sources=[SourceView(name=s.name, label=s.label, kind=s.kind, kind_label=s.kind_label,
+                            uri=s.uri_root,
                             checked_at=checks.get(f"source:{s.name}", (None, []))[0],
                             problems=checks.get(f"source:{s.name}", (None, []))[1])
                  for _, s in sorted(built.sources.items())],

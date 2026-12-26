@@ -11,7 +11,7 @@ import { useBuildCanvas } from "../run/useRuns";
 import { allFiles } from "./files";
 import { Standards } from "./Standards";
 import type { AnalysisData } from "./types";
-import { bytes } from "./values";
+import { bytes } from "../../format";
 
 type Reader = components["schemas"]["Reader"];
 type File = components["schemas"]["FilesPage"]["files"][number];

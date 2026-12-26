@@ -13,16 +13,17 @@ from typing import NamedTuple
 
 import yaml
 from comeni_core import yaml_strict
+from comeni_core.artifact.bundle import Bundle
 from comeni_core.artifact.pipeline import Pipeline
 from comeni_core.plan.draft import DraftGraph
-from mendel_compiler import pipeline_file, staging
-from mendel_resolver.measure_steps import steps_for
+from mendel_compiler import pipeline_file
+from mendel_compiler.emission import emitted
 from pydantic import ValidationError
 
 from mendel_api import agent_hook
 from mendel_api.db import session_scope
-from mendel_api.models import PipelineAuthoringSession, PipelineDraft
-from mendel_api.services import decisions, drafts, registry
+from mendel_api.models import PipelineDraft
+from mendel_api.services import builds, decisions, drafts, registry
 
 LIMIT = 2 * 1024 * 1024
 """The largest file taken, in characters: far above any real pipeline file."""
@@ -70,14 +71,11 @@ def _name(pipeline: Pipeline, given: str) -> str:
 
 def _rebuilt(draft_id: str, session_id: str, who: str) -> tuple[Pipeline | None, str]:
     """The decisions built once, as the builder builds them, and why not if they do not."""
-    from mendel_authoring.blueprint import Blueprint
-
     view = agent_hook.agent().rebuilt_view(draft_id, session_id, who)
-    with session_scope() as db:
-        row = db.get(PipelineAuthoringSession, session_id)
-        if view.unbuilt or not row.blueprint:
-            return None, view.unbuilt or "nothing is built"
-        return Blueprint.model_validate(row.blueprint).pipeline, ""
+    build = builds.current(draft_id)
+    if view.unbuilt or build is None:
+        return None, view.unbuilt or "nothing is built"
+    return build.pipeline, ""
 
 
 def _keep(draft_id: str, text: str, saved: Pipeline) -> None:
@@ -87,15 +85,19 @@ def _keep(draft_id: str, text: str, saved: Pipeline) -> None:
     out = drafts._output_root() / draft_id
     out.mkdir(parents=True, exist_ok=True)
     (out / pipeline_file.FILENAME).write_text(text)
-    staging.stage(saved, stack.modules, out, measuring=steps_for(stack.inspection, stack.registry))
+    drafts.stage_modules(saved, stack, out)
+    for name, text in emitted(saved).items():
+        (out / name).write_text(text)
     with session_scope() as db:
         graph = DraftGraph.model_validate(db.get(PipelineDraft, draft_id).graph)
-    drafts._record_kept(draft_id, drafts.fingerprint(graph), saved.content_digest())
+        build = builds.stored(db.get(PipelineDraft, draft_id))
+    drafts._record_kept(draft_id, drafts.fingerprint(graph), build.identity,
+                        saved.content_digest(), Bundle.in_directory(out).identity)
 
 
 def open_file(text: str, *, name: str = "", who: str) -> Imported:
     saved = parse(text)
-    draft_id = drafts.create(DraftGraph(), _name(saved, name), who)
+    draft_id = drafts.create(_name(saved, name), who)
     session_id = agent_hook.agent().start_session(draft_id, who)
     decisions.import_goal(draft_id, saved.goal, who=who, keep_authors=True)
     rebuilt, unbuilt = _rebuilt(draft_id, session_id, who)

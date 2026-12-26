@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { Step } from "../../api/types";
 import { COLLECT_CHANNELS, COLLECT_SESSION, COLLECT_STEPS, FAKE_CHANNELS, FAKE_SESSION, FAKE_STEPS } from "./fake";
 import { LivingCanvas } from "./LivingCanvas";
+import { served } from "../../testing/served";
 
 /** The canvas as the *Build* and *Question* boards draw it (the board-match pass). */
 
@@ -87,10 +88,10 @@ describe("a step on the canvas", () => {
   });
 
   it("marks a step with a value that needs the person", () => {
-    const open = { ...FAKE_STEPS.star_align, settings: [
+    const open = served({ ...FAKE_STEPS.star_align, settings: [
       ...FAKE_STEPS.star_align.settings,
-      { name: "strandedness", value: null, via: "ext", tier: 4, reason: "", because: "", axis_reason: "", optional: false, premise: [] },
-    ] } as Step;
+      { name: "strandedness", value: null, via: "ext", tier: 4, open: true, reason: "", because: "", axis_reason: "", optional: false, premise: [] },
+    ] }) as unknown as Step;
     fake({ steps: { ...FAKE_STEPS, star_align: open } });
     expect(screen.getByTestId("node-open-star_align")).toHaveTextContent("1 open");
     expect(screen.queryByTestId("node-open-trimgalore")).toBeNull();
@@ -137,11 +138,11 @@ describe("the minimap (issue 389)", () => {
   });
 
   it("marks a step with a value that needs the person in its colour", () => {
-    const open = { ...FAKE_STEPS.star_align, settings: [
+    const open = served({ ...FAKE_STEPS.star_align, settings: [
       ...FAKE_STEPS.star_align.settings,
-      { name: "strandedness", value: null, via: "meta", tier: 4, reason: "", because: "", axis_reason: "",
+      { name: "strandedness", value: null, via: "meta", tier: 4, open: true, reason: "", because: "", axis_reason: "",
         premise: [], optional: false },
-    ] } as Step;
+    ] }) as unknown as Step;
     fake({ steps: { ...FAKE_STEPS, star_align: open } });
     const colours = within(screen.getByTestId("minimap")).getAllByTestId("minimap-mark")
       .map((mark) => mark.style.borderColor);
@@ -213,6 +214,28 @@ describe("a step that measures a fact for another (walk 2026-11-15)", () => {
     const d = link.querySelector("path")!.getAttribute("d")!;
     expect(d).toMatch(/^M 369 /);
     expect(d).toMatch(/V 200$/);
+  });
+});
+
+describe("one fact deciding two settings of one step (re-audit, 2026-12-20)", () => {
+  it("draws one line and one label naming both, never two labels on one spot", () => {
+    const measure = { id: "measure_len", process: "MEASURE", contract_id: "comeni/measure/genome_length_fai@1.0.0",
+      tier: 1, runs: "once", reason: "", settings: [], ports: [] };
+    const decided = (name: string) => ({ name, value: null, via: "ext", tier: 3, reason: "", because: "",
+      axis_reason: "", optional: false, premise: [],
+      at_run: { facts: [{ fact: "genome_length", source: "measured", said: "", measured_by: measure.contract_id }],
+                rule: "r", rows: [], fallback: null, fallback_is: "stop", fallback_reason: "" } });
+    const index = { id: "star_index", process: "STAR_INDEX", contract_id: "nf-core/star/genomegenerate@2.7.11b",
+      tier: 2, runs: "once", reason: "", ports: [], settings: [decided("sa_index_nbases"), decided("memory")] };
+    mount(<LivingCanvas graph={{ nodes: [{ id: "measure_len", contract_id: measure.contract_id, params: [] },
+                                         { id: "star_index", contract_id: index.contract_id, params: [] }], edges: [] }}
+                        positions={{ measure_len: { x: 224, y: 0 }, star_index: { x: 0, y: 200 } }}
+                        steps={{ measure_len: measure, star_index: index } as unknown as Record<string, Step>}
+                        authors={{}} selected={null} onSelect={vi.fn()} />);
+    const [link] = screen.getAllByTestId("fact-link-measure_len-star_index");
+    expect(screen.getAllByTestId("fact-link-measure_len-star_index")).toHaveLength(1);
+    expect(link.querySelectorAll("text")).toHaveLength(1);
+    expect(within(link).getByText("genome_length → memory, sa_index_nbases")).toBeInTheDocument();
   });
 });
 

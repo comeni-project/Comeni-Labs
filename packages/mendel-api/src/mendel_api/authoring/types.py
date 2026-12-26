@@ -90,6 +90,27 @@ class Purpose(StrEnum):
     CHARACTERISE_FAMILY = "characterise_family"
     CHARACTERISE = "characterise"
 
+    @property
+    def words(self) -> str:
+        """What the call was for, as the call panel says it (audit 4, X15)."""
+        return _PURPOSE_WORDS[self]
+
+
+_PURPOSE_WORDS: dict[Purpose, str] = {
+    Purpose.GOAL: "reading your request",
+    Purpose.FAMILY: "choosing the kind of result",
+    Purpose.CHAT: "answering you",
+    Purpose.TIER4: "choosing between tools",
+    Purpose.AGENT: "working on your pipeline",
+    Purpose.COMPACTION: "summing up the conversation",
+    Purpose.GAP: "reading your reply",
+    Purpose.ASK: "phrasing a question",
+    Purpose.READBACK: "writing the read-back",
+    Purpose.CHARACTERISE_FAMILY: "describing a kind of data",
+    Purpose.CHARACTERISE: "describing your data",
+}
+assert set(_PURPOSE_WORDS) == set(Purpose), "a purpose with no words"
+
 
 class TurnRole(StrEnum):
     """Who wrote a turn of the conversation, as stored (issue 274).
@@ -118,16 +139,6 @@ class FactKind(StrEnum):
     MEASUREMENT = "measurement"
 
 
-class SampleFact(_Shape):
-    """One fact measured on one uploaded sample (#466)."""
-
-    measurement: str = Field(min_length=1, max_length=128)
-    value: HumanParamValue | None = None
-    coverage: Literal["head", "all"] | None = None
-    pieces: list[str] = []
-    """The inspector pieces that measured it, so the pipeline file says which answered."""
-
-
 class FactSource(StrEnum):
     """Where a fact came from, which is what the goal card and the tier-3 premise show."""
 
@@ -138,7 +149,7 @@ class FactSource(StrEnum):
     VARIES = "varies"  # the person said it differs between samples (#466)
 
 
-class Fact(_Shape):
+class KnownFact(_Shape):
     """One thing gathering learned, and who it came from. Nothing is guessed (protocol rule 5)."""
 
     kind: FactKind

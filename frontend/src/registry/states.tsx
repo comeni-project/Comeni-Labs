@@ -62,12 +62,3 @@ export function StateIcon({ state }: { state: State }) {
   }
 }
 
-/** `12 min ago`, for the last sync. */
-export function ago(iso: string, now = Date.now()): string {
-  const minutes = Math.max(0, (now - Date.parse(iso)) / 60_000);
-  if (minutes < 1) return "just now";
-  if (minutes < 90) return `${Math.round(minutes)} min ago`;
-  const hours = minutes / 60;
-  if (hours < 36) return `${Math.round(hours)} h ago`;
-  return `${Math.round(hours / 24)} d ago`;
-}

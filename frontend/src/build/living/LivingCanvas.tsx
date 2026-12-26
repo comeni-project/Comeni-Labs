@@ -222,9 +222,7 @@ export function LivingCanvas({
   /** The tool's rules this step breaks, in a few words for its card's tags. */
   const brokenOf = (id: string): string[] => ((steps[id] as { rules?: Rule[] } | undefined)?.rules ?? [])
     .filter((r) => r.broken)
-    .map((r) => r.kind === "requires" ? `needs ${r.names.join(", ")}`
-      : r.kind === "forbids" ? `not with ${r.names.join(", ")}`
-      : r.kind === "one_of" ? "pick one input" : r.kind === "any_of" ? "needs one input" : "both or neither");
+    .map((r) => r.tag);
   const widthOf = (id: string) => (measuring(id) ? MEASURE_W : NODE_W);
 
   // **The canvas follows the engine**: when the step in focus changes, or the server places it,
@@ -251,11 +249,23 @@ export function LivingCanvas({
    *  run, sets STAR's index size. It travels on the samples' metadata, not a port, so no wire
    *  shows it; a dotted line does, labelled with the fact and the setting it decides. */
   const byContract = new Map(ids.map((id) => [steps[id]?.contract_id, id] as const));
-  const factLinks = ids.flatMap((to) => (steps[to]?.settings ?? []).flatMap((setting) =>
-    (setting.at_run?.facts ?? []).flatMap((fact) => {
-      const from = fact.measured_by ? byContract.get(fact.measured_by) : undefined;
-      return from && from !== to ? [{ from, to, label: `${fact.fact} → ${setting.name}` }] : [];
-    })));
+  /** **One line from a measuring step to each step it decides**, labelled with every setting it
+   *  decides there: two lines along one path put two labels on one spot (re-audit, 2026-12-20). */
+  const decides = new Map<string, { from: string; to: string; facts: Map<string, Set<string>> }>();
+  for (const to of ids) {
+    for (const setting of steps[to]?.settings ?? []) {
+      for (const fact of setting.at_run?.facts ?? []) {
+        const from = fact.measured_by ? byContract.get(fact.measured_by) : undefined;
+        if (!from || from === to) continue;
+        const link = decides.get(`${from}>${to}`) ?? { from, to, facts: new Map() };
+        link.facts.set(fact.fact, (link.facts.get(fact.fact) ?? new Set()).add(setting.name));
+        decides.set(`${from}>${to}`, link);
+      }
+    }
+  }
+  const factLinks = [...decides.values()].map(({ from, to, facts }) => ({ from, to,
+    label: [...facts].sort(([a], [b]) => a.localeCompare(b))
+      .map(([fact, settings]) => `${fact} → ${[...settings].sort().join(", ")}`).join("; ") }));
 
   const count = channels.find((c) => c.grain === "sample")?.count ?? null;
   /** The ports a card draws — the ones its wires reach — in the card's own order. */

@@ -23,7 +23,8 @@ from pathlib import Path
 from comeni_core.artifact.gates import Gate
 from comeni_core.diagnostics import coded
 from mendel_compiler import pipeline_file
-from mendel_compiler.emit import emit, emit_config, entry_params
+from mendel_compiler.emission import emitted
+from mendel_compiler.emit import entry_params
 from mendel_compiler.gates import LONGEST, GateResult, materialise_stub_data, run_gate
 from pydantic import BaseModel
 from sqlalchemy.exc import IntegrityError
@@ -121,8 +122,8 @@ def of(directory: Path, gate: Gate) -> GateResult:
         raise ValueError(coded("MI0001", "there is no pipeline to gate. Keep the draft first."))
 
     pipeline = pipeline_file.load(target)
-    (directory / "main.nf").write_text(emit(pipeline))
-    (directory / "nextflow.config").write_text(emit_config(pipeline))
+    for name, text in emitted(pipeline).items():
+        (directory / name).write_text(text)
     if gate is Gate.STUB:
         materialise_stub_data(directory, entry_params(pipeline), pipeline)
     return _run(gate, directory)

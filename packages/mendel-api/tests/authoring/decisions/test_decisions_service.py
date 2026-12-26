@@ -4,7 +4,6 @@ from importlib import import_module
 
 import pytest
 from comeni_core.goal.asked import Goal
-from comeni_core.plan.draft import DraftGraph
 from mendel_api.db import session_scope, transaction
 from mendel_api.models import PipelineDraft
 from mendel_api.services import drafts
@@ -19,7 +18,7 @@ def _service():
 
 def test_corrected_fact_is_the_current_goal_and_has_both_values_in_history():
     service = _service()
-    draft = drafts.create(DraftGraph(), "facts", "ana")
+    draft = drafts.create("facts", "ana")
     service.import_goal(draft, Goal.model_validate({"profile": {"read_length": 150}}), who="ana")
     service.set_fact(draft, "read_length", 100, who="ana")
     assert service.goal(draft).profile.get("read_length") == 100
@@ -30,7 +29,7 @@ def test_corrected_fact_is_the_current_goal_and_has_both_values_in_history():
 
 def test_unused_measurement_is_visible_without_replacing_a_told_fact():
     service = _service()
-    draft = drafts.create(DraftGraph(), "facts", "ana")
+    draft = drafts.create("facts", "ana")
     service.set_fact(draft, "read_length", 150, who="ana")
     observed = service.observe(draft, "read_length", 100, origin="measured")
     assert service.goal(draft).profile.get("read_length") == 150
@@ -43,7 +42,7 @@ def test_unused_measurement_is_visible_without_replacing_a_told_fact():
 
 def test_retraction_removes_current_value_without_erasing_history():
     service = _service()
-    draft = drafts.create(DraftGraph(), "facts", "ana")
+    draft = drafts.create("facts", "ana")
     service.set_fact(draft, "read_length", 150, who="ana")
     service.set_fact(draft, "read_length", None, who="ana")
     assert service.goal(draft).profile.get("read_length") is None
@@ -54,7 +53,7 @@ def test_retraction_removes_current_value_without_erasing_history():
 
 def test_bad_correction_and_transaction_failure_leave_goal_and_history_unchanged():
     service = _service()
-    draft = drafts.create(DraftGraph(), "facts", "ana")
+    draft = drafts.create("facts", "ana")
     service.set_fact(draft, "read_length", 150, who="ana")
     with pytest.raises(ValueError):
         service.set_fact(draft, "read_length", "nonsense", who="ana")
@@ -67,7 +66,7 @@ def test_bad_correction_and_transaction_failure_leave_goal_and_history_unchanged
 
 def test_one_action_changes_the_decision_revision_once_and_stale_answer_is_refused():
     service = _service()
-    draft = drafts.create(DraftGraph(), "facts", "ana")
+    draft = drafts.create("facts", "ana")
     with transaction():
         service.set_fact(draft, "read_length", 150, who="ana")
         service.set_fact(draft, "paired", True, who="ana")
@@ -80,8 +79,8 @@ def test_one_action_changes_the_decision_revision_once_and_stale_answer_is_refus
 
 def test_a_draft_cannot_select_another_drafts_ungranted_evidence():
     service = _service()
-    first = drafts.create(DraftGraph(), "one", "ana")
-    second = drafts.create(DraftGraph(), "two", "ana")
+    first = drafts.create("one", "ana")
+    second = drafts.create("two", "ana")
     observation = service.observe(first, "read_length", 100, origin="measured")
     with pytest.raises(ValueError, match="evidence"):
         service.select_observation(second, "read_length", observation, who="ana")
@@ -90,7 +89,7 @@ def test_a_draft_cannot_select_another_drafts_ungranted_evidence():
 
 def test_keeping_current_value_records_an_answer_without_changing_goal_revision():
     service = _service()
-    draft = drafts.create(DraftGraph(), "facts", "ana")
+    draft = drafts.create("facts", "ana")
     service.set_fact(draft, "read_length", 150, who="ana")
     service.retain_fact(draft, "read_length", who="ana")
     service.set_fact(draft, "read_length", 150, who="ana")
@@ -106,7 +105,7 @@ def test_concurrent_answers_with_the_same_revision_cannot_overwrite_each_other()
     from threading import Barrier
 
     service = _service()
-    draft = drafts.create(DraftGraph(), "facts", "ana")
+    draft = drafts.create("facts", "ana")
     service.set_fact(draft, "read_length", 150, who="ana")
     gate = Barrier(2)
 
@@ -127,7 +126,7 @@ def test_concurrent_answers_with_the_same_revision_cannot_overwrite_each_other()
 
 def test_releasing_choices_and_withdrawing_input_changes_composed_goal():
     service = _service()
-    draft = drafts.create(DraftGraph(), "choices", "ana")
+    draft = drafts.create("choices", "ana")
     goal = Goal.model_validate(
         {
             "have": [{"type_id": "reads.fastq", "name": "reads"}],
@@ -159,7 +158,7 @@ def test_history_is_ordered_by_sequence_even_when_operation_times_are_equal(monk
             return datetime(2026, 10, 11, tzinfo=UTC)
 
     monkeypatch.setattr(service, "datetime", FixedClock)
-    draft = drafts.create(DraftGraph(), "facts", "ana")
+    draft = drafts.create("facts", "ana")
     service.set_fact(draft, "read_length", 150, who="ana")
     service.observe(draft, "read_length", 100)
     service.set_fact(draft, "read_length", None, who="ana")
@@ -170,7 +169,7 @@ def test_history_is_ordered_by_sequence_even_when_operation_times_are_equal(monk
 
 def test_reordering_selected_inputs_updates_goal_and_decision_revision():
     service = _service()
-    draft = drafts.create(DraftGraph(), "order", "ana")
+    draft = drafts.create("order", "ana")
     first = Goal.model_validate(
         {"have": [{"type_id": "reads.fastq", "name": "a"}, {"type_id": "reads.fastq", "name": "b"}]}
     )
@@ -185,16 +184,16 @@ def test_reordering_selected_inputs_updates_goal_and_decision_revision():
 def test_reviews_are_retained_rows_with_real_actor_kind():
     import json
 
+    from comeni_core.artifact.build import Build
     from mendel_api.models import PipelineReviewRevision
-    from mendel_authoring.blueprint import Blueprint
     from mendel_authoring.decisions import ActorKind
     from sqlalchemy import select
     from support.paths import PACKAGES
 
     service = _service()
-    draft = drafts.create(DraftGraph(), "reviews", "ana")
+    draft = drafts.create("reviews", "ana")
     fixture = PACKAGES / "mendel-authoring/tests/fixtures/blueprint-star.json"
-    before = Blueprint.model_validate(json.loads(fixture.read_text()))
+    before = Build.model_validate(json.loads(fixture.read_text()))
     node = before.order[0]
     service.record_review(draft, before, node, who="engine", actor_kind=ActorKind.RESOLVER)
     [reviewed] = service.reviews(draft)
@@ -212,7 +211,7 @@ def test_reviews_are_retained_rows_with_real_actor_kind():
 
 def test_persisted_goal_keeps_required_state_order_independent_of_wants():
     service = _service()
-    draft = drafts.create(DraftGraph(), "ordered constraints", "ana")
+    draft = drafts.create("ordered constraints", "ana")
     goal = Goal(
         want=["counts.matrix", "alignment.bam"],
         constraints={
@@ -249,7 +248,7 @@ def test_reading_the_decisions_locks_nothing():
     read every 1.5 s while the agent works, so reads and writes on a draft queued behind each
     other. A read takes no lock; writes still check the revision they expected."""
     service = _service()
-    draft = drafts.create(DraftGraph(), "reads", "ana")
+    draft = drafts.create("reads", "ana")
     service.set_fact(draft, "read_length", 150, who="ana")
     sent = _statements(lambda: (service.read(draft), service.revision(draft)))
     assert sent, "no statement captured: this would check nothing"
@@ -260,7 +259,7 @@ def test_reading_more_facts_sends_no_more_statements():
     """#561. Each fact's observation was its own `SELECT`, so a read cost one statement per
     fact. They are read together, as `heard_of` reads them."""
     service = _service()
-    draft = drafts.create(DraftGraph(), "facts", "ana")
+    draft = drafts.create("facts", "ana")
     service.set_fact(draft, "read_length", 150, who="ana")
     one = len(_statements(lambda: service.read(draft)))
     service.set_fact(draft, "paired", True, who="ana")
@@ -275,7 +274,7 @@ def test_reads_in_one_request_decide_once_per_revision():
     request's memo they are decided once per decision revision: a later read costs the
     revision and the data, and a write moves the revision, so nothing stale is served."""
     service = _service()
-    draft = drafts.create(DraftGraph(), "memo", "ana")
+    draft = drafts.create("memo", "ana")
     service.set_fact(draft, "read_length", 150, who="ana")
     with service.remembered():
         first = len(_statements(lambda: service.read(draft)))
@@ -328,7 +327,7 @@ def _authored_goal():
 def test_an_imported_file_keeps_who_chose_each_value_and_why():
     """#521: a saved pipeline opened again keeps the AI's choices as the AI's."""
     service = _service()
-    draft = drafts.create(DraftGraph(), "imported", "ana")
+    draft = drafts.create("imported", "ana")
     service.import_goal(draft, _authored_goal(), who="ana", keep_authors=True)
     decided = service.read(draft)
     by_name = {p.name: (p.by, p.because) for p in decided.parameters}
@@ -340,7 +339,7 @@ def test_an_imported_file_keeps_who_chose_each_value_and_why():
 
 def test_an_imported_goal_is_the_importers_unless_authors_are_kept():
     service = _service()
-    draft = drafts.create(DraftGraph(), "imported", "ana")
+    draft = drafts.create("imported", "ana")
     service.import_goal(draft, _authored_goal(), who="ana")
     decided = service.read(draft)
     assert decided.parameters and decided.producers

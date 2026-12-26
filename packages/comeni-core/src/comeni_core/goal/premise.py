@@ -10,6 +10,14 @@ from pydantic import BaseModel, ConfigDict, Field
 from comeni_core.plan.tiers import Coverage, PremiseOrigin
 from comeni_core.spell.marks import ContractId, MeasurementId, ParamValue, PieceRef
 
+REQUIRED_STATES = "required_states"
+"""The goal's own fact: the states it wants each output in. A list by shape, not several samples'
+values, so a test on it keeps its plain meaning."""
+
+GOAL_FACTS: frozenset[str] = frozenset({REQUIRED_STATES})
+"""The facts a goal supplies to a rule's `when`, rather than any measurement: **the one list**
+the matcher, the rule validator and the premises read (audit 4, X16)."""
+
 
 class PremiseRecord(BaseModel):
     """One fact used by a decision, including its evidence quality and measurer.

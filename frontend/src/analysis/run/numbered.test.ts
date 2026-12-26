@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 import { numbered, type RunRow } from "./model";
 
 const run = (id: string, at: string, analysis: string, digest: string) =>
-  ({ id, submitted_at: at, analysis, pipeline_digest: digest, phase: "succeeded" }) as unknown as RunRow;
+  ({ id, submitted_at: at, analysis, run_identity: digest, phase: "succeeded" }) as unknown as RunRow;
 
 it("lists an analysis's runs by the analysis that sent them, its pipeline changed since (#536)", () => {
   const runs = [run("r1", "2026-11-17T10:00", "d1", "old"), run("r2", "2026-11-17T11:00", "d1", "new"),

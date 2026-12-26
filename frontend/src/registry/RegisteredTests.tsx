@@ -4,12 +4,12 @@ import { useRef, useState } from "react";
 import { get, post } from "../api/client";
 import type { components } from "../api/schema";
 import { get as fromRunner, post as toRunner, upload } from "../wiener/api/client";
+import { hasEnded, phaseOf, useWienerKinds } from "../wiener/kinds";
 
 type Test = components["schemas"]["ModulePage"]["tests"][number];
 type Case = { name: string; fingerprint: string; run_name: string };
 type Run = { id: string; name?: string; phase: string; submitted_at: string; ended_at?: string | null };
 const HISTORY = ["registry-sanity-runs"];
-const ENDED = new Set(["succeeded", "failed", "cancelled", "lost"]);
 
 async function history(): Promise<Run[]> {
   const found: Run[] = [];
@@ -25,12 +25,13 @@ async function history(): Promise<Run[]> {
 /** Sanity checks use public registered fixtures and durable runs, never analysis data. */
 export function RegisteredTests({ toolId, tests }: { toolId: string; tests: Test[] }) {
   const client = useQueryClient();
+  const kinds = useWienerKinds().data;
   const lock = useRef(false);
   const [submitting, setSubmitting] = useState<string | null>(null);
   const cases = useQuery({ queryKey: ["registered-test-cases", toolId],
     queryFn: () => get<Case[]>(`/tool-tests?contract=${encodeURIComponent(toolId)}`), enabled: tests.length > 0 });
   const runs = useQuery({ queryKey: HISTORY, queryFn: history, enabled: tests.length > 0,
-    refetchInterval: (query) => query.state.data?.some((run) => !ENDED.has(run.phase)) ? 3000 : false });
+    refetchInterval: (query) => query.state.data?.some((run) => !hasEnded(kinds, run.phase)) ? 3000 : false });
   const launch = useMutation({ mutationFn: async (names: string[]) => {
     if (lock.current) return;
     lock.current = true;
@@ -38,7 +39,7 @@ export function RegisteredTests({ toolId, tests }: { toolId: string; tests: Test
       for (const name of names) {
         const test = cases.data?.find((test) => test.name === name);
         if (!test) throw new Error("The test definition could not be loaded. Refresh and try again.");
-        if (client.getQueryData<Run[]>(HISTORY)?.some((run) => run.name === test.run_name && !ENDED.has(run.phase))) continue;
+        if (client.getQueryData<Run[]>(HISTORY)?.some((run) => run.name === test.run_name && !hasEnded(kinds, run.phase))) continue;
         setSubmitting(name);
         const prepared = await post<{ bundle: string; params: Record<string, unknown>; run_name: string }>("/tool-tests/prepare", {
           contract: toolId, name, fingerprint: test.fingerprint,
@@ -57,7 +58,7 @@ export function RegisteredTests({ toolId, tests }: { toolId: string; tests: Test
     }
   } });
   const unavailable = cases.isPending || cases.isError || runs.isPending || runs.isError;
-  const live = (test: Case) => runs.data?.some((run) => run.name === test.run_name && !ENDED.has(run.phase));
+  const live = (test: Case) => runs.data?.some((run) => run.name === test.run_name && !hasEnded(kinds, run.phase));
   const button = "px-3 py-2 rounded-control border border-line-2 bg-surface text-[12px] font-semibold text-ink cursor-pointer hover:bg-hover disabled:opacity-50 disabled:cursor-not-allowed";
   if (!tests.length) return <p className="m-0 text-[12.5px] text-ink-2">No registered tests for this version. Draft the tool again in the Forge to add them.</p>;
   return <div className="flex flex-col gap-3">
@@ -101,8 +102,9 @@ export function RegisteredTests({ toolId, tests }: { toolId: string; tests: Test
 
 function TestResult({ contract, test, run }: { contract: string; test: Case; run: Run }) {
   const [showLog, setShowLog] = useState(false);
+  const phase = phaseOf(useWienerKinds().data, run.phase);
   const verified = useQuery({ queryKey: ["registry-sanity-outputs", run.id, test.fingerprint],
-    enabled: run.phase === "succeeded", retry: false,
+    enabled: phase?.tone === "done", retry: false,
     queryFn: async () => {
       const files: string[] = [];
       let total = Infinity;
@@ -117,10 +119,11 @@ function TestResult({ contract, test, run }: { contract: string; test: Case; run
     } });
   const log = useQuery({ queryKey: ["registry-sanity-log", run.id], enabled: showLog,
     queryFn: () => fromRunner<{ text: string }>(`/api/runs/${run.id}/terminal/console?lines=150`) });
-  const label = run.phase === "succeeded"
+  // A finished run is a test's outcome: its outputs are checked. Otherwise the run's own words.
+  const label = phase?.tone === "done"
     ? verified.isError ? "Could not verify outputs" : verified.isPending ? "Checking outputs…" : verified.data?.passed ? "Passed" : "Failed"
-    : ({ queued: "Queued", running: "Running", failed: "Failed", cancelled: "Stopped", lost: "Lost" } as Record<string, string>)[run.phase] ?? run.phase;
-  const tone = label === "Passed" ? "bg-done-soft text-done-ink" : label === "Failed" || verified.isError
+    : phase?.words ?? "";
+  const tone = label === "Passed" ? "bg-done-soft text-done-ink" : label === "Failed" || verified.isError || phase?.tone === "wrong"
     ? "bg-needs-you-soft text-needs-you-ink" : "bg-now-soft text-now-ink";
   return <div className="flex flex-col gap-2">
     <div className="flex flex-wrap items-center gap-2">

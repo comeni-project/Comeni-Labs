@@ -44,7 +44,8 @@ from comeni_core.artifact.pipeline import (
 )
 from comeni_core.declared.constraints import Setup, evaluate, rows_of, sentence, setup_of
 from comeni_core.declared.contract import ModuleContract
-from comeni_core.declared.measurement import Measurement, MeasurementKind, MeasurementRegistry
+from comeni_core.declared.fact_kinds import fact_kind
+from comeni_core.declared.measurement import Measurement, MeasurementRegistry
 from comeni_core.declared.registry import Registry
 from comeni_core.declared.vocabulary import Vocabulary
 from comeni_core.diagnostics import coded
@@ -56,12 +57,11 @@ from comeni_core.plan.at_run import (
     AtRunRow,
     AtRunSource,
     SampleRule,
-    condition_of,
 )
 from comeni_core.plan.ir import IREdge, IRNode, PipelineIR, ResolvedValue
 from comeni_core.plan.tiers import Grain, InputForm, Tier, ValueSource
 from comeni_core.spell.marks import LayerName, ParamValue
-from comeni_core.spell.routes import Via
+from comeni_core.spell.routes import route
 
 # ---------------- PIPELINE CONSTRUCTION ----------------
 
@@ -213,7 +213,7 @@ def _sheet_facts(ir: PipelineIR, goal: Goal, measurements: MeasurementRegistry |
             values=list(declared.values), minimum=declared.minimum, maximum=declared.maximum,
             # A reference may be blank: the sample names none (#466).
             required=(fact not in auto and not from_row
-                      and declared.kind is not MeasurementKind.SAMPLE_REF),
+                      and not fact_kind(declared.kind).refers_to_row),
             auto=fact in auto and not from_row,
             from_row=from_row, describes=declared.describes,
             meta=keys,
@@ -470,9 +470,7 @@ def _tables(channels: list[Channel], steps: list[Step], ir: PipelineIR, registry
 
 def _select(port) -> list:
     """A port's selection, in the closed tests a run-time lookup uses (#466). Sorted by fact."""
-    from comeni_core.plan.at_run import condition_of
-
-    return [condition_of(fact, expected) for fact, expected in sorted((port.select or {}).items())]
+    return port.select.at_run() if port.select is not None else []
 
 
 def _optional_channels(
@@ -552,25 +550,11 @@ def _fact_cases(name: str, contract: ModuleContract, measurements: MeasurementRe
     enum's values or a boolean's two, else the numbers the rows name and either side of them;
     and `None`, a sample whose value is missing."""
     declared = measurements.get(name)
-    if declared.kind.value == "boolean":
-        return [True, False, None]
-    if declared.values:
-        return [*declared.values, None]
-    named: set = set()
-    for row in rows_of(contract):
-        expected = row.when.get(f"fact.{name}")
-        if isinstance(expected, dict):
-            # `{in: [...]}` and `{not: x}` name their values (Task 7 review).
-            literals = expected.get("in", [expected.get("not")])
-        elif isinstance(expected, str) and " " in expected:
-            literals = [expected.partition(" ")[2]]
-        else:
-            literals = [expected]
-        for literal in literals:
-            try:
-                named.add(float(literal))
-            except (TypeError, ValueError):
-                continue
+    if (choices := fact_kind(declared.kind).choices(declared.values)) is not None:
+        return [*choices, None]
+    # The numbers the rows cut the line at (`Expectation.cuts`), each tried with either side.
+    named = {cut for row in rows_of(contract)
+             if (expected := row.when.get(f"fact.{name}")) is not None for cut in expected.cuts()}
     # One value at least, so `present` has a sample to hold for.
     return [*sorted({v + d for v in named or {0.0} for d in (-1, 0, 1)}), None]
 
@@ -624,8 +608,7 @@ def _per_sample(contract: ModuleContract, node: IRNode, settings: list[Setting],
             continue
         if any(f not in sources for f in read):
             continue
-        when = sorted((condition_of(k.partition(".")[2], v) for k, v in row.when.items()
-                       if k.startswith("fact.")), key=lambda c: c.fact)
+        when = row.when.at_run(prefix="fact.")
         stops = list(row.requires)
         for name in row.forbids:
             setting = by_name.get(name)
@@ -633,7 +616,8 @@ def _per_sample(contract: ModuleContract, node: IRNode, settings: list[Setting],
             # a sample it does not suit stops, visibly, rather than ignoring it unseen.
             mine = setting is not None and setting.why.source in (
                 ValueSource.HUMAN, ValueSource.SAID, ValueSource.MODEL)
-            if setting is None or mine or setting.at_run is not None or setting.via is not Via.EXT:
+            if setting is None or mine or setting.at_run is not None \
+                    or not route(setting.via).dropped_per_task:
                 stops.append(name)
                 continue
             by_name[name] = setting.model_copy(update={"at_run": AtRun(

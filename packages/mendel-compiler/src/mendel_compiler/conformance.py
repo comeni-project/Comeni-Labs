@@ -15,7 +15,7 @@ from comeni_core.declared.registry import Registry
 from comeni_core.declared.vocabulary import Vocabulary
 from comeni_core.diagnostics import explain  # re-exported: `mendel explain` calls it here
 from comeni_core.spell.images import image_of
-from comeni_core.spell.routes import ExtKey, Via
+from comeni_core.spell.routes import ExtKey, route
 from pydantic import BaseModel, ConfigDict, field_validator
 
 from mendel_compiler.modulespec import ModuleSpec, _format
@@ -509,7 +509,7 @@ def _dead_ext_routes(contract: ModuleContract, spec: ModuleSpec, path: Path) -> 
     # `MD0106`, so this costs a comparison rather than a parser.
     read_keys = {read.key for read in spec.meta_reads}
     for param in contract.params:
-        if param.via is Via.META and spec.meta_reads and param.name not in read_keys:
+        if route(param.via).carried_in_meta and spec.meta_reads and param.name not in read_keys:
             found.append(
                 Diagnostic(
                     code="MD0108",
@@ -529,7 +529,7 @@ def _dead_ext_routes(contract: ModuleContract, spec: ModuleSpec, path: Path) -> 
                 )
             )
     for param in contract.params:
-        if param.via is not Via.EXT or not dead(param.key):
+        if not route(param.via).keyed or not dead(param.key):
             continue
         found.append(
             Diagnostic(

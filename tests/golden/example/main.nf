@@ -15,7 +15,12 @@ include { SAMTOOLS_FAIDX } from './modules/nf-core/samtools/faidx/main'
 include { MEASURE_GENOME_LENGTH_FAI } from './modules/comeni/measure/genome_length_fai/main'
 
 workflow {
-    ch_samplesheet = Channel.fromPath(params.input, checkIfExists: true).splitCsv(header: true).toList().map { rows ->
+    ch_samplesheet = Channel.fromPath(params.input, checkIfExists: true).splitCsv(header: true).map { row ->
+        if (!(row.sample ==~ /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,199}$/)) {
+            error "samplesheet sample '${row.sample}': a sample's name may hold only letters, digits, '_', '.' and '-', and may not start with '.' or '-'"
+        }
+        row
+    }.toList().map { rows ->
         def seen = rows.collect { it.sample }
         def twice = seen.countBy { it }.findAll { _k, v -> v > 1 }.keySet()
         if (twice) {

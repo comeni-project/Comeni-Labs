@@ -1,4 +1,4 @@
-import { open, optionalOpen, type Answered } from "../useBuilder";
+import { type Answered, standingOf } from "../useBuilder";
 
 type Tiers = { name: (tier: number) => string; group: (tier: number) => string };
 
@@ -6,12 +6,13 @@ type Tiers = { name: (tier: number) => string; group: (tier: number) => string }
  *  A rule's value is named by its evidence, never its tier (issue 397, as issue 268): *measured*
  *  only when what it read was measured. */
 export function markOf(setting: Answered, tiers: Tiers): { words: string; tone: "measured" | "open" | "yours" | "plain" } {
-  if (open(setting)) return { words: "needs you", tone: "open" };
-  if (optionalOpen(setting)) return { words: "optional", tone: "plain" };
+  const standing = standingOf(setting);
+  if (standing === "open") return { words: "needs you", tone: "open" };
+  if (standing === "optional") return { words: "optional", tone: "plain" };
   if (setting.answered) return { words: "your answer", tone: "yours" };
+  if (standing === "measured") return { words: tiers.name(3).toLowerCase(), tone: "measured" };
+  if (standing === "read") return { words: "read by AI", tone: "plain" };
   if (setting.tier !== 3) return { words: tiers.name(setting.tier).toLowerCase(), tone: "plain" };
-  if (setting.evidence === "measured") return { words: tiers.name(3).toLowerCase(), tone: "measured" };
-  if (setting.evidence === "read_by_ai") return { words: "read by AI", tone: "plain" };
   return { words: tiers.group(3).toLowerCase(), tone: "plain" };
 }
 

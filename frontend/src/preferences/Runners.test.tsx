@@ -8,11 +8,11 @@ import { beforeEach, expect, it, vi } from "vitest";
 const calls = vi.hoisted(() => ({ posted: [] as [string, unknown][] }));
 vi.mock("../wiener/api/client", () => ({
   get: vi.fn(async () => ({
-    runners: [
-      { name: "local", label: "This machine", kind: "local", remote: false, destination: "", summary: "20 cores", problems: [] },
-      { name: "lab-aws", label: "Lab AWS", kind: "awsbatch", remote: true, destination: "s3://b/comeni/",
+    default: "local", runners: [
+      { name: "local", label: "This machine", kind: "local", kind_label: "This machine", detail: "", how_it_runs: "Every step runs here.", remote: false, destination: "", summary: "20 cores", problems: [] },
+      { name: "lab-aws", label: "Lab AWS", kind: "awsbatch", kind_label: "AWS Batch", detail: "AWS Batch", how_it_runs: "Nextflow runs here; each step runs on AWS Batch (eu-west-1 · queue q).", remote: true, destination: "s3://b/comeni/",
         summary: "eu-west-1 · queue q", checked_at: new Date(Date.now() - 120000).toISOString(), problems: [] },
-      { name: "lab-hpc", label: "Lab HPC", kind: "ssh", remote: true, destination: "h:/scratch", summary: "ana@h · Slurm",
+      { name: "lab-hpc", label: "Lab HPC", kind: "ssh", kind_label: "Cluster over SSH", detail: "Slurm", how_it_runs: "Nextflow runs on ana@login and submits each step (Slurm).", remote: true, destination: "h:/scratch", summary: "ana@h · Slurm",
         checked_at: new Date().toISOString(), problems: ["nextflow is not on the path"] },
     ],
     unusable: [{ name: "lab-azure", why: ["batch_account_key: Field required"] }],
@@ -23,7 +23,11 @@ vi.mock("../wiener/api/client", () => ({
   }),
 }));
 
-import { COMMON, KINDS, Runners, ago } from "./Runners";
+import { ago } from "../format";
+import recorded from "../testing/wiener-kinds.json";
+import { COMMON, Runners } from "./Runners";
+
+const KINDS = recorded.runners;
 
 const text = (key: string, label: string, help = `${label} help text here.`) => ({ key: `runner.${key}`, label, help, kind: "text" });
 const FIELDS = [
@@ -60,6 +64,7 @@ function shown(onWrite = vi.fn()) {
 beforeEach(() => { calls.posted = []; });
 
 it("every declared field belongs to a kind or to all of them", () => {
+  expect(KINDS.length).toBeGreaterThan(0);
   const placed = new Set([...COMMON, "kind", ...KINDS.flatMap((k) => k.fields)]);
   expect(FIELDS.map((f) => f.key.split(".").pop()).filter((n) => !placed.has(n!))).toEqual([]);
 });
@@ -84,6 +89,20 @@ it("a new place shows only its kind's fields, with the private key in a hidden m
   fireEvent.change(key, { target: { value: "-----BEGIN OPENSSH PRIVATE KEY-----\nabc\n-----END OPENSSH PRIVATE KEY-----" } });
   expect((key as HTMLTextAreaElement).value).toContain("\nabc\n");
   expect(key.className).toContain("text-security");
+});
+
+it("shows each kind's own fields, as Wiener serves them", async () => {
+  shown();
+  fireEvent.click(await screen.findByRole("button", { name: "Add a place to run" }));
+  const kinds = KINDS.filter((k) => k.fields.length);
+  expect(kinds.length).toBeGreaterThan(0);
+  for (const kind of kinds) {
+    fireEvent.click(screen.getByRole("button", { name: new RegExp(kind.label) }));
+    for (const name of kind.fields) {
+      const field = FIELDS.find((f) => f.key === `runner.${name}`);
+      if (field) expect(screen.getByLabelText(field.label)).toBeInTheDocument();
+    }
+  }
 });
 
 it("checks before saving with what was typed, and saves the whole list with stored secrets kept", async () => {
@@ -131,8 +150,9 @@ it("says how long ago a check was", () => {
 
 it("the same editor serves cloud data, with its own kinds and words", async () => {
   const { SOURCES_SPEC } = await import("./Runners");
-  expect(SOURCES_SPEC.kinds.map((k) => k.id)).toEqual(["s3", "azure"]);
-  expect(SOURCES_SPEC.kinds.find((k) => k.id === "s3")!.fields).toContain("secret_access_key");
-  const { items } = SOURCES_SPEC.items({ sources: [{ name: "lab", label: "Lab", kind: "s3", uri: "s3://b/x/", problems: [] }], unusable: [] });
-  expect(items[0]).toMatchObject({ name: "lab", summary: "s3://b/x/" });
+  // Its kinds are Wiener's, as served.
+  expect(recorded.sources.map((k) => k.kind)).toEqual(["s3", "azure"]);
+  expect(recorded.sources.find((k) => k.kind === "s3")!.fields).toContain("secret_access_key");
+  const { items } = SOURCES_SPEC.items({ sources: [{ name: "lab", label: "Lab", kind: "s3", kind_label: "Amazon S3", uri: "s3://b/x/", problems: [] }], unusable: [] });
+  expect(items[0]).toMatchObject({ name: "lab", summary: "s3://b/x/", kindLabel: "Amazon S3" });
 });

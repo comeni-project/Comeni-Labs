@@ -17,16 +17,16 @@ from datetime import datetime
 from typing import Annotated, Literal
 
 from comeni_ai.agent import events
-from comeni_core.artifact.pipeline import AiProvenance
-from comeni_core.plan.draft import DraftGraph, DraftProvenance
+from comeni_ai.agent.tools import UNKNOWN, ToolFamily
+from comeni_core.plan.draft import DraftGraph
 from comeni_core.spell.marks import HumanParamValue
 from fastapi import APIRouter, HTTPException, status
 from fastapi.responses import StreamingResponse
 from mendel_api import identity
 from mendel_api.authoring.canvas import CanvasFrame
-from mendel_api.authoring.types import Fact, Prose, TurnState
+from mendel_api.authoring.types import KnownFact, Prose, TurnState
 from mendel_api.db import session_scope
-from mendel_api.models import PipelineAuthoringSession, PipelineDraft
+from mendel_api.models import PipelineAuthoringSession
 from mendel_api.refusals import REFUSES
 from mendel_api.services import agent_record as record
 from mendel_api.services import changes, drafts, session
@@ -180,7 +180,11 @@ class ThoughtEvent(events.Thought, _Seq):
 
 
 class ToolCallEvent(events.ToolCalled, _Seq):
-    pass
+    writes: bool = False
+    """It changes something: the summary never counts a read as a change."""
+    family: ToolFamily = UNKNOWN
+    """How a run of calls like it is summed up, from the tool (`Toolset.shown`); an event
+    recorded before tools had families reads with its tool's family all the same."""
 
 
 class ToolResultEvent(events.ToolReturned, _Seq):
@@ -211,6 +215,16 @@ AgentEventView = Annotated[
 """One event of the conversation as the page reads it: the record's event and its `seq`."""
 
 
+class NotAppliedView(BaseModel):
+    """A choice somebody made that the pipeline does not show, and why."""
+
+    model_config = _FROZEN
+
+    choice: str
+    why: str
+    by: Literal["person", "model"]
+
+
 class AuthoringSessionView(BaseModel):
     """Everything needed to restore the page, from one read."""
 
@@ -220,7 +234,7 @@ class AuthoringSessionView(BaseModel):
     draft_id: str
     name: str
     goal: Goal | None
-    facts: list[Fact] = []
+    facts: list[KnownFact] = []
     inputs: list[InputDecision] = []
     fact_subjects: list[str] = []
     decision_revision: int = 0
@@ -232,6 +246,8 @@ class AuthoringSessionView(BaseModel):
     """The draft as the server holds it — the canvas restores from this."""
     canvas: CanvasFrame | None = None
     steps_total: int = 0
+    not_applied: list[NotAppliedView] = []
+    """Choices made that the pipeline now does not show."""
     placement: dict[str, AuthoringPosition] = {}
     row_version: int
     model_configured: bool
@@ -362,8 +378,11 @@ async def answer_question(session_id: str, question_id: str,
     response_class=StreamingResponse,
 )
 async def follow_events(session_id: str, after: int = -1, follow: bool = True) -> StreamingResponse:
+    from mendel_agent.builder import BUILDER
+
     conversation_id = await run_in_threadpool(loop.conversation_of, session_id)
-    return StreamingResponse(agent_follow.following(conversation_id, after, follow=follow),
+    return StreamingResponse(agent_follow.following(conversation_id, after, follow=follow,
+                                                    shown=BUILDER.toolset.shown),
                              media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
@@ -578,19 +597,13 @@ def preview(session_id: str) -> AuthoringPreview:
         if row is None:
             raise KeyError(session_id)
         draft_id = row.draft_id
-        stored = db.get(PipelineDraft, draft_id)
-        provenance = DraftProvenance.model_validate(stored.provenance or {})
-    shown = drafts.preview(draft_id, ai=_ai_for(provenance))
+    shown = drafts.preview(draft_id, ai=session.ai_available())
     return AuthoringPreview(
         revision=shown.revision, state=shown.state, text=shown.text, findings=shown.findings
     )
 
 
 # ── helpers ───────────────────────────────────────────────────────────────────────────────
-
-
-def _ai_for(provenance: DraftProvenance) -> AiProvenance:
-    return session.ai_for(provenance)
 
 
 def _view(session_id: str) -> AuthoringSessionView:

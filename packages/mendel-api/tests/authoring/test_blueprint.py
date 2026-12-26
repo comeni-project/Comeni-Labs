@@ -1,27 +1,10 @@
-"""The blueprint engine against the real registry, with no database and no provider.
-
-Task 6's checkpoint is two sentences and each has a test here: *identical goal + registry +
-policy produces identical blueprint and proposal order*, and *no per-module model calls occur
-for tiers 1 to 3*. The shapes it names are real goals, not fixtures — one step, the RNA-seq
-spine, an N→N flow and an N→1 gatherer, and a branched blueprint whose order must not depend on
-anything but the graph.
-
-**The discriminating test for the whole commit path** is
-`test_accepting_every_step_rebuilds_the_blueprint_through_ir_of`: a committed draft, materialised
-the ordinary way, must come back with the same contracts, the same wires and the same authors
-the resolver produced. Every smaller test passes on a commit that quietly drops a reason.
-"""
+"""The engine's build: laid out with every declared port, the same each time, and whole when it is
+stored (§1.4)."""
 
 import pytest
-from comeni_core.artifact.pipeline import Pipeline
-from comeni_core.plan.decision import ProducerDecision
-from comeni_core.plan.draft import DraftGraph, DraftProvenance
-from comeni_core.plan.tiers import Tier, ValueSource
 from mendel_api.services import blueprint as bp
 from mendel_api.services import registry
-from mendel_authoring.decisions import ActorKind
 from mendel_resolver.goal import Goal
-from mendel_resolver.materialise import ir_of
 from support.example import example_goal
 from support.paths import ROOT as REPOSITORY_ROOT
 
@@ -50,7 +33,7 @@ def _gathered() -> Goal:
 
 
 @pytest.fixture(scope="module")
-def spine() -> bp.Blueprint:
+def spine() -> bp.Build:
     return bp.resolve(_rnaseq())[0]
 
 
@@ -125,7 +108,7 @@ def test_the_same_goal_and_registry_and_policy_give_the_same_blueprint():
 def test_a_blueprint_survives_being_stored_and_read_back(spine):
     """It lives in a JSON column. `admit()` dropping fields and a record that did not survive a
     read-back are both on this project's list of defects found by running rather than testing."""
-    assert bp.Blueprint.model_validate_json(spine.model_dump_json()) == spine
+    assert bp.Build.model_validate_json(spine.model_dump_json()) == spine
 
 
 # ── alternatives ──────────────────────────────────────────────────────────────────────────
@@ -143,129 +126,6 @@ def _payload(
     plan = plan_of(blueprint, declared.of(registry.stack()))
     planned = next(s for s in plan.steps if s.node == node)
     return step_payload(blueprint, planned, goal or _rnaseq(), present, Stop.TOGETHER)
-
-
-# ── committing ────────────────────────────────────────────────────────────────────────────
-
-
-def _accept(blueprint, graph, provenance, node, contracts, by="ana"):
-    return bp.committed(blueprint, graph, provenance, node, by=by)
-
-
-def test_an_edge_is_committed_only_when_both_of_its_steps_are(spine, contracts):
-    """Reject the trimmer: the aligner still joins the index, and no wire reaches a step that
-    was never accepted."""
-    graph, provenance = DraftGraph(), DraftProvenance()
-    graph, provenance = _accept(spine, graph, provenance, "star_genomegenerate", contracts)
-    graph, provenance = _accept(spine, graph, provenance, "star_align", contracts)
-
-    wires = {(e.from_node, e.to_node) for e in graph.edges}
-    assert wires == {("star_genomegenerate", "star_align")}
-
-
-def test_a_step_accepted_after_its_consumer_still_joins_it(spine, contracts):
-    """Either direction. Accepting the trimmer late must not leave the aligner unfed."""
-    graph, provenance = DraftGraph(), DraftProvenance()
-    graph, provenance = _accept(spine, graph, provenance, "star_align", contracts)
-    graph, provenance = _accept(spine, graph, provenance, "trimgalore", contracts)
-
-    assert ("trimgalore", "reads", "star_align", "reads") in {
-        (e.from_node, e.from_port, e.to_node, e.to_port) for e in graph.edges
-    }
-
-
-def test_acknowledging_a_resolver_step_keeps_the_resolver_as_its_author(spine, contracts):
-    graph, provenance = _accept(spine, DraftGraph(), DraftProvenance(), "star_align", contracts)
-    selection = provenance.node("star_align").selection
-
-    assert selection.source is ValueSource.RESOLVER
-    assert selection.tier is Tier.DATA_PROFILED
-    assert selection.reason == spine.step("star_align").why.reason
-
-
-def _with_why(blueprint, node, **why):
-    steps = [
-        step.model_copy(update={"why": step.why.model_copy(update=why)})
-        if step.id == node
-        else step
-        for step in blueprint.pipeline.steps
-    ]
-    return blueprint.model_copy(
-        update={"pipeline": blueprint.pipeline.model_copy(update={"steps": steps})}
-    )
-
-
-def test_a_tie_nobody_answered_stays_the_resolvers_and_flagged(spine, contracts):
-    """#463 review: the agent's projection commits every step, and nobody pressed accept. A tie
-    the flag broke without judgement stays the resolver's, at tier 4, for review — never a
-    person's acceptance nobody gave, whoever's projection put it in the draft."""
-    flagged = _with_why(spine, "star_align", tier=Tier.AMBIGUOUS, source=ValueSource.RESOLVER,
-                        reason="the first of 2 candidates without judgement — please review")
-    for actor in (ActorKind.MODEL, ActorKind.PERSON):
-        _, provenance = bp.committed(flagged, DraftGraph(), DraftProvenance(), "star_align",
-                                     by="ana", actor_kind=actor)
-        selection = provenance.node("star_align").selection
-        assert selection.source is ValueSource.RESOLVER, actor
-        assert selection.tier is Tier.AMBIGUOUS
-        assert "please review" in selection.reason
-
-
-def test_a_models_tier_four_choice_stays_the_models(spine, contracts):
-    """Spawn's model chose, and a person acknowledging it does not convert that into a human
-    decision — A130's direction, and the one a later reader most needs to be right."""
-    chosen = _with_why(spine, "star_align", tier=Tier.AMBIGUOUS, source=ValueSource.MODEL)
-    chosen = chosen.model_copy(
-        update={
-            "pipeline": chosen.pipeline.model_copy(
-                update={
-                    "decisions": [
-                        ProducerDecision(
-                            key="producer:alignment.bam",
-                            subject="producer:alignment.bam",
-                            reason="splice-aware",
-                            resolved_by="claude-opus-5",
-                            chosen=STAR,
-                            candidates=[STAR, HISAT2],
-                        )
-                    ]
-                }
-            )
-        }
-    )
-    _, provenance = _accept(chosen, DraftGraph(), DraftProvenance(), "star_align", contracts)
-    selection = provenance.node("star_align").selection
-
-    assert selection.source is ValueSource.MODEL
-    assert selection.by == "claude-opus-5"
-
-
-def test_accepting_every_step_rebuilds_the_blueprint_through_ir_of(spine, contracts):
-    """**The discriminating test.** Accept the whole blueprint as proposed, materialise the
-    draft the ordinary way, and the pipeline must name the same contracts, carry the same wires,
-    and credit the same authors at the same tiers the resolver did."""
-    goal = _rnaseq()
-    graph, provenance = DraftGraph(profile=goal.profile), DraftProvenance()
-    for node in spine.order:
-        graph, provenance = _accept(spine, graph, provenance, node, contracts)
-
-    stack = registry.stack()
-    ir = ir_of(graph, stack, provenance=provenance)
-    rebuilt = Pipeline.of(
-        ir, stack.routing, stack.vocabulary, stack.measurements, stack.paths, goal=goal
-    )
-
-    def shape(pipeline):
-        return {
-            step.id: (
-                step.module.contract_id,
-                step.why.source,
-                step.why.tier,
-                sorted(i.source for i in step.inputs if i.source),
-            )
-            for step in pipeline.steps
-        }
-
-    assert shape(rebuilt) == shape(spine.pipeline)
 
 
 def test_each_step_knows_its_site_and_its_candidates():

@@ -11,6 +11,7 @@ import wiener_rows
 from wiener_api import repository
 from wiener_api.services import launcher
 from wiener_api.settings import settings
+from wiener_files import sent
 
 PARAMS = {"input": "/data/sheet.csv", "fasta": "/refs/g.fa"}
 
@@ -46,15 +47,15 @@ def test_a_run_whose_job_was_lost_is_queued_again(session, monkeypatch, tmp_path
     monkeypatch.setattr(settings, "work_root", tmp_path / "work")
     queued = wiener_rows.a_run(session, phase="queued")
     wiener_rows.a_run(session, phase="running")
-    launcher.write_params(queued.id, {"input": "/d"})
-    sent = []
+    sent(queued, {"input": "/d"})
+    enqueued = []
 
     class Redis:
         async def enqueue_job(self, name, *args):
-            sent.append((name, args))
+            enqueued.append((name, args))
 
     assert asyncio.run(worker.requeue_queued({"redis": Redis()})) == 1
-    assert sent == [("launch_job", (queued.id,))]
+    assert enqueued == [("launch_job", (queued.id,))]
 
 
 def test_launch_reads_the_parameters_from_the_run_s_directory(a_run, session, tmp_path,
@@ -63,7 +64,7 @@ def test_launch_reads_the_parameters_from_the_run_s_directory(a_run, session, tm
     monkeypatch.setattr(settings, "work_root", tmp_path / "work")
     monkeypatch.setattr(settings, "artifact_root", tmp_path / "artifacts")
     (settings.artifact_root / a_run.artifact_id).mkdir(parents=True)
-    launcher.write_params(a_run.id, {"fasta": "/refs/g.fa"})
+    sent(a_run, {"fasta": "/refs/g.fa"})
     spawned = []
     monkeypatch.setattr(launcher, "_spawn",
                         lambda argv, cwd, env=None:

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { AuthoringPreview, AuthoringSession, DraftGraph } from "../../api/types";
@@ -56,18 +56,16 @@ describe("keeping the session's own draft", () => {
     expect(result.current.blocked).toBeNull();
   });
 
-  it("still creates a draft when the page owns none — the manual builder's path", async () => {
-    const fetch = vi.fn(async (url: string) => ok(url.endsWith("/keep") ? {} : { id: "new" }));
+  it("never makes a draft from the page's drawing: with no analysis open it sends nothing", async () => {
+    const fetch = vi.fn(async () => ok({}));
     vi.stubGlobal("fetch", fetch);
 
     const { result } = renderHook(() => useKeep(GRAPH), { wrapper: wrap(fresh()) });
     await act(async () => {
-      await result.current.keepAsync();
+      await result.current.keepAsync().catch(() => undefined);
     });
-    expect(fetch.mock.calls.map(([url]) => String(url))).toEqual([
-      expect.stringMatching(/\/pipeline\/drafts$/),
-      expect.stringMatching(/\/pipeline\/drafts\/new\/keep$/),
-    ]);
+    expect(fetch).not.toHaveBeenCalled();
+    await waitFor(() => expect(result.current.error).toContain("open the analysis"));
   });
 });
 

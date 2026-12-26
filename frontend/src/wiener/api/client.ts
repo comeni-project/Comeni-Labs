@@ -62,6 +62,14 @@ export async function get<T>(path: string): Promise<T> {
   return (await r.json()) as T;
 }
 
+/** A file's text, such as the pipeline a run used. */
+export async function text(path: string): Promise<string> {
+  const r = await fetch(path, { headers: headers() });
+  if (r.status === 401) throw new Unauthorized("this Wiener wants a token");
+  if (!r.ok) throw new Error(`${path} → ${r.status}`);
+  return await r.text();
+}
+
 /** A file, as `multipart/form-data`. The artifact upload is the only one.
  *
  * **No `Content-Type` header.** The browser sets it, and the boundary it appends is what makes
@@ -96,8 +104,9 @@ export async function post<T>(path: string, payload: unknown): Promise<T> {
   });
   if (r.status === 401) throw new Unauthorized("this Wiener wants a token");
   if (r.status === 422) {
-    const detail = ((await r.json().catch(() => null)) as { detail?: ParamRefusal } | null)
+    const detail = ((await r.json().catch(() => null)) as { detail?: ParamRefusal | string } | null)
       ?.detail;
+    if (typeof detail === "string") throw new Refused(detail);
     if (detail?.message) {
       throw new Refused(detail.message, detail.declared, detail.unknown, detail.missing);
     }

@@ -15,6 +15,7 @@ import time
 from pathlib import Path
 
 import httpx
+from comeni_core.settings.providers import ChatGptProvider
 
 LIFETIME = 15 * 60
 # A working minimum when public release metadata is temporarily unavailable.
@@ -87,7 +88,7 @@ def models() -> list[str]:
         )
         response.raise_for_status()
     return sorted(
-        "chatgpt/" + item["slug"]
+        ChatGptProvider.listed + item["slug"]
         for item in response.json()["models"]
         if item.get("visibility", "list") == "list"
     )

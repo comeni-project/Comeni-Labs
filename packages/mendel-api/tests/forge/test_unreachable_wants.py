@@ -2,7 +2,6 @@
 registry makes, derived from their current wants at every read, never recorded apart."""
 
 import pytest
-from comeni_core.plan.draft import DraftGraph
 from fastapi.testclient import TestClient
 from mendel_agent.main import create_app
 from mendel_api.services import decisions, drafts
@@ -13,7 +12,7 @@ pytestmark = pytest.mark.skipif(not reachable(), reason="no database")
 
 
 def _wanting(*type_ids: str) -> str:
-    draft = drafts.create(DraftGraph(), "an analysis", "ana")
+    draft = drafts.create("an analysis", "ana")
     for type_id in type_ids:
         decisions.set_want(draft, type_id, who="ana")
     return draft

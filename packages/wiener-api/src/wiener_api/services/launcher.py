@@ -19,21 +19,36 @@ import struct
 import subprocess
 import termios
 import threading
+import time
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import NamedTuple
+from typing import TYPE_CHECKING, NamedTuple
 
+from comeni_core.data.params import Pattern, Staged, StagedSample, shape_of
+from comeni_core.data.placement import (
+    Cloud,
+    PlaceClash,
+    is_cloud,
+    params_files,
+)
 from comeni_core.diagnostics import coded
 from wiener_core.state import RunPhase
 
 from wiener_api import db, repository
 from wiener_api.models import Run
 from wiener_api.runners.base import Runner
+from wiener_api.runners.home import Homecoming
 from wiener_api.runners.local import LocalRunner
-from wiener_api.services.artifacts import declared_holes
+from wiener_api.services import projection
+from wiener_api.services.artifacts import Altered, run_identity
+from wiener_api.services.manifest import Manifest
 from wiener_api.settings import settings
 
+if TYPE_CHECKING:
+    from wiener_api.runners import Configured
+
 log = logging.getLogger(__name__)
+
 
 
 def work_dir(run_id: str) -> Path:
@@ -76,15 +91,16 @@ class NoRunner(LookupError):
     """The run names a runner this installation no longer has (`MW0104`)."""
 
 
-def runner_for(run: Run) -> Runner:
+def runner_for(run: Run, built: "Configured | None" = None) -> Runner:
     """The run's runner, built now from Settings (#618), so a changed key reaches the next
-    launch. A runner removed since the run was submitted is refused, never replaced by another."""
+    launch, or taken from `built` when a sweep built them once. A runner removed since the run was
+    submitted is refused, never replaced by another."""
     from wiener_api import runners
 
     name = getattr(run, "runner", None) or runners.LOCAL
     if name == runners.LOCAL:
         return LocalRunner()
-    found = runners.of_installation().runners.get(name)
+    found = (built or runners.of_installation()).runners.get(name)
     if found is None:
         raise NoRunner(coded("MW0104", f"run {run.id} names runner {name!r}, which this "
                                        "installation does not have"))
@@ -215,40 +231,17 @@ def _spawn(argv: list[str], cwd: Path,
     return spawned
 
 
-def _looks_like_a_path(text: str) -> bool:
-    """A value that could reach a file outside the run: absolute, a URL, a home path, or one that
-    climbs (`..`). A word, a number or a media type (`text/plain`) is not one, and a plain
-    relative name stays inside the run's own folder, where Nextflow starts."""
-    return (text.startswith(("/", "~", "file:")) or "://" in text
-            or ".." in text.replace("\\", "/").split("/"))
-
-
-def _paths(value: object) -> list[str]:
-    """Every path a parameter's value names: a string, a list of strings, a samplesheet's cells,
-    a stage's files (every one of which is a path)."""
-    if isinstance(value, str):
-        return [value] if _looks_like_a_path(value) else []
-    if isinstance(value, dict) and isinstance(value.get("stage"), list):
-        return [f for s in value["stage"] for f in s.get("files", []) if isinstance(f, str)]
-    if isinstance(value, list):
-        return [p for item in value for p in _paths(item)]
-    if isinstance(value, dict):
-        return [p for item in value.values() for p in _paths(item)]
-    return []
-
-
 def cloud_uris(params: dict[str, object]) -> list[str]:
-    """Every cloud object a run's parameters name (`s3://`, `az://`), each once, sorted."""
-    return sorted({p for value in params.values() for p in _paths(value)
-                   if p.startswith(("s3://", "az://"))})
+    """Every cloud object a run's parameters name, each once, sorted."""
+    return sorted({found.uri for found in params_files(params) if isinstance(found, Cloud)})
 
 
-def staged_cloud(params: dict[str, object]) -> dict[str, list[dict]]:
+def staged_cloud(params: dict[str, object]) -> dict[str, list[StagedSample]]:
     """Parameters whose staged samples are cloud objects (#516), by name."""
-    return {name: value["stage"] for name, value in params.items()
-            if isinstance(value, dict) and isinstance(value.get("stage"), list)
-            and any(isinstance(f, str) and f.startswith(("s3://", "az://"))
-                    for s in value["stage"] for f in s.get("files", []))}
+    shapes = {name: shape_of(value) for name, value in params.items()}
+    return {name: shape.stage for name, shape in shapes.items()
+            if isinstance(shape, Staged) and any(is_cloud(f) for s in shape.stage for f in s.files)}
+
 
 
 def cloud_patterns(params: dict[str, object], known) -> tuple[dict[str, object], str]:
@@ -262,192 +255,262 @@ def cloud_patterns(params: dict[str, object], known) -> tuple[dict[str, object],
         if pattern is None:
             return params, why
         # Marked, so staging hands it to Nextflow as it is rather than signing it as a file.
-        out[name] = {"pattern": pattern}
+        out[name] = Pattern(pattern=pattern).model_dump()
     return out, ""
+
+
+def patterned(params: dict[str, object], known) -> dict[str, object]:
+    """`params` with each parameter of staged cloud samples as the pattern that reads them in
+    place. Admission (`PatternsFit`) refuses a run whose samples have none, before this."""
+    return cloud_patterns(params, known)[0] if staged_cloud(params) else params
 
 
 def pattern_sources(params: dict[str, object], known) -> list:
     """The sources a saved direct pipeline's staged cloud samples are read from by pattern:
     the only reading that needs a place with the keys (`Runner.reads_pattern`), each once."""
-    uris = cloud_uris({name: [f for s in samples for f in s.get("files", [])]
+    uris = cloud_uris({name: [f for s in samples for f in s.files]
                        for name, samples in staged_cloud(params).items()})
     found = {s.name: s for uri in uris if (s := known.owner(uri)) is not None}
     return [found[name] for name in sorted(found)]
 
 
-def unreadable(params: dict[str, object], known) -> str:
-    """Why one of the cloud objects this run names cannot be read now, or `""`.
-
-    A signed link is computed, never checked, so wrong keys would only show inside Nextflow
-    minutes later. One object of each source is read (one byte) before the run starts."""
-    from wiener_api.runners.store import StoreError
-
-    first: dict[str, str] = {}
-    for uri in cloud_uris(params):
-        source = known.owner(uri)
-        if source is not None:
-            first.setdefault(source.name, uri)
-    for name in sorted(first):
-        source = known.sources[name]
-        try:
-            source.store.head(source.key_of(first[name]), 1)
-        except StoreError as failed:
-            return f"{source.label} could not be read: {failed}"
-    return ""
 
 
-def paths_outside(params: dict[str, object], roots: list[pathlib.Path],
-                  owned=None) -> list[str]:
-    """The paths in `params` a run may not read (#508): anything not resolving inside one of
-    `roots`. **Only absolute paths are read at all**: a relative one would resolve against
-    whichever folder Nextflow runs in, and a URL against a remote store, so both are refused; a
-    `file://` URL is checked as the path it names. A link is followed before the check, so one
-    cannot lead out. **A cloud object is read only from a configured source** (#516): `owned`
-    says whether a URI is in one; every other URL is refused."""
-    resolved = [pathlib.Path(r).resolve() for r in roots]
-    outside = []
-    for value in params.values():
-        for path in _paths(value):
-            if owned is not None and path.startswith(("s3://", "az://")) and owned(path):
-                continue
-            local = path[len("file://"):] if path.startswith("file://") else path
-            if "://" in local or not local.startswith("/") or local.startswith("~"):
-                outside.append(path)
-                continue
-            target = pathlib.Path(local).resolve()
-            if not any(target.is_relative_to(root) for root in resolved):
-                outside.append(path)
-    return outside
+class Stopped(Exception):
+    """This run ends before Nextflow starts, for the reason it carries."""
 
 
-def _materialise_tables(params: dict[str, object], workdir: pathlib.Path,
-                        runner: Runner | None = None, run: Run | None = None,
-                        known=None) -> dict[str, object]:
-    """Turn a submitted samplesheet into a CSV in the workdir, and point the param at it.
-
-    ═══ WHY WIENER WRITES IT AND MENDEL NEVER SEES IT ════════════════════════════════════════
-
-    A samplesheet is a table of sample identifiers and paths — **data**. Mendel emits a pipeline
-    that *references* `params.input` and never receives one (invariant 15); Wiener is the half
-    that launches runs and is allowed to hold run data, which is the whole reason the two are
-    separate services.
-
-    **Written into the workdir, never into a table** (invariant 15,
-    `docs/design/invariants.md`): no table holds a samplesheet. The workdir is transient by
-    nature and is deleted with the run, which is the right lifetime for the one artefact that
-    names a laboratory's files.
-
-    A `str` value is passed through unchanged — that is a path the laboratory already has, and
-    a person who wants to point at their own samplesheet still can. The browser's table editor
-    is a convenience over this, not a gate in front of it.
-    """
-    return (runner or LocalRunner()).stage(run, params, workdir, known)
+STOPPED = "stopped.txt"
+"""Why a run ended before Nextflow could say: in its own folder, because the reason may name a
+file, and no table holds one (invariant 15)."""
 
 
-def launch(run_id: str) -> bool:
-    """Copy the artifact somewhere Wiener owns, write the site config, and start Nextflow.
-    Answers whether it launched.
+def stopped_because(run_id: str) -> str:
+    try:
+        return (work_dir(run_id) / STOPPED).read_text()
+    except OSError:
+        return ""
 
-    The artifact is COPIED rather than run in place: a second run of the same artifact must not
-    share a working directory with the first, and Wiener owns what it executes — §12.
 
-    **Only a `queued` run is launched, and claimed first** (issue 273). arq delivers at least
-    once, so a worker restarted mid-launch re-delivers this job; without the claim a second
-    Nextflow started in the same work directory. The row is locked, the phase read, and
-    `launching` written in one transaction, so a redelivery waits on the lock and then finds the
-    run claimed. A run claimed already is skipped, not failed: failing would make arq retry.
+def end(run_id: str, why: str) -> None:
+    """The run failed, and why, where nothing else will say so (audit 2, D8). Recorded as an event
+    like any other end, so the run's page, the board and a replay agree; what it left elsewhere is
+    deleted."""
+    from wiener_core.events import EventKind, RunEvent
 
-    **The cloud is read before the row is locked**: one byte of each source the run names
-    (`unreadable`), a network call, held out of the transaction as `RunRef` keeps cleaning's.
-    """
-    early = params_path(run_id)
-    named = json.loads(early.read_text()) if early.exists() else {}
-    known = None
-    unread = ""
-    if cloud_uris(named):
-        from wiener_api import sources as cloud
+    from wiener_api.services import projection
 
-        known = cloud.of_installation()
-        unread = unreadable(named, known)
+    log.error("run %s: %s", run_id, why)
+    folder = work_dir(run_id)
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / STOPPED).write_text(why)
+    with db.session_scope() as session:
+        run = repository.run(session, settings.lab_id, run_id)
+        if run is None:
+            return
+        ref = RunRef(run.id, run.runner)
+        projection.append(session, settings.lab_id, run_id, RunEvent(
+            run_id=run_id, seq=projection.next_seq(session, settings.lab_id, run_id),
+            kind=EventKind.ERROR, at_ms=round(datetime.now(UTC).timestamp() * 1000)))
+    clean(ref)
+
+
+def _claim(run_id: str) -> Run | None:
+    """The run, if it waits to be launched and is now ours. **Only a `queued` run is launched, and
+    claimed first** (issue 273): arq delivers at least once, so a worker restarted mid-launch
+    re-delivers the job, and without this a second Nextflow started in the same work directory.
+    The row is locked, read and marked in one short transaction."""
     with db.session_scope() as session:
         run = repository.run(session, settings.lab_id, run_id, lock=True)
         if run is None:
             raise LookupError(f"no run {run_id}")
-        if run.phase != "queued":
+        if projection.mark_launched(session, settings.lab_id, run_id,
+                                    int(time.time() * 1000)) is None:
             log.info("run %s is %s, not queued: already claimed, not launched again",
                      run_id, run.phase)
-            return False
-        run.phase = "launching"
-        artifact = repository.artifact(session, settings.lab_id, run.artifact_id)
-        if artifact is None:
-            raise LookupError(f"run {run_id} names artifact {run.artifact_id}, which is gone")
+            return None
+        session.flush()
+        session.refresh(run)
+        session.expunge(run)  # read after this transaction, never written through
+        return run
 
-        workdir = work_dir(run_id)
-        workdir.mkdir(parents=True, exist_ok=True)
-        # Made now rather than left to Nextflow, so a run that publishes nothing has an empty
-        # directory rather than none. `/results` can then answer *this run produced no output*
-        # instead of 404ing, which reads as *no such run* — absence is absence, and the two
-        # absences are different facts.
-        results_dir(run_id).mkdir(parents=True, exist_ok=True)
-        stored = params_path(run_id)
-        params = json.loads(stored.read_text()) if stored.exists() else {}
-        if not params and declared_holes(artifact.id):
-            # **Failed, said so, never launched empty** (review finding 3): a declared input
-            # with nothing to fill it would run with every one of them null. An observation
-            # written on the row, as the heartbeat writes `lost`; no event will come.
-            log.error(coded("MW0102", f"run {run_id} has no parameters to launch with"))
-            run.phase = RunPhase.FAILED
-            run.ended_at = datetime.now(UTC)
-            return False
-        shutil.copytree(settings.artifact_root / artifact.id, workdir, dirs_exist_ok=True)
-        try:
-            runner = runner_for(run)
-        except NoRunner as gone:
-            log.error(str(gone))
-            run.phase = RunPhase.FAILED
-            run.ended_at = datetime.now(UTC)
-            return False
-        (workdir / "site.config").write_text(site_config(run, runner))
-        # Cloud objects reach Nextflow as `Runner.cloud_input` gives them (#651); only a saved
-        # direct pipeline's pattern needs keys, in Nextflow's environment (#516).
-        read = pattern_sources(params, known) if known is not None else []
-        if unread:
-            log.error(coded("MW0106", f"run {run_id}: {unread}"))
-            run.phase = RunPhase.FAILED
-            run.ended_at = datetime.now(UTC)
-            return False
-        if params:
-            # Staged cloud samples are read in place by a pattern over their folder (#516); the
-            # submit checked that one exists, so a failure now is a folder that changed since.
-            if staged_cloud(params):
-                params, why = cloud_patterns(params, known)
-                if why:
-                    log.error(coded("MW0108", f"run {run_id}: {why}"))
-                    run.phase = RunPhase.FAILED
-                    run.ended_at = datetime.now(UTC)
-                    return False
-            params = _materialise_tables(params, workdir, runner, run, known)
-            stored.write_text(json.dumps(params, indent=2, sort_keys=True))
-        argv = runner.wrap(command(run, workdir=str(workdir), has_params=bool(params),
-                                   runner=runner), run, workdir)
 
-    spawned = _spawn(argv, cwd=workdir, env={**runner.source_environment(read),
-                                             **runner.environment()})
-
-    # **What was spawned, remembered — Plan 6 phase 1.** Until this line the `Popen` was
-    # discarded where it was created, so nothing in Wiener could act on a running pipeline:
-    # there was no pid anywhere and `cancel` had nothing to signal.
-    #
-    # **Recorded after the spawn and in its own transaction**, because the first one is closed
-    # by then — and because a pid written before the process exists would name nothing if the
-    # spawn threw.
+def _checked_pipeline(run: Run) -> None:
+    """The pipeline's files are still the ones that were sent."""
     with db.session_scope() as session:
-        run = repository.run(session, settings.lab_id, run_id)
-        if run is not None:
-            run.pid = spawned.pid
-            run.pid_started_at = process_started_at(spawned.pid)
-            run.pid_host = socket.gethostname()
+        artifact = repository.artifact(session, settings.lab_id, run.artifact_id)
+        arrived = artifact.run_identity or "" if artifact is not None else None
+    if arrived is None:
+        raise Stopped(f"its pipeline, {run.artifact_id}, is gone")
+    try:
+        held = run_identity(run.artifact_id)
+    except Altered as altered:
+        raise Stopped(str(altered)) from None
+    if held != arrived and arrived.startswith("run:"):
+        raise Stopped(coded("MW0109", "the pipeline's files changed here after it was sent"))
+
+
+class _Ready(NamedTuple):
+    argv: list[str]
+    environment: dict[str, str]
+
+
+def _prepared(run: Run) -> _Ready:
+    """The run's folder written and its files delivered. **No row is locked**: an upload can take
+    hours, and it held the run's row, so the page and every event waited on it (audit 2, D11)."""
+    workdir = work_dir(run.id)
+    workdir.mkdir(parents=True, exist_ok=True)
+    # Made now rather than left to Nextflow, so a run that publishes nothing has an empty
+    # directory rather than none. `/results` can then answer *this run produced no output*
+    # instead of 404ing, which reads as *no such run* — absence is absence, and the two
+    # absences are different facts.
+    results_dir(run.id).mkdir(parents=True, exist_ok=True)
+    _checked_pipeline(run)
+    stored = params_path(run.id)
+    params = json.loads(stored.read_text()) if stored.exists() else {}
+    manifest = Manifest.of(workdir) or Manifest()
+    files = manifest.data.files if manifest.data is not None else []
+    # **Admitted again**, by the checks the submit ran: what was sent may have changed since,
+    # and a run is never launched empty or with a file it may not read (review finding 3).
+    from wiener_api.services import admission
+
+    request = admission.AdmissionRequest.of(params, artifact_id=run.artifact_id, recorded=files)
+    known = request.sources
+    refused = admission.admit(request)
+    if refused:
+        raise Stopped(refused[0].says())
+    try:
+        runner = runner_for(run)
+    except NoRunner as gone:
+        raise Stopped(str(gone)) from None
+    shutil.copytree(settings.artifact_root / run.artifact_id, workdir, dirs_exist_ok=True)
+    (workdir / "site.config").write_text(site_config(run, runner))
+    # Cloud objects reach Nextflow as `Runner.cloud_input` gives them (#651); only a saved
+    # direct pipeline's pattern needs keys, in Nextflow's environment (#516).
+    read = pattern_sources(params, known) if known is not None else []
+    if params:
+        # Staged cloud samples are read in place by a pattern over their folder (#516); admission
+        # (`PatternsFit`) has just checked that one exists.
+        params = patterned(params, known)
+        staged = runner.stage(run, params, workdir, known, files)
+        stored.write_text(json.dumps(staged.params, indent=2, sort_keys=True))
+        manifest.with_places(staged.placement, staged.where).write(workdir)
+    argv = runner.wrap(command(run, workdir=str(workdir), has_params=bool(params),
+                               runner=runner), run, workdir)
+    return _Ready(argv, {**runner.source_environment(read), **runner.environment()})
+
+
+def launch(run_id: str) -> bool:
+    """Copy the artifact somewhere Wiener owns, deliver its files, and start Nextflow. Answers
+    whether it launched.
+
+    The artifact is COPIED rather than run in place: a second run of the same artifact must not
+    share a working directory with the first, and Wiener owns what it executes — §12.
+
+    **Whatever stops it ends the run with the reason** (audit 2, D8). A failed upload used to
+    leave it `queued`, and restarting the service then ran it again, unasked."""
+    from wiener_api.runners.store import StoreError
+
+    run = _claim(run_id)
+    if run is None:
+        return False
+    try:
+        ready = _prepared(run)
+    except Stopped as why:
+        end(run_id, str(why))
+        return False
+    except (StoreError, PlaceClash) as failed:
+        end(run_id, coded("MW0111", f"its files could not be delivered: {failed}"))
+        return False
+    except Exception as broke:  # noqa: BLE001 — any other way out must still end the run
+        log.exception("run %s could not be launched", run_id)
+        end(run_id, coded("MW0111", f"{type(broke).__name__}: {str(broke)[:300]}"))
+        return False
+
+    with db.session_scope() as session:
+        # **Cancelled while its files were being delivered**, which is possible now that no lock
+        # is held: what was delivered is deleted, and nothing starts.
+        row = repository.run(session, settings.lab_id, run_id, lock=True)
+        if row is None or row.phase != RunPhase.LAUNCHING:
+            gone = True
+        else:
+            # Under the lock, so a cancel either came before this or finds the process.
+            gone = False
+            try:
+                spawned = _spawn(ready.argv, cwd=work_dir(run_id), env=ready.environment)
+            except OSError as failed:
+                spawned, refused = None, failed
+            else:
+                # **What was spawned, remembered — Plan 6 phase 1.** Until this line the `Popen`
+                # was discarded where it was created, so nothing in Wiener could act on a running
+                # pipeline: there was no pid anywhere and `cancel` had nothing to signal.
+                row.pid = spawned.pid
+                row.pid_started_at = process_started_at(spawned.pid)
+                row.pid_host = socket.gethostname()
+    if gone:
+        log.info("run %s was cancelled before it started", run_id)
+        clean(RunRef(run.id, run.runner))
+        return False
+    if spawned is None:
+        end(run_id, coded("MW0111", f"Nextflow could not be started: {refused.strerror}"))
+        return False
+    threading.Thread(target=_watch, args=(run_id, spawned), daemon=True,
+                     name=f"watch-{run_id}").start()
     return True
+
+
+LAST_EVENT_SECONDS = 15.0
+"""How long Nextflow's last events may take to arrive after its process has ended."""
+
+
+def _watch(run_id: str, spawned) -> None:
+    code = spawned.wait()
+    try:
+        head_ended(run_id, code)
+    except Exception:  # noqa: BLE001 — a thread has nobody to raise to
+        log.exception("run %s: its end could not be recorded", run_id)
+
+
+def head_ended(run_id: str, code: int, within: float = LAST_EVENT_SECONDS) -> None:
+    """Nextflow's process ended. Usually its events have said how; when it died before it could
+    say anything, nothing else ever would, and the run read *launching* for good. On a cluster the
+    results have come home only now, so what the run measured is read now."""
+    from wiener_api.services import projection
+
+    deadline = time.monotonic() + within
+    while True:
+        with db.session_scope() as session:
+            run = repository.run(session, settings.lab_id, run_id)
+            if run is None:
+                return
+            # **Ended is a terminal event**, never a phase: a run the worker gave up on (`lost`)
+            # has not ended, and when its Nextflow exits, this is what ends it (audit 4, X6).
+            phase, started, ended = (run.phase, run.started_at_ms is not None,
+                                     bool(run.terminal_seen))
+        if ended or time.monotonic() >= deadline:
+            break
+        time.sleep(min(0.5, within))
+    if not ended:
+        end(run_id, coded("MW0112", (
+            "Nextflow stopped before it finished" if started
+            else "Nextflow stopped before the pipeline started")
+            + f" (exit {code}). The run's Console shows what it said last"))
+    elif phase == RunPhase.SUCCEEDED:
+        with db.session_scope() as session:
+            projection.read_measured(session, settings.lab_id, run_id)
+
+
+def end_interrupted() -> int:
+    """Runs whose launch this service did not live to finish: their files were being delivered
+    when it stopped, and no process was started. Run when the worker starts. How many."""
+    with db.session_scope() as session:
+        ids = [run.id for run in repository.unfinished(session, settings.lab_id)
+               if run.phase == RunPhase.LAUNCHING
+               and (run.pid is None or process_started_at(run.pid) != run.pid_started_at)]
+    for run_id in ids:
+        end(run_id, coded("MW0111", "the run service restarted while this run was being started; "
+                                    "run it again"))
+    return len(ids)
 
 
 class RunRef(NamedTuple):
@@ -457,14 +520,32 @@ class RunRef(NamedTuple):
     runner: str
 
 
-def clean_remote(run: "Run | RunRef") -> None:
-    """Delete what a run left on its runner (audit D5). A runner that cannot be built or reached
-    is logged, never raised: the local folder is deleted either way, and the bucket's own
-    lifecycle rule is the backstop the how-to asks for."""
+def fetch_results(run_id: str) -> None:
+    """A run's results, copied home again from where it ran, then what it measured read."""
+    with db.session_scope() as session:
+        run = repository.run(session, settings.lab_id, run_id)
+        if run is None:
+            return
+        session.expunge(run)
+    try:
+        runner_for(run).fetch_results(run, work_dir(run_id))
+    except NoRunner as gone:
+        Homecoming(state="incomplete", problem=str(gone)).write(work_dir(run_id))
+        return
+    from wiener_api.services import projection
+
+    with db.session_scope() as session:
+        projection.read_measured(session, settings.lab_id, run_id)
+
+
+def clean(run: "Run | RunRef", built: "Configured | None" = None) -> None:
+    """Delete what a run left on its runner (audit D5); this machine's runner leaves nothing. A
+    runner that cannot be built or reached is logged, never raised: the local folder is deleted
+    either way, and the bucket's own lifecycle rule is the backstop the how-to asks for."""
     from wiener_api.runners.store import StoreError
 
     try:
-        runner_for(run).clean(run)
+        runner_for(run, built).clean(run)
     except (NoRunner, StoreError) as failed:
         log.warning("run %s: its remote copies were not deleted: %s", run.id, failed)
 

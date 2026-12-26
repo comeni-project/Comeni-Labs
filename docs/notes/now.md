@@ -8,10 +8,10 @@ cites its entry; the long form is in [the archive](journal/archive/).
 
 ## Where the work is
 
-- **Released:** 0.0.1 to 0.0.4 (12-06 to 12-19). 0.0.4 holds the forge rework (#524), the
-  `mendel-agent` package (#660), signed registry releases (#661), the pipeline report
-  (`comeni-report`, schema 11), and the Download menu, whose `run.sh` needs only Docker. (12-19)
-- **Next: case studies.** The operator uses the app on real analyses to find where it is hard;
+- **Released:** 0.0.1 to 0.0.4 (12-06 to 12-19); what each holds is in `CHANGELOG.md`.
+- **0.0.5: one source of truth.** Audits 1–4 and their fixes, `make verify` green; the browser
+  walk is deferred; registry v0.9.3 follows. **0.0.6: another code audit**, another focus. (12-26)
+- **Then: case studies.** The operator uses the app on real analyses to find where it is hard;
   each hardship becomes an issue. (12-18)
 - **The PI's requests (#619) are built** (forget mode, a testable zip, the report, a Docker-only download); the download is walked. Remote runs (#618) shipped in 0.0.2; their real walks wait on budget (#645).
 - **Open:** the builder chat's quality (#497, #501–#503), the redesign's phone walk (#521–#523),

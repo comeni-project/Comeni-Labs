@@ -1,0 +1,6 @@
+{% if b.copyable %}
+<p class="copyable" id="copy-{{ section.key }}">{{ b.text }}</p>
+<div class="tools"><button type="button" data-copy="copy-{{ section.key }}">Copy</button></div>
+{% else %}
+<p>{{ b.text }}</p>
+{% endif %}

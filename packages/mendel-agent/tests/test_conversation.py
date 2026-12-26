@@ -77,8 +77,10 @@ NOTES = AgentKind(
         prompt_path=ROOT / "packages/mendel-agent/src/mendel_agent/compaction.md",
         prompt_id="notes.v1", prompt_version="v1",
         toolset=Toolset([
-            Tool("note", "Write a note.", Note, _note, writes=True),
-            Tool("read_notes", "Read the notes.", Nothing, _read)])),
+            Tool("note", "Write a note.", Note, _note, writes=True,
+                 done="Did note", doing="Doing note"),
+            Tool("read_notes", "Read the notes.", Nothing, _read,
+                 done="Did read_notes", doing="Doing read_notes")])),
     kept=lambda event: event, admit=lambda events: None, person=lambda said: said.text,
     request_of=lambda events: AgentRequest(), subject=lambda conversation_id: SUBJECT)
 

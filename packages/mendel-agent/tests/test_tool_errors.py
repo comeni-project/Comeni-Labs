@@ -28,7 +28,8 @@ def raising(monkeypatch):
     def tool(error):
         def run(ctx, given):
             raise error
-        return tools.Toolset([tools.Tool(name="probe", description="", input=_Args, run=run)],
+        return tools.Toolset([tools.Tool(name="probe", description="", input=_Args, run=run,
+                                                done="Probed", doing="Probing")],
                              runner=tools.run_guarded)
     return tool
 

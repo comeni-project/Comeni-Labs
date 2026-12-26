@@ -1,5 +1,6 @@
 import type { components } from "../api/schema";
 import type { components as wiener } from "../wiener/api/schema";
+import { wordsOf, type WienerKinds } from "../wiener/kinds";
 import { pipelineAddress } from "./address";
 
 type DraftRow = components["schemas"]["DraftRow"];
@@ -24,7 +25,7 @@ const EACH = 8;
  * Case-insensitive; a pipeline matches on its name, a run on its name or the start of its id.
  * Pipelines come newest first; runs keep the order Wiener gives (newest first). Nothing typed
  * lists the first eight of each. The addresses are the ones Home's links use. */
-export function jumpTargets(query: string, drafts: DraftRow[], runs: RunRow[]): {
+export function jumpTargets(query: string, drafts: DraftRow[], runs: RunRow[], kinds?: WienerKinds): {
   pipelines: Target[];
   runs: Target[];
 } {
@@ -43,7 +44,7 @@ export function jumpTargets(query: string, drafts: DraftRow[], runs: RunRow[]): 
     .filter((r) => !q || r.name.toLowerCase().includes(q) || r.id.toLowerCase().startsWith(q))
     .slice(0, EACH)
     .map((r): Target => ({
-      kind: "run", id: r.id, label: r.name || `run ${r.id.slice(0, 8)}`, detail: r.phase,
+      kind: "run", id: r.id, label: r.name || `run ${r.id.slice(0, 8)}`, detail: wordsOf(kinds, r.phase),
       to: `/runs/${r.id}`, phase: r.phase, when: r.submitted_at,
     }));
   return { pipelines, runs: found };

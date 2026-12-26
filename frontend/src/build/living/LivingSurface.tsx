@@ -24,7 +24,7 @@ import { useFocus } from "./useFocus";
 import { SidePanel, type SideTab } from "../../analysis/build/SidePanel";
 import { RailControls } from "../../app/rail/RailContext";
 import { useBrowserSetting } from "../../preferences/useBrowserSetting";
-import { open as isOpen } from "../useBuilder";
+import { standingOf } from "../useBuilder";
 import { type InputFrom, ToolForm } from "../../analysis/build/ToolForm";
 import { valuesOf } from "./values";
 
@@ -201,6 +201,18 @@ export function LivingSurface({
           </button>
         </div>
       )}
+      {(session.not_applied ?? []).length > 0 && (
+        <div role="status" data-testid="not-applied" className="mx-4 mt-4 px-3 py-2 border rounded-button"
+             style={{ borderColor: "var(--needs-you)", background: "var(--needs-you-soft)" }}>
+          <p className="m-0 text-[12.5px] font-semibold text-ink">Not in this pipeline</p>
+          <ul className="m-0 mt-1 pl-4 text-[12.5px] text-ink">
+            {session.not_applied!.map((left) => (
+              <li key={left.choice}><span className="font-data">{left.choice}</span>
+                {left.by === "model" ? ", chosen by the AI" : ", your choice"}: {left.why}.</li>
+            ))}
+          </ul>
+        </div>
+      )}
       {session.retired && <p className="mx-4 mt-4 text-[12px] text-ink-2">
         This archived conversation is read-only. <a href="/build" className="text-now-ink underline">Start a new analysis</a>.
       </p>}
@@ -225,7 +237,7 @@ export function LivingSurface({
   // still needs the person. A click opens that step.
   const review = [
     ...aiChosen.map((node) => ({ node, tag: "AI", what: aiAt(node).map((c) => c.what).join("; ") })),
-    ...answered.flatMap((step) => step.settings.filter(isOpen)
+    ...answered.flatMap((step) => step.settings.filter((s) => standingOf(s) === "open")
       .map((s) => ({ node: step.id, tag: "needs you", what: s.name }))),
   ];
 

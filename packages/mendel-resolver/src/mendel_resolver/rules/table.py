@@ -32,13 +32,11 @@ from comeni_core.declared.measurement import MeasurementRegistry
 from comeni_core.declared.registry import Registry
 from comeni_core.declared.vocabulary import Vocabulary
 from comeni_core.diagnostics import coded
-from comeni_core.goal.premise import PremiseRecord
-from comeni_core.logic.when import matches, tier_of_row
+from comeni_core.goal.premise import GOAL_FACTS, PremiseRecord
 from comeni_core.plan.tiers import Tier
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from mendel_resolver.rules.format import (
-    _GOAL_FACTS,
     Decision,
     DecisionRow,
     Derivation,
@@ -49,7 +47,6 @@ from mendel_resolver.rules.format import (
     RuleValidationError,
 )
 from mendel_resolver.rules.validate import (
-    _check_exhaustive,
     _check_when,
     _domain_of,
     _fact_fits,
@@ -111,12 +108,12 @@ class RuleTable(BaseModel):
         def parse(path: Path) -> list[Derivation | Decision]:
             data = yaml_strict.load(path) or {}
             found: list[Derivation | Decision] = [
-                Derivation.model_validate(raw) for raw in data.get("derives", [])
+                _read(Derivation, raw, path) for raw in data.get("derives", [])
             ]
             # Check duplicates within one file; later layers may replace a block by key.
             seen: dict[str, str] = {}
             for raw in data.get("decisions", []):
-                decision = Decision.model_validate(raw)
+                decision = _read(Decision, raw, path)
                 _validate(
                     decision,
                     path,
@@ -199,21 +196,17 @@ class RuleTable(BaseModel):
         After assembly, not during parse — see `_check_when`. Called by `layers.load`, which
         is the one place that has finished stacking.
         """
-        facts = set(measurements.ids()) | set(_GOAL_FACTS)
+        facts = set(measurements.ids()) | set(GOAL_FACTS)
         facts |= {derivation.fact for derivation in self.derivations}
+        kinds = {d.fact: d.kind for d in self.derivations if d.kind is not None}
         for derivation in self.derivations:
-            _check_when(
-                derivation.rows,
-                f"derivation {derivation.fact!r}",
-                measurements=measurements,
-                facts=facts,
-            )
+            _check_when(derivation.rows, f"derivation {derivation.fact!r}",
+                        measurements=measurements, facts=facts, derived_kinds=kinds)
         self._no_target_is_decided_twice()
         for decision in self.decisions:
             where = f"decision {decision.key()}"
-            _check_when(
-                decision.rows, where, measurements=measurements, facts=facts
-            )
+            _check_when(decision.rows, where, measurements=measurements, facts=facts,
+                        derived_kinds=kinds)
             for row in decision.rows:
                 if isinstance(row.then, FactRef) and row.then.fact not in facts:
                     raise RuleValidationError(coded(
@@ -223,7 +216,6 @@ class RuleTable(BaseModel):
             # After the stack, like everything else here: `add_values` lets an overlay extend
             # an enum, so a table exhaustive against the base layer alone is not exhaustive
             # against the stack it will actually run under. Checking per file would pass it.
-            _check_exhaustive(decision, where, measurements=measurements)
             findings = check_table(decision, measurements=measurements,
                                    derived={d.fact: d.kind for d in self.derivations})
             if findings:
@@ -264,7 +256,7 @@ class RuleTable(BaseModel):
             pins = []
             for row in decision.rows:
                 gives, value = row.value(premises)
-                if gives and matches(row.when, premises):
+                if gives and row.when.matches(premises):
                     pins.append(Pin(
                         value=value,
                         from_layer=self.layer_of.get(decision.key(), ""),
@@ -322,7 +314,7 @@ class RuleTable(BaseModel):
         for decision in self.decisions:
             premises = _visible(decision, everything)
             fired_rows = [r for r in decision.rows
-                          if r.value(premises)[0] and matches(r.when, premises)]
+                          if r.value(premises)[0] and r.when.matches(premises)]
             if not fired_rows:
                 continue
             if decision.hit == "unique" and len(fired_rows) > 1:
@@ -350,7 +342,7 @@ class RuleTable(BaseModel):
                         role=target.of,
                         name=target.name,
                         value=value,
-                        tier=tier_of_row(row.when),
+                        tier=row.when.tier(),
                         because=pin.because(),
                         cite=row.cite or decision.cite or "",
                         axis_because=pin.axis_because(),
@@ -403,7 +395,7 @@ class RuleTable(BaseModel):
                 # Under `coverage: all` an estimate is no premise: the rule misses and the
                 # person is asked, rather than the pick falling to priority (#465).
                 visible = _visible(decision, premises)
-                if any(matches(row.when, visible) for row in decision.rows):
+                if any(row.when.matches(visible) for row in decision.rows):
                     continue
                 unknown = sorted(
                     {fact for row in decision.rows for fact in row.when if fact not in visible}
@@ -478,3 +470,20 @@ def _applies_to(pin: Pin, contract_id: str | None) -> bool:
     """
     narrowed = pin.decision.decides.when_implementation
     return not narrowed or contract_id is None or contract_id in narrowed
+
+
+def _read(model, raw, path):
+    """One block of a rule file, read; a refusal names the file and the block, with the first
+    error's own message (a malformed condition keeps its code: MD0305, MD0350)."""
+    try:
+        return model.model_validate(raw)
+    except ValidationError as refused:
+        first = refused.errors()[0]
+        said = str(first.get("ctx", {}).get("error") or first["msg"])
+        decides = raw.get("decides") if isinstance(raw, dict) else None
+        block = (f"decision {decides}" if decides is not None
+                 else f"derivation {raw.get('fact') if isinstance(raw, dict) else raw}")
+        code, sep, rest = said.partition(": ")
+        if sep and code[:2] == "MD" and code[2:].isdigit():
+            raise RuleValidationError(f"{code}: {path}, {block}\n  {rest}") from None
+        raise RuleValidationError(f"{path}, {block}: {said}") from None

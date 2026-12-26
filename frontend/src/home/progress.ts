@@ -1,5 +1,6 @@
 import type { components } from "../api/schema";
 import type { components as wiener } from "../wiener/api/schema";
+import { phaseOf, type WienerKinds } from "../wiener/kinds";
 
 export type Draft = components["schemas"]["DraftRow"];
 export type RunRow = wiener["schemas"]["RunRow"];
@@ -8,15 +9,13 @@ export type Stage = "done" | "now" | "look" | "failed" | "none";
 /** Where each analysis stands, derived here from what the two servers already say. Neither knows
  *  the other: a run belongs to an analysis by the kept pipeline's digest (`wiener.md` §12). */
 
-export const LIVE = new Set(["queued", "launching", "running"]);
-
 /** The newest run of each kept pipeline. */
 export function latestRuns(runs: RunRow[]): Map<string, RunRow> {
   const latest = new Map<string, RunRow>();
   for (const run of runs) {
-    if (!run.pipeline_digest) continue;
-    const seen = latest.get(run.pipeline_digest);
-    if (!seen || run.submitted_at > seen.submitted_at) latest.set(run.pipeline_digest, run);
+    if (!run.run_identity) continue;
+    const seen = latest.get(run.run_identity);
+    if (!seen || run.submitted_at > seen.submitted_at) latest.set(run.run_identity, run);
   }
   return latest;
 }
@@ -29,7 +28,7 @@ export function dataStage(d: Draft): Stage {
 }
 
 export function openChoices(d: Draft): number {
-  return (d.open_values ?? []).length + d.open_not_named;
+  return (d.questions ?? []).length + d.questions_not_named;
 }
 
 export function buildStage(d: Draft): Stage {
@@ -37,11 +36,12 @@ export function buildStage(d: Draft): Stage {
   return openChoices(d) > 0 ? "look" : "done";
 }
 
-export function runStage(run: RunRow | undefined): Stage {
-  if (!run) return "none";
-  if (LIVE.has(run.phase)) return "now";
-  if (run.phase === "succeeded") return "done";
-  return run.phase === "cancelled" ? "none" : "failed";
+export function runStage(run: RunRow | undefined, kinds: WienerKinds | undefined): Stage {
+  const phase = run && phaseOf(kinds, run.phase);
+  if (!phase) return "none";
+  if (!phase.ended) return "now";
+  if (phase.tone === "done") return "done";
+  return phase.tone === "stopped" ? "none" : "failed";
 }
 
 export const STAGE_WORDS: Record<Stage, string> = {

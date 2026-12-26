@@ -5,7 +5,8 @@ import { useNavigate } from "react-router";
 
 import { get } from "../api/client";
 import type { components } from "../api/schema";
-import { inkOf, isPhase } from "../analysis/run/phases";
+import { lookOf } from "../ui/tones";
+import { phaseOf, useWienerKinds } from "../wiener/kinds";
 import { get as fromWiener } from "../wiener/api/client";
 import type { components as wiener } from "../wiener/api/schema";
 import { jumpTargets, type Target } from "./jump";
@@ -98,7 +99,8 @@ function Palette({ onClose }: { onClose: () => void }) {
     retry: false,
   });
 
-  const found = jumpTargets(query, drafts.data?.drafts ?? [], runs.data?.runs ?? []);
+  const kinds = useWienerKinds().data;
+  const found = jumpTargets(query, drafts.data?.drafts ?? [], runs.data?.runs ?? [], kinds);
   const options = [...found.pipelines, ...found.runs];
   const current = Math.min(active, Math.max(0, options.length - 1));
 
@@ -158,7 +160,7 @@ function Palette({ onClose }: { onClose: () => void }) {
           {t.label}
         </span>
         <span className="ml-auto shrink-0 text-secondary"
-              style={{ color: t.phase && isPhase(t.phase) ? inkOf[t.phase] : "var(--ink-3)" }}>
+              style={{ color: lookOf(t.phase ? phaseOf(kinds, t.phase) : undefined).ink }}>
           {t.detail}
         </span>
         {t.when && (

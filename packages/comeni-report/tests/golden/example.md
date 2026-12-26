@@ -4,7 +4,7 @@ _Pipeline report · made 18 December 2026 · Comeni 0.0.3 · before any run_
 
 ## Heads-ups
 
-- 1 choice still needs your decision. See Our choices.
+- Nothing here needs checking: every choice was made by a rule, by your inputs, or by a person.
 
 ## What you gave us
 
@@ -158,6 +158,8 @@ This pipeline was built with Comeni 0.0.3 [5]. In order, it runs: Trim Galore [1
 This pipeline was built with Comeni 0.0.3. Every tool runs in the container listed under Tools and versions, at a fixed version.
 
 The saved pipeline is attached to this page. Open it in Comeni to look at it, change it, or run it again.
+
+**Download the saved pipeline (pipeline.yml):** `pipeline.yml` is attached to the HTML report.
 
 ## A note on use
 

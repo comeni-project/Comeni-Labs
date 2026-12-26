@@ -49,8 +49,15 @@ def test_tables_and_figures_are_numbered_from_one_without_gaps(example):
     assert figures == [1]
 
 
-def test_an_undecided_choice_is_a_heads_up(example):
-    assert "1 choice still needs your decision" in _text(_sections(example)["heads-up"])
+def test_an_undecided_choice_is_a_heads_up(example, monkeypatch):
+    """Only what still needs a person, as the app counts it (`open_questions`): the example's one
+    undecided value is left to the tool's default, so it is made to need one here."""
+    from comeni_core.artifact import questions
+
+    assert "still needs your decision" not in _text(_sections(example)["heads-up"])
+    monkeypatch.setattr(questions, "OMITTABLE", frozenset())
+    assert "1 choice still needs your decision: seq_platform for star_align" in _text(
+        _sections(example)["heads-up"])
 
 
 def test_no_ai_choice_means_no_ai_heads_up(example):

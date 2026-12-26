@@ -48,6 +48,18 @@ const with_ = (changes: Partial<AuthoringSession>) =>
 const idle = () => with_({ working: false, turns: FAKE_SESSION.turns.filter((t) => t.state !== "pending") });
 
 describe("the two surfaces", () => {
+  it("names a choice the pipeline does not show, and whose it was", () => {
+    surface(with_({ not_applied: [
+      { choice: "min_mqs = 10", why: "no step in it has that setting", by: "person" }] }));
+    expect(screen.getByTestId("not-applied")).toHaveTextContent(
+      "min_mqs = 10, your choice: no step in it has that setting.");
+  });
+
+  it("says nothing of the kind when every choice is there", () => {
+    surface();
+    expect(screen.queryByTestId("not-applied")).toBeNull();
+  });
+
   it("has a canvas, one conversation, one header strip and a composer", () => {
     surface();
     expect(screen.getByRole("region", { name: "pipeline canvas" })).toBeInTheDocument();

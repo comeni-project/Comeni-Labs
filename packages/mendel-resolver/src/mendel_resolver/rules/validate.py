@@ -6,31 +6,29 @@ read derivations from other files and overlays may extend declared domains.
 """
 
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from itertools import product
 from pathlib import Path
 
 from comeni_core.declared.constraints import Setup, evaluate
 from comeni_core.declared.contract import ParamDomain
+from comeni_core.declared.fact_kinds import fact_kind
 from comeni_core.declared.measurement import MeasurementKind, MeasurementRegistry
 from comeni_core.declared.registry import Registry
 from comeni_core.diagnostics import coded
-from comeni_core.logic.when import matches, tier_of_row
+from comeni_core.goal.premise import GOAL_FACTS
 from comeni_core.plan.tiers import Grain, Tier
 
-from mendel_resolver.cases import _OTHER, CASE_BOUND, _points, _Seen
+from mendel_resolver.cases import _OTHER, CASE_BOUND, _bounded, _points, _Seen
 from mendel_resolver.rules.format import (
-    _GOAL_FACTS,
     Decision,
     DecisionRow,
     DecisionTarget,
     Effect,
     FactRef,
     RuleValidationError,
-    _comparison,
 )
 
-_ORDERED = {MeasurementKind.INTEGER, MeasurementKind.NUMBER}
 """The measurement kinds a `>=`-style comparison is meaningful over.
 
 Here rather than beside `_OPS` in `format.py` because only the validator asks the question:
@@ -182,17 +180,13 @@ def _fact_fits(ref: "FactRef", domain, target: DecisionTarget, path: "Path | str
         values = list(measurements.get(ref.fact).values)
     if domain is None:
         return
-    fits = {"integer": {MeasurementKind.INTEGER},
-            "number": {MeasurementKind.INTEGER, MeasurementKind.NUMBER},
-            "boolean": {MeasurementKind.BOOLEAN},
-            "enum": {MeasurementKind.ENUM}}.get(str(domain.kind), set())
-    if kind not in fits:
+    if not fact_kind(kind).fits(fact_kind(domain.kind)):
         raise RuleValidationError(coded(
             "MD0300", f"{path}, decision {target.key()}\n"
             f"  `then: {{fact: {ref.fact}}}` is {kind}, and {target.name!r} takes "
             f"{domain.kind} values: the tool would receive a value its flag does not accept."))
     outside = sorted(set(values) - set(domain.values or ())) if domain.values else []
-    if kind is MeasurementKind.ENUM and outside:
+    if outside:
         raise RuleValidationError(coded(
             "MD0300", f"{path}, decision {target.key()}\n"
             f"  `then: {{fact: {ref.fact}}}` can be {', '.join(map(repr, outside))}, which "
@@ -298,7 +292,7 @@ def _validate_rows(
     for index, row in enumerate(decision.rows):
         # Tier 2 is a documented default, so its output is value plus citation. A row testing
         # no premise positively earns tier 2; explanatory prose alone does not supply evidence.
-        if tier_of_row(row.when) is Tier.CONVENTION and not (row.cite or decision.cite):
+        if row.when.tier() is Tier.CONVENTION and not (row.cite or decision.cite):
             raise RuleValidationError(
                 coded("MD0313", f"{path}, decision {target.key()}, row {index}\n"
                 f"  This row tests no premise positively, so it exits at tier 2 — a\n"
@@ -315,119 +309,6 @@ def _validate_rows(
                 f"  premise cannot. It also emitted a reason ending in a bare colon.\n"
                 f"  Add `because:` saying why this answer, or `cite:` naming the evidence.")
             )
-
-def _sole_premise(rows: Sequence[DecisionRow]) -> str | None:
-    """The one fact every non-catch-all row tests, or `None` if there is not exactly one.
-
-    Completeness over a **product** of domains is a different and much larger claim, and a
-    check that half-computed it would refuse legitimate tables — which is worse than not
-    checking, because the author cannot argue with a refusal nobody can explain. So a
-    decision whose rows test two facts, or different facts, is not checked at all, and
-    `test_rows_over_several_premises_are_not_checked_for_completeness` says so out loud.
-    """
-    tested = {fact for row in rows if row.when for fact in row.when}
-    if len(tested) != 1:
-        return None
-    return tested.pop()
-
-def _uncovered_interval(rows: Sequence[DecisionRow]) -> str | None:
-    """What an ordered domain's rows leave out, or `None` if they cover the line.
-
-    `>= x` and `< x` are complementary by construction, so a pair at the same boundary is
-    exhaustive without a declared bound or catch-all.
-
-    Overlaps are legal and are not gaps. `>= 50` beside `< 70` covers the line twice between
-    50 and 70, and first-match-wins already settles which row applies; refusing it would be
-    enforcing a different property under completeness' name.
-    """
-    lower: list[float] = []   # `>= x` / `> x`: covers upward from x
-    upper: list[float] = []   # `<= x` / `< x`: covers downward from x
-    for row in rows:
-        if not row.when:
-            return None  # a catch-all covers everything that is left
-        expected = next(iter(row.when.values()))
-        comparison = _comparison(expected)
-        if comparison is None:
-            return None  # an equality test over an ordered kind: not a partition claim
-        symbol, literal = comparison
-        (lower if symbol in (">=", ">") else upper).append(literal)
-    if not lower and not upper:
-        return None
-    if not upper:
-        return f"everything below {min(lower):g}"
-    if not lower:
-        return f"everything from {max(upper):g} upwards"
-    highest_covered_below, lowest_covered_above = max(upper), min(lower)
-    if lowest_covered_above <= highest_covered_below:
-        return None
-    return f"between {highest_covered_below:g} and {lowest_covered_above:g}"
-
-
-def _uncovered_values(rows: Sequence[DecisionRow], measurement) -> str | None:
-    """Which of an enum's values no row matches, or `None` if the rows cover them all."""
-    if any(not row.when for row in rows):
-        return None
-    covered: set = set()
-    for row in rows:
-        expected = next(iter(row.when.values()))
-        # `{in: [...]}` and `{not: x}` name sets of values, not one (a dict is no set member).
-        if isinstance(expected, dict) and "in" in expected:
-            covered |= set(expected["in"])
-        elif isinstance(expected, dict) and "not" in expected:
-            covered |= {v for v in measurement.values if v != expected["not"]}
-        elif expected == "present":
-            covered |= set(measurement.values)
-        elif not isinstance(expected, dict):
-            covered.add(expected)
-    missing = [value for value in measurement.values if value not in covered]
-    return ", ".join(missing) if missing else None
-
-
-def _check_exhaustive(
-    decision: Decision, where: str, *, measurements: MeasurementRegistry
-) -> None:
-    """Require one-premise decisions to cover their declared ordered or enum domain.
-
-    A gap would silently demote to tier 4, making an incomplete table look like an unresolved
-    ambiguity.
-    """
-    fact = _sole_premise(decision.rows)
-    if fact is None or fact not in measurements.ids():
-        return
-    measurement = measurements.get(fact)
-    if measurement.kind in _ORDERED:
-        gap = _uncovered_interval(decision.rows)
-        if gap is None:
-            return
-        raise RuleValidationError(
-            coded("MD0311", f"{where}\n"
-            f"  The rows over {fact!r} leave {gap} uncovered, so a profile there matches\n"
-            f"  nothing and the decision silently demotes to tier 4.\n"
-            f"  Two complementary comparisons at one boundary — `>= 70` and `< 70` — are\n"
-            f"  exhaustive without any bound being declared. A catch-all `when: {{}}` also\n"
-            f"  works, but exits at tier 2 and needs a `cite:`.")
-        )
-    if measurement.kind is not MeasurementKind.ENUM:
-        return
-    missing = _uncovered_values(decision.rows, measurement)
-    if measurement.extensible:
-        if any(not row.when for row in decision.rows):
-            return
-        raise RuleValidationError(
-            coded("MD0311", f"{where}\n"
-            f"  {fact!r} is declared `extensible: true`, so an overlay may add a value and\n"
-            f"  coverage today is not coverage tomorrow. Add a catch-all `when: {{}}` row\n"
-            f"  with a `cite:` — it exits at tier 2, which is what a default is.")
-        )
-    if missing:
-        raise RuleValidationError(
-            coded("MD0311", f"{where}\n"
-            f"  No row matches {fact} = {missing}, so a profile carrying one matches nothing\n"
-            f"  and the decision silently demotes to tier 4.\n"
-            f"  {fact!r} declares {len(measurement.values)} values and is not extensible, so\n"
-            f"  covering them all is exhaustive and needs no catch-all.")
-        )
-
 
 def _validate(
     decision: Decision,
@@ -471,6 +352,7 @@ def _check_when(
     *,
     measurements: MeasurementRegistry,
     facts: set[str],
+    derived_kinds: Mapping[str, MeasurementKind] | None = None,
 ) -> None:
     """Every `when` key names a premise something can supply, and reads it sensibly.
 
@@ -482,14 +364,9 @@ def _check_when(
     Premises may come from measurements, derivations, or goal facts, so diagnostics enumerate all
     three sources.
     """
-    derived = sorted(facts - set(measurements.ids()) - _GOAL_FACTS)
+    derived = sorted(facts - set(measurements.ids()) - GOAL_FACTS)
     for row in rows:
         for fact, expected in row.when.items():
-            if isinstance(expected, dict) and isinstance(expected.get("not"), list):
-                raise RuleValidationError(
-                    coded("MD0305", f"{where}\n"
-                    f"  {fact!r} is tested with `not` and a list, which tests one value and so "
-                    f"always matches. List the values it may take with `in`."))
             if fact not in facts:
                 raise RuleValidationError(
                     coded("MD0310", f"{where}\n"
@@ -497,30 +374,19 @@ def _check_when(
                     f"  fire.\n"
                     f"  Declared measurements: {', '.join(measurements.ids()) or '(none)'}\n"
                     f"  Derived facts: {', '.join(derived) or '(none)'}\n"
-                    f"  Goal facts: {', '.join(sorted(_GOAL_FACTS))}")
+                    f"  Goal facts: {', '.join(sorted(GOAL_FACTS))}")
                 )
-            if expected in ("absent", "present") or fact not in measurements.ids():
-                continue
-            measurement = measurements.get(fact)
-            comparison = _comparison(expected)
-            if (comparison is not None and measurement.kind is MeasurementKind.INTEGER
-                    and not float(comparison[1]).is_integer()):
-                raise RuleValidationError(
-                    coded("MD0310", f"{where}\n"
-                    f"  {fact!r} is an integer, so {expected!r} names a boundary no value can "
-                    f"sit on — write a whole number."))
-            if comparison is not None and measurement.kind not in _ORDERED:
-                raise RuleValidationError(
-                    coded("MD0310", f"{where}\n"
-                    f"  {fact!r} is an {measurement.kind}, so it can only be compared with\n"
-                    f"  equality, `in` or `not` — never {expected!r}.")
-                )
+            kind = (measurements.get(fact).kind if fact in measurements.ids()
+                    else (derived_kinds or {}).get(fact))
+            reason = expected.refusal(fact_kind(kind)) if kind is not None else None
+            if reason is not None:
+                raise RuleValidationError(coded("MD0310", f"{where}\n  {fact!r} {reason}"))
 
 
 def check_table(decision: Decision, *, measurements: MeasurementRegistry,
                 derived: dict[str, MeasurementKind]) -> list[str]:
     """A decision's rows tried against every case they can tell apart (#461): coded findings
-    for a gap over several facts (MD0311; one fact is `_check_exhaustive`'s), a dead row under
+    for a gap over one fact or several (MD0311), a dead row under
     `first` (MD0323) and too many cases (MD0324). An overlap under `unique` is legal: it is
     the question the build asks."""
     catch_alls = [n for n, row in enumerate(decision.rows) if not row.when]
@@ -534,6 +400,8 @@ def check_table(decision: Decision, *, measurements: MeasurementRegistry,
     points = [_points(fact, decision.rows, measurements, derived) for fact in facts]
     if any(p is None for p in points):
         return []
+    # A value no sample can have is no case to cover (`cases()` bounds the same way).
+    points = [_bounded(fact, p, measurements) for fact, p in zip(facts, points, strict=True)]
     count = 1
     for p in points:
         count *= len(p)
@@ -543,14 +411,14 @@ def check_table(decision: Decision, *, measurements: MeasurementRegistry,
                       f"{CASE_BOUND}: fewer boundaries or facts, or split the decision")]
     findings: list[str] = []
     first_for: set[int] = set()
-    gap = None
+    gap, gap_values = None, ()
     # Over a fact that can differ between samples, a tie has nobody to answer it in the run, so
     # `unique` may not overlap there at all (operator, 11-11; per-sample design, D).
     per_sample = decision.hit == "unique" and any(
         f in measurements.ids() and measurements.scope_of(f) is Grain.SAMPLE for f in facts)
     for case in product(*points):
         seen = {f: _Seen(v) for f, v in zip(facts, case, strict=True)}
-        hits = [n for n, row in enumerate(decision.rows) if matches(row.when, seen)]
+        hits = [n for n, row in enumerate(decision.rows) if row.when.matches(seen)]
         if per_sample and len(hits) > 1:
             named = ", ".join(f"{f} = {v}" for f, v in zip(facts, case, strict=True))
             return [coded("MD0333", f"{where}\n  rows {hits[0] + 1} and {hits[1] + 1} both "
@@ -560,21 +428,34 @@ def check_table(decision: Decision, *, measurements: MeasurementRegistry,
         if hits:
             first_for.add(hits[0])
         elif gap is None:
-            gap = ", ".join(f"{f} = {v!r}" if v is _OTHER else f"{f} = {v}"
+            gap_values = case
+            gap = ", ".join(f"{f} = {v!r}" if v is _OTHER else f"{f} = {_shown(v)}"
                             for f, v in zip(facts, case, strict=True))
-    if gap is not None and len(facts) > 1:
+    if gap is not None:
+        overlay = ("\n  An overlay may add a value to an extensible fact, so naming every value "
+                   "today does not cover it: add a catch-all `when: {}` with a `cite:`."
+                   if _OTHER in gap_values else "")
+        boundary = ("\n  Two complementary comparisons at one boundary — `>= 70` and `< 70` — "
+                    "cover every value with no bound declared."
+                    if any(isinstance(v, int | float) and not isinstance(v, bool)
+                           for v in gap_values) else "")
         findings.append(coded("MD0311", f"{where}\n  no row matches {gap}, so a profile "
                               "there matches nothing and the decision silently demotes to "
                               "tier 4. Add a row for it, or a catch-all `when: {}` with a "
-                              "`cite:`."))
+                              f"`cite:`.{boundary}{overlay}"))
     if decision.hit == "first":
         for n, row in enumerate(decision.rows):
             # A catch-all decides when a fact is not known, which no case here models; a row
             # testing presence is about knowing, too. Neither is judged dead.
             if (n in first_for or not row.when
-                    or any(v in ("absent", "present") for v in row.when.values())):
+                    or any(v.about_presence() for v in row.when.values())):
                 continue
             findings.append(coded("MD0323", f"{where}\n  row {n + 1} is first for no case: "
                                   "the rows above it already match everything it would, so "
                                   "it never decides. Remove it, or move it above them."))
     return findings
+
+
+def _shown(value: object) -> str:
+    """A case's value as a person writes it: `70`, not `70.0`."""
+    return str(int(value)) if isinstance(value, float) and value.is_integer() else str(value)

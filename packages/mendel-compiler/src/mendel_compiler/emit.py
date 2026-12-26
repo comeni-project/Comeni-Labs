@@ -1,8 +1,10 @@
 """Render a resolved ``Pipeline`` as deterministic Nextflow DSL2 and configuration."""
 
 import re
+from dataclasses import dataclass
 from pathlib import Path
 
+from comeni_core.artifact import outputs
 from comeni_core.artifact.pipeline import (
     Grain,
     PartsWiring,
@@ -10,12 +12,13 @@ from comeni_core.artifact.pipeline import (
     Step,
     crossed_steps,
 )
+from comeni_core.artifact.wiring import sources
 from comeni_core.diagnostics import coded
 from comeni_core.goal.asked import InputState
 from comeni_core.plan.at_run import AtRun, AtRunFallback, AtRunSource
-from comeni_core.spell.directives import NEXTFLOW_VERSION, UNIT_TEMPLATES
+from comeni_core.spell.directives import NEXTFLOW_VERSION, UNITS, Unit
 from comeni_core.spell.marks import substitutable
-from comeni_core.spell.routes import Join, Via
+from comeni_core.spell.routes import Join, Via, route
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
 from mendel_compiler.groovy import (
@@ -285,7 +288,8 @@ def _meta_injection(step: Step) -> str:
     exists for). Sorted for byte-identical emission; `_render_literal` single-quotes the value.
     """
     entries = sorted(
-        (s.name, s.value) for s in step.settings if s.via is Via.META and s.value is not None
+        (s.name, s.value) for s in step.settings
+        if route(s.via).carried_in_meta and s.value is not None
     )
     if not entries:
         return ""
@@ -293,8 +297,35 @@ def _meta_injection(step: Step) -> str:
     return f".map {{ it -> [ it[0] + [{rendered}] ] + it[1..-1] }}"
 
 
+@dataclass(frozen=True)
+class Call:
+    """A module call as it is built: its process and arguments, written once at the end, so a
+    wrapper changes an argument rather than re-parsing the text (audit 4, X16)."""
+
+    process: str
+    args: tuple[str, ...]
+
+    @property
+    def first(self) -> str:
+        """The first argument: by nf-core's convention, the `[meta, …]` input."""
+        return self.args[0] if self.args else ""
+
+    def with_arg(self, n: int, arg: str) -> "Call":
+        """The call with its `n`th argument replaced (a call with none takes it as its first)."""
+        args = list(self.args) or [""]
+        args[n] = arg
+        return Call(self.process, tuple(args))
+
+    def wrap_first(self, suffix: str) -> "Call":
+        """The call with `suffix` applied to its first argument: `P((first)suffix, …)`."""
+        return self.with_arg(0, f"({self.first}){suffix}")
+
+    def render(self) -> str:
+        return f"{self.process}({', '.join(self.args)})"
+
+
 def _call(pipeline: Pipeline, step: Step, measured: dict[str, str] | None = None,
-          guard: bool = True) -> str:
+          guard: bool = True) -> Call:
     args = [_argument(pipeline, step, arg, measured) for arg in step.call]
     injection = _meta_injection(step)
     if injection and args:
@@ -302,7 +333,7 @@ def _call(pipeline: Pipeline, step: Step, measured: dict[str, str] | None = None
     if guard and step.sample_rules and args:
         args[0] = f"({args[0]}){_sample_guard(step)}"
     _table_argument(pipeline, step)  # refuses a table read where it cannot be crossed
-    return f"{step.process}({', '.join(args)})"
+    return Call(step.process, tuple(args))
 
 
 def _table_argument(pipeline: Pipeline, step: Step):
@@ -320,21 +351,7 @@ def _table_argument(pipeline: Pipeline, step: Step):
     return None
 
 
-def _split_args(args: str) -> list[str]:
-    """A call's argument list, split at its top level."""
-    parts, depth, start = [], 0, 0
-    for n, ch in enumerate(args):
-        if ch in "([{":
-            depth += 1
-        elif ch in ")]}":
-            depth -= 1
-        elif ch == "," and depth == 0:
-            parts.append(args[start:n].strip())
-            start = n + 1
-    return [*parts, args[start:].strip()]
-
-
-def _crossing(pipeline: Pipeline, lines: list[str]) -> list[str]:
+def _crossing(pipeline: Pipeline, lines: list[str | Call]) -> list[str]:
     """Each step reading a sample and a table, its finished call turned into the pairs (#466):
     every wrapper on its sample input (a branch's filter, a tool rule, measured facts) is
     already in place, so it applies before the pairs are made rather than to one side after.
@@ -344,22 +361,24 @@ def _crossing(pipeline: Pipeline, lines: list[str]) -> list[str]:
     tables = {s.process: (s, _table_argument(pipeline, s)) for s in pipeline.steps}
     out = []
     for line in lines:
-        process, _, rest = line.partition("(")
-        step, table = tables.get(process, (None, None))
-        if table is None or not rest.endswith(")"):
+        if isinstance(line, str):
             out.append(line)
             continue
+        step, table = tables.get(line.process, (None, None))
+        if table is None:
+            out.append(line.render())
+            continue
         at, shape = table
-        args = _split_args(rest[:-1])
+        args = line.args
         name = f"ch_cross_{step.id}"
         rows = (f"{args[at]}.ifEmpty {{ error(\"each sample meets no row of {shape.name}: "
                 f"{step.process} reads none of its rows\") }}")
         out.append(f"{name} = {args[0]}.map {{ [it] }}.combine({rows}.map {{ [it] }}).multiMap "
                    f"{{ s, t -> sample: [ s[0] + [{shape.name}: t[0]] ] + s.drop(1); "
                    "table: t }")
-        called = [f"{name}.sample" if n == 0 else f"{name}.table" if n == at else arg
-                  for n, arg in enumerate(args)]
-        out.append(f"{process}({', '.join(called)})")
+        called = tuple(f"{name}.sample" if n == 0 else f"{name}.table" if n == at else arg
+                       for n, arg in enumerate(args))
+        out.append(Call(line.process, called).render())
     return out
 
 
@@ -374,8 +393,7 @@ def _measuring_branch(pipeline: Pipeline) -> set[str]:
         if node in branch:
             continue
         branch.add(node)
-        wanted |= {i.source.partition(".")[0] for i in by_id[node].inputs if i.source}
-        wanted |= {m.partition(".")[0] for i in by_id[node].inputs for m in i.mixed}
+        wanted |= {maker for i in by_id[node].inputs for maker, _ in sources(i)}
     return branch
 
 
@@ -517,21 +535,19 @@ def _with_folds(expression: str, facts, values: dict[str, str]) -> str:
     return expression
 
 
-def _folded_call(step: Step, call: str, values: dict[str, str]) -> str:
+def _folded_call(step: Step, call: Call, values: dict[str, str]) -> Call:
     """A step reading a fold, with it joined into its first input's `meta`."""
     facts = [f for setting in step.settings if setting.at_run is not None
              for f in setting.at_run.facts]
-    if not any(f.source is AtRunSource.FOLDED for f in facts) or "(" not in call:
+    if not any(f.source is AtRunSource.FOLDED for f in facts):
         return call
-    process, _, rest = call.partition("(")
-    first, sep, others = _split_first(rest[:-1])
-    return f"{process}({_with_folds(first, facts, values)}{sep}{others})"
+    return call.with_arg(0, _with_folds(call.first, facts, values))
 
 
 def _check_measuring(pipeline: Pipeline, branch: set[str], measured: dict[str, str]) -> None:
     """What would make a measured fact miss the step it is for, refused at emit (MD0330)."""
     for step in pipeline.steps:
-        if step.id in branch and any(s.via is Via.META and s.value is not None
+        if step.id in branch and any(route(s.via).carried_in_meta and s.value is not None
                                      for s in step.settings):
             raise ValueError(coded(
                 "MD0330", f"{step.id} measures a run-time fact and adds to `meta` itself, so "
@@ -587,14 +603,15 @@ def _decided(pipeline: Pipeline, measured: dict[str, str],
                 "if (params.outdir) {\n"
                 f"        {channel}.map {{ {meta}, data -> \"${{{meta}.id}}\\t\" + "
                 f"String.valueOf({expr}) + {facts} }}.collectFile(name: "
-                f"'{step.id}.{setting.name}.tsv', storeDir: \"${{params.outdir}}/decided\", "
+                f"'{outputs.decided_name(step.id, setting.name)}', "
+                f"storeDir: \"${{params.outdir}}/{outputs.DECIDED}\", "
                 "newLine: true, sort: true)\n"
                 "    }"
             )
     return lines
 
 
-def _calls(pipeline: Pipeline) -> list[str]:
+def _calls(pipeline: Pipeline) -> list[str | Call]:
     """Every statement after the entry channels: the measuring branch first, on the raw
     inputs (only the rows that left a cell blank, where the samplesheet may state the fact);
     then the inputs joined with what it measured; then every other step reading the joined
@@ -660,18 +677,8 @@ def _tool_of(step: Step) -> str:
     return closure(tokened, where=f"{step.id}'s samples")
 
 
-def _wrap_first(call: str, suffix: str) -> str:
-    process, _, rest = call.partition("(")
-    first, sep, others = _split_first(rest[:-1])
-    return f"{process}(({first}){suffix}{sep}{others})"
-
-
-def _first_arg(call: str) -> str:
-    return _split_first(call.partition("(")[2][:-1])[0]
-
-
-def _branched(pipeline: Pipeline, calls: dict[str, str], measuring: set[str]
-              ) -> tuple[list[str], list[str]]:
+def _branched(pipeline: Pipeline, calls: dict[str, Call], measuring: set[str]
+              ) -> tuple[list[Call], list[str]]:
     """The calls, with each sample sent down its own branch (#466): a guarded step the samples
     enter takes only those its tool's rows admit; a guarded step that does not carry them (an
     index) starts only once one of its samples arrives, and is called after what they come
@@ -692,7 +699,7 @@ def _branched(pipeline: Pipeline, calls: dict[str, str], measuring: set[str]
 
     entering, gated = [], []
     for step in pipeline.steps:
-        if step.guard is None or step.id not in calls or "(" not in calls[step.id]:
+        if step.guard is None or step.id not in calls:
             continue
         upstream = source_of(step)
         if upstream is not None and upstream.guard is not None and upstream.id not in measuring:
@@ -700,21 +707,21 @@ def _branched(pipeline: Pipeline, calls: dict[str, str], measuring: set[str]
         (entering if carries(step) else gated).append(step)
     if not entering and not gated:
         return [_guarded(s, calls[s.id]) for s in pipeline.steps if s.id in calls], []
-    unfiltered = {step.id: _first_arg(calls[step.id]) for step in entering}
+    unfiltered = {step.id: calls[step.id].first for step in entering}
     after: dict[str, set[str]] = {}
     for step in entering:
         takes = ", ".join(f"'{_token(t)}'" for t in step.guard.takes)
         admits = f".filter {{ it -> def meta = it[0]; ({_tool_of(step)}) in [{takes}] }}"
-        calls[step.id] = _wrap_first(calls[step.id], admits)
+        calls[step.id] = calls[step.id].wrap_first(admits)
     for step in gated:
         mine = [e for e in entering if set(e.guard.takes) & set(step.guard.takes)]
         if not mine:
             continue
-        admitted = _first_arg(calls[mine[0].id])
+        admitted = calls[mine[0].id].first
         for other in mine[1:]:
-            admitted = f"({admitted}).mix({_first_arg(calls[other.id])})"
-        calls[step.id] = _wrap_first(
-            calls[step.id], f".combine(({admitted}).first().map {{ true }})"
+            admitted = f"({admitted}).mix({calls[other.id].first})"
+        calls[step.id] = calls[step.id].wrap_first(
+            f".combine(({admitted}).first().map {{ true }})"
             ".map { it.size() == 2 ? it[0] : it[0..-2] }.first()")
         after[step.id] = {s.id for e in mine if (s := source_of(e)) is not None}
     # Each step after its inputs, and an index after what its samples come from.
@@ -722,8 +729,7 @@ def _branched(pipeline: Pipeline, calls: dict[str, str], measuring: set[str]
     waiting = [s for s in pipeline.steps if s.id in calls]
     while waiting:
         for step in waiting:
-            needs = {i.source.partition(".")[0] for i in step.inputs if i.source}
-            needs |= {m.partition(".")[0] for i in step.inputs for m in i.mixed}
+            needs = {maker for i in step.inputs for maker, _ in sources(i)}
             needs |= after.get(step.id, set())
             if not (needs & {s.id for s in waiting}):
                 # A tool's per-sample rules read only the samples its branch admits (I1).
@@ -744,52 +750,35 @@ def _branched(pipeline: Pipeline, calls: dict[str, str], measuring: set[str]
             f"(meta.{f.meta_key} == null ? 'missing' : 'measured')}}\""
             for f in step.guard.lookup.facts)
         # Recorded as the role's `tool`, beside the run-time settings: `decided/alignment.tool.tsv`.
-        name = f"{step.guard.lookup.rule.split(':')[1]}.tool"
+        name = outputs.decided_name(step.guard.lookup.role, outputs.TOOL)
         routed.append(
             "if (params.outdir) {\n"
             f"        ({unfiltered[step.id]}).map {{ it -> def meta = it[0]; \"${{meta.id}}\\t\" + "
-            f"String.valueOf({_tool_of(step)}) + {facts} }}.collectFile(name: '{name}.tsv', "
-            "storeDir: \"${params.outdir}/decided\", newLine: true, sort: true)\n"
+            f"String.valueOf({_tool_of(step)}) + {facts} }}.collectFile(name: '{name}', "
+            f"storeDir: \"${{params.outdir}}/{outputs.DECIDED}\", newLine: true, sort: true)\n"
             "    }")
     return order, routed
 
 
-def _guarded(step: Step, call: str) -> str:
-    if not step.sample_rules or "(" not in call:
+def _guarded(step: Step, call: Call) -> Call:
+    if not step.sample_rules:
         return call
-    process, _, rest = call.partition("(")
-    first, sep, others = _split_first(rest[:-1])
-    return f"{process}(({first}){_sample_guard(step)}{sep}{others})"
+    return call.wrap_first(_sample_guard(step))
 
 
-def _measuring_call(pipeline: Pipeline, step: Step, unstated: dict[str, str]) -> str:
+def _measuring_call(pipeline: Pipeline, step: Step, unstated: dict[str, str]) -> Call:
     """A step of the measuring branch; a measurer of facts the samplesheet may state reads only
     the rows that left them blank (#466)."""
     call = _call(pipeline, step)
     root = _meta_root(pipeline, step)
     blank = unstated.get(root) if step.include.startswith(MEASURING) else None
-    if blank is None or "(" not in call:
+    if blank is None:
         return call
-    process, _, rest = call.partition("(")
-    first, sep, others = _split_first(rest[:-1])
-    return f"{process}(({first}).filter {{ it -> {blank} }}{sep}{others})"
-
-
-def _split_first(args: str) -> tuple[str, str, str]:
-    """The first argument of a call's argument list, at its top level."""
-    depth = 0
-    for n, ch in enumerate(args):
-        if ch in "([{":
-            depth += 1
-        elif ch in ")]}":
-            depth -= 1
-        elif ch == "," and depth == 0:
-            return args[:n], ", ", args[n + 1:].lstrip()
-    return args, "", ""
+    return call.wrap_first(f".filter {{ it -> {blank} }}")
 
 
 def _remeta(pipeline: Pipeline, step: Step, branch: set[str], measured: dict[str, str],
-            call: str) -> str:
+            call: Call) -> Call:
     """A step whose first input comes out of the measuring branch never had the measured facts
     joined into its `meta`: they are joined back by sample id, so its lookup and the decided
     record read the same values (Task 6 review)."""
@@ -803,12 +792,11 @@ def _remeta(pipeline: Pipeline, step: Step, branch: set[str], measured: dict[str
     if channel is None or root not in measured or channel.grain is not Grain.SAMPLE:
         return call
     keys = ", ".join(f"'{m.meta_key}'" for m in channel.meta_at_run)
-    process, _, rest = call.partition("(")
-    first, sep, others = _split_first(rest[:-1])
-    merged = (f"({first}).map {{ it -> [it[0].id, it] }}.join({measured[root]}.map {{ meta, d -> "
+    merged = (f"({call.first}).map {{ it -> [it[0].id, it] }}"
+              f".join({measured[root]}.map {{ meta, d -> "
               f"[meta.id, meta.subMap([{keys}, 'comeni_from'])] }}, failOnMismatch: true)"
               ".map { id, it, m -> [it[0] + m] + it[1..-1] }")
-    return f"{process}({merged}{sep}{others})"
+    return call.with_arg(0, merged)
 
 
 def _check_cells(pipeline: Pipeline) -> None:
@@ -959,12 +947,7 @@ def _ext_scope(step: Step, crosses: str | None = None) -> list[str]:
 
     for setting in sorted(step.settings, key=lambda s: s.name):
         if setting.via is not Via.EXT:
-            if setting.at_run is not None and setting.via is not Via.DIRECTIVE:
-                raise ValueError(coded(
-                    "MD0330",
-                    f"{step.id}.{setting.name} is decided at run time and routes through "
-                    f"`{setting.via.value}`; only an `ext` setting or a directive can read the "
-                    "measured fact from its task's `meta` — `mendel explain MD0330`."))
+            _decidable(step, setting)
             continue
         if setting.at_run is not None:
             fragments.setdefault(setting.key.value, []).append(_at_run_fragment(step, setting))
@@ -1085,7 +1068,8 @@ def _unit(step: Step, setting) -> tuple[str, str]:
     """The text around `{value}` in a sized directive's template (`'{value} GB'`), refused
     unless it is one `UNIT_TEMPLATES` allows: the contract checks it at load, and the emitter
     does not assume the file it was handed was validated (A55)."""
-    if setting.template not in UNIT_TEMPLATES.get(setting.name, ()):
+    unit = UNITS.get(setting.name)
+    if unit is None or setting.template not in unit.templates:
         raise ValueError(coded(
             "MD0204", f"{step.id}.{setting.name} routes to a directive with template "
             f"{setting.template!r}, which is not a unit that directive takes."))
@@ -1100,37 +1084,52 @@ def _sized(step: Step, setting) -> str:
         raise ValueError(coded(
             "MD0201", f"{step.id}.{setting.name} is {setting.value!r}; a sized directive "
             "takes a number."))
-    return (f"{{ MemoryUnit.of({_render_literal(before + str(setting.value) + after)}) "
-            "* task.attempt }")
+    return (f"{{ {UNITS[setting.name].nextflow_type}.of("
+            f"{_render_literal(before + str(setting.value) + after)}) * task.attempt }}")
 
 
-def _label_memory() -> str:
-    """Each label's gigabytes, from `RESOURCE_LABELS`: what this config's `withLabel` blocks
-    ask, so a fallback reads the same numbers rather than restating them."""
+def _label_values(unit: Unit) -> str:
+    """Each label's amount of `unit`'s directive, from `RESOURCE_LABELS`: what this config's
+    `withLabel` blocks ask, so a fallback reads the same numbers rather than restating them."""
     pairs = []
     for label, directives in RESOURCE_LABELS:
         for directive in directives:
-            found = re.match(r"memory = \{ (\d+)\.GB", directive)
+            found = re.match(unit.label_pattern(), directive)
             if found:
                 pairs.append(f"{label}: {found.group(1)}")
     return "[" + ", ".join(pairs) + "]"
+
+
+def _decidable(step: Step, setting) -> None:
+    """MD0330 when a setting decided in the run routes where no task reads it, or to a
+    directive with no unit (`Route.decided_at_run`)."""
+    if setting.at_run is None or route(setting.via).decided_at_run(setting.template):
+        return
+    if route(setting.via).decided_at_run("{value}"):
+        raise ValueError(coded(
+            "MD0330", f"{step.id}.{setting.name} is decided at run time and routes to a "
+            "directive with no unit; only a sized directive is decided in the run — "
+            "`mendel explain MD0330`."))
+    raise ValueError(coded(
+        "MD0330",
+        f"{step.id}.{setting.name} is decided at run time and routes through "
+        f"`{setting.via.value}`; only an `ext` setting or a directive can read the "
+        "measured fact from its task's `meta` — `mendel explain MD0330`."))
 
 
 def _sized_at_run(step: Step, setting) -> str:
     """A sized directive decided in the run from the task's `meta` (#509). When the lookup gives
     nothing (an undetermined fact), the task asks what its label asks, the last matching label
     winning as among `withLabel` blocks, so it is never worse than without the rule."""
-    if setting.template is None:
-        raise ValueError(coded(
-            "MD0330", f"{step.id}.{setting.name} is decided at run time and routes to a "
-            "directive with no unit; only a sized directive is decided in the run — "
-            "`mendel explain MD0330`."))
+    _decidable(step, setting)
+    unit = UNITS[setting.name]
     before, after = _unit(step, setting)
     expr = closure(setting.at_run, where=f"{step.id}.{setting.name}")
-    return (f"{{ def v = ({expr}); v != null ? MemoryUnit.of({_render_literal(before)} + "
+    kind = unit.nextflow_type
+    return (f"{{ def v = ({expr}); v != null ? {kind}.of({_render_literal(before)} + "
             f"String.valueOf(v) + {_render_literal(after)}) * task.attempt : "
-            f"{_label_memory()}.findAll {{ it.key in task.label }}"
-            ".collect { MemoryUnit.of(it.value + ' GB') * task.attempt }"
+            f"{_label_values(unit)}.findAll {{ it.key in task.label }}"
+            f".collect {{ {kind}.of(it.value + ' {unit.label_unit}') * task.attempt }}"
             ".with { it ? it[-1] : null } }")
 
 
@@ -1285,7 +1284,7 @@ def _process_scope(pipeline: Pipeline) -> list[str]:
     return ["process {", *_label_scope(), *sorted(set(blocks)), "}", ""]
 
 
-MEASURING = "modules/comeni/measure/"
+MEASURING = outputs.MEASURE_MODULES
 """Where every generated measuring step's module is staged (#465)."""
 
 

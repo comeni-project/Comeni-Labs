@@ -42,9 +42,9 @@ components:
     description: Loads the stack of registry layers and checks them against each other.
     modules: [mendel_resolver.layers]
   drawn:
-    title: Drawn graphs
-    description: Reads a graph a person or the agent drew back into a goal, and checks it.
-    modules: [mendel_resolver.materialise, mendel_resolver.validate]
+    title: Checking a graph
+    description: Checks a graph a person or the agent drew against the registry, as advice.
+    modules: [mendel_resolver.validate]
   diff:
     title: Pipeline differences
     description: Describes what changed between two saved pipelines.

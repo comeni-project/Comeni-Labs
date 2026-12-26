@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { get } from "../../wiener/api/client";
 import type { components } from "../../wiener/api/schema";
+import { nameOfSample, type RunSample } from "./useRuns";
 
 type MeasuredOut = components["schemas"]["MeasuredOut"];
 type Fact = components["schemas"]["MeasuredView"];
@@ -23,7 +24,7 @@ function shown(value: unknown): string {
  * disagreement names the decisions that rested on the estimate: the run's value is what the data
  * says, and those decisions are flagged, never silently kept. Renders nothing when the run
  * measured nothing, as the other panels do for an empty record. */
-export function Measured({ runId, live }: { runId: string; live: boolean }) {
+export function Measured({ runId, live, samples = [] }: { runId: string; live: boolean; samples?: RunSample[] }) {
   const found = useQuery({
     queryKey: ["measured", runId],
     queryFn: () => get<MeasuredOut>(`/api/runs/${runId}/measured`),
@@ -49,7 +50,7 @@ export function Measured({ runId, live }: { runId: string; live: boolean }) {
           <li key={`${fact.measurement}:${fact.sample}`} data-testid="measured-fact"
               data-status={fact.status} className="font-data text-secondary text-ink-2">
             <span className="text-ink">{fact.measurement}</span> is {shown(fact.value)} for{" "}
-            {fact.sample} — {STATUS[fact.status]}
+            {nameOfSample(samples, fact.sample)} — {STATUS[fact.status]}
             {fact.status === "disagrees" && (
               <span data-testid="measured-estimate">
                 {" "}(built on {shown(fact.estimate)}; used by {fact.used_by?.join(", ")})
@@ -62,8 +63,8 @@ export function Measured({ runId, live }: { runId: string; live: boolean }) {
           <li key={`${value.step}.${value.setting}:${value.sample}`} data-testid="measured-decided"
               className="font-data text-secondary text-ink-2">
             {value.setting === "tool"
-              ? <>{value.sample} went through {tool(value.value)} for {value.step}, chosen in the run</>
-              : <>{value.step}.{value.setting} was {value.value} for {value.sample}, decided at run time</>}
+              ? <>{nameOfSample(samples, value.sample)} went through {tool(value.value)} for {value.step}, chosen in the run</>
+              : <>{value.step}.{value.setting} was {value.value} for {nameOfSample(samples, value.sample)}, decided at run time</>}
             {value.facts && value.facts.length > 0 && (
               <span>
                 {" "}from {value.facts.map((f) => `${f.fact} ${f.value} (${FROM[f.source]})`).join(", ")}

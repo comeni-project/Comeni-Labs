@@ -1,6 +1,7 @@
 """Canonical settings catalogue grouped into Mendel- and Wiener-served sections."""
 
 from comeni_core.settings.declare import FROM_ENV, EnvItem, Setting, Where
+from comeni_core.settings.providers import PROVIDERS
 from comeni_core.settings.reasons import Designed, ReadOnlyHere
 from comeni_core.settings.retention import CHOICES, WHEN_IT_ENDS
 from comeni_core.settings.sections import Catalogue, Section
@@ -91,10 +92,7 @@ CONNECTIONS = Setting.collection(
         Setting.choice(
             key="connection.provider", label="Provider",
             help="The provider used for setup, model discovery, and authentication.",
-            options=[("custom", "Custom"), ("ollama", "Ollama"), ("lmstudio", "LM Studio"),
-                     ("openai", "OpenAI API"), ("anthropic", "Anthropic API"),
-                     ("gemini", "Google Gemini"), ("openrouter", "OpenRouter"),
-                     ("chatgpt", "ChatGPT subscription")],
+            options=[(p.id, p.label) for p in PROVIDERS],
             default="custom",
         ),
         Setting.text(
@@ -442,63 +440,60 @@ RUNNERS = Setting.collection(
                      help="How a run sheet names it: lowercase letters, digits and dashes."),
         Setting.text(key="runner.label", label="Label",
                      help="What a run sheet shows, e.g. AWS Batch."),
-        Setting.choice(key="runner.kind", label="Kind", help="Which service runs the steps.",
-                       options=[("awsbatch", "AWS Batch"), ("azurebatch", "Azure Batch"),
-                                ("ssh", "A cluster or server over SSH")],
-                       default="awsbatch"),
-        Setting.text(key="runner.region", label="Region", help="AWS: the region, e.g. eu-west-1."),
+        Setting.text(key="runner.kind", label="Kind",
+                     help="Which service runs the steps; Wiener lists the kinds it can run on."),
+        Setting.text(key="runner.region", label="Region", help="The region, e.g. eu-west-1."),
         Setting.text(key="runner.queue", label="Job queue",
-                     help="AWS: the Batch job queue's name or ARN, ENABLED and VALID. SSH: the "
+                     help="The Batch job queue's name or ARN, ENABLED and VALID; or the "
                           "scheduler's partition or queue, if any."),
         Setting.text(key="runner.bucket", label="Bucket",
-                     help="AWS: the S3 bucket a run's inputs and work are copied to."),
+                     help="The S3 bucket a run's inputs and work are copied to."),
         Setting.text(key="runner.prefix", label="Prefix",
                      help="The folder in the bucket or container Comeni may use, e.g. comeni."),
         Setting.text(key="runner.cli_path", label="AWS CLI path",
-                     help="AWS: where the AWS CLI is on the queue's instances, e.g. "
+                     help="Where the AWS CLI is on the queue's instances, e.g. "
                           "/home/ec2-user/miniconda/bin/aws."),
         Setting.text(key="runner.access_key_id", label="Access key id",
-                     help="AWS: an IAM user's access key id, limited to the bucket prefix and "
+                     help="An IAM user's access key id, limited to the bucket prefix and "
                           "the queue."),
         Setting.secret(key="runner.secret_access_key", label="Secret access key",
-                       help="AWS: stored sealed; shown only as its last four characters."),
+                       help="Stored sealed; shown only as its last four characters."),
         Setting.text(key="runner.location", label="Location",
-                     help="Azure: the Batch account's region, e.g. westeurope."),
+                     help="The Batch account's region, e.g. westeurope."),
         Setting.text(key="runner.batch_account", label="Batch account",
-                     help="Azure: the Batch account's name."),
+                     help="The Batch account's name."),
         Setting.secret(key="runner.batch_account_key", label="Batch account key",
-                       help="Azure: stored sealed; shown only as its last four characters."),
+                       help="Stored sealed; shown only as its last four characters."),
         Setting.text(key="runner.storage_account", label="Storage account",
-                     help="Azure: the storage account a run's inputs and work are copied to."),
+                     help="The storage account a run's inputs and work are copied to."),
         Setting.secret(key="runner.storage_account_key", label="Storage account key",
-                       help="Azure: stored sealed; shown only as its last four characters."),
+                       help="Stored sealed; shown only as its last four characters."),
         Setting.text(key="runner.container", label="Container",
-                     help="Azure: the blob container in that storage account."),
+                     help="The blob container in that storage account."),
         Setting.text(key="runner.host", label="Host",
-                     help="SSH: the cluster's login node or the server, e.g. "
+                     help="The cluster's login node or the server, e.g. "
                           "login.hpc.example.org."),
         Setting.number(key="runner.port", label="Port",
-                       help="SSH: the port sshd listens on; usually 22.", default=22,
+                       help="The port sshd listens on; usually 22.", default=22,
                        minimum=1, maximum=65535),
-        Setting.text(key="runner.user", label="User", help="SSH: your account on the host."),
+        Setting.text(key="runner.user", label="User", help="Your account on the host."),
         Setting.text(key="runner.host_key", label="Host key",
-                     help="SSH: the host's line from known_hosts, e.g. from ssh-keyscan; no host "
+                     help="The host's line from known_hosts, e.g. from ssh-keyscan; no host "
                           "is trusted on first use."),
         Setting.secret(key="runner.private_key", label="Private key",
-                       help="SSH: stored sealed; it never touches the disk, even during a run."),
+                       help="Stored sealed; it never touches the disk, even during a run."),
         Setting.text(key="runner.remote_root", label="Folder on the host",
-                     help="SSH: where runs are kept there, e.g. /scratch/you/comeni."),
+                     help="Where runs are kept there, e.g. /scratch/you/comeni."),
         Setting.choice(key="runner.scheduler", label="Scheduler",
-                       help="SSH: what runs each step there.",
-                       options=[("slurm", "Slurm"), ("pbspro", "PBS Pro / OpenPBS"),
-                                ("lsf", "IBM LSF"), ("sge", "Grid Engine (SGE)"),
-                                ("local", "None: the host itself")],
+                       help="What runs each step there.",
+                       options=[("slurm", "Slurm"), ("pbspro", "PBS Pro"), ("lsf", "LSF"),
+                                ("sge", "Grid Engine"), ("local", "No scheduler")],
                        default="slurm"),
         Setting.text(key="runner.shared_here", label="Shared folder here",
-                     help="SSH: a folder on this machine the cluster also sees, e.g. /mnt/lab. "
+                     help="A folder on this machine the cluster also sees, e.g. /mnt/lab. "
                           "Files under it are read in place, never copied."),
         Setting.text(key="runner.shared_there", label="Same folder on the cluster",
-                     help="SSH: that folder as the cluster sees it, e.g. /shared/lab."),
+                     help="That folder as the cluster sees it, e.g. /shared/lab."),
     ),
 )
 SOURCES = Setting.collection(
@@ -513,8 +508,8 @@ SOURCES = Setting.collection(
         Setting.text(key="source.name", label="Name",
                      help="How Data names it: lowercase letters, digits and dashes."),
         Setting.text(key="source.label", label="Label", help="What Data shows, e.g. Lab bucket."),
-        Setting.choice(key="source.kind", label="Kind", help="Which storage the data is in.",
-                       options=[("s3", "Amazon S3"), ("azure", "Azure Blob")], default="s3"),
+        Setting.text(key="source.kind", label="Kind",
+                     help="Which storage the data is in; Wiener lists the kinds it can read."),
         Setting.text(key="source.region", label="Region", help="S3: the bucket's region."),
         Setting.text(key="source.bucket", label="Bucket", help="S3: the bucket's name."),
         Setting.text(key="source.access_key_id", label="Access key id",
@@ -522,11 +517,11 @@ SOURCES = Setting.collection(
         Setting.secret(key="source.secret_access_key", label="Secret access key",
                        help="S3: stored sealed; shown only as its last four characters."),
         Setting.text(key="source.storage_account", label="Storage account",
-                     help="Azure: the storage account's name."),
+                     help="The storage account's name."),
         Setting.secret(key="source.storage_account_key", label="Storage account key",
-                       help="Azure: stored sealed; shown only as its last four characters."),
+                       help="Stored sealed; shown only as its last four characters."),
         Setting.text(key="source.container", label="Container",
-                     help="Azure: the blob container the data is in."),
+                     help="The blob container the data is in."),
         Setting.text(key="source.prefix", label="Folder",
                      help="Only this folder of the bucket or container is offered; empty for all."),
     ),

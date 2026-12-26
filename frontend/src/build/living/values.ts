@@ -1,4 +1,4 @@
-import { open, optionalOpen, type AnsweredStep } from "../useBuilder";
+import { type AnsweredStep, standingOf } from "../useBuilder";
 
 export type Values = {
   total: number; settled: number; measured: number; read: number; open: number; optional: number;
@@ -13,11 +13,8 @@ export type Values = {
  *  value the person typed was settled on what they said, and is counted as settled. An unknown
  *  evidence is never called measured. */
 export function valuesOf(steps: AnsweredStep[]): Values {
-  const all = steps.flatMap((step) => step.settings);
-  const opened = all.filter(open).length;
-  const optional = all.filter(optionalOpen).length;
-  const measured = all.filter((setting) => setting.tier === 3 && setting.evidence === "measured").length;
-  const read = all.filter((setting) => setting.tier === 3 && setting.evidence === "read_by_ai").length;
-  return { total: all.length, settled: all.length - opened - optional - measured - read, measured, read,
-           open: opened, optional };
+  const all = steps.flatMap((step) => step.settings).map(standingOf);
+  const count = (standing: string) => all.filter((s) => s === standing).length;
+  return { total: all.length, settled: count("settled"), measured: count("measured"), read: count("read"),
+           open: count("open"), optional: count("optional") };
 }

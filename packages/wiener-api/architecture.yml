@@ -17,7 +17,7 @@ components:
   runs:
     title: Runs
     description: Submitting a run, reading what happened, its results and measured facts, cancelling and deleting.
-    modules: [wiener_api.routes.runs, wiener_api.services.verbs, wiener_api.services.deletion, wiener_api.services.measured, wiener_api.services.results_zip]
+    modules: [wiener_api.routes.runs, wiener_api.routes.kinds, wiener_api.outputs, wiener_api.services.verbs, wiener_api.services.deletion, wiener_api.services.measured, wiener_api.services.results_zip, wiener_api.services.manifest]
   live_stream:
     title: Live stream
     description: The live tail of a run's events, fanned out through Redis.
@@ -29,7 +29,8 @@ components:
   launcher:
     title: Launcher
     description: Starts Nextflow for a run with a config that reports back, and watches for lost runs.
-    modules: [wiener_api.services.launcher, wiener_api.worker]
+    modules: [wiener_api.services.launcher, wiener_api.services.admission, wiener_api.worker,
+              wiener_api.demo]
   runners:
     title: Runners
     description: Where a run executes, one Runner per place (this machine, a batch service); what differs by place, from the executor profile to staging inputs and cleaning up.
@@ -37,7 +38,7 @@ components:
   sources:
     title: Cloud data
     description: Buckets and containers a lab's data already sits in, read in place; lists folders and reads heads for Mendel's scan, never writes.
-    modules: [wiener_api.sources, wiener_api.routes.sources]
+    modules: [wiener_api.sources, wiener_api.keys, wiener_api.routes.sources]
   terminals:
     title: Terminals
     description: Nextflow's own output and shells in a run's folder, with host-level control behind the Wiener token.

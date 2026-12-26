@@ -22,7 +22,7 @@ components:
   runners:
     title: Runners
     description: The server's runner for one upload's head, and the pipeline's runner for whole files.
-    modules: [comeni_inspect.run, comeni_inspect.measure_cli]
+    modules: [comeni_inspect.run, comeni_inspect.measure_cli, comeni_inspect.launch]
   harness:
     title: Test harness
     description: Fixture requests and golden reports for comparing implementations.

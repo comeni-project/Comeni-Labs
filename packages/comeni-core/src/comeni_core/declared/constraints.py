@@ -10,10 +10,11 @@ inputs. A row violated in all of them cannot be avoided, so it is a build-time r
 violated in some is left for the run to settle, and its sentence is in `holds_at_run_time`.
 """
 
-from collections.abc import Iterator
+from abc import ABC, abstractmethod
+from collections.abc import Callable, Iterator, Mapping
 from itertools import combinations, product
 from math import prod
-from typing import Any, NamedTuple
+from typing import Any, ClassVar, NamedTuple
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -25,9 +26,9 @@ from comeni_core.declared.contract import (
     Param,
     accepted_types,
 )
-from comeni_core.declared.measurement import MeasurementKind
+from comeni_core.declared.fact_kinds import fact_kind
 from comeni_core.diagnostics import coded
-from comeni_core.logic.when import PRESENT, matches
+from comeni_core.logic.condition import PRESENT, When, expectation
 
 
 class Setup(BaseModel):
@@ -70,32 +71,153 @@ def _key(contract: ModuleContract, name: str) -> str:
     return f"param.{name}" if name in {p.name for p in contract.params} else f"given.{name}"
 
 
+class RuleShape(ABC):
+    """One shape a tool's input rules come in (audit 4, X19): how it is headed and tagged, and
+    what it means for each input. `RULE_SHAPES` holds one per kind; nothing else asks a rule's
+    kind."""
+
+    kind: ClassVar[str]
+    heading: ClassVar[str | None] = None
+    """A group's heading on the Step tab; `None` for a rule between inputs."""
+
+    @abstractmethod
+    def tag(self, names: list[str]) -> str:
+        """The rule, broken, in a few words on a step's card."""
+
+    def blocks(self, when: list[str], names: list[str], port: str,
+               in_use: Callable[[str], bool]) -> str | None:
+        """The input in use that stops `port` being switched on, if this rule does."""
+        return None
+
+    def brings(self, when: list[str], names: list[str], port: str) -> list[str]:
+        """What switching `port` on switches on with it, as this rule says."""
+        return []
+
+    def needs(self, when: list[str], names: list[str], port: str) -> list[str]:
+        """What this rule says `port` needs when it is used."""
+        return []
+
+    def needed_by(self, when: list[str], names: list[str], port: str) -> list[str]:
+        """The inputs this rule says need `port`."""
+        return []
+
+    def not_with(self, when: list[str], names: list[str], port: str) -> list[str]:
+        """The inputs this rule says `port` cannot be used with."""
+        return []
+
+
+class Requires(RuleShape):
+    kind = "requires"
+
+    def tag(self, names):
+        return f"needs {', '.join(names)}"
+
+    def brings(self, when, names, port):
+        return list(names) if port in when else []
+
+    def needs(self, when, names, port):
+        return list(names) if port in when else []
+
+    def needed_by(self, when, names, port):
+        return list(when) if port in names else []
+
+
+class Forbids(RuleShape):
+    kind = "forbids"
+
+    def tag(self, names):
+        return f"not with {', '.join(names)}"
+
+    def blocks(self, when, names, port, in_use):
+        return next((n for n in self.not_with(when, names, port) if in_use(n)), None)
+
+    def not_with(self, when, names, port):
+        return list(names) if port in when else list(when) if port in names else []
+
+
+class GroupShape(RuleShape):
+    """Boutiques' group shorthand, which expands into constraint rows."""
+
+    needs_one: ClassVar[bool] = False
+    """A member must be given: checked by `evaluate`, since a row cannot say *one of*."""
+    control: ClassVar[str]
+    """How a person sets its members: `one` (pick one), `any` (tick any) or `all` (all or none)."""
+
+    def rows(self, group: Group, key: Callable[[str], str]) -> list[ConstraintRow]:
+        return []
+
+    @abstractmethod
+    def sentence(self, group: Group) -> str:
+        """The group as a person reads it."""
+
+
+class OneOf(GroupShape):
+    kind, heading, needs_one, control = GroupKind.ONE_OF.value, "Pick exactly one", True, "one"
+
+    def tag(self, names):
+        return "pick one input"
+
+    def rows(self, group, key):
+        return [ConstraintRow(when={key(first): PRESENT, **group.when}, forbids=[second],
+                              because=group.because)
+                for first, second in combinations(group.members, 2)]
+
+    def sentence(self, group):
+        names = ", ".join(f"`{m}`" for m in group.members)
+        return f"exactly one of {names} ({group.because})"
+
+
+class AnyOf(GroupShape):
+    kind, heading, needs_one, control = GroupKind.ANY_OF.value, "Pick at least one", True, "any"
+
+    def tag(self, names):
+        return "needs one input"
+
+    def sentence(self, group):
+        names = ", ".join(f"`{m}`" for m in group.members)
+        return f"at least one of {names} ({group.because})"
+
+
+class AllOrNone(GroupShape):
+    kind, heading, control = GroupKind.ALL_OR_NONE.value, "Both or neither", "all"
+
+    def tag(self, names):
+        return "both or neither"
+
+    def rows(self, group, key):
+        return [ConstraintRow(when={key(member): PRESENT, **group.when},
+                              requires=[m for m in group.members if m != member],
+                              because=group.because)
+                for member in group.members]
+
+    def sentence(self, group):
+        joined = " and ".join(f"`{m}`" for m in group.members)
+        return f"{joined} together, or none of them ({group.because})"
+
+
+RULE_SHAPES: Mapping[str, RuleShape] = {s.kind: s for s in (
+    Requires(), Forbids(), OneOf(), AnyOf(), AllOrNone())}
+"""Every shape of input rule, by kind: `requires`, `forbids` and each `GroupKind`."""
+assert set(RULE_SHAPES) == {"requires", "forbids", *(k.value for k in GroupKind)}
+
+
+def group_shape(group: Group) -> GroupShape:
+    return RULE_SHAPES[group.kind.value]
+
+
 def rows_of(contract: ModuleContract) -> list[ConstraintRow]:
     """The explicit rows, then each group as rows. `one_of` and `any_of` also need one member
     given; that part is not a row (a row cannot say *one of*), and `evaluate` checks it."""
     rows = list(contract.constraints)
     for group in contract.groups:
-        if group.kind is GroupKind.ALL_OR_NONE:
-            for member in group.members:
-                rows.append(ConstraintRow(
-                    when={_key(contract, member): PRESENT, **group.when},
-                    requires=[m for m in group.members if m != member], because=group.because))
-        elif group.kind is GroupKind.ONE_OF:
-            for first, second in combinations(group.members, 2):
-                rows.append(ConstraintRow(
-                    when={_key(contract, first): PRESENT, **group.when},
-                    forbids=[second], because=group.because))
+        rows += group_shape(group).rows(group, lambda member: _key(contract, member))
     return rows
 
 
 def as_type(value: Any) -> str:
     """How a test on the connected type reads after the input's name: ` as alignment.cram`,
     ` as one of …`, ` not as …` (#464). Shared with the step card's words."""
-    if isinstance(value, dict) and "in" in value:
-        return f" as one of {', '.join(value['in'])}"
-    if isinstance(value, dict) and "not" in value:
-        return f" not as {value['not']}"
-    return f" as {value}"
+    return expectation(value).as_type()
 
 
 def setup_of(contract: ModuleContract, node: Any, types: dict[str, str] | None = None) -> "Setup":
@@ -116,12 +238,12 @@ def setup_of(contract: ModuleContract, node: Any, types: dict[str, str] | None =
 def condition_words(when: dict[str, Any]) -> str:
     """A condition in a few words: `{given.fasta: present}` reads "fasta", `{param.mode: fast}`
     "mode = fast", and `{type.reads: alignment.cram}` "reads as alignment.cram"."""
-    def one(key: str, value: Any) -> str:
+    def one(key: str, test) -> str:
         space, _, name = key.partition(".")
         if space == "type":
-            return name + as_type(value)
-        return name if space == "given" or value is True else f"{name} = {value}"
-    return " and ".join(one(k, v) for k, v in when.items())
+            return name + test.as_type()
+        return name if space == "given" or test.source is True else f"{name} = {test}"
+    return " and ".join(one(k, v) for k, v in When.parse(when).items())
 
 
 def _subject(row: ConstraintRow) -> tuple[str, str]:
@@ -140,8 +262,7 @@ def _sample(row: ConstraintRow) -> str | None:
     if not key.startswith("fact."):
         return None
     name = key.partition(".")[2]
-    shown = {True: "true", False: "false"}.get(value, value) if not isinstance(value, dict) else (
-        f"one of {', '.join(map(str, value['in']))}" if "in" in value else f"not {value['not']}")
+    shown = value.shown()
     return f"a sample whose {name} is {shown}"
 
 
@@ -166,13 +287,7 @@ def sentence(row: ConstraintRow) -> str:
 
 def group_sentence(group: Group) -> str:
     """A group as a person reads it."""
-    names = ", ".join(f"`{m}`" for m in group.members)
-    if group.kind is GroupKind.ONE_OF:
-        return f"exactly one of {names} ({group.because})"
-    if group.kind is GroupKind.ANY_OF:
-        return f"at least one of {names} ({group.because})"
-    joined = " and ".join(f"`{m}`" for m in group.members)
-    return f"{joined} together, or none of them ({group.because})"
+    return group_shape(group).sentence(group)
 
 
 def _worlds(setup: Setup) -> Iterator[frozenset[str]]:
@@ -227,7 +342,7 @@ def evaluate(contract: ModuleContract, setup: Setup) -> Verdict:
         applies = False
         for given in worlds:
             for sample in samples:
-                if not matches(row.when, _facts(given, setup.params, setup.types, sample)):
+                if not row.when.matches(_facts(given, setup.params, setup.types, sample)):
                     broken.append(False)
                     continue
                 applies = True
@@ -246,15 +361,16 @@ def evaluate(contract: ModuleContract, setup: Setup) -> Verdict:
             reads_a_fact = any(k.startswith("fact.") for k in row.when)
             add(verdict.per_sample if reads_a_fact else verdict.holds_at_run_time, [said])
     for group in contract.groups:
-        if group.kind is GroupKind.ALL_OR_NONE:
+        if not group_shape(group).needs_one:
             continue
-        if not matches(group.when, _facts(setup.given, setup.params, setup.types)):
+        if not group.when.matches(_facts(setup.given, setup.params, setup.types)):
             continue
         if not any(_has(m, setup.given | setup.unknown, setup.params) for m in group.members):
             add(verdict.missing, [f"one of {', '.join(group.members)}"])
     for output in contract.produces:
         when = output.produced_when
-        if when is None or all(matches(when, _facts(g, setup.params, setup.types)) for g in worlds):
+        if when is None or all(when.matches(_facts(g, setup.params, setup.types))
+                               for g in worlds):
             verdict.produced.append(output.name)
     return verdict
 
@@ -265,36 +381,18 @@ check never reports clean over cases it did not try."""
 
 
 def _literals(expected: Any) -> list[Any]:
-    """The values a condition compares against: `{in: [...]}`, `{not: x}`, `"< 70"`, or a
-    plain value."""
-    if isinstance(expected, dict):
-        if "in" in expected:
-            return list(expected["in"])
-        return [expected.get("not")]
-    if isinstance(expected, str):
-        symbol, _, literal = expected.partition(" ")
-        if symbol in {">=", ">", "<=", "<", "==", "!="}:
-            try:
-                number = float(literal)
-            except ValueError:
-                return [literal]
-            whole = int(number) if number.is_integer() else number
-            return [whole - 1, whole, whole + 1]
-        if expected in {"present", "absent"}:
-            return []
-    return [expected]
+    """The values worth trying for a condition (`Expectation.probes`): the values it names,
+    and either side of a comparison's boundary."""
+    return expectation(expected).probes()
 
 
 def _values(param: Param, compared: list[Any]) -> list[Any]:
     """Every value worth trying for one param: its domain, or what conditions compare it to.
     A param with a default always has a value; one without may have none."""
     domain = param.domain
-    if domain is not None and domain.kind is MeasurementKind.BOOLEAN:
-        values: list[Any] = [True, False]
-    elif domain is not None and domain.kind is MeasurementKind.ENUM and domain.values:
-        values = list(domain.values)
-    else:
-        values = list(dict.fromkeys(compared)) or [param.default]
+    choices = fact_kind(domain.kind).choices(domain.values) if domain is not None else None
+    values: list[Any] = (list(choices) if choices is not None
+                         else list(dict.fromkeys(compared)) or [param.default])
     if param.default is None:
         values = [None, *(v for v in values if v is not None)]
     return values

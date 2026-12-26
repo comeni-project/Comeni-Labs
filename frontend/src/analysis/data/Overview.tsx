@@ -18,7 +18,10 @@ export function ScanState({ data, onRescan }: { data: AnalysisData; onRescan?: (
   if (data.scan.state !== "failed") return null;
   return (
     <p role="alert" className="m-0 flex flex-wrap items-center gap-3 text-[13px] text-needs-you-ink">
-      <span className="flex-1 min-w-0">The scan stopped: {data.scan.error}</span>
+      <span className="flex-1 min-w-0">The scan stopped: {data.scan.error}
+        {data.samples.length > 0 && data.scan.finished_at
+          && `. What you see was read ${new Date(data.scan.finished_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`}
+      </span>
       {onRescan && (
         <button type="button" onClick={onRescan}
                 className="h-[30px] px-[11px] rounded-control border border-line-2 bg-surface text-[12.5px] text-ink cursor-pointer">
@@ -30,9 +33,9 @@ export function ScanState({ data, onRescan }: { data: AnalysisData; onRescan?: (
 }
 
 function fixName(fix: DataFix): string {
-  if (fix.kind === "use_file") return `Use ${fix.file} as ${fix.sample}'s mate`;
-  if (fix.kind === "keep") return `Keep ${fix.sample} as it is`;
-  return `Leave ${fix.sample} out`;
+  if (fix.kind === "use_file") return `Use ${fix.file} as ${fix.name}'s mate`;
+  if (fix.kind === "keep") return `Keep ${fix.name} as it is`;
+  return `Leave ${fix.name} out`;
 }
 
 /** **Check these, one row a sample**: a sample odd in two measurements is one thing to look at,
@@ -47,16 +50,17 @@ export function Checks({ data, onFix, busy = false, pendingFix }: {
   return (
     <Panel title="Check these" hint="found from what was measured">
       {[...bySample].map(([sample, checks]) => {
+        const { name } = checks[0];
         const uses = checks.flatMap((c) => c.fixes.filter((f) => f.kind === "use_file"));
-        const keeps = checks.filter((c) => c.kind === "odd_fact" && c.measurement)
-          .map((c) => ({ kind: "keep", sample, measurement: c.measurement } as DataFix));
-        const leave = { kind: "leave_out", sample } as DataFix;
+        const keeps = checks.filter((c) => c.kind !== "missing_mate" && c.measurement)
+          .map((c) => ({ kind: "keep", sample, name, measurement: c.measurement } as DataFix));
+        const leave = { kind: "leave_out", sample, name } as DataFix;
         return (
           <div key={sample} data-testid="check" aria-busy={pendingFix === `sample:${sample}`}
                className="grid grid-cols-[28px_minmax(0,1fr)] sm:grid-cols-[28px_minmax(0,1fr)_auto] gap-3 items-center px-4 py-[10px] border-t border-line-soft">
             <span aria-hidden="true" className="w-7 h-7 rounded-full bg-measured-soft text-measured-ink grid place-items-center text-[14px] font-bold">!</span>
             <span className="flex flex-col gap-[2px] min-w-0">
-              <span className="text-[13.5px] font-semibold text-ink">{sample}</span>
+              <span className="text-[13.5px] font-semibold text-ink">{name}</span>
               <span className="text-[12.5px] text-ink-2">{checks.map((c) => c.detail).join(" · ")}</span>
             </span>
             <span className="col-start-2 sm:col-start-auto flex gap-2 flex-wrap justify-end">

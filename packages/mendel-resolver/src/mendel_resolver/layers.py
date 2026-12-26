@@ -15,6 +15,7 @@ premise validity, module stacking, and displacement reporting.
 from collections.abc import Sequence
 from pathlib import Path
 
+from comeni_core.declared.fact_kinds import fact_kind
 from comeni_core.declared.families import FamilyVocabulary
 from comeni_core.declared.inspection import InspectionCatalogue
 from comeni_core.declared.layered import (
@@ -292,11 +293,9 @@ def _blame_the_overlay(
 def _no_key_read(rules, measurements: MeasurementRegistry) -> None:
     """A key's or a reference's value is a laboratory's identifier: no rule reads it, so it
     never rides on a sample's `meta` into the run's record. Counting them is fine (MD0345)."""
-    from comeni_core.declared.measurement import MeasurementKind
 
     def identifier(fact: str) -> bool:
-        return fact in measurements.ids() and measurements.get(fact).kind in (
-            MeasurementKind.KEY, MeasurementKind.SAMPLE_REF)
+        return fact in measurements.ids() and fact_kind(measurements.get(fact).kind).row_only
 
     for derivation in rules.derivations:
         folded = derivation.aggregate
@@ -321,11 +320,10 @@ def _no_key_read(rules, measurements: MeasurementRegistry) -> None:
 def _no_key_measured(catalogue, measurements: MeasurementRegistry) -> None:
     """A key is a laboratory's own identifier, read from the samplesheet: nothing measures one
     (MD0342, #466). Checked before a piece is refused for any other reason."""
-    from comeni_core.declared.measurement import MeasurementKind
 
     for key, measurer in sorted(catalogue.measurers.items()):
         if measurer.measures in measurements.ids() \
-                and measurements.get(measurer.measures).kind is MeasurementKind.KEY:
+                and fact_kind(measurements.get(measurer.measures).kind).row_only:
             raise ValueError(coded(
                 "MD0342", f"measurer {key} measures {measurer.measures}, a key, which only a "
                 "samplesheet row gives — `mendel explain MD0342`."))

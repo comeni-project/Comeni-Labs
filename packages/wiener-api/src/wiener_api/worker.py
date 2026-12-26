@@ -6,16 +6,15 @@ milliseconds, and the work that can take three days happens somewhere a browser 
 
 import asyncio
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
-from arq import cron
+from arq import cron, func
 from arq.connections import RedisSettings
 from redis.exceptions import RedisError
 from wiener_core.policy import IntentKind, Policy, Reason, decide
-from wiener_core.state import RunPhase
 
 from wiener_api import db, main, repository
-from wiener_api.services import launcher, retention, stream
+from wiener_api.services import launcher, projection, retention, stream
 from wiener_api.services.launcher import launch
 from wiener_api.services.projection import beat
 from wiener_api.settings import settings
@@ -33,6 +32,12 @@ async def launch_job(ctx: dict, run_id: str, params: dict | None = None) -> str:
     # In a thread (#568): `launch` is blocking work, and on the worker's event loop it held
     # every other job, the heartbeat included, until the run had started.
     await asyncio.to_thread(launch, run_id)
+    return run_id
+
+
+async def fetch_results_job(ctx: dict, run_id: str) -> str:
+    """Bring a run's results home again, when the first copy did not arrive whole."""
+    await asyncio.to_thread(launcher.fetch_results, run_id)
     return run_id
 
 
@@ -81,11 +86,9 @@ def _beat_every_run(now_ms: int) -> int:
                 # approval. Nothing here touches the world — the head process, wherever it is,
                 # is not signalled.
                 #
-                # And it is not sticky: `append` writes `run.phase` from the fold, so an event
-                # arriving after this puts the run back where the record says it is. A run that
-                # was merely quiet un-loses itself, which is the right behaviour for a window
-                # that §17 admits is a guess.
-                run.phase = RunPhase.LOST
+                # **Recorded as an event** (audit 4, X6), so everything that replays the run
+                # says lost, and not sticky: a later Nextflow event folds it back to running.
+                projection.give_up(session, settings.lab_id, run.id, now_ms)
                 # No event will come to let its tail go, so the verdict does (issue 274). The
                 # tail is lossy and the record is not: a Redis that cannot hear this is logged.
                 try:
@@ -125,11 +128,16 @@ async def warn_about_the_pairing(ctx: dict) -> None:
 
 async def on_startup(ctx: dict) -> None:
     await warn_about_the_pairing(ctx)
+    await asyncio.to_thread(launcher.end_interrupted)
     await requeue_queued(ctx)
 
 
 class WorkerSettings:
-    functions = [launch_job]
+    functions = [
+        # No limit of minutes: a launch uploads its run's files to where it runs (audit 2, D11).
+        func(launch_job, timeout=timedelta(days=7)),
+        func(fetch_results_job, timeout=timedelta(days=1)),
+    ]
     on_startup = on_startup
     cron_jobs = [
         # Every five minutes. The interval only has to be finer than the coarsest thing that

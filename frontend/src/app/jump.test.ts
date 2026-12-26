@@ -1,3 +1,5 @@
+import recorded from "../testing/wiener-kinds.json";
+import type { WienerKinds } from "../wiener/kinds";
 import { describe, expect, it } from "vitest";
 
 import type { components } from "../api/schema";
@@ -29,9 +31,9 @@ it("matches a run by the start of its id", () => {
 });
 
 it("names a run without a name by its short id", () => {
-  const unnamed = jumpTargets("c0ff", DRAFTS, RUNS).runs[0];
+  const unnamed = jumpTargets("c0ff", DRAFTS, RUNS, recorded as WienerKinds).runs[0];
   expect(unnamed.label).toBe("run c0ffee00");
-  expect(unnamed.detail).toBe("failed");
+  expect(unnamed.detail).toBe("Went wrong");
   expect(unnamed.phase).toBe("failed");
 });
 

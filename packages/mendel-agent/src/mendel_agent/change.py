@@ -10,6 +10,7 @@ from mendel_api.services import changes
 from mendel_authoring.payloads import DecisionChange, source_subject
 from pydantic import BaseModel, Field
 
+from mendel_agent import families
 from mendel_agent.tools import Tool, ToolContext
 
 BECAUSE = Field()
@@ -153,28 +154,42 @@ def undo(ctx: ToolContext, a: UndoArgs) -> TextView:
 
 TOOLS = (
     Tool("want", "Ask for a result type, in the states it must be in.",
-         WantArgs, want, writes=True),
+         WantArgs, want, writes=True,
+         done='Asked for {type_id}', doing='Asking for {type_id}', family=families.CHANGE),
     Tool("have", "Record whether the person has an input type.", HaveArgs,
-         have, writes=True),
+         have, writes=True,
+         done='Noted {type_id}', doing='Noting {type_id}', family=families.CHANGE),
     Tool("set_fact", "Record a fact about the person's data.", FactArgs,
-         set_fact, writes=True),
+         set_fact, writes=True,
+         done='Noted {subject}', doing='Noting {subject}', family=families.CHANGE),
     Tool("choose_tool",
          "Choose the tool that makes a type, over a rule if needed. Recorded as yours for review.",
          
-         ToolArgs, choose_tool, writes=True),
+         ToolArgs, choose_tool, writes=True,
+         done='Chose {contract} for {type_id}',
+         doing='Choosing {contract} for {type_id}', family=families.TOOL),
     Tool("exclude_tool", "Leave a tool out where it would make a type.", ToolArgs, exclude_tool,
-         writes=True),
+         writes=True,
+         done='Left {contract} out', doing='Leaving {contract} out', family=families.TOOL),
     Tool("switch_role", "Leave a role's tools out (on=false), or let them back in.",
-         RoleArgs, switch_role, writes=True),
+         RoleArgs, switch_role, writes=True,
+         done='Switched {role}', doing='Switching {role}', family=families.CHANGE),
     Tool("switch_input", "Set a tool's optional input to off, optional or required.", InputArgs,
-         switch_input, writes=True),
+         switch_input, writes=True,
+         done="Switched {contract}'s {port} {state}",
+         doing="Switching {contract}'s {port} {state}", family=families.CHANGE),
     Tool("set_value",
          "Set a step's setting, over a rule if needed. Recorded as yours for review.",
          ValueArgs,
-         set_value, writes=True),
+         set_value, writes=True,
+         done='Set {name} to {value}', doing='Setting {name} to {value}', family=families.VALUE),
     Tool("keep_whole", "Keep a step whole, or let it run on parts of each sample.",
-         WholeArgs, keep_whole, writes=True),
+         WholeArgs, keep_whole, writes=True,
+         done='Kept {contract} whole', doing='Keeping {contract} whole', family=families.CHANGE),
     Tool("undo", "Withdraw a change you or the person made.",
-         UndoArgs, undo, writes=True),
-    Tool("name_pipeline", "Give the analysis a short working name.", NameArgs, name_pipeline),
+         UndoArgs, undo, writes=True,
+         done='Withdrew {kind} {subject}',
+         doing='Withdrawing {kind} {subject}', family=families.CHANGE),
+    Tool("name_pipeline", "Give the analysis a short working name.", NameArgs, name_pipeline,
+         done='Named it {name}', doing='Naming it', family=families.NAME),
 )

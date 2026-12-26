@@ -18,30 +18,29 @@ the run only when its rows cannot overlap: a tie there has nobody to ask.
 
 from dataclasses import dataclass
 
+from comeni_core.declared.fact_kinds import fact_kind
 from comeni_core.declared.inspection import InspectionCatalogue
-from comeni_core.declared.measurement import MeasurementKind, MeasurementRegistry
+from comeni_core.declared.measurement import MeasurementRegistry
 from comeni_core.declared.registry import Registry
 from comeni_core.goal.asked import Goal
-from comeni_core.logic.when import ABSENT, PRESENT, matches
+from comeni_core.logic.condition import When
 from comeni_core.plan.at_run import (
     AtRun,
-    AtRunCondition,
     AtRunFact,
     AtRunFallback,
     AtRunOp,
     AtRunRow,
     AtRunSource,
     AtRunStep,
-    AtRunTest,
 )
 from comeni_core.plan.ir import PipelineIR
 from comeni_core.plan.tiers import Grain
-from comeni_core.spell.routes import Via
+from comeni_core.spell.routes import route
 
 from mendel_resolver.cases import _hits, cases, overlapping
 from mendel_resolver.measure_steps import steps_for
 from mendel_resolver.rules import Derivation, RuleTable
-from mendel_resolver.rules.format import Decision, Effect, FactRef, _comparison
+from mendel_resolver.rules.format import Decision, Effect, FactRef
 from mendel_resolver.rules.table import _visible
 
 AT_RUN_STOP = "!stop"
@@ -53,7 +52,7 @@ def per_task(param) -> bool:
     """Whether a setting can be written per task from its sample's `meta`: an `ext` setting, or a
     sized directive (`memory`, with its unit) (final review; #509). The others have no task to
     read it in, or no unit to say what the number counts."""
-    return param.via is Via.EXT or (param.via is Via.DIRECTIVE and param.template is not None)
+    return route(param.via).decided_at_run(param.template)
 
 
 @dataclass(frozen=True)
@@ -318,23 +317,6 @@ def _measurable(fact: str, node_id: str, lineage: dict[str, set[str]], registry:
             and bool(registry.producers_of(f"measurement.{fact}", frozenset())))
 
 
-def _spelled(expected) -> tuple[AtRunTest, list]:
-    """A row's expectation on one fact, in the closed tests."""
-    if expected == ABSENT:
-        return AtRunTest.ABSENT, []
-    if expected == PRESENT:
-        return AtRunTest.PRESENT, []
-    if isinstance(expected, dict):
-        if "not" in expected:
-            return AtRunTest.NE, [expected["not"]]
-        return AtRunTest.IN, list(expected["in"])
-    comparison = _comparison(expected)
-    if comparison is not None:
-        symbol, literal = comparison
-        return AtRunTest(symbol), [literal]
-    return AtRunTest.EQ, [expected]
-
-
 def rows_of(decision: Decision, facts: set[str], premises: dict, rules: RuleTable,
             measurements: MeasurementRegistry) -> list[AtRunRow] | None:
     """The decision's rows with every known fact substituted and a condition kept on each of
@@ -347,10 +329,9 @@ def rows_of(decision: Decision, facts: set[str], premises: dict, rules: RuleTabl
         conditions, keep = [], True
         for key, expected in row.when.items():
             if key in facts:
-                test, operand = _spelled(expected)
-                conditions.append(AtRunCondition(fact=key, test=test, operand=operand))
+                conditions.append(expected.at_run(key))
             elif key in visible:
-                if not matches({key: expected}, visible):
+                if not When({key: expected}).matches(visible):
                     keep = False
                     break
             else:
@@ -363,14 +344,14 @@ def rows_of(decision: Decision, facts: set[str], premises: dict, rules: RuleTabl
             if then.fact in facts:
                 kind = measurements.get(then.fact).kind
                 rows.append(AtRunRow(when=conditions, takes=then.fact,
-                                     integer=kind is MeasurementKind.INTEGER))
+                                     integer=fact_kind(kind).whole))
             elif then.fact in derived and derived[then.fact].source in facts \
                     and derived[then.fact].transform:
                 chain = derived[then.fact]
                 rows.append(AtRunRow(
                     when=conditions, takes=chain.source,
                     transform=[AtRunStep(op=AtRunOp(s.op), by=s.by) for s in chain.transform],
-                    integer=chain.kind is MeasurementKind.INTEGER,
+                    integer=chain.kind is not None and fact_kind(chain.kind).whole,
                 ))
             elif then.fact in visible:
                 rows.append(AtRunRow(when=conditions, then=visible[then.fact].value))

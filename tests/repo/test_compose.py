@@ -721,3 +721,37 @@ def test_the_worker_can_keep_sigstores_trust_root(base):
     worker = env_of(base["services"]["mendel-worker"])
     for name in ("XDG_CACHE_HOME", "XDG_DATA_HOME"):
         assert str(worker.get(name) or "").startswith("/tmp/"), name
+
+
+def test_every_mendel_service_requires_signatures_in_prod(tmp_path):
+    """Audit 4, X20: the requirement was written into each of three services, so a fourth Mendel
+    service would have accepted unsigned registry code in production with nothing failing. Set to
+    `warn` in the environment, as a development `.env` may, production still requires them."""
+    result = configuration(tmp_path, production=True, token="synthetic-test-token",
+                           extra_env={"MENDEL_REGISTRY_SIGNATURES": "warn"})
+    assert result.returncode == 0, result.stderr
+    mendel = {name: service for name, service in json.loads(result.stdout)["services"].items()
+              if "MENDEL_DATABASE_URL" in env_of(service)}
+    assert {"api", "mendel-worker", "ai-worker"} <= set(mendel)
+    assert {name: env_of(s).get("MENDEL_REGISTRY_SIGNATURES") for name, s in mendel.items()} \
+        == dict.fromkeys(mendel, "require")
+
+
+def test_wiener_services_share_one_environment(base):
+    """Audit 4, X20: the four Wiener services each spelled the database, queue and stores; one
+    left behind would read another database."""
+    wiener = {name: env_of(s) for name, s in base["services"].items() if name.startswith("wiener-")}
+    assert len(wiener) == 4
+    shared = ("WIENER_DATABASE_URL", "WIENER_REDIS_URL", "WIENER_ARTIFACT_ROOT")
+    assert len({tuple(env.get(k) for k in shared) for env in wiener.values()}) == 1
+    assert all(env.get(k) for env in wiener.values() for k in shared)
+
+
+def test_one_postgres_image(base):
+    """Audit 4, X20: the Postgres image was written in four places. The Makefile's is the one;
+    the stack's must be it, and CI's the same tag (pinned there by digest)."""
+    makefile = (ROOT / "Makefile").read_text()
+    image = re.search(r"^TEST_DB_IMAGE\s*:=\s*(\S+)", makefile, re.M).group(1)
+    assert base["services"]["postgres"]["image"] == image
+    ci = re.search(r"image: (postgres:\S+)", (ROOT / ".github/workflows/ci.yml").read_text())
+    assert ci and ci.group(1).split("@")[0] == image

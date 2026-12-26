@@ -3,13 +3,12 @@ turn, and what the AI chose that nobody has reviewed yet."""
 
 import logging
 
-from comeni_core.plan.draft import DraftGraph
+from comeni_core.artifact.build import Build
 from mendel_api.authoring.types import TurnRole
 from mendel_api.db import session_scope
 from mendel_api.models import AgentTurn, PipelineAuthoringSession
 from mendel_api.services import agent_record as record
-from mendel_api.services import decisions, drafts
-from mendel_authoring.blueprint import Blueprint
+from mendel_api.services import builds, decisions, drafts
 from mendel_authoring.reviews import fingerprint
 from sqlalchemy import select
 
@@ -23,7 +22,7 @@ log = logging.getLogger(__name__)
 
 async def start(prompt: str, who: str) -> tuple[str, bool]:
     """A new draft, its session, the person's words, and the agent's turn queued."""
-    session_id = loop.start_session(drafts.create(DraftGraph(), UNTITLED, who), who=who)
+    session_id = loop.start_session(drafts.create(UNTITLED, who), who=who)
     seq = loop.add_person_turn(session_id, prompt)
     return session_id, await service.queue(loop.conversation_of(session_id), seq)
 
@@ -78,16 +77,13 @@ def _waiting_for_data(draft_id: str) -> str | None:
 def rebuild_for_data(draft_id: str, who: str) -> None:
     """The draft's pipeline built again from facts its new data established (#511), when it has
     a conversation and a pipeline to rebuild."""
-    from mendel_api.models import PipelineDraft
 
     from mendel_agent.direct import _rebuild
 
     with session_scope() as db:
         session_id = db.scalar(select(PipelineAuthoringSession.id).where(
             PipelineAuthoringSession.draft_id == draft_id))
-        draft = db.get(PipelineDraft, draft_id)
-        drawn = bool(draft and (draft.graph or {}).get("nodes"))
-    if session_id and drawn:
+    if session_id and builds.built(draft_id):
         _rebuild(session_id, draft_id, who)
 
 
@@ -99,14 +95,12 @@ def _told_and_unbuilt(draft_id: str) -> tuple[str, str] | None:
     and has built nothing yet: a change in Data since is news to it. **Said even while a turn is
     pending** (#535): it queues behind that turn, which a session's turns wait for (`run_turn`),
     so the agent reads it next instead of never."""
-    from mendel_api.models import PipelineDraft
 
     with session_scope() as db:
         found = db.execute(select(PipelineAuthoringSession.id,
                                   PipelineAuthoringSession.conversation_id).where(
             PipelineAuthoringSession.draft_id == draft_id)).first()
-        draft = db.get(PipelineDraft, draft_id)
-        if found is None or (draft and (draft.graph or {}).get("nodes")):
+        if found is None or builds.built(draft_id):
             return None
         session_id, conversation_id = found
         turns = db.scalars(select(AgentTurn)
@@ -128,6 +122,7 @@ async def data_scanned(draft_id: str) -> None:
     the references, and it heard none of it, so Build stayed empty. A reading it already heard
     is not said again; once a pipeline is built, `rebuild_for_data` keeps it current instead."""
     from mendel_api.models import AnalysisData
+    from mendel_api.services.data import stored
 
     session_id, heard = _waiting_for_data(draft_id), None
     if session_id is None:
@@ -137,10 +132,10 @@ async def data_scanned(draft_id: str) -> None:
         session_id, heard = told
     with session_scope() as db:
         row = db.get(AnalysisData, draft_id)
-        samples = [s for s in (row.samples if row else []) if not s.get("left_out")]
-        references = sorted(r["type_id"] for r in (row.references if row else []))
-    kinds = sorted({s.get("type_id") or "unrecognised" for s in samples})
-    measured = sorted({f["measurement"] for s in samples for f in s.get("facts", [])})
+        data = stored.dataset(row)
+    samples, references = data.kept, sorted(r.type_id for r in data.references)
+    kinds = sorted({s.type_id or "unrecognised" for s in samples})
+    measured = sorted({f.measurement for s in samples for f in s.facts})
     reading = (f"{len(samples)} sample{'' if len(samples) == 1 else 's'} "
                f"({', '.join(kinds) or 'none'})")
     reading += f"; measured {', '.join(measured)}" if measured else ""
@@ -172,14 +167,13 @@ async def sweep(session_id: str) -> None:
 working = service.working
 
 
-def _blueprint(session_id: str) -> tuple[str, Blueprint | None]:
+def _blueprint(session_id: str) -> tuple[str, Build | None]:
     with session_scope() as db:
-        row = db.get(PipelineAuthoringSession, session_id)
-        stored = row.blueprint or None
-        return row.draft_id, Blueprint.model_validate(stored) if stored else None
+        draft_id = db.get(PipelineAuthoringSession, session_id).draft_id
+    return draft_id, builds.current(draft_id)
 
 
-def _ai_steps(blueprint: Blueprint) -> list[dict]:
+def _ai_steps(blueprint: Build) -> list[dict]:
     out = []
     for step in blueprint.pipeline.steps:
         # Each with the reason the AI gave (walk 2026-11-15): the card says why, not only what.

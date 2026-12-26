@@ -8,6 +8,7 @@ import { FAKE_SESSION, FAKE_STEPS } from "./fake";
 import { LivingSurface } from "./LivingSurface";
 import { framed } from "./frame";
 import { withParam } from "../graphOps";
+import { served } from "../../testing/served";
 
 /** Changing a step that is already on the canvas — Task 14's *preserve swapping and settings*.
  *
@@ -43,11 +44,11 @@ const CANDIDATES = {
 
 const STEPS = {
   ...FAKE_STEPS,
-  star_align: {
+  star_align: served({
     ...FAKE_STEPS.star_align,
-    settings: [{ name: "seq_platform", value: null, via: "ext", tier: 4, reason: "no rule matched",
+    settings: [{ name: "seq_platform", value: null, via: "ext", tier: 4, open: true, reason: "no rule matched",
       axis_reason: "", optional: false, premise: [], because: "" }],
-  },
+  }),
   fastqc_1: { id: "fastqc_1", process: "FASTQC_1", contract_id: "nf-core/fastqc@0.12.1", tier: 2,
     runs: "per_item", reason: "", settings: [], ports: [] },
 } as unknown as Record<string, Step>;

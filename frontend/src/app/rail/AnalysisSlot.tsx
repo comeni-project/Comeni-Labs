@@ -124,7 +124,7 @@ function Switcher({ draftId, name }: { draftId: string; name: string }) {
   const fresh = async () => {
     setOpen(false);
     try {
-      const { id } = await post<{ id: string }>("/pipeline/drafts", { graph: { nodes: [], edges: [] } });
+      const { id } = await post<{ id: string }>("/pipeline/drafts", { name: "" });
       navigate(`/a/${encodeURIComponent(id)}/data`);
     } catch {
       setFailed(true);

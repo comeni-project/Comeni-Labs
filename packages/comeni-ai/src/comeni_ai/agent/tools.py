@@ -9,7 +9,7 @@ import hashlib
 import json
 import re
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any
 
@@ -26,10 +26,27 @@ class Outcome(StrEnum):
     ASKS = "asks"
 
 
+class ToolFamily(BaseModel):
+    """What a run of calls of this kind did, in a person's words: *read 3 steps*. `many` holds
+    `{n}`; a family said once whatever the count gives the same words twice."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    name: str
+    one: str
+    many: str
+
+
+UNKNOWN = ToolFamily(name="other", one="used a tool", many="used {n} tools")
+"""The family of a call to a tool this agent no longer has: never said to have changed anything."""
+
+
 @dataclass(frozen=True)
 class Tool:
     """One operation: its name, what it is for, its input, what runs it, whether it writes, what
-    its result does to the turn, and the card it puts on the screen (if any)."""
+    its result does to the turn, and the card it puts on the screen (if any). `done` and `doing`
+    say what a call did and is doing, formatted with its arguments (*Read the step {node}*), and
+    `family` how a run of them is summed up (audit 4, X10)."""
 
     name: str
     description: str
@@ -38,6 +55,18 @@ class Tool:
     writes: bool = False
     outcome: Outcome = Outcome.CONTINUES
     card: str | None = None
+    done: str = field(default="", kw_only=True)
+    doing: str = field(default="", kw_only=True)
+    family: ToolFamily = field(default=UNKNOWN, kw_only=True)
+
+    def said(self, arguments: dict, *, now: bool = False) -> str:
+        """What a call with `arguments` did (or, `now`, is doing), its words filled in. A word
+        it cannot fill is left out, never shown as `{node}`."""
+        words = self.doing if now else self.done
+        try:
+            return words.format(**arguments)[:300]
+        except (KeyError, IndexError, ValueError):
+            return re.sub(r"\{[a-z_]+\}", "", words).strip()[:300]
 
 
 class ToolResult(BaseModel):
@@ -95,6 +124,8 @@ class Toolset:
         for tool in tools:
             if tool.name in self._tools:
                 raise ValueError(f"two tools are called {tool.name}")
+            if not (tool.done and tool.doing):
+                raise ValueError(f"{tool.name} does not say what it did and is doing")
             self._tools[tool.name] = tool
         self.runner = runner
 
@@ -103,6 +134,19 @@ class Toolset:
 
     def get(self, name: str) -> Tool | None:
         return self._tools.get(name)
+
+    def facts(self, name: str) -> tuple[ToolFamily, bool]:
+        """A call's family and whether it writes; `UNKNOWN` and `False` for a tool not here."""
+        tool = self._tools.get(name)
+        return (tool.family, tool.writes) if tool else (UNKNOWN, False)
+
+    def shown(self, event: dict) -> dict:
+        """A recorded event as the page reads it: a tool call with its family and whether it
+        writes, from the tool, so nothing new is stored and an old conversation reads the same."""
+        if event.get("kind") != "tool_call":
+            return event
+        family, writes = self.facts(str(event.get("name")))
+        return {**event, "family": family.model_dump(), "writes": writes}
 
     def specs(self) -> list[ToolSpec]:
         return [spec_of(t) for t in self._tools.values()]

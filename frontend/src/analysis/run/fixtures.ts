@@ -28,6 +28,18 @@ export const CANVAS_SESSION = {
   },
 };
 
+const { context: _context, current: _current, ...drawn } = CANVAS_SESSION.canvas;
+/** The pipeline the run used, from its own file. */
+export const RUN_DRAWING = drawn;
+
+/** What the run read: names and keys differ where a name could not be given to a tool. */
+export const RUN_MANIFEST = {
+  data: { references: [], labels: {}, samples: ["WT_REP1", "WT_REP2", "RAP1"].map((key) => ({
+    key, name: key === "RAP1" ? "RAP1 (late)" : key, left_out: false, type_id: "fastq.reads",
+    files: [{ at: `/d/${key}_R1.fq`, name: `${key}_R1.fq` }, { at: `/d/${key}_R2.fq`, name: `${key}_R2.fq` }] })) },
+  delivered: [],
+};
+
 const node = (id: string, process: string, done: number, running: number) =>
   ({ id, process, x: 0, y: 0, width: 172, height: 112, tier: 2, inputs: [], outputs: [],
      done, failed: 0, running, total: done + running, attempts: 1 });
@@ -39,7 +51,7 @@ const task = (id: number, process: string, tag: string, status: string) => ({
 
 export const RUN = (id: string, digest: string, at: string, phase = "succeeded") => ({
   id, phase, executor: "local", name: "Yeast counts", submitted_by: "operator", submitted_at: at,
-  ended_at: phase === "running" ? null : at, tasks_done: 4, tasks_seen: 4, pipeline_digest: digest,
+  ended_at: phase === "running" ? null : at, tasks_done: 4, tasks_seen: 4, run_identity: digest,
 });
 
 type Answers = {
@@ -50,12 +62,14 @@ type Answers = {
   posted?: (url: string, body: unknown) => void;
   /** What `/graph` answers, when not the two steps drawn on the pipeline's canvas. */
   graph?: unknown;
+  /** What the run kept of its data; `null` answers 404, as a run from before 0.0.5 does. */
+  manifest?: unknown;
 };
 
 /** Stubs `fetch` for the Run pages. `runs` are Wiener's runs; `bindings` what Data answers. */
-export function stubRunServers({ runs = [], bindings, posted = () => {}, graph, runner }: Answers = {}) {
+export function stubRunServers({ runs = [], bindings, posted = () => {}, graph, runner, manifest }: Answers = {}) {
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
-    const ok = (body: unknown) => ({ ok: true, status: 200, json: async () => body, blob: async () => new Blob(["zip"]) });
+    const ok = (body: unknown) => ({ ok: true, status: 200, json: async () => body, text: async () => "version: 11\n", blob: async () => new Blob(["zip"]) });
     if (init?.method === "POST") {
       const body = typeof init.body === "string" ? JSON.parse(init.body)
         : init.body instanceof FormData ? (() => {
@@ -65,6 +79,7 @@ export function stubRunServers({ runs = [], bindings, posted = () => {}, graph, 
         })()
         : null;
       posted(url, body);
+      if (url.endsWith("/pipeline/drawing")) return ok(RUN_DRAWING);
       if (url.includes("/session")) return ok({ session_id: "s1" });
       if (url.endsWith("/api/artifacts")) return ok({ artifact_id: "art1", declared: [] });
       if (url.endsWith("/api/runs")) return ok({ run_id: "new-run" });
@@ -72,10 +87,11 @@ export function stubRunServers({ runs = [], bindings, posted = () => {}, graph, 
     }
     if (url.includes("/health/ai")) return new Promise(() => {});
     const path = url.replace(/^https?:\/\/[^/]+/, "");
+    if (manifest === null && path.endsWith("/manifest")) return { ok: false, status: 404, json: async () => ({}) };
     const body =
       path.includes("/bindings") ? bindings
       : path.endsWith("/bundle") ? {}
-      : path.endsWith("/pipeline/drafts") ? { drafts: [{ id: "d1", name: "Yeast counts", digest: DIGEST, kept: true,
+      : path.endsWith("/pipeline/drafts") ? { drafts: [{ id: "d1", name: "Yeast counts", run_identity: DIGEST, kept: true,
                                                          changed_since_kept: false, steps: 2, who: "", updated_at: "" }], total: 1 }
       : path.includes("/pipeline/drafts/d1") ? { id: "d1", name: "Yeast counts", graph: { nodes: [], edges: [] }, revision: 3 }
       : path.includes("/pipeline/authoring/") ? CANVAS_SESSION
@@ -97,11 +113,12 @@ export function stubRunServers({ runs = [], bindings, posted = () => {}, graph, 
       : path.includes("/tasks?process=SAMTOOLS_SORT") ? { tasks: [task(4, "SAMTOOLS_SORT", "WT_REP1", "COMPLETED"),
                                                                   task(5, "SAMTOOLS_SORT", "WT_REP2", "RUNNING")], total: 2 }
       : path.includes("/tasks") ? { tasks: [], total: 0 }
+      : path.endsWith("/manifest") ? (manifest === undefined ? RUN_MANIFEST : manifest)
       : path.endsWith("/measured") ? { facts: [], decided: [] }
       : path.includes("/results") ? { files: [], total: 0, published: true }
-      : path.endsWith("/api/wiener/runners") ? { unusable: [], runners: [
-          { name: "local", label: "This machine", kind: "local", remote: false, destination: "", summary: "12 cores", problems: [] },
-          { name: "lab-hpc", label: "Lab HPC", kind: "ssh", remote: true, destination: "h:/scratch", summary: "ana@login · Slurm", problems: [] }] }
+      : path.endsWith("/api/wiener/runners") ? { default: "local", unusable: [], runners: [
+          { name: "local", label: "This machine", kind: "local", kind_label: "This machine", detail: "", how_it_runs: "Every step runs here.", remote: false, destination: "", summary: "12 cores", problems: [] },
+          { name: "lab-hpc", label: "Lab HPC", kind: "ssh", kind_label: "Cluster over SSH", detail: "Slurm", how_it_runs: "Nextflow runs on ana@login and submits each step (Slurm).", remote: true, destination: "h:/scratch", summary: "ana@login · Slurm", problems: [] }] }
       : path.includes("/events") ? { events: [], next: null }
       : /\/api\/runs\/[^/]+$/.test(path) ? { run_id: path.split("/").pop(), phase: "succeeded",
           counts: { succeeded: 5, failed: 0, cached: 0, running: 0, submitted: 0 },

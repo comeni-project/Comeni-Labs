@@ -17,8 +17,10 @@ from dataclasses import dataclass, field
 from datetime import timedelta
 from typing import ClassVar, Literal
 
+from comeni_core.data.params import StagedSample
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, ValidationError, field_validator
 
+from wiener_api.keys import aws_environment, azure_environment
 from wiener_api.runners.base import Problem
 from wiener_api.runners.store import ObjectStore, StoreError
 
@@ -70,12 +72,20 @@ class DataSource(ABC):
     """A folder of a bucket or container whose objects Comeni may list and read, never write."""
 
     kind: ClassVar[str]
+    kind_label: ClassVar[str]
+    """The kind as a person reads it: *Amazon S3*."""
+    says: ClassVar[str] = ""
+    """What a source of this kind is, in a few words, as the form offers it."""
 
     def __init__(self, config: BaseModel, store: ObjectStore):
         self.config = config
         self.name: str = config.name
         self.label: str = config.label
         self.store = store
+
+    @abstractmethod
+    def environment(self) -> dict[str, str]:
+        """The keys Nextflow needs to read this source's objects, for its environment only."""
 
     def __repr__(self) -> str:
         return f"{type(self).__name__}({self.name!r})"
@@ -119,6 +129,12 @@ class DataSource(ABC):
 
 class S3Source(DataSource):
     kind: ClassVar[str] = "s3"
+    kind_label: ClassVar[str] = "Amazon S3"
+    says: ClassVar[str] = "A bucket, read with a key that can list and read it"
+
+    def environment(self) -> dict[str, str]:
+        c = self.config
+        return aws_environment(c.access_key_id, c.secret_access_key, c.region)
 
     def __init__(self, config: S3SourceConfig, store: ObjectStore | None = None):
         if store is None:
@@ -137,6 +153,11 @@ class S3Source(DataSource):
 
 class AzureSource(DataSource):
     kind: ClassVar[str] = "azure"
+    kind_label: ClassVar[str] = "Azure Blob"
+    says: ClassVar[str] = "A container, read with its storage account key"
+
+    def environment(self) -> dict[str, str]:
+        return azure_environment(self.config.storage_account, self.config.storage_account_key)
 
     def __init__(self, config: AzureSourceConfig, store: ObjectStore | None = None):
         if store is None:
@@ -156,6 +177,11 @@ class AzureSource(DataSource):
 class SourceKind:
     config: type[BaseModel]
     source: type[DataSource]
+
+    @property
+    def fields(self) -> tuple[str, ...]:
+        """The settings a source of this kind takes, in its config's order, as the form shows."""
+        return tuple(f for f in self.config.model_fields if f not in {"name", "label", "kind"})
 
 
 SOURCE_KINDS: dict[str, SourceKind] = {
@@ -217,7 +243,7 @@ def _suffix(name: str) -> str:
     return name[name.index("."):] if "." in name else ""
 
 
-def in_place_pattern(samples: list[dict], known: Sources) -> tuple[str | None, str]:
+def in_place_pattern(samples: list[StagedSample], known: Sources) -> tuple[str | None, str]:
     """Staged samples read in place from the cloud (#516), or why they cannot be.
 
     Staging renames each sample's files into one folder (`S1_R1.fq.gz`) so Nextflow pairs them
@@ -225,7 +251,7 @@ def in_place_pattern(samples: list[dict], known: Sources) -> tuple[str | None, s
     **already named so**, all in one folder, and **nothing else there matches**, the same pattern
     over that folder reads exactly them, in place. Answers `(pattern, "")` or `(None, why)`.
     """
-    files = [f for s in samples for f in s.get("files", [])]
+    files = [f for s in samples for f in s.files]
     folders = {f.rsplit("/", 1)[0] + "/" for f in files}
     if len(folders) != 1:
         return None, "the samples' files are in more than one cloud folder"
@@ -235,12 +261,12 @@ def in_place_pattern(samples: list[dict], known: Sources) -> tuple[str | None, s
     if len(suffixes) != 1:
         return None, "the samples' files do not all end the same way"
     suffix = suffixes.pop()
-    paired = any(len(s.get("files", [])) == 2 for s in samples)
+    paired = any(len(s.files) == 2 for s in samples)
     for s in samples:
-        stem = str(s["sample"])
-        want = ([f"{stem}_R1{suffix}", f"{stem}_R2{suffix}"] if len(s["files"]) == 2
+        stem = s.sample
+        want = ([f"{stem}_R1{suffix}", f"{stem}_R2{suffix}"] if len(s.files) == 2
                 else [f"{stem}{suffix}"])
-        if [f.rsplit("/", 1)[1] for f in s["files"]] != want:
+        if [f.rsplit("/", 1)[1] for f in s.files] != want:
             return None, (f"{stem}'s files are not named {' and '.join(want)}, so they would have "
                           "to be renamed, which means copying them")
     source = known.owner(folder)

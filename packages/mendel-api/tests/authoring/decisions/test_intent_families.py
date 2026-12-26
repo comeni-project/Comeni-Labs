@@ -3,7 +3,6 @@ the goal, and a later intent on the same subject retracts the earlier one."""
 
 import pytest
 from comeni_core.goal.asked import ProducerExclusion, RoleAbsence, Site, SourcePin
-from comeni_core.plan.draft import DraftGraph
 from mendel_api.services import decisions, drafts
 from mendel_api_tests.database import reachable
 
@@ -16,7 +15,7 @@ SITE = Site(type_id="alignment.bam")
 
 
 def _draft():
-    return drafts.create(DraftGraph(), "intents", "ana")
+    return drafts.create("intents", "ana")
 
 
 def test_each_intent_reaches_the_goal():

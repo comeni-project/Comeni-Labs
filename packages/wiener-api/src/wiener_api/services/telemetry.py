@@ -145,7 +145,7 @@ def export(state: RunState, pipeline=None, run_url: str | None = None) -> int:
     """
     if not configure():
         return 0
-    if state.phase not in (RunPhase.SUCCEEDED, RunPhase.FAILED, RunPhase.CANCELLED, RunPhase.LOST):
+    if not state.phase.ended:
         return 0
 
     made = spans(state, pipeline, run_url=run_url)

@@ -15,11 +15,13 @@ JSON plus the registry digest, so editing either invalidates it and there is no 
 expiry to get wrong — the same shape `services/registry.py` uses.
 """
 
+from enum import StrEnum
 from functools import lru_cache
 from typing import Literal
 
-from comeni_core.artifact.pipeline import Pipeline
+from comeni_core.artifact.questions import open_questions
 from comeni_core.declared.constraints import (
+    RULE_SHAPES,
     Setup,
     condition_words,
     evaluate,
@@ -27,13 +29,11 @@ from comeni_core.declared.constraints import (
     sentence,
 )
 from comeni_core.goal.premise import PremiseRecord
-from comeni_core.plan.draft import DraftGraph
 from comeni_core.plan.tiers import PremiseOrigin
 from comeni_core.spell.routes import OMITTABLE
 from mendel_compiler import layout, orchestrate, pipeline_file
 from mendel_resolver.goal import Goal
-from mendel_resolver.materialise import goal_of, ir_of
-from pydantic import BaseModel
+from pydantic import BaseModel, computed_field, model_validator
 
 from mendel_api.services import registry
 from mendel_api.settings import registry_roots, settings
@@ -222,6 +222,61 @@ def guard_view(guard) -> GuardView | None:
     return GuardView(tools=list(guard.takes), samples=samples, lookup=at_run_view(lookup))
 
 
+class Standing(StrEnum):
+    """How one value stands, said once, here: the step card, the totals, the pipeline file and
+    the tool form all read it rather than working it out again (audit 4, X12). In card order."""
+
+    OPEN = "open"
+    OPTIONAL = "optional"
+    MEASURED = "measured"
+    READ = "read"
+    SETTLED = "settled"
+
+    @property
+    def heading(self) -> str:
+        return _HEADINGS[self]
+
+
+_HEADINGS = {
+    Standing.OPEN: "Needs you",
+    Standing.OPTIONAL: "Optional to answer",
+    Standing.MEASURED: "Measured",
+    Standing.READ: "Read from your data by the AI",
+    Standing.SETTLED: "Settled by a rule",
+}
+
+
+def standing_of(*, tier: int, optional: bool, evidence: str | None, open: bool) -> Standing:
+    """A value needs the person when the open questions list it; an optional one left unset keeps
+    the tool's own behaviour; a rule's value is measured or read by the evidence it read, never by
+    its tier (#397, #268); everything else is settled."""
+    if open:
+        return Standing.OPEN
+    if tier == 4 and optional:
+        return Standing.OPTIONAL
+    if tier == 3 and evidence == "measured":
+        return Standing.MEASURED
+    if tier == 3 and evidence == "read_by_ai":
+        return Standing.READ
+    return Standing.SETTLED
+
+
+class SettingGroup(BaseModel):
+    """One group of a step's values on its card, with its heading."""
+
+    standing: Standing
+    heading: str
+    names: list[str]
+
+
+def groups_of(settings: list[tuple[str, Standing]]) -> list[SettingGroup]:
+    """Every standing's group, in card order, with the names of the values that stand so. A group
+    may be empty: a value the person answers on the card joins the settled group."""
+    return [SettingGroup(standing=s, heading=s.heading,
+                         names=[name for name, standing in settings if standing is s])
+            for s in Standing]
+
+
 class SettingView(BaseModel):
     """One resolved parameter, as the settings card needs it.
 
@@ -252,6 +307,9 @@ class SettingView(BaseModel):
     Plan 1.14 split them because one field was answering both, which is how the registry came to
     cite the STAR paper as the reason HISAT2 was chosen."""
 
+    open: bool = False
+    """Whether it still needs the person (`comeni_core.artifact.questions`): what the canvas,
+    the run sheet and the agent all ask, so none of them works it out again."""
     premise: list[str] = []
     """The facts this decision rested on, each as its own sentence.
 
@@ -272,6 +330,8 @@ class SettingView(BaseModel):
     An optional open value stays tier 4 and flagged, but does not stop a run (#384)."""
     at_run: AtRunView | None = None
     """Decided at run time from a fact the pipeline measures (#217); `value` is its fallback."""
+    standing: Standing = Standing.SETTLED
+    """How this value stands (`standing_of`): what every screen groups and counts it by."""
     evidence: Evidence | None = None
     """How good the facts a rule read were (#397), from `premise`'s records: *measured* only when
     every one was measured. `None` when no rule read anything. The interface counts and names a
@@ -328,6 +388,16 @@ class PortView(BaseModel):
     """Whether this input takes **the whole channel in one invocation** — `.collect()`. The wide
     port the collection grammar draws a converging ribbon into. Read from `Step.inputs`, where the
     contract's `cardinality: "*"` was materialised; never re-derived from a type name here."""
+    blocked_by: str | None = None
+    """For an optional input that is off: the input in use whose rule forbids switching it on."""
+    brings: list[str] = []
+    """For an optional input: the optional inputs switching it on switches on too (its rules)."""
+    needs: list[str] = []
+    """What a rule says it needs, when it is used."""
+    needed_by: list[str] = []
+    """The inputs a rule says need it."""
+    not_with: list[str] = []
+    """The inputs a rule says it cannot be used with."""
 
 
 class ModuleView(BaseModel):
@@ -371,6 +441,53 @@ class InputRule(BaseModel):
     at_run: bool = False
     """Only each run (or each sample) can settle it: an input it reads may be left empty."""
 
+    @computed_field
+    @property
+    def heading(self) -> str | None:
+        """A group's heading on the Step tab (*Pick exactly one*); none for a rule between two
+        inputs (`RuleShape.heading`)."""
+        return RULE_SHAPES[self.kind].heading
+
+    @computed_field
+    @property
+    def control(self) -> str | None:
+        """How a group's members are set (`one`, `any`, `all`); none for a rule between two."""
+        return getattr(RULE_SHAPES[self.kind], "control", None)
+
+    @computed_field
+    @property
+    def tag(self) -> str:
+        """The rule, broken, in a few words on the step's card."""
+        return RULE_SHAPES[self.kind].tag(self.names)
+
+
+def ports_with_rules(ports: list[PortView], rules: list[InputRule]) -> list[PortView]:
+    """Each optional input with what the tool's rules mean for it (audit 4, X19): what blocks it,
+    what switching it on brings, what it needs, what needs it and what it cannot be used with.
+    The Step tab draws these; it works none of them out."""
+    by_name = {p.name: p for p in ports if p.side == "in" and p.optional}
+
+    def in_use(name: str) -> bool:
+        port = by_name.get(name)
+        return port is not None and (port.met or port.state in ("optional", "required"))
+
+    def facts(port: PortView) -> PortView:
+        if port.name not in by_name:
+            return port
+        shapes = [(RULE_SHAPES[r.kind], r) for r in rules]
+        blocked = None if in_use(port.name) else next(
+            (b for shape, r in shapes if (b := shape.blocks(r.when, r.names, port.name, in_use))),
+            None)
+        brings = [n for shape, r in shapes for n in shape.brings(r.when, r.names, port.name)
+                  if n in by_name]
+        said = lambda ask: list(dict.fromkeys(  # noqa: E731 — one question, asked of each rule
+            n for shape, r in shapes for n in getattr(shape, ask)(r.when, r.names, port.name)))
+        return port.model_copy(update={
+            "blocked_by": blocked, "brings": list(dict.fromkeys(brings)),
+            "needs": said("needs"), "needed_by": said("needed_by"), "not_with": said("not_with")})
+
+    return [facts(p) for p in ports]
+
 
 class StepView(BaseModel):
     """One step, as a canvas needs it — **not the whole `Step`.**
@@ -397,6 +514,8 @@ class StepView(BaseModel):
     """
     tier: int
     reason: str
+    open: bool = False
+    """Whether which tool it runs still needs the person."""
     ports: list[PortView]
     """**Every port, not only the connected ones.** A wire is drawn from the layout; a port is
     drawn on the node whether anything reaches it or not — an unmet input is exactly the thing a
@@ -416,6 +535,13 @@ class StepView(BaseModel):
     """**The parameters themselves, not a count.** A node shows `N settings` from `len()`; the
     card needs the rows, and a second request to fetch them would make opening a card a network
     round trip for data the build already had in hand."""
+    groups: list[SettingGroup] = []
+    """The card's groups of `settings`, by standing (`groups_of`), filled from them."""
+
+    @model_validator(mode="after")
+    def _grouped(self) -> "StepView":
+        self.groups = groups_of([(v.name, v.standing) for v in self.settings])
+        return self
 
 
 class ChannelView(BaseModel):
@@ -485,9 +611,18 @@ class BuiltPipeline(BaseModel):
     """Step ids that exited at tier 4. Invariant 6 — flagged always."""
 
 
+def _contract(layers, contract_id: str):
+    """A tool's contract; `None` for one this registry no longer has, which the file of an earlier
+    run may name."""
+    try:
+        return layers.routing.get(contract_id)
+    except KeyError:
+        return None
+
+
 def _param(layers, contract_id: str, name: str):
-    contract = layers.routing.get(contract_id)
-    return next((p for p in contract.params if p.name == name), None)
+    contract = _contract(layers, contract_id)
+    return next((p for p in contract.params if p.name == name), None) if contract else None
 
 
 def _domain(layers, contract_id: str, name: str) -> DomainView | None:
@@ -532,8 +667,9 @@ def _connected_type(pipeline, layers, step, port) -> str:
         node, _, output = wiring.source.partition(".")
         upstream = next((s for s in pipeline.steps if s.id == node), None)
         if upstream is not None:
-            made = layers.routing.get(upstream.module.contract_id).produces
-            return next((o.type_id for o in made if o.name == output), "")
+            maker = _contract(layers, upstream.module.contract_id)
+            return next((o.type_id for o in (maker.produces if maker else [])
+                         if o.name == output), "")
     return ""
 
 
@@ -544,7 +680,7 @@ def _plain(said: str) -> str:
 def rules_of(step, contract) -> list[InputRule]:
     """Each of the tool's rows and groups, evaluated alone over this step's setup: required inputs
     and those switched on are given, an input each run may leave empty is unknown."""
-    if not contract.constraints and not contract.groups:
+    if contract is None or not (contract.constraints or contract.groups):
         return []
     states = {r.port: r.state.value for r in step.input_states}
     setup = Setup(
@@ -584,11 +720,17 @@ def step_views(pipeline, layers, *, ids=None, fed=None, entered=None) -> list[St
     entered = entered if entered is not None else {c.type_id for c in pipeline.channels}
     gathered = {(s.id, i.port) for s in pipeline.steps for i in s.inputs if i.gather}
     runs = _runs(pipeline)
+    asked = {q.key for q in open_questions(pipeline)}
+
     def ports_of(node_id: str) -> list[PortView]:
         step = by_id.get(node_id)
         if step is None:
             return []
-        contract = layers.routing.get(step.module.contract_id)
+        contract = _contract(layers, step.module.contract_id)
+        if contract is None:
+            # A tool this registry no longer has, in the file of an earlier run: the ports it was
+            # wired by are what is known of it.
+            return [PortView(name=i.port, type_id="", side="in", met=True) for i in step.inputs]
         states = {r.port: r for r in step.input_states}
         connected = {port.name: _connected_type(pipeline, layers, step, port)
                      for port in contract.consumes}
@@ -622,11 +764,13 @@ def step_views(pipeline, layers, *, ids=None, fed=None, entered=None) -> list[St
                  does=_does(layers, step.module.contract_id),
                  measures=_measures(layers, step.module.contract_id),
                  tier=int(step.why.tier), runs=runs[step.id], reason=step.why.reason,
-                 ports=ports_of(step.id),
+                 open=step.id in asked,
+                 ports=ports_with_rules(ports_of(step.id), rules_of(
+                     step, _contract(layers, step.module.contract_id))),
                  checked_per_sample=[rule.says for rule in step.sample_rules],
                  takes_samples=guard_view(step.guard),
                  parts=parts_view(step.parts),
-                 rules=rules_of(step, layers.routing.get(step.module.contract_id)),
+                 rules=rules_of(step, _contract(layers, step.module.contract_id)),
             settings=[
                 SettingView(
                     name=setting.name,
@@ -634,6 +778,7 @@ def step_views(pipeline, layers, *, ids=None, fed=None, entered=None) -> list[St
                     via=str(setting.via),
                     tier=int(setting.why.tier),
                     reason=setting.why.reason,
+                    open=f"{step.id}.{setting.name}" in asked,
                     axis_reason=setting.why.axis_reason,
                     domain=_domain(layers, step.module.contract_id, setting.name),
                     because=_because(layers, step.module.contract_id, setting.name),
@@ -641,6 +786,10 @@ def step_views(pipeline, layers, *, ids=None, fed=None, entered=None) -> list[St
                     premise=[record.prose() for record in setting.why.premise],
                     optional=setting.via in OMITTABLE,
                     evidence=evidence_of(setting.why.premise),
+                    standing=standing_of(tier=int(setting.why.tier),
+                                         optional=setting.via in OMITTABLE,
+                                         evidence=evidence_of(setting.why.premise),
+                                         open=f"{step.id}.{setting.name}" in asked),
                     at_run=at_run_view(setting.at_run),
                 )
                 for setting in (step.settings)
@@ -653,13 +802,13 @@ def step_views(pipeline, layers, *, ids=None, fed=None, entered=None) -> list[St
 
 def _does(layers, contract_id: str) -> str | None:
     """The first of a contract's roles that has a label, in the stack's words."""
-    contract = layers.routing.get(contract_id)
+    contract = _contract(layers, contract_id)
     labels = layers.roles.labels
     return next((labels[r] for r in (contract.roles if contract else []) if r in labels), None)
 
 
 def _measures(layers, contract_id: str) -> bool:
-    contract = layers.routing.get(contract_id)
+    contract = _contract(layers, contract_id)
     return contract is not None and "measurement" in contract.roles
 
 
@@ -681,7 +830,7 @@ def _view(ir, pipeline, layers) -> BuiltPipeline:
     # node was fully wired. Found by the operator dragging.
     declared: dict[str, tuple[list[str], list[str]]] = {}
     for step in pipeline.steps:
-        contract = layers.routing.get(step.module.contract_id)
+        contract = _contract(layers, step.module.contract_id)
         declared[step.id] = (
             [port.name for port in contract.consumes],
             [port.name for port in contract.produces],
@@ -725,7 +874,7 @@ def _view(ir, pipeline, layers) -> BuiltPipeline:
         ChannelView(
             name=channel.name,
             grain=channel.grain.value,
-            count=_counted(pipeline) if channel.grain.value == "sample" else None,
+            count=counted(pipeline) if channel.grain.value == "sample" else None,
             param=channel.param,
             type_id=channel.type_id,
             states=port_states.get(feeds[channel.name][0], []) if feeds[channel.name] else [],
@@ -780,26 +929,6 @@ def _built(goal_json: str, registry_digest: str) -> BuiltPipeline:
 
 def of(goal: Goal) -> BuiltPipeline:
     return _built(goal.model_dump_json(), registry.digest())
-
-
-def drawn(graph: DraftGraph, *, by: str = "") -> BuiltPipeline:
-    """A hand-drawn graph, laid out, in the shape the canvas already renders.
-
-    **No new view and no new canvas.** `materialise.ir_of` makes a `PipelineIR` and `layout.of`
-    takes one, so the whole of Plan 3C's canvas — nodes, ports, tier rails, the provenance bar —
-    draws a drawn graph without a component changing. The tiers it shows will be honest about
-    what a drawing is: every module choice exits at 4, because a person who picked had a choice.
-
-    Not cached. A draft changes on every save and a cache keyed on its JSON would hold one entry
-    per keystroke-batch, which is a memory leak wearing a cache's clothes.
-    """
-    stack = registry.stack()
-    ir = ir_of(graph, stack, by=by)
-    pipeline = Pipeline.of(
-        ir, stack.routing, stack.vocabulary, stack.measurements, stack.paths,
-        goal=goal_of(graph, stack),
-    )
-    return _view(ir, pipeline, stack)
 
 
 def modules() -> list[ModuleView]:
@@ -857,7 +986,7 @@ def _runs(pipeline) -> dict[str, str]:
     return {step.id: ("per_item" if step.id in per_item else "once") for step in pipeline.steps}
 
 
-def _counted(pipeline) -> int | None:
+def counted(pipeline) -> int | None:
     """`n_samples`, when the profile carries it as a whole number. **Never a guess.**"""
     for measured in pipeline.goal.profile.measurements:
         value = measured.value

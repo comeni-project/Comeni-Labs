@@ -3,7 +3,6 @@ import { useState } from "react";
 
 import { get } from "../../api/client";
 import type { AuthoringCall as Call } from "../../api/types";
-import { purposeWords } from "./format";
 
 /** The session's model calls, each with what it returned (issues 182 and 191).
  *
@@ -43,7 +42,7 @@ function CallRow({ call }: { call: Call }) {
   return (
     <li className="list-none py-[6px]" style={{ borderBottom: "1px solid var(--line)" }}>
       <div className="flex items-baseline gap-3 font-data text-[11px]">
-        <span className="text-ink">{purposeWords(call.purpose)}</span>
+        <span className="text-ink">{call.purpose_words}</span>
         <span className="text-ink-3">
           {n(call.input)} in · {n(call.output)} out{call.cached ? ` · ${n(call.cached)} cached` : ""}
         </span>

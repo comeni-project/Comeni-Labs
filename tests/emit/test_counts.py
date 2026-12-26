@@ -11,6 +11,7 @@ import subprocess
 import pytest
 from mendel_resolver import layers
 from support.paths import ROOT
+from support.pipeline import _build
 
 
 def test_the_registry_has_two_tier_three_rules_the_aligner_and_star_s_index():
@@ -35,6 +36,17 @@ def test_featurecounts_declares_no_strandedness_parameter():
     contract = layers.load(ROOT / "registry").registry.get("nf-core/subread/featurecounts@2.1.1")
     assert "strandedness" not in [param.name for param in contract.params]
     assert all(param.via for param in contract.params), "a setting with no route is the defect"
+
+
+def test_featurecounts_counts_read_pairs_one_per_fragment(tmp_path):
+    """The module passes `-p` for paired reads, and featureCounts 2.0.2 and later then counts
+    each read of a pair on its own unless also given `--countReadPairs`: every paired-end count
+    was doubled (79,370 counted for 40,494 pairs on the yeast reads, 2026-12-21)."""
+    config = (_build(tmp_path) / "nextflow.config").read_text()
+    lines = [line for line in config.splitlines()
+             if "withName: SUBREAD_FEATURECOUNTS" in line and "ext.args" in line]
+    assert lines, "the example's featureCounts step is given no arguments"
+    assert all("--countReadPairs" in line for line in lines), lines
 
 
 @pytest.fixture(scope="module")

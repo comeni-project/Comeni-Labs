@@ -4,10 +4,10 @@ import { afterEach, expect, it, vi } from "vitest";
 
 // In the order Wiener lists them: by process name, not by the pipeline.
 const FILES = [
-  { process: "multiqc", name: "report.html", size_bytes: 2048, viewable: true },
-  { process: "samtools_sort", name: "WT_REP1.bam", size_bytes: 3_100_000, viewable: false },
-  { process: "subread_featurecounts", name: "WT_REP1.featureCounts.tsv", size_bytes: 4200, viewable: true },
-  { process: "subread_featurecounts", name: "WT_REP2.featureCounts.tsv", size_bytes: 4200, viewable: true },
+  { process: "multiqc", name: "report.html", size_bytes: 2048, viewable: true, kind: "log" },
+  { process: "samtools_sort", name: "WT_REP1.bam", size_bytes: 3_100_000, viewable: false, kind: "alignment" },
+  { process: "subread_featurecounts", name: "WT_REP1.featureCounts.tsv", size_bytes: 4200, viewable: true, kind: "table" },
+  { process: "subread_featurecounts", name: "WT_REP2.featureCounts.tsv", size_bytes: 4200, viewable: true, kind: "table" },
 ];
 vi.mock("../../wiener/api/client", () => ({
   get: vi.fn(async (url: string) => (url.includes("/measured") ? { facts: [], decided: [] }
@@ -21,17 +21,18 @@ vi.mock("./RunCanvas", () => ({
   },
 }));
 vi.mock("./useRuns", () => ({
-  useBuildCanvas: () => ({ data: { canvas: {
+  useRunDrawing: () => ({ data: {
     steps: [{ id: "samtools_sort" }, { id: "subread_featurecounts" }, { id: "multiqc" }],
     graph: { edges: [{ from_node: "samtools_sort", to_node: "subread_featurecounts" }] },
-  } } }),
+  } }),
+  useRunData: () => ({ kept: true, references: {}, samples: ["WT_REP1", "WT_REP2"].map((key) => ({ key, name: key, files: [] })) }),
+  nameOfSample: (_: unknown, key: string) => key,
   factsOf: () => ({ samtools_sort: { does: "Sort alignments" }, subread_featurecounts: { does: "Count reads" } }),
-  useSamples: () => ["WT_REP1", "WT_REP2"],
   useRun: () => ({ graph: { data: { nodes: [] } } }),
   useAnalysisRuns: () => ({ list: [] }),
 }));
 
-import { kindOf, Outputs, sampleOf, upstream } from "./Outputs";
+import { Outputs, sampleOf, upstream } from "./Outputs";
 
 function page() {
   vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, text: async () => "Geneid\tWT_REP1.bam\nYAL068C\t3\n" })));
@@ -88,13 +89,8 @@ it("lists a sample's result first, then its files in pipeline order (walk 2026-1
   expect(names).toEqual(["WT_REP1.featureCounts.tsv", "WT_REP1.bam"]);
 });
 
-it("names a file's kind, its sample and its upstream from names and the graph", () => {
-  expect(kindOf("WT.featureCounts.tsv")).toBe("table");
-  expect(kindOf("WT.bam")).toBe("bam");
-  expect(kindOf("WT.bam.bai")).toBe("index");
-  expect(kindOf("WT_1_val_1.fq.gz")).toBe("reads");
-  expect(kindOf("genome.measured.json")).toBe("fact");
-  expect(kindOf("WT.Log.final.out")).toBe("log");
+// What a file is, Wiener says: `packages/wiener-api/tests/test_outputs.py`.
+it("names a file's sample and its upstream from names and the graph", () => {
   expect(sampleOf("WT_REP10.bam", ["WT_REP1", "WT_REP10"])).toBe("WT_REP10");
   expect(sampleOf("genome.fasta.fai", ["WT_REP1"])).toBeNull();
   expect(upstream("c", [{ from_node: "a", to_node: "b" }, { from_node: "b", to_node: "c" }]).sort()).toEqual(["a", "b"]);

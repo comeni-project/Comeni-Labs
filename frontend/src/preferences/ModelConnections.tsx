@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import { ConnectionSetup, type SetupResult } from "./ConnectionSetup";
 import { Badge } from "./parts";
+import { useKinds } from "../kinds";
 import { primaryButton, providerOf, secondaryButton, type Connection } from "./providers";
 import { listModels } from "./useAction";
 import { useWrite, type Entry, type Menu } from "./usePreferences";
@@ -17,9 +18,11 @@ export function ModelConnections({ entry, menu }: { entry: Entry; menu?: Menu })
   const [savedName, setSavedName] = useState<string | null>(null);
   const write = useWrite();
   const defaultModel = menu?.sections.flatMap((s) => s.entries).find((e) => e.setting.key === "models.default");
+  // A connection saved without a provider is a custom server's, whatever Mendel calls that one.
+  const customId = useKinds().data?.providers.find((p) => p.custom)?.id ?? "";
   const fields = entry.setting.fields.map((f) => f.key.split(".").pop()!);
   const serialise = (record: Connection) => Object.fromEntries(fields.map((field) => [field,
-    field === "key" ? typeof record.key === "string" ? record.key : null : record[field as keyof Connection] ?? (field === "provider" ? "custom" : ""),
+    field === "key" ? typeof record.key === "string" ? record.key : null : record[field as keyof Connection] ?? (field === "provider" ? customId : ""),
   ]));
   const replace = async (next: Connection[]) => write.mutateAsync({ key: entry.setting.key,
     value: next.filter((r) => !r.locked).map(serialise), served: "mendel" });
@@ -30,7 +33,7 @@ export function ModelConnections({ entry, menu }: { entry: Entry; menu?: Menu })
       await replace([...records.filter((r) => r.name !== connection.name), connection]);
       connectionSaved = true; setSavedName(connection.name);
       if (useDefault && model) await write.mutateAsync({ key: "models.default", served: "mendel",
-        value: { connection: connection.name, model, ...(connection.provider === "chatgpt" && { temperature: 1 }) } });
+        value: { connection: connection.name, model } });
       setEditing(null); setSaved(`${connection.name} saved${useDefault && model ? " and set as the default" : ""}.`);
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : "Could not save the connection. Try again.";
@@ -72,18 +75,18 @@ export function ModelConnections({ entry, menu }: { entry: Entry; menu?: Menu })
 function ConnectionCard({ record, disabled, onEdit, onRemove }: {
   record: Connection; disabled: boolean; onEdit: () => void; onRemove: () => Promise<void>;
 }) {
-  const provider = providerOf(record);
+  const provider = providerOf(useKinds().data?.providers ?? [], record);
   const [confirm, setConfirm] = useState(false);
   const check = useMutation({ mutationFn: () => listModels("models.connections", record.name) });
   const key = typeof record.key === "object" ? record.key : null;
   return (
     <div className="connection-record">
       <div className="flex flex-wrap items-center gap-3">
-        <span className="provider-monogram" aria-hidden>{provider.mark}</span>
+        <span className="provider-monogram" aria-hidden>{provider?.mark}</span>
         <div className="flex-1 min-w-0">
           <div className="flex flex-wrap items-center gap-2"><strong className="text-body">{record.name}</strong>
             {record.locked && <Badge>Pinned by .env</Badge>}</div>
-          <p className="m-0 text-secondary text-ink-3 break-all">{record.provider && record.provider !== "custom" ? provider.name : record.server === "hosted" ? "Hosted provider" : provider.name}
+          <p className="m-0 text-secondary text-ink-3 break-all">{record.provider && !provider?.custom ? provider?.label : record.server === "hosted" ? "Hosted provider" : provider?.label}
             {record.endpoint ? ` · ${record.endpoint}` : ""}{key?.set ? ` · key ending ${key.last4 ?? "••••"}` : ""}</p>
         </div>
         <div className="flex flex-wrap gap-2">

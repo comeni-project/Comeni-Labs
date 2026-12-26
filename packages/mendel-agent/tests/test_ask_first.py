@@ -2,7 +2,6 @@
 
 import pytest
 from comeni_ai.agent import AgentReply, ScriptedAgentTransport, ToolCall
-from comeni_core.plan.draft import DraftGraph
 from fastapi.testclient import TestClient
 from mendel_agent import chat, conversation, loop
 from mendel_agent.main import create_app
@@ -34,7 +33,7 @@ def queued(monkeypatch):
 
 def _asking_session(monkeypatch) -> tuple[str, str]:
     monkeypatch.setattr(conversation, "model_access", lambda _kind: object())
-    draft = drafts.create(DraftGraph(), "ask first", "ana")
+    draft = drafts.create("ask first", "ana")
     decisions.import_goal(draft, Goal.model_validate(example_mapping()), who="ana")
     session_id = loop.start_session(draft, who="ana")
     chat.set_mode(session_id, "ask_first")

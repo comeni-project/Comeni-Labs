@@ -18,6 +18,7 @@ from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.functions import GenericFunction
 from wiener_core.events import EventKind
+from wiener_core.state import ENDED, RunPhase
 
 from wiener_api.models import (
     RetentionSweep,
@@ -154,8 +155,8 @@ def task_windows(session: Session, lab_id: str, run_id: str) -> list[tuple[int, 
     return [(task_id, process, attempts or []) for task_id, process, attempts in rows]
 
 
-def pipeline_digests(session: Session, lab_id: str, artifact_ids: list[str]) -> dict[str, str]:
-    """`{artifact_id: pipeline_digest}` for a page of runs, in one query.
+def run_identities(session: Session, lab_id: str, artifact_ids: list[str]) -> dict[str, str]:
+    """`{artifact_id: run_identity}` for a page of runs, in one query.
 
     **The join key, fetched the way `task_counts` fetches tallies** — one statement for the
     page rather than one per row. A run knows its artifact; the artifact knows which pipeline it
@@ -169,10 +170,10 @@ def pipeline_digests(session: Session, lab_id: str, artifact_ids: list[str]) -> 
     if not artifact_ids:
         return {}
     rows = session.execute(
-        select(RunArtifact.id, RunArtifact.pipeline_digest).where(
+        select(RunArtifact.id, RunArtifact.run_identity).where(
             RunArtifact.lab_id == lab_id,
             RunArtifact.id.in_(artifact_ids),
-            RunArtifact.pipeline_digest.isnot(None),
+            RunArtifact.run_identity.isnot(None),
         )
     ).all()
     return {artifact_id: digest for artifact_id, digest in rows}
@@ -181,8 +182,8 @@ def pipeline_digests(session: Session, lab_id: str, artifact_ids: list[str]) -> 
 def artifact_names(session: Session, lab_id: str, artifact_ids: list[str]) -> dict[str, str]:
     """`{artifact_id: name}` for a page of runs, in one query — Plan 6 phase 2.
 
-    **A separate statement rather than a wider `pipeline_digests`**, because the two answer
-    different questions and one of them filters. `pipeline_digests` drops artifacts with no
+    **A separate statement rather than a wider `run_identities`**, because the two answer
+    different questions and one of them filters. `run_identities` drops artifacts with no
     digest — deliberately, so a pre-2026-08-30 upload shows under *every run without a
     pipeline* rather than being guessed into somebody else's. A name has no such rule: an
     artifact with a digest and no name is ordinary, and folding the two into one row would make
@@ -223,9 +224,9 @@ def artifact_analyses(session: Session, lab_id: str, artifact_ids: list[str]) ->
 
 def durations_by_pipeline(session: Session, lab_id: str, *, days: int = 14,
                           floor: int = 3) -> dict[str, int]:
-    """`{pipeline_digest: median_ms}` over finished runs — what *vs usual* is measured against.
+    """`{run_identity: median_ms}` over finished runs — what *vs usual* is measured against.
 
-    **`GROUP BY` the pipeline, which the repository could not do** until `pipeline_digest` was
+    **`GROUP BY` the pipeline, which the repository could not do** until `run_identity` was
     written. `rn-board` calls this the board's best number, and the reason is that a median in
     the abstract is trivia while the same median beside a run is a judgement.
 
@@ -239,13 +240,13 @@ def durations_by_pipeline(session: Session, lab_id: str, *, days: int = 14,
     """
     since = datetime.now(UTC) - timedelta(days=days)
     rows = session.execute(
-        select(RunArtifact.pipeline_digest, Run.submitted_at, Run.ended_at)
+        select(RunArtifact.run_identity, Run.submitted_at, Run.ended_at)
         .join(RunArtifact, RunArtifact.id == Run.artifact_id)
         .where(
             Run.lab_id == lab_id,
             Run.submitted_at >= since,
             Run.ended_at.isnot(None),
-            RunArtifact.pipeline_digest.isnot(None),
+            RunArtifact.run_identity.isnot(None),
         )
     ).all()
 
@@ -297,7 +298,7 @@ def board_summary(session: Session, lab_id: str, *, days: int = 14) -> dict:
         select(window.c.submitted_at, window.c.phase)
     ).all():
         day = submitted.date()
-        if day in buckets and phase in ("succeeded", "failed"):
+        if day in buckets and phase in (RunPhase.SUCCEEDED, RunPhase.FAILED):
             buckets[day][phase] += 1
 
     return {
@@ -316,7 +317,7 @@ def unfinished(session: Session, lab_id: str) -> list[Run]:
     """Runs that have not reached a terminal phase — what the heartbeat timer walks."""
     return list(session.scalars(
         select(Run).where(Run.lab_id == lab_id,
-                          Run.phase.notin_(("succeeded", "failed", "cancelled", "lost")))
+                          Run.phase.notin_([p.value for p in ENDED]))
     ))
 
 
@@ -344,7 +345,8 @@ def delete_artifact(session: Session, lab_id: str, artifact_id: str) -> None:
 
 def queued(session: Session, lab_id: str) -> list[Run]:
     """Runs submitted and not yet claimed, oldest first: what a starting worker queues again."""
-    return list(session.scalars(select(Run).where(Run.lab_id == lab_id, Run.phase == "queued")
+    return list(session.scalars(select(Run)
+                                .where(Run.lab_id == lab_id, Run.phase == RunPhase.QUEUED)
                                 .order_by(Run.submitted_at)))
 
 

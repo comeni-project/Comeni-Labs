@@ -3,6 +3,8 @@
 import asyncio
 from typing import Literal
 
+from comeni_core.diagnostics import coded
+from comeni_core.settings.providers import provider_of
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, SecretStr, field_validator
 
@@ -16,11 +18,21 @@ class ConnectionDraft(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     server: Literal["ollama", "openai_compatible", "hosted"]
-    provider: Literal[
-        "custom", "ollama", "lmstudio", "openai", "anthropic", "gemini", "openrouter"
-    ] = "custom"
+    provider: str = "custom"
     endpoint: str
     key: SecretStr | None = None
+
+    @field_validator("provider")
+    @classmethod
+    def listable(cls, value: str) -> str:
+        """A provider Comeni offers whose server can be asked for its models (`probed`)."""
+        try:
+            if provider_of(value).probed:
+                return value
+        except KeyError:
+            pass
+        raise ValueError(coded("MI0236", f"{value!r} is not a provider whose models can be "
+                               "listed here"))
 
     @field_validator("endpoint")
     @classmethod
@@ -45,9 +57,9 @@ async def discover(draft: ConnectionDraft) -> ActionResult:
     try:
         models = await probe.listed(
             draft.endpoint,
+            provider_of(draft.provider),
             draft.server,
             draft.key.get_secret_value() if draft.key else None,
-            provider=draft.provider,
         )
     except probe.ProbeFailed as error:
         return ActionResult(ok=False, says=str(error))
@@ -57,7 +69,19 @@ async def discover(draft: ConnectionDraft) -> ActionResult:
 
 
 class LocalProvider(BaseModel):
-    provider: Literal["ollama", "lmstudio"]
+    provider: str
+
+    @field_validator("provider")
+    @classmethod
+    def detectable(cls, value: str) -> str:
+        """A provider whose local server can be looked for (`detect`)."""
+        try:
+            if provider_of(value).detect:
+                return value
+        except KeyError:
+            pass
+        raise ValueError(coded("MI0236", f"{value!r} is not a provider whose server can be "
+                               "looked for here"))
 
 
 class DetectedServer(BaseModel):
@@ -67,24 +91,18 @@ class DetectedServer(BaseModel):
 
 @router.post("/detect", operation_id="detectLocalModelServers")
 async def detect(draft: LocalProvider) -> list[DetectedServer]:
-    port = "11434" if draft.provider == "ollama" else "1234/v1"
-    server = "ollama" if draft.provider == "ollama" else "openai_compatible"
-    hosts = (
-        ["ollama", "host.docker.internal", "127.0.0.1"]
-        if draft.provider == "ollama"
-        else ["host.docker.internal", "127.0.0.1"]
-    )
+    provider = provider_of(draft.provider)
 
-    async def check(host: str) -> DetectedServer | None:
-        endpoint = f"http://{host}:{port}"
+    async def check(endpoint: str) -> DetectedServer | None:
         try:
-            return DetectedServer(endpoint=endpoint, models=await probe.listed(endpoint, server))
+            return DetectedServer(endpoint=endpoint, models=await probe.listed(
+                endpoint, provider, provider.server))
         except probe.ProbeFailed:
             return None
 
     return [
         found
-        for found in await asyncio.gather(*(check(host) for host in hosts))
+        for found in await asyncio.gather(*(check(endpoint) for endpoint in provider.detect))
         if found is not None
     ]
 

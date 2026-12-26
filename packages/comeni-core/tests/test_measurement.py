@@ -129,44 +129,6 @@ def every_kind(tmp_path):
     )
 
 
-@pytest.mark.parametrize(
-    ("measurement", "text", "value"),
-    [
-        ("read_length", "50", 50),
-        ("read_length", " 150 ", 150),
-        ("gc", "0.42", 0.42),
-        ("gc", "1", 1),
-        ("paired", "true", True),
-        ("paired", "False", False),
-        ("strandedness", "reverse", "reverse"),
-    ],
-)
-def test_text_is_read_by_the_declared_kind(every_kind, measurement, text, value):
-    """Text from a model is coerced only when it matches the declared kind."""
-    registry = MeasurementRegistry.load(every_kind)
-    got = registry.coerce(measurement, text)
-    assert got == value and type(got) is type(value)
-    registry.check(measurement, got)
-
-
-@pytest.mark.parametrize(
-    ("measurement", "text"),
-    [("read_length", "fifty"), ("read_length", "50.5"), ("read_length", "50 bp"),
-     ("paired", "yes please"), ("gc", ""), ("read_length", "²"), ("gc", "1.2.3")],
-)
-def test_text_that_is_not_the_kind_is_left_for_check_to_refuse(every_kind, measurement, text):
-    registry = MeasurementRegistry.load(every_kind)
-    assert registry.coerce(measurement, text) == text
-    with pytest.raises(BadMeasurementValueError):
-        registry.check(measurement, registry.coerce(measurement, text))
-
-
-def test_a_value_already_of_its_kind_and_a_list_are_read_element_by_element(every_kind):
-    registry = MeasurementRegistry.load(every_kind)
-    assert registry.coerce("read_length", 100) == 100
-    assert registry.coerce("read_length", ["50", 75]) == [50, 75]
-
-
 def test_only_a_per_sample_measurement_accepts_a_list(tmp_path):
     """Per sample is the scope of a fact about reads (#466); one describing nothing is the
     study's."""

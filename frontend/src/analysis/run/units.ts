@@ -10,15 +10,8 @@
  * (`wiener_core.overview`); this is where it survives being drawn.
  */
 
-export const ABSENT = "—";
+import { ABSENT, bytes } from "../../format";
 
-export function bytes(value: number | null | undefined): string {
-  if (value === null || value === undefined) return ABSENT;
-  const units = ["B", "KB", "MB", "GB", "TB"];
-  let size = value, unit = 0;
-  while (size >= 1024 && unit < units.length - 1) { size /= 1024; unit += 1; }
-  return `${size < 10 && unit > 0 ? size.toFixed(1) : Math.round(size)} ${units[unit]}`;
-}
 
 export function seconds(ms: number | null | undefined): string {
   if (ms === null || ms === undefined) return ABSENT;

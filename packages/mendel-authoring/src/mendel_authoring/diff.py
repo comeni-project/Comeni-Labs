@@ -3,9 +3,9 @@
 Alternative cards, amendment receipts, and hand-edit receipts share this deterministic diff.
 """
 
+from comeni_core.artifact.build import Build
 from pydantic import BaseModel, ConfigDict
 
-from mendel_authoring.blueprint import Blueprint
 from mendel_authoring.reviews import fingerprint
 
 
@@ -46,8 +46,8 @@ def _between(
     )
 
 
-def diff_of(before: Blueprint, after: Blueprint) -> BlueprintDiff:
-    def tools(blueprint: Blueprint) -> dict[str, str]:
+def diff_of(before: Build, after: Build) -> BlueprintDiff:
+    def tools(blueprint: Build) -> dict[str, str]:
         return {step.id: step.module.contract_id for step in blueprint.pipeline.steps}
 
     difference = _between(tools(before), before.order, tools(after), after.order)

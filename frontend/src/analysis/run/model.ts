@@ -22,30 +22,28 @@ export type TimelineData = { lanes: Lane[]; from_ms: number; to_ms: number; open
 /** What Run needs to know of a step from Build: what it does, and whether it runs per sample. */
 export type StepFacts = { does?: string | null; perSample: boolean; gathers: boolean };
 
-export const TERMINAL = new Set(["succeeded", "failed", "cancelled", "lost"]);
-
 /** This analysis's runs, newest first, each with its number: Run 1 is the first sent. **By the
  *  analysis that sent them** (#536), so a change to the pipeline after a run keeps it listed; a run
  *  sent before runs carried their analysis is placed by its digest, as before. */
 export function numbered(runs: RunRow[], digest: string | null | undefined, draftId: string): { run: RunRow; n: number }[] {
-  const mine = runs.filter((r) => (r.analysis ? r.analysis === draftId : !!digest && r.pipeline_digest === digest))
+  const mine = runs.filter((r) => (r.analysis ? r.analysis === draftId : !!digest && r.run_identity === digest))
     .sort((a, b) => a.submitted_at.localeCompare(b.submitted_at));
   return mine.map((run, i) => ({ run, n: i + 1 })).reverse();
 }
 
-/** The words a run's state is said in: *Running*, *Done*, *Went wrong*. */
-export function phaseWords(phase: string): string {
-  return ({ queued: "Queued", running: "Running", succeeded: "Done", failed: "Went wrong",
-            cancelled: "Stopped", lost: "Lost" } as Record<string, string>)[phase] ?? phase;
-}
-
 /** How the samples stand: finished every per-sample step, started one, or not started. A sample
  *  is finished once the slowest per-sample step has done it; the counts never exceed `total`. */
-export function samplesOf(rows: ProcessRow[], perSample: Set<string>, total: number) {
+/** How many samples are finished, going and waiting. `ends` are the per-sample steps a sample
+ *  leaves the pipeline through: a sample is finished when they have it. **Not every per-sample
+ *  step**: a sample goes through one of two aligners, and a measuring step is skipped when its
+ *  samplesheet gives the value, so a minimum over them all read 0 of 5 on a finished run. */
+export function samplesOf(rows: ProcessRow[], perSample: Set<string>, total: number,
+                          ends: Set<string> = perSample) {
   const mine = rows.filter((r) => perSample.has(r.process));
   if (!total || perSample.size === 0) return { finished: 0, inProgress: 0, waiting: total, total };
-  const doneOf = (p: string) => mine.find((r) => r.process === p)?.done ?? 0;
-  const finished = Math.min(total, ...[...perSample].map(doneOf));
+  const doneOf = (p: string) => rows.find((r) => r.process === p)?.done ?? 0;
+  const last = [...ends].filter((p) => perSample.has(p));
+  const finished = Math.min(total, ...(last.length ? last : [...perSample]).map(doneOf));
   const started = Math.min(total, Math.max(0, ...mine.map((r) => r.done + r.running + r.failed)));
   const inProgress = Math.max(0, started - finished);
   return { finished, inProgress, waiting: Math.max(0, total - finished - inProgress), total };
@@ -120,12 +118,4 @@ export function taskWords(status: string | undefined): "done" | "running" | "wai
   if (status === "FAILED" || status === "ABORTED") return "failed";
   if (status === "RUNNING") return "running";
   return "waiting";
-}
-
-/** A run's state as a colour: done, went wrong, stopped, or going. */
-export function dotOf(phase: string): string {
-  if (phase === "succeeded") return "var(--done)";
-  if (phase === "failed" || phase === "lost") return "var(--needs-you)";
-  if (phase === "cancelled") return "var(--line-2)";
-  return "var(--now)";
 }

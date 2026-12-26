@@ -33,7 +33,7 @@ it("with nothing set up, says where cloud data is added", async () => {
 });
 
 it("browses a source and ticks a folder with files by its URI", async () => {
-  served.sources = [{ name: "lab", label: "Lab bucket", kind: "s3", uri: "s3://lab-data/runs/", problems: [] }];
+  served.sources = [{ name: "lab", label: "Lab bucket", kind: "s3", kind_label: "Amazon S3", uri: "s3://lab-data/runs/", problems: [] }];
   served.unusable = [{ name: "old", why: ["bucket: invalid"] }];
   const onFlip = shown();
   fireEvent.click(await screen.findByRole("button", { name: /Lab bucket/ }));

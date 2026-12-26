@@ -8,6 +8,7 @@ import { useTypeNames } from "../../build/living/useTypeNames";
 import { Panel } from "../../ui/Panel";
 import { CloudFolders } from "./CloudFolders";
 import { FileLocation } from "./FileLocation";
+import { bytes } from "../../format";
 
 type Listing = components["schemas"]["FolderListing"];
 type Folder = components["schemas"]["Folder"];
@@ -145,7 +146,7 @@ function Row({ folder, depth, open: startOpen, chosen, find, onFlip, usedFiles }
             <svg aria-hidden width="14" height="16" viewBox="0 0 16 18" fill="none" stroke="currentColor" className="shrink-0 text-ink-3"><path d="M3 1h6l4 4v12H3zM9 1v5h4" /></svg>
             <FileLocation path={`${folder.path}/${file.name}`} />
           </span>
-          <span className="hidden sm:block font-data text-[11px] text-ink-3">{file.size < 1024 ? `${file.size} B` : file.size < 1048576 ? `${(file.size / 1024).toFixed(1)} KB` : `${(file.size / 1048576).toFixed(1)} MB`}</span>
+          <span className="hidden sm:block font-data text-[11px] text-ink-3">{bytes(file.size)}</span>
           <span className="col-start-2 sm:col-start-auto flex flex-wrap gap-2 text-[12px] text-ink-2">
             {used && <span className="rounded-control px-2 bg-done-soft text-done-ink">Used by this pipeline</span>}
             <span>{file.type_id ? typeName(file.type_id) : "Unrecognised format"}</span>

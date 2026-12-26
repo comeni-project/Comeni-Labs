@@ -3,6 +3,8 @@ one of its columns (#466, #484). The Groovy that reads it, and the test and stub
 gates and a bundle write."""
 
 from comeni_core.artifact.pipeline import Grain, Pipeline
+from comeni_core.data.key import PATTERN
+from comeni_core.declared.fact_kinds import fact_kind
 
 from mendel_compiler.groovy import _channel_name, _study, _with_meta
 from mendel_compiler.groovy_lookup import literal
@@ -44,6 +46,7 @@ def _from_samplesheet(pipeline: Pipeline) -> list[tuple[str, str]]:
             SAMPLESHEET,
             f"Channel.fromPath(params.input, checkIfExists: true)"
             f".splitCsv(header: true)"
+            f"{_safe_names()}"
             f"{_no_duplicate_ids(any(c.units for c in pipeline.channels))}{_cells(pipeline)}",
         )
     ]
@@ -120,7 +123,7 @@ def _cells(pipeline: Pipeline) -> str:
 def _references(pipeline: Pipeline) -> str:
     """A reference to another row names a sample this samplesheet has; one that does not stops
     the run naming both rows (#466)."""
-    refs = [f.measurement for f in pipeline.sheet_facts if f.kind.value == "sample_ref"]
+    refs = [f.measurement for f in pipeline.sheet_facts if fact_kind(f.kind).refers_to_row]
     if not refs:
         return ""
     checks = "\n".join(
@@ -169,40 +172,13 @@ def _stated_cell(fact) -> str:
     declared identifiers and values, each checked substitutable, reach the message."""
     where = f"samplesheet row ${{n}} (sample ${{row.{SAMPLE_COLUMN}}}), column {fact.column}"
     listed = ", ".join(literal(v, f"samplesheet column {fact.column}") for v in fact.values)
-    kind = fact.kind.value
-    if kind == "enum":
-        parsed = (f"c in [{listed}] ? c : error(\"{where}: '${{c}}' is not one of "
-                  f"{', '.join(fact.values)}\")")
-    elif kind == "boolean":
-        parsed = (f"c == 'true' ? true : c == 'false' ? false : "
-                  f"error(\"{where}: '${{c}}' is not one of true, false\")")
-    elif kind in ("key", "sample_ref"):
-        # A laboratory's identifier for a relation (#466): letters, digits and `_ . -` only.
-        parsed = (f"c ==~ /[A-Za-z0-9_.-]+/ ? c : error(\"{where}: '${{c}}' is not a key: "
-                  "letters, digits and _ . - only\")")
-    else:
-        number = ("c ==~ /-?\\d+/ ? (c as long)" if kind == "integer"
-                  else "c.isBigDecimal() ? (c as BigDecimal)")
-        what = "a whole number" if kind == "integer" else "a number"
-        parsed = f"{number} : error(\"{where}: '${{c}}' is not {what}\")"
-        bounds = []
-        if fact.minimum is not None:
-            bounds.append(f"x < {float(fact.minimum)!r} ? error(\"{where}: '${{c}}' is below "
-                          f"{_shown(fact.minimum)}\")")
-        if fact.maximum is not None:
-            bounds.append(f"x > {float(fact.maximum)!r} ? error(\"{where}: '${{c}}' is above "
-                          f"{_shown(fact.maximum)}\")")
-        if bounds:
-            parsed = f"{{ -> def x = ({parsed}); " + " : ".join(bounds) + " : x }()"
+    parsed = fact_kind(fact.kind).cell_groovy(where=where, listed=listed, values=fact.values,
+                                              minimum=fact.minimum, maximum=fact.maximum)
     blank = "null" if not fact.required else f'error("{where} is required")'
     auto = ("null" if fact.auto
             else f'error("{where}: auto is allowed only where the run measures the fact")')
     return (f"({{ -> def c = (row.{fact.column} ?: '').trim(); "
             f"c == '' ? {blank} : c == 'auto' ? {auto} : ({parsed}) }}())")
-
-
-def _shown(number: float) -> str:
-    return str(int(number)) if float(number).is_integer() else str(number)
 
 
 def _translated(fact, key) -> str:
@@ -280,6 +256,20 @@ def _merging(pipeline: Pipeline) -> tuple[Pipeline, list[str]]:
 def _outputs_read(pipeline: Pipeline, step_id: str) -> list[str]:
     return sorted({i.source.partition(".")[2] for s in pipeline.steps for i in s.inputs
                    if i.source and i.source.partition(".")[0] == step_id})
+
+
+def _safe_names() -> str:
+    """Refuse a sample whose name is not a key (`comeni_core.data.key`): nf-core's modules write it
+    into a shell script as it is, so `S1$(id -u)` ran as a command. Comeni sends keys; this holds a
+    samplesheet somebody wrote to the same rule."""
+    return (
+        ".map { row ->\n"
+        f"        if (!(row.{SAMPLE_COLUMN} ==~ /{PATTERN}/)) {{\n"
+        f"            error \"samplesheet sample '${{row.{SAMPLE_COLUMN}}}': a sample's name may "
+        "hold only letters, digits, '_', '.' and '-', and may not start with '.' or '-'\"\n"
+        "        }\n"
+        "        row\n"
+        "    }")
 
 
 def _no_duplicate_ids(units: bool = False) -> str:
@@ -400,8 +390,4 @@ def test_samplesheet(pipeline: Pipeline) -> str:
 def _test_cell(fact) -> str:
     if fact.auto:
         return "auto"
-    if fact.values:
-        return fact.values[0]
-    if fact.kind.value == "boolean":
-        return "true"
-    return _shown(fact.minimum if fact.minimum is not None else 1)
+    return fact_kind(fact.kind).example(fact.values, fact.minimum)

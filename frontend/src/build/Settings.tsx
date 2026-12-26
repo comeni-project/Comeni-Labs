@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 import type { AnsweredStep, Answered as Setting } from "./useBuilder";
-import { open as isOpen } from "./useBuilder";
+import { standingOf } from "./useBuilder";
 import { useTiers } from "./useTiers";
 
 /** **Three bands, ordered by what could need you** — `n-bsettings` and `impl-settled`.
@@ -259,7 +259,7 @@ export function Settings({
   // must not migrate out from under the cursor that is using it. Same defect the
   // `withTypedValues` docstring already records from the other direction.
   const flagged = step.settings.filter((one) => one.tier === NEEDS_YOU);
-  const still = flagged.filter(isOpen).length;
+  const still = flagged.filter((s) => standingOf(s) === "open").length;
   const measured = step.settings.filter((one) => one.tier === MEASURED);
   const settled = step.settings.filter((one) => one.tier < MEASURED);
 

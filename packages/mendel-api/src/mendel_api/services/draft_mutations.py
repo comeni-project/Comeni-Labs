@@ -3,7 +3,6 @@
 from datetime import UTC, datetime
 
 from comeni_core.diagnostics import coded
-from comeni_core.plan.draft import DraftGraph, DraftProvenance
 
 from mendel_api.db import session_scope
 from mendel_api.models import PipelineDraft
@@ -31,39 +30,29 @@ def touch(db, draft):
     draft.updated_at = datetime.now(UTC)
 
 
-def project(db, draft, graph, *, provenance, resolved_from: int | None = None):
-    """The pipeline built from the decisions, into the locked draft, marked current.
+def project(db, draft, graph, *, build, resolved_from: int | None = None):
+    """The engine's build and its drawing, into the locked draft, marked current.
     `resolved_from` is the decision revision it was built from: **a build the decisions moved
     past is refused** (#463 review), never drawn as current over a newer change."""
     if resolved_from is not None and draft.decision_revision != resolved_from:
         raise ValueError(coded("MI0201", "the pipeline's decisions changed while it was being "
                                          "built; build it again"))
     dumped = graph.model_dump(mode="json")
-    if dumped != draft.graph or provenance != draft.provenance:
+    if dumped != draft.graph or build.identity != draft.build_identity:
         draft.graph = dumped
-        draft.provenance = provenance
+        draft.build_identity = build.identity
         touch(db, draft)
+    # Written even when its identity is the same: where its steps are drawn may have moved.
+    draft.build = build.model_dump(mode="json")
     draft.projection_revision = draft.decision_revision
     draft.projection_current = True
 
 
-def save(draft_id, *, expected_revision, graph=None, name=None):
+def save(draft_id, *, expected_revision, name):
+    """A rename, checked against the revision the person saw."""
     with session_scope() as db:
         draft = lock(db, draft_id, expected_revision=expected_revision)
-        return save_in(db, draft, graph=graph, name=name)
-
-
-def save_in(db, draft, *, graph=None, name=None):
-    """Apply a locked save in the caller's unit of work, without opening another session."""
-    from mendel_api.services import drafts
-
-    before = DraftGraph.model_validate(draft.graph)
-    if graph is not None and graph != before:
-        draft.graph = graph.model_dump(mode="json")
-        prior = DraftProvenance.model_validate(draft.provenance or {})
-        draft.provenance = drafts._restamped(graph, before, prior).model_dump(mode="json")
-        touch(db, draft)
-    if name is not None and name != draft.name:
-        draft.name = name
-        touch(db, draft)
-    return draft
+        if name != draft.name:
+            draft.name = name
+            touch(db, draft)
+        return draft

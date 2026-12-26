@@ -445,7 +445,7 @@ model {
   comeni.wiener.api -> comeni.run_files 'stores pipelines and run parameters in, and serves results from' {
     technology 'Files'
     metadata {
-      via 'wiener_api.services.artifacts:store, wiener_api.services.launcher:write_params'
+      via 'wiener_api.services.artifacts:admit, wiener_api.services.launcher:write_params'
     }
   }
   comeni.wiener.worker -[queues]-> comeni.queue 'takes launches from, and adds each run\'s heartbeat to its live stream' {
