@@ -1,0 +1,140 @@
+# Audit 5, plan A: broken behaviour Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Fix the places where a message between processes reaches the wrong process, runs twice or
+is dropped silently, plus the small defects audit 5 found beside them.
+
+**Architecture:** No new structure. Cancel moves into the worker that owns the process; the AI
+job follows the one-try rule every Mendel job follows; refusals become coded answers. Each task is
+one test that fails today, then the smallest change.
+
+**Tech Stack:** Python 3.12, FastAPI, arq/Redis, SQLAlchemy, pydantic-settings, GitHub Actions.
+
+**Spec:** [the audit 5 report](../../notes/audit-5-maintainability.md), items 1–3, "When you are next in there", "Noticed in
+passing" and Unresolved 5. No separate design: these are mechanical fixes with an agreed approach.
+
+## Global Constraints
+
+- Test databases only: `. env.sh` then `eval make check $TRUTH`. Never bare `uv run pytest`.
+- Every regression guard is watched failing first; record guard evidence in `tests/fixtures/guard-ledger.md` honestly.
+- Diagnostics are declared in `diagnostics.yml` and emitted through `coded()`.
+- Do not call live models from tests.
+- One worker container is assumed; a queue per worker is out of scope (recorded in Task 1's trade-off).
+
+## Review Focus
+
+- A cancel for a run whose worker restarted (no live process anywhere): must end the run, not hang.
+- A cancel queued while the worker is busy with a long upload: must not wait behind it.
+- A turn whose deadline passes mid-tool-call: must stop at the next step boundary and write nothing after FAILED.
+- Redis unreachable during sweep: no live turn is failed.
+- An ingest payload that is valid JSON but the wrong shape (a list, a string): 422, never 500.
+
+---
+
+### Task 1: Cancel runs in the worker
+
+**Files:**
+- Modify: `packages/wiener-api/src/wiener_api/services/verbs.py:66-74` (drop the hostname refusal from the route path)
+- Modify: `packages/wiener-api/src/wiener_api/routes/runs.py:891-915`
+- Modify: `packages/wiener-api/src/wiener_api/worker.py:135-140` (add `cancel_job`)
+- Test: `packages/wiener-api/tests/test_cancel.py`
+
+**Interfaces:**
+- Produces: `async def cancel_job(ctx, run_id: str, who: str, why: str) -> tuple[Outcome, str]` in `worker.py`, registered with `func(cancel_job, timeout=60, max_tries=1)`.
+- The route enqueues `cancel_job` and awaits its result (arq `Job.result(timeout=…)`), so the HTTP contract (`Cancelled` / 409) is unchanged.
+
+- [ ] **Step 1: Write the failing test** `test_a_started_run_cancels_when_the_api_runs_on_another_host`: a RUNNING run with `pid_host="worker-host"`, the API's `os.uname().nodename` patched to `"api-host"`; POST cancel returns 200 with outcome `SIGNALLED` (or `ALREADY_GONE` for a dead pid), not 409.
+- [ ] **Step 2: Run it.** Expected: FAIL with 409 "this run was launched on worker-host and this is api-host".
+- [ ] **Step 3: Implement.** The route enqueues `cancel_job`; `verbs.cancel` keeps its checks and runs inside the worker, where `pid_host` equals its own hostname. A refusal raised in the job reaches the route as `Refused` → 409. Give cancel a separate arq queue (`wiener:control`) served by the same worker process with `max_jobs` ≥ 1 alongside launches, so a 7-day upload does not block it; if arq cannot serve two queues from one worker, run a second lightweight worker service in `docker-compose.yml` and `ops/compose/prod.yml` with the same Docker socket and run-directory mounts. Record which one as a Ruling.
+- [ ] **Step 4: Add** `test_a_cancel_on_another_worker_host_is_refused_by_name` (the job running where `pid_host` differs still refuses with the existing sentence).
+- [ ] **Step 5: Run** `eval make check $TRUTH`. Expected: green.
+- [ ] **Step 6: Walk once** with `docker compose` (the user's stack only if they start it; never `make dev` for them): start a run, cancel it, see it end CANCELLED.
+- [ ] **Step 7: Commit** `fix(wiener): cancel runs in the worker that owns the process`.
+
+### Task 2: An AI turn cannot run on after it failed
+
+**Files:**
+- Modify: `packages/mendel-agent/src/mendel_agent/ai_worker.py:37-45`
+- Modify: `packages/mendel-agent/src/mendel_agent/conversation.py:186-192` (`set_state`), `:509-523` (`sweep`), `run_turn`'s step loop
+- Modify: `packages/mendel-api/src/mendel_api/jobs.py:99-108` (`running`)
+- Test: `packages/mendel-agent/tests/test_ai_worker.py`, `packages/mendel-agent/tests/test_conversation.py`
+
+**Interfaces:**
+- Produces: `async def running(job_id, queue) -> bool | None` (`None` = Redis could not say). Every caller is updated; callers that today treat `False` as "not running" treat `None` as "do not act".
+- Produces: `TURN_DEADLINE_SECONDS = settings.ai_job_timeout_seconds - 60`, checked by `run_turn` before each model call and each tool call.
+
+- [ ] **Step 1: Write the failing tests:**
+  - `test_the_ai_jobs_are_tried_once`: every `func` in the AI worker has `max_tries == 1`.
+  - `test_a_turn_past_its_deadline_ends_failed_without_another_model_call`: a recorded model that answers with a tool call; the clock advanced past the deadline after the first step; the turn ends FAILED with a new code (declare `MI0233` "the answer took too long, and was stopped") and the recorded model sees exactly one call.
+  - `test_a_failed_turn_is_not_overwritten`: `set_state(…, ANSWERED)` on a FAILED turn leaves it FAILED.
+  - `test_sweep_leaves_a_turn_alone_when_redis_cannot_say`: `running` patched to `None`; the pending turn stays PENDING.
+- [ ] **Step 2: Run them.** Expected: four FAILs (max_tries 5; second model call made; state overwritten; turn failed).
+- [ ] **Step 3: Implement** in this order: `max_tries=1` on both AI `func`s with a one-line reason; the deadline check; `set_state` refuses a turn not in PENDING (or WAITING, if the resume path uses it — read `run_turn` and rule); `running` returns `None` on exception, `sweep` skips `None`.
+- [ ] **Step 4: Run** `eval make check $TRUTH`. Expected: green.
+- [ ] **Step 5: Commit** `fix(agent): one try, a deadline, and no state written over a finished turn`.
+
+### Task 3: Gate jobs have the same timeout shape? Check, then rule
+
+**Files:** read `packages/mendel-api/src/mendel_api/services/gates.py:130-150`, `worker.py:29-32,165`
+
+- [ ] **Step 1:** Confirm the gate's inner subprocess timeout (`LONGEST`) ends before arq's `JOB_TIMEOUT = LONGEST + MARGIN`, so the thread cannot outlive the job. If so, ledger `Ruling: gates need no change — the subprocess ends first`. If not, apply Task 2's deadline pattern with a failing test first.
+
+### Task 4: The Nextflow behaviour tests run in CI
+
+**Files:**
+- Modify: `.github/workflows/ci.yml:81-87`, `.github/workflows/release.yml:76-82`
+- Modify: the Nextflow skip helper used by `tests/emit/test_samplesheet.py:111,143,185` and `packages/mendel-compiler/tests/test_gates.py:54,72` (find it; mirror `COMENI_REQUIRE_DB` in `tests/conftest.py`)
+- Test: `tests/repo/` (a workflow-order check)
+
+- [ ] **Step 1: Write the failing test** `test_nextflow_is_installed_before_make_check_in_every_lane`: parses `ci.yml` and `release.yml` and asserts a `setup-nextflow` step precedes each `make check` step. Expected: FAIL for both files.
+- [ ] **Step 2: Implement:** move the install step above `make check` in `ci.yml`; add it to `release.yml`; set `COMENI_REQUIRE_NEXTFLOW: "1"` on those steps; the skip helper fails instead of skipping when it is set.
+- [ ] **Step 3: Add** `test_require_nextflow_turns_a_skip_into_a_failure` (unit test on the helper with `PATH` emptied).
+- [ ] **Step 4: Run** `eval make check $TRUTH`. Expected: green; locally 22 Nextflow tests pass.
+- [ ] **Step 5: Commit** `ci: the Nextflow behaviour tests run on every pull request and release`.
+
+### Task 5: A refused Nextflow event is a 422, and an unheard end says so
+
+**Files:**
+- Modify: `packages/wiener-api/src/wiener_api/routes/ingest.py:20-35`, `services/launcher.py:474-497`
+- Modify: `packages/comeni-core/src/comeni_core/diagnostics.yml` (MW0112 wording; a new code for the refused event)
+- Test: `packages/wiener-api/tests/test_ingest.py`, `test_launcher.py`
+
+- [ ] **Step 1: Write the failing tests:** `test_an_event_of_unknown_kind_is_refused_with_422` and `test_an_event_with_an_unknown_status_is_refused_with_422` (both 500 today); `test_an_unheard_end_at_exit_zero_says_the_end_was_not_heard` (MW0112's sentence names the lost `completed`, not "stopped before it finished").
+- [ ] **Step 2: Run them.** Expected: three FAILs.
+- [ ] **Step 3: Implement:** catch the parse error at the boundary in `record`'s caller, log it with run id, raise `HTTPException(422, coded("MW01xx", …))`; reword MW0112 for exit 0. No new event kind (that is a protocol change for the operator).
+- [ ] **Step 4: Run** `eval make check $TRUTH`. Commit `fix(wiener): a refused event is answered, and a lost end is named`.
+
+### Task 6: Undo keeps a want's order
+
+**Files:**
+- Modify: `packages/mendel-api/src/mendel_api/services/decisions.py:750-760, 861, 875, 888, 1196-1231`
+- Test: `packages/mendel-api/tests/test_decisions_undo.py` (or the existing undo test file)
+
+- [ ] **Step 1: Write the failing test** `test_undoing_an_ai_change_to_a_want_keeps_its_order`: a want with `states_order=0`, an AI change, undo; `states_order == 0`. Expected: FAIL (None).
+- [ ] **Step 2: Implement (Extract Variable):** a `_PROVENANCE = ("because", "heard", "heard_seq", <audit columns>)` tuple; each family's decision fields are its model's columns minus `_PROVENANCE` and keys; delete the three hand copies of `states_order`. `because` stays out of the carried fields (an undo is the person's).
+- [ ] **Step 3: Add** `test_undo_does_not_carry_the_ai_reason` if no existing test pins it (check first).
+- [ ] **Step 4: Run** `eval make check $TRUTH`. Commit `fix(mendel): undo carries every decision field, and no provenance`.
+
+### Task 7: Settings say what is wrong
+
+**Files:**
+- Modify: `packages/wiener-api/src/wiener_api/settings.py`, `packages/mendel-api/src/mendel_api/settings.py:106-150`
+- Test: each package's settings test
+
+- [ ] **Step 1: Write the failing tests:** `test_a_misspelled_wiener_variable_is_named_at_start` (`WIENER_API_TOKN=x` → a warning naming it and the closest field); the same for `MENDEL_`; `test_a_non_integer_ai_concurrency_names_the_variable` (`COMENI_AI_MAX_CONCURRENT_JOBS=two` → error text contains the variable name).
+- [ ] **Step 2: Implement:** a shared helper in `comeni-core` (one owner) that lists `os.environ` keys with a prefix that match no field and warns with `difflib.get_close_matches`; both `Settings` call it once at load. Warn, do not refuse: Compose passes extra variables.
+- [ ] **Step 3: Run** `eval make check $TRUTH`. Commit `fix: a misspelled setting is named, not ignored`.
+
+### Task 8: Delete the legacy decision inventory
+
+**Files:**
+- Delete: `packages/mendel-api/src/mendel_api/services/decision_migration.py`, `tools/migrate_authoring_decisions.py`
+- Keep: the `pipeline_decision_migration` table, its model, `migration_data/decisions_v1.py`, `deletion.py`'s entry.
+
+- [ ] **Step 1:** `grep -rn "decision_migration import\|migrate_authoring_decisions"` shows only the tool; delete both; regenerate the architecture map (`uv run python tools/generate_architecture.py`); `make architecture`.
+- [ ] **Step 2: Run** `eval make check $TRUTH`. Commit `chore: delete the October decision inventory; every release is past it`.
+
+### Task 9: Close
+
+- [ ] `make verify` (needs Docker and Nextflow); CHANGELOG Unreleased entries per package; `code-health` on the branch; one fresh whole-branch review.
