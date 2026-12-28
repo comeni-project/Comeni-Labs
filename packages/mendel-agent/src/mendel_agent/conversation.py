@@ -15,6 +15,7 @@ import asyncio
 import hashlib
 import json
 import logging
+import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from secrets import token_hex
@@ -183,9 +184,18 @@ def _check_withdrawable(conversation_id: str, person_seq: int) -> None:
                                           "withdrawn"))
 
 
+_FINISHED = (TurnState.ANSWERED.value, TurnState.FAILED.value)
+
+
 def set_state(conversation_id: str, seq: int, state: TurnState, invocation: str | None) -> None:
+    """**A finished turn stays finished** (audit 5): a turn's thread that outlived its job, or a
+    sweep that failed it, must not be written over by the other."""
     with session_scope() as db:
         turn = _turn(db, conversation_id, seq)
+        if turn.state in _FINISHED:
+            log.warning("turn %s/%s is already %s; not moved to %s", conversation_id, seq,
+                        turn.state, state.value)
+            return
         turn.state = state.value
         if invocation is not None:
             turn.ai_invocation_id = invocation
@@ -297,8 +307,36 @@ def _still_waiting(conversation_id: str, seq: int) -> bool:
         return _turn(db, conversation_id, seq) is not None
 
 
+_clock = time.monotonic
+
+DEADLINE_MARGIN_SECONDS = 60
+"""How long before the AI job's timeout a turn stops itself, so it ends coded and recorded
+rather than cancelled under its thread."""
+
+
+class _TimedOut(BaseException):
+    """The turn reached its deadline. A `BaseException`, so the provider call's own
+    `except Exception` does not record it as the AI not answering (review of audit 5)."""
+
+
+class _Deadline:
+    """The person's Stop, and the turn's own clock: read before each step and each streamed
+    piece, which is where the loop already looks."""
+
+    def __init__(self, controls, at: float) -> None:
+        self.controls = controls
+        self.at = at
+
+    def stopped(self) -> bool:
+        if _clock() > self.at:
+            raise _TimedOut
+        return self.controls.stopped()
+
+
 def _run_turn(conversation_id: str, seq: int, transport: AgentTransport | None,
               resume: bool | None = None) -> str:
+    # From the start: compaction is a model call inside the same AI job.
+    deadline = _clock() + settings.ai_job_timeout_seconds - DEADLINE_MARGIN_SECONDS
     with session_scope() as db:
         row = db.get(AgentConversation, conversation_id)
         mode, kind = row.mode, kind_of(row.agent)
@@ -329,9 +367,17 @@ def _run_turn(conversation_id: str, seq: int, transport: AgentTransport | None,
     mark = subject.before_turn()
     events = (record.typed(conversation_id, before_turn=seq + 1) if resume is not None
               else _history_for(conversation_id, seq))
-    ended = agent.run_turn(seq, kind.description.prompt(), events,
-                           subject.tool_context(kind.description.who), sink,
-                           record.RedisControls(conversation_id), resume=resume)
+    controls = _Deadline(record.RedisControls(conversation_id), deadline)
+    try:
+        ended = agent.run_turn(seq, kind.description.prompt(), events,
+                               subject.tool_context(kind.description.who), sink, controls,
+                               resume=resume)
+    except _TimedOut:
+        _end_open_calls(conversation_id, seq, "MI0237", sink)
+        sink.emit(Ended(turn=seq, reason=TurnEnd.FAILED, code="MI0237", text=(
+            f"{kind.title.capitalize()} took too long and was stopped. Try again, or ask for "
+            "less at once.")))
+        ended = TurnEnd.FAILED
     subject.after_turn(sink, seq, mark, ended)
     state = {TurnEnd.FAILED: TurnState.FAILED,
              TurnEnd.WAITING: TurnState.WAITING}.get(ended, TurnState.ANSWERED)
@@ -518,7 +564,8 @@ async def sweep(conversation_id: str) -> None:
             AgentTurn.state == TurnState.PENDING.value)).all()
         stale = [t.seq for t in pending if _now() - t.at > timedelta(seconds=GRACE_SECONDS)]
     for seq in stale:
-        if not await jobs.running(job_id(conversation_id, seq), jobs.AI_QUEUE):
+        # `None`: Redis cannot say, so a turn that may be running is left alone.
+        if await jobs.running(job_id(conversation_id, seq), jobs.AI_QUEUE) is False:
             title = kind_of_conversation(conversation_id).title
             fail(conversation_id, seq, f"{title.capitalize()} stopped before it finished. "
                                        "Try again.")

@@ -37,7 +37,7 @@ components:
   settings:
     title: Installation settings
     description: Every setting declared once, where its value comes from, and why it may be locked.
-    modules: [comeni_core.settings]
+    modules: [comeni_core.settings, comeni_core.runtime]
   egress:
     title: What reaches a model
     description: The declared payloads for each boundary where data leaves for a model.
@@ -58,5 +58,5 @@ components:
   diagnostics:
     title: Diagnostics
     description: The coded messages every part reports, declared in one file.
-    modules: [comeni_core.diagnostics, comeni_core.yaml_strict]
+    modules: [comeni_core.diagnostics, comeni_core.env_names, comeni_core.yaml_strict]
     crosscutting: true

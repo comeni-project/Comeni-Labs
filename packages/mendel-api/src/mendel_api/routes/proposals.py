@@ -21,7 +21,7 @@ async def _view() -> proposals.ProposalsView:
     # Side by side, not one after the other (#563): neither waits on the other.
     view, running = await asyncio.gather(run_in_threadpool(proposals.read),
                                          jobs.running(proposals.JOB_ID, jobs.AI_QUEUE))
-    return view.model_copy(update={"running": running})
+    return view.model_copy(update={"running": bool(running)})
 
 
 @router.get("/proposals", operation_id="readRuleProposals",

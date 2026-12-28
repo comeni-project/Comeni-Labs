@@ -134,6 +134,22 @@ input rules `aa12dac3`; X9 change kinds `35d154b2`; X10 tool words `42e625c6`; t
 `conversation.py` and `mcp.py`, the forge's proposals, Wiener's terminal and SSH session, most of
 `tools/` and `ops/`. Agents reported spending about 88k tokens each (883k in all).
 
+## 5. Maintainability
+
+Run on 2026-12-27 with the `maintainability-audit` skill: four categories (operability, simplicity,
+evolvability, tests), one sub-auditor each, nine findings checked by fresh verifiers and the other
+five checked by hand afterwards. The full report is [audit-5-maintainability.md](audit-5-maintainability.md).
+The pattern: the silent failures are at the edges where processes meet (API and worker, queue and
+AI turn, compiler and launcher, saved file and server). The fixes are in three plans:
+[A, broken behaviour](../superpowers/plans/2026-12-27-audit5-a-broken-behaviour.md),
+[B, data and safety](../superpowers/plans/2026-12-27-audit5-b-data-and-safety.md) and
+[C, a runtime per place to run](../superpowers/plans/2026-12-27-audit5-c-runtime-per-place.md).
+
+Checked by hand, 2026-12-27: schema churn confirmed (the schema-11 commit touched 39 files; 30
+hold the literal now); registry pins confirmed (the v0.9.2 bump hand-edited five fixture files);
+one starter confirmed; the lab-id repetition confirmed (85 reads, 22 404s in `routes/runs.py`);
+`decision_migration.py` is used only by its own legacy tool, safe to delete.
+
 ## What the audits have in common
 
 - **Copies that are read back.** A view or a copy becomes a second source.

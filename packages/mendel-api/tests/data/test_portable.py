@@ -13,7 +13,7 @@ from mendel_api.services.data.portable import references, samples
 from mendel_api_tests.data import dataset, reference, sample
 from support.paths import ROOT
 
-SAVED = yaml_strict.load(ROOT / "tests/fixtures/pipeline-v11/pipeline.yml")
+SAVED = yaml_strict.load(ROOT / "tests/fixtures/saved-pipeline/pipeline.yml")
 RNASEQ = Pipeline.model_validate({**SAVED, "input_form": "samplesheet"})
 DIRECT = Pipeline.model_validate({**SAVED, "input_form": "direct"})
 

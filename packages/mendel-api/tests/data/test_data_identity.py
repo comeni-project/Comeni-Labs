@@ -20,7 +20,7 @@ from mendel_api_tests.database import reachable
 from support.paths import ROOT
 
 pytestmark = pytest.mark.skipif(not reachable(), reason="no database")
-SAVED = ROOT / "tests/fixtures/pipeline-v11/pipeline.yml"
+SAVED = ROOT / "tests/fixtures/saved-pipeline/pipeline.yml"
 
 
 def _scanned(client, *folders) -> str:

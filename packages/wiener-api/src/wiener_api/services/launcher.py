@@ -144,7 +144,7 @@ def command(run: Run, workdir: str, has_params: bool = False,
     runner = runner or runner_for(run)
     argv = [
         "nextflow", "run", ".",
-        "-profile", ",".join(p for p in (runner.profile, settings.container_profile) if p),
+        "-profile", ",".join(p for p in (runner.profile, runner.runtime) if p),
         "-c", f"{workdir}/site.config",
         "-w", runner.work_uri(run, Path(workdir)),
         # **`--outdir` here and NOT in `site.config`, and it is not a preference.**
@@ -366,6 +366,10 @@ def _prepared(run: Run) -> _Ready:
     # absences are different facts.
     results_dir(run.id).mkdir(parents=True, exist_ok=True)
     _checked_pipeline(run)
+    try:
+        runner = runner_for(run)
+    except NoRunner as gone:
+        raise Stopped(str(gone)) from None
     stored = params_path(run.id)
     params = json.loads(stored.read_text()) if stored.exists() else {}
     manifest = Manifest.of(workdir) or Manifest()
@@ -374,15 +378,12 @@ def _prepared(run: Run) -> _Ready:
     # and a run is never launched empty or with a file it may not read (review finding 3).
     from wiener_api.services import admission
 
-    request = admission.AdmissionRequest.of(params, artifact_id=run.artifact_id, recorded=files)
+    request = admission.AdmissionRequest.of(params, artifact_id=run.artifact_id, runner=runner,
+                                            recorded=files)
     known = request.sources
     refused = admission.admit(request)
     if refused:
         raise Stopped(refused[0].says())
-    try:
-        runner = runner_for(run)
-    except NoRunner as gone:
-        raise Stopped(str(gone)) from None
     shutil.copytree(settings.artifact_root / run.artifact_id, workdir, dirs_exist_ok=True)
     (workdir / "site.config").write_text(site_config(run, runner))
     # Cloud objects reach Nextflow as `Runner.cloud_input` gives them (#651); only a saved
@@ -491,9 +492,12 @@ def head_ended(run_id: str, code: int, within: float = LAST_EVENT_SECONDS) -> No
             break
         time.sleep(min(0.5, within))
     if not ended:
-        end(run_id, coded("MW0112", (
-            "Nextflow stopped before it finished" if started
-            else "Nextflow stopped before the pipeline started")
+        # Exit 0 after a start is Nextflow finishing; what was lost is its report of how.
+        said = ("Nextflow exited cleanly, but its report of how it ended never arrived"
+                if started and code == 0
+                else "Nextflow stopped before it finished" if started
+                else "Nextflow stopped before the pipeline started")
+        end(run_id, coded("MW0112", said
             + f" (exit {code}). The run's Console shows what it said last"))
     elif phase == RunPhase.SUCCEEDED:
         with db.session_scope() as session:

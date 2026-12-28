@@ -5,7 +5,7 @@ import { fileLines } from "./fileLines";
 import { markOf } from "./valueMarks";
 import { withStanding } from "../../testing/served";
 
-/** A slice of `tests/fixtures/pipeline-v11/pipeline.yml`: a step with no settings, then STAR's
+/** A slice of `tests/fixtures/saved-pipeline/pipeline.yml`: a step with no settings, then STAR's
  *  first setting, whose reason wraps onto a second line, and the start of the next. */
 const FILE = `version: 11
 steps:

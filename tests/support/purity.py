@@ -50,6 +50,7 @@ CLOSED_PACKAGES = {
         "collections",
         "collections.abc",
         "datetime",
+        "difflib",  # a misspelled setting, named with the one it is close to (audit 5)
         "enum",
         "hashlib",
         "importlib.metadata",  # `__version__` from the manifest (audit 4, X8): reads, opens nothing

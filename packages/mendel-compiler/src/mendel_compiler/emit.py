@@ -16,6 +16,7 @@ from comeni_core.artifact.wiring import sources
 from comeni_core.diagnostics import coded
 from comeni_core.goal.asked import InputState
 from comeni_core.plan.at_run import AtRun, AtRunFallback, AtRunSource
+from comeni_core.runtime import Runtime
 from comeni_core.spell.directives import NEXTFLOW_VERSION, UNITS, Unit
 from comeni_core.spell.marks import substitutable
 from comeni_core.spell.routes import Join, Via, route
@@ -1288,6 +1289,27 @@ MEASURING = outputs.MEASURE_MODULES
 """Where every generated measuring step's module is staged (#465)."""
 
 
+RUNTIME_SCOPE: dict[Runtime, tuple[str, ...]] = {
+    Runtime.DOCKER: (
+        "        docker.enabled = true",
+        "        // Without this, containers write as root and the work directory",
+        "        // cannot be deleted by the person who created it.",
+        "        docker.runOptions = '-u $(id -u):$(id -g)'",
+    ),
+    Runtime.PODMAN: ("        podman.enabled = true",),
+    Runtime.SINGULARITY: (
+        "        singularity.enabled = true",
+        "        singularity.autoMounts = true",
+    ),
+    Runtime.APPTAINER: (
+        "        apptainer.enabled = true",
+        "        apptainer.autoMounts = true",
+    ),
+}
+"""Each container runtime's profile, as every emitted `nextflow.config` declares it: the names
+Wiener asks for (`comeni_core.runtime`, audit 5). A runtime with no scope here fails to emit."""
+
+
 def emit_config(pipeline: Pipeline) -> str:
     """`nextflow.config` for the generated pipeline.
 
@@ -1328,17 +1350,9 @@ def emit_config(pipeline: Pipeline) -> str:
         lines.append(f"        params.{name} = {pattern}")
     lines += ["    }"]
     lines += _test_profile(pipeline, params)
+    for runtime in Runtime:
+        lines += [f"    {runtime.value} {{", *RUNTIME_SCOPE[runtime], "    }"]
     lines += [
-        "    docker {",
-        "        docker.enabled = true",
-        "        // Without this, containers write as root and the work directory",
-        "        // cannot be deleted by the person who created it.",
-        "        docker.runOptions = '-u $(id -u):$(id -g)'",
-        "    }",
-        "    singularity {",
-        "        singularity.enabled = true",
-        "        singularity.autoMounts = true",
-        "    }",
         # **Executors, and they are a function of nothing.**
         #
         # The executor must not enter `pipeline.yml`
@@ -1346,7 +1360,7 @@ def emit_config(pipeline: Pipeline) -> str:
         # invariant 10 and invariant 13 at once — and would make `Pipeline.emitted`'s digests
         # depend on a deployment choice, so `mendel emit` could not reproduce the file it is
         # handed. Every pipeline therefore carries all three whether or not anyone selects
-        # one, the same posture `docker` and `singularity` already take.
+        # one, the same posture the container runtimes' profiles take.
         # `emit_config` takes one parameter and a test holds it there.
         #
         # Nextflow does the actual work: same workflow, same modules, same containers, and

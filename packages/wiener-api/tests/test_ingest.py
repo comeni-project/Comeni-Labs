@@ -166,3 +166,20 @@ def test_the_ingest_route_does_not_block_the_event_loop():
     from wiener_api.routes import ingest
 
     assert not inspect.iscoroutinefunction(ingest.ingest)
+
+
+# ── a refused event is answered (audit 5) ────────────────────────────────────────────────
+
+
+def test_an_event_of_unknown_kind_is_refused_with_422(ingest_client, a_run):
+    got = ingest_client.post(f"/events/{a_run.id}/{a_run.ingest_secret}",
+                             json={"event": "teleported"})
+    assert got.status_code == 422
+    assert got.json()["detail"].startswith("MW0001")
+
+
+def test_an_event_with_an_unknown_status_is_refused_with_422(ingest_client, a_run):
+    got = ingest_client.post(f"/events/{a_run.id}/{a_run.ingest_secret}", json={
+        "event": "process_completed", "trace": {"task_id": 1, "status": "VAPOURISED"}})
+    assert got.status_code == 422
+    assert got.json()["detail"].startswith("MW0003")

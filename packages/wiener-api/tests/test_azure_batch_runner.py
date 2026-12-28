@@ -103,7 +103,7 @@ def test_a_launched_azure_run_names_only_the_container_profile_and_leaves_no_key
         argv=argv, env=env) or SimpleNamespace(pid=os.getpid()))
     assert launcher.launch(a_run.id)
     argv = seen["argv"]
-    assert argv[argv.index("-profile") + 1] == settings.container_profile
+    assert argv[argv.index("-profile") + 1] == "docker"
     assert argv[argv.index("-w") + 1] == f"az://comeni-runs/comeni/runs/{a_run.id}/work"
     assert seen["env"]["AZURE_BATCH_ACCOUNT_KEY"] == BATCH_KEY
     for path in [p for p in launcher.work_dir(a_run.id).rglob("*") if p.is_file()]:

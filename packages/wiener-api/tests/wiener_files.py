@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import yaml
 from wiener_api.services import launcher
 
-PIPELINE = Path(__file__).parents[3] / "tests/fixtures/pipeline-v11/pipeline.yml"
+PIPELINE = Path(__file__).parents[3] / "tests/fixtures/saved-pipeline/pipeline.yml"
 
 
 def publish(run_id: str, files: dict[str, str]) -> None:

@@ -457,12 +457,13 @@ MD0207:
     A **newer** file: upgrade Mendel. Do not edit the version number down — that only moves
     the failure to somewhere less obvious than this message.
 
-    An **older** file: rebuild it. Until v0.1.0 there is no upgrade path between versions:
-    copy what it wanted and what it knew into a starter (`intent:` and `facts:` only) and run
+    An **older** file: files from released versions (10 onward, Comeni 0.0.1 and later) are
+    upgraded as they are read, so this names one older than any release. Rebuild it: copy what
+    it wanted and what it knew into a starter (`intent:` and `facts:` only) and run
     `mendel build <starter>`.
   explanation: |
-    Before v0.1.0 nobody depends on an older file, so none is carried: one format, read one
-    way.
+    An older file is upgraded one schema step at a time (`comeni_core.artifact.upgrade`) before
+    its fields are read; a version no step reaches was never released and is refused.
 
     Forward compatibility is a promise this format has not made. An older Mendel reading the
     parts of a newer file it happens to recognise would emit a pipeline missing whatever the
@@ -3811,6 +3812,20 @@ MW0002:
     the last line of defence. It is the line that does not depend on anybody remembering, which
     is the argument for an allowlist in the first place.
 
+MW0003:
+  emitted_by: wiener-api
+  concern: ingest
+  says: "an event's fields are not what Nextflow sends — refused"
+  fires_on: [ingest]
+  refuses: true
+  fix: |
+    Read the worker's log: it names the run and the field. A Nextflow upgrade that changed its
+    weblog shape is the usual cause; pin Nextflow to the version Comeni declares (`NEXTFLOW_RUN`).
+  explanation: |
+    The ingest endpoint admits an event of a declared kind whose fields parse; one that does not
+    is answered 422 and logged with its run, never half-recorded. Until 0.0.6 it was an
+    unhandled server error with nothing said about which run it was.
+
 MI0201:
   emitted_by: api
   concern: workflow
@@ -4104,6 +4119,22 @@ MI0236:
     offers can be asked, in the way that provider answers, and a subscription has no server to
     ask.
 
+MI0237:
+  emitted_by: agent
+  concern: workflow
+  says: "the agent's turn reached its time limit and was stopped"
+  fires_on: [authoring]
+  refuses: true
+  fix: |
+    Press Retry on the turn, or ask for less in one message. A slow local model may need a
+    longer limit: `MENDEL_AI_JOB_TIMEOUT_SECONDS` sets the AI job's limit, and the turn stops
+    itself a minute before it.
+  explanation: |
+    The AI job has a time limit. Cancelling the job would not stop the turn's own thread, which
+    would go on calling the model and writing changes after the page said it had failed, so the
+    turn reads its own deadline before each step and ends itself, recorded, before the limit.
+    The changes it made before then stay, and are listed in the conversation as usual.
+
 MI0300:
   emitted_by: api
   concern: settings
@@ -4332,7 +4363,8 @@ MW0112:
   explanation: |
     Nextflow reports a run's start and end. When its process ends and neither arrives within fifteen
     seconds, it died first: the config could not be read, the cluster could not be reached, or it was
-    killed. Until 0.0.5 such a run read *launching* for good.
+    killed. Until 0.0.5 such a run read *launching* for good. At exit 0 after a start, Nextflow
+    finished and only its report of how was lost (the connection to Wiener dropped).
 MW0113:
   emitted_by: wiener-api
   concern: storage
@@ -4347,3 +4379,31 @@ MW0113:
     folders, or a cloud source it was given keys for. A home folder (`~`), a path that climbs out
     (`..`) or another kind of address (`gs://`, `http://`) names no such place, so the run is
     refused before it starts rather than failing inside Nextflow.
+MW0114:
+  emitted_by: wiener-api
+  concern: storage
+  says: "an uploaded bundle's `pipeline.yml` cannot be read — refused"
+  fires_on: [run]
+  refuses: true
+  fix: |
+    Save the pipeline again from Mendel and send that bundle. A file from a newer Mendel needs
+    this Wiener upgraded; a file older than any release is rebuilt (MD0207).
+  explanation: |
+    Wiener reads a bundle's `pipeline.yml` to build the run sheet and to check that the files
+    are the ones the pipeline was saved with (MW0109). A file it could not read was taken as no
+    pipeline: the run sheet came out empty and the check was skipped. Files from earlier
+    releases are upgraded as they are read; what still cannot be read is refused at upload.
+
+MW0115:
+  emitted_by: wiener-api
+  concern: storage
+  says: "the pipeline has no profile for the container runtime this place uses — refused"
+  fires_on: [run]
+  refuses: true
+  fix: |
+    Save the pipeline again from Mendel and run that: pipelines built now declare every runtime
+    a place can use. Or choose a place whose runtime the pipeline declares.
+  explanation: |
+    A place to run says what runs its containers (docker, podman, singularity, apptainer), and
+    Wiener asks Nextflow for that profile. A pipeline built before a runtime was emitted has no
+    profile for it, and Nextflow would stop at launch with a message about its own config.

@@ -51,7 +51,7 @@ Writes:
 | File | Contents |
 |---|---|
 | `main.nf` | the Nextflow DSL2 workflow |
-| `nextflow.config` | every input parameter declared `null`, plus `docker`, `singularity` and `stub_data` profiles |
+| `nextflow.config` | every input parameter declared `null`, plus a profile for each container runtime (`docker`, `podman`, `singularity`, `apptainer`) and `stub_data` |
 | `pipeline.yml` | **the pipeline** — every step, setting, decision and provenance. See [pipeline-schema.md](pipeline-schema.md) |
 | `modules/` | the module source each step includes, copied out of the layer. **What the pipeline uses, not the whole layer** |
 

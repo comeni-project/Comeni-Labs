@@ -17,7 +17,6 @@ def test_the_digest_is_over_the_tree_and_not_over_the_zip(client, a_bundle):
     other = io.BytesIO()
     with zipfile.ZipFile(other, "w", compression=zipfile.ZIP_DEFLATED) as archive:
         archive.writestr("nextflow.config", "params {\n    input = null\n    fasta = null\n}\n")
-        archive.writestr("pipeline.yml", "schema_version: 5\n")   # reversed order, compressed
         archive.writestr("main.nf", "workflow {}\n")
 
     first = client.post("/api/artifacts", files={"bundle": ("a.zip", a_bundle)}).json()
@@ -262,3 +261,65 @@ def test_an_optional_hole_may_be_left_empty(client, a_bundle, monkeypatch):
     response = client.post("/api/runs", json={"artifact_id": artifact["artifact_id"],
                                               "params": {"input": "x", "fasta": ""}})
     assert response.status_code == 202
+
+
+# ── a pipeline that cannot be read is refused at upload (audit 5) ────────────────────────
+
+
+def _bundle_with(document: str) -> bytes:
+    other = io.BytesIO()
+    with zipfile.ZipFile(other, "w") as archive:
+        archive.writestr("main.nf", "workflow {}\n")
+        archive.writestr("pipeline.yml", document)
+    return other.getvalue()
+
+
+def _real(**changes) -> str:
+    import yaml
+    from comeni_core.artifact.pipeline import Pipeline
+    from comeni_core.goal.asked import Goal
+
+    data = Pipeline(intent=Goal().intent, facts=Goal().facts).model_dump(mode="json")
+    return yaml.safe_dump({**data, **changes}, sort_keys=False)
+
+
+def test_a_bundle_from_a_newer_schema_is_refused(client):
+    from comeni_core.artifact.pipeline import SCHEMA_VERSION
+
+    got = client.post("/api/artifacts", files={"bundle": (
+        "a.zip", _bundle_with(_real(version=SCHEMA_VERSION + 1)))})
+    assert got.status_code == 422
+    assert "MW0114" in got.json()["detail"] and "MD0207" in got.json()["detail"]
+
+
+def test_a_bundle_with_an_unknown_field_is_refused(client):
+    got = client.post("/api/artifacts", files={"bundle": (
+        "a.zip", _bundle_with(_real(surprise=1)))})
+    assert got.status_code == 422
+    assert "MW0114" in got.json()["detail"] and "surprise" in got.json()["detail"]
+
+
+def test_a_version_ten_bundle_is_admitted_and_read_upgraded(client):
+    from support.paths import ROOT
+    from wiener_api.services.artifacts import pipeline_of
+
+    old = (ROOT / "tests/fixtures/old-pipelines/v10.yml").read_text()
+    got = client.post("/api/artifacts", files={"bundle": ("a.zip", _bundle_with(old))})
+    assert got.status_code == 201, got.text
+    pipeline = pipeline_of(got.json()["artifact_id"])
+    assert pipeline is not None and pipeline.input_form == "samplesheet"
+
+
+def test_an_artifact_stored_before_the_check_still_runs(client, tmp_path):
+    """The strict reading is the upload's; an artifact stored before it, with a file that cannot
+    be read, is not refused at launch (review of audit 5)."""
+    from comeni_core.artifact.pipeline import SCHEMA_VERSION
+    from wiener_api.services.artifacts import pipeline_of, run_identity
+    from wiener_api.settings import settings
+
+    stored = settings.artifact_root / "stored-before"
+    stored.mkdir(parents=True)
+    (stored / "main.nf").write_text("workflow {}\n")
+    (stored / "pipeline.yml").write_text(_real(version=SCHEMA_VERSION + 1))
+    assert run_identity("stored-before")
+    assert pipeline_of("stored-before") is None

@@ -15,6 +15,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar, NamedTuple
 
+from comeni_core.artifact import bundle
+from comeni_core.artifact.bundle import declared_profiles
 from comeni_core.data.dataset import DataFile
 from comeni_core.data.placement import Cloud, PlaceClash, Unplaceable, params_files, plan
 from comeni_core.diagnostics import coded
@@ -259,8 +261,28 @@ class FilesUnchanged(Check):
         return Refusal(coded("MW0110", why)) if why else None
 
 
+class RuntimeOffered(Check):
+    """The pipeline declares a profile for the place's container runtime. One built before that
+    runtime was emitted does not, and Nextflow would stop at launch in its own words (audit 5)."""
+
+    name = "runtime offered"
+
+    def refusal(self, request):
+        if request.artifact_id is None or request.runner is None:
+            return None
+        config = settings.artifact_root / request.artifact_id / bundle.CONFIG
+        declared = declared_profiles(config.read_text()) if config.exists() else set()
+        runtime = request.runner.runtime
+        if not declared or runtime.value in declared:
+            return None
+        return Refusal(coded("MW0115", (
+            f"this pipeline has no {runtime.value} profile, which {request.runner.label} runs "
+            f"containers with; save it again from Mendel and run that")))
+
+
 CHECKS: tuple[Check, ...] = (HolesFilled(), FilesPlaceable(), InsideRoots(), FilesDescribed(),
-                             PatternsFit(), CloudReadable(), NoEmptyValues(), FilesUnchanged())
+                             PatternsFit(), CloudReadable(), NoEmptyValues(), FilesUnchanged(),
+                             RuntimeOffered())
 
 
 def admit(request: AdmissionRequest) -> list[Refusal]:

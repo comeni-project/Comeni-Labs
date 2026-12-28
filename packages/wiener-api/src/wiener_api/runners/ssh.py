@@ -25,6 +25,7 @@ from pathlib import Path, PurePosixPath
 from typing import ClassVar, Literal
 from urllib.parse import urlsplit
 
+from comeni_core.runtime import Runtime
 from comeni_core.settings import catalogue
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator, model_validator
 
@@ -56,6 +57,15 @@ class SshConfig(BaseModel):
     host: str = Field(pattern=r"^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$")
     port: int = Field(default=22, ge=1, le=65535)
     user: str = Field(pattern=r"^[a-z_][a-z0-9_.-]{0,31}$")
+    runtime: Runtime | None = None
+    """What runs each step's container there; the installation's when unset (audit 5)."""
+
+    @field_validator("runtime", mode="before")
+    @classmethod
+    def _unset(cls, value: object) -> object:
+        """The form's *Same as this machine* is an empty choice."""
+        return None if value == "" else value
+
     host_key: str = Field(pattern=r"^\S+ (ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(256|384|521)) "
                                    r"[A-Za-z0-9+/=]{40,}$")
     """One `known_hosts` line: no host is trusted on first use."""
@@ -111,6 +121,10 @@ class SshRunner(Runner):
     @property
     def profile(self) -> str | None:
         return None
+
+    @property
+    def runtime(self) -> Runtime:
+        return self.config.runtime or super().runtime
 
     def work_uri(self, run: Run, workdir: Path) -> str:
         return f"{self.remote_dir(run)}/work"

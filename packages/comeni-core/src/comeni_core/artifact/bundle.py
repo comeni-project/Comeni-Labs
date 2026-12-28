@@ -21,6 +21,32 @@ EMITTED_FILES = (WORKFLOW, CONFIG)
 """The files emission writes, in order (`mendel_compiler.emission`)."""
 CODE = "modules/"
 
+def declared_profiles(config: str) -> set[str]:
+    """The profile names a `nextflow.config`'s `profiles {` block declares, read by brace depth
+    rather than layout: what Wiener checks a place's runtime against, and what the compiler's
+    test reads back from `emit_config` (audit 5). Empty when there is no such block."""
+    start = config.find("profiles {")
+    if start < 0:
+        return set()
+    names, depth, word = set(), 0, ""
+    for char in config[start + len("profiles {"):]:
+        if char == "{":
+            if depth == 0 and word.strip():
+                names.add(word.split()[-1])
+            depth += 1
+            word = ""
+        elif char == "}":
+            if depth == 0:
+                break
+            depth -= 1
+            word = ""
+        elif char == "\n":
+            word = ""
+        elif depth == 0:
+            word += char
+    return names
+
+
 
 def runs(name: str) -> bool:
     """Whether a file of a pipeline's folder is part of what runs. A README, a report, a test's

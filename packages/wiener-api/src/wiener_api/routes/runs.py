@@ -37,7 +37,16 @@ from wiener_api import db, jobs, repository
 from wiener_api.models import Run, RunArtifact
 from wiener_api.outputs import kind_of_file
 from wiener_api.runners.home import Homecoming
-from wiener_api.services import admission, artifacts, deletion, launcher, results_zip, stream, verbs
+from wiener_api.services import (
+    admission,
+    artifacts,
+    control,
+    deletion,
+    launcher,
+    results_zip,
+    stream,
+    verbs,
+)
 from wiener_api.services.artifacts import (
     admit,
     declared_holes,
@@ -890,7 +899,7 @@ class Cancelled(BaseModel):
 
 @router.post("/runs/{run_id}/cancel", operation_id="cancelRun",
              summary="Stop a run, and record that somebody asked")
-def cancel_run(run_id: str, body: CancelRequest) -> Cancelled:
+async def cancel_run(run_id: str, body: CancelRequest) -> Cancelled:
     """**The first verb Wiener has ever had** — `wiener.md` §11, and Plan 6 phase 1.
 
     §11 makes this a closed vocabulary of five where every verb is a typed `Intent` requiring
@@ -905,11 +914,12 @@ def cancel_run(run_id: str, body: CancelRequest) -> Cancelled:
     limit, stated rather than dressed up. **Do not read `run_intent.who` as an identity until
     something authenticates one.**
 
-    A refusal is a `409` and its message is a sentence somebody can act on — *this run is
-    already succeeded*, not *cannot cancel*.
+    **Where it runs** is `control.cancel`: a started run is cancelled by the worker that holds
+    its process (audit 5). A refusal is a `409` and its message is a sentence somebody can act
+    on — *this run is already succeeded*, not *cannot cancel*.
     """
     try:
-        outcome, message = verbs.cancel(run_id, who="operator", why=body.why)
+        outcome, message = await control.cancel(run_id, who="operator", why=body.why)
     except verbs.Refused as refusal:
         raise HTTPException(status_code=409, detail=str(refusal)) from refusal
     return Cancelled(outcome=outcome, message=message)

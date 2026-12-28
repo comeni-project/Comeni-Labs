@@ -30,14 +30,16 @@ class AIWorkerSettings:
     job does. `test_ai_worker.py` holds the two lists disjoint.
     """
 
+    # **Tried once**, like every Mendel job (audit 5): a turn run again starts from the person's
+    # words while its first changes stay applied. After a restart, Retry is the person's.
     functions = [
         # The builder agent (#463): one turn per person's message. It crosses the
         # `builder_agent` door, and runs the engine's tools in-process between model calls
         # (resolve, compile), each inside this job's timeout.
-        func(conversation.run_agent_turn, keep_result=0),
+        func(conversation.run_agent_turn, keep_result=0, max_tries=1),
         # Rule proposals (#462) cross the `rule_proposal` door: past decisions and study facts,
         # never sample data. No kept result, so the next Propose is not refused by this one.
-        func(proposals.propose_rules, keep_result=0),
+        func(proposals.propose_rules, keep_result=0, max_tries=1),
     ]
     redis_settings = RedisSettings.from_dsn(settings.redis_url)
     queue_name = AI_QUEUE

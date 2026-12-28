@@ -213,3 +213,59 @@ def test_a_withdrawn_messages_turn_numbers_are_not_reused(notes):
     withdrawn = conversation.add_person_turn(notes, "never mind")
     conversation.withdraw(notes, withdrawn - 1)
     assert conversation.add_person_turn(notes, "this instead") == withdrawn + 2
+
+
+# ── a turn ends when it said it did (audit 5, item 2) ─────────────────────────────────────
+
+
+def test_a_turn_past_its_deadline_ends_failed_without_another_model_call(notes, monkeypatch):
+    """arq's timeout cancels only the coroutine; the turn's thread went on calling the model.
+    The turn now reads its own deadline before each step."""
+    seq = conversation.add_person_turn(notes, "remember milk")
+    script = ScriptedAgentTransport([
+        AgentReply(calls=[ToolCall(id="n", name="note", arguments={"text": "milk"})]),
+        AgentReply(text="Noted.")])
+    clock = iter([0.0, 0.0] + [10_000.0] * 50)
+    monkeypatch.setattr(conversation, "_clock", lambda: next(clock))
+    assert conversation.run_turn(notes, seq, transport=script) == "failed"
+    [ended] = [e for e in record.events(notes) if e["kind"] == "turn_end"]
+    assert ended["code"] == "MI0237"
+    assert len(script.sent) == 1
+
+
+def test_a_finished_turn_is_not_overwritten(notes):
+    seq = conversation.add_person_turn(notes, "hello")
+    assert conversation.run_turn(notes, seq, transport=Broken()) == "failed"
+    conversation.set_state(notes, seq, conversation.TurnState.ANSWERED, None)
+    assert [t["state"] for t in conversation.turn_states(notes)
+            if t["role"] == "assistant"] == ["failed"]
+
+
+def test_sweep_leaves_a_turn_alone_when_redis_cannot_say(notes, monkeypatch):
+    import asyncio
+
+    from mendel_api import jobs
+
+    conversation.add_person_turn(notes, "hello")
+    monkeypatch.setattr(conversation, "GRACE_SECONDS", -1)
+
+    async def _cannot_say(job_id, queue):
+        return None
+
+    monkeypatch.setattr(jobs, "running", _cannot_say)
+    asyncio.run(conversation.sweep(notes))
+    assert [t["state"] for t in conversation.turn_states(notes)
+            if t["role"] == "assistant"] == ["pending"]
+
+
+def test_a_deadline_passed_while_the_reply_streams_is_coded_as_the_deadline(notes, monkeypatch):
+    """The stream's own stop check sits inside the provider call, whose `except Exception`
+    turned the deadline into "the AI did not answer" (review of audit 5)."""
+    seq = conversation.add_person_turn(notes, "hello")
+    script = ScriptedAgentTransport([AgentReply(text="Hello there.")],
+                                    deltas=[["Hel", "lo there."]])
+    clock = iter([0.0, 0.0, 0.0] + [10_000.0] * 50)
+    monkeypatch.setattr(conversation, "_clock", lambda: next(clock))
+    assert conversation.run_turn(notes, seq, transport=script) == "failed"
+    [ended] = [e for e in record.events(notes) if e["kind"] == "turn_end"]
+    assert ended["code"] == "MI0237"

@@ -15,6 +15,7 @@ simple flags rather than a help parser; follow their documented commands.
 |---|---|---|
 | [command_env.py](command_env.py) | Make recipe shell | Loads root `.env` with the Compose CLI, preserving dotenv semantics and inherited overrides, then executes the recipe. Requires Python 3 and Compose when `.env` exists; no daemon is needed for parsing. Values are never evaluated as Make code. |
 | [dev_services.py](dev_services.py) | `make prepare`, `make dev`, `make dev-refresh`, `make test-db` | Prepares runtime paths, safely fast-forwards the writable registry clone, checks Vite startup and bounds test-database readiness. Writes `.run/`; preserves local registry work and existing data. Vite failures report `.run/vite.log`. |
+| [backup.py](backup.py) | `make backup`; `make restore FROM=<dir>`; run by `make dev` and `make prod` when the database is running | Requires Docker. Writes a private directory per backup (`pg_dump` archives, digests, the migration each was taken at, table fingerprints) under `.run/backups` or `COMENI_BACKUP_DIR`, keeping the newest three. Restore refuses a database that has tables and checks every table afterwards. See [Upgrade](../docs/how-to/install.md#upgrade-to-a-new-version). |
 | [consolidate_postgres.py](consolidate_postgres.py) | `make database-ready`; `backup`, `restore`, `verify` subcommands | Requires Python 3.12+, Docker and PostgreSQL 17 client tools inside the database containers. Creates private backup archives/manifests, compares table data and sequence state, and records verified cutover. Restores into empty databases or accepts an already matching restore; never deletes source volumes. Stop application writers first. See [database operations](../ops/postgres/README.md). |
 
 ## Documentation and type checks
@@ -52,7 +53,6 @@ commands need the docs dependency group. Canonical authored pages remain in the 
 |---|---|---|
 | [guard_residue.py](guard_residue.py) | `make residue` or `make residue ARGS=--list` | Estimates refusal-shaped tests lacking recorded failure evidence in the guard ledger. Reads tests and the ledger; prints a report. Its classification and name matching are heuristics, not a coverage measure or pass/fail gate. |
 | [changelog_section.py](changelog_section.py) | `uv run python tools/changelog_section.py <version>` | Prints one version's notes from the changelog for release automation, its package headings included. Rejects `Unreleased`, missing and empty sections; writes no files. |
-| [migrate_authoring_decisions.py](migrate_authoring_decisions.py) | `uv run python tools/migrate_authoring_decisions.py --dry-run` | Prints a read-only legacy-decision inventory against the configured Mendel database. Read-only is also the default. The Alembic upgrade owns migration application. |
 
 ## Demos and model experiments
 

@@ -281,3 +281,14 @@ def test_a_cluster_that_cannot_be_reached_is_said(cluster, client):
     assert ssh_session.main(cluster.workdir) == 255
     launcher.head_ended(cluster.run.id, 255, within=0.05)
     assert "exit 255" in _shown(client, cluster.run.id)[1]
+
+
+def test_an_unheard_end_at_exit_zero_says_the_end_was_not_heard(ready, client):
+    """Exit 0 is Nextflow saying it finished; what was lost is its report of how. *Stopped
+    before it finished (exit 0)* contradicted itself (audit 5)."""
+    assert launcher.launch(ready.id)
+    _post(ready.id, _secret(ready.id), {"event": "started"})
+    launcher.head_ended(ready.id, 0, within=0.05)
+    phase, why = _shown(client, ready.id)
+    assert "before it finished" not in why
+    assert "its report of how it ended never arrived" in why

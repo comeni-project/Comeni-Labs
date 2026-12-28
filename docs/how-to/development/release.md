@@ -24,7 +24,10 @@ somebody can depend on. That is the same reasoning that means a code is *never r
 
 **A `SCHEMA_VERSION` bump is always `x.0.0`.** `pipeline.yml`'s version lives in `comeni-core`,
 and a file written by a newer Mendel is refused by an older one (`MD0207`). That is the
-definition of a break, and naming it here means nobody has to argue it case by case.
+definition of a break, and naming it here means nobody has to argue it case by case. The bump
+also adds its upgrade step in `comeni_core.artifact.upgrade` and a file of the old version in
+`tests/fixtures/old-pipelines/`, so files from the last release still open;
+`tests/artifact/test_upgrade.py` fails until both exist.
 
 **The bump is judged, not derived.** Nothing in the release workflow can tell a fix from a
 feature; its job is to refuse a tag that disagrees with a manifest's version, not to decide which
@@ -62,6 +65,13 @@ whichever number you moved.
 6. **Watch it.** `gh run watch` — the workflow checks the tag against every manifest, runs
    `make check`, extracts the notes, builds an sdist and a wheel of every package, and cuts the
    Release, titled *Comeni 0.0.1*.
+
+**Moving the registry submodule to a new release** changes the files the tests compare against.
+Run `make fixtures`, which rewrites the saved pipeline, the example's `main.nf` and the report's
+golden files from a build, and read the diff: it should show the new release and nothing you
+cannot explain. Two pins are left to you on purpose, because each states a fact somebody should
+notice changing: a contract's digest in `packages/comeni-core/tests/test_digest.py`, and the
+registry's rules in `tests/emit/test_counts.py`.
 
 ## What the workflow refuses, and why
 

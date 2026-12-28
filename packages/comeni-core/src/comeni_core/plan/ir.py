@@ -307,9 +307,9 @@ class PipelineIR(BaseModel):
         # Decision keys and reviewer-facing module keys differ; deduplicate only exact keys.
         seen = {key for key, _ in found}
         found += [
-            (decision.key, decision.human_override)
+            (decision.key, decision.person_answer)
             for decision in self.decisions
-            if getattr(decision, "human_override", None) is not None
+            if decision.by_person
             and decision.key not in seen
         ]
         return found

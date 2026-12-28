@@ -8,7 +8,6 @@ as orphaned.
 from collections.abc import Sequence
 
 from comeni_core.plan.decision import Ambiguity, DecisionRecord, Resolution
-from comeni_core.plan.tiers import ValueSource
 from comeni_core.spell.marks import DecisionKey
 
 from mendel_resolver.ports import AmbiguityResolver, FlagOnlyResolver
@@ -21,7 +20,7 @@ def _replayed_reason(record: DecisionRecord) -> str:
     and gave none. Never the resolver's pre-answer text, which describes the moment before
     the decision was made. A77, A111.
     """
-    if getattr(record, "human_override", None) is None:
+    if not record.by_person:
         return record.reason
     return getattr(record, "override_reason", "") or (
         "answered by a human, who gave no reason"
@@ -104,17 +103,13 @@ class ReplayResolver:
                 # replaying a person's answer is still `replay`. Set only when the record
                 # carries an override, so a replayed *resolver* choice stays a resolver
                 # choice and keeps its review flag.
-                how=(
-                    ValueSource.HUMAN
-                    if record.human_override is not None
-                    else ValueSource.RESOLVER
-                ),
+                how=record.source,
             )
         if record is not None:
             # Re-asking is right, and `_still_applies` defends why. Doing it in silence is
             # not: the answer that was dropped is exactly the thing a person needs told.
             self.stale.append(key)
-            if record.human_override is not None:
+            if record.by_person:
                 self.stale_overrides.append(key)
         else:
             self.fresh.append(key)
@@ -141,7 +136,7 @@ class ReplayResolver:
         return sorted(
             key
             for key, record in self._records.items()
-            if record.human_override is not None and key not in self._asked
+            if record.by_person and key not in self._asked
         )
 
     @staticmethod
@@ -179,4 +174,4 @@ def _chosen(record: DecisionRecord) -> object:
     applies and once to answer with it — and the two answering differently is how an
     override could be validated and then not used.
     """
-    return record.human_override if record.human_override is not None else record.chosen
+    return record.person_answer if record.by_person else record.chosen

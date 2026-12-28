@@ -5,7 +5,7 @@ import yaml
 from comeni_core.artifact.pipeline import Pipeline
 from support.paths import ROOT
 
-EXAMPLE = ROOT / "tests" / "fixtures" / "pipeline-v11" / "pipeline.yml"
+EXAMPLE = ROOT / "tests" / "fixtures" / "saved-pipeline" / "pipeline.yml"
 
 
 @pytest.fixture(scope="session")

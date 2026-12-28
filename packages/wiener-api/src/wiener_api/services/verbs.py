@@ -36,7 +36,14 @@ class Refused(Exception):
     """The verb was not performed, and the message says why in a sentence a person can act on."""
 
 
-def cancel(run_id: str, *, who: str, why: str = "") -> tuple[str, str]:
+def owner(run_id: str) -> str | None:
+    """The host whose worker holds this run's process, or `None` when no process was started."""
+    with db.session_scope() as session:
+        run = repository.run(session, settings.lab_id, run_id)
+        return run.pid_host if run is not None and run.pid is not None else None
+
+
+def cancel(run_id: str, *, who: str, why: str = "", gone: bool = False) -> tuple[str, str]:
     """Terminate a run's head process, and record that somebody asked.
 
     Returns `(outcome, message)`. Raises `Refused` when the verb does not apply.
@@ -44,6 +51,9 @@ def cancel(run_id: str, *, who: str, why: str = "") -> tuple[str, str]:
     **`SIGTERM`, never `SIGKILL`.** Nextflow traps `SIGTERM` and takes its containers down with
     it; `SIGKILL` leaves them running and the work directory locked. The stronger signal is the
     one that looks decisive and leaves the mess.
+
+    `gone`: the worker that held the process is no longer present, and the process went with
+    its container (`control.cancel`). Recorded as cancelled, with nothing signalled.
     """
     with db.session_scope() as session:
         run = repository.run(session, settings.lab_id, run_id, lock=True)
@@ -63,11 +73,11 @@ def cancel(run_id: str, *, who: str, why: str = "") -> tuple[str, str]:
                 "or it never reached the launcher"
             )
 
-        # **The host, and refusing loudly is the right MVP answer.** `wiener.md` §12.1: the
-        # worker holds the host Docker socket, so a replica that did not spawn this run has no
-        # process to signal — and a pid that exists *here* belongs to somebody else entirely.
+        # **The host.** `wiener.md` §12.1: a worker that did not spawn this run has no process
+        # to signal, and a pid that exists *here* belongs to somebody else entirely.
+        # `control.cancel` sends the verb to the run's own worker; this stays as the guard.
         here = os.uname().nodename
-        if run.pid_host and run.pid_host != here:
+        if run.pid_host and run.pid_host != here and not gone:
             raise Refused(
                 f"this run was launched on {run.pid_host} and this is {here}; "
                 f"cancel it there, or stop the process by hand"
@@ -75,7 +85,7 @@ def cancel(run_id: str, *, who: str, why: str = "") -> tuple[str, str]:
 
         # Not started yet: its files may be on their way. The launcher looks again, under this
         # row's lock, before it starts anything.
-        outcome = (Outcome.ALREADY_GONE if starting
+        outcome = (Outcome.ALREADY_GONE if starting or gone
                    else _signal(run.pid, run.pid_started_at))
 
         session.add(RunIntent(

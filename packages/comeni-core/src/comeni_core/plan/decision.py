@@ -111,6 +111,37 @@ class _Decided(BaseModel):
     model_override_by: ResolverId = ""
     """Model responsible for `model_override`; empty when no model overrode the result."""
 
+    # **Who answered, and with what: one owner** (audit 5). Three readers had three rules, and a
+    # kind with no overrides (`FactDecision`) crashed the ones that read the field directly.
+    @property
+    def person_answer(self):
+        """A person's answer, or `None`; kinds that take no override have none."""
+        return getattr(self, "human_override", None)
+
+    @property
+    def model_answer(self):
+        """The model's answer, or `None`."""
+        return getattr(self, "model_override", None)
+
+    @property
+    def answer(self):
+        """The value in force: a person's, else the model's, else the resolver's."""
+        if self.person_answer is not None:
+            return self.person_answer
+        if self.model_answer is not None:
+            return self.model_answer
+        return getattr(self, "chosen", None)
+
+    @property
+    def source(self) -> ValueSource:
+        if self.person_answer is not None:
+            return ValueSource.HUMAN
+        return ValueSource.MODEL if self.model_answer is not None else ValueSource.RESOLVER
+
+    @property
+    def by_person(self) -> bool:
+        return self.person_answer is not None
+
     @model_validator(mode="after")
     def _one_author(self) -> "_Decided":
         """Require one attributable override author.

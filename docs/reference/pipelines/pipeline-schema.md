@@ -164,11 +164,12 @@ Each is described below.
 
 ### `version`
 
-What schema this file uses. **Only the current version is read** (`MD0207`). A newer file is
-refused rather than read for the parts this Mendel recognises — an older build silently
-ignoring a section a newer one added is how a pipeline gets emitted without whatever that
-section carried. Until v0.1.0 an older file is refused too, and rebuilt rather than upgraded:
-copy its intent and facts into a starter and run `mendel build`.
+What schema this file uses. **A file from an earlier release is upgraded as it is read**, one
+step per version, from version 10 (Comeni 0.0.1) onward; nothing emitted changes. A newer file
+is refused (`MD0207`) rather than read for the parts this Mendel recognises — an older build
+silently ignoring a section a newer one added is how a pipeline gets emitted without whatever
+that section carried. A version older than any release is refused too: copy its intent and facts
+into a starter and run `mendel build`.
 
 ### `intent` and `facts` — inert to `emit`
 

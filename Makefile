@@ -7,7 +7,7 @@
 # Check changes: make test-db, then make check. Use make verify for pipeline execution checks.
 # Each target below describes a command you can run as `make <name>`.
 
-.PHONY: architecture architecture-check architecture-site architecture-serve help registry-present buildx-present names-free prepare database-ready check verify slow guards residue links doc-paths doc-sizes test test-db lint fmt types docs docs-status static stub clean demo-seed demo-fake-run \
+.PHONY: backup restore fixtures architecture architecture-check architecture-site architecture-serve help registry-present buildx-present names-free prepare database-ready check verify slow guards residue links doc-paths doc-sizes test test-db lint fmt types docs docs-status static stub clean demo-seed demo-fake-run \
 	dev dev-down dev-logs dev-refresh prod prod-down client migrate wiki wiki-tools wiki-serve \
 	ai-up ai-down ai-pull ai-logs
 
@@ -35,6 +35,9 @@ $(if $(MEMORY),,$(error COMENI_MEMORY is refused above; set it to kept or forget
 FORGET   := $(if $(filter forget,$(MEMORY)),-f ops/compose/forget.yml)
 FORGOTTEN := $(if $(FORGET),rm -rf .run/forget && mkdir -p .run/forget/drafts .run/forget/forge .run/forget/workspace .run/forget/wiener,true)
 DC       := docker compose -f docker-compose.yml $(FORGET)
+# What writes to the databases: stopped before a pre-upgrade backup so the dump holds still
+# (only when a migration is pending); `up` starts them again on the new version.
+WRITERS  := api mendel-worker ai-worker wiener-api wiener-worker wiener-ingest wiener-term
 RUN_DIR  := .run
 PIDFILE  := $(RUN_DIR)/vite.pid
 # npm updates this installation marker; compare it with the frontend lockfile.
@@ -269,6 +272,7 @@ buildx-present:
 
 dev: database-ready prepare names-free buildx-present $(NODEDEPS) wiki-tools  ## start the app with bounded Vite startup
 	$(FORGOTTEN)
+	python3 tools/backup.py before-upgrade -- $(DC) stop $(WRITERS)
 	$(DC) up -d --build
 	python3 tools/dev_services.py vite
 	@echo "Built app: http://localhost:$${WEB_HOST_PORT:-80}/"
@@ -362,7 +366,19 @@ ai-down:  ## stop Ollama and retain downloaded models
 # Use to exercise the built browser app and production overrides, without the host Vite server.
 prod: database-ready prepare  ## prepare state and start the stack with production overrides
 	$(FORGOTTEN)
+	python3 tools/backup.py before-upgrade -- docker compose -f docker-compose.yml -f ops/compose/prod.yml $(FORGET) stop $(WRITERS)
 	docker compose -f docker-compose.yml -f ops/compose/prod.yml $(FORGET) up -d --build
+
+fixtures:  ## rewrite the golden files a registry release moves; review the diff before committing
+	COMENI_UPDATE_GOLDEN=1 MENDEL_TEST_DATABASE_URL=$(TEST_MENDEL_URL) WIENER_TEST_DATABASE_URL=$(TEST_WIENER_URL) \
+	  uv run pytest -q tests/artifact/test_saved_pipeline.py packages/comeni-report/tests/test_render.py \
+	    packages/mendel-compiler/tests/test_emit.py
+
+backup:  ## back up both databases before an upgrade (.run/backups, newest three kept)
+	python3 tools/backup.py backup
+
+restore:  ## restore both databases into empty ones: make restore FROM=.run/backups/<time>
+	python3 tools/backup.py restore $(FROM)
 
 prod-down:  ## stop the production stack and retain named volumes
 	docker compose -f docker-compose.yml -f ops/compose/prod.yml $(FORGET) down

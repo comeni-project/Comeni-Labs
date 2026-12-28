@@ -15,10 +15,81 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 ## [Unreleased]
 
+### comeni-core
+
+- **Container runtimes are a closed list** (`comeni_core.runtime`): docker, podman, singularity
+  and apptainer.
+- New codes: MW0114 (an upload's `pipeline.yml` cannot be read) and MW0115 (a pipeline with no
+  profile for the place's container runtime).
+- **Saved pipelines from earlier releases open.** A `pipeline.yml` written by Comeni 0.0.1 to 0.0.3
+  (version 10) was refused with "rebuild it"; it is now upgraded as it is read, one step per schema
+  version (`comeni_core.artifact.upgrade`). Nothing emitted changes. Versions older than any
+  release, and files from a newer Mendel, are still refused (MD0207).
+- **A decision says who answered it, once** (`answer`, `source`, `by_person`). A pipeline holding
+  a fact decision crashed `mendel emit`, `publish` and `upgrade`; and a value the AI chose is now
+  replayed as the AI's, as the report already said, not as the resolver's.
+- **A misspelled setting is named.** `WIENER_API_TOKN=x` left the token empty with nothing said;
+  a `WIENER_` or `MENDEL_` variable close to a setting and not one is now logged with the setting
+  it is close to (`comeni_core.env_names`).
+- **New codes:** MI0237 (an agent's turn reached its time limit) and MW0003 (an event whose fields
+  are not what Nextflow sends).
+
+### mendel-agent
+
+- **An AI turn ends when it says it did.** The AI jobs are tried once, so a restart no longer runs a
+  turn again from the person's words on top of its first changes. A turn stops itself a minute
+  before the AI job's limit (MI0237) instead of running on in its thread, and a finished turn's
+  state is never written over. A turn is not failed because Redis could not say whether it ran.
+
+### mendel-api
+
+- **Undo keeps a wanted output's order.** Taking back an AI change to a want cleared its order.
+- A non-integer `COMENI_AI_MAX_CONCURRENT_JOBS` names the variable at start.
+- Removed `tools/migrate_authoring_decisions.py`, the read-only inventory for the October decision
+  cutover; every release is past it.
+
+### mendel-compiler
+
+- **Every pipeline declares a profile for each container runtime**, `podman` and `apptainer`
+  added beside `docker` and `singularity`. This changes `nextflow.config`, and so the recorded
+  digests, of pipelines built from now on.
+
+### wiener-api
+
+- **Each place to run says which container runtime it has.** A cluster over SSH has a
+  **Container runtime** choice (Apptainer or Singularity on most clusters); it ran with
+  `-profile docker` before, whatever it had. AWS and Azure Batch run Docker. This machine uses
+  `WIENER_CONTAINER_PROFILE`, which now refuses a value that is not a runtime. A pipeline with no
+  profile for the place's runtime is refused when it is sent (MW0115). **Upgrading:** pipelines
+  saved before this release have no `podman` or `apptainer` profile, so they are refused on such a
+  place until saved again; saving again changes `nextflow.config`, so the saved pipeline's
+  checksum changes too.
+- **An upload whose `pipeline.yml` cannot be read is refused** (MW0114) instead of running with
+  an empty run sheet and no check that its files are the saved ones. Files from earlier
+  releases are upgraded first.
+- **Cancel works on a started run.** The API refused every started run, because the run's process
+  lives in the worker's container. Each worker now serves a queue of its own and says every minute
+  that it is present; a cancel goes to the worker that started the run, and a run whose worker is
+  gone is recorded cancelled. This also works with several workers.
+- **A refused Nextflow event is answered** with 422 and its code, and logged with its run, instead
+  of an unhandled server error.
+- A run whose Nextflow exited 0 without reporting how it ended says so (MW0112), rather than
+  "stopped before it finished (exit 0)".
+
+### Deployment
+
+- **Back up before upgrading.** `make backup` and `make restore FROM=<dir>`; `make dev` and
+  `make prod` back up first when the database is running, keeping the newest three in
+  `.run/backups` (or `COMENI_BACKUP_DIR`). See Upgrade in the install guide.
+- `make fixtures` rewrites the golden files a registry release moves.
+- The Nextflow behaviour tests run on every pull request and release: CI installs Nextflow before
+  `make check`, and `COMENI_REQUIRE_NEXTFLOW=1` turns a skip for want of it into a failure.
+
 ### Registry
 
 - **Registry v0.9.3**: each type declares its file endings, so a `.gff3` annotation and index files
   are offered as references.
+
 
 ## [0.0.5] - 2026-12-26
 

@@ -239,6 +239,7 @@ decline to curate one.
 | `MI0233` | a change cannot be taken back: it was changed again since |
 | `MI0234` | the conversation could not be summarised: the model's summary was empty |
 | `MI0235` | this turn is not waiting for your permission |
+| `MI0237` | the agent's turn reached its time limit and was stopped |
 | `MI0500` | a rule proposal cannot be approved as it stands |
 | `MI0501` | no model is set to propose rules |
 | `MW0104` | a run names a runner this installation does not have |
@@ -290,6 +291,8 @@ decline to curate one.
 | `MW0111` | a run could not be started |
 | `MW0112` | Nextflow stopped without saying how the run ended |
 | `MW0113` | a run names a file Comeni cannot place |
+| `MW0114` | an uploaded bundle's `pipeline.yml` cannot be read — refused |
+| `MW0115` | the pipeline has no profile for the container runtime this place uses — refused |
 
 ## Wiener — what may enter
 
@@ -297,6 +300,7 @@ decline to curate one.
 |---|---|
 | `MW0001` | `nf-weblog` sent an event kind Wiener does not declare — refused, never ignored |
 | `MW0002` | an event kind only Wiener may author arrived from the network — refused |
+| `MW0003` | an event's fields are not what Nextflow sends — refused |
 
 ## comeni-vendor — a tool's source in a layer
 

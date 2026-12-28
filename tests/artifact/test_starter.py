@@ -24,7 +24,7 @@ def test_a_starter_builds_the_example_byte_for_byte(tmp_path):
 
 def test_a_starter_with_steps_is_not_a_starter():
     with pytest.raises(ValueError, match="mendel upgrade"):
-        pipeline_file.goal_from(ROOT / "tests" / "fixtures" / "pipeline-v11" / "pipeline.yml")
+        pipeline_file.goal_from(ROOT / "tests" / "fixtures" / "saved-pipeline" / "pipeline.yml")
 
 
 def test_build_needs_a_starter(capsys):
