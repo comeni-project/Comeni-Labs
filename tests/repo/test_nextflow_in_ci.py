@@ -28,7 +28,8 @@ def test_nextflow_is_installed_before_make_check_in_every_lane():
     for path, name, job in lanes:
         steps = job["steps"]
         check = next(i for i, step in enumerate(steps) if "make check" in str(step.get("run", "")))
-        installs = [i for i, step in enumerate(steps) if "setup-nextflow" in str(step.get("uses", ""))]
+        installs = [i for i, step in enumerate(steps)
+                    if "setup-nextflow" in str(step.get("uses", ""))]
         assert installs and installs[0] < check, f"{path}:{name} runs make check without Nextflow"
 
 
