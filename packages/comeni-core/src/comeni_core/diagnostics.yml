@@ -4104,6 +4104,22 @@ MI0236:
     offers can be asked, in the way that provider answers, and a subscription has no server to
     ask.
 
+MI0237:
+  emitted_by: agent
+  concern: workflow
+  says: "the agent's turn reached its time limit and was stopped"
+  fires_on: [authoring]
+  refuses: true
+  fix: |
+    Press Retry on the turn, or ask for less in one message. A slow local model may need a
+    longer limit: `MENDEL_AI_JOB_TIMEOUT_SECONDS` sets the AI job's limit, and the turn stops
+    itself a minute before it.
+  explanation: |
+    The AI job has a time limit. Cancelling the job would not stop the turn's own thread, which
+    would go on calling the model and writing changes after the page said it had failed, so the
+    turn reads its own deadline before each step and ends itself, recorded, before the limit.
+    The changes it made before then stay, and are listed in the conversation as usual.
+
 MI0300:
   emitted_by: api
   concern: settings

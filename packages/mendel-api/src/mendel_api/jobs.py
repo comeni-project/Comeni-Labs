@@ -96,15 +96,16 @@ def enqueue_blocking(name: str, *args: object, job_id: str | None = None,
     return asyncio.run(once())
 
 
-async def running(job_id: str, queue: str = DEFAULT_QUEUE) -> bool:
-    """Whether a job with this id is queued or running now. `False` when Redis cannot say."""
+async def running(job_id: str, queue: str = DEFAULT_QUEUE) -> bool | None:
+    """Whether a job with this id is queued or running now. `None` when Redis cannot say, so a
+    caller that would act on "not running" does not act on a guess (audit 5)."""
     from arq.jobs import Job, JobStatus
 
     try:
         pool = await _pool(queue)
         status = await Job(job_id, pool, _queue_name=queue).status()
     except Exception:  # noqa: BLE001 — a page asking whether work runs must not fail on Redis
-        return False
+        return None
     return status in (JobStatus.queued, JobStatus.deferred, JobStatus.in_progress)
 
 
