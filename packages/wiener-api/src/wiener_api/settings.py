@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 
 from comeni_core.env_names import misspelled
+from comeni_core.runtime import Runtime
 from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -44,7 +45,7 @@ class Settings(BaseSettings):
     principal to derive it from, one deployment is one laboratory and this is where it is
     named. The route handlers never read a `lab_id` out of a body or a query string; the day
     authentication lands, this default is replaced by the principal and nothing else moves."""
-    container_profile: str = "docker"
+    container_profile: Runtime = Runtime.DOCKER
     """Which container runtime this site has, named as one of the artifact's own profiles.
 
     **A run needs two profiles, not one.** The emitted config separates the executor

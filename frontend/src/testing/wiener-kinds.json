@@ -90,6 +90,7 @@
         "host",
         "port",
         "user",
+        "runtime",
         "host_key",
         "private_key",
         "remote_root",

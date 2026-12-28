@@ -1,0 +1,68 @@
+"""Each place to run says which container runtime it has (audit 5, plan C)."""
+
+import pytest
+from comeni_core.runtime import Runtime
+from pydantic import ValidationError
+from wiener_api.runners.ssh import SshConfig, SshRunner
+from wiener_api.services.launcher import command
+from wiener_api.settings import Settings, settings
+from wiener_places import HOST_KEY, KEY
+
+
+def _ssh(**over) -> SshRunner:
+    return SshRunner(SshConfig(name="lab-hpc", host="login.hpc.example.org", user="ana",
+                               host_key=HOST_KEY, private_key=KEY, remote_root="/scratch/ana",
+                               scheduler="slurm", **over))
+
+
+def _profiles(argv: list[str]) -> list[str]:
+    return argv[argv.index("-profile") + 1].split(",")
+
+
+def test_an_unknown_container_runtime_is_refused_at_start(monkeypatch):
+    monkeypatch.setenv("WIENER_CONTAINER_PROFILE", "apptainr")
+    with pytest.raises(ValidationError):
+        Settings()
+
+
+def test_a_cluster_set_to_singularity_launches_with_that_profile(a_run):
+    argv = command(a_run, workdir="/tmp/x", runner=_ssh(runtime="singularity"))
+    assert _profiles(argv) == ["singularity"]
+
+
+def test_a_cluster_without_a_runtime_uses_the_installation_one(a_run, monkeypatch):
+    monkeypatch.setattr(settings, "container_profile", Runtime.PODMAN)
+    assert _profiles(command(a_run, workdir="/tmp/x", runner=_ssh())) == ["podman"]
+
+
+def test_this_machine_uses_the_installation_runtime(a_run, monkeypatch):
+    monkeypatch.setattr(settings, "container_profile", Runtime.APPTAINER)
+    assert _profiles(command(a_run, workdir="/tmp/x")) == ["local", "apptainer"]
+
+
+def test_a_cluster_refuses_a_runtime_nobody_offers():
+    with pytest.raises(ValidationError):
+        _ssh(runtime="conda")
+
+
+def test_the_cloud_runs_docker_whatever_this_machine_uses(monkeypatch):
+    from wiener_api.runners import KINDS
+
+    monkeypatch.setattr(settings, "container_profile", Runtime.SINGULARITY)
+    for kind in ("awsbatch", "azurebatch"):
+        assert KINDS[kind].runner.runtimes == frozenset({Runtime.DOCKER})
+        assert "runtime" not in KINDS[kind].fields
+    assert "runtime" in KINDS["ssh"].fields
+
+
+def test_a_pipeline_without_the_runtime_asked_for_is_refused_before_launch(a_run, monkeypatch):
+    """A pipeline built before `apptainer` was emitted has no profile for it; Nextflow would
+    fail at launch with its own words. It is refused first, saying what to do."""
+    from wiener_api.services import launcher
+
+    held = settings.artifact_root / a_run.artifact_id
+    held.mkdir(parents=True, exist_ok=True)
+    (held / "nextflow.config").write_text("profiles {\n    docker {\n    }\n}\n")
+    with pytest.raises(launcher.Stopped, match="MW0115.*apptainer"):
+        launcher.offers_runtime(a_run, _ssh(runtime="apptainer"))
+    launcher.offers_runtime(a_run, _ssh(runtime="docker"))

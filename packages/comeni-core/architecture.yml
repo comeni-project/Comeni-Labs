@@ -37,7 +37,7 @@ components:
   settings:
     title: Installation settings
     description: Every setting declared once, where its value comes from, and why it may be locked.
-    modules: [comeni_core.settings]
+    modules: [comeni_core.settings, comeni_core.runtime]
   egress:
     title: What reaches a model
     description: The declared payloads for each boundary where data leaves for a model.

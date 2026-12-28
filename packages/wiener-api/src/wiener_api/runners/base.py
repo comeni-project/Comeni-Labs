@@ -21,6 +21,7 @@ from typing import TYPE_CHECKING, ClassVar, NamedTuple
 
 from comeni_core.data.dataset import DataFile
 from comeni_core.data.placement import Placement, deliver, plan
+from comeni_core.runtime import Runtime
 
 from wiener_api.models import Run
 
@@ -64,6 +65,8 @@ class Runner(ABC):
     that reads any kind, its own way."""
     console_shell: ClassVar[bool] = False
     """Whether Run → Console may open a shell beside the run (audit D6: only on this machine)."""
+    runtimes: ClassVar[frozenset[Runtime]] = frozenset(Runtime)
+    """The container runtimes a place of this kind can have (audit 5)."""
 
     def __init__(self, name: str, label: str):
         self.name = name
@@ -81,6 +84,13 @@ class Runner(ABC):
         fixed set (`local`, `k8s`, `awsbatch`) inside every kept pipeline's recorded digests, so a
         new kind of place does not add one."""
         return self.kind
+
+    @property
+    def runtime(self) -> Runtime:
+        """What runs each step's container here: the installation's, unless the place says."""
+        from wiener_api.settings import settings
+
+        return settings.container_profile
 
     @abstractmethod
     def work_uri(self, run: Run, workdir: Path) -> str:

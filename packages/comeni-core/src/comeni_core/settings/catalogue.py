@@ -1,5 +1,6 @@
 """Canonical settings catalogue grouped into Mendel- and Wiener-served sections."""
 
+from comeni_core.runtime import Runtime
 from comeni_core.settings.declare import FROM_ENV, EnvItem, Setting, Where
 from comeni_core.settings.providers import PROVIDERS
 from comeni_core.settings.reasons import Designed, ReadOnlyHere
@@ -403,7 +404,8 @@ WIENER_ENV = ReadOnlyHere(why="Wiener reads this from its own .env")
 CONTAINER_RUNTIME = _reported(
     "running.runtime",
     "Container runtime",
-    "What runs each step's container: docker or singularity. WIENER_CONTAINER_PROFILE.",
+    "What runs each step's container here: docker, podman, singularity or apptainer. "
+    "WIENER_CONTAINER_PROFILE.",
     WIENER_ENV,
 )
 LOST_AFTER = _reported(
@@ -489,6 +491,12 @@ RUNNERS = Setting.collection(
                        options=[("slurm", "Slurm"), ("pbspro", "PBS Pro"), ("lsf", "LSF"),
                                 ("sge", "Grid Engine"), ("local", "No scheduler")],
                        default="slurm"),
+        Setting.choice(key="runner.runtime", label="Container runtime",
+                       help="What runs each step's container there. Clusters usually have "
+                            "Apptainer or Singularity.",
+                       options=[("", "Same as this machine"),
+                                *((r.value, r.label) for r in Runtime)],
+                       default=""),
         Setting.text(key="runner.shared_here", label="Shared folder here",
                      help="A folder on this machine the cluster also sees, e.g. /mnt/lab. "
                           "Files under it are read in place, never copied."),

@@ -373,7 +373,8 @@ prod: database-ready prepare  ## prepare state and start the stack with producti
 
 fixtures:  ## rewrite the golden files a registry release moves; review the diff before committing
 	COMENI_UPDATE_GOLDEN=1 MENDEL_TEST_DATABASE_URL=$(TEST_MENDEL_URL) WIENER_TEST_DATABASE_URL=$(TEST_WIENER_URL) \
-	  uv run pytest -q tests/artifact/test_saved_pipeline.py packages/comeni-report/tests/test_render.py
+	  uv run pytest -q tests/artifact/test_saved_pipeline.py packages/comeni-report/tests/test_render.py \
+	    packages/mendel-compiler/tests/test_emit.py
 
 backup:  ## back up both databases before an upgrade (.run/backups, newest three kept)
 	python3 tools/backup.py backup

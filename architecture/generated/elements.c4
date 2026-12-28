@@ -163,7 +163,7 @@ model {
             color shared
           }
           metadata {
-            modules 'comeni_core.settings'
+            modules 'comeni_core.settings, comeni_core.runtime'
           }
         }
         egress = component 'What reaches a model' {

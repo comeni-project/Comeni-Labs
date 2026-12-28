@@ -42,6 +42,8 @@ On the cluster or server, for your account:
    made for this, without a passphrase, so you can remove it without touching your own.
 6. **A folder for runs**, on storage the compute nodes see (often scratch), for example
    `/scratch/you/comeni`.
+7. **A container runtime** the compute nodes can use: Apptainer or Singularity on most clusters,
+   Docker or Podman elsewhere.
 
 Then get the host's key line from somewhere you trust (your cluster's documentation, or
 `ssh-keyscan -t ed25519 login.hpc.example.org` from a network you trust) and check its fingerprint.
@@ -58,6 +60,8 @@ both.
    `known_hosts` line), **Private key**, **Folder on the host**, and the **Scheduler**:
    Slurm, PBS Pro / OpenPBS, IBM LSF, Grid Engine, or *None* (the host runs the steps itself).
    Add a **Job queue** to name a partition or queue.
+   Choose the **Container runtime** the cluster has; *Same as this machine* uses the one this
+   installation runs (`WIENER_CONTAINER_PROFILE`, Docker by default), which a cluster rarely has.
 4. If the cluster sees your data folder, set **Shared folder here** (such as `/mnt/lab`) and
    **Same folder on the cluster** (such as `/shared/lab`).
 

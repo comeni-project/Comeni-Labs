@@ -47,9 +47,9 @@ with the operator; this plan is the design.
 - Modify: `packages/wiener-api/src/wiener_api/settings.py:43` (`container_profile: Runtime`)
 - Test: `packages/wiener-api/tests/test_settings.py`
 
-- [ ] **Step 1: Write the failing test** `test_an_unknown_container_profile_is_refused_at_start` (`WIENER_CONTAINER_PROFILE=apptainr`). Expected: FAIL (accepted as a string).
-- [ ] **Step 2: Implement** the enum and the typed setting.
-- [ ] **Step 3: Run** `eval make check $TRUTH`; commit `feat(core): container runtimes are a closed list`.
+- [x] **Step 1: Write the failing test** `test_an_unknown_container_profile_is_refused_at_start` (`WIENER_CONTAINER_PROFILE=apptainr`). Expected: FAIL (accepted as a string).
+- [x] **Step 2: Implement** the enum and the typed setting.
+- [x] **Step 3: Run** `eval make check $TRUTH`; commit `feat(core): container runtimes are a closed list`.
 
 ### Task 2: Each runner carries its runtime
 
@@ -61,10 +61,10 @@ with the operator; this plan is the design.
 **Interfaces:**
 - Produces: `Runner.runtimes: ClassVar[frozenset[Runtime]]` (what the kind supports) and `config.runtime: Runtime | None`; `Runner.profile() -> str` returns the `-profile` value; the launcher calls only `profile()`.
 
-- [ ] **Step 1: Write the failing tests:** `test_an_ssh_runner_set_to_singularity_launches_with_that_profile`; `test_a_runner_without_a_runtime_uses_the_install_default`; `test_azure_refuses_a_runtime_it_cannot_run`. Replace `test_azure_batch_runner.py:106`'s self-comparison with an assertion on `profile()`.
-- [ ] **Step 2: Run them.** Expected: FAIL (every runner gets the install value).
-- [ ] **Step 3: Implement (Move Field)**; delete the launcher's direct read of the setting.
-- [ ] **Step 4: Run** `eval make check $TRUTH`; commit `feat(wiener): each place to run says which container runtime it has`.
+- [x] **Step 1: Write the failing tests:** `test_an_ssh_runner_set_to_singularity_launches_with_that_profile`; `test_a_runner_without_a_runtime_uses_the_install_default`; `test_azure_refuses_a_runtime_it_cannot_run`. Replace `test_azure_batch_runner.py:106`'s self-comparison with an assertion on `profile()`.
+- [x] **Step 2: Run them.** Expected: FAIL (every runner gets the install value).
+- [x] **Step 3: Implement (Move Field)**; delete the launcher's direct read of the setting.
+- [x] **Step 4: Run** `eval make check $TRUTH`; commit `feat(wiener): each place to run says which container runtime it has`.
 
 ### Task 3: Wiener's names and the emitted profiles agree
 
@@ -72,19 +72,36 @@ with the operator; this plan is the design.
 - Modify: `packages/mendel-compiler/src/mendel_compiler/emit.py:1334-1343` (`emit_config`'s `profiles {}`; add `apptainer`, generated from `Runtime`)
 - Test: `tests/contracts/test_runtime_profiles.py`
 
-- [ ] **Step 1: Write the failing test** `test_every_runtime_and_runner_profile_is_in_the_emitted_config`: emits `examples/rnaseq.yml`'s config and asserts each `Runtime` value and each runner kind's extra profile (e.g. `awsbatch`, `k8s` kept on purpose) names a block. Expected: FAIL (`apptainer` missing).
-- [ ] **Step 2: Implement:** the runtime profiles are written from `Runtime`; executor profiles stay as they are.
-- [ ] **Step 3: Run** `eval make check $TRUTH`, then `make verify`; re-pin digests (`make fixtures` if plan B landed); CHANGELOG notes the digest move.
-- [ ] **Step 4: Commit** `feat(compiler): an apptainer profile, and the profiles agree with Wiener`.
+- [x] **Step 1: Write the failing test** `test_every_runtime_and_runner_profile_is_in_the_emitted_config`: emits `examples/rnaseq.yml`'s config and asserts each `Runtime` value and each runner kind's extra profile (e.g. `awsbatch`, `k8s` kept on purpose) names a block. Expected: FAIL (`apptainer` missing).
+- [x] **Step 2: Implement:** the runtime profiles are written from `Runtime`; executor profiles stay as they are.
+- [x] **Step 3: Run** `eval make check $TRUTH`, then `make verify`; re-pin digests (`make fixtures` if plan B landed); CHANGELOG notes the digest move.
+- [x] **Step 4: Commit** `feat(compiler): an apptainer profile, and the profiles agree with Wiener`.
 
 ### Task 4: An older pipeline asked for a runtime it lacks
 
 **Files:** `services/launcher.py`; `diagnostics.yml` (new MW code)
 
-- [ ] **Step 1: Write the failing test** `test_a_pipeline_without_the_asked_profile_is_refused_before_launch` (a kept pipeline whose `nextflow.config` has no `apptainer` block, runner set to apptainer). Expected: FAIL (Nextflow launch error later).
-- [ ] **Step 2: Implement** a check of the bundle's config before launch; coded refusal names the runtime and suggests rebuilding.
-- [ ] **Step 3: Run** `eval make check $TRUTH`; commit `fix(wiener): a runtime the pipeline cannot use is refused before launch`.
+- [x] **Step 1: Write the failing test** `test_a_pipeline_without_the_asked_profile_is_refused_before_launch` (a kept pipeline whose `nextflow.config` has no `apptainer` block, runner set to apptainer). Expected: FAIL (Nextflow launch error later).
+- [x] **Step 2: Implement** a check of the bundle's config before launch; coded refusal names the runtime and suggests rebuilding.
+- [x] **Step 3: Run** `eval make check $TRUTH`; commit `fix(wiener): a runtime the pipeline cannot use is refused before launch`.
 
 ### Task 5: Close
 
-- [ ] Docs: the place-to-run how-tos for clusters name the runtime field; `make verify`; `code-health`; one fresh whole-branch review; the cluster walk (#645) when a cluster is available.
+- [x] Docs: the place-to-run how-tos for clusters name the runtime field; `make verify`; `code-health`; one fresh whole-branch review; the cluster walk (#645) when a cluster is available.
+
+## Ledger (2026-12-28)
+
+Tasks 1–4 done on `fix/audit5-a` (one PR with plans A and B).
+
+- Task 2: Ruling: only the SSH cluster config gets a `runtime` field (`Runtime | None`, the form's
+  *Same as this machine* is empty); AWS and Azure Batch are Docker-only on `BatchRunner`
+  (`runtimes = {DOCKER}`), so the form shows them no choice; this machine uses the installation's
+  setting — the form is built from each kind's config fields, so no browser code changed. The
+  form was checked by its tests and the recorded kinds, not inspected in a browser.
+- Task 3: Ruling: the runtime profiles are written from `RUNTIME_SCOPE`, a table keyed by
+  `Runtime` in `mendel_compiler.emit` (the Nextflow text is the compiler's); the contract test
+  reads the emitted config and Wiener's `KINDS`. `podman` was added with `apptainer`, the
+  operator's list. The config goldens joined `make fixtures`.
+- Task 4: `launcher.offers_runtime` reads the bundle's `nextflow.config` (`bundle.CONFIG`, the one
+  owner of the name) and refuses with MW0115 before anything is delivered; a bundle with no config
+  (a tool's test) is not checked.

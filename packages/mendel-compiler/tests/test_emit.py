@@ -1,5 +1,6 @@
 """Deterministic workflow emission, configuration, routing, and argument contracts."""
 
+import os
 import pathlib
 import re
 
@@ -121,6 +122,8 @@ def test_a_saved_direct_pipeline_emits_exactly_what_it_did():
     direct = _pipeline().model_copy(update={"input_form": InputForm.DIRECT})
     golden = ROOT / "tests" / "golden" / "spine-direct"
     assert emit(direct) == (golden / "main.nf").read_text()
+    if os.environ.get("COMENI_UPDATE_GOLDEN"):
+        (golden / "nextflow.config").write_text(emit_config(direct))
     assert emit_config(direct) == (golden / "nextflow.config").read_text()
 
 
@@ -137,6 +140,8 @@ def test_the_config_matches_its_golden_file():
     from mendel_compiler.emit import emit_config
 
     golden = ROOT / "tests" / "golden" / "spine" / "nextflow.config"
+    if os.environ.get("COMENI_UPDATE_GOLDEN"):
+        golden.write_text(emit_config(_pipeline()))
     assert emit_config(_pipeline()) == golden.read_text()
 
 

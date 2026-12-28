@@ -6,7 +6,8 @@ import subprocess
 
 from support.paths import ROOT
 
-GOLDEN = ("tests/artifact/test_saved_pipeline.py", "packages/comeni-report/tests/test_render.py")
+GOLDEN = ("tests/artifact/test_saved_pipeline.py", "packages/comeni-report/tests/test_render.py",
+          "packages/mendel-compiler/tests/test_emit.py")
 
 
 def test_make_fixtures_runs_every_golden_test_in_update_mode():

@@ -17,6 +17,8 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 ### comeni-core
 
+- **Container runtimes are a closed list** (`comeni_core.runtime`): docker, podman, singularity
+  and apptainer. New codes MW0114 and MW0115.
 - **Saved pipelines from earlier releases open.** A `pipeline.yml` written by Comeni 0.0.1 to 0.0.3
   (version 10) was refused with "rebuild it"; it is now upgraded as it is read, one step per schema
   version (`comeni_core.artifact.upgrade`). Nothing emitted changes. Versions older than any
@@ -46,6 +48,11 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 ### wiener-api
 
+- **Each place to run says which container runtime it has.** A cluster over SSH has a
+  **Container runtime** choice (Apptainer or Singularity on most clusters); it ran with
+  `-profile docker` before, whatever it had. AWS and Azure Batch run Docker. This machine uses
+  `WIENER_CONTAINER_PROFILE`, which now refuses a value that is not a runtime. A pipeline with no
+  profile for the place's runtime is refused before launch (MW0115).
 - **An upload whose `pipeline.yml` cannot be read is refused** (MW0114) instead of running with
   an empty run sheet and no check that its files are the saved ones. Files from earlier
   releases are upgraded first.
@@ -71,6 +78,12 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 - **Registry v0.9.3**: each type declares its file endings, so a `.gff3` annotation and index files
   are offered as references.
+
+### mendel-compiler
+
+- **Every pipeline declares a profile for each container runtime**, `podman` and `apptainer`
+  added beside `docker` and `singularity`. This changes `nextflow.config`, and so the recorded
+  digests, of pipelines built from now on.
 
 ## [0.0.5] - 2026-12-26
 

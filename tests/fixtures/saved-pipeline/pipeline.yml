@@ -876,9 +876,9 @@ emitted:
   - name: modules/comeni/measure/genome_length_fai/resources/usr/bin/comeni_measure/pieces/measures/genome_length_fai/fai.py
     digest: sha256:84ca06b02950cd0e9ae063704879962755c8c2b807da2911940a9ce6da21392a
   - name: nextflow.config
-    digest: sha256:074d4c263b97a6ca9f43c53342b54526193e86ec1f351a1f04f989e8cda43cb5
+    digest: sha256:dd4545d280964225ae2b6abc8557f6fba7e6f1475e7f97c259bf6786d1857494
   from_digest: sha256:682090a3ff4393c598b197f306b00b2fe72bc0e9214a6503cac3e35f84ef93fd
-  runs: run:sha256:ad66505e93c1d989f88fdac445b849c7543fe92fec3369a19ddd832cacda6b35
+  runs: run:sha256:1f8983320c9859cd5dc890b9b7274b198e58d188794352ded4b69a8a3677bce7
 gate: null
 about:
   tools:

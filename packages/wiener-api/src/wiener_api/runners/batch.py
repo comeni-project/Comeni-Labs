@@ -15,6 +15,8 @@ process environment, and how to check its queue.
 from abc import abstractmethod
 from pathlib import Path
 
+from comeni_core.runtime import Runtime
+
 from wiener_api.models import Run
 from wiener_api.runners.base import Problem, Runner
 from wiener_api.runners.destination import InStore
@@ -23,6 +25,13 @@ from wiener_api.runners.store import ObjectStore
 
 class BatchRunner(Runner):
     """Tasks on a batch service, reading their inputs from an object store."""
+
+    runtimes = frozenset({Runtime.DOCKER})
+    """The batch services start containers themselves, with Docker."""
+
+    @property
+    def runtime(self) -> Runtime:
+        return Runtime.DOCKER
 
     def __init__(self, name: str, label: str, store: ObjectStore):
         super().__init__(name, label)

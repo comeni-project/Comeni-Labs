@@ -4394,3 +4394,16 @@ MW0114:
     pipeline: the run sheet came out empty and the check was skipped. Files from earlier
     releases are upgraded as they are read; what still cannot be read is refused at upload.
 
+MW0115:
+  emitted_by: wiener-api
+  concern: storage
+  says: "the pipeline has no profile for the container runtime this place uses — refused"
+  fires_on: [run]
+  refuses: true
+  fix: |
+    Save the pipeline again from Mendel and run that: pipelines built now declare every runtime
+    a place can use. Or choose a place whose runtime the pipeline declares.
+  explanation: |
+    A place to run says what runs its containers (docker, podman, singularity, apptainer), and
+    Wiener asks Nextflow for that profile. A pipeline built before a runtime was emitted has no
+    profile for it, and Nextflow would stop at launch with a message about its own config.
