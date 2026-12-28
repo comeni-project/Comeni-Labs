@@ -181,3 +181,110 @@ def test_repository_is_where_the_intent_query_would_live():
     """The rule is about *where*, and the scan in `tests/test_tenancy.py` is what holds it. This
     names the rule so a reader adding `intents_of()` puts it in the right file."""
     assert hasattr(repository, "run"), "the repository is still the one place queries live"
+
+
+# ── reaching the worker that owns the run (audit 5, item 1) ────────────────────────────────
+
+
+@pytest.fixture
+def workers(monkeypatch):
+    """Workers that are present, by host, and the control jobs asked of each. `ask` stands in
+    for the queue: the job itself is `verbs.cancel`, run where `pid_host` is that worker."""
+    from wiener_api import jobs
+    from wiener_api.services import control
+
+    here: dict[str, bool | None] = {}
+    asked: list[tuple[str, str, tuple]] = []
+
+    async def _present(host):
+        return here.get(host, False)
+
+    async def _ask(name, *args, queue, timeout):
+        asked.append((queue, name, args))
+        monkeypatch.setattr(os, "uname", lambda: os.uname_result(("", queue.rsplit(":", 1)[1],
+                                                                  "", "", "")))
+        return list(verbs.cancel(args[0], who=args[1], why=args[2]))
+
+    monkeypatch.setattr(control, "present", _present)
+    monkeypatch.setattr(jobs, "ask", _ask)
+    return here, asked
+
+
+def test_a_started_run_cancels_when_the_api_runs_on_another_host(client, session, workers):
+    """The API and the worker are separate containers with separate hostnames and process
+    namespaces, so the API refused every started run (audit 5). The worker that launched it
+    now does the cancelling."""
+    here, asked = workers
+    here["worker-a"] = True
+    row = _run(session, pid=999_999, pid_started_at=1.0, pid_host="worker-a")
+    got = client.post(f"/api/runs/{row.id}/cancel", json={"why": "wrong data"})
+    assert got.status_code == 200, got.text
+    assert got.json()["outcome"] == verbs.Outcome.ALREADY_GONE
+    assert asked and asked[0][:2] == ("wiener:control:worker-a", "cancel_job")
+
+
+def test_a_cancel_goes_to_the_queue_of_the_runs_host(client, session, workers):
+    here, asked = workers
+    here.update({"worker-a": True, "worker-b": True})
+    row = _run(session, pid=999_999, pid_started_at=1.0, pid_host="worker-b")
+    client.post(f"/api/runs/{row.id}/cancel", json={"why": ""})
+    assert [queue for queue, _, _ in asked] == ["wiener:control:worker-b"]
+
+
+def test_a_run_whose_worker_is_gone_is_recorded_cancelled_without_a_signal(client, session,
+                                                                          workers):
+    """The head process lived in that worker's container; with the worker gone, so is it."""
+    _, asked = workers
+    row = _run(session, pid=999_999, pid_started_at=1.0, pid_host="worker-gone")
+    got = client.post(f"/api/runs/{row.id}/cancel", json={"why": ""})
+    assert got.status_code == 200, got.text
+    assert got.json()["outcome"] == verbs.Outcome.ALREADY_GONE
+    assert asked == []
+    session.expire_all()
+    assert repository.run(session, settings.lab_id, row.id).phase == "cancelled"
+
+
+def test_cancel_refuses_when_redis_cannot_say_where_the_worker_is(client, session, workers):
+    here, _ = workers
+    here["worker-a"] = None
+    row = _run(session, pid=999_999, pid_started_at=1.0, pid_host="worker-a")
+    got = client.post(f"/api/runs/{row.id}/cancel", json={"why": ""})
+    assert got.status_code == 409
+    assert "cannot reach" in got.json()["detail"]
+
+
+def test_the_control_worker_listens_on_its_hosts_queue_and_tries_once(monkeypatch):
+    from wiener_api import worker
+    from wiener_api.services import control
+
+    monkeypatch.setattr(control, "host", lambda: "worker-a")
+    built = worker.control_worker(redis=object())
+    assert built.queue_name == "wiener:control:worker-a"
+    assert [f.name for f in built.functions.values() if f.name != "cron:announce_job"] == [
+        "cancel_job"]
+    assert built.functions["cancel_job"].max_tries == 1
+
+
+def test_a_worker_says_it_is_present_and_the_api_hears_it(monkeypatch):
+    import asyncio
+
+    from fakeredis import FakeAsyncRedis
+    from wiener_api import jobs
+    from wiener_api.services import control
+
+    redis = FakeAsyncRedis()
+    monkeypatch.setattr(control, "host", lambda: "worker-a")
+
+    async def _pool():
+        return redis
+
+    monkeypatch.setattr(jobs, "pool", _pool)
+
+    async def _story():
+        before = await control.present("worker-a")
+        await control.announce(redis)
+        return before, await control.present("worker-a"), await redis.ttl("wiener:worker:worker-a")
+
+    before, after, ttl = asyncio.run(_story())
+    assert (before, after) == (False, True)
+    assert 0 < ttl <= control.PRESENT_FOR_SECONDS
