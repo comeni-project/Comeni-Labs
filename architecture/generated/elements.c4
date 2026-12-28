@@ -215,7 +215,7 @@ model {
             color shared
           }
           metadata {
-            modules 'comeni_core.diagnostics, comeni_core.yaml_strict'
+            modules 'comeni_core.diagnostics, comeni_core.env_names, comeni_core.yaml_strict'
           }
         }
       }
@@ -1165,7 +1165,7 @@ model {
             color mendel
           }
           metadata {
-            modules 'mendel_api.db, mendel_api.models, mendel_api.shapes, mendel_api.services.decision_migration'
+            modules 'mendel_api.db, mendel_api.models, mendel_api.shapes'
           }
         }
         migrations = component 'Frozen migration data' {

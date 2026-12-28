@@ -122,7 +122,7 @@ components:
   persistence:
     title: Persistence
     description: The database session and the tables Mendel keeps.
-    modules: [mendel_api.db, mendel_api.models, mendel_api.shapes, mendel_api.services.decision_migration]
+    modules: [mendel_api.db, mendel_api.models, mendel_api.shapes]
     crosscutting: true
   migrations:
     title: Frozen migration data
