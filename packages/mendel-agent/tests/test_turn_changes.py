@@ -245,3 +245,37 @@ def test_a_fact_the_agent_recorded_is_listed_with_its_value_and_can_be_taken_bac
     changes.restore(draft, [fact["revision"]], start, who="ana")
     after = [f for f in decisions.read(draft).facts if f.subject == "read_length"]
     assert [f.value for f in after] == [f.value for f in before], "as it stood before the turn"
+
+
+# ── undo carries every decision field (audit 5) ──────────────────────────────────────────
+
+PROVENANCE = {"id", "draft_id", "subject_id", "seq", "at", "who", "actor_kind", "action",
+              "because", "heard", "heard_seq", "proposal_id", "turn_id", "legacy"}
+"""Who made a revision, when and why: never carried by an undo, which is the person's own."""
+
+
+def test_every_column_of_an_undoable_decision_is_carried_or_named_provenance():
+    """A column added to a revision and to neither list is lost by every undo, which is how a
+    want's order was (audit 5)."""
+    families = {family: decisions._FAMILIES[family] for family in decisions._REVOCABLE}
+    assert families
+    for family, (_subject, revision) in families.items():
+        columns = {c.name for c in revision.__table__.columns}
+        assert columns - PROVENANCE == set(decisions._REVOCABLE[family]), family
+
+
+def test_undoing_an_ai_change_to_a_want_keeps_its_order(clean):
+    from mendel_api.decision_models import PipelineWant, PipelineWantRevision
+
+    draft = _draft()
+    with session_scope() as db:
+        want = db.query(PipelineWant).filter_by(draft_id=draft).first()
+        type_id = want.subject_key
+        db.get(PipelineWantRevision, want.current_id).states_order = 0
+    start = _seq(draft)
+    decisions.require_states(draft, type_id, [], who=AGENT, actor_kind="model")
+    [change] = decisions.changes_since(draft, start, who=AGENT)
+    changes.restore(draft, [change["revision"]], start, who="ana")
+    with session_scope() as db:
+        want = db.query(PipelineWant).filter_by(draft_id=draft, subject_key=type_id).one()
+        assert db.get(PipelineWantRevision, want.current_id).states_order == 0

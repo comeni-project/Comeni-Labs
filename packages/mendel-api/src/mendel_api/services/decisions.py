@@ -749,7 +749,7 @@ def history(draft_id, subject):
 
 _FIELDS = {
     "input": ("type_id", "name", "states", "present", "origin", "units", "table"),
-    "want": ("type_id", "states", "present"),
+    "want": ("type_id", "states", "present", "states_order"),
     "producer": ("type_id", "states", "contract"),
     "parameter": ("name", "value"),
     "role": ("role", "absent"),
