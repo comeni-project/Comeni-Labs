@@ -13,7 +13,6 @@ import logging
 import os
 import pathlib
 import pty
-import re
 import shutil
 import socket
 import struct
@@ -25,7 +24,6 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
-from comeni_core.artifact import bundle
 from comeni_core.data.params import Pattern, Staged, StagedSample, shape_of
 from comeni_core.data.placement import (
     Cloud,
@@ -352,19 +350,6 @@ def _checked_pipeline(run: Run) -> None:
         raise Stopped(coded("MW0109", "the pipeline's files changed here after it was sent"))
 
 
-def offers_runtime(run: Run, runner: Runner) -> None:
-    """The pipeline declares a profile for the place's container runtime. One built before that
-    runtime was emitted does not, and Nextflow would stop at launch in its own words (audit 5)."""
-    config = settings.artifact_root / run.artifact_id / bundle.CONFIG
-    if not config.exists():
-        return
-    text = config.read_text()
-    if "profiles {" in text and not re.search(rf"^    {runner.runtime.value} \{{", text, re.M):
-        raise Stopped(coded("MW0115", (
-            f"this pipeline has no {runner.runtime.value} profile, which {runner.label} runs "
-            f"containers with; save it again from Mendel and run that")))
-
-
 class _Ready(NamedTuple):
     argv: list[str]
     environment: dict[str, str]
@@ -385,7 +370,6 @@ def _prepared(run: Run) -> _Ready:
         runner = runner_for(run)
     except NoRunner as gone:
         raise Stopped(str(gone)) from None
-    offers_runtime(run, runner)
     stored = params_path(run.id)
     params = json.loads(stored.read_text()) if stored.exists() else {}
     manifest = Manifest.of(workdir) or Manifest()
@@ -394,7 +378,8 @@ def _prepared(run: Run) -> _Ready:
     # and a run is never launched empty or with a file it may not read (review finding 3).
     from wiener_api.services import admission
 
-    request = admission.AdmissionRequest.of(params, artifact_id=run.artifact_id, recorded=files)
+    request = admission.AdmissionRequest.of(params, artifact_id=run.artifact_id, runner=runner,
+                                            recorded=files)
     known = request.sources
     refused = admission.admit(request)
     if refused:

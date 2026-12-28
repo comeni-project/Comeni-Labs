@@ -55,9 +55,10 @@ sign-in. Your data folder is only ever read.
 ## Upgrade to a new version
 
 Each start brings the databases up to the version you are starting, and many of those steps
-cannot be undone. `make dev` and `make prod` stop the app and back up first when the database is
-running. To back up yourself, do it after pulling and before starting, which works from any
-earlier version because the backup tool arrives with the pull and nothing migrates until the
+cannot be undone. When a start would migrate a database that holds your work, `make dev` and
+`make prod` stop the app and back up first; a start that migrates nothing leaves running
+pipelines alone. To back up yourself, do it after pulling and before starting, which works from
+any earlier version because the backup tool arrives with the pull and nothing migrates until the
 app starts:
 
 ```bash

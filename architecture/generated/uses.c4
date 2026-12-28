@@ -330,7 +330,7 @@ model {
   comeni.app.wiener_api.launcher -[uses]-> comeni.app.wiener_api.runs 'imports changed, control, launcher and 5 more'
   comeni.app.wiener_api.launcher -[uses]-> comeni.app.wiener_api.settings 'imports settings'
   comeni.app.wiener_api.launcher -[uses]-> comeni.app.wiener_api.sources 'imports cloud, Sources, sources'
-  comeni.app.wiener_api.launcher -[uses]-> comeni.lib.comeni_core.artifact 'imports bundle'
+  comeni.app.wiener_api.launcher -[uses]-> comeni.lib.comeni_core.artifact 'imports bundle, declared_profiles'
   comeni.app.wiener_api.launcher -[uses]-> comeni.lib.comeni_core.data 'imports Cloud, DataFile, is_cloud and 8 more'
   comeni.app.wiener_api.launcher -[uses]-> comeni.lib.comeni_core.diagnostics 'imports coded'
   comeni.app.wiener_api.launcher -[uses]-> comeni.lib.wiener_core.events 'imports EventKind, RunEvent'

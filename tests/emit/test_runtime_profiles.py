@@ -3,9 +3,8 @@
 Wiener names two profiles per run, the place's executor and its container runtime; the emitted
 `nextflow.config` must declare both, or the run fails at launch with Nextflow's own message."""
 
-import re
-
 import yaml
+from comeni_core.artifact.bundle import declared_profiles
 from comeni_core.artifact.pipeline import Pipeline
 from comeni_core.runtime import Runtime
 from mendel_compiler.emit import emit_config
@@ -15,10 +14,9 @@ from wiener_api.runners.base import Runner
 
 
 def _profiles() -> set[str]:
+    """Read as Wiener reads them, from what the compiler emits."""
     saved = yaml.safe_load((ROOT / "tests/fixtures/saved-pipeline/pipeline.yml").read_text())
-    config = emit_config(Pipeline.model_validate(saved))
-    body = config[config.index("profiles {"):]
-    return set(re.findall(r"^    ([a-z0-9_]+) \{", body, re.M))
+    return declared_profiles(emit_config(Pipeline.model_validate(saved)))
 
 
 def test_every_runtime_is_an_emitted_profile():

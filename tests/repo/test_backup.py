@@ -33,6 +33,15 @@ def _fresh(container):
         _psql(container, f"CREATE DATABASE {name} OWNER {name}")
 
 
+def _seed(container):
+    _fresh(container)
+    for role in ("mendel", "wiener"):
+        _psql(container, "CREATE TABLE alembic_version (version_num text);"
+                         "INSERT INTO alembic_version VALUES ('abc123');"
+                         "CREATE TABLE thing (id serial primary key, said text);"
+                         "INSERT INTO thing (said) VALUES ('one'), ('two');", role, role)
+
+
 @pytest.fixture(scope="module")
 def database():
     if shutil.which("docker") is None:
@@ -49,12 +58,7 @@ def database():
         time.sleep(1)
         for role in ("mendel", "wiener"):
             _psql(name, f"CREATE ROLE {role} LOGIN")
-        _fresh(name)
-        for role in ("mendel", "wiener"):
-            _psql(name, "CREATE TABLE alembic_version (version_num text);"
-                        "INSERT INTO alembic_version VALUES ('abc123');"
-                        "CREATE TABLE thing (id serial primary key, said text);"
-                        "INSERT INTO thing (said) VALUES ('one'), ('two');", role, role)
+        _seed(name)
         yield name
     finally:
         subprocess.run(["docker", "rm", "-f", name], capture_output=True)
@@ -106,3 +110,21 @@ def test_retention_touches_only_this_tools_backups(database, tmp_path):
     assert len([p for p in tmp_path.iterdir() if tool.NAMED.fullmatch(p.name)]) == 1
     with pytest.raises(ValueError):
         tool.backup(database, tmp_path, keep=0)
+
+
+def test_the_code_has_one_newest_migration_per_database():
+    tool = _tool()
+    for versions in tool.MIGRATIONS.values():
+        assert len(tool.code_heads(versions)) == 1
+
+
+def test_only_a_database_behind_the_code_is_pending(database):
+    """A restart that migrates nothing stops nothing and backs nothing up (review of audit 5):
+    stopping the worker kills every running pipeline."""
+    tool = _tool()
+    _seed(database)
+    assert tool.pending(database) is True  # the test databases say 'abc123'
+    for name in ("mendel", "wiener"):
+        [head] = tool.code_heads(tool.MIGRATIONS[name])
+        _psql(database, f"UPDATE alembic_version SET version_num = '{head}'", name, name)
+    assert tool.pending(database) is False

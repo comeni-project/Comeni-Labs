@@ -404,8 +404,8 @@ WIENER_ENV = ReadOnlyHere(why="Wiener reads this from its own .env")
 CONTAINER_RUNTIME = _reported(
     "running.runtime",
     "Container runtime",
-    "What runs each step's container here: docker, podman, singularity or apptainer. "
-    "WIENER_CONTAINER_PROFILE.",
+    "What runs each step's container here: " + ", ".join(r.value for r in Runtime)
+    + ". WIENER_CONTAINER_PROFILE.",
     WIENER_ENV,
 )
 LOST_AFTER = _reported(

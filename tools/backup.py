@@ -2,10 +2,13 @@
 """Back up Comeni's databases before migrating them, and restore one (audit 5).
 
 Every start of the stack runs `alembic upgrade head`, and many migrations cannot be undone, so
-`make dev` and `make prod` call `backup` first when the database is running. A backup is a
-directory holding a `pg_dump` archive per database and a manifest with each archive's digest and
-the migration it was taken at. Archives hold the application's data, sample-derived facts among
-it: the directory is private (0700, files 0600) and is kept outside the repository's tracked tree.
+`make dev` and `make prod` call `before-upgrade` first: when a database holds data at a migration
+the code has moved past, it stops the app's writers and backs up. Otherwise it does nothing, so a
+restart for anything else leaves running pipelines alone and does not push out older backups.
+A backup is a directory holding a `pg_dump` archive per database and a manifest with each
+archive's digest and the migration it was taken at. Archives hold the application's data,
+sample-derived facts among it: the directory is private (0700, files 0600) and is kept outside
+the repository's tracked tree.
 
     python3 tools/backup.py backup  [--container comeni-db] [--into DIR] [--keep 3]
     python3 tools/backup.py restore DIR [--container comeni-db]
@@ -86,6 +89,32 @@ def _dumped(container: str, database: str, archive: Path, tries: int = 3) -> dic
                        f"(make dev-down) and back up again")
 
 
+MIGRATIONS = {database: ROOT / "packages" / f"{database}-api" / "migrations" / "versions"
+              for database in DATABASES}
+_ASSIGNED = re.compile(r"^(revision|down_revision)\b[^=]*=\s*(.+)$", re.M)
+
+
+def code_heads(versions: Path) -> set[str]:
+    """The newest migrations in the code: revisions no other revision comes after. Read from
+    the files, so this needs no installed application."""
+    made, after = set(), set()
+    for script in versions.glob("*.py"):
+        for name, value in _ASSIGNED.findall(script.read_text()):
+            ids = set(re.findall(r"['\"]([0-9a-z_]+)['\"]", value))
+            (made if name == "revision" else after).update(ids)
+    return made - after
+
+
+def pending(container: str) -> bool:
+    """Whether starting this code would migrate a database that has data: a database at a
+    migration the code has moved past. A fresh database has nothing to lose."""
+    for database in DATABASES:
+        head = _head(container, database)
+        if head is not None and head not in code_heads(MIGRATIONS[database]):
+            return True
+    return False
+
+
 def backup(container: str, into: Path, keep: int = 3) -> Path:
     """A new backup directory under `into`; the oldest of this tool's beyond `keep` removed."""
     if keep < 1:
@@ -149,10 +178,28 @@ def main(argv: list[str]) -> int:
     taking.add_argument("--keep", type=int, default=3)
     taking.add_argument("--if-running", action="store_true",
                         help="do nothing when the database container is not running")
+    before = sub.add_parser("before-upgrade",
+                            help="when a migration is pending: run the given stop command, "
+                                 "then back up")
+    before.add_argument("--container",
+                        default=os.environ.get("DB_CONTAINER_NAME", "comeni-db"))
+    before.add_argument("--into", type=Path,
+                        default=Path(os.environ.get("COMENI_BACKUP_DIR", DEFAULT_INTO)))
+    before.add_argument("stop", nargs=argparse.REMAINDER,
+                        help="the command that stops the app's writers, after --")
     putting = sub.add_parser("restore")
     putting.add_argument("directory", type=Path)
     putting.add_argument("--container", default=os.environ.get("DB_CONTAINER_NAME", "comeni-db"))
     args = parser.parse_args(argv)
+    if args.verb == "before-upgrade":
+        if not running(args.container) or not pending(args.container):
+            print("No migration pending; not backed up.")
+            return 0
+        stop = [part for part in args.stop if part != "--"]
+        if stop:
+            subprocess.run(stop, check=True)
+        print(f"A migration is pending. Backed up to {backup(args.container, args.into)}")
+        return 0
     if args.verb == "backup":
         if args.if_running and not running(args.container):
             print("No running database to back up.")

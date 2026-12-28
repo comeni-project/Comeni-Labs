@@ -55,17 +55,23 @@ def test_the_cloud_runs_docker_whatever_this_machine_uses(monkeypatch):
     assert "runtime" in KINDS["ssh"].fields
 
 
-def test_a_pipeline_without_the_runtime_asked_for_is_refused_before_launch(a_run, monkeypatch):
-    """A pipeline built before `apptainer` was emitted has no profile for it; Nextflow would
-    fail at launch with its own words. It is refused first, saying what to do."""
-    from wiener_api.services import launcher
+def test_a_pipeline_without_the_runtime_asked_for_is_refused_before_it_is_queued(a_run):
+    """A pipeline built before `apptainer` was emitted has no profile for it. It is refused by
+    admission, which the start dialog, the pre-flight check and the launch all ask, whatever the
+    config's layout (review of audit 5)."""
+    from wiener_api.services import admission
 
     held = settings.artifact_root / a_run.artifact_id
     held.mkdir(parents=True, exist_ok=True)
-    (held / "nextflow.config").write_text("profiles {\n    docker {\n    }\n}\n")
-    with pytest.raises(launcher.Stopped, match="MW0115.*apptainer"):
-        launcher.offers_runtime(a_run, _ssh(runtime="apptainer"))
-    launcher.offers_runtime(a_run, _ssh(runtime="docker"))
+    (held / "nextflow.config").write_text("profiles {\n  docker {\n  }\n  test { }\n}\n")
+
+    def refused(runtime):
+        request = admission.AdmissionRequest.of({}, artifact_id=a_run.artifact_id,
+                                                runner=_ssh(runtime=runtime))
+        return [r.code for r in admission.admit(request) if r.code == "MW0115"]
+
+    assert refused("apptainer") == ["MW0115"]
+    assert refused("docker") == []
 
 
 def test_a_cloud_run_is_launched_with_docker_whatever_this_machine_uses(a_run, monkeypatch):
