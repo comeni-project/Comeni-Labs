@@ -291,6 +291,7 @@ decline to curate one.
 | `MW0111` | a run could not be started |
 | `MW0112` | Nextflow stopped without saying how the run ended |
 | `MW0113` | a run names a file Comeni cannot place |
+| `MW0114` | an uploaded bundle's `pipeline.yml` cannot be read — refused |
 
 ## Wiener — what may enter
 

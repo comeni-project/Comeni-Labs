@@ -4365,6 +4365,21 @@ MW0112:
     seconds, it died first: the config could not be read, the cluster could not be reached, or it was
     killed. Until 0.0.5 such a run read *launching* for good. At exit 0 after a start, Nextflow
     finished and only its report of how was lost (the connection to Wiener dropped).
+MW0114:
+  emitted_by: wiener-api
+  concern: storage
+  says: "an uploaded bundle's `pipeline.yml` cannot be read — refused"
+  fires_on: [run]
+  refuses: true
+  fix: |
+    Save the pipeline again from Mendel and send that bundle. A file from a newer Mendel needs
+    this Wiener upgraded; a file older than any release is rebuilt (MD0207).
+  explanation: |
+    Wiener reads a bundle's `pipeline.yml` to build the run sheet and to check that the files
+    are the ones the pipeline was saved with (MW0109). A file it could not read was taken as no
+    pipeline: the run sheet came out empty and the check was skipped. Files from earlier
+    releases are upgraded as they are read; what still cannot be read is refused at upload.
+
 MW0113:
   emitted_by: wiener-api
   concern: storage

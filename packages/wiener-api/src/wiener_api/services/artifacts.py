@@ -16,6 +16,7 @@ from comeni_core import yaml_strict
 from comeni_core.artifact.bundle import CONFIG, Bundle
 from comeni_core.artifact.pipeline import Pipeline
 from comeni_core.diagnostics import coded
+from pydantic import ValidationError
 
 from wiener_api.settings import settings
 
@@ -78,7 +79,7 @@ def run_identity(artifact_id: str) -> str:
     names none, such as a tool's test or a pipeline from before 0.0.5, is taken as it is."""
     root = settings.artifact_root / artifact_id
     held = Bundle.in_directory(root)
-    pipeline = pipeline_of(artifact_id)
+    pipeline = readable_pipeline(artifact_id)
     said = pipeline.emitted.runs if pipeline is not None and pipeline.emitted is not None else None
     if said is not None and said != held.identity:
         raise Altered(coded("MW0109", "the workflow or a tool's code was changed after this "
@@ -98,6 +99,26 @@ def pipeline_path(artifact_id: str) -> Path:
 def pipeline_text(artifact_id: str) -> str:
     """The artifact's `pipeline.yml`, verbatim, for a report to attach."""
     return pipeline_path(artifact_id).read_text()
+
+
+def readable_pipeline(artifact_id: str) -> Pipeline | None:
+    """The artifact's pipeline at upload: `None` only when it has no `pipeline.yml`; one that
+    cannot be read even after upgrading is refused (`MW0114`), naming fields, never values.
+    It was read as no pipeline, so its run sheet came out empty and the drift check was skipped
+    (audit 5)."""
+    path = pipeline_path(artifact_id)
+    if not path.exists():
+        return None
+    try:
+        return Pipeline.model_validate(yaml_strict.load(path))
+    except ValidationError as unreadable:
+        said = "; ".join(
+            str(error["ctx"]["error"]) if "MD0207" in str(error.get("ctx", {}).get("error", ""))
+            else f"{'.'.join(map(str, error['loc'])) or 'the file'}: {error['msg']}"
+            for error in unreadable.errors(include_input=False, include_url=False))
+    except Exception as unreadable:  # noqa: BLE001 — YAML that does not parse at all
+        said = type(unreadable).__name__
+    raise ValueError(coded("MW0114", f"this bundle's pipeline.yml cannot be read: {said}"))
 
 
 def pipeline_of(artifact_id: str) -> Pipeline | None:
