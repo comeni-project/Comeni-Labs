@@ -141,11 +141,19 @@ async def keep_present(redis, every: float = 60) -> None:
         await asyncio.sleep(every)
 
 
+async def stop_containers_job(ctx: dict, run_id: str) -> int:
+    """A run whose worker is gone: its steps' containers, on this host, stopped."""
+    from wiener_api.services import containers
+
+    return await asyncio.to_thread(containers.stop_for, run_id)
+
+
 def control_worker(redis) -> Worker:
     """The worker for verbs on this host's runs: its own queue, so a cancel never waits behind a
     launch that is uploading for days, and one try, since a verb is asked for once."""
     return Worker(
-        functions=[func(cancel_job, max_tries=1, timeout=60, keep_result=120)],
+        functions=[func(cancel_job, max_tries=1, timeout=60, keep_result=120),
+                   func(stop_containers_job, max_tries=1, timeout=120, keep_result=0)],
         queue_name=control.queue_of(control.host()),
         redis_pool=redis, handle_signals=False, max_jobs=4, max_tries=1,
     )

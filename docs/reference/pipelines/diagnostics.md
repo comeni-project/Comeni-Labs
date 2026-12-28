@@ -293,6 +293,7 @@ decline to curate one.
 | `MW0113` | a run names a file Comeni cannot place |
 | `MW0114` | an uploaded bundle's `pipeline.yml` cannot be read — refused |
 | `MW0115` | the pipeline has no profile for the container runtime this place uses — refused |
+| `MW0116` | the run service restarted while a run ran here, so the run was ended and its steps stopped |
 
 ## Wiener — what may enter
 

@@ -47,3 +47,25 @@ def test_require_nextflow_turns_only_a_nextflow_skip_into_a_failure():
     assert nextflow_skip_fails("nextflow not installed", required)
     assert not nextflow_skip_fails("no database", required)
     assert not nextflow_skip_fails("needs Nextflow", {})
+
+
+def test_the_hook_turns_a_real_skip_into_a_failure(tmp_path):
+    """The wiring, not only the rule: a test that skips for want of Nextflow fails under the
+    switch and skips without it (review of audit 5, M6)."""
+    import os
+    import subprocess
+    import sys
+
+    (tmp_path / "test_needs.py").write_text(
+        "import pytest\n\ndef test_x():\n    pytest.skip('needs Nextflow')\n")
+
+    def outcome(**env):
+        done = subprocess.run(
+            [sys.executable, "-m", "pytest", "-q", "-p", "support.pytest_bootstrap",
+             "-p", "no:cacheprovider", "-o", "addopts=", str(tmp_path / "test_needs.py")],
+            cwd=tmp_path, capture_output=True, text=True, timeout=120,
+            env={**os.environ, "PYTHONPATH": str(ROOT / "tests"), **env})
+        return done.returncode, done.stdout
+
+    assert outcome(COMENI_REQUIRE_NEXTFLOW="1")[0] == 1
+    assert outcome(COMENI_REQUIRE_NEXTFLOW="")[0] == 0

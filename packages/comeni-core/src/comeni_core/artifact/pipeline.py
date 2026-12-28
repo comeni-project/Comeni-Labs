@@ -6,9 +6,9 @@ These records give the compiler the details needed to emit Nextflow without
 reading the registry. Pipeline.of() delegates construction to materialise.py.
 
 Validators check local values and consistency across the artifact. Loading
-upgrades a file from an earlier release first (`artifact.upgrade`). Replay helpers carry edited
-parameter answers into upgrades; content_digest() links the artifact to its
-recorded generated files.
+brings a file from an earlier schema to this one first (`artifact.upgrade`).
+Replay helpers carry edited parameter answers into `mendel upgrade`;
+content_digest() links the artifact to its recorded generated files.
 
 Complexity: this module uses expected O(n) record scans and indexed lookups,
 where n includes steps, settings, channels, connections, and decisions.

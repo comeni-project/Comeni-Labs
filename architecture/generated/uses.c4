@@ -327,7 +327,7 @@ model {
   comeni.app.wiener_api.launcher -[uses]-> comeni.app.wiener_api.persistence 'imports db, main, repository and 1 more'
   comeni.app.wiener_api.launcher -[uses]-> comeni.app.wiener_api.retention 'imports control, launcher, projection and 3 more'
   comeni.app.wiener_api.launcher -[uses]-> comeni.app.wiener_api.runners 'imports Configured, Homecoming, LocalRunner and 3 more'
-  comeni.app.wiener_api.launcher -[uses]-> comeni.app.wiener_api.runs 'imports changed, control, launcher and 5 more'
+  comeni.app.wiener_api.launcher -[uses]-> comeni.app.wiener_api.runs 'imports changed, containers, control and 8 more'
   comeni.app.wiener_api.launcher -[uses]-> comeni.app.wiener_api.settings 'imports settings'
   comeni.app.wiener_api.launcher -[uses]-> comeni.app.wiener_api.sources 'imports cloud, Sources, sources'
   comeni.app.wiener_api.launcher -[uses]-> comeni.lib.comeni_core.artifact 'imports bundle, declared_profiles'

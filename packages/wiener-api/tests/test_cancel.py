@@ -260,7 +260,7 @@ def test_the_control_worker_listens_on_its_hosts_queue_and_tries_once(monkeypatc
     monkeypatch.setattr(control, "host", lambda: "worker-a")
     built = worker.control_worker(redis=object())
     assert built.queue_name == "wiener:control:worker-a"
-    assert list(built.functions) == ["cancel_job"]
+    assert list(built.functions) == ["cancel_job", "stop_containers_job"]
     assert built.functions["cancel_job"].max_tries == 1
 
 
@@ -344,3 +344,25 @@ def test_a_refused_event_does_not_repeat_its_values(ingest_client, a_run, caplog
             "trace": {"task_id": 1, "status": "VAPOURISED", "name": "SAMPLE_PATIENT_7"}})
     assert got.status_code == 422
     assert "SAMPLE_PATIENT_7" not in got.text and "SAMPLE_PATIENT_7" not in caplog.text
+
+
+def test_a_gone_workers_run_has_its_steps_stopped_by_a_present_worker(client, session, workers,
+                                                                     monkeypatch):
+    """The head died with its worker; its steps' containers did not (0.0.6's open question)."""
+    from wiener_api import jobs
+    from wiener_api.services import control
+
+    sent: list[tuple] = []
+
+    async def _enqueue(name, *args, queue=None):
+        sent.append((name, args, queue))
+
+    async def _someone():
+        return "worker-b"
+
+    monkeypatch.setattr(jobs, "enqueue", _enqueue)
+    monkeypatch.setattr(control, "someone_present", _someone)
+    row = _run(session, pid=999_999, pid_started_at=1.0, pid_host="worker-gone")
+    got = client.post(f"/api/runs/{row.id}/cancel", json={"why": ""})
+    assert got.status_code == 200, got.text
+    assert sent == [("stop_containers_job", (row.id,), "wiener:control:worker-b")]

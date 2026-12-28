@@ -5,7 +5,7 @@ retain their domain-specific types during serialization and replay.
 """
 
 from enum import StrEnum
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -114,17 +114,17 @@ class _Decided(BaseModel):
     # **Who answered, and with what: one owner** (audit 5). Three readers had three rules, and a
     # kind with no overrides (`FactDecision`) crashed the ones that read the field directly.
     @property
-    def person_answer(self):
+    def person_answer(self) -> Any:
         """A person's answer, or `None`; kinds that take no override have none."""
         return getattr(self, "human_override", None)
 
     @property
-    def model_answer(self):
+    def model_answer(self) -> Any:
         """The model's answer, or `None`."""
         return getattr(self, "model_override", None)
 
     @property
-    def answer(self):
+    def answer(self) -> Any:
         """The value in force: a person's, else the model's, else the resolver's."""
         if self.person_answer is not None:
             return self.person_answer

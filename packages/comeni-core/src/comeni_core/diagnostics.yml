@@ -4407,3 +4407,16 @@ MW0115:
     A place to run says what runs its containers (docker, podman, singularity, apptainer), and
     Wiener asks Nextflow for that profile. A pipeline built before a runtime was emitted has no
     profile for it, and Nextflow would stop at launch with a message about its own config.
+
+MW0116:
+  emitted_by: wiener-api
+  concern: storage
+  says: "the run service restarted while a run ran here, so the run was ended and its steps stopped"
+  fires_on: [run]
+  refuses: false
+  fix: |
+    Run it again. Restart the run service when no run is running, or after the runs end.
+  explanation: |
+    A run's head process (Nextflow) lives in the worker's container. When the worker restarts, the
+    head dies and the run cannot finish; its steps' containers would go on using the machine.
+    The worker ends such runs when it starts and stops their steps' containers.

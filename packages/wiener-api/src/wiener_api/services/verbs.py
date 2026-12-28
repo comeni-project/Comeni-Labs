@@ -76,7 +76,9 @@ def cancel(run_id: str, *, who: str, why: str = "", gone: bool = False) -> tuple
         # **The host.** `wiener.md` §12.1: a worker that did not spawn this run has no process
         # to signal, and a pid that exists *here* belongs to somebody else entirely.
         # `control.cancel` sends the verb to the run's own worker; this stays as the guard.
-        here = os.uname().nodename
+        from wiener_api.services.control import host
+
+        here = host()
         if run.pid_host and run.pid_host != here and not gone:
             raise Refused(
                 f"this run was launched on {run.pid_host} and this is {here}; "

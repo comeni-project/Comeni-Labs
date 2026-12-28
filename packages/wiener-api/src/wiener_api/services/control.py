@@ -46,6 +46,17 @@ async def forget(redis) -> None:
         await redis.delete(_presence_key(host()))
 
 
+async def someone_present() -> str | None:
+    """A worker that is here, any of them, or `None`: every worker on this host holds its
+    Docker socket, so any can stop a run's containers."""
+    try:
+        keys = await (await jobs.pool()).keys(_presence_key("*"))
+    except Exception:  # noqa: BLE001 — nobody to ask is an answer
+        return None
+    hosts = sorted(k.decode() if isinstance(k, bytes) else k for k in keys)
+    return hosts[0].removeprefix(_presence_key("")) if hosts else None
+
+
 async def present(at: str) -> bool | None:
     """Whether the worker on this host is present. `None` when Redis cannot say."""
     try:
@@ -67,7 +78,11 @@ async def cancel(run_id: str, *, who: str, why: str) -> tuple[str, str]:
             f"cannot reach the worker that started this run ({owner}) to know whether it is "
             f"still there; try again in a minute")
     if not here:
-        return await asyncio.to_thread(verbs.cancel, run_id, who=who, why=why, gone=True)
+        cancelled = await asyncio.to_thread(verbs.cancel, run_id, who=who, why=why, gone=True)
+        # Its head died with that worker; its steps' containers did not.
+        if (other := await someone_present()) is not None:
+            await jobs.enqueue("stop_containers_job", run_id, queue=queue_of(other))
+        return cancelled
     try:
         outcome, message = await jobs.ask("cancel_job", run_id, who, why, queue=queue_of(owner),
                                           timeout=ANSWER_WITHIN_SECONDS)
