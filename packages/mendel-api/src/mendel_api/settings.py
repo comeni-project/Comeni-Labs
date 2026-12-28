@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
+from comeni_core.env_names import misspelled
 from pydantic import AliasChoices, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -150,7 +151,18 @@ class Settings(BaseSettings):
         """
         shared = os.environ.get("COMENI_AI_MAX_CONCURRENT_JOBS", "").strip()
         if shared:
-            object.__setattr__(self, "ai_max_jobs", int(shared))
+            try:
+                object.__setattr__(self, "ai_max_jobs", int(shared))
+            except ValueError:
+                raise ValueError(f"COMENI_AI_MAX_CONCURRENT_JOBS must be a whole number, "
+                                 f"not {shared!r}") from None
+        return self
+
+    @model_validator(mode="after")
+    def _name_a_misspelling(self) -> "Settings":
+        """A prefixed variable close to a setting and not one is named, not ignored (audit 5)."""
+        for sentence in misspelled("MENDEL_", type(self).model_fields, os.environ):
+            logging.getLogger(__name__).warning(sentence)
         return self
 
 

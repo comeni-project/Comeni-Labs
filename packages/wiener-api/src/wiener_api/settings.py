@@ -1,7 +1,11 @@
 """Env-driven config. Prefix `WIENER_`, so nothing here can collide with `MENDEL_`."""
 
+import logging
+import os
 from pathlib import Path
 
+from comeni_core.env_names import misspelled
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -70,6 +74,13 @@ class Settings(BaseSettings):
     """How long a run's live tail outlives the run (issue 274). Postgres is the record and a
     reader pages it before it subscribes, so a finished run's tail is only for a console that
     was watching as it ended."""
+
+    @model_validator(mode="after")
+    def _name_a_misspelling(self) -> "Settings":
+        """A prefixed variable close to a setting and not one is named, not ignored (audit 5)."""
+        for sentence in misspelled("WIENER_", type(self).model_fields, os.environ):
+            logging.getLogger(__name__).warning(sentence)
+        return self
 
 
 settings = Settings()
