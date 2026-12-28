@@ -457,12 +457,13 @@ MD0207:
     A **newer** file: upgrade Mendel. Do not edit the version number down — that only moves
     the failure to somewhere less obvious than this message.
 
-    An **older** file: rebuild it. Until v0.1.0 there is no upgrade path between versions:
-    copy what it wanted and what it knew into a starter (`intent:` and `facts:` only) and run
+    An **older** file: files from released versions (10 onward, Comeni 0.0.1 and later) are
+    upgraded as they are read, so this names one older than any release. Rebuild it: copy what
+    it wanted and what it knew into a starter (`intent:` and `facts:` only) and run
     `mendel build <starter>`.
   explanation: |
-    Before v0.1.0 nobody depends on an older file, so none is carried: one format, read one
-    way.
+    An older file is upgraded one schema step at a time (`comeni_core.artifact.upgrade`) before
+    its fields are read; a version no step reaches was never released and is refused.
 
     Forward compatibility is a promise this format has not made. An older Mendel reading the
     parts of a newer file it happens to recognise would emit a pipeline missing whatever the

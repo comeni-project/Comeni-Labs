@@ -24,7 +24,10 @@ somebody can depend on. That is the same reasoning that means a code is *never r
 
 **A `SCHEMA_VERSION` bump is always `x.0.0`.** `pipeline.yml`'s version lives in `comeni-core`,
 and a file written by a newer Mendel is refused by an older one (`MD0207`). That is the
-definition of a break, and naming it here means nobody has to argue it case by case.
+definition of a break, and naming it here means nobody has to argue it case by case. The bump
+also adds its upgrade step in `comeni_core.artifact.upgrade` and a file of the old version in
+`tests/fixtures/old-pipelines/`, so files from the last release still open;
+`tests/artifact/test_upgrade.py` fails until both exist.
 
 **The bump is judged, not derived.** Nothing in the release workflow can tell a fix from a
 feature; its job is to refuse a tag that disagrees with a manifest's version, not to decide which

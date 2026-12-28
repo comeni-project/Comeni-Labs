@@ -39,8 +39,8 @@ def test_the_example_still_emits_what_it_did_before_version_7(tmp_path):
     assert (out / "main.nf").read_text() == EXAMPLE_NF.read_text()
 
 
-@pytest.mark.parametrize("version", [1, 5, 6, 7, 10])
-def test_an_older_file_is_refused_and_told_to_rebuild(version):
+@pytest.mark.parametrize("version", [1, 5, 6, 7, 9])
+def test_a_file_older_than_any_release_is_refused_and_told_to_rebuild(version):
     raw = yaml.safe_load(V11.read_text())
     raw["version"] = version
     with pytest.raises(ValidationError, match="MD0207.*Rebuild it"):

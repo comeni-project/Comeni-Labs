@@ -651,12 +651,14 @@ class Pipeline(EgressPayload):
     @model_validator(mode="before")
     @classmethod
     def _this_version_only(cls, data: object) -> object:
-        """Refuse a file written under another schema before its fields are read.
-
-        Until v0.1.0 no older version is carried (no upgraders): an older file is rebuilt from
-        its intent and facts. Checked first, so the reader gets this sentence rather than a
+        """Upgrade a file from an earlier release (`artifact.upgrade`), and refuse one no step
+        reaches before its fields are read, so the reader gets this sentence rather than a
         complaint about a field the older shape had (MD0207).
         """
+        if isinstance(data, dict):
+            from comeni_core.artifact.upgrade import upgraded
+
+            data, _ = upgraded(data)
         if isinstance(data, dict) and data.get("version", SCHEMA_VERSION) != SCHEMA_VERSION:
             version = data.get("version")
             raise ValueError(coded(
