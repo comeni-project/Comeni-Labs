@@ -491,9 +491,12 @@ def head_ended(run_id: str, code: int, within: float = LAST_EVENT_SECONDS) -> No
             break
         time.sleep(min(0.5, within))
     if not ended:
-        end(run_id, coded("MW0112", (
-            "Nextflow stopped before it finished" if started
-            else "Nextflow stopped before the pipeline started")
+        # Exit 0 after a start is Nextflow finishing; what was lost is its report of how.
+        said = ("Nextflow exited cleanly, but its report of how it ended never arrived"
+                if started and code == 0
+                else "Nextflow stopped before it finished" if started
+                else "Nextflow stopped before the pipeline started")
+        end(run_id, coded("MW0112", said
             + f" (exit {code}). The run's Console shows what it said last"))
     elif phase == RunPhase.SUCCEEDED:
         with db.session_scope() as session:

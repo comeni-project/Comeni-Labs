@@ -6,8 +6,10 @@ internet may reach just because it exists — which is the defect Plan 3A phase 
 transport over, arriving one release later in a different package.
 """
 
+import logging
 from typing import Any
 
+from comeni_core.diagnostics import coded
 from fastapi import APIRouter, Body, FastAPI, HTTPException
 
 from wiener_api import db
@@ -15,6 +17,7 @@ from wiener_api.services.projection import record
 from wiener_api.settings import settings
 
 router = APIRouter()
+log = logging.getLogger(__name__)
 
 
 @router.post("/events/{run_id}/{secret}", status_code=204)
@@ -30,7 +33,16 @@ def ingest(run_id: str, secret: str, payload: dict[str, Any] = Body(...)) -> Non
         # 404 rather than 403: a wrong secret must not confirm that the run exists.
         if row is None or row.ingest_secret != secret:
             raise HTTPException(status_code=404)
-        record(session, settings.lab_id, run_id, payload)
+        try:
+            record(session, settings.lab_id, run_id, payload)
+        except ValueError as refused:
+            # **Refused, answered and logged** (audit 5): it was an unhandled 500, and nothing
+            # said which run's events were being turned away.
+            text = str(refused)
+            if not text.startswith("MW"):
+                text = coded("MW0003", f"this event's fields are not what Nextflow sends: {text}")
+            log.warning("run %s: an event was refused: %s", run_id, text)
+            raise HTTPException(status_code=422, detail=text) from None
 
 
 def create_ingest_app() -> FastAPI:

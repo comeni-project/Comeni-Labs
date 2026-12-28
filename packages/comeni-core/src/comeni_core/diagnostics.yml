@@ -3811,6 +3811,20 @@ MW0002:
     the last line of defence. It is the line that does not depend on anybody remembering, which
     is the argument for an allowlist in the first place.
 
+MW0003:
+  emitted_by: wiener-api
+  concern: ingest
+  says: "an event's fields are not what Nextflow sends — refused"
+  fires_on: [ingest]
+  refuses: true
+  fix: |
+    Read the worker's log: it names the run and the field. A Nextflow upgrade that changed its
+    weblog shape is the usual cause; pin Nextflow to the version Comeni declares (`NEXTFLOW_RUN`).
+  explanation: |
+    The ingest endpoint admits an event of a declared kind whose fields parse; one that does not
+    is answered 422 and logged with its run, never half-recorded. Until 0.0.6 it was an
+    unhandled server error with nothing said about which run it was.
+
 MI0201:
   emitted_by: api
   concern: workflow
@@ -4348,7 +4362,8 @@ MW0112:
   explanation: |
     Nextflow reports a run's start and end. When its process ends and neither arrives within fifteen
     seconds, it died first: the config could not be read, the cluster could not be reached, or it was
-    killed. Until 0.0.5 such a run read *launching* for good.
+    killed. Until 0.0.5 such a run read *launching* for good. At exit 0 after a start, Nextflow
+    finished and only its report of how was lost (the connection to Wiener dropped).
 MW0113:
   emitted_by: wiener-api
   concern: storage
