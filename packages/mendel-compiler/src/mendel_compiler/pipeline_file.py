@@ -212,7 +212,7 @@ def stale_reasons(pipeline: Pipeline) -> list[str]:
     that fires on correct output is a check people stop reading.
     """
     answered = {
-        decision.key for decision in pipeline.decisions if decision.human_override is not None
+        decision.key for decision in pipeline.decisions if decision.by_person
     }
     stale = []
     for step in pipeline.steps:

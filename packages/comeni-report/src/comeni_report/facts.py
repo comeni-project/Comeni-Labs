@@ -214,12 +214,7 @@ def _decisions(pipeline: Pipeline) -> list[DecisionFact]:
     for record in sorted(pipeline.decisions, key=lambda d: (str(d.subject), str(d.key))):
         if str(record.key) in shown:
             continue
-        human = getattr(record, "human_override", None)
-        model = getattr(record, "model_override", None)
-        source = ValueSource.HUMAN if human is not None else (
-            ValueSource.MODEL if model is not None else ValueSource.RESOLVER)
-        answer = human if human is not None else model if model is not None else \
-            getattr(record, "chosen", None)
+        source, answer = record.source, record.answer
         # Which tool produces a type (`producer:alignment.bam`) is a step's tool choice when
         # that tool is a step here, and is listed there already.
         if record.kind == DecisionKind.PRODUCER and answer in contracts:

@@ -84,17 +84,13 @@ def _target(record, pipeline: Pipeline, registry: Registry) -> DecisionTarget | 
 
 
 def _answer(record) -> ParamValue:
-    if getattr(record, "human_override", None) is not None:
-        return record.human_override
-    if getattr(record, "model_override", None) is not None:
-        return record.model_override
-    return record.chosen
+    return record.answer
 
 
 def _reviewed(record, pipeline: Pipeline) -> bool:
     """Whether the AI gave this answer and a person reviewed the step it lands on: a setting's
     step by its key, a tool choice's by the step running the chosen tool."""
-    if getattr(record, "model_override", None) is None:
+    if record.model_answer is None:
         return False
     seen = {c.node for c in pipeline.ai_choices if c.reviewed}
     if record.kind == DecisionKind.PRODUCER:
@@ -121,7 +117,7 @@ def cases_of(pipeline: Pipeline, registry: Registry, pipeline_id: str) -> list[C
         found.append(Case(
             target=target, facts=facts, answer=_answer(record),
             reason=getattr(record, "override_reason", "") or "", pipeline=pipeline_id,
-            decision=record.key, by_person=getattr(record, "human_override", None) is not None,
+            decision=record.key, by_person=record.by_person,
             tier=int(record.tier), reviewed=_reviewed(record, pipeline)))
     return sorted(found, key=lambda c: (c.target_key, c.pipeline, c.decision))
 

@@ -48,3 +48,16 @@ def test_the_chain_reaches_the_current_version():
     """A schema bump without its step fails here, and so does a fixture of the old version."""
     assert [step.source for step in UPGRADES] == list(range(10, SCHEMA_VERSION))
     assert all((OLD / f"v{step.source}.yml").exists() for step in UPGRADES)
+
+
+def test_a_pipeline_with_a_fact_decision_goes_through_stale_reasons():
+    """The app writes fact decisions (#338); `stale_reasons` read `human_override` on each and
+    raised AttributeError, so emit, publish and upgrade crashed (audit 5)."""
+    from comeni_core.plan.decision import FactDecision
+    from mendel_compiler.pipeline_file import stale_reasons
+
+    pipeline = Pipeline.model_validate(_v10())
+    fact = FactDecision(key="star.strandedness", subject="strandedness", reason="r",
+                        resolved_by="flag-only", unknown=["strandedness"])
+    with_fact = pipeline.model_copy(update={"decisions": [*pipeline.decisions, fact]})
+    assert isinstance(stale_reasons(with_fact), list)

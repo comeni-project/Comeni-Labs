@@ -177,8 +177,7 @@ def _resolve_branches(goal: Goal, registry: Registry, rules: RuleTable,
     if not any(n.contract_id in point.outcomes for route in routes for n in route.nodes):
         # The goal never reaches the choice (final review C1): nothing to branch.
         return _resolve_route(goal, registry, rules, measurements, resolver=remembering, **args)
-    backed = {record.key: record.human_override for record in args["prior"]
-              if getattr(record, "human_override", None) is not None}
+    backed = {record.key: record.person_answer for record in args["prior"] if record.by_person}
     return _merged(point, routes, registry, measurements, goal, remembering, backed)
 
 
@@ -211,7 +210,7 @@ def _resolve_route(
     premises = build_premises(goal=goal, derivations=rules.derivations,
                               measurements=measurements)
     answered = frozenset(record.key for record in prior
-                         if getattr(record, "human_override", None) is not None)
+                         if record.by_person)
     # **The real resolver routes; settings that may be decided in the run wait.** The first
     # pass asks every question but those, so the route it makes is the one that will be
     # measured; the pass after replays its answers and either decides each waiting setting in
@@ -382,11 +381,7 @@ def _resolve_once(
     _declared_types(goal, vocabulary)
     # A56. What a *person* actually answered, keyed by decision. Built from the caller's
     # records, so a resolver claiming `HUMAN` cannot also supply the proof of it.
-    backed = {
-        record.key: record.human_override
-        for record in prior
-        if getattr(record, "human_override", None) is not None
-    }
+    backed = {record.key: record.person_answer for record in prior if record.by_person}
     # Invariant 15 was enforced in `mendel build`'s own re-route through
     # `MeasurementRegistry.profile()` — an application-layer step, which is not a property
     # of anything. `mendel upgrade` takes its goal from a bundle rather than a file, so the
