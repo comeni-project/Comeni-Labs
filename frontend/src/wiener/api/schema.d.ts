@@ -282,8 +282,9 @@ export interface paths {
          *     limit, stated rather than dressed up. **Do not read `run_intent.who` as an identity until
          *     something authenticates one.**
          *
-         *     A refusal is a `409` and its message is a sentence somebody can act on — *this run is
-         *     already succeeded*, not *cannot cancel*.
+         *     **Where it runs** is `control.cancel`: a started run is cancelled by the worker that holds
+         *     its process (audit 5). A refusal is a `409` and its message is a sentence somebody can act
+         *     on — *this run is already succeeded*, not *cannot cancel*.
          */
         post: operations["cancelRun"];
         delete?: never;

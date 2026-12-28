@@ -1,6 +1,6 @@
 [project]
 name = "mendel-resolver"
-version = "0.0.5"
+version = "0.0.6"
 requires-python = ">=3.12"
 description = "Four-tier deterministic resolution: backward-chaining router and validated tier-3 rule tables"
 license = "Apache-2.0"
@@ -20,7 +20,7 @@ classifiers = [
 
 # A lower bound and no cap: without it a wheel installed alone accepts any comeni-core, including
 # one predating a type it imports — see docs/how-to/development/release.md.
-dependencies = ["comeni-core>=0.0.1", "pydantic>=2.12", "pyyaml>=6.0"]
+dependencies = ["comeni-core>=0.0.6", "pydantic>=2.12", "pyyaml>=6.0"]
 
 [project.urls]
 Homepage = "https://github.com/comeni-project/Comeni-Labs"

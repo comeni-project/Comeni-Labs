@@ -8,9 +8,10 @@ cites its entry; the long form is in [the archive](journal/archive/).
 
 ## Where the work is
 
-- **Released:** 0.0.1 to 0.0.4 (12-06 to 12-19); what each holds is in `CHANGELOG.md`.
-- **0.0.5: one source of truth.** Audits 1–4 and their fixes, `make verify` green; the browser
-  walk is deferred; registry v0.9.3 follows. **0.0.6: another code audit**, another focus. (12-26)
+- **Released:** 0.0.1 to 0.0.6 (12-06 to 12-28); what each holds is in `CHANGELOG.md`.
+- **0.0.6: audit 5, maintainability** ([report](audit-5-maintainability.md), PR #680): cancel,
+  AI turns, upgrades of saved pipelines, backups before migrating, a runtime per place. Open: a
+  browser look at the cluster form's runtime choice; task containers outliving a gone worker. (12-28)
 - **Then: case studies.** The operator uses the app on real analyses to find where it is hard;
   each hardship becomes an issue. (12-18)
 - **The PI's requests (#619) are built** (forget mode, a testable zip, the report, a Docker-only download); the download is walked. Remote runs (#618) shipped in 0.0.2; their real walks wait on budget (#645).

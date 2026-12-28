@@ -15,6 +15,18 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 ## [Unreleased]
 
+## [0.0.6] - 2026-12-28
+
+**Back up before you start it.** This release migrates the databases, and some of those steps
+cannot be undone. `make dev` and `make prod` stop the app and back up first when a migration is
+pending; to be sure, run `make backup` after pulling and before starting (Upgrade, in the install
+guide).
+
+**Cancel works on a started run**, and an AI turn that fails stays failed. On a cluster, choose the
+place's **Container runtime** (most clusters have Apptainer or Singularity): it ran with Docker
+before, whatever the cluster had. Pipelines saved with 0.0.5 or earlier are refused on a Podman or
+Apptainer place until they are saved again.
+
 ### comeni-core
 
 - **Container runtimes are a closed list** (`comeni_core.runtime`): docker, podman, singularity
