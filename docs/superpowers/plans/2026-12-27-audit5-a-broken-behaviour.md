@@ -20,37 +20,42 @@ passing" and Unresolved 5. No separate design: these are mechanical fixes with a
 - Every regression guard is watched failing first; record guard evidence in `tests/fixtures/guard-ledger.md` honestly.
 - Diagnostics are declared in `diagnostics.yml` and emitted through `coded()`.
 - Do not call live models from tests.
-- One worker container is assumed; a queue per worker is out of scope (recorded in Task 1's trade-off).
+- Decided 2026-12-28: control jobs go to a queue per worker, so several workers, on one machine or many, each stop only their own runs.
 
 ## Review Focus
 
-- A cancel for a run whose worker restarted (no live process anywhere): must end the run, not hang.
-- A cancel queued while the worker is busy with a long upload: must not wait behind it.
+- A cancel for a run whose worker restarted under the same hostname: the worker finds no live pid and ends the run, not hang.
+- A cancel while that worker is busy with a long upload: served by the control worker, not queued behind it.
+- A hostname reused by a new container (Compose replicas get new ones; a fixed `hostname:` would not): documented as a constraint in the Compose files.
 - A turn whose deadline passes mid-tool-call: must stop at the next step boundary and write nothing after FAILED.
 - Redis unreachable during sweep: no live turn is failed.
 - An ingest payload that is valid JSON but the wrong shape (a list, a string): 422, never 500.
 
 ---
 
-### Task 1: Cancel runs in the worker
+### Task 1: Cancel reaches the worker that owns the run
 
 **Files:**
-- Modify: `packages/wiener-api/src/wiener_api/services/verbs.py:66-74` (drop the hostname refusal from the route path)
-- Modify: `packages/wiener-api/src/wiener_api/routes/runs.py:891-915`
-- Modify: `packages/wiener-api/src/wiener_api/worker.py:135-140` (add `cancel_job`)
-- Test: `packages/wiener-api/tests/test_cancel.py`
+- Create: `packages/wiener-api/src/wiener_api/services/control.py` (worker presence and the per-worker queue)
+- Modify: `packages/wiener-api/src/wiener_api/services/verbs.py:66-74`, `routes/runs.py:891-915`, `worker.py:120-160`
+- Modify: `docker-compose.yml`, `ops/compose/prod.yml` (the control worker; same Docker socket and run-directory mounts)
+- Test: `packages/wiener-api/tests/test_cancel.py`, `tests/test_control.py`
 
 **Interfaces:**
-- Produces: `async def cancel_job(ctx, run_id: str, who: str, why: str) -> tuple[Outcome, str]` in `worker.py`, registered with `func(cancel_job, timeout=60, max_tries=1)`.
-- The route enqueues `cancel_job` and awaits its result (arq `Job.result(timeout=…)`), so the HTTP contract (`Cancelled` / 409) is unchanged.
+- Produces in `control.py`: `def queue_of(host: str) -> str` (`"wiener:control:<host>"`); `async def present(host: str) -> bool | None` (a Redis key `wiener:worker:<host>` with a TTL, refreshed by the heartbeat cron; `None` when Redis cannot say); `async def ask(host: str, job: str, **kw) -> object` (enqueue on that host's queue and await the result with a timeout).
+- Produces in `worker.py`: `async def cancel_job(ctx, run_id: str, who: str, why: str) -> tuple[Outcome, str]`, served from `queue_of(this host)` by a second `WorkerSettings` (`ControlSettings`, `max_jobs=4`, `job_timeout=60`, `max_tries=1`), started beside the launch worker in the same container, so a 7-day upload never blocks it.
+- The route keeps its contract: `Cancelled` on success, 409 with a sentence on refusal.
 
-- [ ] **Step 1: Write the failing test** `test_a_started_run_cancels_when_the_api_runs_on_another_host`: a RUNNING run with `pid_host="worker-host"`, the API's `os.uname().nodename` patched to `"api-host"`; POST cancel returns 200 with outcome `SIGNALLED` (or `ALREADY_GONE` for a dead pid), not 409.
-- [ ] **Step 2: Run it.** Expected: FAIL with 409 "this run was launched on worker-host and this is api-host".
-- [ ] **Step 3: Implement.** The route enqueues `cancel_job`; `verbs.cancel` keeps its checks and runs inside the worker, where `pid_host` equals its own hostname. A refusal raised in the job reaches the route as `Refused` → 409. Give cancel a separate arq queue (`wiener:control`) served by the same worker process with `max_jobs` ≥ 1 alongside launches, so a 7-day upload does not block it; if arq cannot serve two queues from one worker, run a second lightweight worker service in `docker-compose.yml` and `ops/compose/prod.yml` with the same Docker socket and run-directory mounts. Record which one as a Ruling.
-- [ ] **Step 4: Add** `test_a_cancel_on_another_worker_host_is_refused_by_name` (the job running where `pid_host` differs still refuses with the existing sentence).
-- [ ] **Step 5: Run** `eval make check $TRUTH`. Expected: green.
-- [ ] **Step 6: Walk once** with `docker compose` (the user's stack only if they start it; never `make dev` for them): start a run, cancel it, see it end CANCELLED.
-- [ ] **Step 7: Commit** `fix(wiener): cancel runs in the worker that owns the process`.
+- [ ] **Step 1: Write the failing tests:**
+  - `test_a_started_run_cancels_when_the_api_runs_on_another_host`: RUNNING run, `pid_host="worker-a"`, API host patched to `"api"`, a fake control queue for `worker-a`; 200 with outcome `SIGNALLED`. Expected today: 409.
+  - `test_a_cancel_goes_to_the_queue_of_the_runs_host`: two present workers; the job lands on `wiener:control:worker-b` for a run launched on `worker-b`.
+  - `test_a_run_whose_worker_is_gone_is_ended_lost_on_cancel`: `present("worker-a")` is False; the run ends LOST with its reason; 200 with outcome `ALREADY_GONE`.
+  - `test_cancel_refuses_when_redis_cannot_say`: `present` is None; 409 "cannot reach the worker that started this run; try again".
+- [ ] **Step 2: Run them.** Expected: four FAILs.
+- [ ] **Step 3: Implement.** Queued and launching runs (no pid) keep today's direct path. `verbs.cancel` keeps its checks and runs inside `cancel_job`, where `pid_host` is this host. At worker start, `end_interrupted` also ends RUNNING runs recorded on this host with no live pid, and stops their containers.
+- [ ] **Step 4: Run** `eval make check $TRUTH`. Expected: green.
+- [ ] **Step 5: Walk once** with two worker replicas (`docker compose up --scale wiener-worker=2` on a scratch stack, not the user's): start a run, cancel it, see it end CANCELLED; stop the run's worker, cancel, see LOST.
+- [ ] **Step 6: Commit** `fix(wiener): cancel reaches the worker that owns the run`.
 
 ### Task 2: An AI turn cannot run on after it failed
 

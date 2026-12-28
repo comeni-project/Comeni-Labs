@@ -13,8 +13,8 @@ Runners stay classes behind `KINDS`; nobody switches on a runtime name outside t
 
 **Tech Stack:** Python 3.12, Pydantic v2, Nextflow 26.10.2 config profiles.
 
-**Spec:** [the audit 5 report](../../notes/audit-5-maintainability.md), Plan item 4. **A short design must be agreed before Task 1** (see
-Decisions); this plan is its argument.
+**Spec:** [the audit 5 report](../../notes/audit-5-maintainability.md), Plan item 4. Decisions below were made
+with the operator; this plan is the design.
 
 ## Global Constraints
 
@@ -23,14 +23,12 @@ Decisions); this plan is its argument.
 - The download's `run.sh`, readme and gate `docker` literals are the Docker path by design; leave them.
 - `make verify` after Task 3 (compiler emission changes).
 
-## Decisions needed before starting
+## Decisions (made 2026-12-28)
 
-- **The enum:** `docker`, `podman`, `singularity`, `apptainer` (recommended; matches nf-core's
-  module checks). Conda and shipped binaries are not a profile name and belong to the faster-runtime
-  design, not this enum.
-- **Where the runner's runtime is set:** in the place-to-run form (the browser reads the allowed
-  values from the API) or only in config files for now. Recommended: the API serves the values;
-  the form adds a select.
+- **The runtimes:** `docker`, `podman`, `singularity`, `apptainer`. Conda and shipped binaries
+  belong to the faster-runtime design, not this list.
+- **The form shows it:** the API serves each kind's allowed runtimes; the place-to-run form shows a
+  select with only those (Azure and AWS: Docker). Inspect it in a browser.
 
 ## Review Focus
 
@@ -57,7 +55,7 @@ Decisions); this plan is its argument.
 
 **Files:**
 - Modify: `packages/wiener-api/src/wiener_api/runners/base.py:78-83`, `runners/ssh.py:48-53,112-113`, `runners/azure.py:72-73`, the local and AWS runners, `services/launcher.py:147`
-- Modify: the place-to-run API schema and `make client`; the form, if Decision 2 says so
+- Modify: the place-to-run API schema (allowed runtimes per kind) and `make client`; the place-to-run form (a select fed by the API; browser check at the intended viewport)
 - Test: `packages/wiener-api/tests/test_runners.py`, `test_ssh_runner.py`, `test_azure_batch_runner.py:106`
 
 **Interfaces:**

@@ -100,8 +100,9 @@ container runtime, before the cluster case studies and the faster-runtime work.
   Predicted, on a path already taken six times.
 - **Change:** decide once, in `admit`: a file that exists but cannot be read is refused with
   MD0207's own message; readers keep `None` only for "no pipeline.yml".
-- **Trade-off:** bundles saved by 0.0.4 or earlier, accepted today, would be refused at upload.
-  That is your call.
+- **Trade-off:** bundles saved by 0.0.3 or earlier (schema 10), accepted today, would be refused at
+  upload. (Corrected 2026-12-28: 0.0.4 already wrote schema 11. Decided: upgrade, a step per
+  version; plan B Task 1.)
 - **Effort, risk and tests first:** small. Tests first: a version+1 bundle and an unknown-field
   bundle are refused (both admitted today); an off-version file never yields `('direct', [])`.
 
