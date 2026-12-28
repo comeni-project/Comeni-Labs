@@ -17,6 +17,13 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 ### comeni-core
 
+- **Saved pipelines from earlier releases open.** A `pipeline.yml` written by Comeni 0.0.1 to 0.0.3
+  (version 10) was refused with "rebuild it"; it is now upgraded as it is read, one step per schema
+  version (`comeni_core.artifact.upgrade`). Nothing emitted changes. Versions older than any
+  release, and files from a newer Mendel, are still refused (MD0207).
+- **A decision says who answered it, once** (`answer`, `source`, `by_person`). A pipeline holding
+  a fact decision crashed `mendel emit`, `publish` and `upgrade`; and a value the AI chose is now
+  replayed as the AI's, as the report already said, not as the resolver's.
 - **A misspelled setting is named.** `WIENER_API_TOKN=x` left the token empty with nothing said;
   a `WIENER_` or `MENDEL_` variable close to a setting and not one is now logged with the setting
   it is close to (`comeni_core.env_names`).
@@ -39,6 +46,9 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 ### wiener-api
 
+- **An upload whose `pipeline.yml` cannot be read is refused** (MW0114) instead of running with
+  an empty run sheet and no check that its files are the saved ones. Files from earlier
+  releases are upgraded first.
 - **Cancel works on a started run.** The API refused every started run, because the run's process
   lives in the worker's container. Each worker now serves a queue of its own and says every minute
   that it is present; a cancel goes to the worker that started the run, and a run whose worker is
@@ -50,6 +60,10 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 ### Deployment
 
+- **Back up before upgrading.** `make backup` and `make restore FROM=<dir>`; `make dev` and
+  `make prod` back up first when the database is running, keeping the newest three in
+  `.run/backups` (or `COMENI_BACKUP_DIR`). See Upgrade in the install guide.
+- `make fixtures` rewrites the golden files a registry release moves.
 - The Nextflow behaviour tests run on every pull request and release: CI installs Nextflow before
   `make check`, and `COMENI_REQUIRE_NEXTFLOW=1` turns a skip for want of it into a failure.
 
