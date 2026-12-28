@@ -29,10 +29,6 @@ class BatchRunner(Runner):
     runtimes = frozenset({Runtime.DOCKER})
     """The batch services start containers themselves, with Docker."""
 
-    @property
-    def runtime(self) -> Runtime:
-        return Runtime.DOCKER
-
     def __init__(self, name: str, label: str, store: ObjectStore):
         super().__init__(name, label)
         self.store = store

@@ -6,7 +6,7 @@ from pathlib import Path
 
 from comeni_core.env_names import misspelled
 from comeni_core.runtime import Runtime
-from pydantic import model_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -75,6 +75,12 @@ class Settings(BaseSettings):
     """How long a run's live tail outlives the run (issue 274). Postgres is the record and a
     reader pages it before it subscribes, so a finished run's tail is only for a console that
     was watching as it ended."""
+
+    @field_validator("container_profile", mode="before")
+    @classmethod
+    def _runtime_as_written(cls, value: object) -> object:
+        """`Docker` or `docker ` in `.env` mean docker; anything else is still refused."""
+        return value.strip().lower() if isinstance(value, str) else value
 
     @model_validator(mode="after")
     def _name_a_misspelling(self) -> "Settings":

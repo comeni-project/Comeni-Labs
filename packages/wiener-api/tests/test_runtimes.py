@@ -66,3 +66,33 @@ def test_a_pipeline_without_the_runtime_asked_for_is_refused_before_launch(a_run
     with pytest.raises(launcher.Stopped, match="MW0115.*apptainer"):
         launcher.offers_runtime(a_run, _ssh(runtime="apptainer"))
     launcher.offers_runtime(a_run, _ssh(runtime="docker"))
+
+
+def test_a_cloud_run_is_launched_with_docker_whatever_this_machine_uses(a_run, monkeypatch):
+    """Read from what the run is given, not from what the kind declares (review of plan C)."""
+    from wiener_api.runners import KINDS
+
+    monkeypatch.setattr(settings, "container_profile", Runtime.SINGULARITY)
+    for kind in ("awsbatch", "azurebatch"):
+        runner = object.__new__(KINDS[kind].runner)
+        assert runner.runtime is Runtime.DOCKER
+        assert runner.runtime in KINDS[kind].runner.runtimes
+
+
+def test_a_run_whose_place_was_removed_ends_with_the_place_gone(a_run, monkeypatch):
+    """Resolved once, where a missing place ends the run as MW0104, not as an unexpected error
+    (review of plan C)."""
+    from wiener_api.services import launcher
+
+    def _gone(run):
+        raise launcher.NoRunner("[MW0104] the place this run was sent to is gone")
+
+    monkeypatch.setattr(launcher, "runner_for", _gone)
+    monkeypatch.setattr(launcher, "_checked_pipeline", lambda run: None)
+    with pytest.raises(launcher.Stopped, match="MW0104"):
+        launcher._prepared(a_run)
+
+
+def test_a_runtime_written_with_capitals_or_spaces_is_read(monkeypatch):
+    monkeypatch.setenv("WIENER_CONTAINER_PROFILE", " Singularity ")
+    assert Settings().container_profile is Runtime.SINGULARITY

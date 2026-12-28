@@ -18,7 +18,9 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 ### comeni-core
 
 - **Container runtimes are a closed list** (`comeni_core.runtime`): docker, podman, singularity
-  and apptainer. New codes MW0114 and MW0115.
+  and apptainer.
+- New codes: MW0114 (an upload's `pipeline.yml` cannot be read) and MW0115 (a pipeline with no
+  profile for the place's container runtime).
 - **Saved pipelines from earlier releases open.** A `pipeline.yml` written by Comeni 0.0.1 to 0.0.3
   (version 10) was refused with "rebuild it"; it is now upgraded as it is read, one step per schema
   version (`comeni_core.artifact.upgrade`). Nothing emitted changes. Versions older than any

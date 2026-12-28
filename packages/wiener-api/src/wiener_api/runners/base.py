@@ -87,9 +87,12 @@ class Runner(ABC):
 
     @property
     def runtime(self) -> Runtime:
-        """What runs each step's container here: the installation's, unless the place says."""
+        """What runs each step's container here: the only one a kind can have, else the
+        installation's, unless the place says."""
         from wiener_api.settings import settings
 
+        if len(self.runtimes) == 1:
+            return next(iter(self.runtimes))
         return settings.container_profile
 
     @abstractmethod

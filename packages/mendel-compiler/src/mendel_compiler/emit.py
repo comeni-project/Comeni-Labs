@@ -1360,7 +1360,7 @@ def emit_config(pipeline: Pipeline) -> str:
         # invariant 10 and invariant 13 at once — and would make `Pipeline.emitted`'s digests
         # depend on a deployment choice, so `mendel emit` could not reproduce the file it is
         # handed. Every pipeline therefore carries all three whether or not anyone selects
-        # one, the same posture `docker` and `singularity` already take.
+        # one, the same posture the container runtimes' profiles take.
         # `emit_config` takes one parameter and a test holds it there.
         #
         # Nextflow does the actual work: same workflow, same modules, same containers, and

@@ -381,7 +381,11 @@ def _prepared(run: Run) -> _Ready:
     # absences are different facts.
     results_dir(run.id).mkdir(parents=True, exist_ok=True)
     _checked_pipeline(run)
-    offers_runtime(run, runner_for(run))
+    try:
+        runner = runner_for(run)
+    except NoRunner as gone:
+        raise Stopped(str(gone)) from None
+    offers_runtime(run, runner)
     stored = params_path(run.id)
     params = json.loads(stored.read_text()) if stored.exists() else {}
     manifest = Manifest.of(workdir) or Manifest()
@@ -395,10 +399,6 @@ def _prepared(run: Run) -> _Ready:
     refused = admission.admit(request)
     if refused:
         raise Stopped(refused[0].says())
-    try:
-        runner = runner_for(run)
-    except NoRunner as gone:
-        raise Stopped(str(gone)) from None
     shutil.copytree(settings.artifact_root / run.artifact_id, workdir, dirs_exist_ok=True)
     (workdir / "site.config").write_text(site_config(run, runner))
     # Cloud objects reach Nextflow as `Runner.cloud_input` gives them (#651); only a saved

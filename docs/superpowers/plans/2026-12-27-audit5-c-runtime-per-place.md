@@ -105,3 +105,10 @@ Tasks 1–4 done on `fix/audit5-a` (one PR with plans A and B).
 - Task 4: `launcher.offers_runtime` reads the bundle's `nextflow.config` (`bundle.CONFIG`, the one
   owner of the name) and refuses with MW0115 before anything is delivered; a bundle with no config
   (a tool's test) is not checked.
+
+### Review (fresh reviewer, 2026-12-28)
+
+- Final: fixed 1 the runtime check resolved the place before the existing `NoRunner` handling, so a run whose place was removed ended MW0111 with a traceback instead of MW0104 — the place is resolved once, before the check; `test_a_run_whose_place_was_removed_ends_with_the_place_gone` RED→GREEN.
+- Final: fixed 2 the cloud's Docker was declared twice (`runtimes` and a `runtime` override) and the test read only the declaration — a kind with one runtime now has it (`Runner.runtime`), the override is gone, and `test_a_cloud_run_is_launched_with_docker_whatever_this_machine_uses` fails when that rule is removed (mutant checked); `test_azure_batch_runner` compares with docker, not the installation's value.
+- Final: fixed minors: `WIENER_CONTAINER_PROFILE` read case- and space-insensitively (`test_a_runtime_written_with_capitals_or_spaces_is_read` RED→GREEN); stale emit comment; CHANGELOG codes attributed.
+- Final: minor (deferred): Resume (`terminal.py`) uses the place's current runtime, not the one the run started with; `offers_runtime` relies on the emitter's four-space indent; podman on SELinux hosts may need `:Z` mounts; the form not inspected in a browser (no frontend code changed).
