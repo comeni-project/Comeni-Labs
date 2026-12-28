@@ -52,6 +52,35 @@ comes back at the next start. Some things stay in both modes, because they are p
 installation rather than your work: the tool registry, downloaded models, and the ChatGPT
 sign-in. Your data folder is only ever read.
 
+## Upgrade to a new version
+
+Each start brings the databases up to the version you are starting, and many of those steps
+cannot be undone. `make dev` and `make prod` back up first when the database is running; to be
+sure, back up yourself before you pull a new version:
+
+```bash
+make backup          # writes .run/backups/<time>/, keeps the newest three
+git pull
+make dev
+```
+
+A backup holds your analyses, runs and the facts measured about your data, so keep the folder
+private; `COMENI_BACKUP_DIR` puts it somewhere else. To go back to one, stop the app, return to
+the version you backed up from, empty the two databases, and restore:
+
+```bash
+make dev-down
+git checkout <the version you came from>
+docker compose up -d postgres
+docker exec comeni-db psql -U comeni_admin -d postgres \
+  -c "DROP DATABASE mendel" -c "CREATE DATABASE mendel OWNER mendel" \
+  -c "DROP DATABASE wiener" -c "CREATE DATABASE wiener OWNER wiener"
+make restore FROM=.run/backups/<time>
+make dev
+```
+
+Restore refuses a database that still has tables, and checks every table against the backup.
+
 ## Check it worked
 
 You should see the Comeni home screen. On a fresh checkout, it may show the first-run prompt

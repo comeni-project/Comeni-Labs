@@ -7,7 +7,7 @@
 # Check changes: make test-db, then make check. Use make verify for pipeline execution checks.
 # Each target below describes a command you can run as `make <name>`.
 
-.PHONY: architecture architecture-check architecture-site architecture-serve help registry-present buildx-present names-free prepare database-ready check verify slow guards residue links doc-paths doc-sizes test test-db lint fmt types docs docs-status static stub clean demo-seed demo-fake-run \
+.PHONY: backup restore architecture architecture-check architecture-site architecture-serve help registry-present buildx-present names-free prepare database-ready check verify slow guards residue links doc-paths doc-sizes test test-db lint fmt types docs docs-status static stub clean demo-seed demo-fake-run \
 	dev dev-down dev-logs dev-refresh prod prod-down client migrate wiki wiki-tools wiki-serve \
 	ai-up ai-down ai-pull ai-logs
 
@@ -269,6 +269,7 @@ buildx-present:
 
 dev: database-ready prepare names-free buildx-present $(NODEDEPS) wiki-tools  ## start the app with bounded Vite startup
 	$(FORGOTTEN)
+	python3 tools/backup.py backup --if-running
 	$(DC) up -d --build
 	python3 tools/dev_services.py vite
 	@echo "Built app: http://localhost:$${WEB_HOST_PORT:-80}/"
@@ -362,7 +363,14 @@ ai-down:  ## stop Ollama and retain downloaded models
 # Use to exercise the built browser app and production overrides, without the host Vite server.
 prod: database-ready prepare  ## prepare state and start the stack with production overrides
 	$(FORGOTTEN)
+	python3 tools/backup.py backup --if-running
 	docker compose -f docker-compose.yml -f ops/compose/prod.yml $(FORGET) up -d --build
+
+backup:  ## back up both databases before an upgrade (.run/backups, newest three kept)
+	python3 tools/backup.py backup
+
+restore:  ## restore both databases into empty ones: make restore FROM=.run/backups/<time>
+	python3 tools/backup.py restore $(FROM)
 
 prod-down:  ## stop the production stack and retain named volumes
 	docker compose -f docker-compose.yml -f ops/compose/prod.yml $(FORGET) down
