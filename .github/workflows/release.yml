@@ -76,9 +76,16 @@ jobs:
       # `make check`, not `make verify`. `verify` needs Docker and the slow lane, which the
       # nightly workflow already runs against `main`; a release blocked on a container pull is
       # a release people stop cutting. Recorded as a decision, not an omission.
+      # The gate's Nextflow behaviour tests skip without it (audit 5).
+      - name: Install Nextflow
+        uses: nf-core/setup-nextflow@c66f1bfa2dc817ae23f4b34eaa26fa5f1453ca71 # v3.1.0
+        with:
+          version: "26.10.2"  # `NEXTFLOW_RUN`; tests/repo/test_nextflow_pins.py holds it there
+
       - name: The gate, before anything is published
         env:
           COMENI_REQUIRE_DB: "1"
+          COMENI_REQUIRE_NEXTFLOW: "1"
         run: make check
 
       - name: Notes, from the changelog — before building, so a missing section fails early

@@ -246,7 +246,7 @@ def test_sweep_leaves_a_turn_alone_when_redis_cannot_say(notes, monkeypatch):
 
     from mendel_api import jobs
 
-    seq = conversation.add_person_turn(notes, "hello")
+    conversation.add_person_turn(notes, "hello")
     monkeypatch.setattr(conversation, "GRACE_SECONDS", -1)
 
     async def _cannot_say(job_id, queue):
