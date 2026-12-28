@@ -1,5 +1,7 @@
 """Saved pipelines from earlier releases are upgraded, one step per schema version (audit 5)."""
 
+import re
+
 import pytest
 import yaml
 from comeni_core.artifact.pipeline import SCHEMA_VERSION, Pipeline
@@ -61,3 +63,11 @@ def test_a_pipeline_with_a_fact_decision_goes_through_stale_reasons():
                         resolved_by="flag-only", unknown=["strandedness"])
     with_fact = pipeline.model_copy(update={"decisions": [*pipeline.decisions, fact]})
     assert isinstance(stale_reasons(with_fact), list)
+
+
+def test_no_fixture_is_named_for_a_schema_version():
+    """A schema bump renamed `pipeline-vNN` and every path to it, about forty files. Old files
+    upgrade now, so the saved pipeline's fixture has a name that does not move (audit 5)."""
+    names = [p.name for p in (ROOT / "tests/fixtures").iterdir()]
+    assert "saved-pipeline" in names
+    assert not [n for n in names if re.fullmatch(r"pipeline-v\d+", n)]

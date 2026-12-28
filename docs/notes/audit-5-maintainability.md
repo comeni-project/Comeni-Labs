@@ -154,7 +154,7 @@ container runtime, before the cluster case studies and the faster-runtime work.
 
 ## Unresolved (not verified)
 
-- **Schema bumps touch ~39 files:** fixture folder `pipeline-v11` and literal `version: 11` in
+- **Schema bumps touch ~39 files:** fixture folder `saved-pipeline` and literal `version: 11` in
   Python, TypeScript and JSON tests; a version-free fixture name and `SCHEMA_VERSION` in tests.
 - **Tests pin live registry content:** `tests/emit/test_counts.py:17-24`, `test_digest.py`, the
   saved-pipeline fixture, the report golden; each registry release needs re-pins and there is no

@@ -8,7 +8,7 @@ from support.paths import ROOT
 
 
 def test_emitted_is_the_pair_in_order():
-    pipeline = load(ROOT / "tests/fixtures/pipeline-v11/pipeline.yml")
+    pipeline = load(ROOT / "tests/fixtures/saved-pipeline/pipeline.yml")
     files = emitted(pipeline)
     assert tuple(files) == EMITTED_FILES == (WORKFLOW, CONFIG)
     assert files[WORKFLOW] == emit(pipeline) and files[CONFIG] == emit_config(pipeline)

@@ -12,9 +12,10 @@ from mendel_api_tests.data import dataset, draft, pairs, reference, sample, tick
 from support.paths import ROOT
 
 RNASEQ = Pipeline.model_validate(
-    yaml_strict.load(ROOT / "tests/fixtures/pipeline-v11/pipeline.yml"))
+    yaml_strict.load(ROOT / "tests/fixtures/saved-pipeline/pipeline.yml"))
 DIRECT = Pipeline.model_validate(
-    {**yaml_strict.load(ROOT / "tests/fixtures/pipeline-v11/pipeline.yml"), "input_form": "direct"})
+    {**yaml_strict.load(ROOT / "tests/fixtures/saved-pipeline/pipeline.yml"),
+     "input_form": "direct"})
 """The same analysis as a saved `direct` file names it: new builds read a sheet (#650)."""
 
 
@@ -91,7 +92,7 @@ def test_the_route_binds_the_kept_pipeline_to_the_scanned_data(clean, client, ro
     tick(client, d, pairs(root / "reads", "Y1"))
     scanning.scan(d, who="ana")
     monkeypatch.setattr(draft_service, "artifact_path",
-                        lambda _: ROOT / "tests/fixtures/pipeline-v11/pipeline.yml")
+                        lambda _: ROOT / "tests/fixtures/saved-pipeline/pipeline.yml")
     got = client.get(f"/api/data/{d}/bindings").json()
     assert {m["channel"] for m in got["missing"]} == {"gtf", "fasta"}
     assert got["params"] == {} and got["summary"] == "1 sample"
@@ -106,7 +107,7 @@ def test_bindings_are_never_written_to_the_draft(clean, client, root, monkeypatc
 
     d = draft(client)
     monkeypatch.setattr(draft_service, "artifact_path",
-                        lambda _: ROOT / "tests/fixtures/pipeline-v11/pipeline.yml")
+                        lambda _: ROOT / "tests/fixtures/saved-pipeline/pipeline.yml")
     client.get(f"/api/data/{d}/bindings")
     with session_scope() as db:
         row = db.get(PipelineDraft, d)

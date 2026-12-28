@@ -596,7 +596,7 @@ model {
   comeni.lib.mendel_resolver.premises -[uses]-> comeni.lib.comeni_core.goal 'imports Goal, REQUIRED_STATES'
   comeni.lib.mendel_resolver.premises -[uses]-> comeni.lib.comeni_core.plan 'imports PremiseOrigin, ValueSource'
   comeni.lib.mendel_resolver.premises -[uses]-> comeni.lib.mendel_resolver.rules 'imports Derivation'
-  comeni.lib.mendel_resolver.replay -[uses]-> comeni.lib.comeni_core.plan 'imports Ambiguity, DecisionRecord, Resolution and 1 more'
+  comeni.lib.mendel_resolver.replay -[uses]-> comeni.lib.comeni_core.plan 'imports Ambiguity, DecisionRecord, Resolution'
   comeni.lib.mendel_resolver.replay -[uses]-> comeni.lib.comeni_core.spell 'imports DecisionKey'
   comeni.lib.mendel_resolver.replay -[uses]-> comeni.lib.mendel_resolver.resolution 'imports AmbiguityResolver, FlagOnlyResolver'
   comeni.lib.mendel_resolver.resolution -[uses]-> comeni.lib.comeni_core.artifact 'imports outputs'
