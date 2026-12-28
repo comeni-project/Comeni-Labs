@@ -15,6 +15,44 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 ## [Unreleased]
 
+### comeni-core
+
+- **A misspelled setting is named.** `WIENER_API_TOKN=x` left the token empty with nothing said;
+  a `WIENER_` or `MENDEL_` variable close to a setting and not one is now logged with the setting
+  it is close to (`comeni_core.env_names`).
+- **New codes:** MI0237 (an agent's turn reached its time limit) and MW0003 (an event whose fields
+  are not what Nextflow sends).
+
+### mendel-agent
+
+- **An AI turn ends when it says it did.** The AI jobs are tried once, so a restart no longer runs a
+  turn again from the person's words on top of its first changes. A turn stops itself a minute
+  before the AI job's limit (MI0237) instead of running on in its thread, and a finished turn's
+  state is never written over. A turn is not failed because Redis could not say whether it ran.
+
+### mendel-api
+
+- **Undo keeps a wanted output's order.** Taking back an AI change to a want cleared its order.
+- A non-integer `COMENI_AI_MAX_CONCURRENT_JOBS` names the variable at start.
+- Removed `tools/migrate_authoring_decisions.py`, the read-only inventory for the October decision
+  cutover; every release is past it.
+
+### wiener-api
+
+- **Cancel works on a started run.** The API refused every started run, because the run's process
+  lives in the worker's container. Each worker now serves a queue of its own and says every minute
+  that it is present; a cancel goes to the worker that started the run, and a run whose worker is
+  gone is recorded cancelled. This also works with several workers.
+- **A refused Nextflow event is answered** with 422 and its code, and logged with its run, instead
+  of an unhandled server error.
+- A run whose Nextflow exited 0 without reporting how it ended says so (MW0112), rather than
+  "stopped before it finished (exit 0)".
+
+### Development
+
+- The Nextflow behaviour tests run on every pull request and release: CI installs Nextflow before
+  `make check`, and `COMENI_REQUIRE_NEXTFLOW=1` turns a skip for want of it into a failure.
+
 ### Registry
 
 - **Registry v0.9.3**: each type declares its file endings, so a `.gff3` annotation and index files
