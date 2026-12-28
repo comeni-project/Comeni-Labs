@@ -202,3 +202,27 @@ before 0.1; the Mendel worker's job list; `launcher.py:425`'s broad except; `COM
 - Not examined: the frontend beyond grep, the forge flow, the agent's tools and prompts, SSH session
   failure paths, gate jobs (possibly the same thread-timeout issue as #2), AWS/Azure retries,
   telemetry, retention partial failures.
+
+## After 0.0.6 (2026-12-28)
+
+What 0.0.6 left open, and how each was closed:
+
+- **The cluster form's Container runtime choice, seen in a browser.** Rendered against this
+  branch's Mendel and Wiener on scratch ports (test databases, a scratch Redis) at 1440×900: the
+  select sits beside **User**, offers *Same as this machine*, Docker, Podman, Singularity and
+  Apptainer, and keeps a choice. AWS and Azure show no such field.
+- **Task containers outliving a gone worker.** `wiener_api.services.containers` stops the
+  containers with a mount inside a run's work folder (no label, so the emitted `docker.runOptions`
+  stay the pipeline's); checked against real Docker. A worker that starts ends the runs it was
+  running, whose head died with it, and stops their steps (MW0116); a cancel whose worker is
+  gone asks a present worker to stop them. Only this host's runs are ended at start, which also
+  fixes one worker ending another's starting runs.
+- **Deferred minors, fixed:** one owner for "this host" (`control.host`); Resume repeats the
+  recorded launch command; the `COMENI_REQUIRE_NEXTFLOW` hook's wiring is tested (and fails on a
+  mutant); the decision's answer properties are typed; a YAML refusal names its line; an upload
+  parses `pipeline.yml` once; the services stopped before a backup are read from Compose; wording
+  in `pipeline.py` and the shared backup command.
+- **Accepted, not changed:** `owner()` is read without a lock (pre-existing; a 409 that a retry
+  clears); events after a failed turn's end (the deadline now ends the turn before arq's timeout,
+  which removes the overlap); one plan A commit mixes two tasks (history); Podman on SELinux hosts
+  is a documented limit in the cluster guide, untried.

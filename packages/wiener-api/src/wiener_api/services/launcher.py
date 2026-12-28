@@ -14,7 +14,6 @@ import os
 import pathlib
 import pty
 import shutil
-import socket
 import struct
 import subprocess
 import termios
@@ -350,6 +349,21 @@ def _checked_pipeline(run: Run) -> None:
         raise Stopped(coded("MW0109", "the pipeline's files changed here after it was sent"))
 
 
+COMMAND = "command.json"
+"""The head's argv as it was launched, in the run's folder: what Resume repeats."""
+
+
+def record_command(run_id: str, argv: list[str]) -> None:
+    (work_dir(run_id) / COMMAND).parent.mkdir(parents=True, exist_ok=True)
+    (work_dir(run_id) / COMMAND).write_text(json.dumps(argv))
+
+
+def recorded_command(run_id: str) -> list[str] | None:
+    """The argv this run was launched with, or `None` for a run launched before it was kept."""
+    path = work_dir(run_id) / COMMAND
+    return json.loads(path.read_text()) if path.exists() else None
+
+
 class _Ready(NamedTuple):
     argv: list[str]
     environment: dict[str, str]
@@ -396,8 +410,9 @@ def _prepared(run: Run) -> _Ready:
         staged = runner.stage(run, params, workdir, known, files)
         stored.write_text(json.dumps(staged.params, indent=2, sort_keys=True))
         manifest.with_places(staged.placement, staged.where).write(workdir)
-    argv = runner.wrap(command(run, workdir=str(workdir), has_params=bool(params),
-                               runner=runner), run, workdir)
+    ran = command(run, workdir=str(workdir), has_params=bool(params), runner=runner)
+    record_command(run.id, ran)
+    argv = runner.wrap(ran, run, workdir)
     return _Ready(argv, {**runner.source_environment(read), **runner.environment()})
 
 
@@ -447,7 +462,9 @@ def launch(run_id: str) -> bool:
                 # pipeline: there was no pid anywhere and `cancel` had nothing to signal.
                 row.pid = spawned.pid
                 row.pid_started_at = process_started_at(spawned.pid)
-                row.pid_host = socket.gethostname()
+                from wiener_api.services.control import host as control_host
+
+                row.pid_host = control_host()
     if gone:
         log.info("run %s was cancelled before it started", run_id)
         clean(RunRef(run.id, run.runner))
@@ -505,16 +522,31 @@ def head_ended(run_id: str, code: int, within: float = LAST_EVENT_SECONDS) -> No
 
 
 def end_interrupted() -> int:
-    """Runs whose launch this service did not live to finish: their files were being delivered
-    when it stopped, and no process was started. Run when the worker starts. How many."""
+    """Runs this worker did not live to finish, ended when it starts. How many.
+
+    One that was starting had its files on their way and no process. One that was running had its
+    head process here, which died with this worker's container: it cannot finish, and its steps'
+    containers would run on, so they are stopped. Only this host's runs: another worker's
+    process ids mean nothing here."""
+    from wiener_api.services import containers, control
+
+    here = control.host()
     with db.session_scope() as session:
-        ids = [run.id for run in repository.unfinished(session, settings.lab_id)
-               if run.phase == RunPhase.LAUNCHING
-               and (run.pid is None or process_started_at(run.pid) != run.pid_started_at)]
-    for run_id in ids:
-        end(run_id, coded("MW0111", "the run service restarted while this run was being started; "
-                                    "run it again"))
-    return len(ids)
+        gone = [(run.id, run.phase) for run in repository.unfinished(session, settings.lab_id)
+                if run.phase in (RunPhase.LAUNCHING, RunPhase.RUNNING)
+                and run.pid_host in (here, None)
+                and (run.pid is None or process_started_at(run.pid) != run.pid_started_at)
+                and not (run.phase == RunPhase.RUNNING and run.pid is None)]
+    for run_id, phase in gone:
+        if phase == RunPhase.LAUNCHING:
+            end(run_id, coded("MW0111", "the run service restarted while this run was being "
+                                        "started; run it again"))
+        else:
+            containers.stop_for(run_id)
+            end(run_id, coded("MW0116", "the run service restarted while this run ran, and its "
+                                        "head process with it; its steps were stopped. Run it "
+                                        "again"))
+    return len(gone)
 
 
 class RunRef(NamedTuple):

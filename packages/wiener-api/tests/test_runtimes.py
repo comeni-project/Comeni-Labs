@@ -102,3 +102,15 @@ def test_a_run_whose_place_was_removed_ends_with_the_place_gone(a_run, monkeypat
 def test_a_runtime_written_with_capitals_or_spaces_is_read(monkeypatch):
     monkeypatch.setenv("WIENER_CONTAINER_PROFILE", " Singularity ")
     assert Settings().container_profile is Runtime.SINGULARITY
+
+
+def test_resume_asks_for_the_runtime_the_run_started_with(a_run, monkeypatch):
+    """A place's runtime changed after a run started: Resume repeats what ran (review of plan C)."""
+    from wiener_api import terminal
+    from wiener_api.services import launcher
+
+    monkeypatch.setattr(settings, "container_profile", Runtime.DOCKER)
+    launcher.record_command(a_run.id, launcher.command(a_run, str(launcher.work_dir(a_run.id))))
+    monkeypatch.setattr(settings, "container_profile", Runtime.APPTAINER)
+    resumed = terminal.resume_command(a_run.id)
+    assert "local,docker" in resumed and "apptainer" not in resumed

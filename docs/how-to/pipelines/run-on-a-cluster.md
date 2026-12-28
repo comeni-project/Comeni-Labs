@@ -94,3 +94,7 @@ jobs it submitted.
   a pattern needs keys, which a cluster never gets. Rebuild it to read a sample sheet.
 - If the connection drops, the run stops with it: Nextflow is cancelled on the cluster. Resuming
   a run is not offered yet.
+- A pipeline saved before 0.0.6 has no `podman` or `apptainer` profile and is refused on a place
+  set to either (`MW0115`); save it again.
+- Podman is run with its defaults. On a host that enforces SELinux, its bind mounts may need
+  relabelling, which Comeni does not add; that has not been tried.

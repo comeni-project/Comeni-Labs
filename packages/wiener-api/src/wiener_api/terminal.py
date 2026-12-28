@@ -156,7 +156,10 @@ def read_only(command: str, root: Path, cwd: Path | None = None) -> list[str] | 
 
 def resume_command(run_id: str) -> str:
     """The command Wiener ran for this run, with `-resume`: the profile, config, work folder and
-    `--outdir` it ran with (Checkpoint D: a hand-written one dropped containers and publishing)."""
+    `--outdir` it ran with (Checkpoint D: a hand-written one dropped containers and publishing).
+    As it was launched, when that was kept: a place's runtime may have changed since."""
+    if (ran := launcher.recorded_command(run_id)) is not None:
+        return shlex.join([*ran, "-resume"])
     folder = launcher.work_dir(run_id)
     with db.session_scope() as session:
         run = repository.run(session, settings.lab_id, run_id)

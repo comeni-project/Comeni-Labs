@@ -32,7 +32,7 @@ def command(args, *, data=None, stdin=None, stdout=subprocess.PIPE, timeout=300)
         check=False,
     )
     if result.returncode:
-        raise RuntimeError(f"{args[0]} {args[1]} failed; no source volume was removed")
+        raise RuntimeError(f"{args[0]} {args[1]} failed; nothing was deleted")
     return result.stdout
 
 

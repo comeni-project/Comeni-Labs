@@ -29,7 +29,7 @@ components:
   launcher:
     title: Launcher
     description: Starts Nextflow for a run with a config that reports back, and watches for lost runs.
-    modules: [wiener_api.services.launcher, wiener_api.services.admission, wiener_api.worker,
+    modules: [wiener_api.services.launcher, wiener_api.services.containers, wiener_api.services.admission, wiener_api.worker,
               wiener_api.demo]
   runners:
     title: Runners

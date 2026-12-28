@@ -44,7 +44,7 @@ def admit(bundle: bytes) -> tuple[str, str, int, str]:
     artifact_id = secrets.token_hex(16)
     try:
         digest, size = _unpack(bundle, settings.artifact_root / artifact_id)
-        readable_pipeline(artifact_id)  # refused here, at upload, not at launch
+        _kept(artifact_id, readable_pipeline(artifact_id))  # refused at upload, not at launch
         return artifact_id, digest, size, run_identity(artifact_id)
     except ValueError:
         shutil.rmtree(settings.artifact_root / artifact_id, ignore_errors=True)
@@ -118,7 +118,8 @@ def readable_pipeline(artifact_id: str) -> Pipeline | None:
             else f"{'.'.join(map(str, error['loc'])) or 'the file'}: {error['msg']}"
             for error in unreadable.errors(include_input=False, include_url=False))
     except Exception as unreadable:  # noqa: BLE001 — YAML that does not parse at all
-        said = type(unreadable).__name__
+        mark = getattr(unreadable, "problem_mark", None)
+        said = type(unreadable).__name__ + (f" at line {mark.line + 1}" if mark else "")
     raise ValueError(coded("MW0114", f"this bundle's pipeline.yml cannot be read: {said}"))
 
 
@@ -133,14 +134,17 @@ def pipeline_of(artifact_id: str) -> Pipeline | None:
     if (kept := _PIPELINES.get(path)) is not None:
         return kept
     try:
-        pipeline = readable_pipeline(artifact_id)
+        return _kept(artifact_id, readable_pipeline(artifact_id))
     except ValueError:
         return None
-    if pipeline is None:
-        return None
-    if len(_PIPELINES) >= 64:
-        _PIPELINES.pop(next(iter(_PIPELINES)))
-    _PIPELINES[path] = pipeline
+
+
+def _kept(artifact_id: str, pipeline: Pipeline | None) -> Pipeline | None:
+    """Keep a pipeline that was read, oldest dropped first past 64."""
+    if pipeline is not None:
+        if len(_PIPELINES) >= 64:
+            _PIPELINES.pop(next(iter(_PIPELINES)))
+        _PIPELINES[pipeline_path(artifact_id)] = pipeline
     return pipeline
 
 

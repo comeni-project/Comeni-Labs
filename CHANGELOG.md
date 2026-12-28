@@ -15,6 +15,20 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 ## [Unreleased]
 
+### wiener-api
+
+- **A run's steps stop with it.** When the run service restarts, it ends the runs it was running,
+  whose head process died with it, and stops their steps' containers (MW0116); a cancel whose
+  worker is gone asks another to stop them. Only this worker's runs are ended at start: with two
+  workers, one no longer ends the other's starting runs.
+- **Resume repeats the command the run was launched with**, so a place's runtime changed since
+  does not change the resumed run's.
+- An upload's `pipeline.yml` is parsed once; one that does not parse says on which line.
+
+### Deployment
+
+- Before a pre-upgrade backup, every service but the database is stopped, read from Compose.
+
 ## [0.0.6] - 2026-12-28
 
 **Back up before you start it.** This release migrates the databases, and some of those steps

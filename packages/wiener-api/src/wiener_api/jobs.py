@@ -25,9 +25,12 @@ async def pool() -> ArqRedis:
     return _pool
 
 
-async def enqueue(name: str, *args: object) -> None:
-    """Queue a job by its worker function name."""
-    await (await pool()).enqueue_job(name, *args)
+async def enqueue(name: str, *args: object, queue: str | None = None) -> None:
+    """Queue a job by its worker function name, on the default queue or `queue`."""
+    if queue is None:
+        await (await pool()).enqueue_job(name, *args)
+    else:
+        await (await pool()).enqueue_job(name, *args, _queue_name=queue)
 
 
 async def ask(name: str, *args: object, queue: str, timeout: float) -> object:

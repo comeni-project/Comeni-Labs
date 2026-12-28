@@ -94,6 +94,17 @@ MIGRATIONS = {database: ROOT / "packages" / f"{database}-api" / "migrations" / "
 _ASSIGNED = re.compile(r"^(revision|down_revision)\b[^=]*=\s*(.+)$", re.M)
 
 
+DATABASE_SERVICE = "postgres"
+"""The Compose service that holds the databases: the one left running for the backup."""
+
+
+def stop_writers(compose: list[str], run=subprocess.run) -> None:
+    """Stop every service Compose runs but the database, read from Compose itself."""
+    listed = run([*compose, "config", "--services"], capture_output=True, text=True, check=True)
+    services = [s for s in listed.stdout.split() if s != DATABASE_SERVICE]
+    run([*compose, "stop", *services], check=True)
+
+
 def code_heads(versions: Path) -> set[str]:
     """The newest migrations in the code: revisions no other revision comes after. Read from
     the files, so this needs no installed application."""
@@ -179,14 +190,14 @@ def main(argv: list[str]) -> int:
     taking.add_argument("--if-running", action="store_true",
                         help="do nothing when the database container is not running")
     before = sub.add_parser("before-upgrade",
-                            help="when a migration is pending: run the given stop command, "
-                                 "then back up")
+                            help="when a migration is pending: stop the app, then back up")
     before.add_argument("--container",
                         default=os.environ.get("DB_CONTAINER_NAME", "comeni-db"))
     before.add_argument("--into", type=Path,
                         default=Path(os.environ.get("COMENI_BACKUP_DIR", DEFAULT_INTO)))
-    before.add_argument("stop", nargs=argparse.REMAINDER,
-                        help="the command that stops the app's writers, after --")
+    before.add_argument("compose", nargs=argparse.REMAINDER,
+                        help="the Compose command for this stack, after --; every service "
+                             "but the database is stopped before the backup")
     putting = sub.add_parser("restore")
     putting.add_argument("directory", type=Path)
     putting.add_argument("--container", default=os.environ.get("DB_CONTAINER_NAME", "comeni-db"))
@@ -195,9 +206,9 @@ def main(argv: list[str]) -> int:
         if not running(args.container) or not pending(args.container):
             print("No migration pending; not backed up.")
             return 0
-        stop = [part for part in args.stop if part != "--"]
-        if stop:
-            subprocess.run(stop, check=True)
+        compose = [part for part in args.compose if part != "--"]
+        if compose:
+            stop_writers(compose)
         print(f"A migration is pending. Backed up to {backup(args.container, args.into)}")
         return 0
     if args.verb == "backup":
