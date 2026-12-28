@@ -132,8 +132,13 @@ async def cancel_job(ctx: dict, run_id: str, who: str, why: str) -> tuple[str, s
     return await asyncio.to_thread(verbs.cancel, run_id, who=who, why=why)
 
 
-async def announce_job(ctx: dict) -> None:
-    await control.announce(ctx["redis"])
+async def keep_present(redis, every: float = 60) -> None:
+    """Say this worker is here, every minute, from its own loop. **Not an arq cron**: arq gives a
+    cron job one id per minute for every host, so with two workers only one announced (review
+    of audit 5)."""
+    while True:
+        await control.announce(redis)
+        await asyncio.sleep(every)
 
 
 def control_worker(redis) -> Worker:
@@ -142,9 +147,16 @@ def control_worker(redis) -> Worker:
     return Worker(
         functions=[func(cancel_job, max_tries=1, timeout=60, keep_result=120)],
         queue_name=control.queue_of(control.host()),
-        cron_jobs=[cron(announce_job, second=0, run_at_startup=True)],
         redis_pool=redis, handle_signals=False, max_jobs=4, max_tries=1,
     )
+
+
+def _control_ended(task: asyncio.Task, presence: asyncio.Task) -> None:
+    """Presence means the control worker is serving: when it stops, so does saying so."""
+    presence.cancel()
+    if not task.cancelled() and task.exception() is not None:
+        logging.getLogger(__name__).error("the control worker stopped; cancels cannot reach "
+                                          "this host's runs", exc_info=task.exception())
 
 
 async def on_startup(ctx: dict) -> None:
@@ -152,12 +164,17 @@ async def on_startup(ctx: dict) -> None:
     await asyncio.to_thread(launcher.end_interrupted)
     await requeue_queued(ctx)
     ctx["control"] = control_worker(ctx["redis"])
-    ctx["control_task"] = asyncio.create_task(ctx["control"].async_run())
+    serving = asyncio.create_task(ctx["control"].async_run())
+    presence = asyncio.create_task(keep_present(ctx["redis"]))
+    serving.add_done_callback(lambda task: _control_ended(task, presence))
+    ctx["control_tasks"] = (serving, presence)
 
 
 async def on_shutdown(ctx: dict) -> None:
     if "control" in ctx:
-        await ctx["control"].close()
+        for task in ctx["control_tasks"]:
+            task.cancel()
+        await control.forget(ctx["redis"])
 
 
 class WorkerSettings:

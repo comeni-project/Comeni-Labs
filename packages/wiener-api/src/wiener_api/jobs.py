@@ -32,8 +32,9 @@ async def enqueue(name: str, *args: object) -> None:
 
 async def ask(name: str, *args: object, queue: str, timeout: float) -> object:
     """Queue a job on one queue and wait for its answer. An exception the job raised is raised
-    here, so a refusal in the worker reaches the route as itself."""
-    job = await (await pool()).enqueue_job(name, *args, _queue_name=queue)
+    here, so a refusal in the worker reaches the route as itself. A job not started within
+    `timeout` expires rather than running later, when nobody is waiting for it."""
+    job = await (await pool()).enqueue_job(name, *args, _queue_name=queue, _expires=timeout)
     if job is None:
         raise RuntimeError(f"{name} was not queued on {queue}")
     return await job.result(timeout=timeout)

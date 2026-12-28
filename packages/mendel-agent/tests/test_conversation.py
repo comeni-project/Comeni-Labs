@@ -256,3 +256,16 @@ def test_sweep_leaves_a_turn_alone_when_redis_cannot_say(notes, monkeypatch):
     asyncio.run(conversation.sweep(notes))
     assert [t["state"] for t in conversation.turn_states(notes)
             if t["role"] == "assistant"] == ["pending"]
+
+
+def test_a_deadline_passed_while_the_reply_streams_is_coded_as_the_deadline(notes, monkeypatch):
+    """The stream's own stop check sits inside the provider call, whose `except Exception`
+    turned the deadline into "the AI did not answer" (review of audit 5)."""
+    seq = conversation.add_person_turn(notes, "hello")
+    script = ScriptedAgentTransport([AgentReply(text="Hello there.")],
+                                    deltas=[["Hel", "lo there."]])
+    clock = iter([0.0, 0.0, 0.0] + [10_000.0] * 50)
+    monkeypatch.setattr(conversation, "_clock", lambda: next(clock))
+    assert conversation.run_turn(notes, seq, transport=script) == "failed"
+    [ended] = [e for e in record.events(notes) if e["kind"] == "turn_end"]
+    assert ended["code"] == "MI0237"

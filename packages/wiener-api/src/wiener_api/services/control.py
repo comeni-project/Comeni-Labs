@@ -11,6 +11,7 @@ The same queue carries any later verb that must run beside a process: the vocabu
 """
 
 import asyncio
+import contextlib
 import os
 
 from wiener_api import jobs
@@ -39,6 +40,12 @@ async def announce(redis) -> None:
     await redis.set(_presence_key(host()), "1", ex=PRESENT_FOR_SECONDS)
 
 
+async def forget(redis) -> None:
+    """This worker is stopping: a cancel for its runs is refused at once, not after a wait."""
+    with contextlib.suppress(Exception):  # stopping goes on; presence expires by itself
+        await redis.delete(_presence_key(host()))
+
+
 async def present(at: str) -> bool | None:
     """Whether the worker on this host is present. `None` when Redis cannot say."""
     try:
@@ -61,6 +68,13 @@ async def cancel(run_id: str, *, who: str, why: str) -> tuple[str, str]:
             f"still there; try again in a minute")
     if not here:
         return await asyncio.to_thread(verbs.cancel, run_id, who=who, why=why, gone=True)
-    outcome, message = await jobs.ask("cancel_job", run_id, who, why, queue=queue_of(owner),
-                                      timeout=ANSWER_WITHIN_SECONDS)
+    try:
+        outcome, message = await jobs.ask("cancel_job", run_id, who, why, queue=queue_of(owner),
+                                          timeout=ANSWER_WITHIN_SECONDS)
+    except TimeoutError:
+        # It stopped after it last said it was here: its presence lasts up to three minutes.
+        raise verbs.Refused(
+            f"the worker that started this run ({owner}) did not answer within "
+            f"{ANSWER_WITHIN_SECONDS:.0f} s; it may have just stopped. Try again in a few "
+            f"minutes") from None
     return outcome, message

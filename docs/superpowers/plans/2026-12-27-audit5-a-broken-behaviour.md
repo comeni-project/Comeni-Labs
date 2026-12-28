@@ -146,9 +146,8 @@ passing" and Unresolved 5. No separate design: these are mechanical fixes with a
 
 ## Ledger (2026-12-28)
 
-Tasks 1–8 done on `fix/audit5-a`; `make check` green (5092 passed, 9 skipped). Task 9: CHANGELOG
-done; `make verify`, the two-worker Compose walk and the fresh whole-branch review are left for
-the operator to start.
+Tasks 1–8 done on `fix/audit5-a`; `make check` green (5092 passed, 9 skipped). Task 9: CHANGELOG,
+`make verify` (5093 + 54 slow + 85 guards), the two-worker walk and the fresh review done.
 
 - Task 1: Ruling: the control worker runs inside the existing worker process (an arq `Worker` on
   its own queue, started in `on_startup`), not as a Compose service — same container, same process
@@ -179,3 +178,28 @@ the operator to start.
 - Task 7: Ruling: only names close to a setting (difflib cutoff 0.85) are named, and the test
   databases' names are exempt — Compose and the Makefile set other prefixed names on purpose.
   `difflib` added to comeni-core's purity allowlist (stdlib, no I/O).
+
+### Two-worker walk (2026-12-28)
+
+Not Compose `--scale` (the services have fixed `container_name`s, and the operator's stack was
+running): two containers of the Wiener worker image with hostnames `worker-a`/`worker-b`, the
+branch's packages mounted, scratch Postgres and Redis on their own network. A real process in
+`worker-a` was signalled by its own worker through the control queue and the run read cancelled.
+**Found:** a worker stopped within its presence window made cancel wait 30 s and fail as a 500;
+fixed (refused by name; unanswered jobs expire; presence deleted at shutdown) and walked again.
+
+### Final review (fresh reviewer)
+
+- Final: fixed C1 cron presence shared one job id across hosts (arq `worker.py:758`), so one worker's presence lapsed and its live run could be recorded cancelled unsignalled — `test_each_worker_keeps_its_own_presence_not_through_a_shared_cron` RED→GREEN; walked: both keys alive after 200 s.
+- Final: fixed I1 a silent worker gave a 500 — `test_a_worker_that_does_not_answer_is_refused_by_name` RED→GREEN.
+- Final: fixed I2 nothing watched the control task — presence now runs beside it and stops with it; a crash is logged (no test: arq task lifecycle).
+- Final: fixed I3 a deadline mid-stream was coded MA0007 — `_TimedOut` is a `BaseException`; `test_a_deadline_passed_while_the_reply_streams_is_coded_as_the_deadline` RED→GREEN.
+- Final: fixed I4 the deadline now starts before compaction (covered by the two deadline tests).
+- Final: fixed M1 a refused event's values reached the log and the answer — `test_a_refused_event_does_not_repeat_its_values` RED→GREEN.
+- Final: Ruling: I5 (events after FAILED, no row lock in `set_state`) not changed — with one try and the turn's own deadline before arq's, the thread ends before a sweep can fail it; the guard covers the state — cost if wrong: a stray event after a failed turn's end in the conversation.
+- Final: minor (deferred): M2 `owner()` read unlocked (pre-existing, 409 on retry).
+- Final: minor (deferred): M3 "this host" has three spellings (`socket.gethostname`, `os.uname().nodename`, `control.host`).
+- Final: minor (deferred): M5 `control.close()` was dropped from shutdown; in-flight cancel jobs are cancelled with the tasks.
+- Final: minor (deferred): M6 no `pytester` test of the `COMENI_REQUIRE_NEXTFLOW` hook wiring (checked by hand: a real skip became a failure).
+- Final: minor (deferred): M7 commit 1868a7d7 carries Task 8's deletions; the column guard's evidence is not in the guard ledger.
+- Not judged by the reviewer, for the operator: a run whose worker is gone is recorded `already_gone`, but Nextflow's task containers, started through the host Docker socket, can outlive the worker. Predates this branch.

@@ -11,6 +11,7 @@ from typing import Any
 
 from comeni_core.diagnostics import coded
 from fastapi import APIRouter, Body, FastAPI, HTTPException
+from pydantic import ValidationError
 
 from wiener_api import db
 from wiener_api.services.projection import record
@@ -37,10 +38,14 @@ def ingest(run_id: str, secret: str, payload: dict[str, Any] = Body(...)) -> Non
             record(session, settings.lab_id, run_id, payload)
         except ValueError as refused:
             # **Refused, answered and logged** (audit 5): it was an unhandled 500, and nothing
-            # said which run's events were being turned away.
-            text = str(refused)
-            if not text.startswith("MW"):
-                text = coded("MW0003", f"this event's fields are not what Nextflow sends: {text}")
+            # said which run's events were being turned away. Field names only, never values:
+            # a task's fields carry sample names and paths.
+            if isinstance(refused, ValidationError):
+                where = "; ".join(f"{'.'.join(map(str, e['loc']))}: {e['msg']}"
+                                  for e in refused.errors(include_input=False, include_url=False))
+                text = coded("MW0003", f"this event's fields are not what Nextflow sends: {where}")
+            else:
+                text = str(refused)
             log.warning("run %s: an event was refused: %s", run_id, text)
             raise HTTPException(status_code=422, detail=text) from None
 

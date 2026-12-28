@@ -314,17 +314,18 @@ DEADLINE_MARGIN_SECONDS = 60
 rather than cancelled under its thread."""
 
 
-class _TimedOut(Exception):
-    """The turn reached its deadline."""
+class _TimedOut(BaseException):
+    """The turn reached its deadline. A `BaseException`, so the provider call's own
+    `except Exception` does not record it as the AI not answering (review of audit 5)."""
 
 
 class _Deadline:
     """The person's Stop, and the turn's own clock: read before each step and each streamed
     piece, which is where the loop already looks."""
 
-    def __init__(self, controls, seconds: float) -> None:
+    def __init__(self, controls, at: float) -> None:
         self.controls = controls
-        self.at = _clock() + seconds
+        self.at = at
 
     def stopped(self) -> bool:
         if _clock() > self.at:
@@ -334,6 +335,8 @@ class _Deadline:
 
 def _run_turn(conversation_id: str, seq: int, transport: AgentTransport | None,
               resume: bool | None = None) -> str:
+    # From the start: compaction is a model call inside the same AI job.
+    deadline = _clock() + settings.ai_job_timeout_seconds - DEADLINE_MARGIN_SECONDS
     with session_scope() as db:
         row = db.get(AgentConversation, conversation_id)
         mode, kind = row.mode, kind_of(row.agent)
@@ -364,8 +367,7 @@ def _run_turn(conversation_id: str, seq: int, transport: AgentTransport | None,
     mark = subject.before_turn()
     events = (record.typed(conversation_id, before_turn=seq + 1) if resume is not None
               else _history_for(conversation_id, seq))
-    controls = _Deadline(record.RedisControls(conversation_id),
-                         settings.ai_job_timeout_seconds - DEADLINE_MARGIN_SECONDS)
+    controls = _Deadline(record.RedisControls(conversation_id), deadline)
     try:
         ended = agent.run_turn(seq, kind.description.prompt(), events,
                                subject.tool_context(kind.description.who), sink, controls,

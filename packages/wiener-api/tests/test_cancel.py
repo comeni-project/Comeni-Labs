@@ -260,8 +260,7 @@ def test_the_control_worker_listens_on_its_hosts_queue_and_tries_once(monkeypatc
     monkeypatch.setattr(control, "host", lambda: "worker-a")
     built = worker.control_worker(redis=object())
     assert built.queue_name == "wiener:control:worker-a"
-    assert [f.name for f in built.functions.values() if f.name != "cron:announce_job"] == [
-        "cancel_job"]
+    assert list(built.functions) == ["cancel_job"]
     assert built.functions["cancel_job"].max_tries == 1
 
 
@@ -288,3 +287,60 @@ def test_a_worker_says_it_is_present_and_the_api_hears_it(monkeypatch):
     before, after, ttl = asyncio.run(_story())
     assert (before, after) == (False, True)
     assert 0 < ttl <= control.PRESENT_FOR_SECONDS
+
+
+def test_a_worker_that_does_not_answer_is_refused_by_name(client, session, workers, monkeypatch):
+    """Found walking two workers: one stopped while its presence had not yet expired, and the
+    cancel waited, then failed as a server error."""
+
+    from wiener_api import jobs
+
+    here, _ = workers
+    here["worker-a"] = True
+
+    async def _silent(name, *args, queue, timeout):
+        raise TimeoutError
+
+    monkeypatch.setattr(jobs, "ask", _silent)
+    row = _run(session, pid=999_999, pid_started_at=1.0, pid_host="worker-a")
+    got = client.post(f"/api/runs/{row.id}/cancel", json={"why": ""})
+    assert got.status_code == 409
+    assert "did not answer" in got.json()["detail"]
+
+
+def test_each_worker_keeps_its_own_presence_not_through_a_shared_cron(monkeypatch):
+    """arq gives a cron job one id per minute for every host, so with two workers only one
+    announced each minute and the other's presence lapsed (review of audit 5)."""
+    import asyncio
+
+    from fakeredis import FakeAsyncRedis
+    from wiener_api import worker
+    from wiener_api.services import control
+
+    assert not worker.control_worker(redis=object()).cron_jobs
+    redis = FakeAsyncRedis()
+
+    async def _two_hosts():
+        tasks = []
+        for host in ("worker-a", "worker-b"):
+            monkeypatch.setattr(control, "host", lambda host=host: host)
+            tasks.append(asyncio.create_task(worker.keep_present(redis, every=0.01)))
+            await asyncio.sleep(0.03)
+        for task in tasks:
+            task.cancel()
+        return sorted(await redis.keys("wiener:worker:*"))
+
+    assert asyncio.run(_two_hosts()) == [b"wiener:worker:worker-a", b"wiener:worker:worker-b"]
+
+
+def test_a_refused_event_does_not_repeat_its_values(ingest_client, a_run, caplog):
+    """A task's fields can carry sample names and paths; facts about data are derived, not
+    logged (review of audit 5)."""
+    import logging
+
+    with caplog.at_level(logging.WARNING):
+        got = ingest_client.post(f"/events/{a_run.id}/{a_run.ingest_secret}", json={
+            "event": "process_completed",
+            "trace": {"task_id": 1, "status": "VAPOURISED", "name": "SAMPLE_PATIENT_7"}})
+    assert got.status_code == 422
+    assert "SAMPLE_PATIENT_7" not in got.text and "SAMPLE_PATIENT_7" not in caplog.text
