@@ -22,6 +22,7 @@ import argparse
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -66,31 +67,56 @@ def _tables(container: str, database: str) -> int:
         WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p');""").strip())
 
 
-def backup(container: str, into: Path, keep: int = 3) -> Path:
-    """A new backup directory under `into`, and the oldest beyond `keep` removed."""
-    into.mkdir(mode=0o700, parents=True, exist_ok=True)
-    directory = into / datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
-    directory.mkdir(mode=0o700)
-    manifest = {"version": 1, "taken_at": directory.name, "databases": {}}
-    for database in DATABASES:
-        archive = directory / f"{database}.dump"
-        with archive.open("xb") as output:
+NAMED = re.compile(r"\d{8}T\d{12}Z")
+"""How this tool names a backup; retention touches nothing else in the folder."""
+
+
+def _dumped(container: str, database: str, archive: Path, tries: int = 3) -> dict:
+    """Dump one database, and its fingerprint as the dump holds it: taken before and after, and
+    equal, or the app wrote meanwhile and the dump is taken again."""
+    for _ in range(tries):
+        before = pg.fingerprint(container, database, database)
+        with archive.open("wb") as output:
             archive.chmod(0o600)
             pg.command(["docker", "exec", container, "pg_dump", "-Fc", "--no-owner", "--no-acl",
                         "-U", database, "-d", database], stdout=output, timeout=3600)
-        manifest["databases"][database] = {
-            "archive_sha256": pg.file_digest(archive),
-            "migration": _head(container, database),
-            "fingerprint": pg.fingerprint(container, database, database),
-        }
-    pg.write_private(directory / "manifest.json", manifest)
-    for old in sorted(p for p in into.iterdir() if p.is_dir())[:-keep or None]:
+        if pg.fingerprint(container, database, database) == before:
+            return before
+    raise RuntimeError(f"{database} kept changing while it was backed up; stop the app "
+                       f"(make dev-down) and back up again")
+
+
+def backup(container: str, into: Path, keep: int = 3) -> Path:
+    """A new backup directory under `into`; the oldest of this tool's beyond `keep` removed."""
+    if keep < 1:
+        raise ValueError("keep at least the backup just taken")
+    into.mkdir(mode=0o700, parents=True, exist_ok=True)
+    directory = into / datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
+    directory.mkdir(mode=0o700)
+    try:
+        manifest = {"version": 1, "taken_at": directory.name, "databases": {}}
+        for database in DATABASES:
+            archive = directory / f"{database}.dump"
+            fingerprint = _dumped(container, database, archive)
+            manifest["databases"][database] = {
+                "archive_sha256": pg.file_digest(archive),
+                "migration": _head(container, database),
+                "fingerprint": fingerprint,
+            }
+        pg.write_private(directory / "manifest.json", manifest)
+    except BaseException:
+        shutil.rmtree(directory, ignore_errors=True)
+        raise
+    ours = sorted(p for p in into.iterdir()
+                  if p.is_dir() and NAMED.fullmatch(p.name) and (p / "manifest.json").exists())
+    for old in ours[:-keep]:
         shutil.rmtree(old)
     return directory
 
 
 def restore(directory: Path, container: str) -> None:
-    """Restore each database from `directory` into an empty database of the same name."""
+    """Restore each database from `directory` into an empty database of the same name, each in
+    one transaction, then check both against the backup."""
     manifest = json.loads((directory / "manifest.json").read_text())
     if manifest.get("version") != 1 or set(manifest.get("databases", {})) != set(DATABASES):
         raise RuntimeError("not a backup this tool wrote")
@@ -104,11 +130,13 @@ def restore(directory: Path, container: str) -> None:
     for database in DATABASES:
         with (directory / f"{database}.dump").open("rb") as archive:
             pg.command(["docker", "exec", "-i", container, "pg_restore", "--no-owner",
-                        "--no-acl", "--exit-on-error", "-U", database, "-d", database],
-                       stdin=archive, timeout=3600)
-        if pg.fingerprint(container, database, database) != \
-                manifest["databases"][database]["fingerprint"]:
-            raise RuntimeError(f"{database} restored but does not match its backup")
+                        "--no-acl", "--exit-on-error", "--single-transaction", "-U", database,
+                        "-d", database], stdin=archive, timeout=3600)
+    differ = [database for database in DATABASES
+              if pg.fingerprint(container, database, database)
+              != manifest["databases"][database]["fingerprint"]]
+    if differ:
+        raise RuntimeError(f"restored, but {', '.join(differ)} does not match its backup")
 
 
 def main(argv: list[str]) -> int:

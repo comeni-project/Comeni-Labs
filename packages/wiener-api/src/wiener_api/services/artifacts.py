@@ -44,6 +44,7 @@ def admit(bundle: bytes) -> tuple[str, str, int, str]:
     artifact_id = secrets.token_hex(16)
     try:
         digest, size = _unpack(bundle, settings.artifact_root / artifact_id)
+        readable_pipeline(artifact_id)  # refused here, at upload, not at launch
         return artifact_id, digest, size, run_identity(artifact_id)
     except ValueError:
         shutil.rmtree(settings.artifact_root / artifact_id, ignore_errors=True)
@@ -79,7 +80,7 @@ def run_identity(artifact_id: str) -> str:
     names none, such as a tool's test or a pipeline from before 0.0.5, is taken as it is."""
     root = settings.artifact_root / artifact_id
     held = Bundle.in_directory(root)
-    pipeline = readable_pipeline(artifact_id)
+    pipeline = pipeline_of(artifact_id)
     said = pipeline.emitted.runs if pipeline is not None and pipeline.emitted is not None else None
     if said is not None and said != held.identity:
         raise Altered(coded("MW0109", "the workflow or a tool's code was changed after this "
@@ -122,8 +123,9 @@ def readable_pipeline(artifact_id: str) -> Pipeline | None:
 
 
 def pipeline_of(artifact_id: str) -> Pipeline | None:
-    """The artifact's pipeline, or `None` when there is none it can read: an unreadable file is
-    not a reason to refuse a run or lose its trace. **The one loader** in Wiener (audit 4, X17).
+    """The artifact's pipeline, or `None` when there is none it can read. An upload with an
+    unreadable one is refused (`readable_pipeline`); this tolerates one stored before that, so
+    it is not a reason to refuse a run or lose its trace (audit 4, X17).
 
     **Read once per artifact** (#568): an artifact never changes after upload, and the run's
     polled views parsed it on every request. Only a pipeline that was read is kept."""
@@ -131,8 +133,10 @@ def pipeline_of(artifact_id: str) -> Pipeline | None:
     if (kept := _PIPELINES.get(path)) is not None:
         return kept
     try:
-        pipeline = Pipeline.model_validate(yaml_strict.load(path))
-    except Exception:  # noqa: BLE001 — an unreadable file is not a reason to refuse a run
+        pipeline = readable_pipeline(artifact_id)
+    except ValueError:
+        return None
+    if pipeline is None:
         return None
     if len(_PIPELINES) >= 64:
         _PIPELINES.pop(next(iter(_PIPELINES)))

@@ -71,3 +71,12 @@ def test_no_fixture_is_named_for_a_schema_version():
     names = [p.name for p in (ROOT / "tests/fixtures").iterdir()]
     assert "saved-pipeline" in names
     assert not [n for n in names if re.fullmatch(r"pipeline-v\d+", n)]
+
+
+def test_an_upgraded_file_is_not_taken_for_a_hand_edit():
+    """Its `from_digest` was taken under version 10; compared with a version-11 digest it read
+    as changed since the Nextflow was generated, and publish and upgrade refused it, blaming the
+    person (review of audit 5)."""
+    from mendel_compiler.pipeline_file import is_stale
+
+    assert is_stale(Pipeline.model_validate(_v10())) is False

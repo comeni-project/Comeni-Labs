@@ -175,10 +175,14 @@ def is_stale(pipeline: Pipeline) -> bool:
     """Has the file changed since the Nextflow was generated from it? `MD0213`.
 
     `None` means no evidence — a build whose gate failed. It must never read as "identical",
-    so it is not stale either; there is simply nothing to compare. A file written under
-    another schema never gets here: it is refused on load (MD0207).
+    so it is not stale either; there is simply nothing to compare. Nor is a file upgraded from
+    an earlier schema (`artifact.upgrade`): its digest was taken under that schema, so a
+    difference says nothing about an edit, and its generated files are checked on their own
+    digests (MD0214).
     """
     if pipeline.emitted is None or pipeline.emitted.from_digest is None:
+        return False
+    if pipeline.emitted.schema_version not in (None, SCHEMA_VERSION):
         return False
     return pipeline.emitted.from_digest != pipeline.content_digest()
 

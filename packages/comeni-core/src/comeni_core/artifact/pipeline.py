@@ -6,7 +6,7 @@ These records give the compiler the details needed to emit Nextflow without
 reading the registry. Pipeline.of() delegates construction to materialise.py.
 
 Validators check local values and consistency across the artifact. Loading
-reads the current schema version only (no upgraders before v0.1.0). Replay helpers carry edited
+upgrades a file from an earlier release first (`artifact.upgrade`). Replay helpers carry edited
 parameter answers into upgrades; content_digest() links the artifact to its
 recorded generated files.
 

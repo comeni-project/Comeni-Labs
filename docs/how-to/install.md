@@ -55,31 +55,46 @@ sign-in. Your data folder is only ever read.
 ## Upgrade to a new version
 
 Each start brings the databases up to the version you are starting, and many of those steps
-cannot be undone. `make dev` and `make prod` back up first when the database is running; to be
-sure, back up yourself before you pull a new version:
+cannot be undone. `make dev` and `make prod` stop the app and back up first when the database is
+running. To back up yourself, do it after pulling and before starting, which works from any
+earlier version because the backup tool arrives with the pull and nothing migrates until the
+app starts:
 
 ```bash
-make backup          # writes .run/backups/<time>/, keeps the newest three
 git pull
+make backup          # writes .run/backups/<time>/, keeps the newest three
 make dev
 ```
 
 A backup holds your analyses, runs and the facts measured about your data, so keep the folder
-private; `COMENI_BACKUP_DIR` puts it somewhere else. To go back to one, stop the app, return to
-the version you backed up from, empty the two databases, and restore:
+private; `COMENI_BACKUP_DIR` puts it somewhere else. To go back to one, stop the app, empty the
+two databases with the same access rules a new installation gets, restore, and only then return
+to the version you backed up from:
 
 ```bash
 make dev-down
-git checkout <the version you came from>
 docker compose up -d postgres
-docker exec comeni-db psql -U comeni_admin -d postgres \
-  -c "DROP DATABASE mendel" -c "CREATE DATABASE mendel OWNER mendel" \
-  -c "DROP DATABASE wiener" -c "CREATE DATABASE wiener OWNER wiener"
+docker exec -i comeni-db psql -v ON_ERROR_STOP=1 -U comeni_admin -d postgres <<'SQL'
+DROP DATABASE mendel;
+DROP DATABASE wiener;
+CREATE DATABASE mendel OWNER mendel;
+CREATE DATABASE wiener OWNER wiener;
+REVOKE ALL ON DATABASE mendel, wiener FROM PUBLIC;
+GRANT CONNECT, TEMPORARY ON DATABASE mendel TO mendel;
+GRANT CONNECT, TEMPORARY ON DATABASE wiener TO wiener;
+\connect mendel
+REVOKE ALL ON SCHEMA public FROM PUBLIC;
+\connect wiener
+REVOKE ALL ON SCHEMA public FROM PUBLIC;
+SQL
 make restore FROM=.run/backups/<time>
+git checkout <the version you came from>
 make dev
 ```
 
-Restore refuses a database that still has tables, and checks every table against the backup.
+Restore refuses a database that still has tables, restores each in one transaction, and checks
+every table against the backup. If you set `DB_CONTAINER_NAME` in `.env`, use that name for
+`comeni-db` above.
 
 ## Check it worked
 

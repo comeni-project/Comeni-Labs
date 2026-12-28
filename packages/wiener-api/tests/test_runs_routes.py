@@ -308,3 +308,18 @@ def test_a_version_ten_bundle_is_admitted_and_read_upgraded(client):
     assert got.status_code == 201, got.text
     pipeline = pipeline_of(got.json()["artifact_id"])
     assert pipeline is not None and pipeline.input_form == "samplesheet"
+
+
+def test_an_artifact_stored_before_the_check_still_runs(client, tmp_path):
+    """The strict reading is the upload's; an artifact stored before it, with a file that cannot
+    be read, is not refused at launch (review of audit 5)."""
+    from comeni_core.artifact.pipeline import SCHEMA_VERSION
+    from wiener_api.services.artifacts import pipeline_of, run_identity
+    from wiener_api.settings import settings
+
+    stored = settings.artifact_root / "stored-before"
+    stored.mkdir(parents=True)
+    (stored / "main.nf").write_text("workflow {}\n")
+    (stored / "pipeline.yml").write_text(_real(version=SCHEMA_VERSION + 1))
+    assert run_identity("stored-before")
+    assert pipeline_of("stored-before") is None

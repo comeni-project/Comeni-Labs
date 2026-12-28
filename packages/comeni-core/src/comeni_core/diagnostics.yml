@@ -4365,6 +4365,20 @@ MW0112:
     seconds, it died first: the config could not be read, the cluster could not be reached, or it was
     killed. Until 0.0.5 such a run read *launching* for good. At exit 0 after a start, Nextflow
     finished and only its report of how was lost (the connection to Wiener dropped).
+MW0113:
+  emitted_by: wiener-api
+  concern: storage
+  says: "a run names a file Comeni cannot place"
+  fires_on: [run]
+  refuses: true
+  fix: |
+    Give the file by its full path on this machine (`/data/…`), or as an object in a configured
+    cloud source (`s3://…`, `az://…`), and send the run again.
+  explanation: |
+    A run reads a file from a place Comeni can deliver it from: a full path under the data
+    folders, or a cloud source it was given keys for. A home folder (`~`), a path that climbs out
+    (`..`) or another kind of address (`gs://`, `http://`) names no such place, so the run is
+    refused before it starts rather than failing inside Nextflow.
 MW0114:
   emitted_by: wiener-api
   concern: storage
@@ -4380,17 +4394,3 @@ MW0114:
     pipeline: the run sheet came out empty and the check was skipped. Files from earlier
     releases are upgraded as they are read; what still cannot be read is refused at upload.
 
-MW0113:
-  emitted_by: wiener-api
-  concern: storage
-  says: "a run names a file Comeni cannot place"
-  fires_on: [run]
-  refuses: true
-  fix: |
-    Give the file by its full path on this machine (`/data/…`), or as an object in a configured
-    cloud source (`s3://…`, `az://…`), and send the run again.
-  explanation: |
-    A run reads a file from a place Comeni can deliver it from: a full path under the data
-    folders, or a cloud source it was given keys for. A home folder (`~`), a path that climbs out
-    (`..`) or another kind of address (`gs://`, `http://`) names no such place, so the run is
-    refused before it starts rather than failing inside Nextflow.

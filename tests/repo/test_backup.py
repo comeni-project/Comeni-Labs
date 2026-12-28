@@ -92,3 +92,17 @@ def test_only_the_newest_backups_are_kept(database, tmp_path):
     for _ in range(4):
         tool.backup(database, tmp_path, keep=2)
     assert len([p for p in tmp_path.iterdir() if p.is_dir()]) == 2
+
+
+def test_retention_touches_only_this_tools_backups(database, tmp_path):
+    tool = _tool()
+    mine = tmp_path / "00-my-notes"
+    mine.mkdir()
+    later = tmp_path / "zz-photos"
+    later.mkdir()
+    for _ in range(3):
+        newest = tool.backup(database, tmp_path, keep=1)
+    assert mine.exists() and later.exists() and newest.exists()
+    assert len([p for p in tmp_path.iterdir() if tool.NAMED.fullmatch(p.name)]) == 1
+    with pytest.raises(ValueError):
+        tool.backup(database, tmp_path, keep=0)

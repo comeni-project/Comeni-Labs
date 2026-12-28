@@ -163,3 +163,14 @@ Tasks 1–6 done on `fix/audit5-a` (one PR with plans A and C, by the operator's
   (replaying the v0.9.2 bump) was not run; the first `make fixtures` run itself brought the saved
   pipeline up to registry v0.9.3, which the fixture's tests do not compare.
 - Task 7: one fresh review for the whole PR after plan C, rather than one per plan.
+
+### Review (fresh reviewer, 2026-12-28)
+
+- Final: fixed 1 an upgraded v10 file read as hand-edited (MD0213) because its `from_digest` was taken under 10 — `is_stale` takes an older `emitted.schema_version` as no evidence; `test_an_upgraded_file_is_not_taken_for_a_hand_edit` RED→GREEN.
+- Final: fixed 2 a fingerprint taken while the app wrote made a good backup fail to restore, half-restored — the fingerprint is taken before and after each dump and must agree (three tries, then refused); `make dev`/`make prod` stop the app's services first; `pg_restore --single-transaction`, both restored before either is checked. Ruling reversed (Task 4's "no freeze check").
+- Final: fixed 3 retention deleted folders it did not write, and `--keep 0` deleted the new backup — only this tool's named, complete backups count; `keep >= 1`; a failed backup removes its own directory; `test_retention_touches_only_this_tools_backups` RED (old tool) → GREEN.
+- Final: fixed 4 the Upgrade steps used commands 0.0.5 lacks and dropped init.sql's isolation grants — back up after the pull; restore before checking out the old version; the recreate recipe repeats `init.sql`'s REVOKE/GRANT.
+- Final: Ruling: 5 (`DB_CONTAINER_NAME` unseen) not a defect — every Make recipe runs through `tools/command_env.py`, which loads all of `.env` into the recipe's environment.
+- Final: fixed 6 launch used the strict loader — the strict read is in `admit` only; `pipeline_of` is `readable_pipeline` plus its cache, so one parser; `test_an_artifact_stored_before_the_check_still_runs`.
+- Final: fixed minors: stale "no upgraders" text in `pipeline.py`; `ir.py` reads `person_answer`/`by_person`; MW0114 after MW0113.
+- Final: minor (deferred): property return types; YAML errors reported by type name only; `consolidate_postgres.command`'s "no source volume was removed" wording inside backup/restore.
