@@ -7,7 +7,7 @@
 # Check changes: make test-db, then make check. Use make verify for pipeline execution checks.
 # Each target below describes a command you can run as `make <name>`.
 
-.PHONY: backup restore architecture architecture-check architecture-site architecture-serve help registry-present buildx-present names-free prepare database-ready check verify slow guards residue links doc-paths doc-sizes test test-db lint fmt types docs docs-status static stub clean demo-seed demo-fake-run \
+.PHONY: backup restore fixtures architecture architecture-check architecture-site architecture-serve help registry-present buildx-present names-free prepare database-ready check verify slow guards residue links doc-paths doc-sizes test test-db lint fmt types docs docs-status static stub clean demo-seed demo-fake-run \
 	dev dev-down dev-logs dev-refresh prod prod-down client migrate wiki wiki-tools wiki-serve \
 	ai-up ai-down ai-pull ai-logs
 
@@ -365,6 +365,10 @@ prod: database-ready prepare  ## prepare state and start the stack with producti
 	$(FORGOTTEN)
 	python3 tools/backup.py backup --if-running
 	docker compose -f docker-compose.yml -f ops/compose/prod.yml $(FORGET) up -d --build
+
+fixtures:  ## rewrite the golden files a registry release moves; review the diff before committing
+	COMENI_UPDATE_GOLDEN=1 MENDEL_TEST_DATABASE_URL=$(TEST_MENDEL_URL) WIENER_TEST_DATABASE_URL=$(TEST_WIENER_URL) \
+	  uv run pytest -q tests/artifact/test_saved_pipeline.py packages/comeni-report/tests/test_render.py
 
 backup:  ## back up both databases before an upgrade (.run/backups, newest three kept)
 	python3 tools/backup.py backup

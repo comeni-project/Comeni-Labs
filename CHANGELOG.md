@@ -48,7 +48,7 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 - A run whose Nextflow exited 0 without reporting how it ended says so (MW0112), rather than
   "stopped before it finished (exit 0)".
 
-### Development
+### Deployment
 
 - The Nextflow behaviour tests run on every pull request and release: CI installs Nextflow before
   `make check`, and `COMENI_REQUIRE_NEXTFLOW=1` turns a skip for want of it into a failure.

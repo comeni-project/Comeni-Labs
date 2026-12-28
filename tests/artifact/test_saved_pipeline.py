@@ -1,4 +1,9 @@
-"""Version-11 ordering, golden output, and explicit rejection of other schema versions."""
+"""The saved pipeline: ordering, golden output, and refusal of versions no upgrade reaches.
+
+`make fixtures` (`COMENI_UPDATE_GOLDEN=1`) rewrites the golden files from a build, after a
+registry release moves them; review that diff."""
+
+import os
 
 import pytest
 import yaml
@@ -29,6 +34,8 @@ def _without_checkout(text: str) -> dict:
 
 def test_the_golden_v11_file_is_what_the_example_builds(tmp_path):
     out = _build(tmp_path)
+    if os.environ.get("COMENI_UPDATE_GOLDEN"):
+        SAVED.write_text((out / "pipeline.yml").read_text())
     built = _without_checkout((out / "pipeline.yml").read_text())
     assert built == _without_checkout(SAVED.read_text())
 
@@ -36,6 +43,8 @@ def test_the_golden_v11_file_is_what_the_example_builds(tmp_path):
 def test_the_example_still_emits_what_it_did_before_version_7(tmp_path):
     """Same analysis, byte-identical `.nf` across the change (invariant 10)."""
     out = _build(tmp_path)
+    if os.environ.get("COMENI_UPDATE_GOLDEN"):
+        EXAMPLE_NF.write_text((out / "main.nf").read_text())
     assert (out / "main.nf").read_text() == EXAMPLE_NF.read_text()
 
 
