@@ -161,7 +161,8 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def _name_a_misspelling(self) -> "Settings":
         """A prefixed variable close to a setting and not one is named, not ignored (audit 5)."""
-        for sentence in misspelled("MENDEL_", type(self).model_fields, os.environ):
+        for sentence in misspelled("MENDEL_", type(self).model_fields, os.environ,
+                                   others=("MENDEL_TEST_DATABASE_URL",)):
             logging.getLogger(__name__).warning(sentence)
         return self
 

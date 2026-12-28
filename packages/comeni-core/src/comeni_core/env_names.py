@@ -10,12 +10,15 @@ from collections.abc import Iterable, Mapping
 from difflib import get_close_matches
 
 
-def misspelled(prefix: str, fields: Iterable[str], environ: Mapping[str, str]) -> list[str]:
-    """A sentence for each `<prefix>NAME` in `environ` that names no field but is close to one."""
+def misspelled(prefix: str, fields: Iterable[str], environ: Mapping[str, str],
+               others: Iterable[str] = ()) -> list[str]:
+    """A sentence for each `<prefix>NAME` in `environ` that names no field but is close to one.
+    `others`: prefixed names something else reads on purpose, such as the test suite's."""
     known = {f"{prefix}{name}".upper() for name in fields}
+    meant = known | set(others)
     said = []
     for name in sorted(environ):
-        if not name.startswith(prefix) or name in known:
+        if not name.startswith(prefix) or name in meant:
             continue
         close = get_close_matches(name, known, n=1, cutoff=0.85)
         if close:
