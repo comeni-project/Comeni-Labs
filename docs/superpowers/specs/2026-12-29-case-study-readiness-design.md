@@ -27,10 +27,12 @@ B's "did not emit" is then a result: the mechanical layer could not finish alone
 cheaper, but the executed metrics measure registry order, not the method. (b) Pick the registry's
 priority instead of the first: still a guess. (c) The proposal.
 
-**Open for the operator.** Whether a tier-4 decision with **one** candidate (the example above,
-whose only candidate is "leave it to the tool") counts as open. Proposal: yes when the decision is
-an unknown fact the tool reads, no when the single candidate is the tool's own default; the
-distinction exists already (`FactDecision` vs. a parameter with `fallback_is: tool`).
+**Decided (2026-12-29): a single-candidate tier-4 decision.** It counts as open when it is an
+unknown fact a tool reads (`FactDecision`): nobody knows the value, so filling it would be a guess.
+It does not count as open when its only candidate is leaving the setting to the tool (`null`, as in
+the example above, or a parameter with `fallback_is: tool`): there is nothing to choose, and the
+tool's own default is what any condition would get. Such a decision stays flagged for review in
+both cases; only whether it blocks emission differs.
 
 ## 2. Starters with measured facts
 
@@ -59,9 +61,20 @@ omission). The builder agent gets a second description, `model-led`, in `mendel-
 same toolset and a prompt that says it must make every choice; the study selects it per run. No
 fork of the agent and no switch on a name.
 
-**What it needs checked first.** Whether "rules apply" is one place in the resolver (the rule
-ladder in `router.py` and the parameter rules in `resolve.py`) or several; the size of this piece
-depends on it.
+**Where the resolver decides (checked 2026-12-29).** Two places, so the piece is medium:
+
+- **Rules.** Every rule reaches the resolver through one `RuleTable`
+  (`mendel_resolver/rules/table.py:71`), through its methods (`implementation_for`,
+  `unapplied_implementation`, `presence_for`, `value_for`, `ties_for`, `decision_for`). It holds
+  two halves: `decisions` (the rules that choose) and `derivations` (facts computed from facts).
+  Under `ModelDecides`, `decisions` is empty and `derivations` stays: a derived fact is a fact, and
+  A must see the same facts as C.
+- **Registry priority (tier 2).** `_by_priority` (`router.py:875`) picks the highest-priority
+  contract among several that fit. Priority is the registry's judgement, so under `ModelDecides`
+  it does not pick: the choice is open unless the model pinned it.
+
+Tier 1 stays under both: when only one tool fits structurally, there is no choice to make.
+Contract defaults stay too: they are the tool's own defaults, which every condition gets.
 
 **The prompt.** A's prompt is prepared with the same care as C's and frozen with it (the
 protocol's fair-comparison rule).
@@ -74,8 +87,14 @@ case that uses them, and tuned on data separate from the sabotage data.
 | Sabotage | Measurer | What it compares | Open question |
 |---|---|---|---|
 | Y1 sample swap | sex from coverage: reads on chrY vs. chrX (or *XIST*/chrY genes for RNA) | measured sex vs. the declared sex per sample | needs an aligned file, so it is a measure after alignment, not on raw reads; genotype concordance is stronger but needs a variant caller |
-| Y2 contamination | share of reads that map to the declared reference, or a k-mer composition screen | mapped share vs. an expected floor | the floor differs by assay; where it comes from (a rule, the answer sheet) |
+| Y2 contamination | share of reads that map to the declared reference, or a k-mer composition screen | mapped share vs. an expected floor | decided: see below |
 | Y5 mislabelled condition | sample-to-sample correlation on the counts: does each sample sit with its declared group? | clustering vs. labels | it measures an intermediate result, so it runs mid-pipeline, like a gate; how a mid-pipeline fact reaches a decision today needs checking |
+
+**Decided (2026-12-29): where Y2's expected floor comes from.** From the registry, as rule rows per
+assay, each citing its source (for example a consortium's published standard). Not from the answer
+sheet: the answer sheet grades whether Comeni caught the contamination, so it cannot also be what
+Comeni used to catch it. Where no rule covers an assay, the measurer still reports the mapped share
+and the decision is tier 4, flagged: the missing floor is surfaced, not invented.
 
 ## Order and cost
 
