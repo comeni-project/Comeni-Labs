@@ -2977,6 +2977,11 @@ export interface components {
             context: components["schemas"]["OfferContext"];
             /** Current */
             current: boolean;
+            /**
+             * Open Questions
+             * @default 0
+             */
+            open_questions: number;
         };
         /** CardEvent */
         CardEvent: {

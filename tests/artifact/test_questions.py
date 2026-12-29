@@ -320,3 +320,20 @@ def test_an_answer_outside_an_inapplicable_rules_values_survives_upgrade(tmp_pat
     [step] = [s for s in upgraded.steps if s.id == "star_align"]
     [setting] = [t for t in step.settings if t.name == "seq_platform"]
     assert setting.value == "MGI"
+
+
+def test_the_canvas_frame_carries_every_open_question():
+    """The Run lock reads one count: every open question, a fact included, not only settings."""
+    from mendel_api.authoring.canvas import OfferContext
+    from mendel_api.services import registry
+    from mendel_api.services.authoring_canvas import frame_of
+    from mendel_authoring.drawing import drawing_of
+
+    built = blueprint.resolve(GOALS["strandedness unknown"])[0]
+    frame = frame_of(blueprint=built, graph=drawing_of(built.pipeline), placement={},
+                     context=OfferContext(draft_revision=0, decision_revision=0,
+                                          session_version=0, registry="r"),
+                     current=True, layers=registry.stack())
+    assert frame.open_questions == len(open_questions(built.pipeline)) == 1
+    assert not any(s.open for step in frame.steps for s in step.settings), \
+        "the open question is a fact, which no setting shows: counting settings would miss it"

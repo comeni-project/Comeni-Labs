@@ -21,6 +21,9 @@ export function fixtureFrame(
     channels: channels.filter((c) => c.ports.some((p) => drawn.has(p.split(".")[0]))),
     placement: Object.fromEntries(Object.entries(session.placement ?? {})
       .filter(([id]) => drawn.has(id))) as Frame["placement"],
+    // A fixture holds no facts or wiring, so its open questions are its open settings.
+    open_questions: Object.values(steps).filter((s) => drawn.has(s.id))
+      .flatMap((s) => s.settings ?? []).filter((v) => v.open).length,
   };
 }
 

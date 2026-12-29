@@ -23,6 +23,13 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
   setting it locks Run until it is answered. A tie in how a step is wired is an open question too
   (`wiring`); the drafts tally and the canvas do not count it yet.
 
+### mendel-api and frontend
+
+- **Run stays locked while anything needs you**, not only open settings: a tool nobody chose, a
+  tie in how a step is wired, or a fact nobody knows (strandedness, say) now locks it too, since
+  running anyway would turn each into a guess. The canvas frame carries the count of open
+  questions and the header reads it; the chip says "questions need you".
+
 ### mendel-resolver
 
 - Setting decisions record `tied` and `unknown`. A rule that cannot apply asks, naming the facts,
