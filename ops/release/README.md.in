@@ -2,7 +2,7 @@
 
 Run Comeni from published images: nothing is built on this machine.
 
-**Needs:** Linux or macOS with Docker Engine 24+ and Docker Compose v2.24.4+, about 8 GB of
+**Needs:** Linux or macOS with Docker Engine 24+ and Docker Compose v2.24.4+, 3 GB free disk, about 8 GB of
 memory, and internet access for the first pull.
 
 ## Install

@@ -127,7 +127,17 @@ def installable(bundle, tmp_path):
     fake = tmp_path / "bin"
     fake.mkdir()
     log = tmp_path / "docker.log"
-    (fake / "docker").write_text(f'#!/bin/sh\necho "$@" >> {log}\n')
+    # A stand-in docker: records each call; answers `info`, the Compose version and the data
+    # folder the way a working machine does, unless the test sets FAKE_* to break one of them.
+    (fake / "docker").write_text(f'''#!/bin/sh
+echo "$@" >> {log}
+case "$*" in
+  "info --format {{{{.DockerRootDir}}}}") echo "{tmp_path}" ;;
+  info*) [ -z "$FAKE_NO_DAEMON" ] || {{ echo "permission denied" >&2; exit 1; }} ;;
+  "compose version --short") echo "${{FAKE_COMPOSE:-2.30.0}}" ;;
+  compose\ up*) [ -z "$FAKE_UP_FAILS" ] || {{ echo "$FAKE_UP_FAILS" >&2; exit 1; }} ;;
+esac
+''')
     (fake / "docker").chmod(0o755)
     env = {**os.environ, "PATH": f"{fake}:{os.environ['PATH']}"}
     env.pop("COMENI_HOME", None)
@@ -151,7 +161,8 @@ def test_install_writes_env_once_makes_the_folders_and_starts(installable, tmp_p
         if line.startswith(("POSTGRES_ADMIN_PASSWORD=", "WIENER_API_TOKEN=")):
             assert len(line.split("=", 1)[1]) >= 32, line
     assert (home / "wiener" / "work").is_dir() and (home / "workspace").is_dir()
-    assert log.read_text().splitlines()[-1] == "compose up -d --pull missing"
+    assert "compose up -d --pull missing --wait --wait-timeout 600" in log.read_text()
+    assert "[3/3]" in done.stdout and "Comeni is ready" in done.stdout
     assert oct(os.stat(copy / ".env").st_mode)[-3:] == "600"
 
     again = _install(copy, env, COMENI_HOME="/elsewhere")
@@ -229,3 +240,33 @@ def test_the_check_runs_as_the_smoke_script_runs_it():
     waiting = subprocess.run([sys.executable, "-I", script], input=json.dumps(starting),
                              capture_output=True, text=True)
     assert waiting.returncode == 1 and "web: running starting" in waiting.stdout
+
+
+def test_install_says_what_to_do_when_docker_is_not_reachable(installable, tmp_path):
+    copy, env, _ = installable
+    done = _install(copy, env, COMENI_HOME=str(tmp_path / "home"), FAKE_NO_DAEMON="1")
+    assert done.returncode == 2
+    assert "docker group" in done.stderr and "[1/3]" in done.stdout
+
+
+def test_install_refuses_a_compose_too_old_for_it(installable, tmp_path):
+    copy, env, _ = installable
+    done = _install(copy, env, COMENI_HOME=str(tmp_path / "home"), FAKE_COMPOSE="2.20.2")
+    assert done.returncode == 2 and "2.24.4" in done.stderr
+
+
+def test_install_explains_a_port_already_taken(installable, tmp_path):
+    copy, env, _ = installable
+    done = _install(copy, env, COMENI_HOME=str(tmp_path / "home"),
+                    FAKE_UP_FAILS="Bind for 0.0.0.0:80 failed: port is already allocated")
+    assert done.returncode == 1
+    assert "WEB_HOST_PORT" in done.stderr
+
+
+def test_install_shows_what_failed_when_comeni_does_not_come_up(installable, tmp_path):
+    copy, env, log = installable
+    done = _install(copy, env, COMENI_HOME=str(tmp_path / "home"),
+                    FAKE_UP_FAILS="dependency failed to start: container api is unhealthy")
+    assert done.returncode == 1
+    assert "docker compose logs" in done.stderr
+    assert "compose ps --all" in log.read_text()
