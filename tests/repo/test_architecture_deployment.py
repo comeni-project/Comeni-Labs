@@ -73,3 +73,14 @@ def test_one_container_in_several_services_is_titled_by_each_service():
     assert "instanceOf comeni.telemetry 'grafana'" in text
     assert "instanceOf comeni.telemetry 'clickhouse'" in text
     assert "instanceOf comeni.wiener.worker\n" in text
+
+
+def test_the_docker_socket_is_named_wherever_it_comes_from():
+    """The socket's host path is a setting (`DOCKER_SOCKET`, rootless Docker keeps it elsewhere);
+    what marks host-level control is where it is mounted inside the container."""
+    from archmodel.deployment import _describe
+
+    service = {"build": {}, "volumes": [{"type": "bind",
+                                          "source": "${DOCKER_SOCKET:-/var/run/docker.sock}",
+                                          "target": "/var/run/docker.sock"}]}
+    assert "has the Docker socket (host-level control)" in _describe(service)

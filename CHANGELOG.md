@@ -15,6 +15,42 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 ## [Unreleased]
 
+**Install from a release, with nothing to build:**
+`curl -fsSL https://github.com/comeni-project/Comeni-Labs/releases/latest/download/install.sh | sh`.
+Each release publishes two signed images for `linux/amd64` and `linux/arm64`
+(`ghcr.io/comeni-project/comeni` for every Python service, `comeni-web` for the browser app), an
+install bundle and the installer; then `comeni start`, `stop`, `backup`, `doctor` and the rest.
+
+### Release
+
+- Images built per architecture on native runners, with provenance and an SBOM, signed keylessly
+  with cosign; published only after the bundle installs and comes up healthy on exactly those
+  images. The Release carries the wheels, the bundle and `SHA256SUMS`.
+- The bundle (`compose.yml`, `settings.example`, the `comeni` script, `README.md`) is generated
+  from the Compose files by `tools/release_bundle.py`. `./comeni start | stop | status | logs`:
+  every file Comeni keeps, its generated settings and passwords included, is in one folder
+  (`~/comeni` by default, remembered), so an upgrade is the new release's `./comeni start`, which
+  backs the database up first; an older release is refused on a newer database. It checks the
+  machine (Docker, Compose, memory, disk, architecture, Windows) and explains each problem it
+  finds; `--data` points it at a lab's data; it listens on this machine only unless `--share`;
+  `backup`, `doctor` (a report without passwords), `cleanup` and `uninstall` (keeps the data
+  unless DELETE is typed). Logs are rotated; rootless Docker's socket is found.
+- `install.sh`, attached to each release: downloads the bundle, checks it against `SHA256SUMS`,
+  unpacks it into `~/comeni/releases`, puts `comeni` in `~/.local/bin`, adds that folder to the
+  PATH in the shell's startup file when missing (one marked line, never twice; opt out with
+  `COMENI_NO_MODIFY_PATH=1`; `uninstall --delete-data` takes it out again) and starts it. One function called
+  on its last line, so a download cut short runs nothing.
+- The Python image runs under any user id (Nextflow's cache is no longer owned by a build-time
+  uid; `RUNTIME_UID`/`RUNTIME_GID` are gone), and both images carry OCI labels.
+- **The image is about a third smaller** (1.94 GB → 1.21 GB unpacked; about 0.3 GB to download,
+  layers compressed with zstd): a Java runtime with only the modules Nextflow uses, the Docker
+  client instead of the whole engine, no docs tooling, no manual pages, and no git. The release
+  image is the Dockerfile's `runtime` target; the development Compose builds `forge`, which adds
+  git.
+- **A release install has no forge.** The forge fetches modules and commits to registries with
+  git; switched on without git it stays off and the log says it needs a source install. Saying
+  where a registry layer came from records nothing without git instead of stopping a build.
+
 ### comeni-core
 
 - **A rule that cannot settle a setting leaves it open.** When a rule's rows tie, or none can apply

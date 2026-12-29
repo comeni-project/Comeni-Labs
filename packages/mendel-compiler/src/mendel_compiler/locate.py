@@ -26,7 +26,12 @@ RELEASE_FILE = "release.yml"
 
 
 def _git(layer: Path, *args: str) -> str | None:
-    done = subprocess.run(["git", "-C", str(layer), *args], capture_output=True, text=True)
+    """Git's answer, or `None`: also when git is not installed, as in the release image (the
+    forge needs a source install), where a layer records nothing rather than stopping a build."""
+    try:
+        done = subprocess.run(["git", "-C", str(layer), *args], capture_output=True, text=True)
+    except OSError:
+        return None
     return done.stdout.strip() if done.returncode == 0 else None
 
 

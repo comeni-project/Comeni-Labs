@@ -1,0 +1,383 @@
+#!/bin/sh
+# Comeni @VERSION@: install, start and look after it.
+#
+#     comeni start                 install the first time, start afterwards
+#       --data /path/to/data       where your sequencing data is (remembered)
+#       --port 8080                serve on another port (remembered)
+#       --share | --private        open it to other machines on the network, or not (remembered)
+#     comeni stop                  stop it; your files stay
+#     comeni status                what is running
+#     comeni logs [service]        what it has been saying
+#     comeni backup                save a copy of the database in Comeni's folder
+#     comeni doctor                check this machine and say what is wrong, without passwords
+#     comeni cleanup               remove images of other Comeni versions
+#     comeni uninstall             remove Comeni but keep your files (--delete-data removes them)
+#
+# Everything Comeni keeps is in one folder, ~/comeni unless you choose another the first time
+# (COMENI_HOME=/srv/comeni comeni start): your analyses and runs, backups, and the settings and
+# passwords it generated for itself (settings.env, which you never need to open). A newer
+# release is installed by running its `comeni start`: it backs up, then reuses everything.
+
+VERSION="@VERSION@"
+COMPOSE_MINIMUM=2.24.4
+SPACE_MINIMUM_GB=3
+MEMORY_MINIMUM_GB=4
+MEMORY_COMFORT_GB=8
+READY_TIMEOUT=600
+BACKUPS_KEPT=5
+POINTER="${XDG_CONFIG_HOME:-$HOME/.config}/comeni/home"
+IMAGES="ghcr.io/comeni-project/comeni ghcr.io/comeni-project/comeni-web"
+# How the person runs this: `comeni` once the installer has put it on the PATH, else ./comeni.
+ME="${COMENI_COMMAND:-./comeni}"
+
+step() { printf '\n[%s/3] %s\n' "$1" "$2"; }
+say() { printf '      %s\n' "$*"; }
+fail() {
+    printf '\ncomeni: %s\n' "$1" >&2
+    [ $# -lt 2 ] || printf '  To fix it: %s\n' "$2" >&2
+    exit 2
+}
+random() { od -An -N24 -tx1 /dev/urandom | tr -d ' \n'; }
+at_least() { printf '%s\n%s\n' "$2" "$1" | sort -t. -k1,1n -k2,2n -k3,3n -C; }
+newer() { [ "$1" != "$2" ] && at_least "$1" "$2"; }
+
+setting() { [ -f "$settings" ] && sed -n "s/^$1=//p" "$settings" | tail -n 1; }
+set_setting() {
+    if grep -q "^$1=" "$settings"; then
+        sed -i.bak "s|^$1=.*|$1=$2|" "$settings" && rm -f "$settings.bak"
+    else
+        printf '%s=%s\n' "$1" "$2" >>"$settings"
+    fi
+}
+
+# Where this install's folder is: chosen now, remembered from before, or ~/comeni.
+locate_home() {
+    if [ -n "${COMENI_HOME:-}" ]; then
+        home="$COMENI_HOME"
+    elif [ -f "$POINTER" ]; then
+        home="$(cat "$POINTER")"
+    else
+        home="$HOME/comeni"
+    fi
+    case "$home" in
+        /*) ;;
+        *) fail "The folder for Comeni's files must be an absolute path (got $home)." \
+                "choose one like COMENI_HOME=\$HOME/comeni $ME start" ;;
+    esac
+    settings="$home/settings.env"
+}
+
+compose() {
+    # This release's images, whatever version the settings were first written for.
+    COMENI_VERSION="$VERSION" docker compose --env-file "$settings" "$@"
+}
+
+need_install() {
+    [ -f "$settings" ] || fail "Comeni is not installed here yet." "run: $ME start"
+}
+
+# The Docker socket in use (rootless Docker keeps it elsewhere), or the usual one.
+docker_socket() {
+    host="$(docker context inspect --format '{{.Endpoints.docker.Host}}' 2>/dev/null || true)"
+    case "$host" in
+        unix://*) printf '%s\n' "${host#unix://}" ;;
+        *) printf '%s\n' /var/run/docker.sock ;;
+    esac
+}
+socket_group() {
+    stat -c %g "$1" 2>/dev/null || stat -f %g "$1" 2>/dev/null || echo 0
+}
+
+check_machine() {
+    step 1 "Checking this machine"
+    case "$(uname -s)" in
+        MINGW*|MSYS*|CYGWIN*)
+            fail "Comeni runs on Linux and macOS; on Windows it runs inside WSL." \
+                 "install WSL (wsl --install) and Docker Desktop's WSL integration, then run this inside WSL." ;;
+    esac
+    command -v docker >/dev/null 2>&1 \
+        || fail "Docker is not installed." "install Docker Engine 24 or later: https://docs.docker.com/engine/install/"
+    docker info >/dev/null 2>&1 \
+        || fail "Docker is installed, but this user cannot reach it, or it is not running." \
+                "start Docker; on Linux, add yourself to the docker group (sudo usermod -aG docker \$USER), then log out and back in."
+    docker compose version >/dev/null 2>&1 \
+        || fail "Docker Compose v2 is not installed." "install the Docker Compose plugin: https://docs.docker.com/compose/install/"
+    compose_version="$(docker compose version --short 2>/dev/null | sed 's/^v//')"
+    at_least "$compose_version" "$COMPOSE_MINIMUM" \
+        || fail "Docker Compose $compose_version is older than $COMPOSE_MINIMUM, which Comeni needs." \
+                "update the Docker Compose plugin."
+    say "Docker is reachable; Compose $compose_version."
+
+    arch="$(docker info --format '{{.Architecture}}' 2>/dev/null || true)"
+    case "$arch" in
+        x86_64|amd64|aarch64|arm64|"") ;;
+        *) fail "Comeni's images are built for 64-bit Intel/AMD and ARM machines; this one is $arch." \
+                "use a 64-bit machine." ;;
+    esac
+
+    memory="$(docker info --format '{{.MemTotal}}' 2>/dev/null || echo 0)"
+    memory_gb=$((memory / 1073741824))
+    if [ "$memory" -gt 0 ] && [ "$memory_gb" -lt "$MEMORY_MINIMUM_GB" ]; then
+        fail "Docker can use only ${memory_gb} GB of memory; Comeni needs at least ${MEMORY_MINIMUM_GB} GB." \
+             "give Docker more memory (Docker Desktop: Settings, Resources), or use a bigger machine."
+    elif [ "$memory" -gt 0 ] && [ "$memory_gb" -lt "$MEMORY_COMFORT_GB" ]; then
+        say "Docker has ${memory_gb} GB of memory: enough to start; large analyses want ${MEMORY_COMFORT_GB} GB or more."
+    fi
+
+    root="$(docker info --format '{{.DockerRootDir}}' 2>/dev/null || true)"
+    if [ -n "$root" ] && [ -d "$root" ]; then
+        free_kb="$(df -Pk "$root" | awk 'NR == 2 { print $4 }')"
+        if [ -n "$free_kb" ] && [ "$free_kb" -lt $((SPACE_MINIMUM_GB * 1024 * 1024)) ]; then
+            fail "Less than ${SPACE_MINIMUM_GB} GB is free where Docker keeps its images ($root)." \
+                 "free some space there (docker system prune removes unused images), then run this again."
+        fi
+        say "Enough free space for the images."
+    fi
+}
+
+prepare_settings() {
+    socket="$(docker_socket)"
+    if [ -f "$settings" ]; then
+        step 2 "Using your settings"
+    else
+        step 2 "Preparing your settings"
+        mkdir -p "$home"
+        sed -e "s|^COMENI_HOME=.*|COMENI_HOME=$home|" \
+            -e "s|^DOCKER_UID=.*|DOCKER_UID=$(id -u)|" \
+            -e "s|^DOCKER_GID=.*|DOCKER_GID=$(id -g)|" settings.example >"$settings.new"
+        chmod 600 "$settings.new"
+        mv "$settings.new" "$settings"
+    fi
+    set_setting DOCKER_SOCKET "$socket"
+    set_setting DOCKER_GID_SOCK "$(socket_group "$socket")"
+    # Passwords this release needs that the settings do not have yet (a first install, or an
+    # upgrade that added one): generated here, never typed by anybody.
+    for name in @SECRETS@; do
+        [ -n "$(setting "$name")" ] || set_setting "$name" "$(random)"
+    done
+    for folder in @FOLDERS@; do
+        mkdir -p "$home/$folder"
+    done
+    mkdir -p "$(dirname "$POINTER")"
+    printf '%s\n' "$home" >"$POINTER"
+    say "Your files, settings and passwords are kept in $home."
+    say "Nothing to edit there; a newer release reuses them."
+}
+
+backup() {
+    need_install
+    mkdir -p "$home/backups"
+    recorded="$(cat "$home/version" 2>/dev/null || echo "$VERSION")"
+    file="$home/backups/comeni-$recorded-$(date +%Y%m%d-%H%M%S).sql"
+    compose up -d --wait postgres >/dev/null 2>&1 \
+        || fail "The database would not start, so no backup was made." "$ME doctor"
+    if ! compose exec -T postgres pg_dumpall -U comeni_admin >"$file.part"; then
+        rm -f "$file.part"
+        fail "The backup failed." "$ME doctor"
+    fi
+    gzip -c "$file.part" >"$file.gz" && rm -f "$file.part"
+    chmod 600 "$file.gz"
+    # The newest few only: a backup holds every analysis's record.
+    ls -1t "$home/backups"/comeni-*.sql.gz 2>/dev/null | tail -n +$((BACKUPS_KEPT + 1)) \
+        | while read -r old; do rm -f "$old"; done
+    say "Backed up the database to $file.gz"
+}
+
+start() {
+    port_given="" data_given="" bind_given=""
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --port) [ $# -ge 2 ] || fail "--port needs a number." "$ME start --port 8080"
+                    port_given="$2"; shift 2 ;;
+            --data) [ $# -ge 2 ] || fail "--data needs a folder." "$ME start --data /path/to/data"
+                    [ -d "$2" ] || fail "$2 is not a folder." "give the folder that holds your data."
+                    data_given="$(cd "$2" && pwd)"; shift 2 ;;
+            --share) bind_given=0.0.0.0; shift ;;
+            --private) bind_given=127.0.0.1; shift ;;
+            *) fail "Unknown option: $1" "$ME help" ;;
+        esac
+    done
+
+    recorded="$(cat "$home/version" 2>/dev/null || true)"
+    if [ -n "$recorded" ] && newer "$recorded" "$VERSION"; then
+        fail "This is Comeni $VERSION, older than the $recorded that last ran here: its database would not match." \
+             "run Comeni $recorded or newer (download it from the releases page)."
+    fi
+
+    check_machine
+    prepare_settings
+    [ -z "$port_given" ] || set_setting WEB_HOST_PORT "$port_given"
+    [ -z "$data_given" ] || set_setting COMENI_DATA_ROOT "$data_given"
+    [ -z "$bind_given" ] || set_setting WEB_BIND_ADDRESS "$bind_given"
+    port="${WEB_HOST_PORT:-$(setting WEB_HOST_PORT)}"  # the shell wins, as it does for Compose
+    port="${port:-80}"
+    data="$(setting COMENI_DATA_ROOT)"
+    data="${data:-$home/data}"
+    say "Your data is read from $data."
+
+    if [ -n "$recorded" ] && [ "$recorded" != "$VERSION" ]; then
+        say "Upgrading from $recorded: backing up the database first."
+        backup
+    fi
+
+    step 3 "Downloading what is missing (about 0.5 GB the first time), starting, and waiting until ready"
+    log="$(mktemp)"
+    # Shown as it happens and kept, to explain a failure; plain sh has no pipefail, so Compose's
+    # own status is written beside the copy.
+    {
+        if compose up -d --pull missing --wait --wait-timeout "$READY_TIMEOUT" 2>&1; then
+            echo 0 >"$log.status"
+        else
+            echo "$?" >"$log.status"
+        fi
+    } | tee "$log"
+    status="$(cat "$log.status")"
+    rm -f "$log.status"
+    if [ "$status" -ne 0 ]; then
+        explain_failure "$log"
+        rm -f "$log"
+        exit 1
+    fi
+    rm -f "$log"
+    printf '%s\n' "$VERSION" >"$home/version"
+
+    printf '\nComeni %s is ready: http://localhost:%s/\n' "$VERSION" "$port"
+    if [ "$(setting WEB_BIND_ADDRESS)" = 0.0.0.0 ]; then
+        say "Shared: anyone who can reach this machine on port $port can use Comeni and run"
+        say "analyses on it. Addresses: $(addresses). Turn it off with: $ME start --private"
+    fi
+    say "Your files:   $home"
+    say "Your data:    $data"
+    say "The assistant needs a model: add one in Comeni under Settings, Models."
+    say "Stop:         $ME stop        Start again: $ME start"
+    say "Logs:         $ME logs        Something wrong: $ME doctor"
+}
+
+addresses() {
+    found="$(hostname -I 2>/dev/null || true)"
+    [ -n "$found" ] || found="$(ipconfig getifaddr en0 2>/dev/null || true)"
+    printf '%s' "${found:-this machine's address}"
+}
+
+explain_failure() {
+    if grep -qi "port is already allocated\|address already in use" "$1"; then
+        printf '\ncomeni: port %s is already in use on this machine.\n' "$port" >&2
+        printf '  To fix it: %s start --port 8080 (or any free port).\n' "$ME" >&2
+    elif grep -qi "bind.*permission denied\|permission denied.*bind" "$1"; then
+        printf '\ncomeni: this Docker may not open port %s (rootless Docker cannot open ports below 1024).\n' "$port" >&2
+        printf '  To fix it: %s start --port 8080\n' "$ME" >&2
+    elif grep -qi "no such host\|dial tcp\|i/o timeout\|TLS handshake\|toomanyrequests\|proxyconnect\|connection refused" "$1"; then
+        printf '\ncomeni: the images could not be downloaded.\n' >&2
+        printf '  To fix it: check this machine reaches the internet (ghcr.io). Behind a proxy, give\n' >&2
+        printf '  Docker its proxy settings: https://docs.docker.com/engine/daemon/proxy/\n' >&2
+    else
+        printf '\ncomeni: Comeni did not come up. The services, then the last lines of each:\n' >&2
+        compose ps --all >&2 || true
+        compose logs --no-color --tail 30 >&2 || true
+        printf '\n  To see more: %s logs <service>. A report to send for help: %s doctor\n' "$ME" "$ME" >&2
+    fi
+}
+
+doctor() {
+    printf 'Comeni %s\n' "$VERSION"
+    printf '  machine:      %s %s\n' "$(uname -s)" "$(uname -m)"
+    printf '  docker:       %s\n' "$(docker version --format '{{.Server.Version}}' 2>/dev/null || echo 'not reachable')"
+    printf '  Compose:      %s\n' "$(docker compose version --short 2>/dev/null || echo 'missing')"
+    printf '  folder:       %s\n' "$home"
+    if [ -f "$settings" ]; then
+        printf '  last version: %s\n' "$(cat "$home/version" 2>/dev/null || echo 'never started')"
+        printf '  data:         %s\n' "$(setting COMENI_DATA_ROOT || true)"
+        printf '  port:         %s on %s\n' "$(setting WEB_HOST_PORT || true)" "$(setting WEB_BIND_ADDRESS || true)"
+        printf '  socket:       %s\n' "$(setting DOCKER_SOCKET || true)"
+    else
+        printf '  not installed here yet\n'
+    fi
+    printf '\nChecks:\n'
+    ( check_machine ) 2>&1 | sed 's/^/  /'
+    if [ -f "$settings" ]; then
+        printf '\nServices:\n'
+        compose ps --all 2>&1 | sed 's/^/  /'
+        printf '\nRecent errors:\n'
+        compose logs --no-color --tail 200 2>&1 | grep -i "error\|fatal\|traceback" | tail -n 20 | sed 's/^/  /'
+    fi
+}
+
+# Comeni's own images other than $1 (all of them when $1 is empty). PostgreSQL's and Redis's
+# are left: other projects on the machine may use them.
+remove_images() {
+    for image in $IMAGES; do
+        docker image ls --format '{{.Repository}}:{{.Tag}}' "$image" 2>/dev/null \
+            | while read -r found; do
+                [ -n "$1" ] && [ "$found" = "$image:$1" ] && continue
+                docker image rm "$found" >/dev/null 2>&1 && say "Removed $found"
+            done
+    done
+}
+
+cleanup() {
+    remove_images "$VERSION"
+    say "Kept the images of Comeni $VERSION."
+}
+
+# The `comeni` command the installer put in ~/.local/bin, if it is ours.
+remove_launcher() {
+    launcher="$HOME/.local/bin/comeni"
+    if [ -f "$launcher" ] && grep -q "COMENI_COMMAND=comeni exec sh" "$launcher"; then
+        rm -f "$launcher"
+    fi
+}
+
+# The PATH line the installer added to a startup file (recorded in the folder), taken out.
+remove_path_line() {
+    profile="$(cat "$home/.path-profile" 2>/dev/null || true)"
+    [ -n "$profile" ] && [ -f "$profile" ] || return 0
+    case "$profile" in
+        */conf.d/comeni.fish) rm -f "$profile" ;;
+        *) sed -i.bak '/^# Added by the Comeni installer$/{N;d;}' "$profile" && rm -f "$profile.bak" ;;
+    esac
+    say "Took the line Comeni added out of $profile."
+}
+
+uninstall() {
+    need_install
+    if [ "${1:-}" = "--delete-data" ]; then
+        case "$home" in
+            /|"$HOME"|"$HOME/") fail "Refusing to delete $home." "remove Comeni's files by hand." ;;
+        esac
+        printf 'This deletes Comeni, its database and everything in %s, for good.\n' "$home"
+        printf 'Type DELETE to go ahead: '
+        read -r answer || answer=""
+        [ "$answer" = DELETE ] || { printf 'Nothing was deleted.\n'; exit 1; }
+        compose down --volumes --remove-orphans
+        remove_images ""
+        remove_launcher
+        remove_path_line
+        rm -rf "$home"
+        rm -f "$POINTER"
+        say "Comeni and its data are gone."
+    else
+        compose down --remove-orphans
+        remove_images ""
+        remove_launcher
+        say "Comeni is removed. Your files and database are kept in $home;"
+        say "installing again brings it back with them, and"
+        say "$home/comeni uninstall --delete-data removes them too."
+    fi
+}
+
+set -eu
+cd "$(dirname "$0")"
+command="${1:-start}"
+[ $# -eq 0 ] || shift
+case "$command" in
+    start) locate_home; start "$@" ;;
+    stop) locate_home; need_install; compose down "$@"; say "Stopped. Your files are still in $home." ;;
+    status) locate_home; need_install; compose ps "$@" ;;
+    logs) locate_home; need_install; compose logs --no-color --tail 200 "$@" ;;
+    backup) locate_home; backup ;;
+    doctor) locate_home; doctor ;;
+    cleanup) cleanup ;;
+    uninstall) locate_home; uninstall "$@" ;;
+    help|-h|--help) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//' ;;
+    *) fail "Unknown command: $command" "$ME help" ;;
+esac

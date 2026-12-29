@@ -47,14 +47,14 @@ services:
       WIENER_ARTIFACT_ROOT: ${PWD}/.run/forget/wiener/artifacts
       WIENER_WORK_ROOT: ${PWD}/.run/forget/wiener/work
     volumes: !override
-      - /var/run/docker.sock:/var/run/docker.sock
+      - ${DOCKER_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock
       - ${PWD}/.run/forget/wiener:${PWD}/.run/forget/wiener
       - ${COMENI_DATA_ROOT:-${PWD}/.run/data}:${COMENI_DATA_ROOT:-${PWD}/.run/data}:ro
   wiener-term:
     environment: *wiener-forget-roots
     # Restated rather than aliased: YAML puts no tag on an alias.
     volumes: !override
-      - /var/run/docker.sock:/var/run/docker.sock
+      - ${DOCKER_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock
       - ${PWD}/.run/forget/wiener:${PWD}/.run/forget/wiener
       - ${COMENI_DATA_ROOT:-${PWD}/.run/data}:${COMENI_DATA_ROOT:-${PWD}/.run/data}:ro
   wiener-api:

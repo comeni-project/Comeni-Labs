@@ -81,10 +81,32 @@ registry's rules in `tests/emit/test_counts.py`.
 | a manifest's version disagrees with the tag | a tag is a claim about a version, and the two disagreeing is the release-time shape of `MD0223` |
 | the changelog has no `## [<version>]`, or it is empty | a release cut with empty notes is worse than one that failed to cut — it looks finished |
 | `make check` fails | nothing ships from a red tree |
+| an image fails to build on either architecture | a release that runs on some machines only is not one release |
+| the install bundle does not come up healthy on the images just built | the bundle is what a lab runs; it is checked before anything is published |
 
 It gates on `make check` rather than `make verify`: `verify` needs Docker and the slow lane, and
 the nightly workflow already runs those against `main`. A release blocked on a container pull is
 a release people stop cutting.
+
+## What a release publishes
+
+Five jobs, in order. **check**: the gate, the wheels, the notes and the install bundle
+(`tools/release_bundle.py`). **images**: each image (`comeni` for every Python service,
+`comeni-web` for the browser app) built for `linux/amd64` and `linux/arm64`, each on its own native
+runner, with provenance and an SBOM, pushed by digest only. **manifest**: the two architectures
+joined into one index per image under a `candidate-<commit>` tag, signed keylessly with cosign.
+**smoke**: the release installed by its own `install.sh` on exactly those digests
+(`tools/release_smoke.sh`, in a temporary home), every service healthy. **publish**: only then the `<version>` and `latest` tags, and the GitHub
+Release with the wheels, the bundle and `SHA256SUMS`. A failed release leaves at most a
+candidate tag, never a version tag.
+
+To check a published image:
+
+```bash
+cosign verify ghcr.io/comeni-project/comeni:<version> \
+  --certificate-identity-regexp '^https://github.com/comeni-project/Comeni-Labs/' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
 
 ## What this does not do
 
@@ -94,7 +116,8 @@ Releases are published to GitHub Releases. Install a package from its Git tag:
 uv add "comeni-core @ git+https://github.com/comeni-project/Comeni-Labs@v0.0.1#subdirectory=packages/comeni-core"
 ```
 
-Engine releases are not signed. Registry signing is a separate design decision.
+The wheels are not signed; the images are (above). Registry releases are signed in their own
+repository.
 
 **No automatic version bumping.** Tools that do it want to own the changelog too, and this one is
 written by hand on purpose — in the same register as the working notes, carrying the reasoning

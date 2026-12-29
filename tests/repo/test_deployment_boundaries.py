@@ -188,8 +188,6 @@ def test_python_image_cache_ownership_matches_configured_runtime_identity(tmp_pa
         "wiener-ingest",
     ]:
         assert services[name]["user"] == "12001:12002"
-        assert services[name]["build"]["args"]["RUNTIME_UID"] == "12001"
-        assert services[name]["build"]["args"]["RUNTIME_GID"] == "12002"
 
 
 # Each process that reads a database the API migrates, with the API that migrates it (issue 330).

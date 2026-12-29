@@ -13,3 +13,13 @@ FROM nginx:alpine AS runtime
 COPY --from=builder /app/dist /usr/share/nginx/html
 # A template: the image's entrypoint writes conf.d/default.conf from it with the environment.
 COPY ops/nginx/default.conf.template /etc/nginx/templates/default.conf.template
+
+# Where the image came from (OCI labels): the release workflow passes the version and commit.
+ARG VERSION=dev
+ARG REVISION=unknown
+LABEL org.opencontainers.image.title="comeni-web" \
+      org.opencontainers.image.description="Comeni Labs: the browser app and its proxy" \
+      org.opencontainers.image.source="https://github.com/comeni-project/Comeni-Labs" \
+      org.opencontainers.image.licenses="Apache-2.0" \
+      org.opencontainers.image.version="${VERSION}" \
+      org.opencontainers.image.revision="${REVISION}"

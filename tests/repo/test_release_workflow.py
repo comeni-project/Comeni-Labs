@@ -95,3 +95,54 @@ def test_the_gate_has_the_databases_and_node_make_check_needs():
     assert -1 < text.find("run: make test-db") < gate
     assert -1 < text.find('node-version: "22"') < gate
     assert 'COMENI_REQUIRE_DB: "1"' in text
+
+
+# ── the images and the install bundle (plan: release images) ──────────────────────────────
+
+
+def _jobs() -> dict:
+    return yaml.safe_load(WORKFLOW.read_text())["jobs"]
+
+
+def test_each_image_is_built_natively_for_both_architectures():
+    images = _jobs()["images"]
+    matrix = images["strategy"]["matrix"]
+    assert {i["name"] for i in matrix["image"]} == {"comeni", "comeni-web"}
+    assert {(p["arch"], p["runner"]) for p in matrix["platform"]} == {
+        ("amd64", "ubuntu-latest"), ("arm64", "ubuntu-24.04-arm")}
+    [build] = [s for s in images["steps"] if s.get("id") == "build"]
+    assert "push-by-digest=true" in build["with"]["outputs"], "no tag before the smoke test"
+    assert "compression=zstd" in build["with"]["outputs"], "the smaller download"
+    [python] = [i for i in matrix["image"] if i["name"] == "comeni"]
+    assert python["target"] == "runtime", "the release image is the one without git"
+    assert build["with"]["provenance"] == "mode=max" and build["with"]["sbom"] is True
+
+
+def test_nothing_is_published_before_the_bundle_installs_on_those_images():
+    jobs = _jobs()
+    assert jobs["images"]["needs"] == "check", "no image for a tag that fails the gate"
+    assert set(jobs["smoke"]["needs"]) >= {"check", "manifest"}
+    assert set(jobs["publish"]["needs"]) >= {"smoke", "manifest", "check"}
+    smoke = " ".join(s.get("run", "") for s in jobs["smoke"]["steps"])
+    assert "tools/release_smoke.sh" in smoke and "@$(cat index/" in smoke
+    publish = " ".join(s.get("run", "") for s in jobs["publish"]["steps"])
+    assert "gh release create" in publish and "SHA256SUMS" in publish
+    assert "bundle/install.sh" in publish, "the one-line installer is a release file"
+    assert "imagetools create" in publish
+
+
+def test_the_images_are_signed_keylessly():
+    manifest = _jobs()["manifest"]
+    assert manifest["permissions"].get("id-token") == "write"
+    assert any("cosign sign --yes" in s.get("run", "") for s in manifest["steps"])
+
+
+def test_only_the_jobs_that_need_it_may_write():
+    document = yaml.safe_load(WORKFLOW.read_text())
+    assert document["permissions"] == {"contents": "read"}
+    jobs = document["jobs"]
+    writers = {name for name, job in jobs.items()
+               if any(v == "write" for v in (job.get("permissions") or {}).values())}
+    assert writers == {"images", "manifest", "publish"}
+    assert jobs["publish"]["permissions"]["contents"] == "write"
+    assert "id-token" not in jobs["images"]["permissions"]

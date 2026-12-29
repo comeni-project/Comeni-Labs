@@ -5,6 +5,36 @@ description: Bring up the alpha stack and open Comeni Labs in the browser.
 
 # Install and open the app
 
+## From a release (nothing to build)
+
+One command, on Linux or macOS (Windows: inside WSL) with Docker Engine 24+ and Docker Compose
+v2.24.4+:
+
+```bash
+curl -fsSL https://github.com/comeni-project/Comeni-Labs/releases/latest/download/install.sh | sh
+```
+
+To read the installer first: download it, read it, then run `sh install.sh`. Options go after
+`sh -s --`, for example `… | sh -s -- --data /path/to/sequencing`. The installer downloads the
+release's bundle, checks it against the release's `SHA256SUMS`, unpacks it into `~/comeni`, puts a
+`comeni` command in `~/.local/bin` (adding that folder to the PATH with one marked line in the
+shell's startup file when it is missing; `COMENI_NO_MODIFY_PATH=1` leaves the file alone), and
+runs `comeni start`: that checks the machine, downloads the
+images (about 0.5 GB the first time), starts everything, waits until it is ready and gives the
+address to open. Afterwards `comeni start`, `stop`, `status`, `logs`, `backup`, `doctor`,
+`cleanup` and `uninstall` are all a person needs; the bundle's README lists them. Without the
+installer, download `comeni-<version>.tar.gz` from the release and run `./comeni start` inside it.
+
+Everything Comeni keeps is in that one folder (`~/comeni`, or `COMENI_HOME` chosen the first time),
+its generated settings and passwords included, so an upgrade is the next release's
+`comeni start`, which backs up the database first. Comeni listens on this machine only unless
+started with `--share`: it has no accounts yet, and its analyses run Docker on the machine. The
+release runs the production configuration: registry code must be signed. It has **no forge**:
+importing tools and committing to a registry need git, which the release image leaves out to stay
+small; use a source install for the forge. Not supported: Podman, and Windows outside WSL.
+
+## From source (development)
+
 You need Git, `uv`, Docker with Compose, and Node.js with npm. Clone with submodules,
 install the Python environment, and start the local stack:
 
