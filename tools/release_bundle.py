@@ -47,6 +47,16 @@ signed registry release has been fetched yet (production follows releases into `
 
 COMPOSE_FILES = ("docker-compose.yml", "ops/compose/prod.yml")
 
+LOGGING = {"driver": "json-file", "options": {"max-size": "10m", "max-file": "3"}}
+"""Docker keeps container logs forever by default; a lab's disk would fill with them."""
+
+RELEASE_DEFAULTS = {
+    "WEB_BIND_ADDRESS": "127.0.0.1",
+}
+"""Where a release install differs from the production Compose file. Comeni has no accounts and
+its runs control the host's Docker, so the web port listens on this machine only unless the
+person opens it (`comeni start --share`)."""
+
 
 class BundleError(ValueError):
     """The Compose files mount something a bundle cannot carry."""
@@ -91,9 +101,9 @@ def bundle_services(config: dict) -> tuple[dict, set[str]]:
             service["image"] = f"{WEB_IMAGE if web else PYTHON_IMAGE}:${{COMENI_VERSION}}"
         for volume in service.get("volumes", []):
             source = volume.get("source", "")
-            if source.startswith("${COMENI_"):
-                # A path built from a variable reads to Compose as a volume name; it is a folder
-                # on the host, at the same path inside (sibling run containers mount it too).
+            if source.startswith(("${COMENI_", "${DOCKER_SOCKET")):
+                # A path built from a variable reads to Compose as a volume name; it is a path
+                # on the host (a folder at the same path inside, or the Docker socket).
                 volume["type"] = "bind"
                 volume.pop("volume", None)
                 continue
@@ -109,10 +119,11 @@ def bundle_services(config: dict) -> tuple[dict, set[str]]:
             elif source.startswith(("./ops/", "ops/")):
                 ops.add(source.removeprefix("./"))
                 volume["source"] = "./" + source.removeprefix("./")
-            elif source in ("/var/run/docker.sock",) or source.startswith("${COMENI_"):
+            elif source.startswith(("${COMENI_", "${DOCKER_SOCKET")):
                 pass
             else:
                 raise BundleError(f"{name} mounts {source}, which a release bundle cannot carry")
+        service.setdefault("logging", LOGGING)
         services[name] = service
     return services, ops
 
@@ -155,6 +166,7 @@ def settings_example(services: dict) -> str:
         if name in secrets:
             lines.append("# required: ./comeni start generates it")
             default = ""
+        default = RELEASE_DEFAULTS.get(name, default)
         lines.append(f"{name}={default}")
     return "\n".join(lines) + "\n"
 

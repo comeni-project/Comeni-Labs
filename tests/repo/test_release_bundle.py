@@ -50,6 +50,28 @@ def test_no_volume_or_network_carries_a_fixed_name(compose):
             assert spec.get("external") or "name" not in spec, f"{kind}.{key} is named {spec}"
 
 
+def test_every_service_rotates_its_logs(compose):
+    """Docker keeps container logs forever by default: a lab's disk would fill with them."""
+    for name, service in compose["services"].items():
+        logging = service.get("logging") or {}
+        assert logging.get("driver") == "json-file", name
+        assert logging.get("options", {}).get("max-size") and logging["options"].get("max-file"), name
+
+
+def test_the_web_port_listens_on_this_machine_only_by_default(bundle):
+    """Comeni has no accounts and its runs control the host's Docker: open to the network only
+    when the person asks (`comeni start --share`)."""
+    example = (bundle / "settings.example").read_text().splitlines()
+    assert "WEB_BIND_ADDRESS=127.0.0.1" in example
+
+
+def test_the_docker_socket_is_a_setting(compose):
+    """Rootless Docker puts the socket elsewhere; the services mount whichever one is in use."""
+    worker = compose["services"]["wiener-worker"]
+    sockets = [v for v in worker["volumes"] if v.get("target") == "/var/run/docker.sock"]
+    assert sockets and sockets[0]["source"] == "${DOCKER_SOCKET:-/var/run/docker.sock}"
+
+
 def test_nothing_is_built_and_nothing_is_named(compose):
     for name, service in compose["services"].items():
         assert "build" not in service, name
@@ -77,7 +99,7 @@ def test_the_bundle_mounts_nothing_from_a_checkout(bundle, compose):
             if source.startswith("./"):
                 assert (bundle / source).exists(), f"{name} mounts {source}, not in the bundle"
             else:
-                assert source == "/var/run/docker.sock" or source.startswith("${COMENI_"), \
+                assert source.startswith(("${COMENI_", "${DOCKER_SOCKET")), \
                     f"{name} mounts {source}"
     assert seen
 

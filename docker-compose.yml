@@ -338,7 +338,7 @@ services:
     volumes:
       # Let Nextflow launch task containers through the host Docker daemon.
       # Socket access grants host-level control; run trusted pipelines.
-      - /var/run/docker.sock:/var/run/docker.sock
+      - ${DOCKER_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock
       # Keep host and container paths identical: the host daemon mounts task directories.
       - ${PWD}/.run/wiener:${PWD}/.run/wiener
       # A person's data, read where it is and never written (#511): same path on host and here.
@@ -363,7 +363,7 @@ services:
       <<: [*wiener-environment, *wiener-run-environment]
       WIENER_CONTAINER_PROFILE: docker
     volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
+      - ${DOCKER_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock
       - ${PWD}/.run/wiener:${PWD}/.run/wiener
       - ${COMENI_DATA_ROOT:-${PWD}/.run/data}:${COMENI_DATA_ROOT:-${PWD}/.run/data}:ro
       - ${COMENI_REFERENCE_ROOT:-${PWD}/.run/references}:${COMENI_REFERENCE_ROOT:-${PWD}/.run/references}:ro
