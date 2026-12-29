@@ -554,7 +554,7 @@ MD0213:
   emitted_by: compiler
   concern: pipeline-file
   says: "`pipeline.yml` has changed since the Nextflow was generated from it"
-  fires_on: [emit, publish]
+  fires_on: [emit, publish, questions]
   refuses: false
   fix: |
     Run `mendel emit <dir>/pipeline.yml --out <dir>`. That regenerates `main.nf` and
@@ -597,7 +597,7 @@ MD0214:
   emitted_by: compiler
   concern: pipeline-file
   says: "`main.nf` or `nextflow.config` was edited by hand since it was generated"
-  fires_on: [emit, publish]
+  fires_on: [emit, publish, questions]
   refuses: true
   fix: |
     Make the change in `pipeline.yml` and re-emit. Settings, provenance and wiring all live
@@ -799,7 +799,7 @@ MD0222:
   emitted_by: compiler
   concern: pipeline-file
   says: "this pipeline records no `emitted:` block, so its directory cannot be certified"
-  fires_on: [publish]
+  fires_on: [publish, questions]
   refuses: true
   fix: |
     Run `mendel emit <pipeline.yml> --out <directory>` first. That regenerates the files from
@@ -828,7 +828,7 @@ MD0223:
   emitted_by: compiler
   concern: pipeline-file
   says: "a value was edited and the reason beside it still describes the value it replaced"
-  fires_on: [emit, upgrade, publish]
+  fires_on: [emit, upgrade, publish, questions]
   refuses: true
   fix: |
     Update the setting's `why.reason` to explain the new value, and set `why.for_value` to it:

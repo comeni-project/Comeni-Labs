@@ -276,3 +276,16 @@ def test_a_said_read_length_is_not_recorded_as_measured(tmp_path):
         {"measurement": "read_length", "value": 150, "source": "said"}))
     _, premise = _aligner_premise(pipeline)
     assert premise.origin.value != "measured"
+
+
+def test_a_record_with_no_emitted_block_is_refused_as_publish_refuses_it(tmp_path, capsys):
+    """One owner for "is this a fresh built pipeline": the same refusal `publish` gives (MD0222)."""
+    import yaml
+    from support.paths import ROOT
+
+    path = _build_into(tmp_path, (ROOT / "examples/rnaseq.yml").read_text())
+    data = yaml.safe_load(path.read_text())
+    data.pop("emitted")
+    path.write_text(yaml.safe_dump(data, sort_keys=False))
+    code, _, err = _questions(capsys, path)
+    assert code == 2 and "MD0222" in err

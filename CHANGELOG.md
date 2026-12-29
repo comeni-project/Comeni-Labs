@@ -15,6 +15,24 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 ## [Unreleased]
 
+### comeni-core
+
+- **A rule that cannot settle a setting leaves it open.** When a rule's rows tie, or none can apply
+  because a fact is unknown, the setting is an open question on any route ("Needs you"), with the
+  rule's values as its choices, instead of quietly falling to the tool's default. A tie in how a
+  step is wired is an open question too (`wiring`).
+
+### mendel-resolver
+
+- Setting decisions record `tied` and `unknown`. A rule that cannot apply asks, naming the facts,
+  after the run-time lookup and before the contract's default; a build with no model leaves the
+  setting to the tool rather than writing a value nobody chose.
+
+### mendel-compiler
+
+- **`mendel questions <pipeline.yml> [--json]`** says what a built pipeline left open: exit 0 when
+  nothing is, 3 when something is (MD0234), 2 for anything that is not a fresh built pipeline.
+
 ## [0.0.7] - 2026-12-28
 
 **A run's steps stop with it.** When the run service restarts, the runs it was running are ended

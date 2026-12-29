@@ -410,9 +410,15 @@ value is refused (`MD0218`) rather than silently preferred by whichever verb rea
 that claims `why.source: human` must have a matching non-null `human_override` — a review cleared
 by assertion, with no recorded answer behind it, is refused (`MD0220`).
 
-`unknown` (producer decisions only, absent when empty) names the facts a rule needed and nobody
-knew: the question is open because of them, and answering one (`read_length: 150`) lets the rule
-decide on the next resolve. Absent means not waiting on a fact, or written before the field.
+`unknown` (producer and setting decisions, absent when empty) names the facts a rule needed and
+nobody knew: the question is open because of them, and answering one (`read_length: 150`) lets the
+rule decide on the next resolve. On a setting decision it means a rule decides that setting but no
+row could apply, so the setting is open on any route, with the rule's values as its choices.
+Absent means not waiting on a fact, or written before the field.
+
+`tied` (setting decisions only, absent when false) means two rows of a `hit: unique` rule matched
+with different values: the question is open on any route and is never settled by row order. Both
+fields are omitted when empty, so schema 11 stands.
 
 **So answering a tier-4 question is two edits and neither of them is `human_override`.** Change
 `settings[].value`, and change the `why.reason` beside it to say why you chose that — then

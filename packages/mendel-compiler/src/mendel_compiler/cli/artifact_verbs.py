@@ -181,12 +181,12 @@ def _refuse_a_divergent_directory(source: Path, previous: Pipeline, verb: str) -
     staleness, so refusing there would mean the file a reader is told to edit can never be
     edited. Here it refuses, and the reason is the difference between the verbs.
 
-    `upgrade` compares against what this directory says it emitted, and `publish` stamps a
-    gate verdict onto it. A `main.nf` generated from a different `pipeline.yml` than the one
+    `upgrade` compares against what this directory says it emitted, `publish` stamps a gate
+    verdict onto it, and `questions` answers for the case studies' gate what it left open. A `main.nf` generated from a different `pipeline.yml` than the one
     being read makes both of those statements about nothing.
     """
     directory = source.parent
-    if previous.emitted is None and verb == "publish":
+    if previous.emitted is None and verb in ("publish", "questions"):
         # A70. `hand_edited` and `is_stale` both return "nothing to compare" here, and that is
         # right — there is genuinely no evidence. What is wrong is a *certifying* verb reading
         # no-evidence as no-problem: publish would gate whatever `main.nf` is on disk and stamp
@@ -273,20 +273,8 @@ def _questions_verb(target: Path, as_json: bool) -> int:
     pipeline = pipeline_file.load(target)
     if (refused := _refuse_a_starter(pipeline, target)) is not None:
         return refused
-    refusals = []
-    if pipeline.emitted is None:
-        refusals.append(coded("MD0213", f"{target} records no `emitted:` block: nothing ties it "
-                                        "to generated files, so it is not a built pipeline"))
-    elif pipeline_file.is_stale(pipeline):
-        refusals.append(coded("MD0213", f"{target} changed after its Nextflow was generated"))
-    if reasons := pipeline_file.stale_reasons(pipeline):
-        refusals.append(coded("MD0223", f"{target}: " + "; ".join(reasons)))
-    if edited := pipeline_file.hand_edited(target.parent, pipeline):
-        refusals.append(coded("MD0214", f"generated files were edited: {', '.join(edited)}"))
-    if refusals:
-        for line in refusals:
-            print("mendel: " + line, file=sys.stderr)
-        return 2
+    if (refused := _refuse_a_divergent_directory(target, pipeline, "questions")) is not None:
+        return refused
     asked = open_questions(pipeline)
     if not asked:
         return 0

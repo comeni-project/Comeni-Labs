@@ -8,17 +8,18 @@ It is not the first-run guide.
 mendel <command> [options]
 ```
 
-**Nine commands.** Six act on a pipeline; three act on a registry layer and produce no pipeline
-at all.
+**Ten commands.** Six act on a pipeline, one reads a built pipeline, and the rest act on a
+registry layer and produce no pipeline at all.
 
 | | |
 |---|---|
 | `build` `emit` `publish` `upgrade` | make or re-make a pipeline |
+| `questions` | what a built pipeline left open |
 | `explain` | the long form of a diagnostic code |
 | `conformance` `lint` `docs` | act on a **layer** — see [acting on a layer](#acting-on-a-layer) |
 
 Exit codes: `0` success, `1` a gate failed, `2` your input was rejected — which includes a
-contract that disagrees with its module.
+contract that disagrees with its module — and `3`, from `questions` only, choices are still open.
 
 ## Shared options
 
@@ -204,6 +205,30 @@ generated pipeline is byte-identical to the one recorded.
 Nothing upgrades implicitly, and **`upgrade` never writes over the pipeline it read**: `--out`
 is required and must name a different directory. The one you have is the evidence — the
 replayed overrides, the previous digests, the gate that passed.
+
+## `mendel questions`
+
+```
+mendel questions build/pipeline.yml [--json]
+```
+
+What a built pipeline left open: the list the app shows as *Needs you*. A tool nobody chose; a
+setting a rule decides but whose rows tied, or could not apply because a fact is unknown; a
+setting with no value on a route Nextflow cannot leave empty; a tie in how a step is wired; a fact
+a step reads that nobody knows. A setting left to the tool's own default, with no rule targeting
+it, is not open. The `REVIEW` lines `mendel build` prints are a wider list: review is not the same
+as open.
+
+| Exit | Meaning |
+|---|---|
+| `0` | nothing is open; nothing is printed |
+| `3` | something is open: one `OPEN  <key>  <what> — <why>` line each on stdout, `MD0234` on stderr |
+| `2` | not a fresh built pipeline, refused as `publish` refuses it: a starter (`MD0233`), a file with no `emitted:` block (`MD0222`), changed since it was emitted (`MD0213`), a value edited without its reason (`MD0223`), or edited generated files (`MD0214`) |
+
+`--json` prints the same questions as a list of objects with exactly the fields `key`, `kind`
+(`tool`, `setting`, `fact`, `wiring`), `step`, `subject`, `what`, `why_open` and `choices`.
+Scripts depend on this list; a test pins it. It reads the file and resolves nothing, so it takes
+no `--out`, `--gate` or `--registry`.
 
 ## `mendel explain`
 
