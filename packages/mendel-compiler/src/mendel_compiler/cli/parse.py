@@ -20,6 +20,7 @@ def parser() -> argparse.ArgumentParser:
             "conformance",
             "lint",
             "manifest",
+            "questions",
         ],
     )
     parser.add_argument(
@@ -28,7 +29,7 @@ def parser() -> argparse.ArgumentParser:
         default=None,
         help=(
             "a diagnostic code for `explain`, a starter for `build`, or a pipeline.yml for "
-            "`emit`, `upgrade` and `publish`"
+            "`emit`, `upgrade`, `publish` and `questions`"
         ),
     )
     parser.add_argument(
@@ -68,6 +69,14 @@ def parser() -> argparse.ArgumentParser:
         help=(
             "`docs` only: write nothing and exit 1 if any page disagrees with the data. "
             "A check that repaired what it measured could never fail twice."
+        ),
+    )
+    parser.add_argument(
+        "--json",
+        action="store_true",
+        help=(
+            "`questions` only: print the open questions as JSON (key, kind, step, subject, "
+            "what, why_open, choices) instead of lines"
         ),
     )
     parser.add_argument(

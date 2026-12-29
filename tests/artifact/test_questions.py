@@ -146,3 +146,97 @@ def test_a_read_length_that_varies_branches_and_stops_where_no_row_applies(tmp_p
     [fallback] = [d for d in pipeline.decisions
                   if d.key == "star_align.if_no_row.implementation:alignment"]
     assert fallback.chosen == "!stop"
+
+
+# ── `mendel questions`: the study's gate ──────────────────────────────────────────────────
+
+
+def _build_into(tmp_path, starter_text: str):
+    from mendel_compiler.cli import main
+    from support.paths import ROOT
+
+    starter = tmp_path / "starter.yml"
+    starter.write_text(starter_text)
+    out = tmp_path / "out"
+    assert main(["build", str(starter), "--out", str(out), "--root", str(ROOT)]) == 0
+    return out / "pipeline.yml"
+
+
+def _questions(capsys, *args):
+    from mendel_compiler.cli import main
+
+    code = main(["questions", *map(str, args)])
+    captured = capsys.readouterr()
+    return code, captured.out, captured.err
+
+
+def test_nothing_open_is_exit_0_and_silent(tmp_path, capsys):
+    from support.paths import ROOT
+
+    code, out, _ = _questions(capsys, _build_into(tmp_path, (ROOT / "examples/rnaseq.yml").read_text()))
+    assert code == 0 and out == ""
+
+
+def test_an_open_tool_is_exit_3_and_named(tmp_path, capsys):
+    code, out, err = _questions(capsys, _build_into(tmp_path, _without("read_length")))
+    assert code == 3
+    assert out.startswith("OPEN  star_align  which tool star_align runs — ")
+    assert "MD0234" in err
+
+
+def test_the_json_fields_are_the_study_interface(tmp_path, capsys):
+    import json
+
+    code, out, _ = _questions(capsys, _build_into(tmp_path, _without("strandedness")), "--json")
+    assert code == 3
+    assert json.loads(out) == [{
+        "key": "fact.strandedness", "kind": "fact", "step": None, "subject": "strandedness",
+        "what": "strandedness",
+        "why_open": "nf-core/subread/featurecounts@2.1.1 reads strandedness, and it is not known",
+        "choices": ["forward", "reverse", "unstranded"],
+    }]
+
+
+def test_a_starter_is_refused(capsys):
+    from support.paths import ROOT
+
+    code, _, err = _questions(capsys, ROOT / "examples/rnaseq.yml")
+    assert code == 2 and "MD0233" in err
+
+
+def test_a_hand_edited_main_nf_is_refused(tmp_path, capsys):
+    from support.paths import ROOT
+
+    path = _build_into(tmp_path, (ROOT / "examples/rnaseq.yml").read_text())
+    main_nf = path.parent / "main.nf"
+    main_nf.write_text(main_nf.read_text() + "\n// edited\n")
+    code, _, err = _questions(capsys, path)
+    assert code == 2 and "MD0214" in err
+
+
+def test_a_pipeline_yml_edited_after_the_build_is_refused(tmp_path, capsys):
+    """Deleting a tier-4 decision after the build must not pass the gate."""
+    import yaml
+
+    path = _build_into(tmp_path, _without("read_length"))
+    data = yaml.safe_load(path.read_text())
+    data["decisions"] = [d for d in data["decisions"] if d.get("tier") != 4]
+    path.write_text(yaml.safe_dump(data, sort_keys=False))
+    code, _, err = _questions(capsys, path)
+    assert code == 2 and "MD0213" in err
+
+
+def test_json_is_refused_on_other_verbs(tmp_path, capsys):
+    from mendel_compiler.cli import main
+
+    with pytest.raises(SystemExit):
+        main(["emit", "x.yml", "--out", str(tmp_path / "o"), "--json"])
+    assert "--json" in capsys.readouterr().err
+
+
+def test_out_is_refused_on_questions(tmp_path, capsys):
+    from mendel_compiler.cli import main
+
+    with pytest.raises(SystemExit):
+        main(["questions", "x.yml", "--out", str(tmp_path / "o")])
+    assert "questions" in capsys.readouterr().err

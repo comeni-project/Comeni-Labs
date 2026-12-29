@@ -950,7 +950,7 @@ MD0233:
   emitted_by: compiler
   concern: pipeline-file
   says: "a starter has nothing resolved to emit or publish"
-  fires_on: [emit, publish]
+  fires_on: [emit, publish, questions]
   refuses: true
   fix: |
     Build it first. A starter (`intent:` and `facts:` only) is what `mendel build` takes:
@@ -961,6 +961,23 @@ MD0233:
   explanation: |
     A starter is the same file format as a built pipeline, so it loads — with no steps. Emitting
     it would write an empty workflow at exit 0, a pipeline that runs and does nothing.
+
+MD0234:
+  emitted_by: compiler
+  concern: pipeline-file
+  says: "choices in this pipeline are still open: nothing decided them"
+  fires_on: [questions]
+  refuses: false
+  fix: |
+    Each `OPEN` line names the question and why nothing settled it. Settle it where it arose:
+    state the fact the rule needs, answer the tie, or choose the tool, then build again.
+    `mendel questions <pipeline.yml> --json` lists the same questions for a script.
+  explanation: |
+    The list is `open_questions`, the one the app shows as "Needs you": a tool nobody chose, a
+    setting a rule decides but could not apply or that tied, a setting with no value on a route
+    Nextflow cannot leave empty, a wiring tie, and a fact a step reads that nobody knows. A
+    setting left to the tool's own default, with no rule targeting it, is not open. `REVIEW`
+    lines from `mendel build` are a wider list: review is not the same as open.
 
 MD0232:
   emitted_by: compiler
