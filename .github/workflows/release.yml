@@ -16,17 +16,25 @@ on:
   push:
     tags: ["v*"]
 
+# Least privilege per job: only the jobs that push and sign images, and the one that cuts the
+# Release, get more than reading.
 permissions:
-  contents: write   # cutting a Release writes to the repository; nothing else here needs more
+  contents: read
 
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false   # never cancel a half-cut release
 
+env:
+  REGISTRY: ghcr.io
+  OWNER: comeni-project
+
 jobs:
-  release:
+  check:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      version: ${{ steps.tag.outputs.version }}
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -92,15 +100,207 @@ jobs:
         run: |
           uv run python tools/changelog_section.py \
             "${{ steps.tag.outputs.version }}" > NOTES.md
+          version="${{ steps.tag.outputs.version }}"
+          cat >> NOTES.md <<NOTES
+
+          ## Install
+
+          Download \`comeni-$version.tar.gz\` below, then:
+
+          \`\`\`sh
+          tar -xzf comeni-$version.tar.gz && cd comeni-$version && ./install.sh
+          \`\`\`
+
+          The images are \`ghcr.io/comeni-project/comeni:$version\` and
+          \`ghcr.io/comeni-project/comeni-web:$version\` (linux/amd64 and linux/arm64), signed by
+          this workflow; the bundle's README says how to verify them.
+          NOTES
           cat NOTES.md
 
       - name: Build
         run: uv build --all-packages --out-dir dist
 
+      # The install bundle, generated from the Compose files (tools/release_bundle.py).
+      - name: Bundle
+        run: uv run python tools/release_bundle.py --version "${{ steps.tag.outputs.version }}" --out bundle
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-files
+          path: |
+            dist/*
+            NOTES.md
+            bundle/comeni-*.tar.gz
+          if-no-files-found: error
+
+  # Each image, each architecture, on its own native runner (arm64 runners are free for public
+  # repositories), pushed by digest only: no tag exists until the smoke test has passed.
+  images:
+    needs: check
+    strategy:
+      fail-fast: true
+      matrix:
+        image:
+          - {name: comeni, file: Dockerfile}
+          - {name: comeni-web, file: frontend/Dockerfile}
+        platform:
+          - {arch: amd64, runner: ubuntu-latest}
+          - {arch: arm64, runner: ubuntu-24.04-arm}
+    runs-on: ${{ matrix.platform.runner }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true   # the Python image carries the registry
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Build and push by digest
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: ${{ matrix.image.file }}
+          platforms: linux/${{ matrix.platform.arch }}
+          build-args: |
+            VERSION=${{ needs.check.outputs.version }}
+            REVISION=${{ github.sha }}
+          outputs: type=image,name=${{ env.REGISTRY }}/${{ env.OWNER }}/${{ matrix.image.name }},push-by-digest=true,name-canonical=true,push=true
+          provenance: mode=max
+          sbom: true
+          cache-from: type=gha,scope=${{ matrix.image.name }}-${{ matrix.platform.arch }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image.name }}-${{ matrix.platform.arch }}
+      - name: Keep the digest
+        run: |
+          mkdir -p digests
+          echo "${{ steps.build.outputs.digest }}" > "digests/${{ matrix.platform.arch }}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: digest-${{ matrix.image.name }}-${{ matrix.platform.arch }}
+          path: digests/*
+          if-no-files-found: error
+
+  # One multi-architecture index per image under a candidate tag, signed by this workflow's
+  # identity (keyless: the GitHub OIDC token, no key to keep).
+  manifest:
+    needs: [check, images]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        image: [comeni, comeni-web]
+    permissions:
+      contents: read
+      packages: write
+      id-token: write   # cosign's keyless signing
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: digest-${{ matrix.image }}-*
+          path: digests
+          merge-multiple: true
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Join the architectures under a candidate tag, and sign
+        env:
+          IMAGE: ${{ env.REGISTRY }}/${{ env.OWNER }}/${{ matrix.image }}
+        run: |
+          candidate="$IMAGE:candidate-${GITHUB_SHA::12}"
+          docker buildx imagetools create -t "$candidate" \
+            $(for d in digests/*; do printf '%s@%s ' "$IMAGE" "$(cat "$d")"; done)
+          digest=$(docker buildx imagetools inspect "$candidate" --format '{{json .Manifest}}' | jq -r .digest)
+          cosign sign --yes "$IMAGE@$digest"
+          mkdir -p index && echo "$digest" > "index/${{ matrix.image }}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: index-${{ matrix.image }}
+          path: index/*
+          if-no-files-found: error
+
+  # The bundle installed on exactly these images, before anything is published.
+  smoke:
+    needs: [check, manifest]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: index-*
+          path: index
+          merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-files
+          path: release
+      - name: These images, under the version the bundle names
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          for image in comeni comeni-web; do
+            ref="$REGISTRY/$OWNER/$image"
+            docker pull "$ref@$(cat index/$image)"
+            docker tag "$ref@$(cat index/$image)" "$ref:$VERSION"
+          done
+      - name: Install, wait for health, remove
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          tar -xzf "release/bundle/comeni-$VERSION.tar.gz" -C "$RUNNER_TEMP"
+          tools/release_smoke.sh "$RUNNER_TEMP/comeni-$VERSION" 900
+
+  # Only now: the version tags, and the Release with its files and checksums.
+  publish:
+    needs: [check, manifest, smoke]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write   # cutting the Release
+      packages: write   # tagging the images
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: index-*
+          path: index
+          merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-files
+          path: release
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Tag the images with the version
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          for image in comeni comeni-web; do
+            ref="$REGISTRY/$OWNER/$image"
+            docker buildx imagetools create -t "$ref:$VERSION" -t "$ref:latest" "$ref@$(cat index/$image)"
+          done
       - name: Cut it
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.check.outputs.version }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" dist/* \
-            --title "Comeni ${{ steps.tag.outputs.version }}" \
+          cd release
+          files="dist/* bundle/comeni-$VERSION.tar.gz"
+          sha256sum $files > SHA256SUMS
+          gh release create "${GITHUB_REF_NAME}" $files SHA256SUMS \
+            --repo "${GITHUB_REPOSITORY}" \
+            --title "Comeni $VERSION" \
             --notes-file NOTES.md
