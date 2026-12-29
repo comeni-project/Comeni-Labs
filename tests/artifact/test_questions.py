@@ -240,3 +240,39 @@ def test_out_is_refused_on_questions(tmp_path, capsys):
     with pytest.raises(SystemExit):
         main(["questions", "x.yml", "--out", str(tmp_path / "o")])
     assert "questions" in capsys.readouterr().err
+
+
+def _with_read_length(entry: dict) -> str:
+    import yaml
+    from support.paths import ROOT
+
+    data = yaml.safe_load((ROOT / "examples" / "rnaseq.yml").read_text())
+    data["facts"]["measurements"] = [entry if m["measurement"] == "read_length" else m
+                                     for m in data["facts"]["measurements"]]
+    return yaml.safe_dump(data, sort_keys=False)
+
+
+def _aligner_premise(pipeline):
+    [step] = [s for s in pipeline.steps if s.id == "star_align"]
+    [premise] = [p for p in step.why.premise if p.id == "read_length"]
+    return step.why, premise
+
+
+def test_a_measured_starter_builds_on_measured_facts(tmp_path):
+    """The study's starters carry what the inspectors measured, recorded as the app records it:
+    `source: measured` with the pieces sorted and no evidence (`services/data/facts.py`)."""
+    pieces = sorted(["read_length@1.0.0", "fastq@1.1.0"])
+    pipeline = _built(tmp_path, _with_read_length(
+        {"measurement": "read_length", "value": 150, "source": "measured", "pieces": pieces}))
+    why, premise = _aligner_premise(pipeline)
+    assert why.tier.value == 3
+    assert premise.origin.value == "measured" and list(premise.pieces) == pieces
+    assert open_questions(pipeline) == []
+
+
+def test_a_said_read_length_is_not_recorded_as_measured(tmp_path):
+    """The other side of the test above: the origin follows the starter's source."""
+    pipeline = _built(tmp_path, _with_read_length(
+        {"measurement": "read_length", "value": 150, "source": "said"}))
+    _, premise = _aligner_premise(pipeline)
+    assert premise.origin.value != "measured"
