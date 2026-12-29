@@ -27,6 +27,18 @@ it on the saved `pipeline.yml` of **every** condition (A, B, C) and executes onl
 nothing open. Building is unchanged: a leftover choice still gets a placeholder so the record is
 complete, and graders read it as unresolved.
 
+**Revised again after round-2 reviews (plan revision 3).** `open_questions` missed three guesses,
+now marked where they arise: a rule tie on a setting, a rule targeting a setting that could not
+apply because a fact is unknown (invariant 4, as the router already treats tools), and a tie in how
+a step is wired. The agent's facts were recorded as the person's (`set_fact` ignored the actor); they
+become the model's. The verb refuses a starter, an unstamped record, a stale one and a hand-edited
+one.
+
+**Open for the operator: the app's Run lock.** It counts open settings only
+(`frontend/src/build/living/LivingHeader.tsx:73`), not open tools or facts, so the app lets a person
+run with an unknown strandedness. Either align it with `open_questions`, or keep the difference
+and say why. Not changed by the plan.
+
 **Why the gate is on the record and shared.** A flag on B's build alone would treat B differently
 from C, whose app build emits the first candidate wherever the model left a choice; every executed
 comparison would then measure two emission rules instead of two decision makers. A gate read from
@@ -86,6 +98,11 @@ fork of the agent and no switch on a name.
 
 Tier 1 stays under both: when only one tool fits structurally, there is no choice to make.
 Contract defaults stay too: they are the tool's own defaults, which every condition gets.
+
+**What A is told is open.** Under `ModelDecides` a setting a rule would have filled may become
+"left to the tool" and so not open, and the agent's list of open values would never mention it. A's
+needs list therefore names every setting any rule row targets, without the rule's value, so A's
+model knows the choice exists.
 
 **The prompt.** A's prompt is prepared with the same care as C's and frozen with it (the
 protocol's fair-comparison rule).

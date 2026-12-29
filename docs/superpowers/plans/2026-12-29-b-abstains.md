@@ -2,101 +2,133 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** The case studies can tell, from a saved `pipeline.yml` alone, whether any choice was left open, using the one definition of "open" the app already uses; every condition (A, B, C) is gated by it before anything is executed.
+**Goal:** From a saved, freshly built `pipeline.yml` alone, say whether any choice was left to chance, using Comeni's one definition of an open question, so the case studies can gate every condition (A, B, C) the same way before executing anything.
 
-**Architecture:** No new resolver and no second definition. `comeni_core.artifact.questions.open_questions(pipeline)` stays the single owner of "what is still open"; it gains the one case it misses (a rule tie on an optional setting). A new read-only verb, `mendel questions <pipeline.yml>`, prints that list and exits 3 when it is not empty. The study runs it on every condition's saved record and executes only pipelines with no open questions. Building and emitting are unchanged.
+**Architecture:** `comeni_core.artifact.questions.open_questions(pipeline)` stays the single owner of "what is still open". Three gaps in it are closed at their source: a rule tie on a setting, a rule that could not apply to a setting because a fact is unknown, and a tie in how a step is wired. The agent's facts are recorded as the model's, not the person's, so a guess cannot pass as a statement. A read-only verb, `mendel questions <pipeline.yml> [--json]`, refuses anything that is not a fresh built pipeline, prints the open list and exits 3 when it is not empty. Building and emitting are unchanged.
 
-**Tech Stack:** Python 3.12, Pydantic v2, pytest; packages `comeni-core`, `mendel-compiler`.
+**Tech Stack:** Python 3.12, Pydantic v2, pytest; packages `comeni-core`, `mendel-resolver`, `mendel-compiler`, `mendel-api`; `make client` for the API schema.
 
-**Spec:** `docs/superpowers/specs/2026-12-29-case-study-readiness-design.md`, sections 1 and 2 (revised with this plan).
+**Spec:** `docs/superpowers/specs/2026-12-29-case-study-readiness-design.md`, §§ 1–2.
 
-**Revision 2 (2026-12-29), after three independent reviews.** Revision 1 added `AbstainingResolver`, an `IR.open_choices()` with its own rule and a `mendel build --abstain` flag. The reviews found: a second owner of "open" that disagreed with `open_questions` on real starters (sheet-given facts and per-sample `!stop` fallbacks blocked; an empty non-omittable setting passed); an abstain mark that `FactDecision`s (`resolve.py:515`, hard-coded `flag-only`) never receive; abstention living in a CLI flag rather than in the record, so `emit`/`upgrade` could undo it; stale `main.nf` left beside a refused build in a reused `--out`; and, above all, a gate applied to B but not to A and C, which would bias every executed comparison. This revision answers all of them by gating on the record, for every condition, with the existing owner.
+**Revisions.** R1 (abstaining resolver + `IR.open_choices` + `build --abstain`) was replaced after three reviews (a second owner of "open"; a mark facts never get; a gate on B only). R2 gated on the record with `open_questions`. R3 (this) follows six round-2 reviews: R2's verb accepted a starter and never ran past the `--out` check; it passed silent guesses (rule that cannot apply on an optional setting, wiring ties, agent facts recorded as said); its fixture pointers could not make a setting tie; its mutations changed tests instead of code.
 
 ## Global Constraints
 
-- `open_questions` stays the only definition of an open question; nothing else computes one (CLAUDE.md: one owner per piece of knowledge).
-- `mendel build`, `emit`, `upgrade` and `publish` behave exactly as today; `tests/artifact/test_starter.py::test_a_starter_builds_the_example_byte_for_byte` stays green.
-- A tier-4 setting whose only option is the tool's own default, on an omittable route, is not open (decided 2026-12-29). A rule tie (two or more values from rule rows) is open on any route.
-- Diagnostics are declared in `packages/comeni-core/src/comeni_core/diagnostics.yml` with every required field (`emitted_by`, `concern`, `says`, `fires_on`, `refuses`, `fix`, `explanation`; check `comeni_core/diagnostics.py` for the full list) and raised through `coded()`. Routing and resolution use the `MD03xx` band; the next free code is `MD0351`.
-- No live model calls in tests.
+- `open_questions` is the only definition of an open question. A question it adds is marked where it arises (the resolver), not inferred later from candidate counts.
+- `mendel build`, `emit`, `upgrade`, `publish` keep their behaviour; `tests/artifact/test_starter.py::test_a_starter_builds_the_example_byte_for_byte` stays green.
+- A tier-4 setting whose only option is the tool's own default, on an omittable route, with no rule targeting it, is not open (decided 2026-12-29).
+- Diagnostics: declared in `diagnostics.yml` with `emitted_by, concern, says, fires_on, refuses, fix, explanation` (`comeni_core/diagnostics.py:52-72`); `says` is static; counts go in the call-site message. The verb's code is `MD0234` (`concern: pipeline-file`, the band of `MD0230`–`MD0233`).
+- Behaviour changes in the app are intended and stated (§ App behaviour); none is silent.
+- Database-backed tests run through the Make targets against the test databases (`make test-db`, then `make check` with `MENDEL_TEST_DATABASE_URL`/`WIENER_TEST_DATABASE_URL` set), never bare pytest.
+- A guard is shown to fail by breaking the **implementation** it guards, and recorded in `tests/fixtures/guard-ledger.md`.
+
+## App behaviour this changes (intended)
+
+- A rule tie, a rule that cannot apply to a setting, and a wiring tie become open questions wherever `open_questions` is read: the canvas standing (`mendel-api services/build.py:723`, `Standing.OPEN`), the drafts tally (`drafts.py:190-201`, optional → open), the agent's `open_values` (`mendel_agent/build.py:47`) and the report (`comeni_report/facts.py:311`). The curated registry has no `hit: unique` rule today, so no curated starter changes.
+- A fact the builder agent sets is recorded as the model's (`MODEL_READ`; `source: model` in `pipeline.yml`) instead of the person's. The report and the canvas then attribute it to the AI.
+- The app's Run lock (`frontend/src/build/living/LivingHeader.tsx:73`) counts open **settings** only, not open tools or facts. This plan does not change it. **Decision for the operator:** align the Run lock with `open_questions` (a person could no longer run with an unknown strandedness), or keep the difference and document it. Recorded in the design.
+
+## Known gaps, recorded, out of scope
+
+- A run-time setting whose fallback is QUESTION gives `null` for a sample no row covers; `open_questions` skips `at_run` settings. The study checks samplesheet coverage instead (protocol).
+- `_by_unapplied_rule` returns nothing when fewer than two of a rule's named tools are present, so an unknown fact falls through to registry priority (tier 2). More likely once tools are forged in.
+- `IR.needs_review` (the CLI's `REVIEW` lines) lists more than `open_questions` (for example `seq_platform`): review is not the same as open. The verb's docs say so.
 
 ## Review Focus
 
-1. The example starter (`examples/rnaseq.yml`): no open questions (its `seq_platform` is `via: ext`, omittable, tool default).
-2. Without `read_length`: the aligner is open (`star_align`, kind tool). Without `strandedness` or `paired`: `fact.strandedness` / `fact.paired` are open.
-3. With `varies: [strandedness]`: the fact comes from each sample's row, so it is **not** open. With `varies: [read_length]`: the branched pipeline's `if_no_row` fallback (`!stop`) is not a question, so nothing is open.
-4. A rule tie on an omittable setting: open, with the tied values as its choices.
-5. A human pin in a starter (`_by_person`, `human_override`) is never open.
-
-Known gap, out of scope, recorded: a run-time setting whose fallback is QUESTION emits `null` for a sample no row covers; `open_questions` skips settings with `at_run`, so the gate does not see it. It needs its own design.
+1. The example starter: nothing open. Without `read_length`: `star_align` (tool). Without `strandedness` / `paired`: `fact.strandedness` / `fact.paired`. `varies: [strandedness]`: nothing (each sample's row). `varies: [read_length]`: nothing, and its `if_no_row` decision is chosen `!stop`.
+2. A `hit: unique` tie on an omittable setting: open, choices deduplicated.
+3. A rule targeting an omittable setting whose fact is unknown: open, naming the fact.
+4. A fact the agent set: `source: model`, not `said`.
+5. A starter, a stale record or a hand-edited record given to the verb: refused, exit 2.
 
 ---
 
-### Task 1: A rule tie on an optional setting is an open question
+### Task 1: The agent's facts are the model's
 
-**Files:**
-- Modify: `packages/comeni-core/src/comeni_core/artifact/questions.py`
-- Test: `packages/comeni-core/tests/test_open_questions.py` (create if absent; else extend the existing questions test, found by `grep -rln open_questions packages/comeni-core/tests tests`)
+**Files:** `packages/mendel-api/src/mendel_api/services/decisions.py` (`set_fact`, ~line 311); the path from `FactOrigin.MODEL_READ` to the goal's `Measured.source` (`mendel_authoring/decisions.py:297-304`); tests beside the existing `set_fact` tests (`grep -rn "def test.*set_fact\|set_fact(" packages/mendel-api/tests`).
 
-**Interfaces:**
-- Produces: unchanged signature `open_questions(pipeline: Pipeline) -> list[OpenQuestion]`; a tied setting yields `OpenQuestion(key=f"{step}.{name}", kind=SETTING, choices=[str(v) for v in tie values])`.
+**Interfaces:** Produces: `set_fact(..., actor_kind=ActorKind.MODEL)` stores origin `MODEL_READ`; a built pipeline from that draft records the fact with `source: model`.
 
-- [ ] **Step 1: Find how a tie is recorded.** A tie comes from `resolve.py:822-826` (`_ask(param, context, [pin.value for pin in ties])`). Build a pipeline with a tie (reuse the `tied` fixture in `packages/mendel-resolver/tests/test_evidence.py` or the rule corpus in `tests/fixtures/rule-corpus/`), load its `pipeline.yml`, and note what distinguishes the tied setting from an unanswered one: the matching decision in `pipeline.decisions` (key `<step>.<name>`) with two or more non-`None` candidates is the expected signal. If an unanswered enum setting also records several candidates, the signal is not enough: record a ruling and mark ties at their source instead.
-- [ ] **Step 2: Write the failing test** `test_a_rule_tie_on_an_optional_setting_is_open`: the tied setting's key is in `{q.key for q in open_questions(p)}` and its `choices` are the tied values. Also `test_an_optional_setting_left_to_the_tool_is_not_open` on the example starter (`star_align.seq_platform` absent).
-- [ ] **Step 3: Run, expect the first to FAIL** (today the omittable route skips it) and the second to pass (characterisation; break it by deleting the `OMITTABLE` condition and confirm it fails, then restore).
-- [ ] **Step 4: Implement** in `open_questions`: a setting is open when `_open(setting.why)`, `setting.at_run is None`, and either its route is not omittable or its decision is a tie. Read the decision through `pipeline.decisions` once, keyed by `key`; no switch on decision kind beyond what the function already does.
-- [ ] **Step 5: Run, expect PASS**, then `uv run pytest tests -q -k "question or open" ` to see every existing reader of `open_questions` still green.
-- [ ] **Step 6: Commit** `fix(core): a rule tie is an open question on any route`.
+- [ ] **Step 1: Failing test**: set a fact with `actor_kind=ActorKind.MODEL`; assert the stored origin is `MODEL_READ` and the saved pipeline's measurement entry has `source: model`. A person's `set_fact` stays `PERSON_SAID` / `said`.
+- [ ] **Step 2: Run (Make target), expect FAIL** (`PERSON_SAID`).
+- [ ] **Step 3: Implement**: origin follows `actor_kind`. Confirm `MODEL_READ` already maps to `ValueSource.MODEL` in the goal; if not, map it there (one place).
+- [ ] **Step 4: Run, expect PASS**; run the agent's tool tests that call `set_fact`.
+- [ ] **Step 5: Commit** `fix(api): a fact the agent sets is the model's, not the person's`.
 
-### Task 2: Pin the gate's behaviour on real starters
+### Task 2: Ties and inapplicable rules on settings are marked where they arise
 
-**Files:**
-- Test: `tests/artifact/test_open_gate.py`
-- Fixtures: `tests/fixtures/open-gate/` — starters derived from `examples/rnaseq.yml`: `no_read_length.yml`, `no_strandedness.yml`, `no_paired.yml`, `varies_strandedness.yml` (no `strandedness`, `constraints.varies: [strandedness]`), `varies_read_length.yml` (no `read_length`, `constraints.varies: [read_length]`)
+**Files:** `packages/comeni-core/src/comeni_core/plan/decision.py` (`ParamDecision`); `packages/mendel-resolver/src/mendel_resolver/resolve.py` (`_resolve_param`, the tie at ~821-826); `packages/mendel-resolver/src/mendel_resolver/rules/table.py` (a helper beside `unapplied_implementation`, ~381); tests in `packages/mendel-resolver/tests/test_rules.py` beside `test_unique_with_two_matching_rows_is_a_tier_4_question` (~892).
 
-**Interfaces:**
-- Consumes: `mendel_compiler.cli.main(["build", ...])`, `pipeline_file.load`, `open_questions`.
+**Interfaces:** Produces: `ParamDecision.tied: bool = False` and `ParamDecision.unknown: list[MeasurementId] = []` (both excluded from YAML when empty, as `ProducerDecision.unknown` is); `RuleTable.unapplied_value(roles, param, premises) -> tuple[Decision, list[str]] | None` (the decision targeting `param` that no row could apply, and the facts it lacked).
 
-- [ ] **Step 1: Write the tests**, one per Review Focus line 1–3, each building into `tmp_path` and asserting the exact set of keys: `set()`; `{"star_align"}`; `{"fact.strandedness"}`; `{"fact.paired"}`; `set()`; `set()`. Pin each key after one build if the step id differs.
-- [ ] **Step 2: Run.** These characterise existing behaviour and should pass. For each, show it can fail: change the expected set by one key and watch it fail, then restore. Record in the guard ledger (`tests/fixtures/guard-ledger.md`) that these tests guard the study's gate, with the mutation observed.
+- [ ] **Step 1: Failing tests**: (a) the `UNIQUE` world in `test_rules.py` yields a `ParamDecision` with `tied=True` and candidates deduplicated; (b) a world with a rule on an omittable setting that reads `n_samples`, with `n_samples` absent, yields a tier-4 `ParamDecision` with `unknown=["n_samples"]` (today it is tier 4 with `[None]` and no record of the rule, or tier 2 from a default).
+- [ ] **Step 2: Run, expect FAIL** (no such fields).
+- [ ] **Step 3: Implement.** Tie path: set `tied=True`, dedupe values in order. New helper on `RuleTable` mirrors `unapplied_implementation` for values; `_resolve_param` consults it before the contract default and, when it applies, asks with the rule's values (dedupe) and records `unknown`. A rule that cannot apply is a question, not a default (invariant 4, as the router already does for tools).
+- [ ] **Step 4: Run, expect PASS**; then `uv run pytest packages/mendel-resolver/tests -q` and `tests/emit -q` (goldens must not move: the curated registry has neither case; if a golden moves, stop and record why).
+- [ ] **Step 5: Commit** `feat(resolver): a tie or an inapplicable rule on a setting is recorded as such`.
+
+### Task 3: `open_questions` reads those marks, and wiring ties
+
+**Files:** `packages/comeni-core/src/comeni_core/artifact/questions.py`; tests in `tests/artifact/test_questions.py` (extend; do not create a second file); `make client` (new `QuestionKind` value); `frontend/src/build/living/fake.ts:49` if it must handle the new kind.
+
+**Interfaces:** Consumes: Task 2's fields. Produces: a setting is open when `_open(setting.why)`, `setting.at_run is None`, and (route not omittable, or its decision is `tied`, or its decision has `unknown`). `QuestionKind.WIRING`: a `SourceDecision` at tier 4 settled by nobody is open, key `<step>.<port>` (confirm the decision key at Step 1), choices its candidates.
+
+- [ ] **Step 1: Failing tests** built through `mendel build` into `tmp_path` with an overlay layer (`--registry registry --registry <overlay>`), the overlay holding:
+  ```yaml
+  decisions:
+    - decides: {effect: param, of: alignment, name: seq_platform}
+      hit: unique
+      because: "<why>"
+      cite: "<source>"
+      rows:
+        - {when: {n_samples: ">= 2"}, then: ILLUMINA, because: "<why>"}
+        - {when: {}, then: BGI, because: "<why>"}
+  ```
+  (a) with `n_samples: 12`: `star_align.seq_platform` open, choices `["ILLUMINA", "BGI"]`; (b) without `n_samples`: open, `why_open` names `n_samples`; (c) a wiring tie (find or build one: `resolve.py:715-742`): open as `wiring`.
+- [ ] **Step 2: Run, expect FAIL.**
+- [ ] **Step 3: Implement** in `open_questions`, reading each decision once by key. Run `make client`; adjust `fake.ts` only if the type check requires it.
+- [ ] **Step 4: Run, expect PASS**; then the readers' tests through Make: `packages/mendel-agent/tests/test_read_tools.py`, `packages/comeni-report/tests/test_sections.py`, `packages/mendel-api/tests/pipelines/test_drafts*.py`; add one mendel-api standing test: a tied setting is `Standing.OPEN`.
+- [ ] **Step 5: Commit** `feat(core): ties, inapplicable rules and wiring ties are open questions`.
+
+### Task 4: Pin what the gate sees on real starters
+
+**Files:** `tests/artifact/test_questions.py`; fixtures `tests/fixtures/open-gate/` (`no_paired.yml`, `varies_read_length.yml`; reuse the file's existing GOALS for the cases it already covers).
+
+- [ ] **Step 1: Tests**: `fact.paired` open without `paired`; with `varies: [read_length]` nothing open **and** the decision `star_align.if_no_row.implementation:alignment` has `chosen == "!stop"`.
+- [ ] **Step 2: Show each guard fails against its defect**, by breaking `questions.py` (drop `if measurement in stated` → the varies case fails; drop `setting.via not in OMITTABLE` → the example fails; drop the fact loop → `no_paired` fails) and the resolver (put `!stop` second in `_fallback`, `resolve.py:1105` → the `!stop` assertion fails). Restore each. Record in the guard ledger.
 - [ ] **Step 3: Commit** `test: what the study's gate sees on real starters`.
 
-### Task 3: `mendel questions <pipeline.yml>`
+### Task 5: `mendel questions`
 
-**Files:**
-- Modify: `packages/mendel-compiler/src/mendel_compiler/cli/parse.py` (verb), `cli/__init__.py` (dispatch), a new function in `cli/artifact_verbs.py` (it reads a saved pipeline, as `emit` does)
-- Modify: `packages/comeni-core/src/comeni_core/diagnostics.yml` (`MD0351`), then `uv run python tools/generate_diagnostics_doc.py`
-- Test: `tests/artifact/test_open_gate.py`
+**Files:** `cli/parse.py` (verb in choices and help; `--json` flag), `cli/__init__.py` (dispatch after the `--check`/`--dry-run`/`--force` guards and **before** the `--out` branch; refuse `--json` on every other verb as `--check` is refused; refuse `--out`, `--gate`, `--registry` on `questions`), `cli/artifact_verbs.py` (the verb), `diagnostics.yml` (`MD0234`; add `questions` to `MD0233`'s `fires_on`), `tools/generate_diagnostics_doc.py`; tests in `tests/artifact/test_questions.py`.
 
-**Interfaces:**
-- Consumes: `open_questions`.
-- Produces: `mendel questions <pipeline.yml> [--json]`. Exit 0 and no output when nothing is open; exit 3 when something is, printing `  OPEN  <key>  <what> — <why_open>` per question and the `MD0351` line; `--json` prints `[{"key", "kind", "what", "why_open", "choices"}]` (the `OpenQuestion` fields) instead. Exit 2 when the file is not a saved pipeline (a starter included), with the existing loader's refusal.
+**Interfaces:** `mendel questions <pipeline.yml> [--json]`.
+- Refuses, exit 2: a starter (`_refuse_a_starter`, `artifact_verbs.py:35-43`); a record with no `emitted` stamp; `pipeline_file.stale_reasons(pipeline)` non-empty; `pipeline_file.hand_edited(directory, pipeline)` non-empty.
+- Nothing open: exit 0, no output.
+- Something open: exit 3; stdout one line per question `OPEN  <key>  <what> — <why_open>`; stderr the `MD0234` line with the count.
+- `--json`: stdout a list of objects with exactly `key, kind, step, subject, what, why_open, choices` (`OpenQuestion.model_dump(mode="json")`); this field list is the study's interface and is pinned by a test.
 
-- [ ] **Step 1: Write the failing tests**: exit 3 and `OPEN  star_align` for the no-`read_length` build; exit 0 and empty output for the example; `--json` parses and equals `[q.model_dump() for q in open_questions(...)]`; exit 2 on a starter. Assert on stdout/stderr text, not only on `SystemExit`.
-- [ ] **Step 2: Run, expect FAIL** (`invalid choice: 'questions'`).
-- [ ] **Step 3: Implement.** The verb loads with `pipeline_file.load`, calls `open_questions`, prints, returns. Declare `MD0351` (`concern: workflow`, `refuses: false`, says "N choices are still open; nothing decided them", `fix` points at the facts or rules that would settle each). Flags that belong to other verbs (`--out`, `--dry-run`, `--force`, `--check`) are refused on `questions` by the guards that exist; add `questions` to them where a guard lists verbs.
-- [ ] **Step 4: Run, expect PASS.**
-- [ ] **Step 5: Commit** `feat(cli): mendel questions says what a pipeline left open`.
+- [ ] **Step 1: Failing tests**: exit 3 and the literal line for `OPEN  star_align` (no `read_length`); exit 0 and empty stdout (example, built); a literal `--json` for the no-`strandedness` build, `[{"key": "fact.strandedness", "kind": "fact", "step": null, "subject": "strandedness", "what": "strandedness", "why_open": <as built>, "choices": ["forward", "reverse", "unstranded"]}]` (pin `why_open` after one run); exit 2 with `MD0233` on the starter itself; exit 2 on a built pipeline whose `main.nf` was edited (hand-edited); `--json` on `emit` refused with a message naming `--json`; `--out` on `questions` refused.
+- [ ] **Step 2: Run, expect FAIL.**
+- [ ] **Step 3: Implement.**
+- [ ] **Step 4: Run, expect PASS**; `tests/artifact/test_starter.py` green.
+- [ ] **Step 5: Commit** `feat(cli): mendel questions says what a built pipeline left open`.
 
-### Task 4: A starter's measured facts, from a real inspector report
+### Task 6: A starter with the facts the inspectors measured
 
-**Files:**
-- Test: `tests/artifact/test_open_gate.py`
+**Files:** `tests/artifact/test_questions.py`.
 
-**Interfaces:**
-- Consumes: an inspector report fixture (`registry/measurers/formats/fastq/piece/fixtures/pair_150/expected.json` or the one for `read_length`), the starter's `Measured` model (`comeni_core/goal/profile.py:36`).
+**Ruling:** the app keeps a measured fact's pieces only (`mendel_api/services/inspect.py:127-138` → `data/facts.py:22-50` → `mendel_authoring/decisions.py:297-304`: `source: measured`, `pieces` sorted, no evidence). Study starters do the same, so B's facts are recorded as C's are. The inspector report's evidence fields do not fit `Evidence` and are not carried.
 
-- [ ] **Step 1: Find the app's mapping** from an inspector report to a stored fact (`mendel-api/services/decisions.py` `_observe`/`_fact`, and wherever a report becomes an observation's `evidence` and `pieces`). The freeze script must use the same mapping; if it lives inside `mendel-api`, record a ruling on whether to move it to `comeni-core` (one owner) or call it from the script, and keep this task to a test of the result.
-- [ ] **Step 2: Write the test** `test_a_measured_starter_builds_on_measured_facts`: map the fixture report through that mapping into `Measured` entries (`source: measured`, `pieces` as the report's list, e.g. `[fastq@1.0.0, read_length@1.0.0]`, its `evidence` as the model accepts it), write them into a copy of the example starter, build, and assert the alignment step's premise for `read_length` has `origin: measured` and the same pieces.
-- [ ] **Step 3: Show it can fail**: change the starter entry to `source: said` with no `pieces` and confirm the `origin` assertion fails (not the validator). Restore.
-- [ ] **Step 4: Commit** `test: a starter may carry facts the inspectors measured`.
+- [ ] **Step 1: Test**: take the `read_length` and format pieces from the inspector fixture (`registry/measurers/formats/fastq/piece/fixtures/pair_150/expected.json`: `fastq@1.1.0`, `read_length@1.0.0`), write `{measurement: read_length, value: 150, source: measured, pieces: [sorted]}` into a copy of the example starter, build, and assert: the aligner decision is tier 3 from `read_length` with premise `origin: measured` and those pieces; `open_questions` is empty.
+- [ ] **Step 2: Show it can fail**: write the entry as `source: said` with no pieces; the `origin` assertion fails (not the validator). Restore.
+- [ ] **Step 3: Commit** `test: a starter may carry facts the inspectors measured`.
 
-### Task 5: Documentation, changelog, checks
+### Task 7: Documentation, changelog, checks
 
-**Files:**
-- Modify: `docs/reference/pipelines/cli.md` (the `questions` verb; exit codes 0, 2, 3), `CHANGELOG.md` (Unreleased: comeni-core, mendel-compiler), the design doc's § 1–2 if anything changed during implementation
-- Run: the `code-health` skill on the branch diff
-
-- [ ] **Step 1:** Docs and changelog.
-- [ ] **Step 2:** `eval make check $TRUTH` → green.
-- [ ] **Step 3:** Commit `docs: mendel questions`.
+- [ ] `docs/reference/pipelines/cli.md`: the verb, its refusals, exit codes 0/2/3, the JSON fields, and that `REVIEW` lines are not open questions.
+- [ ] `CHANGELOG.md` Unreleased: mendel-api (agent facts), mendel-resolver (ties, inapplicable rules on settings), comeni-core (open questions), mendel-compiler (`questions`).
+- [ ] The design doc § 1 if anything moved during implementation.
+- [ ] `code-health` skill on the branch diff.
+- [ ] `make check` against the test databases → green. Commit `docs: mendel questions`.
