@@ -12,6 +12,7 @@ set -eu
 
 [ $# -ge 1 ] || { echo "usage: $0 <bundle-dir> [timeout-seconds]" >&2; exit 2; }
 bundle=$(cd "$1" && pwd)
+tools=$(cd "$(dirname "$0")" && pwd)
 timeout=${2:-600}
 port=${SMOKE_PORT:-18080}
 work=$(mktemp -d)
@@ -55,14 +56,8 @@ cd "$work/bundle"
 # Every running service is up, every service with a healthcheck reports healthy, and the API and
 # Wiener answer through the web front end's proxy.
 ready() {
-    docker compose ps --all --format json | python3 -c '
-import json, sys
-rows = [json.loads(line) for line in sys.stdin if line.strip()]
-rows = rows[0] if len(rows) == 1 and isinstance(rows[0], list) else rows
-bad = [f"{r[\"Service\"]}: {r[\"State\"]} {r.get(\"Health\", \"\")}".strip() for r in rows
-       if r["State"] != "running" or r.get("Health", "") not in ("", "healthy")]
-print("\n".join(bad))
-sys.exit(1 if bad or not rows else 0)' >"$work/state" || return 1
+    docker compose ps --all --format json \
+        | python3 "$tools/release_ready.py" >"$work/state" || return 1
     for path in / /api/health; do
         code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port$path" || true)
         [ "$code" = 200 ] || { echo "$path answered $code" >"$work/state"; return 1; }

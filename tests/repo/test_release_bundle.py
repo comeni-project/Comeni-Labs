@@ -175,3 +175,49 @@ def test_the_smoke_script_is_executable_as_committed():
     done = subprocess.run(["git", "ls-files", "-s", "tools/release_smoke.sh"], cwd=ROOT,
                           capture_output=True, text=True, check=True)
     assert done.stdout.startswith("100755 "), done.stdout
+
+
+# ── the smoke test's readiness check ───────────────────────────────────────────────────────
+
+import json  # noqa: E402
+
+import release_ready  # noqa: E402
+
+UP = [
+    {"Service": "api", "State": "running", "Health": "healthy"},
+    {"Service": "mendel-worker", "State": "running", "Health": ""},
+    {"Service": "postgres", "State": "running", "Health": "healthy"},
+]
+
+
+@pytest.mark.parametrize("text", [
+    "\n".join(json.dumps(r) for r in UP),   # one object per line (current Compose)
+    json.dumps(UP),                         # one list (older Compose)
+])
+def test_a_project_with_everything_up_is_ready(text):
+    assert release_ready.not_ready(release_ready.rows(text)) == []
+
+
+@pytest.mark.parametrize("row, said", [
+    ({"Service": "api", "State": "running", "Health": "starting"}, "api: running starting"),
+    ({"Service": "api", "State": "running", "Health": "unhealthy"}, "api: running unhealthy"),
+    ({"Service": "web", "State": "exited", "Health": ""}, "web: exited"),
+])
+def test_a_service_not_up_is_named(row, said):
+    assert release_ready.not_ready(release_ready.rows(json.dumps([*UP, row]))) == [said]
+
+
+def test_no_services_is_not_ready():
+    assert release_ready.not_ready(release_ready.rows("")) == ["no services"]
+
+
+def test_the_check_runs_as_the_smoke_script_runs_it():
+    """As a program fed on stdin, the way `release_smoke.sh` calls it."""
+    script = str(ROOT / "tools" / "release_ready.py")
+    ready = subprocess.run([sys.executable, "-I", script], input=json.dumps(UP),
+                           capture_output=True, text=True)
+    assert ready.returncode == 0, ready.stderr
+    starting = [*UP, {"Service": "web", "State": "running", "Health": "starting"}]
+    waiting = subprocess.run([sys.executable, "-I", script], input=json.dumps(starting),
+                             capture_output=True, text=True)
+    assert waiting.returncode == 1 and "web: running starting" in waiting.stdout
