@@ -149,7 +149,7 @@ class ReplayResolver:
         worse than asking again, because it would look decided.
 
         **The membership half does not apply where there is no domain to be a member of.**
-        A parameter's candidate list is literally `[None]` — a placeholder, because a `Param`
+        A parameter's candidate list holds `None` — a placeholder, because a `Param`
         has no declared legal values until Plan 2 Task 11 — so *every* human override on a
         parameter failed this check and was discarded in silence. Measured, not theorised:
         a record with `human_override="illumina"` came back `chosen=None`, `resolved_by=
@@ -162,7 +162,7 @@ class ReplayResolver:
         """
         if list(record.candidates) != list(ambiguity.candidates):
             return False
-        if list(ambiguity.candidates) == [None]:
+        if None in ambiguity.candidates:
             return True
         return _chosen(record) in ambiguity.candidates
 

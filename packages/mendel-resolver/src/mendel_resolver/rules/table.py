@@ -394,17 +394,39 @@ class RuleTable(BaseModel):
                     continue
                 # Under `coverage: all` an estimate is no premise: the rule misses and the
                 # person is asked, rather than the pick falling to priority (#465).
-                visible = _visible(decision, premises)
-                if any(row.when.matches(visible) for row in decision.rows):
+                unknown = _unmatched(decision, premises)
+                if unknown is None:
                     continue
-                unknown = sorted(
-                    {fact for row in decision.rows for fact in row.when if fact not in visible}
-                )
                 return decision, unknown
         return None
 
+    def unapplied_value(
+        self, roles: Sequence[str], param: str, premises: "dict[str, object]", *,
+        implementation: str | None = None,
+    ) -> "tuple[Decision, list[str]] | None":
+        """The decision settling `param` that no row can apply here because facts its rows test
+        are unknown, and those facts; `None` when it applies, is absent, or misses with every
+        fact known.
+
+        Only a row's `when` counts: a row whose `when` matches but whose `then: {fact: …}` is not
+        yet known is the run-time lookup's case, not a rule that cannot apply.
+        """
+        decision = self.decision_for(roles, param, implementation)
+        unknown = _unmatched(decision, premises) if decision is not None else None
+        return (decision, unknown) if unknown else None
+
     def presence_for(self, role: str, premises: "dict[str, object]") -> Pin | None:
         return self._for(f"{Effect.PRESENCE}:{role}", premises)
+
+
+def _unmatched(decision: Decision, premises: "dict[str, object]") -> "list[str] | None":
+    """`None` when a row of `decision` matches the premises it may read; otherwise the facts its
+    rows test that nobody knows, sorted (empty when every fact is known and still no row
+    matches). One answer for tools and settings alike."""
+    visible = _visible(decision, premises)
+    if any(row.when.matches(visible) for row in decision.rows):
+        return None
+    return sorted({fact for row in decision.rows for fact in row.when if fact not in visible})
 
 
 def _visible(decision: Decision, premises: "dict[str, object]") -> "dict[str, object]":

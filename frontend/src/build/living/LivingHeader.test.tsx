@@ -5,11 +5,11 @@ import { describe, expect, it, vi } from "vitest";
 import { FAKE_SESSION } from "./fake";
 import { LivingHeader } from "./LivingHeader";
 
-function header(openValues: number) {
+function header(openQuestions: number) {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <LivingHeader session={FAKE_SESSION} view="canvas" onView={vi.fn()} onRun={vi.fn()} running={false}
-                    openValues={openValues} />
+                    openQuestions={openQuestions} />
     </QueryClientProvider>,
   );
 }
@@ -21,22 +21,22 @@ describe("the builder's header", () => {
     expect(screen.getByTestId("living-view-artifact")).toHaveTextContent(/^Pipeline file$/);
   });
 
-  it("says how many values need the person, and nothing when none do", () => {
+  it("says how many questions need the person, and nothing when none do", () => {
     header(0);
     expect(screen.queryByTestId("needs-you-chip")).toBeNull();
   });
 
-  it.each([[1, "1 value needs you"], [2, "2 values need you"]])("with %i open says %s", (n, words) => {
+  it.each([[1, "1 question needs you"], [2, "2 questions need you"]])("with %i open says %s", (n, words) => {
     header(n);
     expect(screen.getByTestId("needs-you-chip")).toHaveTextContent(words);
   });
 });
 
 describe("the header as the boards draw it", () => {
-  const draw = (session: typeof FAKE_SESSION, runnable = false, openValues = 0) => render(
+  const draw = (session: typeof FAKE_SESSION, runnable = false, openQuestions = 0) => render(
     <QueryClientProvider client={new QueryClient()}>
       <LivingHeader session={session} view="canvas" onView={vi.fn()} onRun={vi.fn()} running={false}
-                    runnable={runnable} openValues={openValues} />
+                    runnable={runnable} openQuestions={openQuestions} />
     </QueryClientProvider>,
   );
 
@@ -72,7 +72,7 @@ describe("the header as the boards draw it", () => {
 
   const complete = { ...FAKE_SESSION, working: false } as typeof FAKE_SESSION;
 
-  it("keeps Run locked while a value needs the person, even when every step is added (issue 385)", () => {
+  it("keeps Run locked while a question needs the person, even when every step is added (issue 385)", () => {
     draw(complete, true, 1);
     expect(screen.getByTestId("living-run")).toBeDisabled();
   });
@@ -87,7 +87,7 @@ describe("the header as the boards draw it", () => {
     expect(screen.getByTestId("living-run")).toBeDisabled();
   });
 
-  it("does not say built in the done colour while a value needs the person (issue 385)", () => {
+  it("does not say built in the done colour while a question needs the person (issue 385)", () => {
     draw(complete, true, 1);
     const chip = screen.getByTestId("living-status");
     expect(chip).toHaveTextContent(/^built$/);

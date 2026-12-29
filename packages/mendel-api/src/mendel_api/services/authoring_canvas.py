@@ -1,6 +1,7 @@
 """Canvas frames from recorded artifacts, without resolving the goal or reading rows."""
 
 from comeni_core.artifact.pipeline import Pipeline
+from comeni_core.artifact.questions import open_questions
 from dag_core import Edge, Graph, Node
 from dag_core.layout import of as layout_of
 from mendel_authoring.drawing import drawing_of
@@ -57,4 +58,5 @@ def frame_of(*, blueprint, graph, context, current, placement, layers) -> Canvas
     made = drawing(blueprint.pipeline, layers, drawn,
                    {n: at for n, at in placement.items() if n in visible})
     return CanvasFrame(context=context, current=current, graph=made.graph, steps=made.steps,
-                       channels=made.channels, placement=made.placement)
+                       channels=made.channels, placement=made.placement,
+                       open_questions=len(open_questions(blueprint.pipeline)))

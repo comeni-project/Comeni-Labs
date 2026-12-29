@@ -156,6 +156,10 @@ def _build(argv: list[str] | None = None) -> int:
     """
     parser = parse.parser()
     args = parser.parse_args(argv)
+    # `--json` belongs to `questions` alone, refused before any verb returns early, so no verb
+    # silently accepts it as a flag that means nothing.
+    if args.json and args.command != "questions":
+        parser.error("--json is for `questions`; it prints the open questions as JSON")
     # Before anything loads: `explain` is documentation, and asking it for a code while a
     # registry will not load would answer the wrong question.
     if args.command == "explain":
@@ -220,6 +224,18 @@ def _build(argv: list[str] | None = None) -> int:
     # names rather than one it just built. On `build` it would silently mean nothing.
     if args.force and args.command != "upgrade":
         parser.error("--force is for `upgrade`; it authorises overwriting another pipeline")
+
+    # `questions` reads a built pipeline and writes nothing: the case studies' gate. Before the
+    # `--out` branch, because it has nowhere to write.
+    if args.command == "questions":
+        if (args.out is not None or args.gate is not None or args.registry or args.tag
+                or args.commit or args.in_place):
+            parser.error("questions takes only a pipeline.yml (and --json): it reads the file "
+                         "and resolves nothing")
+        if not args.target:
+            parser.error("questions needs a pipeline.yml, "
+                         "e.g. `mendel questions build/pipeline.yml`")
+        return artifact_verbs._questions_verb(Path(args.target), args.json)
 
     # `publish` takes no `--out`, and that is the shape of the verb rather than an omission.
     # It does not produce a new pipeline; it certifies the one it was given — runs the gate

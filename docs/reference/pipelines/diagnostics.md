@@ -149,6 +149,7 @@ decline to curate one.
 | `MD0231` | a registry layer has no network source in git, so this pipeline cannot be rebuilt from its file alone |
 | `MD0232` | a registry layer has uncommitted edits, so its commit does not rebuild it |
 | `MD0233` | a starter has nothing resolved to emit or publish |
+| `MD0234` | choices in this pipeline are still open: nothing decided them |
 | `MD0330` | a setting decided at run time cannot be carried: it routes outside `ext` and a sized directive, or its template does not hold `{value}` once |
 | `MD0335` | a fact that differs between samples has no samplesheet column to carry it |
 | `MD0337` | every sample breaks a tool's rule, their facts known before the build |

@@ -26,7 +26,6 @@ import { RailControls } from "../../app/rail/RailContext";
 import { useBrowserSetting } from "../../preferences/useBrowserSetting";
 import { standingOf } from "../useBuilder";
 import { type InputFrom, ToolForm } from "../../analysis/build/ToolForm";
-import { valuesOf } from "./values";
 
 /** The builder's composition (#463): **wires state and callbacks, draws nothing itself.**
  *
@@ -111,7 +110,6 @@ export function LivingSurface({
   const frame = session.canvas ?? null;
   const answered = (frame?.steps ?? []).map((step) => withTypedValues(step, graph));
   const steps: Record<string, AnsweredStep> = Object.fromEntries(answered.map((step) => [step.id, step]));
-  const values = valuesOf(answered);
   const aiChosen = [...new Set(session.ai_unreviewed.map((c) => c.node))].sort();
   const reviews: Record<string, ReviewState> = {};
 
@@ -282,7 +280,7 @@ export function LivingSurface({
         stage={run?.stage ?? null}
         runError={run?.error ?? null}
         runnable={runnable}
-        openValues={values.open}
+        openQuestions={frame?.open_questions ?? 0}
         onRename={session.retired ? undefined : onRename}
       />
       {/* **On a phone, one pane at a time**: the conversation first. Hidden above 640px. */}

@@ -2977,6 +2977,11 @@ export interface components {
             context: components["schemas"]["OfferContext"];
             /** Current */
             current: boolean;
+            /**
+             * Open Questions
+             * @default 0
+             */
+            open_questions: number;
         };
         /** CardEvent */
         CardEvent: {
@@ -5611,7 +5616,7 @@ export interface components {
          * QuestionKind
          * @enum {string}
          */
-        QuestionKind: "tool" | "setting" | "fact";
+        QuestionKind: "tool" | "setting" | "fact" | "wiring";
         /**
          * ReadOnlyHere
          * @description Reported here, set somewhere else.
