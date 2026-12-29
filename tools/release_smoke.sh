@@ -21,11 +21,20 @@ cp -R "$bundle/." "$work/bundle/"
 export COMPOSE_PROJECT_NAME="comeni-smoke-$$"
 export WEB_HOST_PORT="$port" WEB_BIND_ADDRESS=127.0.0.1
 
+# On any failure, say what each container did before it is removed: a smoke test that fails
+# without its logs cannot be fixed.
 cleanup() {
+    status=$?
+    if [ "$status" -ne 0 ] && [ -f "$work/bundle/compose.yml" ]; then
+        echo "smoke: failed (exit $status); the containers and their last lines:" >&2
+        (cd "$work/bundle" && docker compose ps --all >&2 && docker compose logs --no-color --tail 80 >&2) || true
+    fi
     (cd "$work/bundle" && docker compose down --volumes --remove-orphans >/dev/null 2>&1) || true
     rm -rf "$work" 2>/dev/null || true
+    exit "$status"
 }
-trap cleanup EXIT INT TERM
+trap cleanup EXIT
+trap 'exit 130' INT TERM
 
 COMENI_HOME="$work/home" sh "$work/bundle/install.sh"
 cd "$work/bundle"
@@ -52,8 +61,6 @@ until ready; do
     if [ "$(date +%s)" -ge "$deadline" ]; then
         echo "smoke: not healthy after ${timeout}s:" >&2
         cat "$work/state" >&2
-        docker compose ps --all >&2 || true
-        docker compose logs --tail 60 >&2 || true
         exit 1
     fi
     sleep 5
