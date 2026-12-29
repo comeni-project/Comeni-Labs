@@ -100,3 +100,10 @@ def test_a_layer_at_the_top_of_its_repository_records_no_path(tmp_path):
     """Review #4: the path is left out when the layer is the repository itself."""
     repo, _layer, _head = _repo(tmp_path)
     assert locate(repo).path is None
+
+
+def test_a_machine_without_git_records_nothing(tmp_path, monkeypatch):
+    """The release image carries no git (the forge needs a source install): saying where a layer
+    came from must record nothing there, never stop a build."""
+    monkeypatch.setenv("PATH", str(tmp_path / "nowhere"))
+    assert locate(tmp_path) == Locator(source=None, commit=None, dirty=None)

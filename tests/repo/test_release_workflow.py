@@ -112,6 +112,9 @@ def test_each_image_is_built_natively_for_both_architectures():
         ("amd64", "ubuntu-latest"), ("arm64", "ubuntu-24.04-arm")}
     [build] = [s for s in images["steps"] if s.get("id") == "build"]
     assert "push-by-digest=true" in build["with"]["outputs"], "no tag before the smoke test"
+    assert "compression=zstd" in build["with"]["outputs"], "the smaller download"
+    [python] = [i for i in matrix["image"] if i["name"] == "comeni"]
+    assert python["target"] == "runtime", "the release image is the one without git"
     assert build["with"]["provenance"] == "mode=max" and build["with"]["sbom"] is True
 
 

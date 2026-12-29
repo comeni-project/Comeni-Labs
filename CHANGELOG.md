@@ -30,6 +30,14 @@ run `./install.sh`.
   `COMENI_HOME`; `install.sh` writes `.env` once with random values for every required secret.
 - The Python image runs under any user id (Nextflow's cache is no longer owned by a build-time
   uid; `RUNTIME_UID`/`RUNTIME_GID` are gone), and both images carry OCI labels.
+- **The image is about a third smaller** (1.94 GB → 1.21 GB unpacked; about 0.3 GB to download,
+  layers compressed with zstd): a Java runtime with only the modules Nextflow uses, the Docker
+  client instead of the whole engine, no docs tooling, no manual pages, and no git. The release
+  image is the Dockerfile's `runtime` target; the development Compose builds `forge`, which adds
+  git.
+- **A release install has no forge.** The forge fetches modules and commits to registries with
+  git; switched on without git it stays off and the log says it needs a source install. Saying
+  where a registry layer came from records nothing without git instead of stopping a build.
 
 ## [0.0.7] - 2026-12-28
 

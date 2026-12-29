@@ -6,6 +6,7 @@ second place that decides where the registry lives is a second answer to that qu
 
 import logging
 import os
+import shutil
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
@@ -172,6 +173,18 @@ class Settings(BaseSettings):
         """The data roots a person ticks folders in: all but the reference folder, whose files
         are chosen as standard references and are never anybody's samples (#514)."""
         return [root for root in self.data_roots if root != self.reference_root]
+
+    @model_validator(mode="after")
+    def _the_forge_needs_git(self) -> "Settings":
+        """The forge fetches modules and commits to registries with git, which the release image
+        does not carry: switched on without it, the forge stays off and the log says why, rather
+        than failing in the middle of an import."""
+        if self.forge and shutil.which("git") is None:
+            logging.getLogger(__name__).warning(
+                "COMENI_FORGE is on, but git is not installed here, so the forge stays off. "
+                "The forge needs a source install (or the image's `forge` target).")
+            object.__setattr__(self, "forge", False)
+        return self
 
     @model_validator(mode="after")
     def _references_are_a_data_root(self) -> "Settings":

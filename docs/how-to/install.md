@@ -25,6 +25,12 @@ writes is under `COMENI_HOME`; the database is in a Docker volume. The bundle's 
 how to upgrade and how to verify the images' signatures. The bundle runs the production
 configuration: registry code must be signed, and nothing but the web port is published.
 
+A release install browses the registry, builds and runs pipelines and their tests, but has **no
+forge**: importing tools and committing to a registry need git, which the release image leaves out
+to stay small. Use a source install for the forge; switched on in a release install
+(`COMENI_FORGE=on`), it stays off and the log says why. The first install downloads about 0.5 GB
+of images; an upgrade downloads only the layers that changed.
+
 ## From source (development)
 
 You need Git, `uv`, Docker with Compose, and Node.js with npm. Clone with submodules,

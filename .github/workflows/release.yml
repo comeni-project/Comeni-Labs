@@ -141,8 +141,9 @@ jobs:
       fail-fast: true
       matrix:
         image:
-          - {name: comeni, file: Dockerfile}
-          - {name: comeni-web, file: frontend/Dockerfile}
+          # `runtime`: the release image has no git (the forge needs a source install).
+          - {name: comeni, file: Dockerfile, target: runtime}
+          - {name: comeni-web, file: frontend/Dockerfile, target: runtime}
         platform:
           - {arch: amd64, runner: ubuntu-latest}
           - {arch: arm64, runner: ubuntu-24.04-arm}
@@ -167,11 +168,13 @@ jobs:
         with:
           context: .
           file: ${{ matrix.image.file }}
+          target: ${{ matrix.image.target }}
           platforms: linux/${{ matrix.platform.arch }}
           build-args: |
             VERSION=${{ needs.check.outputs.version }}
             REVISION=${{ github.sha }}
-          outputs: type=image,name=${{ env.REGISTRY }}/${{ env.OWNER }}/${{ matrix.image.name }},push-by-digest=true,name-canonical=true,push=true
+          # zstd layers: a smaller download than gzip, which Docker 23+ pulls (the bundle asks 24+).
+          outputs: type=image,name=${{ env.REGISTRY }}/${{ env.OWNER }}/${{ matrix.image.name }},push-by-digest=true,name-canonical=true,push=true,oci-mediatypes=true,compression=zstd,compression-level=19,force-compression=true
           provenance: mode=max
           sbom: true
           cache-from: type=gha,scope=${{ matrix.image.name }}-${{ matrix.platform.arch }}
