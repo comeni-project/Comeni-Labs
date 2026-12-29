@@ -19,9 +19,6 @@
 # it at /app/registry so they can read declarations and commit accepted registry changes.
 x-python-build: &python-build
   context: .
-  args:
-    RUNTIME_UID: ${DOCKER_UID:-1000}
-    RUNTIME_GID: ${DOCKER_GID:-1000}
 
 # Every Wiener service reads one database, one queue and one artifact store; the three that run or
 # serve runs also share the work folder, the token and the data folders. One contract each.

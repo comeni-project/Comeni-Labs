@@ -53,13 +53,22 @@ ENV NXF_HOME=/app/.nextflow
 ENV NXF_VER=26.10.2
 # Download the Nextflow runtime during the build, before a worker needs it.
 # Its launcher writes temporary files in the working directory; run it while /app is writable.
-# Cache ownership follows the runtime identity supplied by Compose at build time.
-ARG RUNTIME_UID=1000
-ARG RUNTIME_GID=1000
+# Readable and writable by any user: Compose runs the services as the host's user, and a published
+# image cannot know which uid a lab has.
 RUN nextflow -version \
  && nextflow plugin install nf-weblog@1.2.0 \
- && chown -R ${RUNTIME_UID}:${RUNTIME_GID} /app/.nextflow
+ && chmod -R a+rwX /app/.nextflow
 
 ENV PATH="/app/.venv/bin:$PATH"
+
+# Where the image came from (OCI labels): the release workflow passes the version and commit.
+ARG VERSION=dev
+ARG REVISION=unknown
+LABEL org.opencontainers.image.title="comeni" \
+      org.opencontainers.image.description="Comeni Labs: Mendel and Wiener services" \
+      org.opencontainers.image.source="https://github.com/comeni-project/Comeni-Labs" \
+      org.opencontainers.image.licenses="Apache-2.0" \
+      org.opencontainers.image.version="${VERSION}" \
+      org.opencontainers.image.revision="${REVISION}"
 EXPOSE 8000
 CMD ["uvicorn", "mendel_agent.main:app", "--host", "0.0.0.0", "--port", "8000"]
