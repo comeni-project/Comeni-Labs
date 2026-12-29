@@ -55,7 +55,8 @@ def test_every_service_rotates_its_logs(compose):
     for name, service in compose["services"].items():
         logging = service.get("logging") or {}
         assert logging.get("driver") == "json-file", name
-        assert logging.get("options", {}).get("max-size") and logging["options"].get("max-file"), name
+        options = logging.get("options", {})
+        assert options.get("max-size") and options.get("max-file"), name
 
 
 def test_the_web_port_listens_on_this_machine_only_by_default(bundle):
@@ -469,7 +470,8 @@ def test_doctor_reports_without_secrets(installable):
     done = _comeni(copy, env, "doctor")
     assert done.returncode == 0, done.stderr
     assert VERSION in done.stdout and "Compose" in done.stdout
-    secrets = release_bundle.required(yaml.safe_load((copy / "compose.yml").read_text())["services"])
+    services = yaml.safe_load((copy / "compose.yml").read_text())["services"]
+    secrets = release_bundle.required(services)
     assert secrets
     for name in secrets:
         assert _settings(env)[name] not in done.stdout, f"{name} reached the report"
