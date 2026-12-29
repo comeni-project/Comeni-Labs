@@ -8,9 +8,9 @@ cites its entry; the long form is in [the archive](journal/archive/).
 
 ## Where the work is
 
-- **Released:** 0.0.1 to 0.0.7 (12-06 to 12-28); what each holds is in `CHANGELOG.md`.
-- **0.0.6–0.0.7: audit 5** ([report](audit-5-maintainability.md), #680, #682); nothing open.
-  Next: import the protocol case studies' tools through the forge. (12-28)
+- **Released:** 0.0.1 to 0.1.0 (12-06 to 12-29); what each holds is in `CHANGELOG.md`.
+- **0.1.0:** install from a release with `curl … install.sh | sh` (#685); the open-questions gate
+  and Run lock (#684). Open: a curl install on a clean machine from the published release. (12-29)
 - **Then: case studies.** The operator uses the app on real analyses to find where it is hard;
   each hardship becomes an issue. (12-18)
 - **The PI's requests (#619) are built** (forget mode, a testable zip, the report, a Docker-only download); the download is walked. Remote runs (#618) shipped in 0.0.2; their real walks wait on budget (#645).
