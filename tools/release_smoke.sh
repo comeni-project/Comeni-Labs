@@ -5,8 +5,8 @@
 #     tools/release_smoke.sh <bundle-dir> [timeout-seconds]
 #
 # The images named by the bundle's compose.yml at its COMENI_VERSION must already be here (built
-# and tagged locally, or pulled by digest and tagged by the release workflow): install.sh starts
-# with `--pull missing`, so nothing unpublished is fetched. It runs as its own Compose project on
+# and tagged locally, or pulled by digest and tagged by the release workflow): `comeni start`
+# starts with `--pull missing`, so nothing unpublished is fetched. It runs as its own Compose project on
 # its own port, in a temporary COMENI_HOME, and touches no other project's containers.
 set -eu
 
@@ -21,6 +21,8 @@ cp -R "$bundle/." "$work/bundle/"
 
 export COMPOSE_PROJECT_NAME="comeni-smoke-$$"
 export WEB_HOST_PORT="$port" WEB_BIND_ADDRESS=127.0.0.1
+# Its own folder and its own remembered location: nothing written into the caller's home.
+export COMENI_HOME="$work/home" XDG_CONFIG_HOME="$work/config"
 
 # On any failure, say what each container did before it is removed: a smoke test that fails
 # without its logs cannot be fixed.
@@ -28,9 +30,9 @@ cleanup() {
     status=$?
     if [ "$status" -ne 0 ] && [ -f "$work/bundle/compose.yml" ]; then
         echo "smoke: failed (exit $status); the containers and their last lines:" >&2
-        (cd "$work/bundle" && docker compose ps --all >&2 && docker compose logs --no-color --tail 80 >&2) || true
+        (cd "$work/bundle" && sh ./comeni status --all >&2 && sh ./comeni logs --tail 80 >&2) || true
     fi
-    (cd "$work/bundle" && docker compose down --volumes --remove-orphans >/dev/null 2>&1) || true
+    (cd "$work/bundle" && sh ./comeni stop --volumes --remove-orphans >/dev/null 2>&1) || true
     rm -rf "$work" 2>/dev/null || true
     exit "$status"
 }
@@ -50,13 +52,13 @@ then :; else
     exit 2
 fi
 
-COMENI_HOME="$work/home" sh "$work/bundle/install.sh"
+sh "$work/bundle/comeni" start
 cd "$work/bundle"
 
 # Every running service is up, every service with a healthcheck reports healthy, and the API and
 # Wiener answer through the web front end's proxy.
 ready() {
-    docker compose ps --all --format json \
+    sh ./comeni status --all --format json \
         | python3 "$tools/release_ready.py" >"$work/state" || return 1
     for path in / /api/health; do
         code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port$path" || true)
@@ -74,4 +76,4 @@ until ready; do
     sleep 5
 done
 echo "smoke: healthy on port $port"
-docker compose ps
+sh ./comeni status

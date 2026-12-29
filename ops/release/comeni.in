@@ -1,0 +1,181 @@
+#!/bin/sh
+# Comeni @VERSION@: install, start and stop it from this folder.
+#
+#     ./comeni start              install the first time, start afterwards
+#     ./comeni start --port 8080  serve on another port (remembered)
+#     ./comeni stop               stop it; your files and settings stay
+#     ./comeni status             what is running
+#     ./comeni logs [service]     what it has been saying
+#
+# Everything Comeni keeps is in one folder, ~/comeni unless you choose another the first time
+# (COMENI_HOME=/srv/comeni ./comeni start): your analyses, its database's settings and the
+# passwords it generated for itself (settings.env, which you never need to open). A newer release
+# is installed by running its ./comeni start: it finds that folder and reuses everything.
+set -eu
+cd "$(dirname "$0")"
+
+VERSION="@VERSION@"
+COMPOSE_MINIMUM=2.24.4
+SPACE_MINIMUM_GB=3
+READY_TIMEOUT=600
+POINTER="${XDG_CONFIG_HOME:-$HOME/.config}/comeni/home"
+
+step() { printf '\n[%s/3] %s\n' "$1" "$2"; }
+say() { printf '      %s\n' "$*"; }
+fail() {
+    printf '\ncomeni: %s\n' "$1" >&2
+    [ $# -lt 2 ] || printf '  To fix it: %s\n' "$2" >&2
+    exit 2
+}
+random() { od -An -N24 -tx1 /dev/urandom | tr -d ' \n'; }
+socket_group() {
+    stat -c %g /var/run/docker.sock 2>/dev/null || stat -f %g /var/run/docker.sock 2>/dev/null || echo 0
+}
+at_least() { printf '%s\n%s\n' "$2" "$1" | sort -t. -k1,1n -k2,2n -k3,3n -C; }
+# A value in the settings file, or set it (replacing the line, or adding it).
+setting() { sed -n "s/^$1=//p" "$settings" | tail -n 1; }
+set_setting() {
+    if grep -q "^$1=" "$settings"; then
+        sed -i.bak "s|^$1=.*|$1=$2|" "$settings" && rm -f "$settings.bak"
+    else
+        printf '%s=%s\n' "$1" "$2" >>"$settings"
+    fi
+}
+
+# Where this install's folder is: chosen now, remembered from before, or ~/comeni.
+locate_home() {
+    if [ -n "${COMENI_HOME:-}" ]; then
+        home="$COMENI_HOME"
+    elif [ -f "$POINTER" ]; then
+        home="$(cat "$POINTER")"
+    else
+        home="$HOME/comeni"
+    fi
+    case "$home" in
+        /*) ;;
+        *) fail "The folder for Comeni's files must be an absolute path (got $home)." \
+                "choose one like COMENI_HOME=\$HOME/comeni ./comeni start" ;;
+    esac
+    settings="$home/settings.env"
+}
+
+compose() {
+    # This release's images, whatever version the settings were first written for.
+    COMENI_VERSION="$VERSION" docker compose --env-file "$settings" "$@"
+}
+
+need_install() {
+    [ -f "$settings" ] || fail "Comeni is not installed here yet." "run ./comeni start"
+}
+
+check_machine() {
+    step 1 "Checking this machine"
+    command -v docker >/dev/null 2>&1 \
+        || fail "Docker is not installed." "install Docker Engine 24 or later: https://docs.docker.com/engine/install/"
+    docker info >/dev/null 2>&1 \
+        || fail "Docker is installed, but this user cannot reach it, or it is not running." \
+                "start Docker; on Linux, add yourself to the docker group (sudo usermod -aG docker \$USER), then log out and back in."
+    docker compose version >/dev/null 2>&1 \
+        || fail "Docker Compose v2 is not installed." "install the Docker Compose plugin: https://docs.docker.com/compose/install/"
+    version="$(docker compose version --short 2>/dev/null | sed 's/^v//')"
+    at_least "$version" "$COMPOSE_MINIMUM" \
+        || fail "Docker Compose $version is older than $COMPOSE_MINIMUM, which Comeni needs." \
+                "update the Docker Compose plugin."
+    say "Docker is reachable; Compose $version."
+    root="$(docker info --format '{{.DockerRootDir}}' 2>/dev/null || true)"
+    if [ -n "$root" ] && [ -d "$root" ]; then
+        free_kb="$(df -Pk "$root" | awk 'NR == 2 { print $4 }')"
+        if [ -n "$free_kb" ] && [ "$free_kb" -lt $((SPACE_MINIMUM_GB * 1024 * 1024)) ]; then
+            fail "Less than ${SPACE_MINIMUM_GB} GB is free where Docker keeps its images ($root)." \
+                 "free some space there (docker system prune removes unused images), then run this again."
+        fi
+        say "Enough free space for the images."
+    fi
+}
+
+prepare_settings() {
+    if [ -f "$settings" ]; then
+        step 2 "Using your settings"
+    else
+        step 2 "Preparing your settings"
+        mkdir -p "$home"
+        sed -e "s|^COMENI_HOME=.*|COMENI_HOME=$home|" \
+            -e "s|^DOCKER_UID=.*|DOCKER_UID=$(id -u)|" \
+            -e "s|^DOCKER_GID=.*|DOCKER_GID=$(id -g)|" \
+            -e "s|^DOCKER_GID_SOCK=.*|DOCKER_GID_SOCK=$(socket_group)|" settings.example >"$settings.new"
+        chmod 600 "$settings.new"
+        mv "$settings.new" "$settings"
+    fi
+    # Passwords this release needs that the settings do not have yet (a first install, or an
+    # upgrade that added one): generated here, never typed by anybody.
+    for name in @SECRETS@; do
+        [ -n "$(setting "$name")" ] || set_setting "$name" "$(random)"
+    done
+    for folder in @FOLDERS@; do
+        mkdir -p "$home/$folder"
+    done
+    mkdir -p "$(dirname "$POINTER")"
+    printf '%s\n' "$home" >"$POINTER"
+    say "Your files, settings and passwords are kept in $home."
+    say "Nothing to edit there; a newer release reuses them."
+}
+
+start() {
+    port_given=""
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --port) [ $# -ge 2 ] || fail "--port needs a number." "./comeni start --port 8080"
+                    port_given="$2"; shift 2 ;;
+            *) fail "Unknown option: $1" "./comeni help" ;;
+        esac
+    done
+    check_machine
+    prepare_settings
+    [ -z "$port_given" ] || set_setting WEB_HOST_PORT "$port_given"
+    port="${WEB_HOST_PORT:-$(setting WEB_HOST_PORT)}"  # the shell wins, as it does for Compose
+    port="${port:-80}"
+
+    step 3 "Downloading what is missing (about 0.5 GB the first time), starting, and waiting until ready"
+    log="$(mktemp)"
+    # Shown as it happens and kept, to explain a failure; plain sh has no pipefail, so Compose's
+    # own status is written beside the copy.
+    {
+        if compose up -d --pull missing --wait --wait-timeout "$READY_TIMEOUT" 2>&1; then
+            echo 0 >"$log.status"
+        else
+            echo "$?" >"$log.status"
+        fi
+    } | tee "$log"
+    status="$(cat "$log.status")"
+    rm -f "$log.status"
+    if [ "$status" -ne 0 ]; then
+        if grep -qi "port is already allocated\|address already in use" "$log"; then
+            printf '\ncomeni: port %s is already in use on this machine.\n' "$port" >&2
+            printf '  To fix it: ./comeni start --port 8080 (or any free port).\n' >&2
+        else
+            printf '\ncomeni: Comeni did not come up. The services, then the last lines of each:\n' >&2
+            compose ps --all >&2 || true
+            compose logs --no-color --tail 30 >&2 || true
+            printf '\n  To see more: ./comeni logs <service>. To stop: ./comeni stop.\n' >&2
+        fi
+        rm -f "$log"
+        exit 1
+    fi
+    rm -f "$log"
+    printf '\nComeni %s is ready: http://localhost:%s/\n' "$VERSION" "$port"
+    say "Your files:   $home"
+    say "Stop:         ./comeni stop"
+    say "Start again:  ./comeni start"
+    say "What it says: ./comeni logs"
+}
+
+command="${1:-start}"
+[ $# -eq 0 ] || shift
+case "$command" in
+    start) locate_home; start "$@" ;;
+    stop) locate_home; need_install; compose down "$@"; say "Stopped. Your files are still in $home." ;;
+    status) locate_home; need_install; compose ps "$@" ;;
+    logs) locate_home; need_install; compose logs --no-color --tail 200 "$@" ;;
+    help|-h|--help) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//' ;;
+    *) fail "Unknown command: $command" "./comeni help" ;;
+esac

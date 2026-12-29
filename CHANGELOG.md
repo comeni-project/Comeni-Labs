@@ -18,16 +18,18 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 **Install from a release, with nothing to build.** Each release publishes two signed images for
 `linux/amd64` and `linux/arm64` (`ghcr.io/comeni-project/comeni` for every Python service,
 `comeni-web` for the browser app) and an install bundle: download `comeni-<version>.tar.gz` and
-run `./install.sh`.
+run `./comeni start`.
 
 ### Release
 
 - Images built per architecture on native runners, with provenance and an SBOM, signed keylessly
   with cosign; published only after the bundle installs and comes up healthy on exactly those
   images. The Release carries the wheels, the bundle and `SHA256SUMS`.
-- The bundle (`compose.yml`, `.env.example`, `install.sh`, `README.md`) is generated from the
-  Compose files by `tools/release_bundle.py`. Every file Comeni writes goes under one absolute
-  `COMENI_HOME`; `install.sh` writes `.env` once with random values for every required secret.
+- The bundle (`compose.yml`, `settings.example`, the `comeni` script, `README.md`) is generated
+  from the Compose files by `tools/release_bundle.py`. `./comeni start | stop | status | logs`:
+  every file Comeni keeps, its generated settings and passwords included, is in one folder
+  (`~/comeni` by default, remembered), so an upgrade is the new release's `./comeni start`. It
+  checks the machine first and explains each problem it finds.
 - The Python image runs under any user id (Nextflow's cache is no longer owned by a build-time
   uid; `RUNTIME_UID`/`RUNTIME_GID` are gone), and both images carry OCI labels.
 - **The image is about a third smaller** (1.94 GB → 1.21 GB unpacked; about 0.3 GB to download,

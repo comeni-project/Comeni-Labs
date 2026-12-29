@@ -10,6 +10,11 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-29-packaging-research.md` (approved approach, 2026-12-29: two images, a pull-only Compose as a release asset).
 
+**Deviation (2026-12-29, operator's request):** `install.sh` and `.env` became one `comeni` script
+(`start`, `stop`, `status`, `logs`) and a generated `settings.env` kept with the data in one folder
+(`~/comeni` by default, remembered), so a person never meets a `.env` and an upgrade is the new
+release's `./comeni start`. The image also lost ~40% (no git, trimmed Java, Docker client only).
+
 ## Global Constraints
 
 - Actions pinned by commit SHA with the tag in a comment (`tests/repo/test_workflow_pins.py`): `docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0`, `docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1`, `docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0`, `docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0`, `sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4`, `actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2`, `actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2`.

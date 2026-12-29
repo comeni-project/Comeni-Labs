@@ -108,7 +108,7 @@ jobs:
           Download \`comeni-$version.tar.gz\` below, then:
 
           \`\`\`sh
-          tar -xzf comeni-$version.tar.gz && cd comeni-$version && ./install.sh
+          tar -xzf comeni-$version.tar.gz && cd comeni-$version && ./comeni start
           \`\`\`
 
           The images are \`ghcr.io/comeni-project/comeni:$version\` and

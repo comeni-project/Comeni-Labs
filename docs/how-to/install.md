@@ -14,15 +14,15 @@ You need Docker Engine 24+ with Docker Compose v2.24.4+:
 ```bash
 tar -xzf comeni-<version>.tar.gz
 cd comeni-<version>
-./install.sh                          # files go in ./data
-COMENI_HOME=/srv/comeni ./install.sh  # or choose an absolute folder
+./comeni start
 ```
 
-Open [http://localhost/](http://localhost/). `install.sh` writes `.env` once (your user's ids,
-the Docker socket's group, and random passwords and tokens), never overwrites it, makes the
-folders under `COMENI_HOME`, and starts the services with the images pulled. Every file Comeni
-writes is under `COMENI_HOME`; the database is in a Docker volume. The bundle's `README.md` says
-how to upgrade and how to verify the images' signatures. The bundle runs the production
+It checks the machine, prepares Comeni's folder (`~/comeni`, or `COMENI_HOME` chosen the first
+time), downloads the images, starts everything, waits until it is ready, and gives the address
+to open. Afterwards `./comeni start`, `stop`, `status` and `logs` are all a person needs. The
+folder holds the analyses and runs and a generated `settings.env` (passwords included) that
+nobody needs to open; an upgrade is the new release's `./comeni start`, which reuses it. The
+bundle's `README.md` says how to verify the images' signatures. The bundle runs the production
 configuration: registry code must be signed, and nothing but the web port is published.
 
 A release install browses the registry, builds and runs pipelines and their tests, but has **no

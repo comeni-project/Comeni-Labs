@@ -2,6 +2,7 @@
 
 import os
 import shutil
+from pathlib import Path
 import subprocess
 import sys
 
@@ -94,14 +95,15 @@ def test_run_folders_and_data_roots_are_the_same_path_inside_and_outside(compose
 def test_every_required_secret_is_left_empty_for_install_to_fill(bundle, compose):
     required = release_bundle.required(compose["services"])
     assert "POSTGRES_ADMIN_PASSWORD" in required and "WIENER_API_TOKEN" in required
-    example = (bundle / ".env.example").read_text().splitlines()
+    example = (bundle / "settings.example").read_text().splitlines()
     for name in required:
         assert f"{name}=" in example, name
-    assert " ".join(required) in (bundle / "install.sh").read_text()
+    assert " ".join(required) in (bundle / "comeni").read_text()
 
 
 def test_the_bundle_is_a_valid_compose_project(bundle):
-    env = (bundle / ".env.example").read_text().replace("COMENI_HOME=", "COMENI_HOME=/tmp/x")
+    env = (bundle / "settings.example").read_text().replace("COMENI_HOME=", "COMENI_HOME=/tmp/x")
+    env += f"COMENI_VERSION={VERSION}\n"
     for name in release_bundle.required(yaml.safe_load((bundle / "compose.yml").read_text())
                                         ["services"]):
         env = env.replace(f"{name}=\n", f"{name}=s3cret\n")
@@ -117,7 +119,7 @@ def test_the_bundle_is_a_valid_compose_project(bundle):
     assert done.returncode == 0, done.stderr
 
 
-# ── install.sh, against a stand-in docker that records what it was asked ──────────────────
+# ── ./comeni, against a stand-in docker that records what it was asked ──────────────────────
 
 
 @pytest.fixture
@@ -135,57 +137,105 @@ case "$*" in
   "info --format {{{{.DockerRootDir}}}}") echo "{tmp_path}" ;;
   info*) [ -z "$FAKE_NO_DAEMON" ] || {{ echo "permission denied" >&2; exit 1; }} ;;
   "compose version --short") echo "${{FAKE_COMPOSE:-2.30.0}}" ;;
-  compose\ up*) [ -z "$FAKE_UP_FAILS" ] || {{ echo "$FAKE_UP_FAILS" >&2; exit 1; }} ;;
+  *" up "*) [ -z "$FAKE_UP_FAILS" ] || {{ echo "$FAKE_UP_FAILS" >&2; exit 1; }} ;;
 esac
 ''')
     (fake / "docker").chmod(0o755)
-    env = {**os.environ, "PATH": f"{fake}:{os.environ['PATH']}"}
-    env.pop("COMENI_HOME", None)
+    user = tmp_path / "user"
+    env = {**os.environ, "PATH": f"{fake}:{os.environ['PATH']}", "HOME": str(user),
+           "XDG_CONFIG_HOME": str(user / ".config")}
+    for name in ("COMENI_HOME", "WEB_HOST_PORT"):
+        env.pop(name, None)
     return copy, env, log
 
 
-def _install(copy, env, **extra):
-    return subprocess.run(["sh", str(copy / "install.sh")], cwd=copy, env={**env, **extra},
+def _comeni(copy, env, *args, **extra):
+    return subprocess.run(["sh", str(copy / "comeni"), *args], cwd=copy, env={**env, **extra},
                           capture_output=True, text=True)
 
 
-def test_install_writes_env_once_makes_the_folders_and_starts(installable, tmp_path):
+def test_start_keeps_settings_with_the_data_and_says_how_to_use_it(installable):
     copy, env, log = installable
-    home = tmp_path / "home"
-    done = _install(copy, env, COMENI_HOME=str(home))
+    done = _comeni(copy, env, "start")
     assert done.returncode == 0, done.stderr
-    written = (copy / ".env").read_text()
-    assert f"COMENI_HOME={home}" in written
-    assert f"DOCKER_UID={os.getuid()}" in written
+    home = Path(env["HOME"]) / "comeni"
+    settings = home / "settings.env"
+    written = settings.read_text()
+    assert f"COMENI_HOME={home}" in written and f"DOCKER_UID={os.getuid()}" in written
     for line in written.splitlines():
         if line.startswith(("POSTGRES_ADMIN_PASSWORD=", "WIENER_API_TOKEN=")):
             assert len(line.split("=", 1)[1]) >= 32, line
+    assert oct(os.stat(settings).st_mode)[-3:] == "600"
     assert (home / "wiener" / "work").is_dir() and (home / "workspace").is_dir()
-    assert "compose up -d --pull missing --wait --wait-timeout 600" in log.read_text()
-    assert "[3/3]" in done.stdout and "Comeni is ready" in done.stdout
-    assert oct(os.stat(copy / ".env").st_mode)[-3:] == "600"
-
-    again = _install(copy, env, COMENI_HOME="/elsewhere")
-    assert again.returncode == 0, again.stderr
-    assert (copy / ".env").read_text() == written, "a second run must not rewrite .env"
+    assert not (copy / ".env").exists(), "nothing for a person to find in the bundle"
+    up = [c for c in log.read_text().splitlines() if " up " in f" {c} "]
+    assert up and f"--env-file {settings}" in up[-1] and "--wait" in up[-1]
+    assert ".env" not in done.stdout
+    assert "./comeni stop" in done.stdout and f"Comeni {VERSION} is ready" in done.stdout
 
 
-def test_install_names_the_port_compose_will_use(installable, tmp_path):
-    """A port set in the shell wins over .env for Compose, so the message must say that one."""
+def test_a_new_bundle_finds_the_settings_and_runs_its_own_version(installable, bundle,
+                                                                  tmp_path):
+    """An upgrade: a later bundle, run from another folder, reuses the data and the passwords
+    and asks for its own images, with nothing copied by hand."""
+    copy, env, log = installable
+    assert _comeni(copy, env, "start").returncode == 0
+    settings = Path(env["HOME"]) / "comeni" / "settings.env"
+    first = settings.read_text()
+    later = tmp_path / "later"
+    shutil.copytree(bundle, later)
+    script = (later / "comeni").read_text().replace(f'VERSION="{VERSION}"', 'VERSION="9.9.10"')
+    (later / "comeni").write_text(script)
+    done = _comeni(later, env, "start")
+    assert done.returncode == 0, done.stderr
+    assert settings.read_text() == first, "the settings are reused, not rewritten"
+    assert "COMENI_VERSION=9.9.10" in log.read_text().splitlines()[-1] or \
+        "9.9.10" in done.stdout
+
+
+def test_a_password_a_later_release_needs_is_added(installable):
     copy, env, _ = installable
-    done = _install(copy, env, COMENI_HOME=str(tmp_path / "home"), WEB_HOST_PORT="18080")
+    assert _comeni(copy, env, "start").returncode == 0
+    settings = Path(env["HOME"]) / "comeni" / "settings.env"
+    settings.write_text("\n".join(l for l in settings.read_text().splitlines()
+                                  if not l.startswith("WIENER_API_TOKEN=")) + "\n")
+    assert _comeni(copy, env, "start").returncode == 0
+    [token] = [l for l in settings.read_text().splitlines() if l.startswith("WIENER_API_TOKEN=")]
+    assert len(token.split("=", 1)[1]) >= 32
+
+
+def test_stop_logs_and_status_need_no_compose(installable):
+    copy, env, log = installable
+    assert _comeni(copy, env, "start").returncode == 0
+    for command, expected in (("stop", " down"), ("status", " ps"), ("logs", " logs")):
+        done = _comeni(copy, env, command)
+        assert done.returncode == 0, done.stderr
+        assert expected in log.read_text().splitlines()[-1], command
+
+
+def test_a_chosen_folder_is_remembered(installable, tmp_path):
+    copy, env, _ = installable
+    chosen = tmp_path / "srv" / "comeni"
+    assert _comeni(copy, env, "start", COMENI_HOME=str(chosen)).returncode == 0
+    assert (chosen / "settings.env").is_file()
+    done = _comeni(copy, env, "status")
+    assert done.returncode == 0, done.stderr
+    assert not (Path(env["HOME"]) / "comeni").exists()
+
+
+def test_start_names_the_port_compose_will_use(installable):
+    copy, env, _ = installable
+    done = _comeni(copy, env, "start", WEB_HOST_PORT="18080")
     assert done.returncode == 0, done.stderr
     assert "http://localhost:18080/" in done.stdout
 
 
-def test_install_refuses_a_relative_home(installable):
+def test_start_refuses_a_relative_folder(installable):
     copy, env, log = installable
-    done = _install(copy, env, COMENI_HOME="relative/path")
-    assert done.returncode == 2
-    assert "absolute" in done.stderr
-    assert not (copy / ".env").exists()
+    done = _comeni(copy, env, "start", COMENI_HOME="relative/path")
+    assert done.returncode == 2 and "absolute" in done.stderr
     calls = log.read_text().splitlines() if log.exists() else []
-    assert not any(call.startswith("compose up") for call in calls)
+    assert not any(" up " in f" {c} " for c in calls)
 
 
 def test_the_smoke_script_is_executable_as_committed():
@@ -242,31 +292,40 @@ def test_the_check_runs_as_the_smoke_script_runs_it():
     assert waiting.returncode == 1 and "web: running starting" in waiting.stdout
 
 
-def test_install_says_what_to_do_when_docker_is_not_reachable(installable, tmp_path):
+def test_start_says_what_to_do_when_docker_is_not_reachable(installable, tmp_path):
     copy, env, _ = installable
-    done = _install(copy, env, COMENI_HOME=str(tmp_path / "home"), FAKE_NO_DAEMON="1")
+    done = _comeni(copy, env, "start", FAKE_NO_DAEMON="1")
     assert done.returncode == 2
     assert "docker group" in done.stderr and "[1/3]" in done.stdout
 
 
-def test_install_refuses_a_compose_too_old_for_it(installable, tmp_path):
+def test_start_refuses_a_compose_too_old_for_it(installable, tmp_path):
     copy, env, _ = installable
-    done = _install(copy, env, COMENI_HOME=str(tmp_path / "home"), FAKE_COMPOSE="2.20.2")
+    done = _comeni(copy, env, "start", FAKE_COMPOSE="2.20.2")
     assert done.returncode == 2 and "2.24.4" in done.stderr
 
 
-def test_install_explains_a_port_already_taken(installable, tmp_path):
+def test_start_explains_a_port_already_taken(installable, tmp_path):
     copy, env, _ = installable
-    done = _install(copy, env, COMENI_HOME=str(tmp_path / "home"),
-                    FAKE_UP_FAILS="Bind for 0.0.0.0:80 failed: port is already allocated")
+    done = _comeni(copy, env, "start",
+                   FAKE_UP_FAILS="Bind for 0.0.0.0:80 failed: port is already allocated")
     assert done.returncode == 1
-    assert "WEB_HOST_PORT" in done.stderr
+    assert "./comeni start --port" in done.stderr
 
 
-def test_install_shows_what_failed_when_comeni_does_not_come_up(installable, tmp_path):
+def test_a_port_given_once_is_kept(installable):
+    copy, env, _ = installable
+    done = _comeni(copy, env, "start", "--port", "8080")
+    assert done.returncode == 0, done.stderr
+    assert "http://localhost:8080/" in done.stdout
+    again = _comeni(copy, env, "start")
+    assert "http://localhost:8080/" in again.stdout
+
+
+def test_start_shows_what_failed_when_comeni_does_not_come_up(installable, tmp_path):
     copy, env, log = installable
-    done = _install(copy, env, COMENI_HOME=str(tmp_path / "home"),
-                    FAKE_UP_FAILS="dependency failed to start: container api is unhealthy")
+    done = _comeni(copy, env, "start",
+                   FAKE_UP_FAILS="dependency failed to start: container api is unhealthy")
     assert done.returncode == 1
-    assert "docker compose logs" in done.stderr
-    assert "compose ps --all" in log.read_text()
+    assert "./comeni logs" in done.stderr
+    assert " ps --all" in log.read_text()

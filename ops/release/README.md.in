@@ -2,27 +2,44 @@
 
 Run Comeni from published images: nothing is built on this machine.
 
-**Needs:** Linux or macOS with Docker Engine 24+ and Docker Compose v2.24.4+, 3 GB free disk, about 8 GB of
-memory, and internet access for the first pull.
+**Needs:** Linux or macOS with Docker Engine 24+ and Docker Compose v2.24.4+, 3 GB free disk,
+about 8 GB of memory, and internet access for the first download (about 0.5 GB).
 
-## Install
+## Start
 
 ```sh
-./install.sh                          # files go in ./data
-COMENI_HOME=/srv/comeni ./install.sh  # or choose an absolute folder
+./comeni start
 ```
 
-Then open <http://localhost/> (or the `WEB_HOST_PORT` set in `.env`).
+The first time, it checks the machine, prepares Comeni's folder (`~/comeni`), downloads the
+images, starts everything and waits until it is ready, then gives the address to open, usually
+<http://localhost/>. Afterwards, `./comeni start` just starts it.
 
-`install.sh` writes `.env` once: your user's ids, the Docker socket's group, and random passwords
-and tokens. It never overwrites it. Every file Comeni writes is under `COMENI_HOME`; the database
-is in the Docker volume `comeni_comeni-pg`.
+To keep Comeni's files somewhere else, choose the folder the first time:
+`COMENI_HOME=/srv/comeni ./comeni start`. To use another port: `./comeni start --port 8080`.
+Both are remembered.
+
+## Every day
+
+| | |
+|---|---|
+| `./comeni start` | start it (and install, the first time) |
+| `./comeni stop` | stop it; your files stay |
+| `./comeni status` | what is running |
+| `./comeni logs` | what it has been saying |
 
 ## Upgrade
 
-1. Back up: `docker compose exec postgres pg_dumpall -U comeni_admin > backup.sql`.
-2. Download the new release's bundle, copy your `.env` into it, and set `COMENI_VERSION`.
-3. `./install.sh` (it pulls the new images; the API migrates the database as it starts).
+Download the new release, unpack it anywhere, and run its `./comeni start`. It finds your folder,
+reuses your settings and data, downloads only what changed, and the database is migrated as it
+starts. Back up first if your analyses matter:
+`docker exec comeni-postgres-1 pg_dumpall -U comeni_admin > backup.sql`.
+
+## Where things are
+
+Everything Comeni keeps is in its folder (`~/comeni` unless you chose another): your analyses
+and runs, and `settings.env`, the settings and passwords it generated for itself. You never need
+to open it. The database itself is in the Docker volume `comeni_comeni-pg`.
 
 ## Check what you are running
 
@@ -33,7 +50,3 @@ cosign verify ghcr.io/comeni-project/comeni:@VERSION@ \
   --certificate-identity-regexp '^https://github.com/comeni-project/Comeni-Labs/' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
-
-## Stop
-
-`docker compose down` stops Comeni and keeps its files and database.
