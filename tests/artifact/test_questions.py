@@ -128,3 +128,21 @@ def test_on_the_canvas_a_tied_optional_setting_needs_you():
     [view] = [v for v in step_views(built.pipeline, built.layers) if v.id == "star_align"]
     [setting] = [s for s in view.settings if s.name == "seq_platform"]
     assert setting.open and setting.standing is Standing.OPEN
+
+
+def test_a_paired_flag_nobody_knows_is_a_question(tmp_path):
+    pipeline = _built(tmp_path, _without("paired"))
+    assert {q.key: q.kind for q in open_questions(pipeline)} == {"fact.paired": QuestionKind.FACT}
+
+
+def test_a_read_length_that_varies_branches_and_stops_where_no_row_applies(tmp_path):
+    """Per-sample routing is not a question: a sample no row covers stops the run by name."""
+    import yaml
+
+    data = yaml.safe_load(_without("read_length"))
+    data["intent"].setdefault("constraints", {})["varies"] = ["read_length"]
+    pipeline = _built(tmp_path, yaml.safe_dump(data, sort_keys=False))
+    assert open_questions(pipeline) == []
+    [fallback] = [d for d in pipeline.decisions
+                  if d.key == "star_align.if_no_row.implementation:alignment"]
+    assert fallback.chosen == "!stop"
