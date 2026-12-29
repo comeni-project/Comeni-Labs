@@ -201,6 +201,10 @@ SERIALISED_SHAPE = {
         "model_override",
         "human_override",
         "override_reason",
+        # `tied` and `unknown` (case-study gate) moved no digest either: both are omitted when
+        # empty, so a version-11 file reads and digests as it did, and version 11 stands.
+        "tied",
+        "unknown",
     ],
     # Watched since issue 233 added what measured a premise; the goal's `Measured` and
     # `Evidence` gained theirs in 14.7.6.3 within the same unreleased version.

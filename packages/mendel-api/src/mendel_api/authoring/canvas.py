@@ -52,3 +52,7 @@ class CanvasFrame(Drawing):
 
     context: OfferContext
     current: bool
+    open_questions: int = Field(default=0, ge=0)
+    """How many questions are still open in the build (`comeni_core.artifact.questions`): tools,
+    settings, wiring ties and facts. Run stays locked while it is above zero; the header reads
+    it rather than counting open settings, so a fact nobody knows locks Run too."""

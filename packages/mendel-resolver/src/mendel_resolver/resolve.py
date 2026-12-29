@@ -66,6 +66,7 @@ from mendel_resolver.router import (
 )
 from mendel_resolver.router import _layer_name as _layer_of
 from mendel_resolver.rules import RuleTable
+from mendel_resolver.rules.format import FactRef
 
 
 @dataclass(frozen=True, slots=True)
@@ -823,7 +824,7 @@ def _resolve_param(
         context.roles, param.name, context.premises, implementation=context.implementation
     )
     if ties:
-        return _ask(param, context, [pin.value for pin in ties])
+        return _ask(param, context, _once(pin.value for pin in ties), tied=True)
 
     # Tier 3 — a declared rule matches the measured profile.
     pin = context.rules.value_for(
@@ -868,6 +869,22 @@ def _resolve_param(
         decided = _at_run(param, context, need)
         if decided is not None:
             return decided
+
+    # A rule decides this setting but cannot apply: a fact its rows test is unknown. That is a
+    # question, not a default (invariant 4), exactly as the router treats a tool. After the
+    # run-time branch, so a rule the pipeline can still decide from a measured fact stays one.
+    unapplied = context.rules.unapplied_value(
+        context.roles, param.name, context.premises, implementation=context.implementation
+    )
+    if unapplied is not None:
+        decision, unknown = unapplied
+        # The contract's default (or the tool's own value, `None`) comes first, so a resolver
+        # that only flags (no model, condition B) writes what the contract would have, never a
+        # rule's value nobody chose. A `None` among the candidates also marks the domain open:
+        # the rule's rows suggest values, they are not the setting's legal values (review I1).
+        values = _once(row.then for row in decision.rows if not isinstance(row.then, FactRef))
+        first = [param.default] if param.default is not None else [None]
+        return _ask(param, context, _once([*first, *values, None]), unknown=unknown)
 
     # Tier 2 — a documented default exists for this context.
     if param.default is not None:
@@ -948,8 +965,18 @@ def _at_run(
     ), decision
 
 
+def _once(values) -> list:
+    """Values in order, each once: two rows giving the same value offer one choice."""
+    seen: list = []
+    for value in values:
+        if value not in seen:
+            seen.append(value)
+    return seen
+
+
 def _ask(
-    param: Param, context: ParamContext, candidates: list, subject: str | None = None
+    param: Param, context: ParamContext, candidates: list, subject: str | None = None, *,
+    tied: bool = False, unknown: list | None = None,
 ) -> tuple[ResolvedValue, ParamDecision | None]:
     """Tier 4: ask the port with these candidates, record the answer, and flag it. `subject`:
     a question about the setting other than its value, such as its run-time fallback."""
@@ -960,15 +987,16 @@ def _ask(
         tier_hint=param.tier_hint,
     )
     resolution = context.resolver.resolve(ambiguity)
-    if candidates != [None] and resolution.value not in candidates:
+    if None not in candidates and resolution.value not in candidates:
         # A tie's values are a closed set (#461): an answer outside it is forged or stale,
         # so it is dropped and the question stays open and flagged, as `router._choose` does.
         resolution = resolution.model_copy(update={"value": None})
-    # **This site trusts the answer; the other two do not, and the asymmetry is deliberate.**
-    # `router._choose` and `_source_for` fall back when a resolver names something that is
-    # not a candidate, because there the candidates are a closed set drawn from the registry
-    # — a non-candidate answer is either forged or stale, and neither is worth acting on.
-    # A parameter has no declared domain yet: its candidate list is literally `[None]`, so
+    # **This site trusts the answer unless the candidates are closed, and the asymmetry is
+    # deliberate.** A tie's values are closed (#461); any list holding `None` is open (no rule,
+    # or a rule whose rows could not apply). `router._choose` and `_source_for` fall back when a
+    # resolver names something that is not a candidate, because there the candidates are a
+    # closed set drawn from the registry — a non-candidate answer is either forged or stale.
+    # A parameter has no declared domain yet: its candidate list holds `None`, so
     # "not a candidate" would mean "any answer at all", and falling back would make tier 4
     # unable to answer anything. Plan 2 Task 11 gives a `Param` its legal values, and this
     # site becomes symmetric with the other two on the day it does. A33.
@@ -1001,6 +1029,8 @@ def _ask(
         confidence=resolution.confidence,
         resolved_by=resolution.by,
         human_override=resolution.value if honoured else None,
+        tied=tied,
+        unknown=list(unknown or []),
     )
     # **Tier 4 stays tier 4 when a human answers it.** Collapsing an override to tier 1
     # would read as "no choice existed", which is what a *goal pin* means and is exactly

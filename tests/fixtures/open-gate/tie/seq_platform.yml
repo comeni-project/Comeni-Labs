@@ -1,0 +1,10 @@
+declares: rule
+version: 1
+decisions:
+  - decides: {effect: param, of: alignment, name: seq_platform}
+    hit: unique
+    because: "fixture: a platform rule for the open-questions gate"
+    cite: "test fixture"
+    rows:
+      - {when: {n_samples: ">= 2"}, then: ILLUMINA, because: "fixture: a platform rule for the open-questions gate"}
+      - {when: {}, then: BGI, because: "fixture: a platform rule for the open-questions gate"}

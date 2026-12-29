@@ -5,12 +5,14 @@ artifact; ``publish`` verifies an existing directory and stamps the gate result 
 recorded and generated content agree.
 """
 
+import json
 import shutil
 import sys
 from pathlib import Path
 
 from comeni_core.artifact import outputs
 from comeni_core.artifact.pipeline import Pipeline
+from comeni_core.artifact.questions import open_questions
 from comeni_core.diagnostics import coded
 
 from mendel_compiler import pipeline_file
@@ -179,12 +181,13 @@ def _refuse_a_divergent_directory(source: Path, previous: Pipeline, verb: str) -
     staleness, so refusing there would mean the file a reader is told to edit can never be
     edited. Here it refuses, and the reason is the difference between the verbs.
 
-    `upgrade` compares against what this directory says it emitted, and `publish` stamps a
-    gate verdict onto it. A `main.nf` generated from a different `pipeline.yml` than the one
-    being read makes both of those statements about nothing.
+    `upgrade` compares against what this directory says it emitted, `publish` stamps a gate
+    verdict onto it, and `questions` tells the case studies' gate what it left open. A
+    `main.nf` generated from a different `pipeline.yml` than the one being read makes each of
+    those statements about nothing.
     """
     directory = source.parent
-    if previous.emitted is None and verb == "publish":
+    if previous.emitted is None and verb in ("publish", "questions"):
         # A70. `hand_edited` and `is_stale` both return "nothing to compare" here, and that is
         # right — there is genuinely no evidence. What is wrong is a *certifying* verb reading
         # no-evidence as no-problem: publish would gate whatever `main.nf` is on disk and stamp
@@ -258,3 +261,28 @@ def _refuse_a_divergent_directory(source: Path, previous: Pipeline, verb: str) -
         )
         return 2
     return None
+
+
+def _questions_verb(target: Path, as_json: bool) -> int:
+    """`mendel questions <pipeline.yml> [--json]`: what a built pipeline left open.
+
+    Exit 0 and nothing printed when nothing is open; exit 3, the open questions on stdout and
+    `MD0234` on stderr when something is; exit 2 for anything that is not a fresh built pipeline,
+    because a gate that answered "nothing open" for a starter, a stale record or a hand-edited
+    one would pass what it never read.
+    """
+    pipeline = pipeline_file.load(target)
+    if (refused := _refuse_a_starter(pipeline, target)) is not None:
+        return refused
+    if (refused := _refuse_a_divergent_directory(target, pipeline, "questions")) is not None:
+        return refused
+    asked = open_questions(pipeline)
+    if not asked:
+        return 0
+    if as_json:
+        print(json.dumps([q.model_dump(mode="json") for q in asked], indent=2))
+    else:
+        for q in asked:
+            print(f"OPEN  {q.key}  {q.what} — {q.why_open}")
+    print("mendel: " + coded("MD0234", f"{len(asked)} open in {target}"), file=sys.stderr)
+    return 3

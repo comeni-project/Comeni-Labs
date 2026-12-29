@@ -46,7 +46,7 @@ export function LivingHeader({
   stage = null,
   runError = null,
   runnable = false,
-  openValues = 0,
+  openQuestions = 0,
   views = true,
   onRename,
 }: {
@@ -60,8 +60,9 @@ export function LivingHeader({
   /** Whether Run is connected. **An unconnected Run is disabled** — a live-looking control that
    *  does nothing is the one thing Task 14's walk may not find. */
   runnable?: boolean;
-  /** Values nobody has answered yet — said beside the name, as the boards do. */
-  openValues?: number;
+  /** Questions still open in the build (`CanvasFrame.open_questions`): tools, settings, wiring
+   *  ties and facts — said beside the name, as the boards do, and Run stays locked while any is. */
+  openQuestions?: number;
   /** Whether there is a pipeline to switch views of — not while describing. */
   views?: boolean;
   /** Rename the pipeline: the name becomes a field, saved when it loses focus. */
@@ -69,9 +70,10 @@ export function LivingHeader({
 }) {
   const spent = usageWords(session.usage);
   const [calls, setCalls] = useState(false);
-  // **Locked while a value needs you** (issue 385); an optional open value does not count (issue 384).
+  // **Locked while anything needs you** (issue 385): every open question the server counts, a fact
+  // included; an optional value left to the tool is not one (issue 384).
   const ready = runnable && !running && !session.working && session.graph.nodes.length > 0
-    && session.projection_current !== false && openValues === 0;
+    && session.projection_current !== false && openQuestions === 0;
 
 
   return (
@@ -92,12 +94,12 @@ export function LivingHeader({
         ) : (session.name || "Untitled analysis")}
       </h1>
       {/* Where the build is, then what it needs from you — the boards' order. */}
-      <StatusChip session={session} open={openValues} />
-      {openValues > 0 && (
+      <StatusChip session={session} open={openQuestions} />
+      {openQuestions > 0 && (
         <span data-testid="needs-you-chip"
               className="self-center px-[8px] py-[2px] rounded-control text-[12px] font-semibold text-needs-you-ink"
               style={{ background: "var(--needs-you-soft)" }}>
-          {openValues} {openValues === 1 ? "value needs you" : "values need you"}
+          {openQuestions} {openQuestions === 1 ? "question needs you" : "questions need you"}
         </span>
       )}
       {spent && (

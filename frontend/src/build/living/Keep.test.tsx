@@ -155,11 +155,12 @@ describe("ArtifactPreview", () => {
   });
 });
 
-function surface(session: AuthoringSession, run: Parameters<typeof LivingSurface>[0]["run"]) {
+function surface(session: AuthoringSession, run: Parameters<typeof LivingSurface>[0]["run"],
+                 frame = true) {
   render(
     <QueryClientProvider client={fresh()}>
       <LivingSurface
-        session={framed(session, FAKE_STEPS)} graph={session.graph}
+        session={frame ? framed(session, FAKE_STEPS) : session} graph={session.graph}
         preview={ready(session.revision, "version: 6\n")} selected={null}
         onSelect={vi.fn()} composer="" onCompose={vi.fn()} sending={[]} onSay={vi.fn()} onAnswer={vi.fn()}
         onRetry={vi.fn()} onReviewed={vi.fn()} onAddStep={vi.fn()} onDismiss={vi.fn()} onSetParam={vi.fn()} onEdit={vi.fn()}
@@ -184,6 +185,15 @@ describe("Run on a living pipeline", () => {
     fireEvent.click(screen.getByTestId("living-run"));
     expect(onRun).toHaveBeenCalledOnce();
     expect(screen.getByTestId("living-run-error")).toHaveTextContent("MD0502");
+  });
+
+  it("stays locked while a fact nobody knows is open, though no setting is (the server's count)", () => {
+    const built = framed(complete, FAKE_STEPS);
+    const asked = { ...built, canvas: { ...built.canvas!, open_questions: 1 } } as AuthoringSession;
+    surface(asked, { onRun: vi.fn(), busy: false, stage: null, error: null, kept: false, sheet: null },
+            false);
+    expect(screen.getByTestId("living-run")).toBeDisabled();
+    expect(screen.getByTestId("needs-you-chip")).toHaveTextContent("1 question needs you");
   });
 
   it("stays disabled while the agent is still building", () => {

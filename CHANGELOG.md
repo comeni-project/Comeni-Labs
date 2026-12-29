@@ -51,6 +51,33 @@ install bundle and the installer; then `comeni start`, `stop`, `backup`, `doctor
   git; switched on without git it stays off and the log says it needs a source install. Saying
   where a registry layer came from records nothing without git instead of stopping a build.
 
+### comeni-core
+
+- **A rule that cannot settle a setting leaves it open.** When a rule's rows tie, or none can apply
+  because a fact is unknown, the setting is an open question on any route ("Needs you"), with the
+  rule's values as its choices, instead of quietly falling to the tool's default; like any open
+  setting it locks Run until it is answered. A tie in how a step is wired is an open question too
+  (`wiring`); the drafts tally and the canvas do not count it yet.
+
+### mendel-api and frontend
+
+- **Run stays locked while anything needs you**, not only open settings: a tool nobody chose, a
+  tie in how a step is wired, or a fact nobody knows (strandedness, say) now locks it too, since
+  running anyway would turn each into a guess. The canvas frame carries the count of open
+  questions and the header reads it; the chip says "questions need you".
+
+### mendel-resolver
+
+- Setting decisions record `tied` and `unknown`. A rule that cannot apply asks, naming the facts,
+  after the run-time lookup and before the contract's default; a build with no model writes the
+  contract's default (or leaves it to the tool) rather than a value nobody chose, and an answer
+  outside the rule's values is kept, since a rule's rows are suggestions, not the setting's domain.
+
+### mendel-compiler
+
+- **`mendel questions <pipeline.yml> [--json]`** says what a built pipeline left open: exit 0 when
+  nothing is, 3 when something is (MD0234), 2 for anything that is not a fresh built pipeline.
+
 ## [0.0.7] - 2026-12-28
 
 **A run's steps stop with it.** When the run service restarts, the runs it was running are ended
