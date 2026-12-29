@@ -17,22 +17,33 @@ The decision-status table already reads this as not resolved, so decision gradin
 problem is execution: B's executed runs would measure an arbitrary pick, and the protocol says an
 unsettled choice "stays open and is reported, never guessed".
 
-**Proposal.** `mendel build --abstain`: an `AbstainingResolver` beside `FlagOnlyResolver`, behind
-the same `AmbiguityResolver` port. It records the decision open (`chosen: null`) with its
-candidates, and the build writes `pipeline.yml` but emits no Nextflow when any decision whose
-`review_level` is `required` is open. It exits with a distinct code and lists the open decisions.
-B's "did not emit" is then a result: the mechanical layer could not finish alone.
+**Proposal (revised 2026-12-29 after three reviews).** Gate on the record, for every condition,
+with the definition of "open" the app already has. `comeni_core.artifact.questions.open_questions`
+is the one list of what a pipeline still needs a person for; it already treats a fact given by each
+sample's row and a per-sample `!stop` fallback as settled, and an empty setting on a route Nextflow
+cannot omit as open. It gains one case: a rule tie is open on any route. A read-only verb,
+`mendel questions <pipeline.yml>`, prints that list and exits 3 when it is not empty. The study runs
+it on the saved `pipeline.yml` of **every** condition (A, B, C) and executes only pipelines with
+nothing open. Building is unchanged: a leftover choice still gets a placeholder so the record is
+complete, and graders read it as unresolved.
 
-**Alternatives.** (a) Keep picking and grade execution as "B with first-candidate fallback":
-cheaper, but the executed metrics measure registry order, not the method. (b) Pick the registry's
-priority instead of the first: still a guess. (c) The proposal.
+**Why the gate is on the record and shared.** A flag on B's build alone would treat B differently
+from C, whose app build emits the first candidate wherever the model left a choice; every executed
+comparison would then measure two emission rules instead of two decision makers. A gate read from
+`pipeline.yml` also survives `emit`, `upgrade` and replay, which a build flag would not.
+
+**Alternatives considered.** (a) An abstaining resolver plus a build flag (revision 1): a second
+definition of "open" that disagreed with the app's on real starters, and a mark that unknown facts
+never receive. (b) Keep picking and execute everything: executed metrics would measure registry
+order. (c) The proposal.
 
 **Decided (2026-12-29): a single-candidate tier-4 decision.** It counts as open when it is an
 unknown fact a tool reads (`FactDecision`): nobody knows the value, so filling it would be a guess.
 It does not count as open when its only candidate is leaving the setting to the tool (`null`, as in
 the example above, or a parameter with `fallback_is: tool`): there is nothing to choose, and the
-tool's own default is what any condition would get. Such a decision stays flagged for review in
-both cases; only whether it blocks emission differs.
+absence of a declared value is a coverage gap, not a guess (A and C may still set it; B cannot).
+Such a decision stays flagged for review in both cases; only whether it is open differs. A rule tie
+is open on any route.
 
 ## 2. Starters with measured facts
 
