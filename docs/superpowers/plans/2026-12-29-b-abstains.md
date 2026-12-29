@@ -15,7 +15,11 @@ follows three round-3 reviews: R3 recorded the agent's facts as `MODEL_READ`, wh
 read the data" (wrong prose, a false `CHARACTERISE` point, and a guess overriding a measurement);
 "a rule that cannot apply" was underspecified and, placed early, would have opened the three curated
 STAR settings derived from `genome_length`; the tie fixture could not produce its case (b); "stale"
-named the wrong check; the wiring-tie key was wrong and may have no answer path in the app.
+named the wrong check; the wiring-tie key was wrong and may have no answer path in the app. R5
+follows three round-4 reviews: Tasks 2, 3 and 5 verified against the code; the wiring answer path
+exists (`change_kinds.py:421-434`, `decisions.pin_source`), so `WIRING` stays; Task 1 could not
+be built as written (`Measured.by` is a contract id; `ValueSource.MODEL` means a characteriser read
+everywhere it is read; a new fact origin needs a migration) and moved to its own plan.
 
 ## Global Constraints
 
@@ -30,11 +34,12 @@ named the wrong check; the wiring-tie key was wrong and may have no answer path 
 ## App behaviour this changes (intended)
 
 - A rule tie, a rule that cannot apply to a setting, and (if answerable, Task 3) a wiring tie become open questions wherever `open_questions` is read: the canvas standing (`mendel-api services/build.py:723`, `Standing.OPEN`), the drafts tally (`drafts.py:190-201`, optional → open), the agent's `open_values` (`mendel_agent/build.py:47`) and the report (`comeni_report/facts.py:311`). The curated registry has no `hit: unique` rule and no setting rule with a non-empty `when` today, so no curated starter changes; the three curated STAR setting rules (`registry/rules/star_index.yml`, `when: {}` with `then: {fact: …}` from `genome_length`) stay tier 3 at run time because the new check runs after the run-time branch.
-- A fact the builder agent sets is recorded as **said by the AI** (a new origin, distinct from `MODEL_READ`, which means the characteriser read the data) instead of as the person's. The report says "said by the AI, not measured"; it is evidence of the same weight as a person's statement; it adds no `CHARACTERISE` AI point; and when the data measures a different value, both are shown, exactly as for a person's statement (#510). Saved drafts keep their existing records: facts the agent set before this change stay attributed to the person (nothing is rewritten).
+- (Moved to `2026-12-29-agent-facts.md`.) A fact the builder agent sets is recorded as **said by the AI** (a new origin, distinct from `MODEL_READ`, which means the characteriser read the data) instead of as the person's. The report says "said by the AI, not measured"; it is evidence of the same weight as a person's statement; it adds no `CHARACTERISE` AI point; and when the data measures a different value, both are shown, exactly as for a person's statement (#510). Saved drafts keep their existing records: facts the agent set before this change stay attributed to the person (nothing is rewritten).
 - The app's Run lock (`frontend/src/build/living/LivingHeader.tsx:73`) counts open **settings** only, not open tools or facts. This plan does not change it. **Decision for the operator:** align the Run lock with `open_questions` (a person could no longer run with an unknown strandedness), or keep the difference and document it. Recorded in the design.
 
 ## Known gaps, recorded, out of scope
 
+- `_by_unapplied_rule` falling through to tier 2 when fewer than two named tools are present passes the gate as RESOLVED; the protocol notes it beside the status table.
 - A fact the model sets is not open: the decision maker owns it, and it is graded RESOLVED (AI premise) where a rule reads it (protocol, status row 7).
 
 - A run-time setting whose fallback is QUESTION gives `null` for a sample no row covers; `open_questions` skips `at_run` settings. The study checks samplesheet coverage instead (protocol).
@@ -51,23 +56,19 @@ named the wrong check; the wiring-tie key was wrong and may have no answer path 
 
 ---
 
-### Task 1: A fact the agent sets is said by the AI
+### Task 1: moved to its own plan
 
-**Files:** `packages/mendel-authoring/src/mendel_authoring/decisions.py` (`FactOrigin`, ~47; the mapping to `ValueSource`, ~176); `packages/comeni-core/src/comeni_core/goal/premise.py` (`PremiseOrigin` and its prose, ~68); `packages/mendel-api/src/mendel_api/services/decisions.py` (`set_fact`, ~311); `packages/mendel-api/src/mendel_api/services/data/facts.py` (`_SAID`, `_beside`, ~54-62); `packages/comeni-core/src/comeni_core/artifact/materialise.py` (reason ~271, `_read_upstream` ~816-833); `packages/comeni-report/src/comeni_report/facts.py` (~158); `packages/mendel-api/src/mendel_api/services/build.py` (`evidence_of`, ~87-93). Tests beside the existing `set_fact` tests.
-
-**Interfaces:** Produces: `FactOrigin.MODEL_SAID` and the matching premise origin; `set_fact(..., actor_kind=ActorKind.MODEL)` stores it; the saved pipeline records the fact as the model's (`source: model`, `by: builder-agent`), distinguishable from a characteriser read.
-
-- [ ] **Step 1: Failing tests** (Make target; `set_fact` needs the test databases): (a) the agent's fact is stored as `MODEL_SAID` and saved as the model's with `by: builder-agent`; (b) the report's prose for it is "said by the AI, not measured", not "read by the AI from a sample of the data"; (c) `evidence_of` ranks it as a statement, not `read_by_ai`; (d) `pipeline.ai.used` gains no `characterise`; (e) when the data later measures a different value, the measured value is shown beside it, as for a person's statement; (f) a person's `set_fact` is unchanged.
-- [ ] **Step 2: Run, expect FAIL.**
-- [ ] **Step 3: Implement**: one new origin, mapped once in each place that maps origins today (find them with `grep -rn "MODEL_READ" packages`); `MODEL_READ` keeps its meaning.
-- [ ] **Step 4: Run, expect PASS**; run the agent's tool tests that call `set_fact`, and the report tests.
-- [ ] **Step 5: Commit** `fix: a fact the agent sets is said by the AI, not by the person or read from the data`.
+Recording the agent's facts as the model's needs a new `ValueSource` member (the saved file must
+carry it, or every rebuild turns it back into a characteriser read), a schema version bump with an
+upgrade step, a database migration for the `origin` check constraints, the API's `FactSource` and a
+regenerated client. That is its own piece of work: `docs/superpowers/plans/2026-12-29-agent-facts.md`.
+This plan does not depend on it; the study does (protocol status row 7, ML11).
 
 ### Task 2: Ties and inapplicable rules on settings are marked where they arise
 
 **Files:** `packages/comeni-core/src/comeni_core/plan/decision.py` (`ParamDecision`); `packages/mendel-resolver/src/mendel_resolver/resolve.py` (`_resolve_param`, the tie at ~821-826); `packages/mendel-resolver/src/mendel_resolver/rules/table.py` (a helper beside `unapplied_implementation`, ~381); tests in `packages/mendel-resolver/tests/test_rules.py` beside `test_unique_with_two_matching_rows_is_a_tier_4_question` (~892).
 
-**Interfaces:** Produces: `ParamDecision.tied: bool = False` and `ParamDecision.unknown: list[MeasurementId] = []` (both excluded from YAML when empty, as `ProducerDecision.unknown` is); `RuleTable.unapplied_value(roles, param, premises, implementation=None) -> tuple[Decision, list[str]] | None`: the decision targeting `param` (found with `decision_for(roles, param, implementation)`, `table.py:279`, so a rule limited to one tool by `when_implementation` never opens another tool's setting) for which **no row's `when` matches** the visible premises because a fact it reads is unknown, and those facts. A row whose `when` matches but whose `then: {fact: …}` is not yet known is **not** "cannot apply": that is the run-time lookup's case.
+**Interfaces:** Produces: `ParamDecision.tied: bool = False` and `ParamDecision.unknown: list[MeasurementId] = []` (both excluded from YAML when empty, as `ProducerDecision.unknown` is); `RuleTable.unapplied_value(roles, param, premises, implementation=None) -> tuple[Decision, list[str]] | None`: the decision targeting `param` (found with `decision_for(roles, param, implementation)`, `table.py:279`, so a rule limited to one tool by `when_implementation` never opens another tool's setting) for which **no row's `when` matches** the visible premises because a fact it reads is unknown, and those facts. It returns `None` when no row matches but every fact is known (that is a coverage gap the rule's own catch-all or MD0311 handles, not an unknown). A row whose `when` matches but whose `then: {fact: …}` is not yet known is **not** "cannot apply": that is the run-time lookup's case.
 
 - [ ] **Step 1: Failing tests**: (a) the `UNIQUE` world in `test_rules.py` yields a `ParamDecision` with `tied=True` and candidates deduplicated; (b) a world with a rule on an omittable setting whose rows all read `read_length` (declare it in the test registry), with `read_length` absent, yields a tier-4 `ParamDecision` with `unknown=["read_length"]` (today it is tier 4 with `[None]` and no record of the rule, or tier 2 from a default).
 (c) characterisation: the example starter keeps `index_building.sa_index_nbases`, `index_building.memory` and `alignment.memory` as tier 3 at run time (`at_run` set, `fallback_is: tool`), and (d) duplicate tie values are deduplicated (a `unique` rule whose two matching rows give the same value plus a third giving another).
@@ -94,7 +95,7 @@ named the wrong check; the wiring-tie key was wrong and may have no answer path 
         - {when: {}, then: BGI, because: "<why>"}
   ```
   (a) with `n_samples: 12`: `star_align.seq_platform` open, choices `["ILLUMINA", "BGI"]`. (b) A **second** overlay with complementary rows and no catch-all, `{when: {n_samples: ">= 2"}, then: ILLUMINA}` and `{when: {n_samples: "< 2"}, then: BGI}` (`n_samples` has `minimum: 1`, so MD0311 is satisfied), built without `n_samples`: open, `why_open` names `n_samples`. (With the first overlay, the catch-all row applies without `n_samples`, so (b) would not be a question.) (c) Wiring tie: key `<node>.source:<port>` (`Ambiguity.key()`), built from the `two_equally_good_sources` fixture (`packages/mendel-resolver/tests/mendel_resolver_tests.py:142`), not through `mendel build`; no curated starter produces one.
-- [ ] **Step 2: Answer path for wiring.** Confirm the app can answer a wiring question (a person pins a source; `PortChoice` mentions "a source pinned"; check the agent's change tools and the canvas). **If it cannot**, do not add `QuestionKind.WIRING`: an open question nothing can close would sit in every tally. Record a ruling, list wiring ties as a known gap (no curated starter produces one), and drop test (c).
+- [ ] **Step 2: Wiring answer path (confirmed in review).** A pin goes through the "source" change kind (`change_kinds.py:421-434`, `decisions.pin_source`) and closes the tie. The question's key is `<node>.source:<port>`; the answer tool takes `source_subject(consumer contract, port)`, so `OpenQuestion.subject` carries that subject for readers such as the agent's `open_values`. Test (c) builds its `Pipeline` from the `two_equally_good_sources` fixture registry through a small materialise helper in the test.
 - [ ] **Step 3: Run, expect FAIL.**
 - [ ] **Step 4: Implement** in `open_questions`, reading each decision once by key. If `WIRING` is added, run `make client` and `npx tsc -b`, and handle the new value wherever a map over `QuestionKind` needs it.
 - [ ] **Step 5: Run, expect PASS**; then the readers' tests through Make: `packages/mendel-agent/tests/test_read_tools.py`, `packages/comeni-report/tests/test_sections.py`, `packages/mendel-api/tests/pipelines/test_drafts*.py`; add one mendel-api standing test: a tied setting is `Standing.OPEN`.
