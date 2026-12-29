@@ -160,3 +160,29 @@ def test_the_web_app_installs_on_every_architecture_the_release_builds():
     assert required
     pinned = sorted(name for name in required if platform.search(name))
     assert not pinned, f"platform-only packages must be optionalDependencies: {pinned}"
+
+
+def _expand(text: str, **values: str) -> str:
+    return re.sub(r"\$\{\{\s*matrix\.([\w.]+)\s*\}\}", lambda m: values[m.group(1)], text)
+
+
+def test_each_image_joins_only_its_own_digests():
+    """The manifest job downloads one image's digests by pattern, merged into one folder whose
+    files are named by architecture: a pattern that also matches another image's artifacts
+    overwrites a digest with the other image's (v0.1.0's first run: `digest-comeni-*` took
+    comeni-web's arm64 digest, and the join failed with `not found`)."""
+    from fnmatch import fnmatchcase
+
+    jobs = yaml.safe_load(WORKFLOW.read_text())["jobs"]
+    images = jobs["images"]["strategy"]["matrix"]["image"]
+    arches = [p["arch"] for p in jobs["images"]["strategy"]["matrix"]["platform"]]
+    [upload] = [s for s in jobs["images"]["steps"] if "upload-artifact" in s.get("uses", "")]
+    [download] = [s for s in jobs["manifest"]["steps"] if "download-artifact" in s.get("uses", "")]
+    assert len(images) >= 2 and arches
+    names = {(i["name"], a): _expand(upload["with"]["name"], **{"image.name": i["name"],
+                                                                 "platform.arch": a})
+             for i in images for a in arches}
+    for image in jobs["manifest"]["strategy"]["matrix"]["image"]:
+        pattern = _expand(download["with"]["pattern"], image=image)
+        matched = {key for key, name in names.items() if fnmatchcase(name, pattern)}
+        assert matched == {(image, a) for a in arches}, (image, pattern, sorted(matched))
