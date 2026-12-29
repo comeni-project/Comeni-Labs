@@ -56,6 +56,6 @@ done
 # Pulls each image this release names when it is not here yet, then starts: an upgrade names new
 # tags, so it pulls; a tag is never re-published, so nothing is pulled twice.
 docker compose up -d --pull missing
-port="$(setting WEB_HOST_PORT)"
+port="${WEB_HOST_PORT:-$(setting WEB_HOST_PORT)}"  # the shell wins over .env, as for Compose
 say "Comeni is starting: http://localhost:${port:-80}/"
 say "Its files are in $home. Stop it with: docker compose down"

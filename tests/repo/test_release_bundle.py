@@ -159,6 +159,14 @@ def test_install_writes_env_once_makes_the_folders_and_starts(installable, tmp_p
     assert (copy / ".env").read_text() == written, "a second run must not rewrite .env"
 
 
+def test_install_names_the_port_compose_will_use(installable, tmp_path):
+    """A port set in the shell wins over .env for Compose, so the message must say that one."""
+    copy, env, _ = installable
+    done = _install(copy, env, COMENI_HOME=str(tmp_path / "home"), WEB_HOST_PORT="18080")
+    assert done.returncode == 0, done.stderr
+    assert "http://localhost:18080/" in done.stdout
+
+
 def test_install_refuses_a_relative_home(installable):
     copy, env, log = installable
     done = _install(copy, env, COMENI_HOME="relative/path")
