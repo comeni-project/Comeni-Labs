@@ -403,6 +403,27 @@ class RuleTable(BaseModel):
                 return decision, unknown
         return None
 
+    def unapplied_value(
+        self, roles: Sequence[str], param: str, premises: "dict[str, object]", *,
+        implementation: str | None = None,
+    ) -> "tuple[Decision, list[str]] | None":
+        """The decision settling `param` that no row can apply here because facts its rows test
+        are unknown, and those facts; `None` when it applies, is absent, or misses with every
+        fact known.
+
+        Only a row's `when` counts: a row whose `when` matches but whose `then: {fact: …}` is not
+        yet known is the run-time lookup's case, not a rule that cannot apply.
+        """
+        decision = self.decision_for(roles, param, implementation)
+        if decision is None:
+            return None
+        visible = _visible(decision, premises)
+        if any(row.when.matches(visible) for row in decision.rows):
+            return None
+        unknown = sorted({fact for row in decision.rows for fact in row.when
+                          if fact not in visible})
+        return (decision, unknown) if unknown else None
+
     def presence_for(self, role: str, premises: "dict[str, object]") -> Pin | None:
         return self._for(f"{Effect.PRESENCE}:{role}", premises)
 

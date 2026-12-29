@@ -1385,3 +1385,59 @@ def test_a_rule_row_dumps_as_written():
 
     row = DecisionRow.model_validate({"when": {"n": ">= 70.0"}, "then": 1})
     assert row.model_dump(mode="json")["when"] == {"n": ">= 70.0"}
+
+
+# ── ties and inapplicable rules are marked where they arise (case-study gate) ─────────────
+
+DUPLICATE_TIE = """
+version: 1
+decisions:
+  - decides: {effect: param, of: quantification, name: strandedness}
+    hit: unique
+    cite: "a fixture"
+    rows:
+      - {when: {read_length: ">= 100"}, then: 1}
+      - {when: {strandedness: reverse}, then: 1}
+      - {when: {read_length: ">= 50"}, then: 2}
+      - {when: {read_length: "< 50"}, then: 0}
+"""
+
+
+def _asked(world, body, facts):
+    from comeni_core.plan.decision import ParamDecision
+    from mendel_resolver.goal import GoalInput
+    from mendel_resolver.resolve import resolve
+
+    goal = Goal(have=[GoalInput(type_id="alignment.bam", states={"coordinate_sorted"})],
+                want=["counts.matrix"], profile=world["measurements"].profile(facts))
+    ir = resolve(goal, world["registry"], _rules(world, body), world["measurements"],
+                 vocabulary=world["vocabulary"])
+    return [d for d in ir.decisions if isinstance(d, ParamDecision)
+            and d.subject == "strandedness"]
+
+
+def test_a_tie_is_marked_as_a_tie(world):
+    [asked] = _asked(world, UNIQUE, {"read_length": 150, "strandedness": "reverse"})
+    assert asked.tied is True and not asked.unknown
+
+
+def test_tied_values_are_listed_once(world):
+    [asked] = _asked(world, DUPLICATE_TIE, {"read_length": 150, "strandedness": "reverse"})
+    assert asked.tied is True
+    assert asked.candidates == [1, 2]
+
+
+def test_a_rule_that_cannot_apply_is_a_question_naming_the_fact(world):
+    """Invariant 4 for settings: a rule exists, its fact is unknown, so it is asked, not left
+    to the tool's default as if no rule existed."""
+    [asked] = _asked(world, GOOD, {"read_length": 150})
+    assert asked.unknown == ["strandedness"]
+    assert not asked.tied
+    assert asked.candidates == [None, 2, 1, 0]
+    assert asked.chosen is None, "a resolver that only flags leaves it to the tool"
+
+
+def test_a_setting_with_no_rule_is_not_marked(world):
+    [asked] = _asked(world, "version: 1\ndecisions: []\n", {"read_length": 150})
+    assert not asked.tied and not asked.unknown
+    assert asked.candidates == [None]

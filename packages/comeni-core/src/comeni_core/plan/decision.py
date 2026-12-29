@@ -184,6 +184,17 @@ class ParamDecision(_Decided):
     override_reason: Line = ""
     """Reviewer's explanation; an empty value means no explanation was supplied."""
 
+    tied: bool = Field(default=False, exclude_if=lambda tied: not tied)
+    """Two or more rows of a `hit: unique` rule matched with different values (#461): an open
+    question on any route, never settled by row order. Omitted when false."""
+
+    unknown: list[MeasurementId] = Field(
+        default_factory=list, exclude_if=lambda unknown: not unknown
+    )
+    """A rule decides this setting but no row could apply, because these facts are unknown:
+    an open question on any route, as for a tool (`ProducerDecision.unknown`). Omitted when
+    empty."""
+
 
 class ProducerDecision(_Decided):
     """Which contract produces a type here."""

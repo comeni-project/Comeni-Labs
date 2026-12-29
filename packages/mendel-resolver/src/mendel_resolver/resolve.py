@@ -66,6 +66,7 @@ from mendel_resolver.router import (
 )
 from mendel_resolver.router import _layer_name as _layer_of
 from mendel_resolver.rules import RuleTable
+from mendel_resolver.rules.format import FactRef
 
 
 @dataclass(frozen=True, slots=True)
@@ -823,7 +824,7 @@ def _resolve_param(
         context.roles, param.name, context.premises, implementation=context.implementation
     )
     if ties:
-        return _ask(param, context, [pin.value for pin in ties])
+        return _ask(param, context, _once(pin.value for pin in ties), tied=True)
 
     # Tier 3 — a declared rule matches the measured profile.
     pin = context.rules.value_for(
@@ -868,6 +869,19 @@ def _resolve_param(
         decided = _at_run(param, context, need)
         if decided is not None:
             return decided
+
+    # A rule decides this setting but cannot apply: a fact its rows test is unknown. That is a
+    # question, not a default (invariant 4), exactly as the router treats a tool. After the
+    # run-time branch, so a rule the pipeline can still decide from a measured fact stays one.
+    unapplied = context.rules.unapplied_value(
+        context.roles, param.name, context.premises, implementation=context.implementation
+    )
+    if unapplied is not None:
+        decision, unknown = unapplied
+        # The tool's own value comes first, so a resolver that only flags (no model, condition
+        # B) leaves the setting to the tool rather than writing a rule's value nobody chose.
+        values = _once(row.then for row in decision.rows if not isinstance(row.then, FactRef))
+        return _ask(param, context, _once([None, *values]), unknown=unknown)
 
     # Tier 2 — a documented default exists for this context.
     if param.default is not None:
@@ -948,8 +962,18 @@ def _at_run(
     ), decision
 
 
+def _once(values) -> list:
+    """Values in order, each once: two rows giving the same value offer one choice."""
+    seen: list = []
+    for value in values:
+        if value not in seen:
+            seen.append(value)
+    return seen
+
+
 def _ask(
-    param: Param, context: ParamContext, candidates: list, subject: str | None = None
+    param: Param, context: ParamContext, candidates: list, subject: str | None = None, *,
+    tied: bool = False, unknown: list | None = None,
 ) -> tuple[ResolvedValue, ParamDecision | None]:
     """Tier 4: ask the port with these candidates, record the answer, and flag it. `subject`:
     a question about the setting other than its value, such as its run-time fallback."""
@@ -1001,6 +1025,8 @@ def _ask(
         confidence=resolution.confidence,
         resolved_by=resolution.by,
         human_override=resolution.value if honoured else None,
+        tied=tied,
+        unknown=list(unknown or []),
     )
     # **Tier 4 stays tier 4 when a human answers it.** Collapsing an override to tier 1
     # would read as "no choice existed", which is what a *goal pin* means and is exactly
