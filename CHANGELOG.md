@@ -36,7 +36,9 @@ install bundle and the installer; then `comeni start`, `stop`, `backup`, `doctor
   `backup`, `doctor` (a report without passwords), `cleanup` and `uninstall` (keeps the data
   unless DELETE is typed). Logs are rotated; rootless Docker's socket is found.
 - `install.sh`, attached to each release: downloads the bundle, checks it against `SHA256SUMS`,
-  unpacks it into `~/comeni/releases`, puts `comeni` on the PATH and starts it. One function called
+  unpacks it into `~/comeni/releases`, puts `comeni` in `~/.local/bin`, adds that folder to the
+  PATH in the shell's startup file when missing (one marked line, never twice; opt out with
+  `COMENI_NO_MODIFY_PATH=1`; `uninstall --delete-data` takes it out again) and starts it. One function called
   on its last line, so a download cut short runs nothing.
 - The Python image runs under any user id (Nextflow's cache is no longer owned by a build-time
   uid; `RUNTIME_UID`/`RUNTIME_GID` are gone), and both images carry OCI labels.

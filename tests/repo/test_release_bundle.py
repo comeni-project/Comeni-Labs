@@ -582,3 +582,70 @@ def test_the_installer_installs_a_chosen_version(installable, release):
     done = _run_installer(installer, env, base, "--version", "8.8.8")
     assert done.returncode != 0
     assert "8.8.8" in done.stderr
+
+
+# ── a `comeni` command in every new terminal ───────────────────────────────────────────────
+
+MARKER = "# Added by the Comeni installer"
+
+
+@pytest.mark.parametrize("shell, profile", [
+    ("/bin/zsh", ".zshrc"),
+    ("/bin/bash", ".bashrc"),       # Linux; macOS uses .bash_profile
+    ("/bin/dash", ".profile"),
+])
+def test_the_installer_puts_comeni_on_the_path_once(installable, release, shell, profile):
+    _, env, _ = installable
+    base, installer = release
+    env = {**env, "SHELL": shell}
+    user = Path(env["HOME"])
+    first = _run_installer(installer, env, base)
+    assert first.returncode == 0, first.stderr
+    assert (user / ".local" / "bin" / "comeni").is_file()
+    text = (user / profile).read_text()
+    assert text.count(MARKER) == 1 and 'export PATH="$HOME/.local/bin:$PATH"' in text
+    assert "new terminal" in first.stdout and "comeni" in first.stdout
+    again = _run_installer(installer, env, base)
+    assert again.returncode == 0, again.stderr
+    assert (user / profile).read_text().count(MARKER) == 1, "never twice"
+
+
+def test_a_path_already_holding_local_bin_is_left_alone(installable, release):
+    _, env, _ = installable
+    base, installer = release
+    local_bin = Path(env["HOME"]) / ".local" / "bin"
+    local_bin.mkdir(parents=True)
+    env = {**env, "SHELL": "/bin/zsh", "PATH": f"{local_bin}:{env['PATH']}"}
+    assert _run_installer(installer, env, base).returncode == 0
+    assert not (Path(env["HOME"]) / ".zshrc").exists()
+
+
+def test_the_path_is_not_touched_when_asked_not_to(installable, release):
+    _, env, _ = installable
+    base, installer = release
+    env = {**env, "SHELL": "/bin/zsh", "COMENI_NO_MODIFY_PATH": "1"}
+    done = _run_installer(installer, env, base)
+    assert done.returncode == 0, done.stderr
+    assert not (Path(env["HOME"]) / ".zshrc").exists()
+    assert ".local/bin" in done.stdout, "it says what to add instead"
+
+
+def test_uninstall_removes_the_command_and_deleting_data_removes_the_path_line(installable,
+                                                                              release):
+    _, env, _ = installable
+    base, installer = release
+    env = {**env, "SHELL": "/bin/zsh"}
+    user = Path(env["HOME"])
+    assert _run_installer(installer, env, base).returncode == 0
+    launcher = user / ".local" / "bin" / "comeni"
+    script = str(user / "comeni" / "comeni")
+    kept = subprocess.run(["sh", script, "uninstall"], env=env, capture_output=True, text=True)
+    assert kept.returncode == 0, kept.stderr
+    assert not launcher.exists()
+    assert MARKER in (user / ".zshrc").read_text(), "the line stays while the data does"
+    assert _run_installer(installer, env, base).returncode == 0
+    gone = subprocess.run(["sh", script, "uninstall", "--delete-data"], env=env,
+                          input="DELETE\n", capture_output=True, text=True)
+    assert gone.returncode == 0, gone.stderr
+    assert MARKER not in (user / ".zshrc").read_text()
+    assert 'export PATH="$HOME/.local/bin:$PATH"' not in (user / ".zshrc").read_text()

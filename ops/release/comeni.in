@@ -319,6 +319,25 @@ cleanup() {
     say "Kept the images of Comeni $VERSION."
 }
 
+# The `comeni` command the installer put in ~/.local/bin, if it is ours.
+remove_launcher() {
+    launcher="$HOME/.local/bin/comeni"
+    if [ -f "$launcher" ] && grep -q "COMENI_COMMAND=comeni exec sh" "$launcher"; then
+        rm -f "$launcher"
+    fi
+}
+
+# The PATH line the installer added to a startup file (recorded in the folder), taken out.
+remove_path_line() {
+    profile="$(cat "$home/.path-profile" 2>/dev/null || true)"
+    [ -n "$profile" ] && [ -f "$profile" ] || return 0
+    case "$profile" in
+        */conf.d/comeni.fish) rm -f "$profile" ;;
+        *) sed -i.bak '/^# Added by the Comeni installer$/{N;d;}' "$profile" && rm -f "$profile.bak" ;;
+    esac
+    say "Took the line Comeni added out of $profile."
+}
+
 uninstall() {
     need_install
     if [ "${1:-}" = "--delete-data" ]; then
@@ -331,14 +350,18 @@ uninstall() {
         [ "$answer" = DELETE ] || { printf 'Nothing was deleted.\n'; exit 1; }
         compose down --volumes --remove-orphans
         remove_images ""
+        remove_launcher
+        remove_path_line
         rm -rf "$home"
         rm -f "$POINTER"
         say "Comeni and its data are gone."
     else
         compose down --remove-orphans
         remove_images ""
+        remove_launcher
         say "Comeni is removed. Your files and database are kept in $home;"
-        say "$ME start brings it back, and $ME uninstall --delete-data removes them too."
+        say "installing again brings it back with them, and"
+        say "$home/comeni uninstall --delete-data removes them too."
     fi
 }
 

@@ -17,7 +17,9 @@ curl -fsSL https://github.com/comeni-project/Comeni-Labs/releases/latest/downloa
 To read the installer first: download it, read it, then run `sh install.sh`. Options go after
 `sh -s --`, for example `… | sh -s -- --data /path/to/sequencing`. The installer downloads the
 release's bundle, checks it against the release's `SHA256SUMS`, unpacks it into `~/comeni`, puts a
-`comeni` command on the PATH, and runs `comeni start`: that checks the machine, downloads the
+`comeni` command in `~/.local/bin` (adding that folder to the PATH with one marked line in the
+shell's startup file when it is missing; `COMENI_NO_MODIFY_PATH=1` leaves the file alone), and
+runs `comeni start`: that checks the machine, downloads the
 images (about 0.5 GB the first time), starts everything, waits until it is ready and gives the
 address to open. Afterwards `comeni start`, `stop`, `status`, `logs`, `backup`, `doctor`,
 `cleanup` and `uninstall` are all a person needs; the bundle's README lists them. Without the

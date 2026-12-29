@@ -11,9 +11,10 @@
 #   anything else     passed to `comeni start` (--data, --port, --share)
 #
 # It downloads the release's bundle, checks it against the release's SHA256SUMS, unpacks it into
-# Comeni's folder (~/comeni/releases, or COMENI_HOME), puts a `comeni` command on your PATH when
-# ~/.local/bin is on it, and runs `comeni start`. The whole script is one function called on its
-# last line, so a download cut short runs nothing.
+# Comeni's folder (~/comeni/releases, or COMENI_HOME), puts a `comeni` command in ~/.local/bin,
+# adds ~/.local/bin to your PATH in your shell's startup file if it is not there yet (one marked
+# line, never twice; COMENI_NO_MODIFY_PATH=1 leaves the file alone), and runs `comeni start`.
+# The whole script is one function called on its last line, so a download cut short runs nothing.
 
 install_comeni() {
     set -eu
@@ -76,23 +77,50 @@ install_comeni() {
     release="$home/releases/comeni-$version"
     [ -f "$release/comeni" ] || fail "The bundle has no comeni script."
 
-    # A `comeni` command: in ~/.local/bin when that is on the PATH, and always in Comeni's folder.
-    command_name="$home/comeni"
+    # A `comeni` command, in ~/.local/bin and in Comeni's folder. In this terminal it is `comeni`
+    # only if ~/.local/bin is already on the PATH; new terminals get it from the startup file.
+    mkdir -p "$HOME/.local/bin"
     case ":$PATH:" in
-        *":$HOME/.local/bin:"*)
-            mkdir -p "$HOME/.local/bin"
-            command_name=comeni
-            launcher="$HOME/.local/bin/comeni" ;;
-        *) launcher="" ;;
+        *":$HOME/.local/bin:"*) on_path=yes; command_name=comeni ;;
+        *) on_path=no; command_name="$home/comeni" ;;
     esac
-    for target in "$home/comeni" $launcher; do
-        printf '#!/bin/sh\nCOMENI_COMMAND=%s exec sh "%s" "$@"\n' "$command_name" "$release/comeni" >"$target"
+    for target in "$home/comeni" "$HOME/.local/bin/comeni"; do
+        printf '#!/bin/sh\nCOMENI_COMMAND=comeni exec sh "%s" "$@"\n' "$release/comeni" >"$target"
         chmod 755 "$target"
     done
     say "Installed Comeni $version in $release."
-    [ -n "$launcher" ] || say "Run it with $home/comeni (add $HOME/.local/bin to your PATH to type just comeni)."
+    [ "$on_path" = yes ] || add_to_path
 
     COMENI_HOME="$home" COMENI_COMMAND="$command_name" sh "$release/comeni" start "$@"
+    if [ "$on_path" = no ]; then
+        say ""
+        say "In new terminals, just type: comeni   (in this one: $home/comeni)"
+    fi
+}
+
+# ~/.local/bin on the PATH for new terminals: one marked line in the startup file of the shell in
+# use, never twice; the file is recorded so `comeni uninstall --delete-data` can take it out.
+add_to_path() {
+    line='export PATH="$HOME/.local/bin:$PATH"'
+    case "$(basename "${SHELL:-sh}")" in
+        zsh) profile="$HOME/.zshrc" ;;
+        bash) if [ "$(uname -s)" = Darwin ]; then profile="$HOME/.bash_profile"
+              else profile="$HOME/.bashrc"; fi ;;
+        fish) profile="$HOME/.config/fish/conf.d/comeni.fish"
+              line='fish_add_path -g $HOME/.local/bin' ;;
+        *) profile="$HOME/.profile" ;;
+    esac
+    if [ -n "${COMENI_NO_MODIFY_PATH:-}" ]; then
+        say "Left your shell's startup files alone (COMENI_NO_MODIFY_PATH): add $HOME/.local/bin to"
+        say "your PATH to type just comeni."
+        return
+    fi
+    mkdir -p "$(dirname "$profile")"
+    if ! grep -q "^# Added by the Comeni installer" "$profile" 2>/dev/null; then
+        printf '\n# Added by the Comeni installer\n%s\n' "$line" >>"$profile"
+        say "Added $HOME/.local/bin to your PATH in $profile."
+    fi
+    printf '%s\n' "$profile" >"$home/.path-profile"
 }
 
 install_comeni "$@"
