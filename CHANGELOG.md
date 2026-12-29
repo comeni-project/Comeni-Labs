@@ -15,6 +15,12 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 ## [Unreleased]
 
+## [0.0.7] - 2026-12-28
+
+**A run's steps stop with it.** When the run service restarts, the runs it was running are ended
+and their steps' containers stopped, rather than reading *running* with their steps still using
+the machine. Resume repeats the command a run was launched with.
+
 ### wiener-api
 
 - **A run's steps stop with it.** When the run service restarts, it ends the runs it was running,
