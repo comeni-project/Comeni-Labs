@@ -99,6 +99,16 @@ fork of the agent and no switch on a name.
 Tier 1 stays under both: when only one tool fits structurally, there is no choice to make.
 Contract defaults stay too: they are the tool's own defaults, which every condition gets.
 
+**The gate sees as much under A as under C.** Under `ModelDecides` the rules that decide are
+emptied, so the tie and inapplicable-rule marks of § 1 never arise. Instead, any setting a rule row
+targets that the model did not pin is recorded open (the same mark as an inapplicable rule, naming
+the rule), so a choice C would be gated on cannot slip through A as the tool's default.
+
+**The authority is recorded.** The pipeline records which authority built it (`RulesDecide` or
+`ModelDecides`) in its settings, and the freeze records it per run. Replay, `upgrade`, the study's
+contingency rebuilds and B's reruns honour it; a test checks that an A pipeline replays byte for
+byte.
+
 **What A is told is open.** Under `ModelDecides` a setting a rule would have filled may become
 "left to the tool" and so not open, and the agent's list of open values would never mention it. A's
 needs list therefore names every setting any rule row targets, without the rule's value, so A's
