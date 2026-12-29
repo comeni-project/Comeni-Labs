@@ -157,8 +157,12 @@ def installable(bundle, tmp_path):
 echo "$@" >> {log}
 case "$*" in
   "info --format {{{{.DockerRootDir}}}}") echo "{tmp_path}" ;;
+  "info --format {{{{.MemTotal}}}}") echo "${{FAKE_MEM:-17179869184}}" ;;
+  "info --format {{{{.Architecture}}}}") echo "${{FAKE_ARCH:-x86_64}}" ;;
   info*) [ -z "$FAKE_NO_DAEMON" ] || {{ echo "permission denied" >&2; exit 1; }} ;;
+  "context inspect --format"*) echo "${{FAKE_SOCKET:-unix:///var/run/docker.sock}}" ;;
   "compose version --short") echo "${{FAKE_COMPOSE:-2.30.0}}" ;;
+  *" exec -T postgres pg_dumpall"*) echo "-- a dump of every database" ;;
   *" up "*) [ -z "$FAKE_UP_FAILS" ] || {{ echo "$FAKE_UP_FAILS" >&2; exit 1; }} ;;
 esac
 ''')
@@ -352,3 +356,143 @@ def test_start_shows_what_failed_when_comeni_does_not_come_up(installable, tmp_p
     assert done.returncode == 1
     assert "./comeni logs" in done.stderr
     assert " ps --all" in log.read_text()
+
+
+# ── what a lab meets after the first start ───────────────────────────────────────────────
+
+
+def _settings(env) -> dict:
+    path = Path(env["HOME"]) / "comeni" / "settings.env"
+    return dict(line.split("=", 1) for line in path.read_text().splitlines()
+                if "=" in line and not line.startswith("#"))
+
+
+def test_data_elsewhere_is_given_once_and_kept(installable, tmp_path):
+    copy, env, _ = installable
+    data = tmp_path / "sequencing"
+    data.mkdir()
+    done = _comeni(copy, env, "start", "--data", str(data))
+    assert done.returncode == 0, done.stderr
+    assert _settings(env)["COMENI_DATA_ROOT"] == str(data)
+    assert str(data) in done.stdout
+
+
+def test_data_that_is_not_a_folder_is_refused(installable, tmp_path):
+    copy, env, _ = installable
+    done = _comeni(copy, env, "start", "--data", str(tmp_path / "missing"))
+    assert done.returncode == 2 and "folder" in done.stderr
+
+
+def test_it_listens_on_this_machine_unless_shared(installable):
+    copy, env, _ = installable
+    assert _comeni(copy, env, "start").returncode == 0
+    assert _settings(env)["WEB_BIND_ADDRESS"] == "127.0.0.1"
+    shared = _comeni(copy, env, "start", "--share")
+    assert shared.returncode == 0, shared.stderr
+    assert _settings(env)["WEB_BIND_ADDRESS"] == "0.0.0.0"
+    assert "anyone" in shared.stdout.lower()
+    assert _comeni(copy, env, "start", "--private").returncode == 0
+    assert _settings(env)["WEB_BIND_ADDRESS"] == "127.0.0.1"
+
+
+def test_the_success_message_says_where_to_set_up_a_model(installable):
+    copy, env, _ = installable
+    done = _comeni(copy, env, "start")
+    assert "Settings" in done.stdout and "model" in done.stdout
+
+
+def test_a_rootless_docker_socket_is_used(installable, tmp_path):
+    copy, env, _ = installable
+    done = _comeni(copy, env, "start", FAKE_SOCKET=f"unix://{tmp_path}/docker.sock")
+    assert done.returncode == 0, done.stderr
+    assert _settings(env)["DOCKER_SOCKET"] == f"{tmp_path}/docker.sock"
+
+
+def test_too_little_memory_is_refused(installable):
+    copy, env, _ = installable
+    done = _comeni(copy, env, "start", FAKE_MEM=str(2 * 1024 ** 3))
+    assert done.returncode == 2 and "memory" in done.stderr.lower()
+
+
+def test_an_unsupported_machine_is_refused(installable):
+    copy, env, _ = installable
+    done = _comeni(copy, env, "start", FAKE_ARCH="armv7l")
+    assert done.returncode == 2 and "armv7l" in done.stderr
+
+
+def test_a_download_failure_is_explained(installable):
+    copy, env, _ = installable
+    done = _comeni(copy, env, "start",
+                   FAKE_UP_FAILS="Get https://ghcr.io/v2/: dial tcp: lookup ghcr.io: no such host")
+    assert done.returncode == 1 and "internet" in done.stderr.lower()
+
+
+def test_backup_writes_a_compressed_dump_in_the_folder(installable):
+    copy, env, _ = installable
+    assert _comeni(copy, env, "start").returncode == 0
+    done = _comeni(copy, env, "backup")
+    assert done.returncode == 0, done.stderr
+    [dump] = list((Path(env["HOME"]) / "comeni" / "backups").glob("*.sql.gz"))
+    import gzip
+    assert "a dump of every database" in gzip.decompress(dump.read_bytes()).decode()
+
+
+def test_an_upgrade_backs_up_before_the_database_migrates(installable, bundle, tmp_path):
+    copy, env, _ = installable
+    assert _comeni(copy, env, "start").returncode == 0
+    later = tmp_path / "later"
+    shutil.copytree(bundle, later)
+    (later / "comeni").write_text((later / "comeni").read_text()
+                                  .replace(f'VERSION="{VERSION}"', 'VERSION="9.10.0"'))
+    done = _comeni(later, env, "start")
+    assert done.returncode == 0, done.stderr
+    assert list((Path(env["HOME"]) / "comeni" / "backups").glob(f"*{VERSION}*.sql.gz"))
+    assert (Path(env["HOME"]) / "comeni" / "version").read_text().strip() == "9.10.0"
+
+
+def test_an_older_release_is_refused_on_a_newer_database(installable, bundle, tmp_path):
+    copy, env, log = installable
+    assert _comeni(copy, env, "start").returncode == 0
+    older = tmp_path / "older"
+    shutil.copytree(bundle, older)
+    (older / "comeni").write_text((older / "comeni").read_text()
+                                  .replace(f'VERSION="{VERSION}"', 'VERSION="9.8.0"'))
+    before = log.read_text()
+    done = _comeni(older, env, "start")
+    assert done.returncode == 2 and "older" in done.stderr
+    assert not any(" up " in f" {c} " for c in log.read_text()[len(before):].splitlines())
+
+
+def test_doctor_reports_without_secrets(installable):
+    copy, env, _ = installable
+    assert _comeni(copy, env, "start").returncode == 0
+    done = _comeni(copy, env, "doctor")
+    assert done.returncode == 0, done.stderr
+    assert VERSION in done.stdout and "Compose" in done.stdout
+    secrets = release_bundle.required(yaml.safe_load((copy / "compose.yml").read_text())["services"])
+    assert secrets
+    for name in secrets:
+        assert _settings(env)[name] not in done.stdout, f"{name} reached the report"
+
+
+def test_uninstall_keeps_the_data_unless_asked(installable):
+    copy, env, log = installable
+    assert _comeni(copy, env, "start").returncode == 0
+    done = _comeni(copy, env, "uninstall")
+    assert done.returncode == 0, done.stderr
+    assert (Path(env["HOME"]) / "comeni" / "settings.env").exists()
+    [down] = [c for c in log.read_text().splitlines() if " down" in f" {c}"]
+    assert "--volumes" not in down and "--rmi" not in down, "the database and others' images stay"
+
+
+def test_deleting_the_data_needs_the_word_typed(installable):
+    copy, env, _ = installable
+    assert _comeni(copy, env, "start").returncode == 0
+    refused = subprocess.run(["sh", str(copy / "comeni"), "uninstall", "--delete-data"], cwd=copy,
+                             env=env, input="no\n", capture_output=True, text=True)
+    assert refused.returncode != 0
+    assert (Path(env["HOME"]) / "comeni").exists()
+    done = subprocess.run(["sh", str(copy / "comeni"), "uninstall", "--delete-data"], cwd=copy,
+                          env=env, input="DELETE\n", capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
+    assert not (Path(env["HOME"]) / "comeni").exists()
