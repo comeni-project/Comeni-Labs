@@ -5,6 +5,28 @@ description: Bring up the alpha stack and open Comeni Labs in the browser.
 
 # Install and open the app
 
+## From a release (nothing to build)
+
+Each [release](https://github.com/comeni-project/Comeni-Labs/releases) carries an install
+bundle, `comeni-<version>.tar.gz`, and two published images (`linux/amd64` and `linux/arm64`).
+You need Docker Engine 24+ with Docker Compose v2.24.4+:
+
+```bash
+tar -xzf comeni-<version>.tar.gz
+cd comeni-<version>
+./install.sh                          # files go in ./data
+COMENI_HOME=/srv/comeni ./install.sh  # or choose an absolute folder
+```
+
+Open [http://localhost/](http://localhost/). `install.sh` writes `.env` once (your user's ids,
+the Docker socket's group, and random passwords and tokens), never overwrites it, makes the
+folders under `COMENI_HOME`, and starts the services with the images pulled. Every file Comeni
+writes is under `COMENI_HOME`; the database is in a Docker volume. The bundle's `README.md` says
+how to upgrade and how to verify the images' signatures. The bundle runs the production
+configuration: registry code must be signed, and nothing but the web port is published.
+
+## From source (development)
+
 You need Git, `uv`, Docker with Compose, and Node.js with npm. Clone with submodules,
 install the Python environment, and start the local stack:
 

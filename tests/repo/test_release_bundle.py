@@ -96,8 +96,11 @@ def test_the_bundle_is_a_valid_compose_project(bundle):
         env = env.replace(f"{name}=\n", f"{name}=s3cret\n")
     (bundle / ".env").write_text(env)
     try:
+        # A clean environment: a variable set in the caller's (as `make` sets this checkout's
+        # .env) would win over the bundle's .env and hide what the bundle itself says.
+        clean = {k: os.environ[k] for k in ("PATH", "HOME", "DOCKER_HOST") if k in os.environ}
         done = subprocess.run(["docker", "compose", "config", "--quiet"], cwd=bundle,
-                              capture_output=True, text=True)
+                              capture_output=True, text=True, env=clean)
     finally:
         (bundle / ".env").unlink()
     assert done.returncode == 0, done.stderr

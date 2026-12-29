@@ -15,6 +15,22 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 ## [Unreleased]
 
+**Install from a release, with nothing to build.** Each release publishes two signed images for
+`linux/amd64` and `linux/arm64` (`ghcr.io/comeni-project/comeni` for every Python service,
+`comeni-web` for the browser app) and an install bundle: download `comeni-<version>.tar.gz` and
+run `./install.sh`.
+
+### Release
+
+- Images built per architecture on native runners, with provenance and an SBOM, signed keylessly
+  with cosign; published only after the bundle installs and comes up healthy on exactly those
+  images. The Release carries the wheels, the bundle and `SHA256SUMS`.
+- The bundle (`compose.yml`, `.env.example`, `install.sh`, `README.md`) is generated from the
+  Compose files by `tools/release_bundle.py`. Every file Comeni writes goes under one absolute
+  `COMENI_HOME`; `install.sh` writes `.env` once with random values for every required secret.
+- The Python image runs under any user id (Nextflow's cache is no longer owned by a build-time
+  uid; `RUNTIME_UID`/`RUNTIME_GID` are gone), and both images carry OCI labels.
+
 ## [0.0.7] - 2026-12-28
 
 **A run's steps stop with it.** When the run service restarts, the runs it was running are ended
