@@ -5611,7 +5611,7 @@ export interface components {
          * QuestionKind
          * @enum {string}
          */
-        QuestionKind: "tool" | "setting" | "fact";
+        QuestionKind: "tool" | "setting" | "fact" | "wiring";
         /**
          * ReadOnlyHere
          * @description Reported here, set somewhere else.

@@ -54,3 +54,77 @@ def test_the_curated_star_settings_stay_decided_at_run_time(tmp_path):
     for setting in settings:
         assert setting.at_run is not None
         assert setting.why.tier.value == 3
+
+
+def _without(name: str) -> str:
+    """The example starter without one measurement."""
+    import yaml
+    from support.paths import ROOT
+
+    data = yaml.safe_load((ROOT / "examples" / "rnaseq.yml").read_text())
+    data["facts"]["measurements"] = [m for m in data["facts"]["measurements"]
+                                     if m["measurement"] != name]
+    return yaml.safe_dump(data, sort_keys=False)
+
+
+def _overlay(name: str) -> list[str]:
+    from support.paths import ROOT
+
+    return [str(ROOT / "registry"), str(ROOT / "tests" / "fixtures" / "open-gate" / name)]
+
+
+def test_a_rule_tie_on_an_optional_setting_is_open(tmp_path):
+    from support.paths import ROOT
+
+    pipeline = _built(tmp_path, (ROOT / "examples" / "rnaseq.yml").read_text(), *_overlay("tie"))
+    [asked] = [q for q in open_questions(pipeline) if q.key == "star_align.seq_platform"]
+    assert asked.kind is QuestionKind.SETTING
+    assert asked.choices == ["ILLUMINA", "BGI"]
+
+
+def test_a_rule_that_cannot_apply_to_an_optional_setting_is_open(tmp_path):
+    pipeline = _built(tmp_path, _without("n_samples"), *_overlay("no-apply"))
+    [asked] = [q for q in open_questions(pipeline) if q.key == "star_align.seq_platform"]
+    assert "n_samples" in asked.why_open
+
+
+def test_with_the_fact_known_the_rule_applies_and_nothing_is_open(tmp_path):
+    from support.paths import ROOT
+
+    pipeline = _built(tmp_path, (ROOT / "examples" / "rnaseq.yml").read_text(),
+                      *_overlay("no-apply"))
+    assert open_questions(pipeline) == []
+
+
+def test_a_wiring_tie_is_open():
+    """Two outputs could feed one port equally well, and nobody chose (`resolve._source_for`)."""
+    from comeni_core.artifact.pipeline import Pipeline
+    from comeni_core.plan.decision import SourceDecision
+    from comeni_core.plan.tiers import Tier
+    import yaml
+    from support.paths import ROOT
+
+    data = yaml.safe_load((ROOT / "tests/fixtures/saved-pipeline/pipeline.yml").read_text())
+    pipeline = Pipeline.model_validate(data)
+    step = pipeline.steps[-1].id
+    tie = SourceDecision(key=f"{step}.source:bam", subject="source:bam", reason="two equally good",
+                         resolved_by="flag-only", tier=Tier.AMBIGUOUS,
+                         candidates=["dual.bam", "dual.bam_transcriptome"], chosen="dual.bam")
+    asked = open_questions(pipeline.model_copy(update={"decisions": [*pipeline.decisions, tie]}))
+    [wiring] = [q for q in asked if q.kind is QuestionKind.WIRING]
+    assert wiring.key == f"{step}.source:bam" and wiring.step == step
+    assert wiring.choices == ["dual.bam", "dual.bam_transcriptome"]
+
+
+def test_on_the_canvas_a_tied_optional_setting_needs_you():
+    """The canvas reads the same list: a tie on an optional route is `Needs you`, not optional."""
+    from mendel_api.services.build import Standing, step_views
+    from mendel_compiler import orchestrate, pipeline_file
+    from support.paths import ROOT
+
+    goal = pipeline_file.goal_from(ROOT / "examples" / "rnaseq.yml")
+    built = orchestrate.build(goal, registry_roots=[ROOT / "registry",
+                                                    ROOT / "tests/fixtures/open-gate/tie"])
+    [view] = [v for v in step_views(built.pipeline, built.layers) if v.id == "star_align"]
+    [setting] = [s for s in view.settings if s.name == "seq_platform"]
+    assert setting.open and setting.standing is Standing.OPEN
