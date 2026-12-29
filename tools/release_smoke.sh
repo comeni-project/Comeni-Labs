@@ -70,8 +70,10 @@ then :; else
     exit 2
 fi
 
-# The one-line install, as the release notes give it, but fed from the file.
-sh "$release/install.sh" </dev/null
+# The one-line install exactly as the release notes give it, piped into sh, with the installer
+# served from the same folder: what a person runs, before GitHub serves it.
+cp "$release/install.sh" "$work/served/v$version/"
+curl -fsSL "$COMENI_DOWNLOAD_BASE/v$version/install.sh" | sh
 [ -x "$HOME/.local/bin/comeni" ] || { echo "smoke: the installer wrote no comeni command" >&2; exit 1; }
 grep -q "^# Added by the Comeni installer" "$HOME/.profile" \
     || { echo "smoke: the installer did not put comeni on the PATH" >&2; exit 1; }
