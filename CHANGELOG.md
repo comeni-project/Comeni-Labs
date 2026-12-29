@@ -15,6 +15,8 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-29
+
 **Install from a release, with nothing to build:**
 `curl -fsSL https://github.com/comeni-project/Comeni-Labs/releases/latest/download/install.sh | sh`.
 Each release publishes two signed images for `linux/amd64` and `linux/arm64`
