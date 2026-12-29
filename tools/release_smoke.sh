@@ -36,6 +36,19 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT TERM
 
+# Never run a bundle that names a volume or network outright: it would attach to whatever
+# project already owns that name (a developer's database volume, say) and `down --volumes`
+# would then try to remove it.
+if awk '/^[a-z]/ { section = $1 }
+         (section == "volumes:" || section == "networks:") && /^    name: / { print; bad = 1 }
+         END { exit bad }' "$work/bundle/compose.yml"
+then :; else
+    echo "smoke: refusing a bundle with fixed volume or network names (above)" >&2
+    trap - EXIT
+    rm -rf "$work"
+    exit 2
+fi
+
 COMENI_HOME="$work/home" sh "$work/bundle/install.sh"
 cd "$work/bundle"
 

@@ -38,6 +38,17 @@ def test_every_production_service_is_in_the_bundle_or_left_out_with_a_reason(con
     assert all(release_bundle.DEV_ONLY.values())
 
 
+def test_no_volume_or_network_carries_a_fixed_name(compose):
+    """`docker compose config` writes the checkout's project into every name
+    (`comeni-labs_comeni-pg`). Kept, an install would share the checkout's database volume and
+    network: a smoke run attached a second PostgreSQL to a developer's data folder that way.
+    Each install must get its own, scoped by its project."""
+    for kind in ("volumes", "networks"):
+        for key, spec in (compose.get(kind) or {}).items():
+            spec = spec or {}
+            assert spec.get("external") or "name" not in spec, f"{kind}.{key} is named {spec}"
+
+
 def test_nothing_is_built_and_nothing_is_named(compose):
     for name, service in compose["services"].items():
         assert "build" not in service, name
