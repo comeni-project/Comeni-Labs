@@ -232,7 +232,8 @@ def _build(argv: list[str] | None = None) -> int:
             parser.error("questions takes only a pipeline.yml (and --json): it reads the file "
                          "and resolves nothing")
         if not args.target:
-            parser.error("questions needs a pipeline.yml, e.g. `mendel questions build/pipeline.yml`")
+            parser.error("questions needs a pipeline.yml, "
+                         "e.g. `mendel questions build/pipeline.yml`")
         return artifact_verbs._questions_verb(Path(args.target), args.json)
 
     # `publish` takes no `--out`, and that is the shape of the verb rather than an omission.

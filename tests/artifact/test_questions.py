@@ -98,10 +98,10 @@ def test_with_the_fact_known_the_rule_applies_and_nothing_is_open(tmp_path):
 
 def test_a_wiring_tie_is_open():
     """Two outputs could feed one port equally well, and nobody chose (`resolve._source_for`)."""
+    import yaml
     from comeni_core.artifact.pipeline import Pipeline
     from comeni_core.plan.decision import SourceDecision
     from comeni_core.plan.tiers import Tier
-    import yaml
     from support.paths import ROOT
 
     data = yaml.safe_load((ROOT / "tests/fixtures/saved-pipeline/pipeline.yml").read_text())
@@ -173,7 +173,8 @@ def _questions(capsys, *args):
 def test_nothing_open_is_exit_0_and_silent(tmp_path, capsys):
     from support.paths import ROOT
 
-    code, out, _ = _questions(capsys, _build_into(tmp_path, (ROOT / "examples/rnaseq.yml").read_text()))
+    built = _build_into(tmp_path, (ROOT / "examples/rnaseq.yml").read_text())
+    code, out, _ = _questions(capsys, built)
     assert code == 0 and out == ""
 
 

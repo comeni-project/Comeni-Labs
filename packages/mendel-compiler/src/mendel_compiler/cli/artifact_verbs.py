@@ -182,8 +182,9 @@ def _refuse_a_divergent_directory(source: Path, previous: Pipeline, verb: str) -
     edited. Here it refuses, and the reason is the difference between the verbs.
 
     `upgrade` compares against what this directory says it emitted, `publish` stamps a gate
-    verdict onto it, and `questions` answers for the case studies' gate what it left open. A `main.nf` generated from a different `pipeline.yml` than the one
-    being read makes both of those statements about nothing.
+    verdict onto it, and `questions` tells the case studies' gate what it left open. A
+    `main.nf` generated from a different `pipeline.yml` than the one being read makes each of
+    those statements about nothing.
     """
     directory = source.parent
     if previous.emitted is None and verb in ("publish", "questions"):
