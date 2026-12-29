@@ -223,7 +223,8 @@ def write(version: str, out: Path, config: dict | None = None) -> Path:
         else:
             shutil.copy2(ROOT / path, target / path)
     installer = out / "install.sh"
-    installer.write_text((ROOT / "ops/release/install.sh.in").read_text().replace("@VERSION@", version))
+    template = (ROOT / "ops/release/install.sh.in").read_text()
+    installer.write_text(template.replace("@VERSION@", version))
     installer.chmod(0o755)
     archive = out / f"comeni-{version}.tar.gz"
     with tarfile.open(archive, "w:gz") as tar:

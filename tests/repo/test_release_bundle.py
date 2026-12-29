@@ -571,7 +571,7 @@ def test_a_half_downloaded_installer_runs_nothing(installable, release):
     _, env, log = installable
     base, installer = release
     text = installer.read_text()
-    done = _run_installer(installer, env, base, script=text[: len(text) // 2])
+    _run_installer(installer, env, base, script=text[: len(text) // 2])
     assert not (Path(env["HOME"]) / "comeni").exists()
     assert not log.exists()
 
