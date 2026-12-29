@@ -228,7 +228,8 @@ def _build(argv: list[str] | None = None) -> int:
     # `questions` reads a built pipeline and writes nothing: the case studies' gate. Before the
     # `--out` branch, because it has nowhere to write.
     if args.command == "questions":
-        if args.out is not None or args.gate is not None or args.registry:
+        if (args.out is not None or args.gate is not None or args.registry or args.tag
+                or args.commit or args.in_place):
             parser.error("questions takes only a pipeline.yml (and --json): it reads the file "
                          "and resolves nothing")
         if not args.target:

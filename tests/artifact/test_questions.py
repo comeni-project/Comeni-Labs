@@ -290,3 +290,33 @@ def test_a_record_with_no_emitted_block_is_refused_as_publish_refuses_it(tmp_pat
     path.write_text(yaml.safe_dump(data, sort_keys=False))
     code, _, err = _questions(capsys, path)
     assert code == 2 and "MD0222" in err
+
+
+def test_an_answer_outside_an_inapplicable_rules_values_survives_upgrade(tmp_path, capsys):
+    """A rule's rows suggest values; they are not the setting's legal values. A person's answer
+    outside them is kept on upgrade, as it was before the rule was asked (review I1)."""
+    import yaml
+    from mendel_compiler import pipeline_file
+    from mendel_compiler.cli import main
+    from support.paths import ROOT
+
+    registries = _overlay("no-apply")
+    starter = tmp_path / "starter.yml"
+    starter.write_text(_without("n_samples"))
+    out = tmp_path / "out"
+    extra = [arg for layer in registries for arg in ("--registry", layer)]
+    assert main(["build", str(starter), "--out", str(out), "--root", str(ROOT), *extra]) == 0
+    path = out / "pipeline.yml"
+    data = yaml.safe_load(path.read_text())
+    [step] = [s for s in data["steps"] if s["id"] == "star_align"]
+    [setting] = [t for t in step["settings"] if t["name"] == "seq_platform"]
+    setting["value"] = "MGI"
+    setting["why"].update(reason="the lab sequences on MGI", for_value="MGI")
+    path.write_text(yaml.safe_dump(data, sort_keys=False))
+    assert main(["emit", str(path), "--out", str(out)]) == 0
+    again = tmp_path / "again"
+    assert main(["upgrade", str(path), "--out", str(again), "--root", str(ROOT), *extra]) == 0
+    upgraded = pipeline_file.load(again / "pipeline.yml")
+    [step] = [s for s in upgraded.steps if s.id == "star_align"]
+    [setting] = [t for t in step.settings if t.name == "seq_platform"]
+    assert setting.value == "MGI"

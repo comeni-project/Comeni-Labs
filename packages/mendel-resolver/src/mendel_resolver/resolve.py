@@ -878,10 +878,13 @@ def _resolve_param(
     )
     if unapplied is not None:
         decision, unknown = unapplied
-        # The tool's own value comes first, so a resolver that only flags (no model, condition
-        # B) leaves the setting to the tool rather than writing a rule's value nobody chose.
+        # The contract's default (or the tool's own value, `None`) comes first, so a resolver
+        # that only flags (no model, condition B) writes what the contract would have, never a
+        # rule's value nobody chose. A `None` among the candidates also marks the domain open:
+        # the rule's rows suggest values, they are not the setting's legal values (review I1).
         values = _once(row.then for row in decision.rows if not isinstance(row.then, FactRef))
-        return _ask(param, context, _once([None, *values]), unknown=unknown)
+        first = [param.default] if param.default is not None else [None]
+        return _ask(param, context, _once([*first, *values, None]), unknown=unknown)
 
     # Tier 2 — a documented default exists for this context.
     if param.default is not None:
@@ -984,15 +987,16 @@ def _ask(
         tier_hint=param.tier_hint,
     )
     resolution = context.resolver.resolve(ambiguity)
-    if candidates != [None] and resolution.value not in candidates:
+    if None not in candidates and resolution.value not in candidates:
         # A tie's values are a closed set (#461): an answer outside it is forged or stale,
         # so it is dropped and the question stays open and flagged, as `router._choose` does.
         resolution = resolution.model_copy(update={"value": None})
-    # **This site trusts the answer; the other two do not, and the asymmetry is deliberate.**
-    # `router._choose` and `_source_for` fall back when a resolver names something that is
-    # not a candidate, because there the candidates are a closed set drawn from the registry
-    # — a non-candidate answer is either forged or stale, and neither is worth acting on.
-    # A parameter has no declared domain yet: its candidate list is literally `[None]`, so
+    # **This site trusts the answer unless the candidates are closed, and the asymmetry is
+    # deliberate.** A tie's values are closed (#461); any list holding `None` is open (no rule,
+    # or a rule whose rows could not apply). `router._choose` and `_source_for` fall back when a
+    # resolver names something that is not a candidate, because there the candidates are a
+    # closed set drawn from the registry — a non-candidate answer is either forged or stale.
+    # A parameter has no declared domain yet: its candidate list holds `None`, so
     # "not a candidate" would mean "any answer at all", and falling back would make tier 4
     # unable to answer anything. Plan 2 Task 11 gives a `Param` its legal values, and this
     # site becomes symmetric with the other two on the day it does. A33.

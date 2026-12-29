@@ -8,15 +8,15 @@ It is not the first-run guide.
 mendel <command> [options]
 ```
 
-**Ten commands.** Six act on a pipeline, one reads a built pipeline, and the rest act on a
-registry layer and produce no pipeline at all.
+Most commands make or read a pipeline; the rest act on a registry layer and produce no pipeline
+at all.
 
 | | |
 |---|---|
 | `build` `emit` `publish` `upgrade` | make or re-make a pipeline |
 | `questions` | what a built pipeline left open |
 | `explain` | the long form of a diagnostic code |
-| `conformance` `lint` `docs` | act on a **layer** — see [acting on a layer](#acting-on-a-layer) |
+| `conformance` `lint` `docs` `manifest` | act on a **layer** — see [acting on a layer](#acting-on-a-layer) |
 
 Exit codes: `0` success, `1` a gate failed, `2` your input was rejected — which includes a
 contract that disagrees with its module — and `3`, from `questions` only, choices are still open.

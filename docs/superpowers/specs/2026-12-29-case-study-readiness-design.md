@@ -37,7 +37,8 @@ one.
 **Open for the operator: the app's Run lock.** It counts open settings only
 (`frontend/src/build/living/LivingHeader.tsx:73`), not open tools or facts, so the app lets a person
 run with an unknown strandedness. Either align it with `open_questions`, or keep the difference
-and say why. Not changed by the plan.
+and say why. The gate plan does not change the lock itself; but because a tied or inapplicable
+optional setting is now an open setting, such a setting now locks Run.
 
 **Why the gate is on the record and shared.** A flag on B's build alone would treat B differently
 from C, whose app build emits the first candidate wherever the model left a choice; every executed

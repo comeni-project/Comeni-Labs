@@ -1433,7 +1433,7 @@ def test_a_rule_that_cannot_apply_is_a_question_naming_the_fact(world):
     [asked] = _asked(world, GOOD, {"read_length": 150})
     assert asked.unknown == ["strandedness"]
     assert not asked.tied
-    assert asked.candidates == [None, 2, 1, 0]
+    assert asked.candidates == [None, 2, 1, 0]  # `None` first, and it keeps the domain open
     assert asked.chosen is None, "a resolver that only flags leaves it to the tool"
 
 
@@ -1441,3 +1441,15 @@ def test_a_setting_with_no_rule_is_not_marked(world):
     [asked] = _asked(world, "version: 1\ndecisions: []\n", {"read_length": 150})
     assert not asked.tied and not asked.unknown
     assert asked.candidates == [None]
+
+
+def test_an_inapplicable_rule_offers_the_contracts_default_first(world):
+    """A no-model build writes what the contract would have, never a rule value nobody chose."""
+
+    fc = world["layer"] / "contracts" / "fc.yml"
+    fc.write_text(_declared(fc, CONTRACT.replace("    tier_hint: 3\n",
+                                                 "    tier_hint: 3\n    default: 1\n")))
+    world["registry"] = Registry.load(world["layer"], world["vocabulary"])
+    [asked] = _asked(world, GOOD, {"read_length": 150})
+    assert asked.candidates[0] == 1 and None in asked.candidates
+    assert asked.chosen == 1
