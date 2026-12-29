@@ -56,7 +56,8 @@ def _describe(service: dict) -> str:
         parts.append(f"profile {profile} (optional)")
     for volume in service.get("volumes", []):
         source = str(volume.get("source", ""))
-        if source == "/var/run/docker.sock":
+        # By where it lands: the host path is a setting (DOCKER_SOCKET; rootless Docker).
+        if volume.get("target") == "/var/run/docker.sock":
             parts.append("has the Docker socket (host-level control)")
         elif volume.get("read_only") and "DATA_ROOT" in source:
             parts.append("reads your data folders (read-only)")
