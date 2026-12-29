@@ -261,8 +261,7 @@ jobs:
         env:
           VERSION: ${{ needs.check.outputs.version }}
         run: |
-          tar -xzf "release/bundle/comeni-$VERSION.tar.gz" -C "$RUNNER_TEMP"
-          tools/release_smoke.sh "$RUNNER_TEMP/comeni-$VERSION" 900
+          tools/release_smoke.sh release/bundle "$VERSION" 900
 
   # Only now: the version tags, and the Release with its files and checksums.
   publish:

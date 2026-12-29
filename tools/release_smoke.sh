@@ -1,38 +1,56 @@
 #!/bin/sh
-# Install a release bundle from images already on this machine, wait until it is healthy, and
-# remove it again: the check a release runs before it publishes.
+# Install a release the way a person does, with its own install.sh, from images already on this
+# machine; wait until it is healthy; remove it again: the check a release runs before it publishes.
 #
-#     tools/release_smoke.sh <bundle-dir> [timeout-seconds]
+#     tools/release_smoke.sh <release-dir> <version> [timeout-seconds]
 #
-# The images named by the bundle's compose.yml at its COMENI_VERSION must already be here (built
-# and tagged locally, or pulled by digest and tagged by the release workflow): `comeni start`
-# starts with `--pull missing`, so nothing unpublished is fetched. It runs as its own Compose project on
-# its own port, in a temporary COMENI_HOME, and touches no other project's containers.
+# <release-dir> holds the files the release publishes: comeni-<version>.tar.gz and install.sh.
+# They are served from a temporary folder (COMENI_DOWNLOAD_BASE=file://...) with a SHA256SUMS
+# computed here, so the installer's download, checksum, unpacking and `comeni` command all run.
+# The images named by the bundle at that version must already be here (built and tagged locally,
+# or pulled by digest and tagged by the release workflow): `comeni start` pulls only what is
+# missing, so nothing unpublished is fetched. It runs as its own Compose project on its own port,
+# with a temporary home folder, and touches no other project's containers or the caller's files.
 set -eu
 
-[ $# -ge 1 ] || { echo "usage: $0 <bundle-dir> [timeout-seconds]" >&2; exit 2; }
-bundle=$(cd "$1" && pwd)
+[ $# -ge 2 ] || { echo "usage: $0 <release-dir> <version> [timeout-seconds]" >&2; exit 2; }
+release=$(cd "$1" && pwd)
+version=$2
 tools=$(cd "$(dirname "$0")" && pwd)
-timeout=${2:-600}
+timeout=${3:-600}
 port=${SMOKE_PORT:-18080}
+archive="comeni-$version.tar.gz"
+for file in "$archive" install.sh; do
+    [ -f "$release/$file" ] || { echo "smoke: $release has no $file" >&2; exit 2; }
+done
 work=$(mktemp -d)
-mkdir "$work/bundle"
-cp -R "$bundle/." "$work/bundle/"
+
+# A release as GitHub serves it: v<version>/<archive> and SHA256SUMS.
+mkdir -p "$work/served/v$version"
+cp "$release/$archive" "$work/served/v$version/"
+(cd "$work/served/v$version" && sha256sum "$archive" | sed "s|  |  bundle/|" >SHA256SUMS)
 
 export COMPOSE_PROJECT_NAME="comeni-smoke-$$"
 export WEB_HOST_PORT="$port" WEB_BIND_ADDRESS=127.0.0.1
-# Its own folder and its own remembered location: nothing written into the caller's home.
-export COMENI_HOME="$work/home" XDG_CONFIG_HOME="$work/config"
+export COMENI_DOWNLOAD_BASE="file://$work/served"
+# A temporary home: the installer's ~/.local/bin, startup-file line and remembered folder land
+# there, not in the caller's. Docker keeps reading the caller's context and credentials.
+export DOCKER_CONFIG="${DOCKER_CONFIG:-$HOME/.docker}"
+export HOME="$work/user" XDG_CONFIG_HOME="$work/user/.config" SHELL=/bin/sh
+unset COMENI_HOME COMENI_NO_MODIFY_PATH
+mkdir -p "$HOME"
+comeni="$HOME/comeni/comeni"
 
 # On any failure, say what each container did before it is removed: a smoke test that fails
 # without its logs cannot be fixed.
 cleanup() {
     status=$?
-    if [ "$status" -ne 0 ] && [ -f "$work/bundle/compose.yml" ]; then
+    if [ "$status" -ne 0 ] && [ -x "$comeni" ]; then
         echo "smoke: failed (exit $status); the containers and their last lines:" >&2
-        (cd "$work/bundle" && sh ./comeni status --all >&2 && sh ./comeni logs --tail 80 >&2) || true
+        "$comeni" status --all >&2 || true
+        "$comeni" logs --tail 80 >&2 || true
     fi
-    (cd "$work/bundle" && sh ./comeni stop --volumes --remove-orphans >/dev/null 2>&1) || true
+    [ ! -x "$comeni" ] || "$comeni" stop --volumes --remove-orphans >/dev/null 2>&1 || true
     rm -rf "$work" 2>/dev/null || true
     exit "$status"
 }
@@ -42,23 +60,26 @@ trap 'exit 130' INT TERM
 # Never run a bundle that names a volume or network outright: it would attach to whatever
 # project already owns that name (a developer's database volume, say) and `down --volumes`
 # would then try to remove it.
+mkdir "$work/inspect"
+tar -xzf "$release/$archive" -C "$work/inspect"
 if awk '/^[a-z]/ { section = $1 }
          (section == "volumes:" || section == "networks:") && /^    name: / { print; bad = 1 }
-         END { exit bad }' "$work/bundle/compose.yml"
+         END { exit bad }' "$work/inspect/comeni-$version/compose.yml"
 then :; else
     echo "smoke: refusing a bundle with fixed volume or network names (above)" >&2
-    trap - EXIT
-    rm -rf "$work"
     exit 2
 fi
 
-sh "$work/bundle/comeni" start
-cd "$work/bundle"
+# The one-line install, as the release notes give it, but fed from the file.
+sh "$release/install.sh" </dev/null
+[ -x "$HOME/.local/bin/comeni" ] || { echo "smoke: the installer wrote no comeni command" >&2; exit 1; }
+grep -q "^# Added by the Comeni installer" "$HOME/.profile" \
+    || { echo "smoke: the installer did not put comeni on the PATH" >&2; exit 1; }
 
 # Every running service is up, every service with a healthcheck reports healthy, and the API and
 # Wiener answer through the web front end's proxy.
 ready() {
-    sh ./comeni status --all --format json \
+    "$comeni" status --all --format json \
         | python3 "$tools/release_ready.py" >"$work/state" || return 1
     for path in / /api/health; do
         code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port$path" || true)
@@ -75,5 +96,5 @@ until ready; do
     fi
     sleep 5
 done
-echo "smoke: healthy on port $port"
-sh ./comeni status
+echo "smoke: installed by install.sh, healthy on port $port"
+"$comeni" status

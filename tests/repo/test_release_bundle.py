@@ -649,3 +649,19 @@ def test_uninstall_removes_the_command_and_deleting_data_removes_the_path_line(i
     assert gone.returncode == 0, gone.stderr
     assert MARKER not in (user / ".zshrc").read_text()
     assert 'export PATH="$HOME/.local/bin:$PATH"' not in (user / ".zshrc").read_text()
+
+
+def test_the_smoke_run_installs_with_the_release_installer(installable, release, tmp_path):
+    """The release check goes through install.sh, the way a person installs: download,
+    checksum, unpack, the comeni command, start. Against the stand-in Docker the services never
+    report healthy, so it stops at the deadline, after the install has run."""
+    _, env, log = installable
+    _, installer = release
+    done = subprocess.run(["sh", str(ROOT / "tools" / "release_smoke.sh"), str(installer.parent),
+                           VERSION, "0"], env=env, capture_output=True, text=True, timeout=120)
+    assert "Checked the download against the release's checksum" in done.stdout, done.stderr
+    assert f"Comeni {VERSION} is ready" in done.stdout
+    assert done.returncode == 1 and "not healthy" in done.stderr
+    assert any(" down" in f" {c}" and "--volumes" in c for c in log.read_text().splitlines()), \
+        "it removes what it started"
+    assert not (Path(env["HOME"]) / ".local").exists(), "nothing written into the caller's home"

@@ -95,8 +95,8 @@ Five jobs, in order. **check**: the gate, the wheels, the notes and the install 
 `comeni-web` for the browser app) built for `linux/amd64` and `linux/arm64`, each on its own native
 runner, with provenance and an SBOM, pushed by digest only. **manifest**: the two architectures
 joined into one index per image under a `candidate-<commit>` tag, signed keylessly with cosign.
-**smoke**: the bundle installed on exactly those digests (`tools/release_smoke.sh`), every
-service healthy. **publish**: only then the `<version>` and `latest` tags, and the GitHub
+**smoke**: the release installed by its own `install.sh` on exactly those digests
+(`tools/release_smoke.sh`, in a temporary home), every service healthy. **publish**: only then the `<version>` and `latest` tags, and the GitHub
 Release with the wheels, the bundle and `SHA256SUMS`. A failed release leaves at most a
 candidate tag, never a version tag.
 
