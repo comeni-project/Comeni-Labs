@@ -34,11 +34,14 @@ a step is wired. The agent's facts were recorded as the person's (`set_fact` ign
 become the model's. The verb refuses a starter, an unstamped record, a stale one and a hand-edited
 one.
 
-**Open for the operator: the app's Run lock.** It counts open settings only
-(`frontend/src/build/living/LivingHeader.tsx:73`), not open tools or facts, so the app lets a person
-run with an unknown strandedness. Either align it with `open_questions`, or keep the difference
-and say why. The gate plan does not change the lock itself; but because a tied or inapplicable
-optional setting is now an open setting, such a setting now locks Run.
+**Decided (2026-12-29, delegated by the operator): the Run lock follows `open_questions`.** Run
+stays locked while anything on that list is open (a tool, a setting, a wiring tie or a fact), not
+only settings. Running anyway turns each of those into a guess: a placeholder tool, or an unknown
+strandedness that reaches featureCounts as `-s 0` with nothing said. One owner also means the lock,
+the canvas, the drafts tally and the study's gate cannot disagree. Cost: a person answers every
+open question before running, which is what "Needs you" already asks. To implement: the API
+serves the open-question count with the draft and the header reads it, instead of counting open
+settings itself.
 
 **Why the gate is on the record and shared.** A flag on B's build alone would treat B differently
 from C, whose app build emits the first candidate wherever the model left a choice; every executed
