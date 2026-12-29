@@ -1,12 +1,12 @@
 # A fact the agent sets is the model's: plan outline
 
-> **Status:** outline from the review of `2026-12-29-b-abstains.md` (rounds 3–4). Needs the operator's approval of the decisions below, then a full plan.
+> **Status:** outline from the review of `2026-12-29-b-abstains.md` (rounds 3–4). The five decisions below were approved by the operator on 2026-12-29; the full plan comes next.
 
 **Goal:** A fact the builder agent sets is recorded, saved and rebuilt as the model's statement: never as the person's, never as a characteriser's read of the data.
 
 **Why:** today `set_fact` ignores the actor and stores `PERSON_SAID` (`mendel-api services/decisions.py:328-330`), so a model's guess reads as the person's statement in `pipeline.yml`, the canvas and the report. CLAUDE.md requires each AI choice to be visible as the AI's. The case-study protocol depends on it (status row 7, ML11).
 
-## Decisions (proposed; the operator confirms)
+## Decisions (approved 2026-12-29)
 
 1. **A new `ValueSource` member, `model_said`**, distinct from `model` (which every reader treats as the characteriser: `premises.py:52`, `materialise.py:271/822`, `pipeline.py` MD0225, the report's wording). Mappings stay one-to-one (`mendel_authoring/decisions.py` `_SOURCE`/`_ORIGIN`). `Measured.by` stays a contract id and is left unset; the agent's name is already in decision provenance. No routing on strings.
 2. **Schema 11 → 12**, with an upgrade step in the chain (`comeni_core/artifact/upgrade.py`): a v11 file has no `model_said`, so the step only bumps the version.
