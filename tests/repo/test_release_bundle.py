@@ -156,3 +156,11 @@ def test_install_refuses_a_relative_home(installable):
     assert not (copy / ".env").exists()
     calls = log.read_text().splitlines() if log.exists() else []
     assert not any(call.startswith("compose up") for call in calls)
+
+
+def test_the_smoke_script_is_executable_as_committed():
+    """The release workflow runs `tools/release_smoke.sh` directly: git must record it as
+    executable, or the smoke job fails with permission denied."""
+    done = subprocess.run(["git", "ls-files", "-s", "tools/release_smoke.sh"], cwd=ROOT,
+                          capture_output=True, text=True, check=True)
+    assert done.stdout.startswith("100755 "), done.stdout
