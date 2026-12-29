@@ -146,3 +146,17 @@ def test_only_the_jobs_that_need_it_may_write():
     assert writers == {"images", "manifest", "publish"}
     assert jobs["publish"]["permissions"]["contents"] == "write"
     assert "id-token" not in jobs["images"]["permissions"]
+
+
+def test_the_web_app_installs_on_every_architecture_the_release_builds():
+    """A native binary pinned for one platform (npm/cli#4828's workaround) must be optional:
+    a required x64 package makes `npm ci` refuse on the arm64 runner, and the release stops."""
+    import json
+    import re
+
+    manifest = json.loads((ROOT / "frontend" / "package.json").read_text())
+    platform = re.compile(r"-(linux|darwin|win32|freebsd)-(x64|arm64|ia32|arm)\b")
+    required = {**manifest.get("dependencies", {}), **manifest.get("devDependencies", {})}
+    assert required
+    pinned = sorted(name for name in required if platform.search(name))
+    assert not pinned, f"platform-only packages must be optionalDependencies: {pinned}"
