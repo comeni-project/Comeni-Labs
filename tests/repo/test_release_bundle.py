@@ -1,0 +1,155 @@
+"""The install bundle a release attaches: generated from the Compose files, complete on its own."""
+
+import os
+import shutil
+import subprocess
+import sys
+
+import pytest
+import yaml
+from support.paths import ROOT
+
+sys.path.insert(0, str(ROOT / "tools"))
+import release_bundle  # noqa: E402
+
+VERSION = "9.9.9"
+
+
+@pytest.fixture(scope="module")
+def config():
+    if shutil.which("docker") is None:
+        pytest.fail("the bundle is generated with `docker compose config`")
+    return release_bundle.production_config()
+
+
+@pytest.fixture(scope="module")
+def bundle(config, tmp_path_factory):
+    return release_bundle.write(VERSION, tmp_path_factory.mktemp("dist"), config)
+
+
+@pytest.fixture(scope="module")
+def compose(bundle):
+    return yaml.safe_load((bundle / "compose.yml").read_text())
+
+
+def test_every_production_service_is_in_the_bundle_or_left_out_with_a_reason(config, compose):
+    expected = set(config["services"]) - set(release_bundle.DEV_ONLY)
+    assert expected and set(compose["services"]) == expected
+    assert all(release_bundle.DEV_ONLY.values())
+
+
+def test_nothing_is_built_and_nothing_is_named(compose):
+    for name, service in compose["services"].items():
+        assert "build" not in service, name
+        assert "container_name" not in service, name
+
+
+def test_the_built_services_run_the_published_images_at_this_version(config, compose):
+    built = [n for n, s in config["services"].items()
+             if "build" in s and n not in release_bundle.DEV_ONLY]
+    assert built
+    for name in built:
+        image = compose["services"][name]["image"]
+        repo = release_bundle.WEB_IMAGE if name == "web" else release_bundle.PYTHON_IMAGE
+        assert image == f"{repo}:${{COMENI_VERSION}}", name
+
+
+def test_the_bundle_mounts_nothing_from_a_checkout(bundle, compose):
+    seen = 0
+    for name, service in compose["services"].items():
+        for volume in service.get("volumes", []):
+            if volume.get("type") != "bind":
+                continue
+            seen += 1
+            source = volume["source"]
+            if source.startswith("./"):
+                assert (bundle / source).exists(), f"{name} mounts {source}, not in the bundle"
+            else:
+                assert source == "/var/run/docker.sock" or source.startswith("${COMENI_"), \
+                    f"{name} mounts {source}"
+    assert seen
+
+
+def test_run_folders_and_data_roots_are_the_same_path_inside_and_outside(compose):
+    """Wiener starts each step as a sibling container through the host's Docker."""
+    worker = compose["services"]["wiener-worker"]
+    same = [v for v in worker["volumes"] if v["source"].startswith("${COMENI_")]
+    assert len(same) >= 3
+    for volume in same:
+        assert volume["source"] == volume["target"]
+        assert volume["type"] == "bind", "a host folder, not a named volume"
+
+
+def test_every_required_secret_is_left_empty_for_install_to_fill(bundle, compose):
+    required = release_bundle.required(compose["services"])
+    assert "POSTGRES_ADMIN_PASSWORD" in required and "WIENER_API_TOKEN" in required
+    example = (bundle / ".env.example").read_text().splitlines()
+    for name in required:
+        assert f"{name}=" in example, name
+    assert " ".join(required) in (bundle / "install.sh").read_text()
+
+
+def test_the_bundle_is_a_valid_compose_project(bundle):
+    env = (bundle / ".env.example").read_text().replace("COMENI_HOME=", "COMENI_HOME=/tmp/x")
+    for name in release_bundle.required(yaml.safe_load((bundle / "compose.yml").read_text())
+                                        ["services"]):
+        env = env.replace(f"{name}=\n", f"{name}=s3cret\n")
+    (bundle / ".env").write_text(env)
+    try:
+        done = subprocess.run(["docker", "compose", "config", "--quiet"], cwd=bundle,
+                              capture_output=True, text=True)
+    finally:
+        (bundle / ".env").unlink()
+    assert done.returncode == 0, done.stderr
+
+
+# ── install.sh, against a stand-in docker that records what it was asked ──────────────────
+
+
+@pytest.fixture
+def installable(bundle, tmp_path):
+    copy = tmp_path / "bundle"
+    shutil.copytree(bundle, copy)
+    fake = tmp_path / "bin"
+    fake.mkdir()
+    log = tmp_path / "docker.log"
+    (fake / "docker").write_text(f'#!/bin/sh\necho "$@" >> {log}\n')
+    (fake / "docker").chmod(0o755)
+    env = {**os.environ, "PATH": f"{fake}:{os.environ['PATH']}"}
+    env.pop("COMENI_HOME", None)
+    return copy, env, log
+
+
+def _install(copy, env, **extra):
+    return subprocess.run(["sh", str(copy / "install.sh")], cwd=copy, env={**env, **extra},
+                          capture_output=True, text=True)
+
+
+def test_install_writes_env_once_makes_the_folders_and_starts(installable, tmp_path):
+    copy, env, log = installable
+    home = tmp_path / "home"
+    done = _install(copy, env, COMENI_HOME=str(home))
+    assert done.returncode == 0, done.stderr
+    written = (copy / ".env").read_text()
+    assert f"COMENI_HOME={home}" in written
+    assert f"DOCKER_UID={os.getuid()}" in written
+    for line in written.splitlines():
+        if line.startswith(("POSTGRES_ADMIN_PASSWORD=", "WIENER_API_TOKEN=")):
+            assert len(line.split("=", 1)[1]) >= 32, line
+    assert (home / "wiener" / "work").is_dir() and (home / "workspace").is_dir()
+    assert log.read_text().splitlines()[-1] == "compose up -d --pull missing"
+    assert oct(os.stat(copy / ".env").st_mode)[-3:] == "600"
+
+    again = _install(copy, env, COMENI_HOME="/elsewhere")
+    assert again.returncode == 0, again.stderr
+    assert (copy / ".env").read_text() == written, "a second run must not rewrite .env"
+
+
+def test_install_refuses_a_relative_home(installable):
+    copy, env, log = installable
+    done = _install(copy, env, COMENI_HOME="relative/path")
+    assert done.returncode == 2
+    assert "absolute" in done.stderr
+    assert not (copy / ".env").exists()
+    calls = log.read_text().splitlines() if log.exists() else []
+    assert not any(call.startswith("compose up") for call in calls)

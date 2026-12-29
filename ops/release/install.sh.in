@@ -1,0 +1,61 @@
+#!/bin/sh
+# Install or start Comeni from this bundle: ./install.sh
+#
+# The first run writes .env from .env.example (your user's ids, the Docker socket's group, and a
+# fresh random value for every required secret), makes the folders under COMENI_HOME, then pulls
+# the images and starts the services. Later runs keep .env as it is and only pull and start.
+#
+# Choose where Comeni keeps its files before the first run, if not ./data:
+#     COMENI_HOME=/srv/comeni ./install.sh
+set -eu
+cd "$(dirname "$0")"
+
+say() { printf '%s\n' "$*"; }
+fail() { say "install.sh: $*" >&2; exit 2; }
+
+command -v docker >/dev/null 2>&1 || fail "Docker is not installed."
+docker compose version >/dev/null 2>&1 || fail "Docker Compose v2 is not installed (docker compose)."
+
+random() { od -An -N24 -tx1 /dev/urandom | tr -d ' \n'; }
+socket_group() {
+    stat -c %g /var/run/docker.sock 2>/dev/null || stat -f %g /var/run/docker.sock 2>/dev/null || echo 0
+}
+setting() { sed -n "s/^$1=//p" .env | tail -n 1; }
+
+if [ ! -f .env ]; then
+    home="${COMENI_HOME:-$PWD/data}"
+    case "$home" in
+        /*) ;;
+        *) fail "COMENI_HOME must be an absolute path (got $home): run containers mount it at the same path." ;;
+    esac
+    cp .env.example .env.new
+    sed -i.bak -e "s|^COMENI_HOME=.*|COMENI_HOME=$home|" \
+        -e "s|^DOCKER_UID=.*|DOCKER_UID=$(id -u)|" \
+        -e "s|^DOCKER_GID=.*|DOCKER_GID=$(id -g)|" \
+        -e "s|^DOCKER_GID_SOCK=.*|DOCKER_GID_SOCK=$(socket_group)|" .env.new
+    for name in @SECRETS@; do
+        if grep -q "^$name=$" .env.new; then
+            sed -i.bak "s|^$name=$|$name=$(random)|" .env.new
+        fi
+    done
+    rm -f .env.new.bak
+    chmod 600 .env.new
+    mv .env.new .env
+    say "Wrote .env (keep it: it holds this install's passwords and tokens)."
+fi
+
+home="$(setting COMENI_HOME)"
+case "$home" in
+    /*) ;;
+    *) fail "COMENI_HOME in .env must be an absolute path (got '$home')." ;;
+esac
+for folder in @FOLDERS@; do
+    mkdir -p "$home/$folder"
+done
+
+# Pulls each image this release names when it is not here yet, then starts: an upgrade names new
+# tags, so it pulls; a tag is never re-published, so nothing is pulled twice.
+docker compose up -d --pull missing
+port="$(setting WEB_HOST_PORT)"
+say "Comeni is starting: http://localhost:${port:-80}/"
+say "Its files are in $home. Stop it with: docker compose down"

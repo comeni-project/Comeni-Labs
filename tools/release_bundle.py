@@ -1,0 +1,209 @@
+"""Write a release's install bundle: a Compose file that only pulls, its `.env.example`, and an
+install script, generated from the development and production Compose files.
+
+    python3 tools/release_bundle.py --version 0.0.8 --out dist/
+
+writes `dist/comeni-0.0.8/` and `dist/comeni-0.0.8.tar.gz`. The bundle is generated, never kept by
+hand, so it cannot drift from `docker-compose.yml` and `ops/compose/prod.yml`:
+
+- each service built from source runs a published image instead, pinned by `COMENI_VERSION`;
+- container names are left to Compose, so a bundle never collides with another stack;
+- the folders a checkout keeps under `.run/` and `workspace/` live under one absolute folder,
+  `COMENI_HOME`, which is also where the paths that must be identical inside and outside the
+  containers go (Wiener's run folders, the data and reference roots);
+- the registry folder is a named volume, which Docker fills from the image on first start;
+- the `ops/` files those services mount are copied into the bundle;
+- services that only make sense beside a checkout are left out, each with its reason.
+"""
+
+import argparse
+import json
+import re
+import shutil
+import subprocess
+import sys
+import tarfile
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+from dev_services import STATE_PATHS  # noqa: E402
+
+PYTHON_IMAGE = "ghcr.io/comeni-project/comeni"
+WEB_IMAGE = "ghcr.io/comeni-project/comeni-web"
+WEB_DOCKERFILE = "frontend/Dockerfile"
+
+DEV_ONLY = {
+    "wiki": "serves the checkout's docs/ folder, which a release does not carry",
+}
+"""Services left out of the bundle, and why."""
+
+REGISTRY_VOLUME = "comeni-registry"
+"""The registry the image carries, copied into this volume on first start: the fallback when no
+signed registry release has been fetched yet (production follows releases into `registries`)."""
+
+COMPOSE_FILES = ("docker-compose.yml", "ops/compose/prod.yml")
+
+
+class BundleError(ValueError):
+    """The Compose files mount something a bundle cannot carry."""
+
+
+def production_config(root: Path = ROOT) -> dict:
+    """The production configuration as Compose sees it, with variables and relative paths kept."""
+    args = ["docker", "compose"]
+    for name in COMPOSE_FILES:
+        args += ["-f", str(root / name)]
+    args += ["config", "--no-interpolate", "--no-path-resolution", "--format", "json"]
+    done = subprocess.run(args, cwd=root, capture_output=True, text=True, check=True)
+    return json.loads(done.stdout)
+
+
+def _home(text: str) -> str:
+    """A checkout's state paths, moved under `COMENI_HOME`."""
+    text = text.replace("${PWD}/.run/", "${COMENI_HOME}/").replace("${PWD}/.run", "${COMENI_HOME}")
+    return text
+
+
+def _home_source(source: str) -> str | None:
+    for prefix, under in (("./.run/", ""), (".run/", ""), ("./workspace", "workspace"),
+                          ("workspace", "workspace")):
+        if source == prefix.rstrip("/") or source.startswith(prefix):
+            rest = source[len(prefix):].lstrip("/")
+            return "${COMENI_HOME}/" + "/".join(p for p in (under, rest) if p)
+    return None
+
+
+def bundle_services(config: dict) -> tuple[dict, set[str]]:
+    """The bundle's services and the `ops/` files they mount."""
+    services, ops = {}, set()
+    for name, service in sorted(config["services"].items()):
+        if name in DEV_ONLY:
+            continue
+        service = json.loads(_home(json.dumps(service)))
+        service.pop("container_name", None)
+        build = service.pop("build", None)
+        if build is not None:
+            web = build.get("dockerfile") == WEB_DOCKERFILE
+            service["image"] = f"{WEB_IMAGE if web else PYTHON_IMAGE}:${{COMENI_VERSION}}"
+        for volume in service.get("volumes", []):
+            source = volume.get("source", "")
+            if source.startswith("${COMENI_"):
+                # A path built from a variable reads to Compose as a volume name; it is a folder
+                # on the host, at the same path inside (sibling run containers mount it too).
+                volume["type"] = "bind"
+                volume.pop("volume", None)
+                continue
+            if volume.get("type") != "bind":
+                continue
+            if volume.get("target") == "/app/registry":
+                volume.update(type="volume", source=REGISTRY_VOLUME)
+                volume.pop("bind", None)
+                continue
+            moved = _home_source(source)
+            if moved is not None:
+                volume["source"] = moved
+            elif source.startswith(("./ops/", "ops/")):
+                ops.add(source.removeprefix("./"))
+                volume["source"] = "./" + source.removeprefix("./")
+            elif source in ("/var/run/docker.sock",) or source.startswith("${COMENI_"):
+                pass
+            else:
+                raise BundleError(f"{name} mounts {source}, which a release bundle cannot carry")
+        services[name] = service
+    return services, ops
+
+
+def _variables(services: dict) -> dict[str, str]:
+    """Every variable the bundle reads, with its default ('' when required or empty)."""
+    found: dict[str, str] = {}
+    for match in re.finditer(r"\$\{([A-Z0-9_]+)(?::?([-?+])([^}]*))?\}", json.dumps(services)):
+        name, kind, value = match.group(1), match.group(2), match.group(3) or ""
+        default = value if kind == "-" and "${" not in value else ""
+        found.setdefault(name, default)
+    return dict(sorted(found.items()))
+
+
+def required(services: dict) -> list[str]:
+    """The variables production refuses to start without (`${VAR:?...}`): the passwords and
+    tokens `install.sh` fills with fresh random values. Derived, so a new one cannot be missed."""
+    return sorted(set(re.findall(r"\$\{([A-Z0-9_]+):\?", json.dumps(services))))
+
+ASKED = {
+    "COMENI_VERSION": "the release these images come from",
+    "COMENI_HOME": "an absolute folder that holds every file Comeni writes (install.sh fills it)",
+    "DOCKER_UID": "the user the services run as (install.sh fills it with yours)",
+    "DOCKER_GID": "that user's group (install.sh fills it)",
+    "DOCKER_GID_SOCK": "the group that owns /var/run/docker.sock (install.sh fills it)",
+}
+
+
+def env_example(services: dict, version: str) -> str:
+    lines = ["# Comeni settings for this install. install.sh writes .env from this file once and",
+             "# never overwrites it.", ""]
+    secrets = set(required(services))
+    for name, default in _variables(services).items():
+        if name in ASKED:
+            lines.append(f"# {ASKED[name]}")
+        if name in secrets:
+            lines.append("# required: install.sh fills it with a random value")
+            default = ""
+        if name == "COMENI_VERSION":
+            default = version
+        lines.append(f"{name}={default}")
+    return "\n".join(lines) + "\n"
+
+
+def install_script(services: dict) -> str:
+    template = (ROOT / "ops/release/install.sh.in").read_text()
+    folders = sorted({_home_source(p).removeprefix("${COMENI_HOME}/") for p in STATE_PATHS})
+    secrets = required(services)
+    return (template.replace("@FOLDERS@", " ".join(folders))
+            .replace("@SECRETS@", " ".join(secrets)))
+
+
+def write(version: str, out: Path, config: dict | None = None) -> Path:
+    config = config if config is not None else production_config()
+    services, ops = bundle_services(config)
+    target = out / f"comeni-{version}"
+    if target.exists():
+        shutil.rmtree(target)
+    target.mkdir(parents=True)
+    compose = {"name": "comeni", "services": services,
+               "volumes": {**config.get("volumes", {}), REGISTRY_VOLUME: {}}}
+    if config.get("networks"):
+        compose["networks"] = config["networks"]
+    header = (f"# Comeni {version}: generated by tools/release_bundle.py from docker-compose.yml\n"
+              "# and ops/compose/prod.yml. Do not edit; change those and regenerate.\n")
+    (target / "compose.yml").write_text(header + yaml.safe_dump(compose, sort_keys=False))
+    (target / ".env.example").write_text(env_example(services, version))
+    script = target / "install.sh"
+    script.write_text(install_script(services))
+    script.chmod(0o755)
+    (target / "README.md").write_text(
+        (ROOT / "ops/release/README.md.in").read_text().replace("@VERSION@", version))
+    for path in sorted(ops):
+        (target / path).parent.mkdir(parents=True, exist_ok=True)
+        if (ROOT / path).is_dir():
+            shutil.copytree(ROOT / path, target / path)
+        else:
+            shutil.copy2(ROOT / path, target / path)
+    archive = out / f"comeni-{version}.tar.gz"
+    with tarfile.open(archive, "w:gz") as tar:
+        tar.add(target, arcname=target.name)
+    return target
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--version", required=True)
+    parser.add_argument("--out", type=Path, default=ROOT / "dist")
+    args = parser.parse_args()
+    print(write(args.version, args.out))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

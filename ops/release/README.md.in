@@ -1,0 +1,39 @@
+# Comeni @VERSION@
+
+Run Comeni from published images: nothing is built on this machine.
+
+**Needs:** Linux or macOS with Docker Engine 24+ and Docker Compose v2.24.4+, about 8 GB of
+memory, and internet access for the first pull.
+
+## Install
+
+```sh
+./install.sh                          # files go in ./data
+COMENI_HOME=/srv/comeni ./install.sh  # or choose an absolute folder
+```
+
+Then open <http://localhost/> (or the `WEB_HOST_PORT` set in `.env`).
+
+`install.sh` writes `.env` once: your user's ids, the Docker socket's group, and random passwords
+and tokens. It never overwrites it. Every file Comeni writes is under `COMENI_HOME`; the database
+is in the Docker volume `comeni_comeni-pg`.
+
+## Upgrade
+
+1. Back up: `docker compose exec postgres pg_dumpall -U comeni_admin > backup.sql`.
+2. Download the new release's bundle, copy your `.env` into it, and set `COMENI_VERSION`.
+3. `./install.sh` (it pulls the new images; the API migrates the database as it starts).
+
+## Check what you are running
+
+The images are signed by the release workflow. With [cosign](https://docs.sigstore.dev/):
+
+```sh
+cosign verify ghcr.io/comeni-project/comeni:@VERSION@ \
+  --certificate-identity-regexp '^https://github.com/comeni-project/Comeni-Labs/' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+## Stop
+
+`docker compose down` stops Comeni and keeps its files and database.

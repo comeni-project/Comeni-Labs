@@ -75,6 +75,13 @@ def prepare_docker_group(root: Path) -> None:
                      f"DOCKER_GID_SOCK={socket.stat().st_gid}\n")
 
 
+STATE_PATHS = (".run/wiener/artifacts", ".run/wiener/work", ".run/drafts", ".run/forge",
+               ".run/data", ".run/references", ".run/registries", ".run/chatgpt", "workspace")
+"""The host folders the stack writes to, relative to the checkout: made before Compose mounts them,
+so that Docker does not make them as root. A release bundle makes the same folders under
+`COMENI_HOME` (`tools/release_bundle.py`)."""
+
+
 def prepare(root: Path) -> None:
     """Create host-owned runtime paths and a writable registry, retaining existing data."""
     env = root / ".env"
@@ -89,8 +96,7 @@ def prepare(root: Path) -> None:
     # `.run/data` is the default data root (COMENI_DATA_ROOT), and `.run/references` the default
     # reference folder (COMENI_REFERENCE_ROOT): made here, so that Docker does not make them as
     # root when it mounts them.
-    for path in [".run/wiener/artifacts", ".run/wiener/work", ".run/drafts", ".run/forge",
-                 ".run/data", ".run/references", ".run/registries", ".run/chatgpt", "workspace"]:
+    for path in STATE_PATHS:
         (root / path).mkdir(parents=True, exist_ok=True)
     if not os.access(root / ".run/chatgpt", os.W_OK):
         raise RuntimeError(
