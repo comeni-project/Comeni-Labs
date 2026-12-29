@@ -200,7 +200,8 @@ def test_a_password_a_later_release_needs_is_added(installable):
     settings.write_text("\n".join(line for line in settings.read_text().splitlines()
                                   if not line.startswith("WIENER_API_TOKEN=")) + "\n")
     assert _comeni(copy, env, "start").returncode == 0
-    [token] = [line for line in settings.read_text().splitlines() if line.startswith("WIENER_API_TOKEN=")]
+    [token] = [line for line in settings.read_text().splitlines()
+               if line.startswith("WIENER_API_TOKEN=")]
     assert len(token.split("=", 1)[1]) >= 32
 
 
