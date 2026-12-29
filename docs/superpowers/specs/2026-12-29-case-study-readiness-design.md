@@ -101,8 +101,10 @@ Contract defaults stay too: they are the tool's own defaults, which every condit
 
 **The gate sees as much under A as under C.** Under `ModelDecides` the rules that decide are
 emptied, so the tie and inapplicable-rule marks of § 1 never arise. Instead, any setting a rule row
-targets that the model did not pin is recorded open (the same mark as an inapplicable rule, naming
-the rule), so a choice C would be gated on cannot slip through A as the tool's default.
+targets that the model did not pin is recorded open with its own **unpinned** mark (naming the
+rule, and distinct from the "rule cannot apply: fact unknown" mark), so a choice C would be gated on
+cannot slip through A as the tool's default, and graders can tell A's omission (status OMITTED)
+from a genuinely missing premise (status UNRESOLVED_EVIDENCE).
 
 **The authority is recorded.** The pipeline records which authority built it (`RulesDecide` or
 `ModelDecides`) in its settings, and the freeze records it per run. Replay, `upgrade`, the study's
