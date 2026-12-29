@@ -15,10 +15,11 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 ## [Unreleased]
 
-**Install from a release, with nothing to build.** Each release publishes two signed images for
-`linux/amd64` and `linux/arm64` (`ghcr.io/comeni-project/comeni` for every Python service,
-`comeni-web` for the browser app) and an install bundle: download `comeni-<version>.tar.gz` and
-run `./comeni start`.
+**Install from a release, with nothing to build:**
+`curl -fsSL https://github.com/comeni-project/Comeni-Labs/releases/latest/download/install.sh | sh`.
+Each release publishes two signed images for `linux/amd64` and `linux/arm64`
+(`ghcr.io/comeni-project/comeni` for every Python service, `comeni-web` for the browser app), an
+install bundle and the installer; then `comeni start`, `stop`, `backup`, `doctor` and the rest.
 
 ### Release
 
@@ -28,8 +29,15 @@ run `./comeni start`.
 - The bundle (`compose.yml`, `settings.example`, the `comeni` script, `README.md`) is generated
   from the Compose files by `tools/release_bundle.py`. `./comeni start | stop | status | logs`:
   every file Comeni keeps, its generated settings and passwords included, is in one folder
-  (`~/comeni` by default, remembered), so an upgrade is the new release's `./comeni start`. It
-  checks the machine first and explains each problem it finds.
+  (`~/comeni` by default, remembered), so an upgrade is the new release's `./comeni start`, which
+  backs the database up first; an older release is refused on a newer database. It checks the
+  machine (Docker, Compose, memory, disk, architecture, Windows) and explains each problem it
+  finds; `--data` points it at a lab's data; it listens on this machine only unless `--share`;
+  `backup`, `doctor` (a report without passwords), `cleanup` and `uninstall` (keeps the data
+  unless DELETE is typed). Logs are rotated; rootless Docker's socket is found.
+- `install.sh`, attached to each release: downloads the bundle, checks it against `SHA256SUMS`,
+  unpacks it into `~/comeni/releases`, puts `comeni` on the PATH and starts it. One function called
+  on its last line, so a download cut short runs nothing.
 - The Python image runs under any user id (Nextflow's cache is no longer owned by a build-time
   uid; `RUNTIME_UID`/`RUNTIME_GID` are gone), and both images carry OCI labels.
 - **The image is about a third smaller** (1.94 GB → 1.21 GB unpacked; about 0.3 GB to download,

@@ -105,11 +105,11 @@ jobs:
 
           ## Install
 
-          Download \`comeni-$version.tar.gz\` below, then:
-
           \`\`\`sh
-          tar -xzf comeni-$version.tar.gz && cd comeni-$version && ./comeni start
+          curl -fsSL https://github.com/comeni-project/Comeni-Labs/releases/download/v$version/install.sh | sh
           \`\`\`
+
+          Or download \`comeni-$version.tar.gz\` below and run \`./comeni start\` inside it.
 
           The images are \`ghcr.io/comeni-project/comeni:$version\` and
           \`ghcr.io/comeni-project/comeni-web:$version\` (linux/amd64 and linux/arm64), signed by
@@ -131,6 +131,7 @@ jobs:
             dist/*
             NOTES.md
             bundle/comeni-*.tar.gz
+            bundle/install.sh
           if-no-files-found: error
 
   # Each image, each architecture, on its own native runner (arm64 runners are free for public
@@ -301,7 +302,7 @@ jobs:
           VERSION: ${{ needs.check.outputs.version }}
         run: |
           cd release
-          files="dist/* bundle/comeni-$VERSION.tar.gz"
+          files="dist/* bundle/comeni-$VERSION.tar.gz bundle/install.sh"
           sha256sum $files > SHA256SUMS
           gh release create "${GITHUB_REF_NAME}" $files SHA256SUMS \
             --repo "${GITHUB_REPOSITORY}" \

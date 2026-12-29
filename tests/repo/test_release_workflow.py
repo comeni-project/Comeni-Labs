@@ -127,6 +127,7 @@ def test_nothing_is_published_before_the_bundle_installs_on_those_images():
     assert "tools/release_smoke.sh" in smoke and "@$(cat index/" in smoke
     publish = " ".join(s.get("run", "") for s in jobs["publish"]["steps"])
     assert "gh release create" in publish and "SHA256SUMS" in publish
+    assert "bundle/install.sh" in publish, "the one-line installer is a release file"
     assert "imagetools create" in publish
 
 

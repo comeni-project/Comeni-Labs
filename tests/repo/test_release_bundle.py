@@ -498,3 +498,87 @@ def test_deleting_the_data_needs_the_word_typed(installable):
                           env=env, input="DELETE\n", capture_output=True, text=True)
     assert done.returncode == 0, done.stderr
     assert not (Path(env["HOME"]) / "comeni").exists()
+
+
+# ── the one-line installer: curl -fsSL …/releases/latest/download/install.sh | sh ─────────
+
+
+@pytest.fixture
+def release(bundle, tmp_path):
+    """A release as GitHub serves it, in a folder: v<version>/comeni-<version>.tar.gz and
+    SHA256SUMS, plus the installer the release attaches."""
+    import hashlib
+    import tarfile
+
+    served = tmp_path / "served" / f"v{VERSION}"
+    served.mkdir(parents=True)
+    archive = served / f"comeni-{VERSION}.tar.gz"
+    with tarfile.open(archive, "w:gz") as tar:
+        tar.add(bundle, arcname=bundle.name)
+    digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+    (served / "SHA256SUMS").write_text(f"{digest}  bundle/comeni-{VERSION}.tar.gz\n")
+    installer = bundle.parent / "install.sh"
+    assert installer.is_file(), "the release's installer is generated beside the bundle"
+    return served.parent, installer
+
+
+def _run_installer(installer, env, base, *args, script=None):
+    script = script if script is not None else installer.read_text()
+    return subprocess.run(["sh", "-s", "--", *args], input=script, text=True,
+                          capture_output=True, env={**env, "COMENI_DOWNLOAD_BASE": f"file://{base}"})
+
+
+def test_the_installer_installs_and_starts(installable, release):
+    _, env, log = installable
+    base, installer = release
+    local_bin = Path(env["HOME"]) / ".local" / "bin"
+    local_bin.mkdir(parents=True)
+    env = {**env, "PATH": f"{local_bin}:{env['PATH']}"}
+    done = _run_installer(installer, env, base)
+    assert done.returncode == 0, done.stderr
+    home = Path(env["HOME"]) / "comeni"
+    assert (home / "releases" / f"comeni-{VERSION}" / "comeni").is_file()
+    assert (local_bin / "comeni").is_file(), "a `comeni` command on the PATH"
+    assert any(" up " in f" {c} " for c in log.read_text().splitlines())
+    assert "comeni stop" in done.stdout and "./comeni" not in done.stdout
+
+
+def test_the_installer_passes_start_options_through(installable, release, tmp_path):
+    _, env, _ = installable
+    base, installer = release
+    data = tmp_path / "sequencing"
+    data.mkdir()
+    done = _run_installer(installer, env, base, "--data", str(data), "--port", "8080")
+    assert done.returncode == 0, done.stderr
+    assert _settings(env)["COMENI_DATA_ROOT"] == str(data)
+    assert "http://localhost:8080/" in done.stdout
+
+
+def test_a_download_that_does_not_match_its_checksum_is_refused(installable, release):
+    _, env, log = installable
+    base, installer = release
+    sums = base / f"v{VERSION}" / "SHA256SUMS"
+    sums.write_text("0" * 64 + f"  bundle/comeni-{VERSION}.tar.gz\n")
+    done = _run_installer(installer, env, base)
+    assert done.returncode != 0 and "checksum" in done.stderr.lower()
+    assert not (Path(env["HOME"]) / "comeni" / "releases").exists()
+    assert not log.exists() or " up " not in log.read_text()
+
+
+def test_a_half_downloaded_installer_runs_nothing(installable, release):
+    """The body is one function called on the last line: a cut-off download defines nothing
+    whole and calls nothing."""
+    _, env, log = installable
+    base, installer = release
+    text = installer.read_text()
+    done = _run_installer(installer, env, base, script=text[: len(text) // 2])
+    assert not (Path(env["HOME"]) / "comeni").exists()
+    assert not log.exists()
+
+
+def test_the_installer_installs_a_chosen_version(installable, release):
+    _, env, _ = installable
+    base, installer = release
+    done = _run_installer(installer, env, base, "--version", "8.8.8")
+    assert done.returncode != 0
+    assert "8.8.8" in done.stderr

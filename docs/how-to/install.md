@@ -7,29 +7,29 @@ description: Bring up the alpha stack and open Comeni Labs in the browser.
 
 ## From a release (nothing to build)
 
-Each [release](https://github.com/comeni-project/Comeni-Labs/releases) carries an install
-bundle, `comeni-<version>.tar.gz`, and two published images (`linux/amd64` and `linux/arm64`).
-You need Docker Engine 24+ with Docker Compose v2.24.4+:
+One command, on Linux or macOS (Windows: inside WSL) with Docker Engine 24+ and Docker Compose
+v2.24.4+:
 
 ```bash
-tar -xzf comeni-<version>.tar.gz
-cd comeni-<version>
-./comeni start
+curl -fsSL https://github.com/comeni-project/Comeni-Labs/releases/latest/download/install.sh | sh
 ```
 
-It checks the machine, prepares Comeni's folder (`~/comeni`, or `COMENI_HOME` chosen the first
-time), downloads the images, starts everything, waits until it is ready, and gives the address
-to open. Afterwards `./comeni start`, `stop`, `status` and `logs` are all a person needs. The
-folder holds the analyses and runs and a generated `settings.env` (passwords included) that
-nobody needs to open; an upgrade is the new release's `./comeni start`, which reuses it. The
-bundle's `README.md` says how to verify the images' signatures. The bundle runs the production
-configuration: registry code must be signed, and nothing but the web port is published.
+To read the installer first: download it, read it, then run `sh install.sh`. Options go after
+`sh -s --`, for example `… | sh -s -- --data /path/to/sequencing`. The installer downloads the
+release's bundle, checks it against the release's `SHA256SUMS`, unpacks it into `~/comeni`, puts a
+`comeni` command on the PATH, and runs `comeni start`: that checks the machine, downloads the
+images (about 0.5 GB the first time), starts everything, waits until it is ready and gives the
+address to open. Afterwards `comeni start`, `stop`, `status`, `logs`, `backup`, `doctor`,
+`cleanup` and `uninstall` are all a person needs; the bundle's README lists them. Without the
+installer, download `comeni-<version>.tar.gz` from the release and run `./comeni start` inside it.
 
-A release install browses the registry, builds and runs pipelines and their tests, but has **no
-forge**: importing tools and committing to a registry need git, which the release image leaves out
-to stay small. Use a source install for the forge; switched on in a release install
-(`COMENI_FORGE=on`), it stays off and the log says why. The first install downloads about 0.5 GB
-of images; an upgrade downloads only the layers that changed.
+Everything Comeni keeps is in that one folder (`~/comeni`, or `COMENI_HOME` chosen the first time),
+its generated settings and passwords included, so an upgrade is the next release's
+`comeni start`, which backs up the database first. Comeni listens on this machine only unless
+started with `--share`: it has no accounts yet, and its analyses run Docker on the machine. The
+release runs the production configuration: registry code must be signed. It has **no forge**:
+importing tools and committing to a registry need git, which the release image leaves out to stay
+small; use a source install for the forge. Not supported: Podman, and Windows outside WSL.
 
 ## From source (development)
 
