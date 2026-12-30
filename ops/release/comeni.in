@@ -271,9 +271,11 @@ start() {
         say "Shared: anyone who can reach this machine can use it ($(addresses))."
         say "Keep it to this machine: $ME start --private"
     fi
-    printf '\n    Next: add a model in Comeni under Settings %s Models\n' "$ARROW"
-    say "Stop: $ME stop    Start again: $ME start"
-    say "Remove: $ME uninstall    Help: $ME help"
+    printf '\n    Next: add a model in Comeni under Settings %s Models\n\n' "$ARROW"
+    say "Start again:  $ME start"
+    say "Stop:         $ME stop"
+    say "Remove:       $ME uninstall"
+    say "Help:         $ME help"
 }
 
 addresses() {
