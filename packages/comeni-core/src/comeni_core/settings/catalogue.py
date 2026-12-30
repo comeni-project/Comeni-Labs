@@ -150,8 +150,8 @@ DEFAULT_MODEL = Setting.model(
     key="models.default",
     label="Default model",
     help=(
-        "The model every purpose uses unless it names its own. COMENI_AI_MODEL in .env sets "
-        "it, through the From .env connection."
+        "The model every purpose uses unless it names its own. Choose it here; an install set up "
+        "with COMENI_AI_MODEL shows that model through its own connection."
     ),
     of="models.connections",
     env="COMENI_AI_MODEL",
@@ -216,7 +216,7 @@ def _reported(key: str, label: str, help: str, why: ReadOnlyHere = RO) -> Settin
 REGISTRY_ROOT = _reported(
     "registry.root",
     "Registry",
-    "The folder the tools and types are read from. Set as MENDEL_REGISTRY_ROOT in .env.",
+    "The folder the tools and types are read from, set when Comeni was installed.",
 )
 REGISTRY_LAYERS = _reported(
     "registry.layers",
@@ -243,7 +243,7 @@ GITHUB_TOKEN = _reported(
     "registry.github",
     "GitHub token",
     "Lets the forge open pull requests and publish releases on the registry. Set or not.",
-    ReadOnlyHere(why="a deploy secret: set it as COMENI_FORGE_GITHUB_TOKEN in .env"),
+    ReadOnlyHere(why="the forge needs a source install, where it is COMENI_FORGE_GITHUB_TOKEN"),
 )
 VERSIONS = _reported(
     "system.versions", "Versions", "The version of each part of this installation."
@@ -399,7 +399,7 @@ SYSTEM = Section(
     settings=(AUTHOR, VERSIONS, DATABASE, REDIS, MODEL_SERVER),
 )
 
-WIENER_ENV = ReadOnlyHere(why="Wiener reads this from its own .env")
+WIENER_ENV = ReadOnlyHere(why="set when Comeni was installed")
 
 CONTAINER_RUNTIME = _reported(
     "running.runtime",
@@ -408,11 +408,17 @@ CONTAINER_RUNTIME = _reported(
     + ". WIENER_CONTAINER_PROFILE.",
     WIENER_ENV,
 )
-LOST_AFTER = _reported(
-    "running.lost_after",
-    "Call a run lost after",
-    "How long a run may say nothing before it is called lost. Longer than the slowest step.",
-    WIENER_ENV,
+LOST_AFTER = Setting.choice(
+    key="running.lost_after",
+    label="Call a run lost after",
+    help=(
+        "How long a run may say nothing before it is called lost. Choose longer than your "
+        "slowest step: a run called lost that speaks again goes back to running."
+    ),
+    options=[("30", "30 minutes"), ("60", "1 hour"), ("120", "2 hours"), ("360", "6 hours"),
+             ("720", "12 hours"), ("1440", "24 hours")],
+    default="30",
+    env="WIENER_LOST_AFTER_MINUTES",
 )
 API_TOKEN = _reported(
     "running.token",
@@ -537,7 +543,7 @@ SOURCES = Setting.collection(
 RUNNING = Section(
     key="running",
     title="Running",
-    lede="How runs execute, as Wiener reports it from its own settings.",
+    lede="How runs execute: where, and when a quiet run is called lost.",
     order=7,
     served_by="wiener",
     settings=(RUNNERS, SOURCES, CONTAINER_RUNTIME, LOST_AFTER, API_TOKEN, TELEMETRY),

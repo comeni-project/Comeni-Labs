@@ -406,7 +406,7 @@
           "setting": {
             "key": "models.default",
             "label": "Default model",
-            "help": "The model every purpose uses unless it names its own. COMENI_AI_MODEL in .env sets it, through the From .env connection.",
+            "help": "The model every purpose uses unless it names its own. Choose it here; an install set up with COMENI_AI_MODEL shows that model through its own connection.",
             "kind": "model",
             "default": null,
             "env": "COMENI_AI_MODEL",
@@ -859,7 +859,7 @@
           "setting": {
             "key": "registry.root",
             "label": "Registry",
-            "help": "The folder the tools and types are read from. Set as MENDEL_REGISTRY_ROOT in .env.",
+            "help": "The folder the tools and types are read from, set when Comeni was installed.",
             "kind": "readonly",
             "default": null,
             "env": null,
@@ -942,8 +942,8 @@
             "maximum": null,
             "unavailable": {
               "kind": "read_only_here",
-              "why": "a deploy secret: set it as COMENI_FORGE_GITHUB_TOKEN in .env",
-              "says": "Shown here, set elsewhere: a deploy secret: set it as COMENI_FORGE_GITHUB_TOKEN in .env."
+              "why": "the forge needs a source install, where it is COMENI_FORGE_GITHUB_TOKEN",
+              "says": "Shown here, set elsewhere: the forge needs a source install, where it is COMENI_FORGE_GITHUB_TOKEN."
             },
             "where": "installation",
             "fields": [],
@@ -959,8 +959,8 @@
             "locked": true,
             "reason": {
               "kind": "read_only_here",
-              "why": "a deploy secret: set it as COMENI_FORGE_GITHUB_TOKEN in .env",
-              "says": "Shown here, set elsewhere: a deploy secret: set it as COMENI_FORGE_GITHUB_TOKEN in .env."
+              "why": "the forge needs a source install, where it is COMENI_FORGE_GITHUB_TOKEN",
+              "says": "Shown here, set elsewhere: the forge needs a source install, where it is COMENI_FORGE_GITHUB_TOKEN."
             },
             "set": null,
             "last4": null

@@ -16,6 +16,8 @@ pytestmark = pytest.mark.slow
 RUNTIME_IMAGE = "comeni-release-test:runtime"
 FORGE_IMAGE = "comeni-release-test:forge"
 WEB_IMAGE = "comeni-release-test:web"
+LAUNCHER_IMAGE = "comeni-release-test:launcher"
+SOCKET = "/var/run/docker.sock"
 
 PIPELINE = """
 process greet {
@@ -80,8 +82,86 @@ def test_the_docs_tooling_is_not_in_the_image(built):
     assert ran.stdout.strip() == "absent"
 
 
-@pytest.mark.parametrize("image", [RUNTIME_IMAGE, WEB_IMAGE])
-def test_each_image_says_where_it_came_from(built, image):
+@pytest.fixture(scope="module")
+def launcher(tmp_path_factory):
+    """The Docker-only launcher, built from a bundle generated for version 9.9.9."""
+    import sys
+
+    out = tmp_path_factory.mktemp("bundle")
+    subprocess.run([sys.executable, "tools/release_bundle.py", "--version", "9.9.9",
+                    "--out", str(out)], cwd=ROOT, check=True, capture_output=True)
+    _docker("buildx", "build", "--load", "-t", LAUNCHER_IMAGE, "-f",
+            "ops/release/launcher.Dockerfile", "--build-arg", "VERSION=9.9.9",
+            "--build-arg", "REVISION=abc1234", "--build-context",
+            f"bundle={out / 'comeni-9.9.9'}", ".")
+    yield
+    _docker("image", "rm", "-f", LAUNCHER_IMAGE, check=False)
+
+
+def _launch(home, *args):
+    return _docker("run", "--rm", "-v", f"{SOCKET}:{SOCKET}", "-v", f"{home}:{home}",
+                   "-e", f"COMENI_HOME={home}", LAUNCHER_IMAGE, *args, check=False)
+
+
+def test_the_launcher_works_as_the_folders_owner_not_root(launcher, tmp_path):
+    import os
+
+    home = tmp_path / "comeni"
+    home.mkdir()
+    ran = _launch(home, "doctor")
+    assert ran.returncode == 0, (ran.stdout + ran.stderr)[-3000:]
+    assert "Comeni Labs 9.9.9" in ran.stdout
+    # The bundle's script on the launcher's BusyBox tools: its machine checks pass there too.
+    assert "This machine is ready" in ran.stdout, ran.stdout + ran.stderr
+    placed = home / "releases" / "comeni-9.9.9" / "compose.yml"
+    assert placed.is_file()
+    for path in (placed, home / "comeni"):
+        assert path.stat().st_uid == os.getuid(), f"{path} is not the folder owner's"
+
+
+def test_the_launcher_carries_the_docker_client_and_compose_only(launcher):
+    ran = _docker("run", "--rm", "--entrypoint", "sh", LAUNCHER_IMAGE, "-c",
+                  "docker --version && docker compose version && ! docker buildx version",
+                  check=False)
+    assert ran.returncode == 0, ran.stdout + ran.stderr
+
+
+def test_the_launcher_restores_read_only_folders(launcher, tmp_path):
+    """A backup holds read-only registry layers; BusyBox's tar cannot unpack those as a normal
+    user, so the launcher carries GNU tar."""
+    import os
+
+    layer = tmp_path / "src" / "registries" / "v1" / "layer"
+    layer.mkdir(parents=True)
+    (layer / "a.yml").write_text("x")
+    for path in (layer / "a.yml", layer, layer.parent):
+        path.chmod(0o555)
+    try:
+        subprocess.run(["tar", "-czf", str(tmp_path / "a.tar.gz"), "registries"],
+                       cwd=tmp_path / "src", check=True)
+        (tmp_path / "out").mkdir()
+        ran = _docker("run", "--rm", "-u", f"{os.getuid()}:{os.getgid()}", "-v",
+                      f"{tmp_path}:{tmp_path}", "--entrypoint", "sh", LAUNCHER_IMAGE, "-c",
+                      f"cd {tmp_path}/out && tar -xzf {tmp_path}/a.tar.gz", check=False)
+        assert ran.returncode == 0, ran.stderr
+        assert (tmp_path / "out" / "registries" / "v1" / "layer" / "a.yml").read_text() == "x"
+    finally:
+        subprocess.run(["chmod", "-R", "u+w", str(tmp_path)], check=False)
+
+
+def test_the_launcher_refuses_a_folder_docker_made_for_root(launcher, tmp_path):
+    home = tmp_path / "missing" / "comeni"   # Docker creates a missing mount source as root
+    try:
+        ran = _launch(home)
+        assert ran.returncode == 2
+        assert "belongs to root" in ran.stderr and "mkdir -p ~/comeni" in ran.stderr
+    finally:
+        _docker("run", "--rm", "-v", f"{tmp_path}:{tmp_path}", "--entrypoint", "rm",
+                LAUNCHER_IMAGE, "-rf", str(tmp_path / "missing"), check=False)
+
+
+@pytest.mark.parametrize("image", [RUNTIME_IMAGE, WEB_IMAGE, LAUNCHER_IMAGE])
+def test_each_image_says_where_it_came_from(built, launcher, image):
     labels = json.loads(_docker("inspect", image).stdout)[0]["Config"]["Labels"] or {}
     assert labels.get("org.opencontainers.image.source") == \
         "https://github.com/comeni-project/Comeni-Labs"

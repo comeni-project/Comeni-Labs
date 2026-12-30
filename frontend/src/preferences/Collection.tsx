@@ -140,7 +140,7 @@ function Card({ setting, record, onRemove, onType }: {
             {name}
             {record.locked && (
               <Badge tone="text-ink-2 bg-surface border-line-2">
-                <LockIcon label="Locked" />Pinned by .env
+                <LockIcon label="Locked" />Fixed at setup
               </Badge>
             )}
           </span>

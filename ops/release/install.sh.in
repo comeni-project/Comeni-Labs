@@ -90,10 +90,17 @@ install_comeni() {
         *) on_path=no; command_name="$home/comeni"
            case "$command_name" in "$HOME"/*) command_name="~/${command_name#"$HOME"/}" ;; esac ;;
     esac
-    for target in "$home/comeni" "$HOME/.local/bin/comeni"; do
-        printf '#!/bin/sh\nCOMENI_COMMAND=comeni exec sh "%s" "$@"\n' "$release/comeni" >"$target"
-        chmod 755 "$target"
-    done
+    # Comeni's folder's own command finds its release beside itself, so the folder can move; the
+    # one on the PATH runs that.
+    printf '#!/bin/sh\nCOMENI_COMMAND=comeni exec sh "$(dirname "$0")/releases/comeni-%s/comeni" "$@"\n' \
+        "$version" >"$home/comeni"
+    # The one on the PATH reads the remembered folder each time, so it follows a move too.
+    cat >"$HOME/.local/bin/comeni" <<'COMMAND'
+#!/bin/sh
+home="$(cat "${XDG_CONFIG_HOME:-$HOME/.config}/comeni/home" 2>/dev/null || echo "$HOME/comeni")"
+COMENI_COMMAND=comeni exec sh "$home/comeni" "$@"
+COMMAND
+    chmod 755 "$home/comeni" "$HOME/.local/bin/comeni"
     [ "$on_path" = yes ] || add_to_path
 
     COMENI_HOME="$home" COMENI_COMMAND="$command_name" sh "$release/comeni" start "$@"

@@ -21,13 +21,50 @@ release's bundle, checks it against the release's `SHA256SUMS`, unpacks it into 
 shell's startup file when it is missing; `COMENI_NO_MODIFY_PATH=1` leaves the file alone), and
 runs `comeni start`: that checks the machine, downloads the
 images (about 0.5 GB the first time), starts everything, waits until it is ready and gives the
-address to open. Afterwards `comeni start`, `stop`, `status`, `logs`, `backup`, `doctor`,
+address to open. `comeni start` also takes `--references`, `--local-models` (a local model server; then
+`comeni add-model qwen3:8b`) and `--model-jobs`; everything else is under Settings in the app, so
+nothing is edited by hand. Afterwards `comeni start`, `stop`, `status`, `logs`, `backup`,
+`restore`, `doctor`,
 `cleanup` and `uninstall` are all a person needs; the bundle's README lists them. Without the
 installer, download `comeni-<version>.tar.gz` from the release and run `./comeni start` inside it.
 
-Everything Comeni keeps is in that one folder (`~/comeni`, or `COMENI_HOME` chosen the first time),
-its generated settings and passwords included, so an upgrade is the next release's
-`comeni start`, which backs up the database first. Comeni listens on this machine only unless
+### With Docker only
+
+For anyone who would rather type one `docker run` than run an install script:
+
+```bash
+mkdir -p ~/comeni && docker run --rm -it \
+  -v /var/run/docker.sock:/var/run/docker.sock \
+  -v "$HOME/comeni:$HOME/comeni" -e COMENI_HOME="$HOME/comeni" \
+  ghcr.io/comeni-project/comeni-labs
+```
+
+The image (`ghcr.io/comeni-project/comeni-labs`, about 45 MB to download) holds the same bundle and
+the Docker client. It puts the bundle in `~/comeni` exactly as the installer does, runs `comeni
+start`, and leaves `~/comeni/comeni`, which runs the same line again: `~/comeni/comeni stop`,
+`start`, `uninstall` and the rest. Any command or option goes after the image name. A folder of data
+elsewhere is mounted into the launcher too, read-only, so it can check the folder exists: `… -v
+/path/to/sequencing:/path/to/sequencing:ro ghcr.io/comeni-project/comeni-labs start --data
+/path/to/sequencing`. The same goes for `backup --to` and for restoring a backup kept outside
+`~/comeni`: mount that folder too. A newer release is a newer image: run the line with
+`comeni-labs:latest` or a version. With rootless Docker, give its socket: `-v
+"$XDG_RUNTIME_DIR/docker.sock:/var/run/docker.sock" -e
+DOCKER_SOCKET="$XDG_RUNTIME_DIR/docker.sock"`.
+
+Why the line has these parts: the Docker socket lets the launcher start Comeni's containers;
+`~/comeni` is mounted at its own path because Docker reads mounted paths on the host; and
+`mkdir -p ~/comeni` comes first because Docker would otherwise create the folder owned by root.
+The launcher does everything as the folder's owner, never as root, and refuses a root-owned
+folder on Linux (Docker Desktop shows mounted folders as root's, so it is allowed there).
+
+### Either way
+
+Comeni's files are in that one folder (`~/comeni`, or `COMENI_HOME` chosen the first time), its
+generated settings, passwords and secrets key included; nothing needs editing by hand. Its
+database is in a Docker volume beside the folder, and each install on a machine has its own.
+`comeni backup` saves both in one file (`--with-results` adds results; `--to` writes it to
+another disk), and `comeni restore FILE` brings an install back, here or on a new machine. An
+upgrade is the next release's `comeni start`, which makes a full backup first. Comeni listens on this machine only unless
 started with `--share`: it has no accounts yet, and its analyses run Docker on the machine. The
 release runs the production configuration: registry code must be signed. It has **no forge**:
 importing tools and committing to a registry need git, which the release image leaves out to stay

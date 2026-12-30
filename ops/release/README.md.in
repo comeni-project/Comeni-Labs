@@ -21,8 +21,15 @@ images, starts everything, waits until it is ready, and gives the address to ope
 | Option | |
 |---|---|
 | `--data /path/to/data` | where your sequencing data is (remembered) |
+| `--references /path` | where your reference genomes are (remembered) |
 | `--port 8080` | another port (remembered) |
 | `--share` / `--private` | open it to other machines on the network, or keep it to this one (remembered; private by default) |
+| `--local-models` / `--no-local-models` | run a local model server (Ollama) beside Comeni, or not; then `./comeni add-model qwen3:8b` downloads a model into it |
+| `--model-jobs 4` | how many model calls run at once (remembered) |
+
+Everything else is in Comeni under **Settings**: models and their keys, the registry, when a quiet
+run is called lost, how long data is kept. Nothing needs editing by hand. A model server already
+running on this machine (Ollama, LM Studio) is found from Settings, Models.
 
 To keep Comeni's files somewhere other than `~/comeni`, choose the folder the first time:
 `COMENI_HOME=/srv/comeni ./comeni start`.
@@ -35,27 +42,38 @@ anyone who can reach the machine can use it; share it only on a network you trus
 | | |
 |---|---|
 | `./comeni start` | start it (and install, the first time) |
-| `./comeni stop` | stop it; your files stay |
+| `./comeni stop` | stop it; your files and database stay |
 | `./comeni status` | what is running |
 | `./comeni logs` | what it has been saying |
-| `./comeni backup` | save a copy of the database in Comeni's folder (the newest five are kept) |
+| `./comeni backup` | save everything needed to bring this install back, in `backups/` (the newest five are kept); `--with-results` adds the runs' results, `--to /media/usb` writes it elsewhere |
+| `./comeni restore FILE` | bring an install back from a backup, here or on another machine (what is there is backed up first; `--data` and `--references` give this machine's folders) |
+| `./comeni add-model NAME` | download a model into the local model server |
 | `./comeni doctor` | check the machine and report what is wrong, without passwords: send it when asking for help |
 | `./comeni cleanup` | remove images of other Comeni versions |
-| `./comeni uninstall` | remove Comeni, keep your files (`--delete-data` removes those too, after you type DELETE) |
+| `./comeni uninstall` | remove Comeni, keep your files (`--delete-data` removes Comeni's files too, after you type DELETE; your data in `data/` and `references/` stays) |
 
 The assistant needs a model: add one in Comeni under **Settings, Models**.
 
 ## Upgrade
 
-Run the new release's `./comeni start` (or the installer again). It backs up the database,
-reuses your folder and settings, downloads only what changed, and the database is migrated as it
-starts. An older release refuses to run on a newer database.
+Run the new release's `./comeni start` (or the installer again). It makes a full backup first
+(kept apart from yours), reuses your folder and settings, downloads only what changed, and the
+database is migrated as it starts. An older release refuses to run on a newer database.
 
 ## Where things are
 
-Everything Comeni keeps is in its folder (`~/comeni` unless you chose another): your analyses and
-runs, backups, and `settings.env`, the settings and passwords it generated for itself, which you
-never need to open. The database is in the Docker volume `comeni_comeni-pg`.
+Comeni's files are in its folder (`~/comeni` unless you chose another): your pipelines and runs,
+backups, and `settings.env`, the settings, passwords and the key saved model keys are sealed with,
+which Comeni generated and you never need to open. The database is in a Docker volume beside it
+(`comeni_comeni-pg`). A backup holds both: the databases, `settings.env`, your kept pipelines,
+the pipelines your runs used, the rules you approved and the registries; results with
+`--with-results`. Your sequencing data is not copied, so keep it backed up where it lives.
+
+To move to another machine: `./comeni backup`, copy the file across, install there and run
+`comeni restore FILE` (with `--data` if your data lives elsewhere there). `./comeni uninstall`
+keeps the database in its Docker volume and makes a backup first, since `docker volume prune`
+deletes a volume no container uses. To move the folder on this machine, move it and run
+`COMENI_HOME=/new/place comeni start` once; Comeni follows it from then on.
 
 ## Check what you are running
 

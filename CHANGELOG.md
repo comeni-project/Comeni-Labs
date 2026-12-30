@@ -15,6 +15,52 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-30
+
+### Release
+
+- **Install with Docker only.** `ghcr.io/comeni-project/comeni-labs` is a small launcher image
+  (the Docker client and the bundle): one `docker run` installs and starts Comeni exactly as
+  `install.sh` does, and leaves `~/comeni/comeni` to run it again (`stop`, `start`, `uninstall`…).
+  It works as the folder's owner, never as root. Built, signed and smoke-tested with the other two
+  images.
+- **Saved model keys work in a release install.** The key they are sealed with is generated at
+  install, like the passwords; before, the app asked for a `.env` edit.
+- **A backup brings an install back.** `comeni backup` saves one archive: each database
+  (`pg_dump`, with a manifest of digests and migrations), `settings.env`, kept pipelines, the
+  pipelines runs used, approved rules, registries and the ChatGPT sign-in; `--with-results` adds
+  results and `--to` writes elsewhere. `comeni restore FILE` brings it back, here or on another
+  machine, after backing up what it replaces. A failed backup says so and keeps the last good one;
+  backups are private; the ones taken before an upgrade or restore are kept apart from yours. The
+  release smoke test backs up and restores on a real database.
+- **Installs never share a database.** Each install has its own Compose project; existing installs
+  keep `comeni`. A second folder used to take over, and could delete, the first one's database.
+- **`uninstall --delete-data` deletes only what Comeni made.** Your `data/` and `references/`
+  stay, and anything else in the folder stops it.
+- **A moved folder is followed**, rather than the next start using the old path; `stop` stops
+  instead of removing the containers (which left the database for `docker volume prune`) and takes
+  no options; a database from another PostgreSQL major version is refused with the way through.
+- The release uses the registry its image carries; the named volume that held the first release's
+  copy forever is gone.
+- **`comeni` runs on macOS.** An apostrophe inside `${…:-…}` stopped macOS's bash 3.2 from
+  parsing the script at all (0.1.1 and 0.1.2 too); a test parses every release script that way.
+- **Restore leaves what a backup does not hold alone** (results it did not save, local models),
+  keeps this install's project and this machine's user, takes `--data` and `--references`, and
+  says how to restore a broken install (`--replace`). `uninstall` backs up first and says the
+  database is exposed to `docker volume prune`; a backup leaves a stopped install stopped.
+- **Nothing is edited by hand.** `start --references`, `--local-models` (with `comeni add-model`)
+  and `--model-jobs`; model-calling services reach a model server on the machine on Linux too;
+  through the launcher, folders it cannot see are refused with the `-v` to add, the release
+  folder is refreshed when its image changes, the command follows a moved folder, and rootless
+  Docker works; the command on the PATH follows a moved folder too.
+
+### wiener-api, comeni-core and frontend
+
+- **When a run is called lost is a Settings choice** (30 minutes to 24 hours, read at each check).
+  It was a fixed half hour no release could change.
+- The app no longer tells anyone to edit `.env`: locked values say they were fixed at setup, the
+  forge says it needs a source install, and the no-model diagnostic points to Settings, Models.
+
 ## [0.1.2] - 2026-12-30
 
 ### Release

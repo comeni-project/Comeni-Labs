@@ -2661,7 +2661,7 @@ MF0516:
   fires_on: [forging]
   refuses: true
   fix: |
-    Set COMENI_FORGE_GITHUB_TOKEN in .env, with write access to the registry repository's contents
+    The forge runs in a source install: there, set COMENI_FORGE_GITHUB_TOKEN in .env, with write access to the registry repository's contents
     and pull requests, and restart the worker. Forging and tests work without it.
   explanation: |
     Only an installation with a token can publish. It is a deploy secret, so it is never typed into
@@ -2801,10 +2801,11 @@ MI0106:
   fires_on: [authoring]
   refuses: true
   fix: |
-    Set `COMENI_AI_MODEL` to a LiteLLM model id — `ollama/qwen2.5-coder:14b` for a local
-    model, or a hosted one — plus `COMENI_AI_BASE_URL` when the endpoint is your own, or
-    `COMENI_AI_API_KEY` for a provider. `make ai-up` starts an Ollama on the compose network
-    and prints the two lines to put in `.env`.
+    Add a model under Settings → Models: a hosted provider with its key, or a local model
+    server. A release runs one with `comeni start --local-models` and downloads a model with
+    `comeni add-model qwen3:8b`; a source checkout runs one with `make ai-up`. An install can
+    also be set up with `COMENI_AI_MODEL` (a LiteLLM model id), `COMENI_AI_BASE_URL` and
+    `COMENI_AI_API_KEY`.
 
     **The same three names in every lane**, which is what makes self-hosted and hosted a
     configuration difference rather than a code path — invariant 13.
@@ -3623,7 +3624,8 @@ MF0537:
   fires_on: [forging]
   refuses: true
   fix: |
-    Start Comeni with the forge on: set COMENI_FORGE=on in .env, or run `make dev FORGE=on`.
+    The forge needs a source install of Comeni (it uses git and runs tests on the machine):
+    start it there with `make dev FORGE=on`.
     Its proposals and settings are kept while it is off.
   explanation: |
     The forge is off unless it is switched on when Comeni starts: while it is off nothing of it
@@ -4159,10 +4161,11 @@ MI0300:
   fires_on: [settings]
   refuses: true
   fix: |
-    Read the reason beside the setting. If it is pinned by .env, change the variable there and
-    restart; if it is not built yet, it cannot be changed anywhere.
+    Read the reason beside the setting. If it was fixed when Comeni was set up, it is changed
+    where it was set up (a source checkout's .env); if it is not built yet, it cannot be changed
+    anywhere.
   explanation: |
-    A value in .env beats the menu, so a deployment's files stay the truth. A setting that is
+    A value fixed when Comeni was set up beats the menu, so a deployment's files stay the truth. A setting that is
     designed but not built is shown so the menu says what is coming, and refuses a change
     because nothing would read it.
 MI0301:

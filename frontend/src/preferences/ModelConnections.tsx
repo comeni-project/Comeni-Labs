@@ -85,7 +85,7 @@ function ConnectionCard({ record, disabled, onEdit, onRemove }: {
         <span className="provider-monogram" aria-hidden>{provider?.mark}</span>
         <div className="flex-1 min-w-0">
           <div className="flex flex-wrap items-center gap-2"><strong className="text-body">{record.name}</strong>
-            {record.locked && <Badge>Pinned by .env</Badge>}</div>
+            {record.locked && <Badge>Fixed at setup</Badge>}</div>
           <p className="m-0 text-secondary text-ink-3 break-all">{record.provider && !provider?.custom ? provider?.label : record.server === "hosted" ? "Hosted provider" : provider?.label}
             {record.endpoint ? ` · ${record.endpoint}` : ""}{key?.set ? ` · key ending ${key.last4 ?? "••••"}` : ""}</p>
         </div>

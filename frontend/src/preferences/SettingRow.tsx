@@ -23,7 +23,7 @@ import type { Entry, Menu } from "./usePreferences";
 const SOURCE: Record<string, string> = {
   default: "Default",
   installation: "Set here",
-  environment: "Pinned by .env",
+  environment: "Fixed at setup",
   reported: "Reported",
 };
 

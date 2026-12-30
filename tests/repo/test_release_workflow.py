@@ -107,7 +107,7 @@ def _jobs() -> dict:
 def test_each_image_is_built_natively_for_both_architectures():
     images = _jobs()["images"]
     matrix = images["strategy"]["matrix"]
-    assert {i["name"] for i in matrix["image"]} == {"comeni", "comeni-web"}
+    assert {i["name"] for i in matrix["image"]} == {"comeni", "comeni-web", "comeni-labs"}
     assert {(p["arch"], p["runner"]) for p in matrix["platform"]} == {
         ("amd64", "ubuntu-latest"), ("arm64", "ubuntu-24.04-arm")}
     [build] = [s for s in images["steps"] if s.get("id") == "build"]
@@ -186,3 +186,35 @@ def test_each_image_joins_only_its_own_digests():
         pattern = _expand(download["with"]["pattern"], image=image)
         matched = {key for key, name in names.items() if fnmatchcase(name, pattern)}
         assert matched == {(image, a) for a in arches}, (image, pattern, sorted(matched))
+
+
+def test_every_job_names_the_same_images():
+    """One list of the images a release publishes: the build matrix, the manifest matrix and
+    the IMAGES the smoke and publish jobs loop over. An image missing from one is built and
+    never published, or published without being smoke-tested."""
+    workflow = yaml.safe_load(WORKFLOW.read_text())
+    listed = workflow["env"]["IMAGES"].split()
+    built = [i["name"] for i in workflow["jobs"]["images"]["strategy"]["matrix"]["image"]]
+    joined = workflow["jobs"]["manifest"]["strategy"]["matrix"]["image"]
+    assert "comeni-labs" in listed, "the Docker-only launcher is released"
+    assert listed == built == joined
+    for job in ("smoke", "publish"):
+        steps = workflow["jobs"][job]["steps"]
+        loops = [s["run"] for s in steps if "for image in" in s.get("run", "")]
+        assert loops and all("for image in $IMAGES" in run for run in loops), job
+
+
+def test_the_release_is_smoke_tested_through_both_ways_in():
+    smoke = yaml.safe_load(WORKFLOW.read_text())["jobs"]["smoke"]["steps"]
+    runs = [s for s in smoke if "release_smoke.sh" in s.get("run", "")]
+    ways = {s.get("env", {}).get("SMOKE_VIA", "installer") for s in runs}
+    assert ways == {"installer", "launcher"}
+
+
+def test_the_launcher_image_is_built_from_the_generated_bundle():
+    images = yaml.safe_load(WORKFLOW.read_text())["jobs"]["images"]
+    build = next(s for s in images["steps"] if s.get("id") == "build")
+    assert build["with"]["build-contexts"].startswith("bundle=release/comeni-")
+    assert any("tar -xzf" in s.get("run", "") for s in images["steps"])
+    dockerfile = (ROOT / "ops" / "release" / "launcher.Dockerfile").read_text()
+    assert "COPY --from=bundle / /opt/comeni-labs" in dockerfile and "setpriv" in dockerfile

@@ -3,20 +3,29 @@
 #
 #     comeni start                 install the first time, start afterwards
 #       --data /path/to/data       where your sequencing data is (remembered)
+#       --references /path         where your reference genomes are (remembered)
 #       --port 8080                serve on another port (remembered)
 #       --share | --private        open it to other machines on the network, or not (remembered)
+#       --local-models             run a local model server too (--no-local-models: stop it)
+#       --model-jobs 4             how many model calls run at once (remembered)
+#     comeni add-model NAME        download a model into that server, e.g. qwen3:8b
 #     comeni stop                  stop it; your files stay
 #     comeni status                what is running
 #     comeni logs [service]        what it has been saying
-#     comeni backup                save a copy of the database in Comeni's folder
+#     comeni backup                save everything needed to bring this install back
+#       --with-results             include the runs' results too (they can be large)
+#       --to /media/usb            write it there instead of ~/comeni/backups
+#     comeni restore FILE          bring an install back from a backup, here or on a new machine
+#       --data, --references       this machine's folders, if they differ from the backup's
 #     comeni doctor                check this machine and say what is wrong, without passwords
 #     comeni cleanup               remove images of other Comeni versions
 #     comeni uninstall             remove Comeni but keep your files (--delete-data removes them)
 #
-# Everything Comeni keeps is in one folder, ~/comeni unless you choose another the first time
-# (COMENI_HOME=/srv/comeni comeni start): your analyses and runs, backups, and the settings and
-# passwords it generated for itself (settings.env, which you never need to open). A newer
-# release is installed by running its `comeni start`: it backs up, then reuses everything.
+# Comeni's files are in one folder, ~/comeni unless you choose another the first time
+# (COMENI_HOME=/srv/comeni comeni start): your pipelines and runs, backups, and the settings and
+# passwords it generated for itself (settings.env, which you never need to open). Its database
+# is in a Docker volume beside it; a backup holds both. A newer release is installed by running
+# its `comeni start`: it backs up, then reuses everything.
 
 VERSION="@VERSION@"
 COMPOSE_MINIMUM=2.24.4
@@ -24,7 +33,12 @@ SPACE_MINIMUM_GB=3
 MEMORY_MINIMUM_GB=4
 MEMORY_COMFORT_GB=8
 READY_TIMEOUT=600
-BACKUPS_KEPT=5
+BACKUPS_KEPT=5            # of the ones you make; the ones taken before an upgrade or a restore
+SAFETY_BACKUPS_KEPT=3     # are kept apart, so yours never push them out
+# What a backup holds besides the databases and settings.env: everything Comeni made that cannot
+# be had again (results only when asked).
+BACKED_UP="drafts wiener/artifacts workspace registries forge chatgpt"
+DATABASES="mendel wiener"
 POINTER="${XDG_CONFIG_HOME:-$HOME/.config}/comeni/home"
 IMAGES="ghcr.io/comeni-project/comeni ghcr.io/comeni-project/comeni-web"
 # How the person runs this: `comeni` once the installer has put it on the PATH, else ./comeni.
@@ -77,7 +91,10 @@ open_log() {
     ls -1t "$home/logs"/*.log 2>/dev/null | tail -n +11 | while read -r old; do rm -f "$old"; done
 }
 random() { od -An -N24 -tx1 /dev/urandom | tr -d ' \n'; }
-at_least() { printf '%s\n%s\n' "$2" "$1" | sort -t. -k1,1n -k2,2n -k3,3n -C; }
+# The key saved secrets (model keys, runner credentials) are sealed with: a Fernet key.
+fernet_key() { head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '\n'; }
+sha256() { { sha256sum "$1" 2>/dev/null || shasum -a 256 "$1"; } | cut -d' ' -f1; }
+at_least() { printf '%s\n%s\n' "$2" "$1" | sort -t. -k1,1n -k2,2n -k3,3n -c 2>/dev/null; }
 newer() { [ "$1" != "$2" ] && at_least "$1" "$2"; }
 
 setting() { [ -f "$settings" ] && sed -n "s/^$1=//p" "$settings" | tail -n 1; }
@@ -106,9 +123,41 @@ locate_home() {
     settings="$home/settings.env"
 }
 
+# A folder given as an option, made absolute. Through the Docker launcher only folders mounted
+# into it can be seen, so a missing one is told how to mount it.
+folder_option() {
+    if [ ! -d "$2" ] && [ -n "${COMENI_LAUNCHER:-}" ]; then
+        fail "The launcher cannot see $2." \
+             "mount it into the launcher too: add -v $2:$2:ro to the docker run line, before the image name."
+    fi
+    [ -d "$2" ] || fail "$2 is not a folder." "give the folder that holds your $1."
+    (cd "$2" && pwd)
+}
+
+# Whether the host can see PATH: always, except through the launcher, where only Comeni's folder
+# and what was mounted with -v reach the host (anything else is inside a throwaway container).
+host_visible() {
+    [ -n "${COMENI_LAUNCHER:-}" ] && [ -r /proc/self/mountinfo ] || return 0
+    case "$1/" in "$home"/*) return 0 ;; esac
+    for mounted in $(awk '{ print $5 }' /proc/self/mountinfo); do
+        case "$mounted" in /|/proc*|/sys*|/dev*|/etc/*) continue ;; esac
+        case "$1/" in "$mounted"/*) return 0 ;; esac
+    done
+    return 1
+}
+
+# This install's Compose project: its own, so two folders on one machine never share a database.
+# The shell's COMPOSE_PROJECT_NAME wins, as Compose's own does.
+project() {
+    name="${COMPOSE_PROJECT_NAME:-$(setting COMPOSE_PROJECT_NAME)}"
+    printf '%s' "${name:-comeni}"
+}
+
 compose() {
-    # This release's images, whatever version the settings were first written for.
-    COMENI_VERSION="$VERSION" docker compose --env-file "$settings" "$@"
+    # This release's images, whatever version the settings were first written for, and this
+    # folder, wherever the settings say it was.
+    COMENI_VERSION="$VERSION" COMENI_HOME="$home" \
+        docker compose -p "$(project)" --env-file "$settings" "$@"
 }
 
 need_install() {
@@ -174,7 +223,7 @@ check_machine() {
 }
 
 prepare_settings() {
-    socket="$(docker_socket)"
+    socket="${DOCKER_SOCKET:-$(docker_socket)}"
     if [ ! -f "$settings" ]; then
         mkdir -p "$home"
         sed -e "s|^COMENI_HOME=.*|COMENI_HOME=$home|" \
@@ -182,7 +231,27 @@ prepare_settings() {
             -e "s|^DOCKER_GID=.*|DOCKER_GID=$(id -g)|" settings.example >"$settings.new"
         chmod 600 "$settings.new"
         mv "$settings.new" "$settings"
+        # A new install's own project: `comeni`, unless that database belongs to another folder.
+        if [ -n "${COMPOSE_PROJECT_NAME:-}" ]; then
+            set_setting COMPOSE_PROJECT_NAME "$COMPOSE_PROJECT_NAME"
+        elif docker volume inspect comeni_comeni-pg >/dev/null 2>&1; then
+            set_setting COMPOSE_PROJECT_NAME "comeni-$(printf '%s' "$home" | cksum | cut -d' ' -f1)"
+        fi
     fi
+    # An install from before project names has always been `comeni`.
+    [ -n "$(setting COMPOSE_PROJECT_NAME)" ] || set_setting COMPOSE_PROJECT_NAME comeni
+    # The folder is where it is now, even if it was moved: so are any data folders inside it.
+    moved_from="$(setting COMENI_HOME)"
+    if [ -n "$moved_from" ] && [ "$moved_from" != "$home" ]; then
+        for root in COMENI_DATA_ROOT COMENI_REFERENCE_ROOT; do
+            value="$(setting "$root")"
+            case "$value" in "$moved_from"/*) set_setting "$root" "$home${value#"$moved_from"}" ;; esac
+        done
+    fi
+    set_setting COMENI_HOME "$home"
+    # This machine's user, which a backup from another machine does not have.
+    set_setting DOCKER_UID "$(id -u)"
+    set_setting DOCKER_GID "$(id -g)"
     set_setting DOCKER_SOCKET "$socket"
     set_setting DOCKER_GID_SOCK "$(socket_group "$socket")"
     # Passwords this release needs that the settings do not have yet (a first install, or an
@@ -190,6 +259,7 @@ prepare_settings() {
     for name in @SECRETS@; do
         [ -n "$(setting "$name")" ] || set_setting "$name" "$(random)"
     done
+    [ -n "$(setting COMENI_SETTINGS_KEY)" ] || set_setting COMENI_SETTINGS_KEY "$(fernet_key)"
     for folder in @FOLDERS@; do
         mkdir -p "$home/$folder"
     done
@@ -200,34 +270,228 @@ prepare_settings() {
 
 backup() {
     need_install
-    mkdir -p "$home/backups"
+    results="" dest="$home/backups"
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --with-results) results=yes; shift ;;
+            --to) [ $# -ge 2 ] || fail "--to needs a folder." "$ME backup --to /media/usb"
+                  host_visible "$2" || fail "The launcher cannot see $2: the backup would vanish with it." \
+                      "mount it into the launcher too: add -v $2:$2 to the docker run line, before the image name."
+                  dest="$2"; shift 2 ;;
+            *) fail "Unknown option: $1" "$ME help" ;;
+        esac
+    done
+    make_backup "" "$dest" "$results"
+}
+
+# One archive: a pg_dump of each database with a manifest (.backup/, the development backup's
+# database format), settings.env, and what Comeni made that cannot be had again. KIND is empty
+# for a backup you asked for, else before-upgrade or before-restore, rotated apart from yours.
+make_backup() {
+    kind="$1" dest="$2" results="$3"
     recorded="$(cat "$home/version" 2>/dev/null || echo "$VERSION")"
-    file="$home/backups/comeni-$recorded-$(date +%Y%m%d-%H%M%S).sql"
+    mkdir -p "$dest" 2>/dev/null || fail "Cannot write to $dest." "choose another folder."
+    dest="$(cd "$dest" && pwd)"
+    name="comeni-$recorded-$(date +%Y%m%d-%H%M%S)${kind:+-$kind}.tar.gz"
+    stage="$home/.backup" part="$dest/.$name.part"
+    rm -rf "$stage"
+    (umask 077; mkdir -p "$stage/database")
+    # A stopped install is put back to stopped afterwards.
+    was_running="$(compose ps --status running -q postgres 2>/dev/null || true)"
     compose up -d --wait postgres >/dev/null 2>&1 \
-        || fail "The database would not start, so no backup was made." "$ME doctor"
-    if ! compose exec -T postgres pg_dumpall -U comeni_admin >"$file.part"; then
-        rm -f "$file.part"
-        fail "The backup failed." "$ME doctor"
+        || abort_backup "The database would not start, so no backup was made."
+    {
+        printf 'comeni %s\n' "$recorded"
+        printf 'created %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        printf 'postgres %s\n' "$(postgres_major)"
+    } >"$stage/manifest"
+    for db in $DATABASES; do
+        (umask 077; compose exec -T postgres pg_dump -U comeni_admin -Fc "$db" >"$stage/database/$db.dump") \
+            || abort_backup "The $db database could not be saved, so no backup was made."
+        revision="$(compose exec -T postgres psql -U comeni_admin -d "$db" -tAc \
+            'select version_num from alembic_version' 2>/dev/null | tr -d ' \r' || true)"
+        printf 'database %s.dump %s %s\n' "$db" "$(sha256 "$stage/database/$db.dump")" \
+            "${revision:-unknown}" >>"$stage/manifest"
+    done
+    paths=".backup settings.env"
+    for path in $BACKED_UP; do [ ! -e "$home/$path" ] || paths="$paths $path"; done
+    [ -z "$results" ] || [ ! -e "$home/wiener/work" ] || paths="$paths wiener/work"
+    # shellcheck disable=SC2086  # the paths are Comeni's own folder names
+    (umask 077; cd "$home" && tar -czf "$part" $paths) \
+        || abort_backup "The backup could not be written to $(short "$dest")."
+    tar -tzf "$part" >/dev/null 2>&1 \
+        || abort_backup "The backup did not read back whole, so it was not kept."
+    mv "$part" "$dest/$name"
+    rm -rf "$stage"
+    [ -n "$was_running" ] || compose stop postgres >/dev/null 2>&1 || true
+    # Only in Comeni's own backups folder: a folder you chose is yours to tidy.
+    if [ "$dest" = "$home/backups" ]; then
+        if [ -z "$kind" ]; then keep="$BACKUPS_KEPT"; else keep="$SAFETY_BACKUPS_KEPT"; fi
+        ls -1t "$dest"/comeni-*.tar.gz 2>/dev/null | while read -r found; do
+            # Yours with yours; each kind of safety backup with its own kind.
+            case "$found" in
+                *-before-*.tar.gz)
+                    case "$found" in *-"$kind".tar.gz) [ -n "$kind" ] || continue ;; *) continue ;; esac ;;
+                *) [ -z "$kind" ] || continue ;;
+            esac
+            printf '%s\n' "$found"
+        done | tail -n +$((keep + 1)) | while read -r old; do rm -f "$old"; done
     fi
-    gzip -c "$file.part" >"$file.gz" && rm -f "$file.part"
-    chmod 600 "$file.gz"
-    # The newest few only: a backup holds every analysis's record.
-    ls -1t "$home/backups"/comeni-*.sql.gz 2>/dev/null | tail -n +$((BACKUPS_KEPT + 1)) \
-        | while read -r old; do rm -f "$old"; done
-    ok "Backed up the database to $(short "$file.gz")"
+    ok "Backed up to $(short "$dest/$name")"
+}
+
+abort_backup() {
+    rm -rf "$stage" "$part"
+    fail "$1" "$ME doctor"
+}
+
+# The PostgreSQL major version this release's compose.yml runs.
+postgres_major() { sed -n 's/^ *image: postgres:\([0-9][0-9]*\).*/\1/p' compose.yml | head -n 1; }
+
+# A database volume made by another PostgreSQL major version cannot be opened by this one.
+check_database_version() {
+    docker volume inspect "$(project)_comeni-pg" >/dev/null 2>&1 || return 0
+    wanted="$(postgres_major)"
+    stored="$(compose run --rm --no-deps --entrypoint cat postgres \
+        /var/lib/postgresql/data/PG_VERSION 2>/dev/null | tr -d ' \r' || true)"
+    if [ -n "$wanted" ] && [ -n "$stored" ] && [ "$stored" != "$wanted" ]; then
+        fail "This install's database is PostgreSQL $stored; Comeni Labs $VERSION uses PostgreSQL $wanted." \
+             "back it up with the release that made it ($ME backup), then restore that backup with this one: $ME restore FILE --replace"
+    fi
+}
+
+restore() {
+    file="" replace="" data_given="" references_given=""
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --replace) replace=yes; shift ;;
+            --data) [ $# -ge 2 ] || fail "--data needs a folder." "$ME restore FILE --data /path/to/data"
+                    data_given="$(folder_option data "$2")"; shift 2 ;;
+            --references) [ $# -ge 2 ] || fail "--references needs a folder." "$ME restore FILE --references /path"
+                    references_given="$(folder_option references "$2")"; shift 2 ;;
+            -*) fail "Unknown option: $1" "$ME help" ;;
+            *) file="$1"; shift ;;
+        esac
+    done
+    [ -n "$file" ] || fail "restore needs the backup to restore." "$ME restore ~/comeni/backups/comeni-….tar.gz"
+    if [ ! -f "$file" ] && [ -n "${COMENI_LAUNCHER:-}" ]; then
+        fail "The launcher cannot see $file." \
+             "mount its folder into the launcher too: add -v $(dirname "$file"):$(dirname "$file") to the docker run line, before the image name."
+    fi
+    [ -f "$file" ] || fail "$file is not a file." "give the path of a backup."
+    file="$(cd "$(dirname "$file")" && pwd)/$(basename "$file")"
+    made="$(tar -xzf "$file" -O .backup/manifest 2>/dev/null | sed -n 's/^comeni //p')"
+    [ -n "$made" ] || fail "$file is not a Comeni Labs backup." "give a file comeni backup made."
+    if newer "$made" "$VERSION"; then
+        fail "This backup was made by Comeni Labs $made, newer than this $VERSION." \
+             "restore it with Comeni Labs $made or newer."
+    fi
+    # What the backup holds, at the level it was backed up: a backup without results leaves
+    # this install's results alone.
+    held="settings.env"
+    for path in $BACKED_UP wiener/work; do
+        tar -tzf "$file" "$path" >/dev/null 2>&1 && held="$held $path"
+    done
+    installed="" project_here=""
+    if [ -f "$settings" ]; then installed=yes; project_here="$(project)"; fi
+    printf '  This replaces Comeni Labs in %s with the backup made by Comeni Labs %s.\n' \
+        "$(short "$home")" "$made"
+    [ -z "$installed" ] || [ -n "$replace" ] || printf '  What is there now is backed up first.\n'
+    printf '  Type RESTORE to go ahead: '
+    read -r answer || answer=""
+    [ "$answer" = RESTORE ] || { printf '  Nothing was changed.\n'; exit 1; }
+
+    check_machine
+    if [ -n "$installed" ]; then
+        if [ -z "$replace" ]; then
+            with_results=""
+            case " $held " in *" wiener/work "*) with_results=yes ;; esac
+            ( make_backup before-restore "$home/backups" "$with_results" ) \
+                || fail "What is there now could not be backed up, so nothing was replaced." \
+                        "to replace it without a backup: $ME restore $file --replace"
+        fi
+        open_log restore
+        # Only the database goes, not every volume: downloaded local models stay.
+        quietly "Removing the current database" "Removed the current database" \
+            remove_database || { explain_failure "$log"; exit 1; }
+    fi
+    mkdir -p "$home"
+    unpacked="$home/.restore"
+    rm -rf "$unpacked"
+    (umask 077; mkdir -p "$unpacked" && cd "$unpacked" && tar -xzf "$file") \
+        || fail "The backup could not be unpacked." "check it is whole: tar -tzf $file"
+    for db in $DATABASES; do
+        expected="$(sed -n "s/^database $db.dump \([^ ]*\) .*/\1/p" "$unpacked/.backup/manifest")"
+        [ "$expected" = "$(sha256 "$unpacked/.backup/database/$db.dump")" ] \
+            || fail "The backup's $db database is damaged." "restore another backup."
+    done
+    for path in $held; do
+        chmod -R u+w "${home:?}/$path" 2>/dev/null || true
+        rm -rf "${home:?}/$path"
+        mkdir -p "$(dirname "$home/$path")"
+        mv "$unpacked/$path" "$home/$path"
+    done
+    if [ -n "$installed" ]; then
+        # This install keeps its own project, whatever the backup's machine called it.
+        set_setting COMPOSE_PROJECT_NAME "$project_here"
+    elif docker volume inspect "$(project)_comeni-pg" >/dev/null 2>&1; then
+        # A backup from another machine names its own project: if that database is someone
+        # else's here, this install takes its own.
+        set_setting COMPOSE_PROJECT_NAME "comeni-$(printf '%s' "$home" | cksum | cut -d' ' -f1)"
+    fi
+    prepare_settings
+    [ -z "$data_given" ] || set_setting COMENI_DATA_ROOT "$data_given"
+    [ -z "$references_given" ] || set_setting COMENI_REFERENCE_ROOT "$references_given"
+    [ -n "${log:-}" ] || open_log restore
+    quietly "Restoring the databases" "Restored the databases" restore_databases \
+        || { explain_failure "$log"; exit 1; }
+    rm -rf "$unpacked"
+    port="${WEB_HOST_PORT:-$(setting WEB_HOST_PORT)}"
+    port="${port:-80}"
+    bring_up
+}
+
+# A model downloaded into the local model server (start --local-models).
+add_model() {
+    need_install
+    [ $# -eq 1 ] || fail "add-model needs the model's name." "$ME add-model qwen3:8b"
+    [ "$(setting COMPOSE_PROFILES)" = ai ] \
+        || fail "The local model server is off." "turn it on first: $ME start --local-models"
+    open_log add-model
+    quietly "Downloading $1 (this can take a while)" "Downloaded $1; choose it under Settings $ARROW Models" \
+        compose exec -T ollama ollama pull "$1" || { explain_failure "$log"; exit 1; }
+}
+
+remove_database() {
+    compose down --remove-orphans || return 1
+    docker volume rm "$(project)_comeni-pg" >/dev/null 2>&1 || true
+}
+
+restore_databases() {
+    compose up -d --wait postgres || return 1
+    for db in $DATABASES; do
+        compose exec -T postgres pg_restore -U comeni_admin -d "$db" --clean --if-exists \
+            <"$unpacked/.backup/database/$db.dump" || return 1
+    done
 }
 
 start() {
-    port_given="" data_given="" bind_given=""
+    port_given="" data_given="" references_given="" bind_given="" profiles_given="" jobs_given=""
     while [ $# -gt 0 ]; do
         case "$1" in
             --port) [ $# -ge 2 ] || fail "--port needs a number." "$ME start --port 8080"
                     port_given="$2"; shift 2 ;;
             --data) [ $# -ge 2 ] || fail "--data needs a folder." "$ME start --data /path/to/data"
-                    [ -d "$2" ] || fail "$2 is not a folder." "give the folder that holds your data."
-                    data_given="$(cd "$2" && pwd)"; shift 2 ;;
+                    data_given="$(folder_option data "$2")"; shift 2 ;;
+            --references) [ $# -ge 2 ] || fail "--references needs a folder." "$ME start --references /path"
+                    references_given="$(folder_option references "$2")"; shift 2 ;;
             --share) bind_given=0.0.0.0; shift ;;
             --private) bind_given=127.0.0.1; shift ;;
+            --local-models) profiles_given=ai; shift ;;
+            --model-jobs) [ $# -ge 2 ] || fail "--model-jobs needs a number." "$ME start --model-jobs 4"
+                    case "$2" in ''|*[!0-9]*) fail "--model-jobs needs a number, not $2." "$ME start --model-jobs 4" ;; esac
+                    jobs_given="$2"; shift 2 ;;
+            --no-local-models) profiles_given=none; shift ;;
             *) fail "Unknown option: $1" "$ME help" ;;
         esac
     done
@@ -242,16 +506,29 @@ start() {
     prepare_settings
     [ -z "$port_given" ] || set_setting WEB_HOST_PORT "$port_given"
     [ -z "$data_given" ] || set_setting COMENI_DATA_ROOT "$data_given"
+    [ -z "$references_given" ] || set_setting COMENI_REFERENCE_ROOT "$references_given"
     [ -z "$bind_given" ] || set_setting WEB_BIND_ADDRESS "$bind_given"
+    [ -z "$jobs_given" ] || set_setting COMENI_AI_MAX_CONCURRENT_JOBS "$jobs_given"
+    # Compose reads COMPOSE_PROFILES from the settings: `ai` adds the local model server.
+    case "$profiles_given" in
+        ai) set_setting COMPOSE_PROFILES ai ;;
+        none) set_setting COMPOSE_PROFILES "" ;;
+    esac
     port="${WEB_HOST_PORT:-$(setting WEB_HOST_PORT)}"  # the shell wins, as it does for Compose
     port="${port:-80}"
     data="$(setting COMENI_DATA_ROOT)"
     [ -z "$data_given" ] || ok "Your data is read from $(short "$data")"
+    [ -z "$references_given" ] || ok "Your references are read from $(short "$references_given")"
 
+    check_database_version
     if [ -n "$recorded" ] && [ "$recorded" != "$VERSION" ]; then
-        backup
+        make_backup before-upgrade "$home/backups" ""
     fi
+    bring_up
+}
 
+# Download what is missing, start everything, wait until ready, and say how to use it.
+bring_up() {
     open_log start
     # Downloaded only when this release's images are not here yet: a start needs no internet.
     if ! docker image inspect "ghcr.io/comeni-project/comeni:$VERSION" \
@@ -271,7 +548,11 @@ start() {
         say "Shared: anyone who can reach this machine can use it ($(addresses))."
         say "Keep it to this machine: $ME start --private"
     fi
-    printf '\n    Next: add a model in Comeni under Settings %s Models\n\n' "$ARROW"
+    printf '\n    Next: add a model in Comeni under Settings %s Models\n' "$ARROW"
+    if [ "$(setting COMPOSE_PROFILES)" = ai ]; then
+        say "Local models: download one with $ME add-model <name>, e.g. $ME add-model qwen3:8b"
+    fi
+    printf '\n'
     say "Start again:  $ME start"
     say "Stop:         $ME stop"
     say "Remove:       $ME uninstall"
@@ -279,19 +560,27 @@ start() {
 }
 
 addresses() {
-    found="$(hostname -I 2>/dev/null || true)"
+    found=""
+    # Through the launcher, this would be the launcher's own container address.
+    [ -n "${COMENI_LAUNCHER:-}" ] || found="$(hostname -I 2>/dev/null || true)"
     [ -n "$found" ] || found="$(ipconfig getifaddr en0 2>/dev/null || true)"
-    printf '%s' "${found:-this machine's address}"
+    # Not "${found:-…}" with an apostrophe in it: bash 3.2 (macOS's sh) cannot parse that.
+    [ -n "$found" ] || found="this machine's address"
+    printf '%s' "$found"
 }
 
 explain_failure() {
-    if grep -qi "port is already allocated\|address already in use" "$1"; then
+    missing="$(sed -n 's/.*bind source path does not exist: \([^ "]*\).*/\1/p' "$1" | head -n 1)"
+    if [ -n "$missing" ]; then
+        problem="The folder $missing does not exist on this machine."
+        fix="give this machine's folder: $ME start --data /path/to/data (or --references for reference genomes)"
+    elif grep -qiE "port is already allocated|address already in use" "$1"; then
         problem="Port $port is already in use on this machine."
         fix="$ME start --port 8080 (or any free port)"
-    elif grep -qi "bind.*permission denied\|permission denied.*bind" "$1"; then
+    elif grep -qiE "bind.*permission denied|permission denied.*bind" "$1"; then
         problem="This Docker may not open port $port (rootless Docker cannot open ports below 1024)."
         fix="$ME start --port 8080"
-    elif grep -qi "no such host\|dial tcp\|i/o timeout\|TLS handshake\|toomanyrequests\|proxyconnect\|connection refused" "$1"; then
+    elif grep -qiE "no such host|dial tcp|i/o timeout|TLS handshake|toomanyrequests|proxyconnect|connection refused" "$1"; then
         problem="Comeni could not be downloaded."
         fix="check this machine reaches the internet (ghcr.io); behind a proxy, give Docker its proxy settings: https://docs.docker.com/engine/daemon/proxy/"
     else
@@ -328,7 +617,7 @@ doctor() {
         printf '\nServices:\n'
         compose ps --all 2>&1 | sed 's/^/  /'
         printf '\nRecent errors:\n'
-        compose logs --no-color --tail 200 2>&1 | grep -i "error\|fatal\|traceback" | tail -n 20 | sed 's/^/  /'
+        compose logs --no-color --tail 200 2>&1 | grep -iE "error|fatal|traceback" | tail -n 20 | sed 's/^/  /'
     fi
 }
 
@@ -370,10 +659,23 @@ remove_path_line() {
 uninstall() {
     need_install
     if [ "${1:-}" = "--delete-data" ]; then
-        case "$home" in
-            /|"$HOME"|"$HOME/") fail "Refusing to delete $home." "remove Comeni's files by hand." ;;
-        esac
-        printf '  This deletes Comeni Labs, its database and everything in %s, for good.\n' "$(short "$home")"
+        # Only what Comeni made goes: anything else in the folder stops the deletion, and your
+        # own data (the default data and references folders) stays unless they are empty.
+        known="settings.env version logs backups releases comeni .backup .restore .path-profile data references"
+        for folder in @FOLDERS@; do known="$known ${folder%%/*}"; done
+        strangers=""
+        for entry in $(ls -A "$home"); do
+            case " $known " in *" $entry "*) ;; *) strangers="$strangers $entry" ;; esac
+        done
+        [ -z "$strangers" ] || fail "$(short "$home") holds things Comeni did not make:$strangers" \
+                                    "move them out of it, then run this again."
+        kept=""
+        for own in data references; do
+            [ -z "$(ls -A "$home/$own" 2>/dev/null)" ] || kept="$kept $own"
+        done
+        printf '  This deletes Comeni Labs for good: its database, settings, pipelines, runs and\n'
+        printf '  backups in %s.\n' "$(short "$home")"
+        for own in $kept; do printf '  Your files in %s stay.\n' "$(short "$home/$own")"; done
         printf '  Type DELETE to go ahead: '
         read -r answer || answer=""
         [ "$answer" = DELETE ] || { printf '  Nothing was deleted.\n'; exit 1; }
@@ -382,20 +684,32 @@ uninstall() {
         quietly "Removing Comeni Labs and its data" "Removed Comeni Labs and its data" \
             compose down --volumes --remove-orphans || { explain_failure "$log"; exit 1; }
         remove_images "" >/dev/null
+        # The registry volume releases before 0.1.3 kept.
+        docker volume rm "$(project)_comeni-registry" >/dev/null 2>&1 || true
         remove_launcher
         remove_path_line
-        # Registry layers are kept read-only so nobody edits one by accident: unlock, then delete.
-        chmod -R u+w "$home" 2>/dev/null || true
-        rm -rf "$home"
+        for entry in $(ls -A "$home"); do
+            case " $kept " in *" $entry "*) continue ;; esac
+            # Registry layers are kept read-only so nobody edits one by accident: unlock, delete.
+            chmod -R u+w "${home:?}/$entry" 2>/dev/null || true
+            rm -rf "${home:?}/$entry"
+        done
+        # Through the Docker launcher the folder itself is a mount point: emptied, it is gone.
+        rmdir "$home" 2>/dev/null || true
         rm -f "$POINTER" "$log"
+        for own in $kept; do say "Kept your files in $(short "$home/$own")"; done
     else
+        # Uninstalled, the database volume belongs to no container, so `docker volume prune`
+        # would delete it: a backup first, kept in the folder.
+        make_backup before-uninstall "$home/backups" ""
         open_log uninstall
-        quietly "Removing Comeni Labs" "Removed Comeni Labs; your files and database stay in $(short "$home")" \
+        quietly "Removing Comeni Labs" "Removed Comeni Labs; your files stay in $(short "$home")" \
             compose down --remove-orphans || { explain_failure "$log"; exit 1; }
         remove_images "" >/dev/null
         remove_launcher
-        say "To bring it back, run the installer again; to delete them too:"
-        say "$(short "$home")/comeni uninstall --delete-data"
+        say "Its database stays in a Docker volume, which docker volume prune would now delete;"
+        say "the backup above holds it. To bring Comeni back, run the installer again; to delete"
+        say "everything: $(short "$home")/comeni uninstall --delete-data"
     fi
 }
 
@@ -405,14 +719,19 @@ command="${1:-start}"
 [ $# -eq 0 ] || shift
 case "$command" in
     start) locate_home; start "$@" ;;
-    stop) locate_home; need_install; open_log stop
-          quietly "Stopping" "Stopped; your files stay in $(short "$home")" compose down "$@" ;;
+    # Stopped, not removed: removed containers leave the database volume for `docker volume prune`.
+    stop) locate_home; need_install
+          [ $# -eq 0 ] || fail "stop takes no options." "$ME stop"
+          open_log stop
+          quietly "Stopping" "Stopped; your files stay in $(short "$home")" compose stop ;;
     status) locate_home; need_install; compose ps "$@" ;;
     logs) locate_home; need_install; compose logs --no-color --tail 200 "$@" ;;
-    backup) locate_home; backup ;;
+    backup) locate_home; backup "$@" ;;
+    restore) locate_home; restore "$@" ;;
+    add-model) locate_home; add_model "$@" ;;
     doctor) locate_home; doctor ;;
     cleanup) cleanup ;;
     uninstall) locate_home; uninstall "$@" ;;
-    help|-h|--help) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//' ;;
+    help|-h|--help) sed -n '2,/^$/p' "$0" | sed 's/^# \{0,1\}//' ;;
     *) fail "Unknown command: $command" "$ME help" ;;
 esac

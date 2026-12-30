@@ -124,7 +124,7 @@ export function SettingsPage() {
             ))}
           </section>
         ))}
-        <p className="m-0 text-[12.5px] text-ink-3">A value in <code className="font-data">.env</code> always wins.</p>
+        <p className="m-0 text-[12.5px] text-ink-3">A value fixed when Comeni was set up always wins, and shows as locked.</p>
       </div>
     </div>
   );

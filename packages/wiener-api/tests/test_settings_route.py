@@ -15,9 +15,10 @@ def test_running_is_reported_with_each_value(monkeypatch, session):
     assert rows["running.runtime"]["value"] == settings.container_profile
     assert rows["running.token"]["value"].startswith("open")
     assert rows["running.telemetry"]["value"] == "off"
-    # Reported from Wiener's own environment, so locked; the places to run (#618) and the cloud
-    # data sources (#516) are what a person adds here.
-    added = {"running.runners", "running.sources"}
+    # Reported from Wiener's own environment, so locked; the places to run (#618), the cloud
+    # data sources (#516) and when a quiet run is called lost are what a person sets here.
+    added = {"running.runners", "running.sources", "running.lost_after"}
+    assert rows["running.lost_after"]["value"] == "30"
     assert all(shown["locked"] for key, shown in rows.items() if key not in added)
     assert not any(rows[key]["locked"] for key in added)
 

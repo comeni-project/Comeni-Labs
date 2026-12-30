@@ -16,6 +16,7 @@ from wiener_core.policy import IntentKind, Policy, Reason, decide
 
 from wiener_api import db, main, repository
 from wiener_api.services import control, launcher, projection, retention, stream, verbs
+from wiener_api.services.installation import lost_after_ms
 from wiener_api.services.launcher import launch
 from wiener_api.services.projection import beat
 from wiener_api.settings import settings
@@ -72,7 +73,7 @@ def _beat_every_run(now_ms: int) -> int:
     """**One transaction per run** (#568): each beat takes its run's row lock, and in one
     transaction every run stayed locked until the last was beaten, while one failure undid
     them all. Off the event loop, as blocking database work."""
-    policy = Policy(lost_after_ms=settings.lost_after_ms)
+    policy = Policy(lost_after_ms=lost_after_ms())
     with db.session_scope() as session:
         ids = [run.id for run in repository.unfinished(session, settings.lab_id)]
     for run_id in ids:

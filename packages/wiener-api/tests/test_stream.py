@@ -159,7 +159,6 @@ def test_a_run_nextflow_has_gone_quiet_on_is_called_lost(session, a_run, tail, m
 
     from wiener_api import repository
     from wiener_api.services import projection
-    from wiener_api.settings import settings
     from wiener_api.worker import heartbeat_job
 
     # A run Nextflow started and then said nothing more about.
@@ -169,7 +168,7 @@ def test_a_run_nextflow_has_gone_quiet_on_is_called_lost(session, a_run, tail, m
     session.commit()
     assert repository.run(session, a_run.lab_id, a_run.id).phase == "running"
 
-    monkeypatch.setattr(settings, "lost_after_ms", 1)   # the window, made small
+    monkeypatch.setattr("wiener_api.worker.lost_after_ms", lambda: 1)   # the window, made small
     asyncio.run(heartbeat_job({}))
     assert repository.run(session, a_run.lab_id, a_run.id).phase == "lost"
 
@@ -183,7 +182,6 @@ def test_a_lost_run_that_speaks_again_is_not_lost(session, a_run, tail, monkeypa
 
     from wiener_api import repository
     from wiener_api.services import projection
-    from wiener_api.settings import settings
     from wiener_api.worker import heartbeat_job
 
     fixture = Path(__file__).parents[3] / "tests/fixtures/weblog/failing-run.jsonl"
@@ -191,7 +189,7 @@ def test_a_lost_run_that_speaks_again_is_not_lost(session, a_run, tail, monkeypa
     projection.record(session, a_run.lab_id, a_run.id, bodies[0])
     session.commit()
 
-    monkeypatch.setattr(settings, "lost_after_ms", 1)
+    monkeypatch.setattr("wiener_api.worker.lost_after_ms", lambda: 1)
     asyncio.run(heartbeat_job({}))
     assert repository.run(session, a_run.lab_id, a_run.id).phase == "lost"
 
@@ -241,7 +239,7 @@ def test_a_lost_runs_tail_expires_and_comes_back_if_it_speaks(session, a_run, ta
     bodies = _bodies()
     projection.record(session, a_run.lab_id, a_run.id, bodies[0])
     session.commit()
-    monkeypatch.setattr(settings, "lost_after_ms", 1)
+    monkeypatch.setattr("wiener_api.worker.lost_after_ms", lambda: 1)
     asyncio.run(heartbeat_job({}))
     assert 0 < tail.ttl(stream.key(a_run.id)) <= settings.stream_ttl_seconds
 

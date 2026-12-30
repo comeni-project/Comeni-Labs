@@ -28,13 +28,13 @@ describe("a setting row", () => {
   });
 
   it("greys a locked row, marks it, and says why in its ⓘ", async () => {
-    const reason = { kind: "pinned", env: "COMENI_BUILD_PACING", says: "Pinned by .env (COMENI_BUILD_PACING). Change it there and restart." };
+    const reason = { kind: "pinned", env: "COMENI_BUILD_PACING", says: "Fixed when Comeni was set up (COMENI_BUILD_PACING), so it is not changed here." };
     render(<SettingRow entry={entry({}, { locked: true, source: "environment", reason })} onWrite={vi.fn()} />);
     expect((screen.getByLabelText("Together") as HTMLInputElement).disabled).toBe(true);
     expect(screen.getByLabelText("Locked")).toBeTruthy();
-    expect(screen.getByText("Pinned by .env")).toBeTruthy();
+    expect(screen.getByText("Fixed at setup")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "About Pacing" }));
-    expect(screen.getByText(/Change it there and restart/)).toBeTruthy();
+    expect(screen.getByText(/so it is not changed here/)).toBeTruthy();
   });
 
   it("draws a designed option greyed, with why", () => {
