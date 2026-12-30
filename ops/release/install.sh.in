@@ -75,7 +75,7 @@ install_comeni() {
     [ -n "$expected" ] && [ "$expected" = "$actual" ] \
         || fail "The download does not match the release's checksum, so nothing was installed." \
                 "try again; if it keeps failing, report it."
-    ok "Downloaded Comeni Labs $version and checked it"
+    ok "Verified the download"
 
     mkdir -p "$home/releases"
     tar -xzf "$work/$archive" -C "$home/releases"

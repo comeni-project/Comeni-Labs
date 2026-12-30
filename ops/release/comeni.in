@@ -272,7 +272,8 @@ start() {
         say "Keep it to this machine: $ME start --private"
     fi
     printf '\n    Next: add a model in Comeni under Settings %s Models\n' "$ARROW"
-    say "Help: $ME help"
+    say "Stop: $ME stop    Start again: $ME start"
+    say "Remove: $ME uninstall    Help: $ME help"
 }
 
 addresses() {

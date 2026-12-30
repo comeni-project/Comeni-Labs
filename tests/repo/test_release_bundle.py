@@ -664,7 +664,7 @@ def test_the_smoke_run_installs_with_the_release_installer(installable, release,
     _, installer = release
     done = subprocess.run(["sh", str(ROOT / "tools" / "release_smoke.sh"), str(installer.parent),
                            VERSION, "0"], env=env, capture_output=True, text=True, timeout=120)
-    assert "and checked it" in done.stdout, done.stderr
+    assert "Verified the download" in done.stdout, done.stderr
     assert f"Comeni Labs {VERSION} is ready" in done.stdout
     assert done.returncode == 1 and "not healthy" in done.stderr
     assert any(" down" in f" {c}" and "--volumes" in c for c in log.read_text().splitlines()), \
@@ -688,6 +688,7 @@ def test_a_first_start_is_a_few_lines(installable):
     assert not any(n in done.stdout + done.stderr for n in NOISE), "Compose's progress on screen"
     assert len(_lines(done.stdout)) <= 12, done.stdout
     for said in ("Download", f"Comeni Labs {VERSION} is ready", "http://localhost/", "Settings",
+                 "./comeni stop", "./comeni start", "./comeni uninstall",
                  "./comeni help"):
         assert said in done.stdout, said
 
