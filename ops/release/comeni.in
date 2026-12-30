@@ -9,6 +9,7 @@
 #       --local-models             run a local model server too (--no-local-models: stop it)
 #       --model-jobs 4             how many model calls run at once (remembered)
 #     comeni add-model NAME        download a model into that server, e.g. qwen3:8b
+#     comeni token                 the token a shared install asks each browser for
 #     comeni stop                  stop it; your files stay
 #     comeni status                what is running
 #     comeni logs [service]        what it has been saying
@@ -508,6 +509,13 @@ start() {
     [ -z "$data_given" ] || set_setting COMENI_DATA_ROOT "$data_given"
     [ -z "$references_given" ] || set_setting COMENI_REFERENCE_ROOT "$references_given"
     [ -z "$bind_given" ] || set_setting WEB_BIND_ADDRESS "$bind_given"
+    # The browser reaches the run side through the web proxy: while only this machine can reach
+    # the port, the proxy presents Wiener's token itself; shared, each person is asked for it.
+    if [ "$(setting WEB_BIND_ADDRESS)" = 0.0.0.0 ]; then
+        set_setting WIENER_PROXY_AUTHORIZATION ""
+    else
+        set_setting WIENER_PROXY_AUTHORIZATION "Bearer $(setting WIENER_API_TOKEN)"
+    fi
     [ -z "$jobs_given" ] || set_setting COMENI_AI_MAX_CONCURRENT_JOBS "$jobs_given"
     # Compose reads COMPOSE_PROFILES from the settings: `ai` adds the local model server.
     case "$profiles_given" in
@@ -546,6 +554,7 @@ bring_up() {
     printf '\n  Comeni Labs %s is ready %s %s\n' "$VERSION" "$ARROW" "$address"
     if [ "$(setting WEB_BIND_ADDRESS)" = 0.0.0.0 ]; then
         say "Shared: anyone who can reach this machine can use it ($(addresses))."
+        say "Runs ask each browser for a token once: $ME token shows it."
         say "Keep it to this machine: $ME start --private"
     fi
     printf '\n    Next: add a model in Comeni under Settings %s Models\n' "$ARROW"
@@ -729,6 +738,7 @@ case "$command" in
     backup) locate_home; backup "$@" ;;
     restore) locate_home; restore "$@" ;;
     add-model) locate_home; add_model "$@" ;;
+    token) locate_home; need_install; setting WIENER_API_TOKEN ;;
     doctor) locate_home; doctor ;;
     cleanup) cleanup ;;
     uninstall) locate_home; uninstall "$@" ;;

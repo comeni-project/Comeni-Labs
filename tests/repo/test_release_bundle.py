@@ -1344,3 +1344,35 @@ def test_how_many_model_jobs_run_at_once_is_an_option(installable):
     assert _settings(env)["COMENI_AI_MAX_CONCURRENT_JOBS"] == "4"
     refused = _comeni(copy, env, "start", "--model-jobs", "many")
     assert refused.returncode == 2 and _settings(env)["COMENI_AI_MAX_CONCURRENT_JOBS"] == "4"
+
+
+# ── the run side through the browser, with no token to copy (0.1.3 manual test) ─────────
+
+
+def test_the_web_proxy_token_is_the_installs_choice(bundle):
+    web = yaml.safe_load((bundle / "compose.yml").read_text())["services"]["web"]
+    assert "WIENER_PROXY_AUTHORIZATION=${WIENER_PROXY_AUTHORIZATION:-}" in web["environment"]
+
+
+def test_a_private_install_lets_the_browser_reach_runs_without_a_token(installable):
+    copy, env, _ = installable
+    assert _comeni(copy, env, "start").returncode == 0
+    token = _settings(env)["WIENER_API_TOKEN"]
+    assert token and _settings(env)["WIENER_PROXY_AUTHORIZATION"] == f"Bearer {token}"
+
+
+def test_a_shared_install_asks_for_the_token_and_says_how_to_get_it(installable):
+    copy, env, _ = installable
+    shared = _comeni(copy, env, "start", "--share")
+    assert shared.returncode == 0, shared.stderr
+    assert _settings(env)["WIENER_PROXY_AUTHORIZATION"] == ""
+    assert "comeni token" in shared.stdout
+    shown = _comeni(copy, env, "token")
+    assert shown.returncode == 0 and _settings(env)["WIENER_API_TOKEN"] in shown.stdout
+    assert _comeni(copy, env, "start", "--private").returncode == 0
+    assert _settings(env)["WIENER_PROXY_AUTHORIZATION"].startswith("Bearer ")
+
+
+def test_the_smoke_run_asks_wiener_through_the_proxy_as_a_browser_does():
+    text = (ROOT / "tools" / "release_smoke.sh").read_text()
+    assert "/api/wiener/settings" in text

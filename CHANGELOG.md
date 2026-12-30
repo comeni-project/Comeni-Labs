@@ -15,6 +15,16 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-30
+
+### Release
+
+- **The run side works in a release install.** The web proxy presented no token to Wiener, so
+  runs, their pages and Settings, Running answered 401 and the browser asked for a token only
+  `settings.env` held. While Comeni listens on this machine only, the proxy now presents it
+  itself; shared (`--share`), each browser is asked once and `comeni token` shows the token. The
+  release smoke test asks Wiener through the proxy as the browser does.
+
 ## [0.1.3] - 2026-12-30
 
 ### Release
