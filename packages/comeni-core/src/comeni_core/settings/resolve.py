@@ -55,7 +55,9 @@ def resolve(
             return default.model_copy(
                 update={
                     "locked": True,
-                    "reason": Needs(what=f"{setting.env} was set to {raw!r}, which is refused: {refused}"),
+                    "reason": Needs(
+                        what=f"{setting.env} was set to {raw!r}, which is refused: {refused}"
+                    ),
                 }
             )
         return Resolved(
@@ -71,8 +73,8 @@ def resolve(
                 "locked": True,
                 "reason": Needs(
                     what=secrets_need
-                    or f"{SETTINGS_KEY_ENV} is not set, so secrets cannot be stored here (a release "
-                    "sets it when installed; a source checkout needs it in .env)"
+                    or f"{SETTINGS_KEY_ENV} is not set, so secrets cannot be stored here "
+                    "(a release sets it when installed; a source checkout needs it in .env)"
                 ),
             }
         )
