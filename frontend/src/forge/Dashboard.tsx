@@ -104,8 +104,8 @@ function ForgeOff() {
         <h1 className="m-0 text-[18px] font-semibold">The forge is off</h1>
         <p className="m-0 text-[13.5px] text-ink-2">
           It drafts tools from nf-core and keeps the ones you have up to date, which spends model
-          calls and runs tests on this machine, so it only runs when you switch it on: start Comeni
-          with <code>make dev FORGE=on</code>, or set <code>COMENI_FORGE=on</code> in <code>.env</code>.
+          calls and runs tests on this machine, so it only runs when you switch it on. It needs a
+          source install of Comeni, with git: start that with <code>make dev FORGE=on</code>.
           Its proposals are kept while it is off.
         </p>
       </section>

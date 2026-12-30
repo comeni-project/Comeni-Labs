@@ -26,7 +26,7 @@ class Pinned(_Reason):
     @computed_field
     @property
     def says(self) -> str:
-        return f"Pinned by .env ({self.env}). Change it there and restart."
+        return f"Fixed when Comeni was set up ({self.env}), so it is not changed here."
 
 
 class Designed(_Reason):

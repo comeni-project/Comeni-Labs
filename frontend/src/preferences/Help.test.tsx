@@ -24,7 +24,7 @@ describe("the ⓘ", () => {
   });
 
   it("says why when the setting is greyed out", async () => {
-    render(<Help label="Pacing" help={HELP} reason="Pinned by .env (COMENI_BUILD_PACING)." />);
+    render(<Help label="Pacing" help={HELP} reason="Fixed when Comeni was set up (COMENI_BUILD_PACING), so it is not changed here." />);
     await userEvent.click(screen.getByRole("button", { name: "About Pacing" }));
     expect(screen.getByText(/Why it is greyed out/)).toBeTruthy();
     expect(screen.getByText(/COMENI_BUILD_PACING/)).toBeTruthy();

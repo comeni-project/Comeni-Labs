@@ -176,7 +176,7 @@ describe("the settings page (board 4 · Settings)", () => {
   it("says that .env wins", async () => {
     at("/settings");
     expect(await screen.findByText((_, el) => el?.tagName === "P"
-      && el.textContent === "A value in .env always wins.")).toBeTruthy();
+      && el.textContent === "A value fixed when Comeni was set up always wins, and shows as locked.")).toBeTruthy();
   });
 
   it("answers the old overlay address as nothing special: the page you were on", async () => {

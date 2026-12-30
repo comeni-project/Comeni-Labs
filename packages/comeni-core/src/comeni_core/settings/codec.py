@@ -62,7 +62,7 @@ def key_problem(env: Mapping[str, str]) -> str | None:
     """Why the key in `.env` cannot be used, or `None` when it can or is absent."""
     if _key(env) and codec_from_env(env) is None:
         return (
-            f"{SETTINGS_KEY_ENV} in .env is not a Fernet key; generate one with "
+            f"{SETTINGS_KEY_ENV} is not a Fernet key; generate one with "
             "Fernet.generate_key()"
         )
     return None

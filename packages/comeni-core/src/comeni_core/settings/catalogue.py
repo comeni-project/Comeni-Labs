@@ -150,8 +150,8 @@ DEFAULT_MODEL = Setting.model(
     key="models.default",
     label="Default model",
     help=(
-        "The model every purpose uses unless it names its own. COMENI_AI_MODEL in .env sets "
-        "it, through the From .env connection."
+        "The model every purpose uses unless it names its own. Choose it here; an install set up "
+        "with COMENI_AI_MODEL shows that model through its own connection."
     ),
     of="models.connections",
     env="COMENI_AI_MODEL",
@@ -216,7 +216,7 @@ def _reported(key: str, label: str, help: str, why: ReadOnlyHere = RO) -> Settin
 REGISTRY_ROOT = _reported(
     "registry.root",
     "Registry",
-    "The folder the tools and types are read from. Set as MENDEL_REGISTRY_ROOT in .env.",
+    "The folder the tools and types are read from, set when Comeni was installed.",
 )
 REGISTRY_LAYERS = _reported(
     "registry.layers",
@@ -243,7 +243,7 @@ GITHUB_TOKEN = _reported(
     "registry.github",
     "GitHub token",
     "Lets the forge open pull requests and publish releases on the registry. Set or not.",
-    ReadOnlyHere(why="a deploy secret: set it as COMENI_FORGE_GITHUB_TOKEN in .env"),
+    ReadOnlyHere(why="the forge needs a source install, where it is COMENI_FORGE_GITHUB_TOKEN"),
 )
 VERSIONS = _reported(
     "system.versions", "Versions", "The version of each part of this installation."
@@ -399,7 +399,7 @@ SYSTEM = Section(
     settings=(AUTHOR, VERSIONS, DATABASE, REDIS, MODEL_SERVER),
 )
 
-WIENER_ENV = ReadOnlyHere(why="Wiener reads this from its own .env")
+WIENER_ENV = ReadOnlyHere(why="set when Comeni was installed")
 
 CONTAINER_RUNTIME = _reported(
     "running.runtime",

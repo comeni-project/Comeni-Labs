@@ -323,7 +323,8 @@ class Installation:
                         setting,
                         Needs(
                             what=self.secrets_need
-                            or f"set {SETTINGS_KEY_ENV} in .env to store keys here"
+                            or f"{SETTINGS_KEY_ENV} is not set, so keys cannot be stored here (a "
+                            "release sets it when installed; a source checkout needs it in .env)"
                         ),
                     )
                 else:
