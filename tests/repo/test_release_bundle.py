@@ -427,8 +427,8 @@ def test_an_unsupported_machine_is_refused(installable):
 
 def test_a_download_failure_is_explained(installable):
     copy, env, _ = installable
-    done = _comeni(copy, env, "start", FAKE_NO_IMAGES="1",
-                   FAKE_PULL_FAILS="Get https://ghcr.io/v2/: dial tcp: lookup ghcr.io: no such host")
+    offline = "Get https://ghcr.io/v2/: dial tcp: lookup ghcr.io: no such host"
+    done = _comeni(copy, env, "start", FAKE_NO_IMAGES="1", FAKE_PULL_FAILS=offline)
     assert done.returncode == 1 and "internet" in done.stderr.lower()
 
 
