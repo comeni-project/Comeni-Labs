@@ -15,6 +15,8 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-30
+
 ### Release
 
 - **A calm install.** The installer and `comeni start` print one line per step (a spinner and a
