@@ -15,6 +15,8 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-30
+
 ### Release
 
 - **`comeni uninstall --delete-data` removes everything.** It stopped at `Permission denied` on
