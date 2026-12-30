@@ -463,7 +463,9 @@ bring_up() {
 addresses() {
     found="$(hostname -I 2>/dev/null || true)"
     [ -n "$found" ] || found="$(ipconfig getifaddr en0 2>/dev/null || true)"
-    printf '%s' "${found:-this machine's address}"
+    # Not "${found:-…}" with an apostrophe in it: bash 3.2 (macOS's sh) cannot parse that.
+    [ -n "$found" ] || found="this machine's address"
+    printf '%s' "$found"
 }
 
 explain_failure() {

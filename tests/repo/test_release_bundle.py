@@ -1110,3 +1110,13 @@ def test_the_launcher_says_to_mount_a_data_folder(launcher):
     done = _launch(env, "start", "--data", "/srv/sequencing")
     assert done.returncode == 2
     assert "-v /srv/sequencing:/srv/sequencing:ro" in done.stderr
+
+
+@pytest.mark.parametrize("script", ["ops/release/comeni.in", "ops/release/install.sh.in",
+                                    "ops/release/launch.sh", "tools/release_smoke.sh"])
+def test_every_release_script_parses_in_old_bash(script):
+    """macOS's /bin/sh is bash 3.2, which reads a ' inside "${x:-…}" as a quote even in POSIX
+    mode (0.1.1 and 0.1.2 failed to parse there). `bash -n` outside POSIX mode reads it the
+    same way, so it stands in for the old bash; Fedora's sh does not."""
+    done = subprocess.run(["bash", "-n", str(ROOT / script)], capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
