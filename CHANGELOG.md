@@ -15,6 +15,14 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 ## [Unreleased]
 
+### Release
+
+- **Install with Docker only.** `ghcr.io/comeni-project/comeni-labs` is a small launcher image
+  (the Docker client and the bundle): one `docker run` installs and starts Comeni exactly as
+  `install.sh` does, and leaves `~/comeni/comeni` to run it again (`stop`, `start`, `uninstall`…).
+  It works as the folder's owner, never as root. Built, signed and smoke-tested with the other two
+  images.
+
 ## [0.1.2] - 2026-12-30
 
 ### Release

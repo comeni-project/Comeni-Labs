@@ -12,7 +12,28 @@ Comeni is **Alpha, pre-MVP**. The app supports local execution; generated Kubern
 and AWS Batch profiles are not integrated launch targets. Model-assisted authoring
 needs a configured provider or local model. Manual building is available without one.
 
-## Start locally
+## Install
+
+On Linux or macOS (Windows: inside WSL) with Docker and Docker Compose:
+
+```bash
+curl -fsSL https://github.com/comeni-project/Comeni-Labs/releases/latest/download/install.sh | sh
+```
+
+Or with Docker only, nothing else downloaded by hand:
+
+```bash
+mkdir -p ~/comeni && docker run --rm -it \
+  -v /var/run/docker.sock:/var/run/docker.sock \
+  -v "$HOME/comeni:$HOME/comeni" -e COMENI_HOME="$HOME/comeni" \
+  ghcr.io/comeni-project/comeni-labs
+```
+
+Either one checks the machine, downloads Comeni (about 0.5 GB), starts it and prints the address
+to open, then how to stop, restart and remove it. [Installing](docs/how-to/install.md) explains
+both, and what they need.
+
+## Start locally (development)
 
 Install `uv`, Docker with Compose, and Node.js with npm. The development command
 installs frontend dependencies, builds the service images and starts the app.

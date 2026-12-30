@@ -386,7 +386,8 @@ uninstall() {
         remove_path_line
         # Registry layers are kept read-only so nobody edits one by accident: unlock, then delete.
         chmod -R u+w "$home" 2>/dev/null || true
-        rm -rf "$home"
+        # Through the Docker launcher the folder itself is a mount point: emptied, it is gone.
+        rm -rf "$home" 2>/dev/null || [ -z "$(ls -A "$home" 2>/dev/null)" ]
         rm -f "$POINTER" "$log"
     else
         open_log uninstall

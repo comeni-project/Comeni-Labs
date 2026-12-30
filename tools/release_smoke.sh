@@ -3,6 +3,7 @@
 # machine; wait until it is healthy; remove it again: the check a release runs before it publishes.
 #
 #     tools/release_smoke.sh <release-dir> <version> [timeout-seconds]
+#     SMOKE_VIA=launcher tools/release_smoke.sh …   # through the comeni-labs image instead
 #
 # <release-dir> holds the files the release publishes: comeni-<version>.tar.gz and install.sh.
 # They are served from a temporary folder (COMENI_DOWNLOAD_BASE=file://...) with a SHA256SUMS
@@ -70,13 +71,30 @@ then :; else
     exit 2
 fi
 
-# The one-line install exactly as the release notes give it, piped into sh, with the installer
-# served from the same folder: what a person runs, before GitHub serves it.
-cp "$release/install.sh" "$work/served/v$version/"
-curl -fsSL "$COMENI_DOWNLOAD_BASE/v$version/install.sh" | sh
-[ -x "$HOME/.local/bin/comeni" ] || { echo "smoke: the installer wrote no comeni command" >&2; exit 1; }
-grep -q "^# Added by the Comeni installer" "$HOME/.profile" \
-    || { echo "smoke: the installer did not put comeni on the PATH" >&2; exit 1; }
+via="${SMOKE_VIA:-installer}"
+case "$via" in
+    installer)
+        # The one-line install exactly as the release notes give it, piped into sh, with the
+        # installer served from the same folder: what a person runs, before GitHub serves it.
+        cp "$release/install.sh" "$work/served/v$version/"
+        curl -fsSL "$COMENI_DOWNLOAD_BASE/v$version/install.sh" | sh
+        [ -x "$HOME/.local/bin/comeni" ] \
+            || { echo "smoke: the installer wrote no comeni command" >&2; exit 1; }
+        grep -q "^# Added by the Comeni installer" "$HOME/.profile" \
+            || { echo "smoke: the installer did not put comeni on the PATH" >&2; exit 1; }
+        ;;
+    launcher)
+        # The Docker-only line from the install guide, with this release's launcher image; the
+        # port as an option, since only the Compose project name reaches the launcher's later runs.
+        mkdir -p "$HOME/comeni"
+        docker run --rm -i -v /var/run/docker.sock:/var/run/docker.sock \
+            -v "$HOME/comeni:$HOME/comeni" -e COMENI_HOME="$HOME/comeni" \
+            -e COMPOSE_PROJECT_NAME "ghcr.io/comeni-project/comeni-labs:$version" \
+            start --port "$port" </dev/null
+        [ -x "$comeni" ] || { echo "smoke: the launcher wrote no ~/comeni/comeni" >&2; exit 1; }
+        ;;
+    *) echo "smoke: SMOKE_VIA is installer or launcher, not $via" >&2; exit 2 ;;
+esac
 
 # Every running service is up, every service with a healthcheck reports healthy, and the API and
 # Wiener answer through the web front end's proxy.
@@ -98,5 +116,5 @@ until ready; do
     fi
     sleep 5
 done
-echo "smoke: installed by install.sh, healthy on port $port"
+echo "smoke: installed by the $via, healthy on port $port"
 "$comeni" status

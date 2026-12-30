@@ -25,6 +25,32 @@ address to open. Afterwards `comeni start`, `stop`, `status`, `logs`, `backup`, 
 `cleanup` and `uninstall` are all a person needs; the bundle's README lists them. Without the
 installer, download `comeni-<version>.tar.gz` from the release and run `./comeni start` inside it.
 
+### With Docker only
+
+For anyone who would rather type one `docker run` than run an install script:
+
+```bash
+mkdir -p ~/comeni && docker run --rm -it \
+  -v /var/run/docker.sock:/var/run/docker.sock \
+  -v "$HOME/comeni:$HOME/comeni" -e COMENI_HOME="$HOME/comeni" \
+  ghcr.io/comeni-project/comeni-labs
+```
+
+The image (`ghcr.io/comeni-project/comeni-labs`, about 60 MB) holds the same bundle and the Docker
+client. It puts the bundle in `~/comeni` exactly as the installer does, runs `comeni start`, and
+leaves `~/comeni/comeni`, which runs the same line again: `~/comeni/comeni stop`, `start`,
+`uninstall` and the rest. Any command or option goes after the image name
+(`… comeni-labs start --data /path/to/sequencing`). A newer release is a newer image: run the line
+with `comeni-labs:latest` or a version.
+
+Why the line has these parts: the Docker socket lets the launcher start Comeni's containers;
+`~/comeni` is mounted at its own path because Docker reads mounted paths on the host; and
+`mkdir -p ~/comeni` comes first because Docker would otherwise create the folder owned by root.
+The launcher does everything as the folder's owner, never as root, and refuses a root-owned
+folder on Linux (Docker Desktop shows mounted folders as root's, so it is allowed there).
+
+### Either way
+
 Everything Comeni keeps is in that one folder (`~/comeni`, or `COMENI_HOME` chosen the first time),
 its generated settings and passwords included, so an upgrade is the next release's
 `comeni start`, which backs up the database first. Comeni listens on this machine only unless

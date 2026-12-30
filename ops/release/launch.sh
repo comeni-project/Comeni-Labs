@@ -1,0 +1,84 @@
+#!/bin/sh
+# Comeni Labs as one `docker run`: the launcher image's entry point.
+#
+#     mkdir -p ~/comeni && docker run --rm -it \
+#       -v /var/run/docker.sock:/var/run/docker.sock \
+#       -v "$HOME/comeni:$HOME/comeni" -e COMENI_HOME="$HOME/comeni" \
+#       ghcr.io/comeni-project/comeni-labs [start|stop|status|logs|backup|doctor|uninstall …]
+#
+# It places this image's bundle in Comeni's folder (releases/comeni-<version>, the curl install's
+# layout: the bundle mounts its own files by path, which the host's Docker resolves), writes
+# ~/comeni/comeni to run this same line again, and runs the bundle's `comeni` script as the
+# folder's owner, with the Docker socket's group: never as root, so the files are yours.
+set -eu
+
+VERSION="${COMENI_LAUNCHER_VERSION:?the image sets it}"
+IMAGE="ghcr.io/comeni-project/comeni-labs"
+BUNDLE="${COMENI_LAUNCHER_BUNDLE:-/opt/comeni-labs}"
+SOCKET="${COMENI_LAUNCHER_SOCKET:-/var/run/docker.sock}"
+RUN='mkdir -p ~/comeni && docker run --rm -it -v /var/run/docker.sock:/var/run/docker.sock -v "$HOME/comeni:$HOME/comeni" -e COMENI_HOME="$HOME/comeni" '"$IMAGE"
+
+fail() {
+    printf '\n  x %s\n    To fix it: %s\n' "$1" "$2" >&2
+    exit 2
+}
+
+[ -S "$SOCKET" ] || fail "The launcher cannot reach Docker." "run it with the Docker socket mounted: $RUN"
+home="${COMENI_HOME:-}"
+[ -n "$home" ] || fail "The launcher was not told where Comeni's folder is." "run: $RUN"
+case "$home" in
+    /*) ;;
+    *) fail "COMENI_HOME must be an absolute path (got $home)." "run: $RUN" ;;
+esac
+[ -d "$home" ] || fail "Comeni's folder ($home) is not mounted into the launcher." \
+                       "mount it at the same path: $RUN"
+
+owner="$(stat -c %u "$home")" group="$(stat -c %g "$home")"
+if [ "$(id -u)" = 0 ] && [ "$owner" = 0 ]; then
+    # Docker makes a missing folder for a mount, owned by root: everything Comeni wrote there would
+    # be root's. Docker Desktop shows mounted folders as root's but writes as the person; allowed.
+    case "$(docker info --format '{{.OperatingSystem}}' 2>/dev/null || true)" in
+        *"Docker Desktop"*) ;;
+        *) fail "Comeni's folder ($home) belongs to root: Docker made it because it did not exist." \
+                "remove it (sudo rmdir $home), then run: $RUN" ;;
+    esac
+fi
+
+# The person's home on the host, when the folder is in one: messages then say ~/comeni.
+host_home="$(printf '%s' "$home" | sed -n 's|^\(/home/[^/]*\)/.*|\1|p; s|^\(/Users/[^/]*\)/.*|\1|p; s|^\(/root\)/.*|\1|p')"
+command_name="$home/comeni"
+[ -z "$host_home" ] || command_name="~/${command_name#"$host_home"/}"
+
+# As the folder's owner with the socket's group; the launcher's own HOME and config are scratch.
+as_owner() {
+    if [ "$(id -u)" = 0 ] && [ "$owner" != 0 ]; then
+        setpriv --reuid="$owner" --regid="$group" --groups="$(stat -c %g "$SOCKET")" \
+            --inh-caps=-all env HOME="${host_home:-/tmp}" "$@"
+    else
+        env HOME="${host_home:-/tmp}" "$@"
+    fi
+}
+
+release="$home/releases/comeni-$VERSION"
+if [ ! -f "$release/comeni" ]; then
+    as_owner mkdir -p "$home/releases"
+    as_owner rm -rf "$release.new"
+    as_owner cp -R "$BUNDLE" "$release.new"
+    as_owner mv "$release.new" "$release"
+fi
+
+# ~/comeni/comeni: this same line, at this version; -t only in a terminal, -i always (a typed DELETE).
+as_owner sh -c 'cat >"$1" && chmod 755 "$1"' _ "$home/comeni" <<EOF
+#!/bin/sh
+# Comeni Labs $VERSION through its Docker launcher. A newer launcher replaces this file.
+tty=-i
+[ -t 0 ] && [ -t 1 ] && tty=-it
+project=""
+[ -z "\${COMPOSE_PROJECT_NAME:-}" ] || project="-e COMPOSE_PROJECT_NAME"
+exec docker run --rm \$tty \$project -v /var/run/docker.sock:/var/run/docker.sock \\
+    -v "$home:$home" -e COMENI_HOME="$home" $IMAGE:$VERSION "\$@"
+EOF
+
+[ $# -gt 0 ] || set -- start
+as_owner env COMENI_HOME="$home" COMENI_COMMAND="$command_name" \
+    XDG_CONFIG_HOME=/tmp/comeni-config sh "$release/comeni" "$@"

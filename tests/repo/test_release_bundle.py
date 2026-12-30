@@ -761,3 +761,91 @@ def test_uninstall_is_a_few_lines(installable):
     assert done.returncode == 0, done.stderr
     assert "Container x-" not in done.stdout + done.stderr
     assert len(_lines(done.stdout + done.stderr)) <= 6, done.stdout + done.stderr
+
+
+# ── the Docker-only launcher (ops/release/launch.sh, the comeni-labs image's entry point) ──
+
+
+@pytest.fixture
+def launcher(installable, bundle, tmp_path):
+    """The launcher as the image runs it, against the stand-in docker: a socket file, a
+    mounted Comeni folder, the bundle where the image keeps it."""
+    import socket
+
+    _, env, log = installable
+    sock = tmp_path / "docker.sock"
+    server = socket.socket(socket.AF_UNIX)
+    server.bind(str(sock))
+    home = tmp_path / "mounted" / "comeni"
+    home.mkdir(parents=True)
+    env = {**env, "COMENI_LAUNCHER_VERSION": VERSION, "COMENI_LAUNCHER_BUNDLE": str(bundle),
+           "COMENI_LAUNCHER_SOCKET": str(sock), "COMENI_HOME": str(home)}
+    yield env, home, log
+    server.close()
+
+
+def _launch(env, *args, **extra):
+    return subprocess.run(["sh", str(ROOT / "ops" / "release" / "launch.sh"), *args],
+                          env={**env, **extra}, capture_output=True, text=True, input="")
+
+
+def test_the_launcher_installs_like_the_installer_and_starts(launcher):
+    env, home, log = launcher
+    done = _launch(env)
+    assert done.returncode == 0, done.stderr
+    assert (home / "releases" / f"comeni-{VERSION}" / "compose.yml").is_file()
+    assert any(" up " in f" {c} " for c in log.read_text().splitlines())
+    assert f"Comeni Labs {VERSION} is ready" in done.stdout
+    assert f"{home}/comeni stop" in done.stdout, "the next commands go through ~/comeni/comeni"
+
+
+def test_the_launcher_leaves_a_command_that_runs_it_again(launcher):
+    env, home, log = launcher
+    assert _launch(env).returncode == 0
+    wrapper = home / "comeni"
+    text = wrapper.read_text()
+    assert f"ghcr.io/comeni-project/comeni-labs:{VERSION}" in text
+    assert f'-v "{home}:{home}"' in text and "/var/run/docker.sock:/var/run/docker.sock" in text
+    ran = subprocess.run(["sh", str(wrapper), "status"], env=env, capture_output=True, text=True)
+    assert ran.returncode == 0, ran.stderr
+    last = log.read_text().splitlines()[-1]
+    assert last.startswith("run --rm") and last.endswith(f"comeni-labs:{VERSION} status")
+
+
+def test_the_launcher_passes_commands_through(launcher):
+    env, _, log = launcher
+    assert _launch(env).returncode == 0
+    done = _launch(env, "stop")
+    assert done.returncode == 0, done.stderr
+    assert " down" in f" {log.read_text().splitlines()[-1]}"
+
+
+def test_the_launcher_says_how_to_run_it_without_the_socket(launcher, tmp_path):
+    env, _, log = launcher
+    done = _launch(env, COMENI_LAUNCHER_SOCKET=str(tmp_path / "missing.sock"))
+    assert done.returncode == 2
+    assert "-v /var/run/docker.sock:/var/run/docker.sock" in done.stderr
+    assert not log.exists()
+
+
+def test_the_launcher_says_how_to_run_it_without_the_folder(launcher, tmp_path):
+    env, _, _ = launcher
+    unset = _launch({k: v for k, v in env.items() if k != "COMENI_HOME"})
+    assert unset.returncode == 2 and 'COMENI_HOME="$HOME/comeni"' in unset.stderr
+    unmounted = _launch(env, COMENI_HOME=str(tmp_path / "not-mounted"))
+    assert unmounted.returncode == 2 and "same path" in unmounted.stderr
+
+
+def test_deleting_the_data_through_the_launcher_empties_the_mounted_folder(launcher):
+    """Inside the launcher the folder is a mount point; it cannot go, its contents can."""
+    env, home, _ = launcher
+    assert _launch(env).returncode == 0
+    home.parent.chmod(0o555)   # the mount point's parent: the folder itself cannot be removed
+    try:
+        done = subprocess.run(["sh", str(ROOT / "ops" / "release" / "launch.sh"), "uninstall",
+                               "--delete-data"], env=env, input="DELETE\n",
+                              capture_output=True, text=True)
+    finally:
+        home.parent.chmod(0o755)
+    assert done.returncode == 0, done.stderr
+    assert home.is_dir() and not any(home.iterdir())
