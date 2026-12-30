@@ -4,7 +4,7 @@ reason."""
 
 import os
 
-from comeni_core.settings import CATALOGUE, Installation
+from comeni_core.settings import CATALOGUE, Installation, catalogue
 from comeni_core.settings.codec import codec_from_env, key_problem
 
 from wiener_api import db, repository
@@ -27,13 +27,23 @@ class Store:
 def _reporters() -> dict:
     return {
         "running.runtime": lambda: settings.container_profile,
-        "running.lost_after": lambda: f"{settings.lost_after_ms // 60000} minutes",
         "running.token": lambda: (
             "a token is required" if settings.api_token
             else "open: anyone who can reach this API can submit runs"
         ),
         "running.telemetry": lambda: "on" if settings.otlp_endpoint else "off",
     }
+
+
+LOST_AFTER_FALLBACK_MINUTES = 30
+
+
+def lost_after_ms() -> int:
+    """When a quiet run is called lost, as chosen in Settings: read at each check, so a change
+    reaches the next heartbeat."""
+    chosen = str(installation().get(catalogue.LOST_AFTER))
+    minutes = int(chosen) if chosen.isdigit() else LOST_AFTER_FALLBACK_MINUTES
+    return minutes * 60 * 1000
 
 
 def installation() -> Installation:
