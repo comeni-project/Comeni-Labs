@@ -38,9 +38,10 @@ is the same as the curl install's. Afterwards `~/comeni/comeni <command>` runs t
   otherwise be root's.
 - **`~/comeni/comeni`** is written on each start: the `docker run` line pinned to the launcher's
   version, with `-it` only in a terminal. Upgrading is running a newer launcher.
-- **The image:** `docker:27.5-cli` (the Docker client with Compose) plus `setpriv` and the
-  bundle; linux/amd64 and linux/arm64, signed and smoke-tested like the other two images; tagged
-  `<version>` and `latest` on publish.
+- **The image:** Alpine 3.21 with the Docker client and Compose copied from `docker:27.5-cli`
+  (not its Buildx, git or SSH, which the launcher never uses), `setpriv`, GNU tar and the bundle:
+  about 45 MB to download. linux/amd64 and linux/arm64, signed and smoke-tested like the other two
+  images; tagged `<version>` and `latest` on publish.
 - **The release smoke test** installs through the launcher as well as through `install.sh`.
 
 ## Left to the builder

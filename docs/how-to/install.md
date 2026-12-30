@@ -39,16 +39,17 @@ mkdir -p ~/comeni && docker run --rm -it \
   ghcr.io/comeni-project/comeni-labs
 ```
 
-The image (`ghcr.io/comeni-project/comeni-labs`, about 60 MB) holds the same bundle and the Docker
-client. It puts the bundle in `~/comeni` exactly as the installer does, runs `comeni start`, and
-leaves `~/comeni/comeni`, which runs the same line again: `~/comeni/comeni stop`, `start`,
-`uninstall` and the rest. Any command or option goes after the image name. A folder of data
-elsewhere is mounted into the launcher too, read-only, so it can check the folder exists:
-`… -v /path/to/sequencing:/path/to/sequencing:ro ghcr.io/comeni-project/comeni-labs start --data
+The image (`ghcr.io/comeni-project/comeni-labs`, about 45 MB to download) holds the same bundle and
+the Docker client. It puts the bundle in `~/comeni` exactly as the installer does, runs `comeni
+start`, and leaves `~/comeni/comeni`, which runs the same line again: `~/comeni/comeni stop`,
+`start`, `uninstall` and the rest. Any command or option goes after the image name. A folder of data
+elsewhere is mounted into the launcher too, read-only, so it can check the folder exists: `… -v
+/path/to/sequencing:/path/to/sequencing:ro ghcr.io/comeni-project/comeni-labs start --data
 /path/to/sequencing`. The same goes for `backup --to` and for restoring a backup kept outside
 `~/comeni`: mount that folder too. A newer release is a newer image: run the line with
-`comeni-labs:latest` or a version. With rootless Docker, give its socket:
-`-v "$XDG_RUNTIME_DIR/docker.sock:/var/run/docker.sock" -e DOCKER_SOCKET="$XDG_RUNTIME_DIR/docker.sock"`.
+`comeni-labs:latest` or a version. With rootless Docker, give its socket: `-v
+"$XDG_RUNTIME_DIR/docker.sock:/var/run/docker.sock" -e
+DOCKER_SOCKET="$XDG_RUNTIME_DIR/docker.sock"`.
 
 Why the line has these parts: the Docker socket lets the launcher start Comeni's containers;
 `~/comeni` is mounted at its own path because Docker reads mounted paths on the host; and

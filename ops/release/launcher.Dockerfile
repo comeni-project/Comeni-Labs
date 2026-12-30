@@ -3,10 +3,17 @@
 # Built by the release workflow from the bundle tools/release_bundle.py generated:
 #     docker buildx build -f ops/release/launcher.Dockerfile --build-arg VERSION=<v> \
 #       --build-context bundle=<dir>/comeni-<v> .
-FROM docker:27.5-cli AS launcher
+# Docker's own image only lends its client and Compose: the launcher builds nothing (Buildx) and
+# fetches nothing with git or SSH, and a file deleted in a later layer would still be downloaded.
+FROM docker:27.5-cli AS docker-cli
+
+FROM alpine:3.21 AS launcher
 # setpriv: run the bundle as the folder's owner with the socket's group. GNU tar: BusyBox's cannot
 # restore a backup's read-only registry layers as a normal user (it sets folder modes too early).
-RUN apk add --no-cache setpriv tar
+RUN apk add --no-cache ca-certificates setpriv tar
+COPY --from=docker-cli /usr/local/bin/docker /usr/local/bin/docker
+COPY --from=docker-cli /usr/local/libexec/docker/cli-plugins/docker-compose \
+     /usr/local/libexec/docker/cli-plugins/docker-compose
 ARG VERSION=dev
 ARG REVISION=unknown
 COPY --from=bundle / /opt/comeni-labs

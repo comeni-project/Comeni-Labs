@@ -119,6 +119,13 @@ def test_the_launcher_works_as_the_folders_owner_not_root(launcher, tmp_path):
         assert path.stat().st_uid == os.getuid(), f"{path} is not the folder owner's"
 
 
+def test_the_launcher_carries_the_docker_client_and_compose_only(launcher):
+    ran = _docker("run", "--rm", "--entrypoint", "sh", LAUNCHER_IMAGE, "-c",
+                  "docker --version && docker compose version && ! docker buildx version",
+                  check=False)
+    assert ran.returncode == 0, ran.stdout + ran.stderr
+
+
 def test_the_launcher_restores_read_only_folders(launcher, tmp_path):
     """A backup holds read-only registry layers; BusyBox's tar cannot unpack those as a normal
     user, so the launcher carries GNU tar."""
