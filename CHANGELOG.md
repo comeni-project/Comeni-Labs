@@ -15,6 +15,12 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 ## [Unreleased]
 
+### Release
+
+- **`comeni uninstall --delete-data` removes everything.** It stopped at `Permission denied` on
+  the registry layers, which Comeni keeps read-only; it unlocks them first now. `uninstall` prints
+  a line or two instead of Compose's output, like `start` and `stop`.
+
 ## [0.1.1] - 2026-12-30
 
 ### Release
