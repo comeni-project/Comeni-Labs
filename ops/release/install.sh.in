@@ -94,7 +94,12 @@ install_comeni() {
     # one on the PATH runs that.
     printf '#!/bin/sh\nCOMENI_COMMAND=comeni exec sh "$(dirname "$0")/releases/comeni-%s/comeni" "$@"\n' \
         "$version" >"$home/comeni"
-    printf '#!/bin/sh\nCOMENI_COMMAND=comeni exec sh "%s" "$@"\n' "$home/comeni" >"$HOME/.local/bin/comeni"
+    # The one on the PATH reads the remembered folder each time, so it follows a move too.
+    cat >"$HOME/.local/bin/comeni" <<'COMMAND'
+#!/bin/sh
+home="$(cat "${XDG_CONFIG_HOME:-$HOME/.config}/comeni/home" 2>/dev/null || echo "$HOME/comeni")"
+COMENI_COMMAND=comeni exec sh "$home/comeni" "$@"
+COMMAND
     chmod 755 "$home/comeni" "$HOME/.local/bin/comeni"
     [ "$on_path" = yes ] || add_to_path
 

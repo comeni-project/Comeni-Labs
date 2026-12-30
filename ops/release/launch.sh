@@ -37,8 +37,9 @@ owner="$(stat -c %u "$home")" group="$(stat -c %g "$home")"
 if [ "$(id -u)" = 0 ] && [ "$owner" = 0 ]; then
     # Docker makes a missing folder for a mount, owned by root: everything Comeni wrote there would
     # be root's. Docker Desktop shows mounted folders as root's but writes as the person; allowed.
-    case "$(docker info --format '{{.OperatingSystem}}' 2>/dev/null || true)" in
-        *"Docker Desktop"*) ;;
+    # Rootless Docker maps the person to root inside containers, so it shows root's too.
+    case "$(docker info --format '{{.OperatingSystem}} {{.SecurityOptions}}' 2>/dev/null || true)" in
+        *"Docker Desktop"*|*rootless*) ;;
         *) fail "Comeni's folder ($home) belongs to root: Docker made it because it did not exist." \
                 "remove it (sudo rmdir $home), then run: $RUN" ;;
     esac
@@ -61,24 +62,30 @@ as_owner() {
     fi
 }
 
+# Placed, or placed again when it differs from this image's (a tag pushed again, a hand edit).
 release="$home/releases/comeni-$VERSION"
-if [ ! -f "$release/comeni" ]; then
+if ! cmp -s "$BUNDLE/comeni" "$release/comeni" 2>/dev/null \
+        || ! cmp -s "$BUNDLE/compose.yml" "$release/compose.yml" 2>/dev/null; then
     as_owner mkdir -p "$home/releases"
     as_owner rm -rf "$release.new"
     as_owner cp -R "$BUNDLE" "$release.new"
+    as_owner rm -rf "$release"
     as_owner mv "$release.new" "$release"
 fi
 
-# ~/comeni/comeni: this same line, at this version; -t only in a terminal, -i always (a typed DELETE).
+# ~/comeni/comeni: this same line, at this version, for the folder it sits in (so it follows a
+# move); -t only in a terminal, -i always (a typed DELETE); a rootless socket passed through.
 as_owner sh -c 'cat >"$1" && chmod 755 "$1"' _ "$home/comeni" <<EOF
 #!/bin/sh
 # Comeni Labs $VERSION through its Docker launcher. A newer launcher replaces this file.
+home="\$(cd "\$(dirname "\$0")" && pwd)"
 tty=-i
 [ -t 0 ] && [ -t 1 ] && tty=-it
-project=""
-[ -z "\${COMPOSE_PROJECT_NAME:-}" ] || project="-e COMPOSE_PROJECT_NAME"
-exec docker run --rm \$tty \$project -v /var/run/docker.sock:/var/run/docker.sock \\
-    -v "$home:$home" -e COMENI_HOME="$home" $IMAGE:$VERSION "\$@"
+extra=""
+[ -z "\${COMPOSE_PROJECT_NAME:-}" ] || extra="-e COMPOSE_PROJECT_NAME"
+[ -z "\${DOCKER_SOCKET:-}" ] || extra="\$extra -e DOCKER_SOCKET"
+exec docker run --rm \$tty \$extra -v "\${DOCKER_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock" \\
+    -v "\$home:\$home" -e COMENI_HOME="\$home" $IMAGE:$VERSION "\$@"
 EOF
 
 [ $# -gt 0 ] || set -- start

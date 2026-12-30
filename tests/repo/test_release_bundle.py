@@ -176,6 +176,7 @@ case "$*" in
   *" pull "*) i=0; while [ $i -lt 200 ]; do echo " layer$i Extracting 22B"; i=$((i+1)); done
               [ -z "$FAKE_PULL_FAILS" ] || {{ echo "$FAKE_PULL_FAILS" >&2; exit 1; }} ;;
   *" down"*) i=0; while [ $i -lt 50 ]; do echo " Container x-$i Removed"; i=$((i+1)); done ;;
+  "volume rm "*) echo "$3" >> {log}.removed ;;
   *" up "*) i=0; while [ $i -lt 50 ]; do echo " Container x-$i Healthy"; i=$((i+1)); done
             [ -z "$FAKE_UP_FAILS" ] || {{ echo "$FAKE_UP_FAILS" >&2; exit 1; }} ;;
 esac
@@ -813,11 +814,11 @@ def test_the_launcher_leaves_a_command_that_runs_it_again(launcher):
     wrapper = home / "comeni"
     text = wrapper.read_text()
     assert f"ghcr.io/comeni-project/comeni-labs:{VERSION}" in text
-    assert f'-v "{home}:{home}"' in text and "/var/run/docker.sock:/var/run/docker.sock" in text
     ran = subprocess.run(["sh", str(wrapper), "status"], env=env, capture_output=True, text=True)
     assert ran.returncode == 0, ran.stderr
     last = log.read_text().splitlines()[-1]
     assert last.startswith("run --rm") and last.endswith(f"comeni-labs:{VERSION} status")
+    assert f"-v {home}:{home}" in last and "/var/run/docker.sock:/var/run/docker.sock" in last
 
 
 def test_the_launcher_passes_commands_through(launcher):
@@ -1060,7 +1061,7 @@ def test_restore_brings_back_settings_files_and_databases(installable):
     assert (_home(env) / "settings.env").read_text() == saved
     restored = Path(f"{log}.restored").read_text()
     assert "dump of mendel" in restored and "dump of wiener" in restored
-    assert any(" down" in f" {c}" and "--volumes" in c for c in log.read_text().splitlines())
+    assert "comeni_comeni-pg" in Path(f"{log}.removed").read_text(), "a fresh database first"
 
 
 def test_restore_needs_the_word_and_keeps_a_copy_of_what_it_replaces(installable):
@@ -1120,3 +1121,177 @@ def test_every_release_script_parses_in_old_bash(script):
     same way, so it stands in for the old bash; Fedora's sh does not."""
     done = subprocess.run(["bash", "-n", str(ROOT / script)], capture_output=True, text=True)
     assert done.returncode == 0, done.stderr
+
+
+# ── second review (2026-12-30) ────────────────────────────────────────────────────────────
+
+
+def _run_results(env):
+    results = _home(env) / "wiener" / "work" / "run-1" / "results" / "counts.tsv"
+    results.parent.mkdir(parents=True, exist_ok=True)
+    results.write_text("gene\tcount")
+    return results
+
+
+def test_restore_keeps_results_the_backup_does_not_hold(installable):
+    copy, env, _ = installable
+    assert _comeni(copy, env, "start").returncode == 0
+    results = _run_results(env)
+    assert _comeni(copy, env, "backup").returncode == 0
+    [made] = list((_home(env) / "backups").glob("*.tar.gz"))
+    done = _typed(copy, env, "RESTORE", "restore", str(made))
+    assert done.returncode == 0, done.stderr
+    assert results.read_text() == "gene\tcount", "results not in the backup are left alone"
+
+
+def test_restore_keeps_the_local_models_volume(installable):
+    copy, env, log = installable
+    assert _comeni(copy, env, "start").returncode == 0
+    assert _comeni(copy, env, "backup").returncode == 0
+    [made] = list((_home(env) / "backups").glob("*.tar.gz"))
+    assert _typed(copy, env, "RESTORE", "restore", str(made)).returncode == 0
+    assert not any(" down" in f" {c}" and "--volumes" in c
+                   for c in log.read_text().splitlines()), "down --volumes takes every volume"
+    assert Path(f"{log}.removed").read_text().split() == ["comeni_comeni-pg"]
+
+
+def test_restore_resets_this_machines_user(installable):
+    copy, env, _ = installable
+    assert _comeni(copy, env, "start").returncode == 0
+    assert _comeni(copy, env, "backup").returncode == 0
+    [made] = list((_home(env) / "backups").glob("*.tar.gz"))
+    path = _home(env) / "settings.env"
+    path.write_text(path.read_text().replace(f"DOCKER_UID={os.getuid()}", "DOCKER_UID=4242"))
+    assert _comeni(copy, env, "start").returncode == 0
+    assert _settings(env)["DOCKER_UID"] == str(os.getuid()), "always this machine's user"
+
+
+def test_restore_keeps_this_installs_project(installable):
+    copy, env, _ = installable
+    assert _comeni(copy, env, "start").returncode == 0
+    assert _comeni(copy, env, "backup").returncode == 0
+    [made] = list((_home(env) / "backups").glob("*.tar.gz"))
+    path = _home(env) / "settings.env"
+    path.write_text(path.read_text().replace("COMPOSE_PROJECT_NAME=comeni\n",
+                                             "COMPOSE_PROJECT_NAME=comeni-mine\n"))
+    assert _typed(copy, env, "RESTORE", "restore", str(made)).returncode == 0
+    assert _settings(env)["COMPOSE_PROJECT_NAME"] == "comeni-mine"
+
+
+def test_restore_takes_this_machines_data_folders(installable, tmp_path):
+    copy, env, _ = installable
+    assert _comeni(copy, env, "start").returncode == 0
+    assert _comeni(copy, env, "backup").returncode == 0
+    [made] = list((_home(env) / "backups").glob("*.tar.gz"))
+    data, refs = tmp_path / "seq", tmp_path / "refs"
+    data.mkdir()
+    refs.mkdir()
+    done = subprocess.run(["sh", str(copy / "comeni"), "restore", str(made), "--data", str(data),
+                           "--references", str(refs)], cwd=copy, env=env, input="RESTORE\n",
+                          capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
+    assert _settings(env)["COMENI_DATA_ROOT"] == str(data)
+    assert _settings(env)["COMENI_REFERENCE_ROOT"] == str(refs)
+
+
+def test_a_reference_folder_is_given_once_and_kept(installable, tmp_path):
+    copy, env, _ = installable
+    refs = tmp_path / "genomes"
+    refs.mkdir()
+    assert _comeni(copy, env, "start", "--references", str(refs)).returncode == 0
+    assert _settings(env)["COMENI_REFERENCE_ROOT"] == str(refs)
+
+
+def test_a_missing_data_folder_is_named(installable):
+    copy, env, _ = installable
+    done = _comeni(copy, env, "start", FAKE_UP_FAILS=(
+        "Error response from daemon: invalid mount config for type \"bind\": "
+        "bind source path does not exist: /old/machine/seq"))
+    assert done.returncode == 1 and "/old/machine/seq" in done.stderr and "--data" in done.stderr
+
+
+def test_a_broken_install_is_told_how_to_restore_anyway(installable):
+    copy, env, _ = installable
+    assert _comeni(copy, env, "start").returncode == 0
+    assert _comeni(copy, env, "backup").returncode == 0
+    [made] = list((_home(env) / "backups").glob("*.tar.gz"))
+    done = _typed(copy, {**env, "FAKE_DUMP_FAILS": "1"}, "RESTORE", "restore", str(made))
+    assert done.returncode != 0 and "--replace" in done.stderr
+
+
+def test_a_moved_folder_keeps_data_that_lived_inside_it(installable):
+    copy, env, _ = installable
+    inside = _home(env) / "seq"
+    assert _comeni(copy, env, "start").returncode == 0
+    inside.mkdir()
+    assert _comeni(copy, env, "start", "--data", str(inside)).returncode == 0
+    moved = Path(env["HOME"]) / "moved"
+    shutil.move(str(_home(env)), str(moved))
+    assert _comeni(copy, {**env, "COMENI_HOME": str(moved)}, "start").returncode == 0
+    settings = (moved / "settings.env").read_text()
+    assert f"COMENI_DATA_ROOT={moved}/seq\n" in settings
+
+
+def test_the_command_on_the_path_follows_a_moved_folder(installable, release):
+    _, env, _ = installable
+    base, installer = release
+    local_bin = Path(env["HOME"]) / ".local" / "bin"
+    local_bin.mkdir(parents=True)
+    env = {**env, "PATH": f"{local_bin}:{env['PATH']}"}
+    assert _run_installer(installer, env, base).returncode == 0
+    text = (local_bin / "comeni").read_text()
+    assert str(_home(env)) not in text and "comeni/home" in text, "reads the remembered folder"
+
+
+def test_uninstall_backs_up_and_warns_the_database_is_unprotected(installable):
+    copy, env, _ = installable
+    assert _comeni(copy, env, "start").returncode == 0
+    done = _comeni(copy, env, "uninstall")
+    assert done.returncode == 0, done.stderr
+    assert list((_home(env) / "backups").glob("*before-uninstall.tar.gz"))
+    assert "prune" in done.stdout
+
+
+def test_a_backup_puts_a_stopped_install_back_to_stopped(installable):
+    copy, env, log = installable
+    assert _comeni(copy, env, "start").returncode == 0
+    assert _comeni(copy, env, "stop").returncode == 0
+    assert _comeni(copy, env, "backup").returncode == 0
+    assert log.read_text().splitlines()[-1].endswith("stop postgres")
+
+
+def test_a_given_docker_socket_is_used(installable):
+    copy, env, _ = installable
+    done = _comeni(copy, env, "start", DOCKER_SOCKET="/run/user/1000/docker.sock")
+    assert done.returncode == 0, done.stderr
+    assert _settings(env)["DOCKER_SOCKET"] == "/run/user/1000/docker.sock"
+
+
+def test_the_launcher_refuses_a_backup_folder_it_cannot_see(launcher):
+    env, _, _ = launcher
+    assert _launch(env).returncode == 0
+    done = _launch(env, "backup", "--to", "/media/usb")
+    assert done.returncode == 2 and "-v /media/usb:/media/usb" in done.stderr
+
+
+def test_the_launcher_says_to_mount_a_backup_to_restore(launcher):
+    env, _, _ = launcher
+    assert _launch(env).returncode == 0
+    done = _launch(env, "restore", "/media/usb/comeni-backup.tar.gz")
+    assert done.returncode == 2 and "-v /media/usb:/media/usb" in done.stderr
+
+
+def test_the_launcher_refreshes_a_release_folder_that_differs(launcher):
+    env, home, _ = launcher
+    assert _launch(env).returncode == 0
+    placed = home / "releases" / f"comeni-{VERSION}" / "comeni"
+    placed.write_text("# stale\n" + placed.read_text())
+    assert _launch(env, "status").returncode == 0
+    assert not placed.read_text().startswith("# stale")
+
+
+def test_the_launchers_command_follows_a_moved_folder(launcher):
+    env, home, _ = launcher
+    assert _launch(env).returncode == 0
+    text = (home / "comeni").read_text()
+    assert str(home) not in text and '$(dirname "$0")' in text
