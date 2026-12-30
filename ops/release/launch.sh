@@ -82,5 +82,5 @@ exec docker run --rm \$tty \$project -v /var/run/docker.sock:/var/run/docker.soc
 EOF
 
 [ $# -gt 0 ] || set -- start
-as_owner env COMENI_HOME="$home" COMENI_COMMAND="$command_name" \
+as_owner env COMENI_HOME="$home" COMENI_COMMAND="$command_name" COMENI_LAUNCHER=1 \
     XDG_CONFIG_HOME=/tmp/comeni-config sh "$release/comeni" "$@"

@@ -21,7 +21,7 @@ release's bundle, checks it against the release's `SHA256SUMS`, unpacks it into 
 shell's startup file when it is missing; `COMENI_NO_MODIFY_PATH=1` leaves the file alone), and
 runs `comeni start`: that checks the machine, downloads the
 images (about 0.5 GB the first time), starts everything, waits until it is ready and gives the
-address to open. Afterwards `comeni start`, `stop`, `status`, `logs`, `backup`, `doctor`,
+address to open. Afterwards `comeni start`, `stop`, `status`, `logs`, `backup`, `restore`, `doctor`,
 `cleanup` and `uninstall` are all a person needs; the bundle's README lists them. Without the
 installer, download `comeni-<version>.tar.gz` from the release and run `./comeni start` inside it.
 
@@ -39,9 +39,11 @@ mkdir -p ~/comeni && docker run --rm -it \
 The image (`ghcr.io/comeni-project/comeni-labs`, about 60 MB) holds the same bundle and the Docker
 client. It puts the bundle in `~/comeni` exactly as the installer does, runs `comeni start`, and
 leaves `~/comeni/comeni`, which runs the same line again: `~/comeni/comeni stop`, `start`,
-`uninstall` and the rest. Any command or option goes after the image name
-(`… comeni-labs start --data /path/to/sequencing`). A newer release is a newer image: run the line
-with `comeni-labs:latest` or a version.
+`uninstall` and the rest. Any command or option goes after the image name. A folder of data
+elsewhere is mounted into the launcher too, read-only, so it can check the folder exists:
+`… -v /path/to/sequencing:/path/to/sequencing:ro ghcr.io/comeni-project/comeni-labs start --data
+/path/to/sequencing`. A newer release is a newer image: run the line with `comeni-labs:latest` or
+a version.
 
 Why the line has these parts: the Docker socket lets the launcher start Comeni's containers;
 `~/comeni` is mounted at its own path because Docker reads mounted paths on the host; and
@@ -51,9 +53,12 @@ folder on Linux (Docker Desktop shows mounted folders as root's, so it is allowe
 
 ### Either way
 
-Everything Comeni keeps is in that one folder (`~/comeni`, or `COMENI_HOME` chosen the first time),
-its generated settings and passwords included, so an upgrade is the next release's
-`comeni start`, which backs up the database first. Comeni listens on this machine only unless
+Comeni's files are in that one folder (`~/comeni`, or `COMENI_HOME` chosen the first time), its
+generated settings, passwords and secrets key included; nothing needs editing by hand. Its
+database is in a Docker volume beside the folder, and each install on a machine has its own.
+`comeni backup` saves both in one file (`--with-results` adds results; `--to` writes it to
+another disk), and `comeni restore FILE` brings an install back, here or on a new machine. An
+upgrade is the next release's `comeni start`, which makes a full backup first. Comeni listens on this machine only unless
 started with `--share`: it has no accounts yet, and its analyses run Docker on the machine. The
 release runs the production configuration: registry code must be signed. It has **no forge**:
 importing tools and committing to a registry need git, which the release image leaves out to stay

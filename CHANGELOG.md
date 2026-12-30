@@ -24,6 +24,24 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
   `install.sh` does, and leaves `~/comeni/comeni` to run it again (`stop`, `start`, `uninstall`…).
   It works as the folder's owner, never as root. Built, signed and smoke-tested with the other two
   images.
+- **Saved model keys work in a release install.** The key they are sealed with is generated at
+  install, like the passwords; before, the app asked for a `.env` edit.
+- **A backup brings an install back.** `comeni backup` saves one archive: each database
+  (`pg_dump`, with a manifest of digests and migrations), `settings.env`, kept pipelines, the
+  pipelines runs used, approved rules, registries and the ChatGPT sign-in; `--with-results` adds
+  results and `--to` writes elsewhere. `comeni restore FILE` brings it back, here or on another
+  machine, after backing up what it replaces. A failed backup says so and keeps the last good one;
+  backups are private; the ones taken before an upgrade or restore are kept apart from yours. The
+  release smoke test backs up and restores on a real database.
+- **Installs never share a database.** Each install has its own Compose project; existing installs
+  keep `comeni`. A second folder used to take over, and could delete, the first one's database.
+- **`uninstall --delete-data` deletes only what Comeni made.** Your `data/` and `references/`
+  stay, and anything else in the folder stops it.
+- **A moved folder is followed**, rather than the next start using the old path; `stop` stops
+  instead of removing the containers (which left the database for `docker volume prune`) and takes
+  no options; a database from another PostgreSQL major version is refused with the way through.
+- The release uses the registry its image carries; the named volume that held the first release's
+  copy forever is gone.
 
 ## [0.1.2] - 2026-12-30
 

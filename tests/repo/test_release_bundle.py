@@ -156,7 +156,15 @@ def installable(bundle, tmp_path):
     # folder the way a working machine does, unless the test sets FAKE_* to break one of them.
     (fake / "docker").write_text(f'''#!/bin/sh
 echo "$@" >> {log}
+[ -z "${{COMENI_HOME:-}}" ] || echo "$COMENI_HOME" >> {log}.home
 case "$*" in
+  "volume inspect "*) for v in $FAKE_VOLUMES; do [ "$v" = "$3" ] && exit 0; done; exit 1 ;;
+  *" exec -T postgres pg_dump "*) [ -z "$FAKE_DUMP_FAILS" ] || exit 1
+                                  eval "last=\\${{$#}}"; echo "dump of $last" ;;
+  *" exec -T postgres psql "*) echo "0123abcd" ;;
+  *" exec -T postgres pg_restore "*) cat >> {log}.restored ;;
+  *" run --rm --no-deps --entrypoint cat postgres "*) echo "${{FAKE_PG_VERSION:-17}}" ;;
+  *" stop"*) i=0; while [ $i -lt 20 ]; do echo " Container x-$i Stopped"; i=$((i+1)); done ;;
   "info --format {{{{.DockerRootDir}}}}") echo "{tmp_path}" ;;
   "info --format {{{{.MemTotal}}}}") echo "${{FAKE_MEM:-17179869184}}" ;;
   "info --format {{{{.Architecture}}}}") echo "${{FAKE_ARCH:-x86_64}}" ;;
@@ -240,7 +248,7 @@ def test_a_password_a_later_release_needs_is_added(installable):
 def test_stop_logs_and_status_need_no_compose(installable):
     copy, env, log = installable
     assert _comeni(copy, env, "start").returncode == 0
-    for command, expected in (("stop", " down"), ("status", " ps"), ("logs", " logs")):
+    for command, expected in (("stop", " stop"), ("status", " ps"), ("logs", " logs")):
         done = _comeni(copy, env, command)
         assert done.returncode == 0, done.stderr
         assert expected in log.read_text().splitlines()[-1], command
@@ -433,14 +441,13 @@ def test_a_download_failure_is_explained(installable):
     assert done.returncode == 1 and "internet" in done.stderr.lower()
 
 
-def test_backup_writes_a_compressed_dump_in_the_folder(installable):
+def test_backup_writes_an_archive_in_the_folder(installable):
     copy, env, _ = installable
     assert _comeni(copy, env, "start").returncode == 0
     done = _comeni(copy, env, "backup")
     assert done.returncode == 0, done.stderr
-    [dump] = list((Path(env["HOME"]) / "comeni" / "backups").glob("*.sql.gz"))
-    import gzip
-    assert "a dump of every database" in gzip.decompress(dump.read_bytes()).decode()
+    [made] = list((Path(env["HOME"]) / "comeni" / "backups").glob("*.tar.gz"))
+    assert _archive(made)[".backup/database/mendel.dump"] == b"dump of mendel\n"
 
 
 def test_an_upgrade_backs_up_before_the_database_migrates(installable, bundle, tmp_path):
@@ -452,7 +459,8 @@ def test_an_upgrade_backs_up_before_the_database_migrates(installable, bundle, t
                                   .replace(f'VERSION="{VERSION}"', 'VERSION="9.10.0"'))
     done = _comeni(later, env, "start")
     assert done.returncode == 0, done.stderr
-    assert list((Path(env["HOME"]) / "comeni" / "backups").glob(f"*{VERSION}*.sql.gz"))
+    backups = Path(env["HOME"]) / "comeni" / "backups"
+    assert list(backups.glob(f"*{VERSION}*before-upgrade.tar.gz"))
     assert (Path(env["HOME"]) / "comeni" / "version").read_text().strip() == "9.10.0"
 
 
@@ -817,7 +825,7 @@ def test_the_launcher_passes_commands_through(launcher):
     assert _launch(env).returncode == 0
     done = _launch(env, "stop")
     assert done.returncode == 0, done.stderr
-    assert " down" in f" {log.read_text().splitlines()[-1]}"
+    assert " stop" in f" {log.read_text().splitlines()[-1]}"
 
 
 def test_the_launcher_says_how_to_run_it_without_the_socket(launcher, tmp_path):
@@ -858,3 +866,247 @@ def test_the_launcher_writes_a_folder_outside_a_home_in_full(launcher):
     assert done.returncode == 0, done.stderr
     assert "~/" not in done.stdout, done.stdout
     assert f"Settings kept in {home}" in done.stdout
+
+
+# ── data safety (docs/superpowers/plans/2026-12-30-data-safety.md) ───────────────────────
+
+import tarfile  # noqa: E402
+
+
+def _home(env) -> Path:
+    return Path(env["HOME"]) / "comeni"
+
+
+def _typed(copy, env, word, *args):
+    return subprocess.run(["sh", str(copy / "comeni"), *args], cwd=copy, env=env,
+                          input=f"{word}\n", capture_output=True, text=True)
+
+
+def test_the_secrets_key_is_generated_so_model_keys_can_be_saved(installable):
+    """Without it the app asks for a .env edit to store a model key (audit 2026-12-30, #1)."""
+    from cryptography.fernet import Fernet
+
+    copy, env, _ = installable
+    assert _comeni(copy, env, "start").returncode == 0
+    key = _settings(env)["COMENI_SETTINGS_KEY"]
+    Fernet(key.encode())   # raises unless a valid Fernet key
+    assert _comeni(copy, env, "start").returncode == 0
+    assert _settings(env)["COMENI_SETTINGS_KEY"] == key, "kept across starts"
+
+
+def test_each_install_gets_its_own_project(installable):
+    """A second folder on the machine must not take over the first one's database (#2)."""
+    copy, env, log = installable
+    assert _comeni(copy, env, "start").returncode == 0
+    assert _settings(env)["COMPOSE_PROJECT_NAME"] == "comeni"
+    other = {**env, "COMENI_HOME": str(Path(env["HOME"]) / "second"),
+             "FAKE_VOLUMES": "comeni_comeni-pg"}
+    assert _comeni(copy, other, "start").returncode == 0
+    second = dict(line.split("=", 1) for line in
+                  (Path(env["HOME"]) / "second" / "settings.env").read_text().splitlines()
+                  if "=" in line and not line.startswith("#"))
+    assert second["COMPOSE_PROJECT_NAME"].startswith("comeni-")
+    assert f"-p {second['COMPOSE_PROJECT_NAME']} " in log.read_text()
+
+
+def test_an_install_from_before_project_names_keeps_comeni(installable):
+    copy, env, _ = installable
+    assert _comeni(copy, env, "start").returncode == 0
+    path = _home(env) / "settings.env"
+    path.write_text("".join(line + "\n" for line in path.read_text().splitlines()
+                            if not line.startswith("COMPOSE_PROJECT_NAME=")))
+    assert _comeni(copy, {**env, "FAKE_VOLUMES": "comeni_comeni-pg"}, "start").returncode == 0
+    assert _settings(env)["COMPOSE_PROJECT_NAME"] == "comeni", "its own database, not a new one"
+
+
+def test_deleting_the_data_keeps_the_persons_own_data(installable):
+    copy, env, _ = installable
+    assert _comeni(copy, env, "start").returncode == 0
+    (_home(env) / "data" / "s_R1.fq.gz").write_text("reads")
+    (_home(env) / "references" / "genome.fa").write_text(">chr1")
+    done = _typed(copy, env, "DELETE", "uninstall", "--delete-data")
+    assert done.returncode == 0, done.stderr
+    assert (_home(env) / "data" / "s_R1.fq.gz").exists()
+    assert (_home(env) / "references" / "genome.fa").exists()
+    assert not (_home(env) / "settings.env").exists() and not (_home(env) / "drafts").exists()
+    assert "data" in done.stdout
+
+
+def test_deleting_the_data_stops_at_something_comeni_did_not_make(installable):
+    copy, env, _ = installable
+    assert _comeni(copy, env, "start").returncode == 0
+    (_home(env) / "thesis.docx").write_text("years of work")
+    done = _typed(copy, env, "DELETE", "uninstall", "--delete-data")
+    assert done.returncode != 0 and "thesis.docx" in done.stderr
+    assert (_home(env) / "thesis.docx").exists() and (_home(env) / "settings.env").exists()
+
+
+def test_a_moved_folder_is_used_from_then_on(installable):
+    """`COMENI_HOME=/new comeni start` once; plain starts afterwards use the new place (#4)."""
+    copy, env, log = installable
+    assert _comeni(copy, env, "start").returncode == 0
+    moved = Path(env["HOME"]) / "moved"
+    shutil.move(str(_home(env)), str(moved))
+    assert _comeni(copy, {**env, "COMENI_HOME": str(moved)}, "start").returncode == 0
+    home_log = Path(f"{log}.home")
+    home_log.write_text("")
+    pointer = Path(env["XDG_CONFIG_HOME"]) / "comeni" / "home"
+    assert pointer.read_text().strip() == str(moved)
+    assert _comeni(copy, env, "start").returncode == 0
+    used = set(home_log.read_text().split())
+    assert used == {str(moved)}, used
+    settings = (moved / "settings.env").read_text()
+    assert f"COMENI_HOME={moved}\n" in settings
+
+
+def test_the_comeni_command_finds_its_release_next_to_itself(installable, release):
+    _, env, _ = installable
+    base, installer = release
+    assert _run_installer(installer, env, base).returncode == 0
+    text = (_home(env) / "comeni").read_text()
+    assert '$(dirname "$0")' in text and str(_home(env)) not in text
+
+
+def test_stop_stops_and_takes_no_options(installable):
+    """Removing the containers left the database prunable; --volumes deleted it (#6)."""
+    copy, env, log = installable
+    assert _comeni(copy, env, "start").returncode == 0
+    assert _comeni(copy, env, "stop").returncode == 0
+    last = log.read_text().splitlines()[-1]
+    assert last.endswith(" stop") and " down" not in f" {last}"
+    refused = _comeni(copy, env, "stop", "--volumes")
+    assert refused.returncode == 2
+    assert "--volumes" not in log.read_text().splitlines()[-1]
+
+
+def _archive(path: Path) -> dict[str, bytes]:
+    with tarfile.open(path) as tar:
+        return {m.name: tar.extractfile(m).read() for m in tar.getmembers() if m.isfile()}
+
+
+def test_a_backup_holds_what_a_new_machine_needs(installable):
+    copy, env, _ = installable
+    assert _comeni(copy, env, "start").returncode == 0
+    (_home(env) / "drafts" / "d1").mkdir()
+    (_home(env) / "drafts" / "d1" / "pipeline.yml").write_text("kept")
+    (_home(env) / "wiener" / "artifacts" / "r1.zip").parent.mkdir(parents=True, exist_ok=True)
+    (_home(env) / "wiener" / "artifacts" / "r1.zip").write_text("ran")
+    (_home(env) / "wiener" / "work" / "big.bam").parent.mkdir(parents=True, exist_ok=True)
+    (_home(env) / "wiener" / "work" / "big.bam").write_text("results")
+    assert _comeni(copy, env, "backup").returncode == 0
+    [made] = list((_home(env) / "backups").glob("*.tar.gz"))
+    assert oct(made.stat().st_mode & 0o777) == "0o600"
+    files = _archive(made)
+    names = set(files)
+    for needed in (".backup/database/mendel.dump", ".backup/database/wiener.dump",
+                   ".backup/manifest", "settings.env", "drafts/d1/pipeline.yml",
+                   "wiener/artifacts/r1.zip"):
+        assert needed in names, needed
+    assert "wiener/work/big.bam" not in names, "results only when asked"
+    manifest = files[".backup/manifest"].decode()
+    assert VERSION in manifest and "mendel.dump" in manifest
+
+
+def test_a_backup_can_include_results_and_go_elsewhere(installable, tmp_path):
+    copy, env, _ = installable
+    assert _comeni(copy, env, "start").returncode == 0
+    (_home(env) / "wiener" / "work" / "big.bam").parent.mkdir(parents=True, exist_ok=True)
+    (_home(env) / "wiener" / "work" / "big.bam").write_text("results")
+    away = tmp_path / "usb"
+    away.mkdir()
+    done = _comeni(copy, env, "backup", "--with-results", "--to", str(away))
+    assert done.returncode == 0, done.stderr
+    [made] = list(away.glob("*.tar.gz"))
+    assert any(n.endswith("wiener/work/big.bam") for n in _archive(made))
+
+
+def test_a_failed_backup_says_so_and_keeps_the_last_good_one(installable):
+    copy, env, _ = installable
+    assert _comeni(copy, env, "start").returncode == 0
+    assert _comeni(copy, env, "backup").returncode == 0
+    before = sorted((_home(env) / "backups").iterdir())
+    done = _comeni(copy, env, "backup", FAKE_DUMP_FAILS="1")
+    assert done.returncode != 0 and "ok" not in done.stdout.lower().split()
+    assert sorted((_home(env) / "backups").iterdir()) == before, "nothing half-made, nothing lost"
+
+
+def test_manual_backups_never_push_out_the_one_taken_before_an_upgrade(installable, bundle,
+                                                                       tmp_path):
+    copy, env, _ = installable
+    assert _comeni(copy, env, "start").returncode == 0
+    later = tmp_path / "later"
+    shutil.copytree(bundle, later)
+    (later / "comeni").write_text((later / "comeni").read_text()
+                                  .replace(f'VERSION="{VERSION}"', 'VERSION="9.10.0"'))
+    assert _comeni(later, env, "start").returncode == 0
+    for _ in range(6):
+        assert _comeni(later, env, "backup").returncode == 0
+    assert list((_home(env) / "backups").glob("*before-upgrade*.tar.gz"))
+
+
+def test_restore_brings_back_settings_files_and_databases(installable):
+    copy, env, log = installable
+    assert _comeni(copy, env, "start").returncode == 0
+    (_home(env) / "drafts" / "d1").mkdir()
+    (_home(env) / "drafts" / "d1" / "pipeline.yml").write_text("kept")
+    assert _comeni(copy, env, "backup").returncode == 0
+    [made] = list((_home(env) / "backups").glob("*.tar.gz"))
+    saved = (_home(env) / "settings.env").read_text()
+    shutil.rmtree(_home(env) / "drafts" / "d1")
+    (_home(env) / "settings.env").write_text(saved.replace("COMENI_SETTINGS_KEY=", "X="))
+    done = _typed(copy, env, "RESTORE", "restore", str(made))
+    assert done.returncode == 0, done.stderr
+    assert (_home(env) / "drafts" / "d1" / "pipeline.yml").read_text() == "kept"
+    assert (_home(env) / "settings.env").read_text() == saved
+    restored = Path(f"{log}.restored").read_text()
+    assert "dump of mendel" in restored and "dump of wiener" in restored
+    assert any(" down" in f" {c}" and "--volumes" in c for c in log.read_text().splitlines())
+
+
+def test_restore_needs_the_word_and_keeps_a_copy_of_what_it_replaces(installable):
+    copy, env, _ = installable
+    assert _comeni(copy, env, "start").returncode == 0
+    assert _comeni(copy, env, "backup").returncode == 0
+    [made] = list((_home(env) / "backups").glob("*.tar.gz"))
+    refused = _typed(copy, env, "no", "restore", str(made))
+    assert refused.returncode != 0
+    assert len(list((_home(env) / "backups").glob("*.tar.gz"))) == 1
+    done = _typed(copy, env, "RESTORE", "restore", str(made))
+    assert done.returncode == 0, done.stderr
+    assert len(list((_home(env) / "backups").glob("*before-restore*.tar.gz"))) == 1
+
+
+def test_restore_refuses_a_backup_from_a_newer_release(installable, bundle, tmp_path):
+    copy, env, _ = installable
+    later = tmp_path / "later"
+    shutil.copytree(bundle, later)
+    (later / "comeni").write_text((later / "comeni").read_text()
+                                  .replace(f'VERSION="{VERSION}"', 'VERSION="9.10.0"'))
+    assert _comeni(later, env, "start").returncode == 0
+    assert _comeni(later, env, "backup").returncode == 0
+    [made] = list((_home(env) / "backups").glob("*.tar.gz"))
+    done = _typed(copy, env, "RESTORE", "restore", str(made))
+    assert done.returncode == 2 and "9.10.0" in done.stderr
+
+
+def test_a_database_from_another_postgres_major_is_refused(installable):
+    copy, env, log = installable
+    assert _comeni(copy, env, "start").returncode == 0
+    done = _comeni(copy, env, "start", FAKE_VOLUMES="comeni_comeni-pg", FAKE_PG_VERSION="16")
+    assert done.returncode == 2 and "PostgreSQL 16" in done.stderr and "backup" in done.stderr
+    assert " up " not in f" {log.read_text().splitlines()[-1]} "
+
+
+def test_the_registry_is_the_images_own_not_a_stale_volume(bundle):
+    compose = yaml.safe_load((bundle / "compose.yml").read_text())
+    assert "comeni-registry" not in compose.get("volumes", {})
+    for name, service in compose["services"].items():
+        for volume in service.get("volumes", []):
+            assert volume.get("target") != "/app/registry", name
+
+
+def test_the_launcher_says_to_mount_a_data_folder(launcher):
+    env, _, _ = launcher
+    done = _launch(env, "start", "--data", "/srv/sequencing")
+    assert done.returncode == 2
+    assert "-v /srv/sequencing:/srv/sequencing:ro" in done.stderr

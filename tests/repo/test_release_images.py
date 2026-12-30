@@ -119,6 +119,29 @@ def test_the_launcher_works_as_the_folders_owner_not_root(launcher, tmp_path):
         assert path.stat().st_uid == os.getuid(), f"{path} is not the folder owner's"
 
 
+def test_the_launcher_restores_read_only_folders(launcher, tmp_path):
+    """A backup holds read-only registry layers; BusyBox's tar cannot unpack those as a normal
+    user, so the launcher carries GNU tar."""
+    import os
+
+    layer = tmp_path / "src" / "registries" / "v1" / "layer"
+    layer.mkdir(parents=True)
+    (layer / "a.yml").write_text("x")
+    for path in (layer / "a.yml", layer, layer.parent):
+        path.chmod(0o555)
+    try:
+        subprocess.run(["tar", "-czf", str(tmp_path / "a.tar.gz"), "registries"],
+                       cwd=tmp_path / "src", check=True)
+        (tmp_path / "out").mkdir()
+        ran = _docker("run", "--rm", "-u", f"{os.getuid()}:{os.getgid()}", "-v",
+                      f"{tmp_path}:{tmp_path}", "--entrypoint", "sh", LAUNCHER_IMAGE, "-c",
+                      f"cd {tmp_path}/out && tar -xzf {tmp_path}/a.tar.gz", check=False)
+        assert ran.returncode == 0, ran.stderr
+        assert (tmp_path / "out" / "registries" / "v1" / "layer" / "a.yml").read_text() == "x"
+    finally:
+        subprocess.run(["chmod", "-R", "u+w", str(tmp_path)], check=False)
+
+
 def test_the_launcher_refuses_a_folder_docker_made_for_root(launcher, tmp_path):
     home = tmp_path / "missing" / "comeni"   # Docker creates a missing mount source as root
     try:

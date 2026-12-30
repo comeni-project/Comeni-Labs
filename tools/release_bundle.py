@@ -12,7 +12,8 @@ hand, so it cannot drift from `docker-compose.yml` and `ops/compose/prod.yml`:
 - the folders a checkout keeps under `.run/` and `workspace/` live under one absolute folder,
   `COMENI_HOME`, which is also where the paths that must be identical inside and outside the
   containers go (Wiener's run folders, the data and reference roots);
-- the registry folder is a named volume, which Docker fills from the image on first start;
+- the checkout's registry mount is dropped: a release uses the registry its image carries, which
+  is current with every release (a named volume was filled once and went stale);
 - the `ops/` files those services mount are copied into the bundle;
 - services that only make sense beside a checkout are left out, each with its reason.
 """
@@ -41,9 +42,10 @@ DEV_ONLY = {
 }
 """Services left out of the bundle, and why."""
 
-REGISTRY_VOLUME = "comeni-registry"
-"""The registry the image carries, copied into this volume on first start: the fallback when no
-signed registry release has been fetched yet (production follows releases into `registries`)."""
+REGISTRY_TARGET = "/app/registry"
+"""Where the image carries its registry, the fallback when no signed registry release has been
+fetched yet (production follows releases into `registries`). The checkout mounts its submodule
+there; a release does not, so each release's own registry is used."""
 
 COMPOSE_FILES = ("docker-compose.yml", "ops/compose/prod.yml")
 
@@ -99,6 +101,9 @@ def bundle_services(config: dict) -> tuple[dict, set[str]]:
         if build is not None:
             web = build.get("dockerfile") == WEB_DOCKERFILE
             service["image"] = f"{WEB_IMAGE if web else PYTHON_IMAGE}:${{COMENI_VERSION}}"
+        if "volumes" in service:
+            service["volumes"] = [v for v in service["volumes"]
+                                  if v.get("target") != REGISTRY_TARGET]
         for volume in service.get("volumes", []):
             source = volume.get("source", "")
             if source.startswith(("${COMENI_", "${DOCKER_SOCKET")):
@@ -108,10 +113,6 @@ def bundle_services(config: dict) -> tuple[dict, set[str]]:
                 volume.pop("volume", None)
                 continue
             if volume.get("type") != "bind":
-                continue
-            if volume.get("target") == "/app/registry":
-                volume.update(type="volume", source=REGISTRY_VOLUME)
-                volume.pop("bind", None)
                 continue
             moved = _home_source(source)
             if moved is not None:
@@ -203,7 +204,7 @@ def write(version: str, out: Path, config: dict | None = None) -> Path:
     target.mkdir(parents=True)
     project = config.get("name", "")
     compose = {"name": "comeni", "services": services,
-               "volumes": {**_unnamed(config.get("volumes"), project), REGISTRY_VOLUME: {}}}
+               "volumes": _unnamed(config.get("volumes"), project)}
     networks = _unnamed(config.get("networks"), project)
     if any(networks.values()):
         compose["networks"] = networks

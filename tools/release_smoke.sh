@@ -51,7 +51,7 @@ cleanup() {
         "$comeni" status --all >&2 || true
         "$comeni" logs --tail 80 >&2 || true
     fi
-    [ ! -x "$comeni" ] || "$comeni" stop --volumes --remove-orphans >/dev/null 2>&1 || true
+    [ ! -x "$comeni" ] || printf 'DELETE\n' | "$comeni" uninstall --delete-data >/dev/null 2>&1 || true
     rm -rf "$work" 2>/dev/null || true
     exit "$status"
 }
@@ -107,14 +107,28 @@ ready() {
     done
 }
 
-deadline=$(( $(date +%s) + timeout ))
-until ready; do
-    if [ "$(date +%s)" -ge "$deadline" ]; then
-        echo "smoke: not healthy after ${timeout}s:" >&2
-        cat "$work/state" >&2
-        exit 1
-    fi
-    sleep 5
-done
+wait_ready() {
+    deadline=$(( $(date +%s) + timeout ))
+    until ready; do
+        if [ "$(date +%s)" -ge "$deadline" ]; then
+            echo "smoke: not healthy after ${timeout}s ($1):" >&2
+            cat "$work/state" >&2
+            exit 1
+        fi
+        sleep 5
+    done
+}
+
+wait_ready "after installing"
 echo "smoke: installed by the $via, healthy on port $port"
+
+# A backup, restored over the install it came from, on the real database: the same install must
+# come back healthy, with a copy of what it replaced kept.
+"$comeni" backup </dev/null
+made=$(ls -1t "$HOME/comeni/backups"/comeni-*.tar.gz | head -n 1)
+printf 'RESTORE\n' | "$comeni" restore "$made"
+ls "$HOME/comeni/backups"/*-before-restore.tar.gz >/dev/null \
+    || { echo "smoke: restore kept no copy of what it replaced" >&2; exit 1; }
+wait_ready "after restoring"
+echo "smoke: backed up and restored, healthy again"
 "$comeni" status
