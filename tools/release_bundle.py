@@ -57,6 +57,12 @@ LOGGING = {"driver": "json-file", "options": {"max-size": "10m", "max-file": "3"
 RELEASE_DEFAULTS = {
     "WEB_BIND_ADDRESS": "127.0.0.1",
 }
+RELEASE_ENVIRONMENT = {
+    "WIENER_PROXY_AUTHORIZATION": "${WIENER_PROXY_AUTHORIZATION:-}",
+}
+"""Values the production file fixes that a release install sets for itself. The web proxy adds
+Wiener's token only while the port is this machine's own (`comeni` writes it on each start and
+clears it with --share), so a person never copies a token from a file."""
 """Where a release install differs from the production Compose file. Comeni has no accounts and
 its runs control the host's Docker, so the web port listens on this machine only unless the
 person opens it (`comeni start --share`)."""
@@ -89,6 +95,19 @@ def _home_source(source: str) -> str | None:
             rest = source[len(prefix):].lstrip("/")
             return "${COMENI_HOME}/" + "/".join(p for p in (under, rest) if p)
     return None
+
+
+def _release_environment(service: dict) -> None:
+    environment = service.get("environment")
+    if isinstance(environment, dict):
+        for key, value in RELEASE_ENVIRONMENT.items():
+            if key in environment:
+                environment[key] = value
+    elif isinstance(environment, list):
+        service["environment"] = [
+            f"{key}={RELEASE_ENVIRONMENT[key]}" if key in RELEASE_ENVIRONMENT else item
+            for item in environment for key in [item.split("=", 1)[0]]
+        ]
 
 
 def bundle_services(config: dict) -> tuple[dict, set[str]]:
@@ -127,6 +146,7 @@ def bundle_services(config: dict) -> tuple[dict, set[str]]:
             else:
                 raise BundleError(f"{name} mounts {source}, which a release bundle cannot carry")
         service.setdefault("logging", LOGGING)
+        _release_environment(service)
         if "COMENI_AI_BASE_URL" in json.dumps(service.get("environment", {})):
             # A model server on this machine (Ollama, LM Studio) is host.docker.internal, which
             # Linux containers resolve only when mapped; Docker Desktop maps it itself.

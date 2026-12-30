@@ -104,11 +104,12 @@ case "$via" in
 esac
 
 # Every running service is up, every service with a healthcheck reports healthy, and the API and
-# Wiener answer through the web front end's proxy.
+# Wiener answer through the web front end's proxy, as the browser asks them: no token sent
+# (Wiener's settings are the run side's first request; 0.1.3 answered them 401).
 ready() {
     "$comeni" status --all --format json \
         | python3 "$tools/release_ready.py" >"$work/state" || return 1
-    for path in / /api/health; do
+    for path in / /api/health /api/wiener/settings; do
         code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port$path" || true)
         [ "$code" = 200 ] || { echo "$path answered $code" >"$work/state"; return 1; }
     done
