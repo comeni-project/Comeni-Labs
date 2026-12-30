@@ -271,8 +271,11 @@ start() {
         say "Shared: anyone who can reach this machine can use it ($(addresses))."
         say "Keep it to this machine: $ME start --private"
     fi
-    printf '\n    Next: add a model in Comeni under Settings %s Models\n' "$ARROW"
-    say "Help: $ME help"
+    printf '\n    Next: add a model in Comeni under Settings %s Models\n\n' "$ARROW"
+    say "Start again:  $ME start"
+    say "Stop:         $ME stop"
+    say "Remove:       $ME uninstall"
+    say "Help:         $ME help"
 }
 
 addresses() {
@@ -336,14 +339,14 @@ remove_images() {
         docker image ls --format '{{.Repository}}:{{.Tag}}' "$image" 2>/dev/null \
             | while read -r found; do
                 [ -n "$1" ] && [ "$found" = "$image:$1" ] && continue
-                docker image rm "$found" >/dev/null 2>&1 && say "Removed $found"
+                docker image rm "$found" >/dev/null 2>&1 && printf '%s\n' "$found"
             done
     done
 }
 
 cleanup() {
-    remove_images "$VERSION"
-    say "Kept the images of Comeni Labs $VERSION."
+    remove_images "$VERSION" | while read -r gone; do ok "Removed $gone"; done
+    ok "Kept the images of Comeni Labs $VERSION"
 }
 
 # The `comeni` command the installer put in ~/.local/bin, if it is ours.
@@ -362,7 +365,6 @@ remove_path_line() {
         */conf.d/comeni.fish) rm -f "$profile" ;;
         *) sed -i.bak '/^# Added by the Comeni installer$/{N;d;}' "$profile" && rm -f "$profile.bak" ;;
     esac
-    say "Took the line Comeni added out of $profile."
 }
 
 uninstall() {
@@ -371,24 +373,29 @@ uninstall() {
         case "$home" in
             /|"$HOME"|"$HOME/") fail "Refusing to delete $home." "remove Comeni's files by hand." ;;
         esac
-        printf 'This deletes Comeni, its database and everything in %s, for good.\n' "$home"
-        printf 'Type DELETE to go ahead: '
+        printf '  This deletes Comeni Labs, its database and everything in %s, for good.\n' "$(short "$home")"
+        printf '  Type DELETE to go ahead: '
         read -r answer || answer=""
-        [ "$answer" = DELETE ] || { printf 'Nothing was deleted.\n'; exit 1; }
-        compose down --volumes --remove-orphans
-        remove_images ""
+        [ "$answer" = DELETE ] || { printf '  Nothing was deleted.\n'; exit 1; }
+        # The log cannot live in the folder being deleted.
+        log="$(mktemp)"
+        quietly "Removing Comeni Labs and its data" "Removed Comeni Labs and its data" \
+            compose down --volumes --remove-orphans || { explain_failure "$log"; exit 1; }
+        remove_images "" >/dev/null
         remove_launcher
         remove_path_line
+        # Registry layers are kept read-only so nobody edits one by accident: unlock, then delete.
+        chmod -R u+w "$home" 2>/dev/null || true
         rm -rf "$home"
-        rm -f "$POINTER"
-        say "Comeni and its data are gone."
+        rm -f "$POINTER" "$log"
     else
-        compose down --remove-orphans
-        remove_images ""
+        open_log uninstall
+        quietly "Removing Comeni Labs" "Removed Comeni Labs; your files and database stay in $(short "$home")" \
+            compose down --remove-orphans || { explain_failure "$log"; exit 1; }
+        remove_images "" >/dev/null
         remove_launcher
-        say "Comeni is removed. Your files and database are kept in $home;"
-        say "installing again brings it back with them, and"
-        say "$home/comeni uninstall --delete-data removes them too."
+        say "To bring it back, run the installer again; to delete them too:"
+        say "$(short "$home")/comeni uninstall --delete-data"
     fi
 }
 

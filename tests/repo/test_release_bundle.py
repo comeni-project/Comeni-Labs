@@ -167,6 +167,7 @@ case "$*" in
   "image inspect"*) [ -z "$FAKE_NO_IMAGES" ] || exit 1 ;;
   *" pull "*) i=0; while [ $i -lt 200 ]; do echo " layer$i Extracting 22B"; i=$((i+1)); done
               [ -z "$FAKE_PULL_FAILS" ] || {{ echo "$FAKE_PULL_FAILS" >&2; exit 1; }} ;;
+  *" down"*) i=0; while [ $i -lt 50 ]; do echo " Container x-$i Removed"; i=$((i+1)); done ;;
   *" up "*) i=0; while [ $i -lt 50 ]; do echo " Container x-$i Healthy"; i=$((i+1)); done
             [ -z "$FAKE_UP_FAILS" ] || {{ echo "$FAKE_UP_FAILS" >&2; exit 1; }} ;;
 esac
@@ -663,7 +664,7 @@ def test_the_smoke_run_installs_with_the_release_installer(installable, release,
     _, installer = release
     done = subprocess.run(["sh", str(ROOT / "tools" / "release_smoke.sh"), str(installer.parent),
                            VERSION, "0"], env=env, capture_output=True, text=True, timeout=120)
-    assert "and checked it" in done.stdout, done.stderr
+    assert "Verified the download" in done.stdout, done.stderr
     assert f"Comeni Labs {VERSION} is ready" in done.stdout
     assert done.returncode == 1 and "not healthy" in done.stderr
     assert any(" down" in f" {c}" and "--volumes" in c for c in log.read_text().splitlines()), \
@@ -687,6 +688,7 @@ def test_a_first_start_is_a_few_lines(installable):
     assert not any(n in done.stdout + done.stderr for n in NOISE), "Compose's progress on screen"
     assert len(_lines(done.stdout)) <= 12, done.stdout
     for said in ("Download", f"Comeni Labs {VERSION} is ready", "http://localhost/", "Settings",
+                 "./comeni stop", "./comeni start", "./comeni uninstall",
                  "./comeni help"):
         assert said in done.stdout, said
 
@@ -732,3 +734,30 @@ def test_the_whole_install_is_a_short_screen(installable, release):
     assert done.returncode == 0, done.stderr
     assert not any(n in done.stdout + done.stderr for n in NOISE)
     assert len(_lines(done.stdout)) <= 15, done.stdout
+
+
+def test_deleting_the_data_removes_a_locked_registry_layer(installable):
+    """Registry layers are kept read-only so nobody edits one by accident; deleting the data
+    must still remove them (0.1.0's uninstall stopped at `rm: Permission denied`)."""
+    copy, env, _ = installable
+    assert _comeni(copy, env, "start").returncode == 0
+    home = Path(env["HOME"]) / "comeni"
+    layer = home / "registries" / "v1" / "layer"
+    layer.mkdir(parents=True)
+    (layer / "registry.yml").write_text("name: x\n")
+    (layer / "registry.yml").chmod(0o444)
+    layer.chmod(0o555)
+    done = subprocess.run(["sh", str(copy / "comeni"), "uninstall", "--delete-data"], cwd=copy,
+                          env=env, input="DELETE\n", capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
+    assert not home.exists()
+
+
+def test_uninstall_is_a_few_lines(installable):
+    copy, env, _ = installable
+    assert _comeni(copy, env, "start").returncode == 0
+    done = subprocess.run(["sh", str(copy / "comeni"), "uninstall", "--delete-data"], cwd=copy,
+                          env=env, input="DELETE\n", capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
+    assert "Container x-" not in done.stdout + done.stderr
+    assert len(_lines(done.stdout + done.stderr)) <= 6, done.stdout + done.stderr
