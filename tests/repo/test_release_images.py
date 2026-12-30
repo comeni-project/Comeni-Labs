@@ -111,6 +111,8 @@ def test_the_launcher_works_as_the_folders_owner_not_root(launcher, tmp_path):
     ran = _launch(home, "doctor")
     assert ran.returncode == 0, (ran.stdout + ran.stderr)[-3000:]
     assert "Comeni Labs 9.9.9" in ran.stdout
+    # The bundle's script on the launcher's BusyBox tools: its machine checks pass there too.
+    assert "This machine is ready" in ran.stdout, ran.stdout + ran.stderr
     placed = home / "releases" / "comeni-9.9.9" / "compose.yml"
     assert placed.is_file()
     for path in (placed, home / "comeni"):

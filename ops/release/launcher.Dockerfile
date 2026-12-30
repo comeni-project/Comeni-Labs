@@ -10,7 +10,8 @@ ARG VERSION=dev
 ARG REVISION=unknown
 COPY --from=bundle / /opt/comeni-labs
 COPY ops/release/launch.sh /usr/local/bin/comeni-launch
-ENV COMENI_LAUNCHER_VERSION=${VERSION}
+# UTF-8, so its messages show the same ticks and arrows as the curl install's.
+ENV COMENI_LAUNCHER_VERSION=${VERSION} LANG=C.UTF-8
 LABEL org.opencontainers.image.title="comeni-labs" \
       org.opencontainers.image.description="Comeni Labs in one docker run: starts and looks after Comeni's containers" \
       org.opencontainers.image.source="https://github.com/comeni-project/Comeni-Labs" \

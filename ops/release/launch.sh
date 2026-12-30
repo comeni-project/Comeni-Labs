@@ -49,13 +49,15 @@ host_home="$(printf '%s' "$home" | sed -n 's|^\(/home/[^/]*\)/.*|\1|p; s|^\(/Use
 command_name="$home/comeni"
 [ -z "$host_home" ] || command_name="~/${command_name#"$host_home"/}"
 
-# As the folder's owner with the socket's group; the launcher's own HOME and config are scratch.
+# As the folder's owner with the socket's group. HOME is the person's home when the folder is in
+# one, else a path nothing is under, so no message says ~/ for a folder outside a home.
+run_home="${host_home:-/nonexistent}"
 as_owner() {
     if [ "$(id -u)" = 0 ] && [ "$owner" != 0 ]; then
         setpriv --reuid="$owner" --regid="$group" --groups="$(stat -c %g "$SOCKET")" \
-            --inh-caps=-all env HOME="${host_home:-/tmp}" "$@"
+            --inh-caps=-all env HOME="$run_home" "$@"
     else
-        env HOME="${host_home:-/tmp}" "$@"
+        env HOME="$run_home" "$@"
     fi
 }
 

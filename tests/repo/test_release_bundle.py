@@ -849,3 +849,12 @@ def test_deleting_the_data_through_the_launcher_empties_the_mounted_folder(launc
         home.parent.chmod(0o755)
     assert done.returncode == 0, done.stderr
     assert home.is_dir() and not any(home.iterdir())
+
+
+def test_the_launcher_writes_a_folder_outside_a_home_in_full(launcher):
+    """`~/` only for a folder in a person's home: /srv/comeni (or a temporary folder) is not."""
+    env, home, _ = launcher
+    done = _launch(env)
+    assert done.returncode == 0, done.stderr
+    assert "~/" not in done.stdout, done.stdout
+    assert f"Settings kept in {home}" in done.stdout
