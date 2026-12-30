@@ -1,5 +1,5 @@
 #!/bin/sh
-# Comeni @VERSION@: install, start and look after it.
+# Comeni Labs @VERSION@: install, start and look after it.
 #
 #     comeni start                 install the first time, start afterwards
 #       --data /path/to/data       where your sequencing data is (remembered)
@@ -234,8 +234,8 @@ start() {
 
     recorded="$(cat "$home/version" 2>/dev/null || true)"
     if [ -n "$recorded" ] && newer "$recorded" "$VERSION"; then
-        fail "This is Comeni $VERSION, older than the $recorded that last ran here: its database would not match." \
-             "run Comeni $recorded or newer (download it from the releases page)."
+        fail "This is Comeni Labs $VERSION, older than the $recorded that last ran here: its database would not match." \
+             "run Comeni Labs $recorded or newer (download it from the releases page)."
     fi
 
     check_machine
@@ -266,7 +266,7 @@ start() {
 
     address="http://localhost:$port/"
     [ "$port" != 80 ] || address="http://localhost/"
-    printf '\n  Comeni %s is ready %s %s\n' "$VERSION" "$ARROW" "$address"
+    printf '\n  Comeni Labs %s is ready %s %s\n' "$VERSION" "$ARROW" "$address"
     if [ "$(setting WEB_BIND_ADDRESS)" = 0.0.0.0 ]; then
         say "Shared: anyone who can reach this machine can use it ($(addresses))."
         say "Keep it to this machine: $ME start --private"
@@ -306,7 +306,7 @@ explain_failure() {
 }
 
 doctor() {
-    printf 'Comeni %s\n' "$VERSION"
+    printf 'Comeni Labs %s\n' "$VERSION"
     printf '  machine:      %s %s\n' "$(uname -s)" "$(uname -m)"
     printf '  docker:       %s\n' "$(docker version --format '{{.Server.Version}}' 2>/dev/null || echo 'not reachable')"
     printf '  Compose:      %s\n' "$(docker compose version --short 2>/dev/null || echo 'missing')"
@@ -343,7 +343,7 @@ remove_images() {
 
 cleanup() {
     remove_images "$VERSION"
-    say "Kept the images of Comeni $VERSION."
+    say "Kept the images of Comeni Labs $VERSION."
 }
 
 # The `comeni` command the installer put in ~/.local/bin, if it is ours.

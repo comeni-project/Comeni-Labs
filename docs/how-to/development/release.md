@@ -64,7 +64,7 @@ whichever number you moved.
 
 6. **Watch it.** `gh run watch` — the workflow checks the tag against every manifest, runs
    `make check`, extracts the notes, builds an sdist and a wheel of every package, and cuts the
-   Release, titled *Comeni 0.0.1*.
+   Release, titled *Comeni Labs 0.0.1*.
 
 **Moving the registry submodule to a new release** changes the files the tests compare against.
 Run `make fixtures`, which rewrites the saved pipeline, the example's `main.nf` and the report's

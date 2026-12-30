@@ -1,5 +1,5 @@
 #!/bin/sh
-# Install Comeni @VERSION@, or the version you name, and start it:
+# Install Comeni Labs @VERSION@, or the version you name, and start it:
 #
 #     curl -fsSL https://github.com/comeni-project/Comeni-Labs/releases/latest/download/install.sh | sh
 #
@@ -64,9 +64,9 @@ install_comeni() {
     work="$(mktemp -d)"
     trap 'rm -rf "$work"' EXIT
     archive="comeni-$version.tar.gz"
-    printf '\n  Installing Comeni %s\n\n' "$version"
+    printf '\n  Installing Comeni Labs %s\n\n' "$version"
     fetch "$base/v$version/$archive" "$work/$archive" \
-        || fail "Comeni $version could not be downloaded." \
+        || fail "Comeni Labs $version could not be downloaded." \
                 "check the version exists on https://github.com/comeni-project/Comeni-Labs/releases and that this machine reaches GitHub."
     fetch "$base/v$version/SHA256SUMS" "$work/SHA256SUMS" \
         || fail "The release's checksums could not be downloaded."
@@ -75,7 +75,7 @@ install_comeni() {
     [ -n "$expected" ] && [ "$expected" = "$actual" ] \
         || fail "The download does not match the release's checksum, so nothing was installed." \
                 "try again; if it keeps failing, report it."
-    ok "Downloaded Comeni $version and checked it"
+    ok "Downloaded Comeni Labs $version and checked it"
 
     mkdir -p "$home/releases"
     tar -xzf "$work/$archive" -C "$home/releases"

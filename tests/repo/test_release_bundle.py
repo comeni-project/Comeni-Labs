@@ -202,7 +202,7 @@ def test_start_keeps_settings_with_the_data_and_says_how_to_use_it(installable):
     up = [c for c in log.read_text().splitlines() if " up " in f" {c} "]
     assert up and f"--env-file {settings}" in up[-1] and "--wait" in up[-1]
     assert ".env" not in done.stdout
-    assert "./comeni help" in done.stdout and f"Comeni {VERSION} is ready" in done.stdout
+    assert "./comeni help" in done.stdout and f"Comeni Labs {VERSION} is ready" in done.stdout
 
 
 def test_a_new_bundle_finds_the_settings_and_runs_its_own_version(installable, bundle,
@@ -664,7 +664,7 @@ def test_the_smoke_run_installs_with_the_release_installer(installable, release,
     done = subprocess.run(["sh", str(ROOT / "tools" / "release_smoke.sh"), str(installer.parent),
                            VERSION, "0"], env=env, capture_output=True, text=True, timeout=120)
     assert "and checked it" in done.stdout, done.stderr
-    assert f"Comeni {VERSION} is ready" in done.stdout
+    assert f"Comeni Labs {VERSION} is ready" in done.stdout
     assert done.returncode == 1 and "not healthy" in done.stderr
     assert any(" down" in f" {c}" and "--volumes" in c for c in log.read_text().splitlines()), \
         "it removes what it started"
@@ -686,7 +686,7 @@ def test_a_first_start_is_a_few_lines(installable):
     assert done.returncode == 0, done.stderr
     assert not any(n in done.stdout + done.stderr for n in NOISE), "Compose's progress on screen"
     assert len(_lines(done.stdout)) <= 12, done.stdout
-    for said in ("Download", f"Comeni {VERSION} is ready", "http://localhost/", "Settings",
+    for said in ("Download", f"Comeni Labs {VERSION} is ready", "http://localhost/", "Settings",
                  "./comeni help"):
         assert said in done.stdout, said
 
