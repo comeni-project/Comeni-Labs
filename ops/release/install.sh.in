@@ -1,5 +1,5 @@
 #!/bin/sh
-# Install Comeni @VERSION@, or the version you name, and start it:
+# Install Comeni Labs @VERSION@, or the version you name, and start it:
 #
 #     curl -fsSL https://github.com/comeni-project/Comeni-Labs/releases/latest/download/install.sh | sh
 #
@@ -21,8 +21,13 @@ install_comeni() {
     version="@VERSION@"
     base="${COMENI_DOWNLOAD_BASE:-https://github.com/comeni-project/Comeni-Labs/releases/download}"
 
-    say() { printf '%s\n' "$*"; }
-    fail() { printf '\ncomeni install: %s\n' "$1" >&2; [ $# -lt 2 ] || printf '  To fix it: %s\n' "$2" >&2; exit 2; }
+    case "${LC_ALL:-${LC_CTYPE:-${LANG:-}}}" in
+        *UTF-8*|*utf8*|*UTF8*|*utf-8*) tick="✓" cross="✗" ;;
+        *) tick="ok" cross="x" ;;
+    esac
+    ok() { printf '  %s %s\n' "$tick" "$*"; }
+    say() { printf '    %s\n' "$*"; }
+    fail() { printf '\n  %s %s\n' "$cross" "$1" >&2; [ $# -lt 2 ] || printf '    To fix it: %s\n' "$2" >&2; exit 2; }
 
     # --version is ours; everything else goes to `comeni start`, in order.
     count=$#
@@ -59,9 +64,9 @@ install_comeni() {
     work="$(mktemp -d)"
     trap 'rm -rf "$work"' EXIT
     archive="comeni-$version.tar.gz"
-    say "Downloading Comeni $version"
+    printf '\n  Installing Comeni Labs %s\n\n' "$version"
     fetch "$base/v$version/$archive" "$work/$archive" \
-        || fail "Comeni $version could not be downloaded." \
+        || fail "Comeni Labs $version could not be downloaded." \
                 "check the version exists on https://github.com/comeni-project/Comeni-Labs/releases and that this machine reaches GitHub."
     fetch "$base/v$version/SHA256SUMS" "$work/SHA256SUMS" \
         || fail "The release's checksums could not be downloaded."
@@ -70,7 +75,7 @@ install_comeni() {
     [ -n "$expected" ] && [ "$expected" = "$actual" ] \
         || fail "The download does not match the release's checksum, so nothing was installed." \
                 "try again; if it keeps failing, report it."
-    say "Checked the download against the release's checksum."
+    ok "Downloaded Comeni Labs $version and checked it"
 
     mkdir -p "$home/releases"
     tar -xzf "$work/$archive" -C "$home/releases"
@@ -82,19 +87,18 @@ install_comeni() {
     mkdir -p "$HOME/.local/bin"
     case ":$PATH:" in
         *":$HOME/.local/bin:"*) on_path=yes; command_name=comeni ;;
-        *) on_path=no; command_name="$home/comeni" ;;
+        *) on_path=no; command_name="$home/comeni"
+           case "$command_name" in "$HOME"/*) command_name="~/${command_name#"$HOME"/}" ;; esac ;;
     esac
     for target in "$home/comeni" "$HOME/.local/bin/comeni"; do
         printf '#!/bin/sh\nCOMENI_COMMAND=comeni exec sh "%s" "$@"\n' "$release/comeni" >"$target"
         chmod 755 "$target"
     done
-    say "Installed Comeni $version in $release."
     [ "$on_path" = yes ] || add_to_path
 
     COMENI_HOME="$home" COMENI_COMMAND="$command_name" sh "$release/comeni" start "$@"
     if [ "$on_path" = no ]; then
-        say ""
-        say "In new terminals, just type: comeni   (in this one: $home/comeni)"
+        say "Open a new terminal to type just comeni"
     fi
 }
 
@@ -111,14 +115,13 @@ add_to_path() {
         *) profile="$HOME/.profile" ;;
     esac
     if [ -n "${COMENI_NO_MODIFY_PATH:-}" ]; then
-        say "Left your shell's startup files alone (COMENI_NO_MODIFY_PATH): add $HOME/.local/bin to"
-        say "your PATH to type just comeni."
+        say "To type just comeni, add $HOME/.local/bin to your PATH (COMENI_NO_MODIFY_PATH is set)."
         return
     fi
     mkdir -p "$(dirname "$profile")"
     if ! grep -q "^# Added by the Comeni installer" "$profile" 2>/dev/null; then
         printf '\n# Added by the Comeni installer\n%s\n' "$line" >>"$profile"
-        say "Added $HOME/.local/bin to your PATH in $profile."
+        ok "Added comeni to your PATH"
     fi
     printf '%s\n' "$profile" >"$home/.path-profile"
 }

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Comeni @VERSION@: install, start and look after it.
+# Comeni Labs @VERSION@: install, start and look after it.
 #
 #     comeni start                 install the first time, start afterwards
 #       --data /path/to/data       where your sequencing data is (remembered)
@@ -30,12 +30,51 @@ IMAGES="ghcr.io/comeni-project/comeni ghcr.io/comeni-project/comeni-web"
 # How the person runs this: `comeni` once the installer has put it on the PATH, else ./comeni.
 ME="${COMENI_COMMAND:-./comeni}"
 
-step() { printf '\n[%s/3] %s\n' "$1" "$2"; }
-say() { printf '      %s\n' "$*"; }
+# One line per step; Compose's own output goes to a log in Comeni's folder, not the screen.
+case "${LC_ALL:-${LC_CTYPE:-${LANG:-}}}" in
+    *UTF-8*|*utf8*|*UTF8*|*utf-8*) TICK="✓" CROSS="✗" ARROW="→" FRAMES="⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏" ;;
+    *) TICK="ok" CROSS="x" ARROW="->" FRAMES="| / - \\" ;;
+esac
+# The n-th (0-based, wrapping) of the words after n: by word, since macOS's awk counts bytes.
+nth() { shift $(( $1 % ($# - 1) + 1 )); printf '%s' "$1"; }
+ok() { printf '  %s %s\n' "$TICK" "$*"; }
+say() { printf '    %s\n' "$*"; }
 fail() {
-    printf '\ncomeni: %s\n' "$1" >&2
-    [ $# -lt 2 ] || printf '  To fix it: %s\n' "$2" >&2
+    printf '\n  %s %s\n' "$CROSS" "$1" >&2
+    [ $# -lt 2 ] || printf '    To fix it: %s\n' "$2" >&2
     exit 2
+}
+short() { case "$1" in "$HOME"/*) printf '~/%s' "${1#"$HOME"/}" ;; *) printf '%s' "$1" ;; esac; }
+
+# Run a command with its output in the log: in a terminal, one line with a spinner and a clock
+# that becomes a tick; otherwise a plain line when it is done. Returns the command's status.
+quietly() {
+    doing="$1" did="$2"; shift 2
+    if [ -t 1 ]; then
+        "$@" >>"$log" 2>&1 &
+        pid=$! began=$(date +%s) i=0
+        while kill -0 "$pid" 2>/dev/null; do
+            frame=$(nth "$i" $FRAMES)
+            spent=$(( $(date +%s) - began ))
+            printf '\r  %s %s   %d:%02d ' "$frame" "$doing" $((spent / 60)) $((spent % 60))
+            i=$((i + 1))
+            sleep 0.2 2>/dev/null || sleep 1
+        done
+        printf '\r\033[K'
+        if wait "$pid"; then status=0; else status=$?; fi
+    else
+        if "$@" >>"$log" 2>&1; then status=0; else status=$?; fi
+    fi
+    [ "$status" -ne 0 ] || ok "$did"
+    return "$status"
+}
+
+# This run's log, in Comeni's folder; the newest ten are kept.
+open_log() {
+    mkdir -p "$home/logs"
+    log="$home/logs/$1-$(date +%Y%m%d-%H%M%S).log"
+    : >"$log"
+    ls -1t "$home/logs"/*.log 2>/dev/null | tail -n +11 | while read -r old; do rm -f "$old"; done
 }
 random() { od -An -N24 -tx1 /dev/urandom | tr -d ' \n'; }
 at_least() { printf '%s\n%s\n' "$2" "$1" | sort -t. -k1,1n -k2,2n -k3,3n -C; }
@@ -89,7 +128,6 @@ socket_group() {
 }
 
 check_machine() {
-    step 1 "Checking this machine"
     case "$(uname -s)" in
         MINGW*|MSYS*|CYGWIN*)
             fail "Comeni runs on Linux and macOS; on Windows it runs inside WSL." \
@@ -106,7 +144,6 @@ check_machine() {
     at_least "$compose_version" "$COMPOSE_MINIMUM" \
         || fail "Docker Compose $compose_version is older than $COMPOSE_MINIMUM, which Comeni needs." \
                 "update the Docker Compose plugin."
-    say "Docker is reachable; Compose $compose_version."
 
     arch="$(docker info --format '{{.Architecture}}' 2>/dev/null || true)"
     case "$arch" in
@@ -121,7 +158,7 @@ check_machine() {
         fail "Docker can use only ${memory_gb} GB of memory; Comeni needs at least ${MEMORY_MINIMUM_GB} GB." \
              "give Docker more memory (Docker Desktop: Settings, Resources), or use a bigger machine."
     elif [ "$memory" -gt 0 ] && [ "$memory_gb" -lt "$MEMORY_COMFORT_GB" ]; then
-        say "Docker has ${memory_gb} GB of memory: enough to start; large analyses want ${MEMORY_COMFORT_GB} GB or more."
+        low_memory="Docker has ${memory_gb} GB of memory: enough to start; large analyses want ${MEMORY_COMFORT_GB} GB or more."
     fi
 
     root="$(docker info --format '{{.DockerRootDir}}' 2>/dev/null || true)"
@@ -131,16 +168,14 @@ check_machine() {
             fail "Less than ${SPACE_MINIMUM_GB} GB is free where Docker keeps its images ($root)." \
                  "free some space there (docker system prune removes unused images), then run this again."
         fi
-        say "Enough free space for the images."
     fi
+    ok "This machine is ready"
+    [ -z "${low_memory:-}" ] || say "$low_memory"
 }
 
 prepare_settings() {
     socket="$(docker_socket)"
-    if [ -f "$settings" ]; then
-        step 2 "Using your settings"
-    else
-        step 2 "Preparing your settings"
+    if [ ! -f "$settings" ]; then
         mkdir -p "$home"
         sed -e "s|^COMENI_HOME=.*|COMENI_HOME=$home|" \
             -e "s|^DOCKER_UID=.*|DOCKER_UID=$(id -u)|" \
@@ -160,8 +195,7 @@ prepare_settings() {
     done
     mkdir -p "$(dirname "$POINTER")"
     printf '%s\n' "$home" >"$POINTER"
-    say "Your files, settings and passwords are kept in $home."
-    say "Nothing to edit there; a newer release reuses them."
+    ok "Settings kept in $(short "$home")"
 }
 
 backup() {
@@ -180,7 +214,7 @@ backup() {
     # The newest few only: a backup holds every analysis's record.
     ls -1t "$home/backups"/comeni-*.sql.gz 2>/dev/null | tail -n +$((BACKUPS_KEPT + 1)) \
         | while read -r old; do rm -f "$old"; done
-    say "Backed up the database to $file.gz"
+    ok "Backed up the database to $(short "$file.gz")"
 }
 
 start() {
@@ -200,8 +234,8 @@ start() {
 
     recorded="$(cat "$home/version" 2>/dev/null || true)"
     if [ -n "$recorded" ] && newer "$recorded" "$VERSION"; then
-        fail "This is Comeni $VERSION, older than the $recorded that last ran here: its database would not match." \
-             "run Comeni $recorded or newer (download it from the releases page)."
+        fail "This is Comeni Labs $VERSION, older than the $recorded that last ran here: its database would not match." \
+             "run Comeni Labs $recorded or newer (download it from the releases page)."
     fi
 
     check_machine
@@ -212,45 +246,33 @@ start() {
     port="${WEB_HOST_PORT:-$(setting WEB_HOST_PORT)}"  # the shell wins, as it does for Compose
     port="${port:-80}"
     data="$(setting COMENI_DATA_ROOT)"
-    data="${data:-$home/data}"
-    say "Your data is read from $data."
+    [ -z "$data_given" ] || ok "Your data is read from $(short "$data")"
 
     if [ -n "$recorded" ] && [ "$recorded" != "$VERSION" ]; then
-        say "Upgrading from $recorded: backing up the database first."
         backup
     fi
 
-    step 3 "Downloading what is missing (about 0.5 GB the first time), starting, and waiting until ready"
-    log="$(mktemp)"
-    # Shown as it happens and kept, to explain a failure; plain sh has no pipefail, so Compose's
-    # own status is written beside the copy.
-    {
-        if compose up -d --pull missing --wait --wait-timeout "$READY_TIMEOUT" 2>&1; then
-            echo 0 >"$log.status"
-        else
-            echo "$?" >"$log.status"
-        fi
-    } | tee "$log"
-    status="$(cat "$log.status")"
-    rm -f "$log.status"
-    if [ "$status" -ne 0 ]; then
-        explain_failure "$log"
-        rm -f "$log"
-        exit 1
+    open_log start
+    # Downloaded only when this release's images are not here yet: a start needs no internet.
+    if ! docker image inspect "ghcr.io/comeni-project/comeni:$VERSION" \
+            "ghcr.io/comeni-project/comeni-web:$VERSION" >/dev/null 2>&1; then
+        quietly "Downloading the images (about 0.5 GB, first time only)" "Downloaded the images" \
+            compose pull --quiet --policy missing || { explain_failure "$log"; exit 1; }
     fi
-    rm -f "$log"
+    quietly "Starting" "Started" \
+        compose up -d --pull missing --quiet-pull --wait --wait-timeout "$READY_TIMEOUT" \
+        || { explain_failure "$log"; exit 1; }
     printf '%s\n' "$VERSION" >"$home/version"
 
-    printf '\nComeni %s is ready: http://localhost:%s/\n' "$VERSION" "$port"
+    address="http://localhost:$port/"
+    [ "$port" != 80 ] || address="http://localhost/"
+    printf '\n  Comeni Labs %s is ready %s %s\n' "$VERSION" "$ARROW" "$address"
     if [ "$(setting WEB_BIND_ADDRESS)" = 0.0.0.0 ]; then
-        say "Shared: anyone who can reach this machine on port $port can use Comeni and run"
-        say "analyses on it. Addresses: $(addresses). Turn it off with: $ME start --private"
+        say "Shared: anyone who can reach this machine can use it ($(addresses))."
+        say "Keep it to this machine: $ME start --private"
     fi
-    say "Your files:   $home"
-    say "Your data:    $data"
-    say "The assistant needs a model: add one in Comeni under Settings, Models."
-    say "Stop:         $ME stop        Start again: $ME start"
-    say "Logs:         $ME logs        Something wrong: $ME doctor"
+    printf '\n    Next: add a model in Comeni under Settings %s Models\n' "$ARROW"
+    say "Help: $ME help"
 }
 
 addresses() {
@@ -261,25 +283,30 @@ addresses() {
 
 explain_failure() {
     if grep -qi "port is already allocated\|address already in use" "$1"; then
-        printf '\ncomeni: port %s is already in use on this machine.\n' "$port" >&2
-        printf '  To fix it: %s start --port 8080 (or any free port).\n' "$ME" >&2
+        problem="Port $port is already in use on this machine."
+        fix="$ME start --port 8080 (or any free port)"
     elif grep -qi "bind.*permission denied\|permission denied.*bind" "$1"; then
-        printf '\ncomeni: this Docker may not open port %s (rootless Docker cannot open ports below 1024).\n' "$port" >&2
-        printf '  To fix it: %s start --port 8080\n' "$ME" >&2
+        problem="This Docker may not open port $port (rootless Docker cannot open ports below 1024)."
+        fix="$ME start --port 8080"
     elif grep -qi "no such host\|dial tcp\|i/o timeout\|TLS handshake\|toomanyrequests\|proxyconnect\|connection refused" "$1"; then
-        printf '\ncomeni: the images could not be downloaded.\n' >&2
-        printf '  To fix it: check this machine reaches the internet (ghcr.io). Behind a proxy, give\n' >&2
-        printf '  Docker its proxy settings: https://docs.docker.com/engine/daemon/proxy/\n' >&2
+        problem="Comeni could not be downloaded."
+        fix="check this machine reaches the internet (ghcr.io); behind a proxy, give Docker its proxy settings: https://docs.docker.com/engine/daemon/proxy/"
     else
-        printf '\ncomeni: Comeni did not come up. The services, then the last lines of each:\n' >&2
-        compose ps --all >&2 || true
-        compose logs --no-color --tail 30 >&2 || true
-        printf '\n  To see more: %s logs <service>. A report to send for help: %s doctor\n' "$ME" "$ME" >&2
+        problem="Comeni did not come up."
+        fix="$ME logs <part> shows a part's messages; $ME doctor makes a report to send for help"
     fi
+    printf '\n  %s %s\n' "$CROSS" "$problem" >&2
+    if [ "$problem" = "Comeni did not come up." ]; then
+        # The parts that are not up and healthy, one line each.
+        compose ps --all --format '{{.Service}}: {{.Status}}' 2>/dev/null \
+            | grep -v "(healthy)" | grep -iv ": up [^(]*$" | sed 's/^/    /' >&2 || true
+    fi
+    printf '    To fix it: %s\n' "$fix" >&2
+    printf '    Full log: %s\n' "$1" >&2
 }
 
 doctor() {
-    printf 'Comeni %s\n' "$VERSION"
+    printf 'Comeni Labs %s\n' "$VERSION"
     printf '  machine:      %s %s\n' "$(uname -s)" "$(uname -m)"
     printf '  docker:       %s\n' "$(docker version --format '{{.Server.Version}}' 2>/dev/null || echo 'not reachable')"
     printf '  Compose:      %s\n' "$(docker compose version --short 2>/dev/null || echo 'missing')"
@@ -316,7 +343,7 @@ remove_images() {
 
 cleanup() {
     remove_images "$VERSION"
-    say "Kept the images of Comeni $VERSION."
+    say "Kept the images of Comeni Labs $VERSION."
 }
 
 # The `comeni` command the installer put in ~/.local/bin, if it is ours.
@@ -371,7 +398,8 @@ command="${1:-start}"
 [ $# -eq 0 ] || shift
 case "$command" in
     start) locate_home; start "$@" ;;
-    stop) locate_home; need_install; compose down "$@"; say "Stopped. Your files are still in $home." ;;
+    stop) locate_home; need_install; open_log stop
+          quietly "Stopping" "Stopped; your files stay in $(short "$home")" compose down "$@" ;;
     status) locate_home; need_install; compose ps "$@" ;;
     logs) locate_home; need_install; compose logs --no-color --tail 200 "$@" ;;
     backup) locate_home; backup ;;

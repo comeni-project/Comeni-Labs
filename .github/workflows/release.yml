@@ -306,5 +306,5 @@ jobs:
           sha256sum $files > SHA256SUMS
           gh release create "${GITHUB_REF_NAME}" $files SHA256SUMS \
             --repo "${GITHUB_REPOSITORY}" \
-            --title "Comeni $VERSION" \
+            --title "Comeni Labs $VERSION" \
             --notes-file NOTES.md

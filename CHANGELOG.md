@@ -15,6 +15,15 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-30
+
+### Release
+
+- **A calm install.** The installer and `comeni start` print one line per step (a spinner and a
+  clock in a terminal, a tick when done) instead of Compose's progress, which goes to a log in
+  `~/comeni/logs`. The images are downloaded only when they are missing, so a start needs no
+  internet. A failure says what went wrong, which parts are not up, the fix, and where the log is.
+
 ## [0.1.0] - 2026-12-29
 
 **Install from a release, with nothing to build:**

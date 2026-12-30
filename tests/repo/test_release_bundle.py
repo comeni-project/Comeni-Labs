@@ -164,7 +164,11 @@ case "$*" in
   "context inspect --format"*) echo "${{FAKE_SOCKET:-unix:///var/run/docker.sock}}" ;;
   "compose version --short") echo "${{FAKE_COMPOSE:-2.30.0}}" ;;
   *" exec -T postgres pg_dumpall"*) echo "-- a dump of every database" ;;
-  *" up "*) [ -z "$FAKE_UP_FAILS" ] || {{ echo "$FAKE_UP_FAILS" >&2; exit 1; }} ;;
+  "image inspect"*) [ -z "$FAKE_NO_IMAGES" ] || exit 1 ;;
+  *" pull "*) i=0; while [ $i -lt 200 ]; do echo " layer$i Extracting 22B"; i=$((i+1)); done
+              [ -z "$FAKE_PULL_FAILS" ] || {{ echo "$FAKE_PULL_FAILS" >&2; exit 1; }} ;;
+  *" up "*) i=0; while [ $i -lt 50 ]; do echo " Container x-$i Healthy"; i=$((i+1)); done
+            [ -z "$FAKE_UP_FAILS" ] || {{ echo "$FAKE_UP_FAILS" >&2; exit 1; }} ;;
 esac
 ''')
     (fake / "docker").chmod(0o755)
@@ -198,7 +202,7 @@ def test_start_keeps_settings_with_the_data_and_says_how_to_use_it(installable):
     up = [c for c in log.read_text().splitlines() if " up " in f" {c} "]
     assert up and f"--env-file {settings}" in up[-1] and "--wait" in up[-1]
     assert ".env" not in done.stdout
-    assert "./comeni stop" in done.stdout and f"Comeni {VERSION} is ready" in done.stdout
+    assert "./comeni help" in done.stdout and f"Comeni Labs {VERSION} is ready" in done.stdout
 
 
 def test_a_new_bundle_finds_the_settings_and_runs_its_own_version(installable, bundle,
@@ -324,7 +328,7 @@ def test_start_says_what_to_do_when_docker_is_not_reachable(installable, tmp_pat
     copy, env, _ = installable
     done = _comeni(copy, env, "start", FAKE_NO_DAEMON="1")
     assert done.returncode == 2
-    assert "docker group" in done.stderr and "[1/3]" in done.stdout
+    assert "docker group" in done.stderr
 
 
 def test_start_refuses_a_compose_too_old_for_it(installable, tmp_path):
@@ -423,8 +427,8 @@ def test_an_unsupported_machine_is_refused(installable):
 
 def test_a_download_failure_is_explained(installable):
     copy, env, _ = installable
-    done = _comeni(copy, env, "start",
-                   FAKE_UP_FAILS="Get https://ghcr.io/v2/: dial tcp: lookup ghcr.io: no such host")
+    offline = "Get https://ghcr.io/v2/: dial tcp: lookup ghcr.io: no such host"
+    done = _comeni(copy, env, "start", FAKE_NO_IMAGES="1", FAKE_PULL_FAILS=offline)
     assert done.returncode == 1 and "internet" in done.stderr.lower()
 
 
@@ -540,7 +544,7 @@ def test_the_installer_installs_and_starts(installable, release):
     assert (home / "releases" / f"comeni-{VERSION}" / "comeni").is_file()
     assert (local_bin / "comeni").is_file(), "a `comeni` command on the PATH"
     assert any(" up " in f" {c} " for c in log.read_text().splitlines())
-    assert "comeni stop" in done.stdout and "./comeni" not in done.stdout
+    assert "comeni help" in done.stdout and "./comeni" not in done.stdout
 
 
 def test_the_installer_passes_start_options_through(installable, release, tmp_path):
@@ -659,9 +663,72 @@ def test_the_smoke_run_installs_with_the_release_installer(installable, release,
     _, installer = release
     done = subprocess.run(["sh", str(ROOT / "tools" / "release_smoke.sh"), str(installer.parent),
                            VERSION, "0"], env=env, capture_output=True, text=True, timeout=120)
-    assert "Checked the download against the release's checksum" in done.stdout, done.stderr
-    assert f"Comeni {VERSION} is ready" in done.stdout
+    assert "and checked it" in done.stdout, done.stderr
+    assert f"Comeni Labs {VERSION} is ready" in done.stdout
     assert done.returncode == 1 and "not healthy" in done.stderr
     assert any(" down" in f" {c}" and "--volumes" in c for c in log.read_text().splitlines()), \
         "it removes what it started"
     assert not (Path(env["HOME"]) / ".local").exists(), "nothing written into the caller's home"
+
+
+# ── calm output: one line per step; Compose's own output goes to a log ─────────────────────
+
+NOISE = ("Extracting 22B", "Container x-")
+
+
+def _lines(text: str) -> list[str]:
+    return [line for line in text.splitlines() if line.strip()]
+
+
+def test_a_first_start_is_a_few_lines(installable):
+    copy, env, _ = installable
+    done = _comeni(copy, env, "start", FAKE_NO_IMAGES="1")
+    assert done.returncode == 0, done.stderr
+    assert not any(n in done.stdout + done.stderr for n in NOISE), "Compose's progress on screen"
+    assert len(_lines(done.stdout)) <= 12, done.stdout
+    for said in ("Download", f"Comeni Labs {VERSION} is ready", "http://localhost/", "Settings",
+                 "./comeni help"):
+        assert said in done.stdout, said
+
+
+def test_compose_output_is_kept_in_a_log(installable):
+    copy, env, _ = installable
+    assert _comeni(copy, env, "start", FAKE_NO_IMAGES="1").returncode == 0
+    logs = sorted((Path(env["HOME"]) / "comeni" / "logs").glob("*.log"))
+    assert logs
+    text = logs[-1].read_text()
+    assert all(n in text for n in NOISE)
+
+
+def test_images_already_here_are_not_downloaded_again(installable):
+    copy, env, log = installable
+    done = _comeni(copy, env, "start")
+    assert done.returncode == 0, done.stderr
+    assert "Download" not in done.stdout
+    assert not any(" pull" in f" {c}" for c in log.read_text().splitlines())
+
+
+def test_a_failure_says_the_fix_and_where_the_log_is(installable):
+    copy, env, _ = installable
+    done = _comeni(copy, env, "start", FAKE_UP_FAILS="dependency failed to start")
+    assert done.returncode == 1
+    assert not any(n in done.stdout + done.stderr for n in NOISE)
+    assert str(Path(env["HOME"]) / "comeni" / "logs") in done.stderr
+    assert "./comeni doctor" in done.stderr
+
+
+def test_stop_is_one_line(installable):
+    copy, env, _ = installable
+    assert _comeni(copy, env, "start").returncode == 0
+    done = _comeni(copy, env, "stop")
+    assert done.returncode == 0, done.stderr
+    assert len(_lines(done.stdout)) == 1, done.stdout
+
+
+def test_the_whole_install_is_a_short_screen(installable, release):
+    _, env, _ = installable
+    base, installer = release
+    done = _run_installer(installer, {**env, "SHELL": "/bin/zsh", "FAKE_NO_IMAGES": "1"}, base)
+    assert done.returncode == 0, done.stderr
+    assert not any(n in done.stdout + done.stderr for n in NOISE)
+    assert len(_lines(done.stdout)) <= 15, done.stdout
