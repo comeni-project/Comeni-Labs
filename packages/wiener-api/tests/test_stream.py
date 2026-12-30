@@ -159,7 +159,6 @@ def test_a_run_nextflow_has_gone_quiet_on_is_called_lost(session, a_run, tail, m
 
     from wiener_api import repository
     from wiener_api.services import projection
-    from wiener_api.settings import settings
     from wiener_api.worker import heartbeat_job
 
     # A run Nextflow started and then said nothing more about.
@@ -183,7 +182,6 @@ def test_a_lost_run_that_speaks_again_is_not_lost(session, a_run, tail, monkeypa
 
     from wiener_api import repository
     from wiener_api.services import projection
-    from wiener_api.settings import settings
     from wiener_api.worker import heartbeat_job
 
     fixture = Path(__file__).parents[3] / "tests/fixtures/weblog/failing-run.jsonl"
