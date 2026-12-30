@@ -15,6 +15,8 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-30
+
 ### Release
 
 - **Install with Docker only.** `ghcr.io/comeni-project/comeni-labs` is a small launcher image
