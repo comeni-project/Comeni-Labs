@@ -42,6 +42,24 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
   no options; a database from another PostgreSQL major version is refused with the way through.
 - The release uses the registry its image carries; the named volume that held the first release's
   copy forever is gone.
+- **`comeni` runs on macOS.** An apostrophe inside `${…:-…}` stopped macOS's bash 3.2 from
+  parsing the script at all (0.1.1 and 0.1.2 too); a test parses every release script that way.
+- **Restore leaves what a backup does not hold alone** (results it did not save, local models),
+  keeps this install's project and this machine's user, takes `--data` and `--references`, and
+  says how to restore a broken install (`--replace`). `uninstall` backs up first and says the
+  database is exposed to `docker volume prune`; a backup leaves a stopped install stopped.
+- **Nothing is edited by hand.** `start --references`, `--local-models` (with `comeni add-model`)
+  and `--model-jobs`; model-calling services reach a model server on the machine on Linux too;
+  through the launcher, folders it cannot see are refused with the `-v` to add, the release
+  folder is refreshed when its image changes, the command follows a moved folder, and rootless
+  Docker works; the command on the PATH follows a moved folder too.
+
+### wiener-api, comeni-core and frontend
+
+- **When a run is called lost is a Settings choice** (30 minutes to 24 hours, read at each check).
+  It was a fixed half hour no release could change.
+- The app no longer tells anyone to edit `.env`: locked values say they were fixed at setup, the
+  forge says it needs a source install, and the no-model diagnostic points to Settings, Models.
 
 ## [0.1.2] - 2026-12-30
 

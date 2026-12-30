@@ -178,7 +178,8 @@ case "$*" in
               [ -z "$FAKE_PULL_FAILS" ] || {{ echo "$FAKE_PULL_FAILS" >&2; exit 1; }} ;;
   *" down"*) i=0; while [ $i -lt 50 ]; do echo " Container x-$i Removed"; i=$((i+1)); done ;;
   "volume rm "*) echo "$3" >> {log}.removed ;;
-  *" exec -T ollama ollama pull "*) i=0; while [ $i -lt 30 ]; do echo " pulling layer $i"; i=$((i+1)); done ;;
+  *" exec -T ollama ollama pull "*) i=0
+      while [ $i -lt 30 ]; do echo " pulling layer $i"; i=$((i+1)); done ;;
   *" up "*) i=0; while [ $i -lt 50 ]; do echo " Container x-$i Healthy"; i=$((i+1)); done
             [ -z "$FAKE_UP_FAILS" ] || {{ echo "$FAKE_UP_FAILS" >&2; exit 1; }} ;;
 esac
@@ -292,7 +293,6 @@ def test_the_smoke_script_is_executable_as_committed():
 
 # ── the smoke test's readiness check ───────────────────────────────────────────────────────
 
-import json  # noqa: E402
 
 import release_ready  # noqa: E402
 
@@ -1336,3 +1336,11 @@ def test_adding_a_model_without_local_models_says_how_to_turn_them_on(installabl
     assert _comeni(copy, env, "start").returncode == 0
     done = _comeni(copy, env, "add-model", "qwen3:8b")
     assert done.returncode == 2 and "--local-models" in done.stderr
+
+
+def test_how_many_model_jobs_run_at_once_is_an_option(installable):
+    copy, env, _ = installable
+    assert _comeni(copy, env, "start", "--model-jobs", "4").returncode == 0
+    assert _settings(env)["COMENI_AI_MAX_CONCURRENT_JOBS"] == "4"
+    refused = _comeni(copy, env, "start", "--model-jobs", "many")
+    assert refused.returncode == 2 and _settings(env)["COMENI_AI_MAX_CONCURRENT_JOBS"] == "4"

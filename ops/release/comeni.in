@@ -7,6 +7,7 @@
 #       --port 8080                serve on another port (remembered)
 #       --share | --private        open it to other machines on the network, or not (remembered)
 #       --local-models             run a local model server too (--no-local-models: stop it)
+#       --model-jobs 4             how many model calls run at once (remembered)
 #     comeni add-model NAME        download a model into that server, e.g. qwen3:8b
 #     comeni stop                  stop it; your files stay
 #     comeni status                what is running
@@ -475,7 +476,7 @@ restore_databases() {
 }
 
 start() {
-    port_given="" data_given="" references_given="" bind_given="" profiles_given=""
+    port_given="" data_given="" references_given="" bind_given="" profiles_given="" jobs_given=""
     while [ $# -gt 0 ]; do
         case "$1" in
             --port) [ $# -ge 2 ] || fail "--port needs a number." "$ME start --port 8080"
@@ -487,6 +488,9 @@ start() {
             --share) bind_given=0.0.0.0; shift ;;
             --private) bind_given=127.0.0.1; shift ;;
             --local-models) profiles_given=ai; shift ;;
+            --model-jobs) [ $# -ge 2 ] || fail "--model-jobs needs a number." "$ME start --model-jobs 4"
+                    case "$2" in ''|*[!0-9]*) fail "--model-jobs needs a number, not $2." "$ME start --model-jobs 4" ;; esac
+                    jobs_given="$2"; shift 2 ;;
             --no-local-models) profiles_given=none; shift ;;
             *) fail "Unknown option: $1" "$ME help" ;;
         esac
@@ -504,6 +508,7 @@ start() {
     [ -z "$data_given" ] || set_setting COMENI_DATA_ROOT "$data_given"
     [ -z "$references_given" ] || set_setting COMENI_REFERENCE_ROOT "$references_given"
     [ -z "$bind_given" ] || set_setting WEB_BIND_ADDRESS "$bind_given"
+    [ -z "$jobs_given" ] || set_setting COMENI_AI_MAX_CONCURRENT_JOBS "$jobs_given"
     # Compose reads COMPOSE_PROFILES from the settings: `ai` adds the local model server.
     case "$profiles_given" in
         ai) set_setting COMPOSE_PROFILES ai ;;

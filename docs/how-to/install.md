@@ -21,7 +21,10 @@ release's bundle, checks it against the release's `SHA256SUMS`, unpacks it into 
 shell's startup file when it is missing; `COMENI_NO_MODIFY_PATH=1` leaves the file alone), and
 runs `comeni start`: that checks the machine, downloads the
 images (about 0.5 GB the first time), starts everything, waits until it is ready and gives the
-address to open. Afterwards `comeni start`, `stop`, `status`, `logs`, `backup`, `restore`, `doctor`,
+address to open. `comeni start` also takes `--references`, `--local-models` (a local model server; then
+`comeni add-model qwen3:8b`) and `--model-jobs`; everything else is under Settings in the app, so
+nothing is edited by hand. Afterwards `comeni start`, `stop`, `status`, `logs`, `backup`,
+`restore`, `doctor`,
 `cleanup` and `uninstall` are all a person needs; the bundle's README lists them. Without the
 installer, download `comeni-<version>.tar.gz` from the release and run `./comeni start` inside it.
 
@@ -42,8 +45,10 @@ leaves `~/comeni/comeni`, which runs the same line again: `~/comeni/comeni stop`
 `uninstall` and the rest. Any command or option goes after the image name. A folder of data
 elsewhere is mounted into the launcher too, read-only, so it can check the folder exists:
 `… -v /path/to/sequencing:/path/to/sequencing:ro ghcr.io/comeni-project/comeni-labs start --data
-/path/to/sequencing`. A newer release is a newer image: run the line with `comeni-labs:latest` or
-a version.
+/path/to/sequencing`. The same goes for `backup --to` and for restoring a backup kept outside
+`~/comeni`: mount that folder too. A newer release is a newer image: run the line with
+`comeni-labs:latest` or a version. With rootless Docker, give its socket:
+`-v "$XDG_RUNTIME_DIR/docker.sock:/var/run/docker.sock" -e DOCKER_SOCKET="$XDG_RUNTIME_DIR/docker.sock"`.
 
 Why the line has these parts: the Docker socket lets the launcher start Comeni's containers;
 `~/comeni` is mounted at its own path because Docker reads mounted paths on the host; and
