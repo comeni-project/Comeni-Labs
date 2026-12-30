@@ -51,7 +51,14 @@ cleanup() {
         "$comeni" status --all >&2 || true
         "$comeni" logs --tail 80 >&2 || true
     fi
-    [ ! -x "$comeni" ] || printf 'DELETE\n' | "$comeni" uninstall --delete-data >/dev/null 2>&1 || true
+    # Its own containers and volumes only: `comeni uninstall` would also remove the images, which
+    # the next smoke run (the other way in) needs.
+    bundled="$HOME/comeni/releases/comeni-$version"
+    if [ -f "$bundled/compose.yml" ] && [ -f "$HOME/comeni/settings.env" ]; then
+        (cd "$bundled" && COMENI_HOME="$HOME/comeni" COMENI_VERSION="$version" \
+            docker compose -p "$COMPOSE_PROJECT_NAME" --env-file "$HOME/comeni/settings.env" \
+            down --volumes --remove-orphans >/dev/null 2>&1) || true
+    fi
     rm -rf "$work" 2>/dev/null || true
     exit "$status"
 }
