@@ -1,5 +1,6 @@
 """The install bundle a release attaches: generated from the Compose files, complete on its own."""
 
+import json
 import os
 import shutil
 import subprocess
@@ -177,6 +178,7 @@ case "$*" in
               [ -z "$FAKE_PULL_FAILS" ] || {{ echo "$FAKE_PULL_FAILS" >&2; exit 1; }} ;;
   *" down"*) i=0; while [ $i -lt 50 ]; do echo " Container x-$i Removed"; i=$((i+1)); done ;;
   "volume rm "*) echo "$3" >> {log}.removed ;;
+  *" exec -T ollama ollama pull "*) i=0; while [ $i -lt 30 ]; do echo " pulling layer $i"; i=$((i+1)); done ;;
   *" up "*) i=0; while [ $i -lt 50 ]; do echo " Container x-$i Healthy"; i=$((i+1)); done
             [ -z "$FAKE_UP_FAILS" ] || {{ echo "$FAKE_UP_FAILS" >&2; exit 1; }} ;;
 esac
@@ -1295,3 +1297,42 @@ def test_the_launchers_command_follows_a_moved_folder(launcher):
     assert _launch(env).returncode == 0
     text = (home / "comeni").read_text()
     assert str(home) not in text and '$(dirname "$0")' in text
+
+
+# ── local model servers, with no hand edit ──────────────────────────────────────────────
+
+
+def test_services_that_call_models_can_reach_a_server_on_this_machine(bundle):
+    """Ollama or LM Studio on the host is http://host.docker.internal:…, which Linux containers
+    only resolve when Compose maps it (Docker Desktop does it on its own)."""
+    services = yaml.safe_load((bundle / "compose.yml").read_text())["services"]
+    calling = [n for n, s in services.items() if "COMENI_AI_BASE_URL" in json.dumps(s)]
+    assert calling
+    for name in calling:
+        assert "host.docker.internal:host-gateway" in services[name].get("extra_hosts", []), name
+
+
+def test_local_models_are_turned_on_and_off_at_start(installable):
+    copy, env, _ = installable
+    done = _comeni(copy, env, "start", "--local-models")
+    assert done.returncode == 0, done.stderr
+    assert _settings(env)["COMPOSE_PROFILES"] == "ai"
+    assert "add-model" in done.stdout
+    assert _comeni(copy, env, "start", "--no-local-models").returncode == 0
+    assert _settings(env)["COMPOSE_PROFILES"] == ""
+
+
+def test_a_local_model_is_downloaded_by_a_command(installable):
+    copy, env, log = installable
+    assert _comeni(copy, env, "start", "--local-models").returncode == 0
+    done = _comeni(copy, env, "add-model", "qwen3:8b")
+    assert done.returncode == 0, done.stderr
+    assert log.read_text().splitlines()[-1].endswith("exec -T ollama ollama pull qwen3:8b")
+    assert "pulling layer" not in done.stdout, "the download's progress goes to the log"
+
+
+def test_adding_a_model_without_local_models_says_how_to_turn_them_on(installable):
+    copy, env, _ = installable
+    assert _comeni(copy, env, "start").returncode == 0
+    done = _comeni(copy, env, "add-model", "qwen3:8b")
+    assert done.returncode == 2 and "--local-models" in done.stderr

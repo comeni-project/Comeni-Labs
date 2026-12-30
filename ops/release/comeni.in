@@ -6,6 +6,8 @@
 #       --references /path         where your reference genomes are (remembered)
 #       --port 8080                serve on another port (remembered)
 #       --share | --private        open it to other machines on the network, or not (remembered)
+#       --local-models             run a local model server too (--no-local-models: stop it)
+#     comeni add-model NAME        download a model into that server, e.g. qwen3:8b
 #     comeni stop                  stop it; your files stay
 #     comeni status                what is running
 #     comeni logs [service]        what it has been saying
@@ -448,6 +450,17 @@ restore() {
     bring_up
 }
 
+# A model downloaded into the local model server (start --local-models).
+add_model() {
+    need_install
+    [ $# -eq 1 ] || fail "add-model needs the model's name." "$ME add-model qwen3:8b"
+    [ "$(setting COMPOSE_PROFILES)" = ai ] \
+        || fail "The local model server is off." "turn it on first: $ME start --local-models"
+    open_log add-model
+    quietly "Downloading $1 (this can take a while)" "Downloaded $1; choose it under Settings $ARROW Models" \
+        compose exec -T ollama ollama pull "$1" || { explain_failure "$log"; exit 1; }
+}
+
 remove_database() {
     compose down --remove-orphans || return 1
     docker volume rm "$(project)_comeni-pg" >/dev/null 2>&1 || true
@@ -462,7 +475,7 @@ restore_databases() {
 }
 
 start() {
-    port_given="" data_given="" references_given="" bind_given=""
+    port_given="" data_given="" references_given="" bind_given="" profiles_given=""
     while [ $# -gt 0 ]; do
         case "$1" in
             --port) [ $# -ge 2 ] || fail "--port needs a number." "$ME start --port 8080"
@@ -473,6 +486,8 @@ start() {
                     references_given="$(folder_option references "$2")"; shift 2 ;;
             --share) bind_given=0.0.0.0; shift ;;
             --private) bind_given=127.0.0.1; shift ;;
+            --local-models) profiles_given=ai; shift ;;
+            --no-local-models) profiles_given=none; shift ;;
             *) fail "Unknown option: $1" "$ME help" ;;
         esac
     done
@@ -489,6 +504,11 @@ start() {
     [ -z "$data_given" ] || set_setting COMENI_DATA_ROOT "$data_given"
     [ -z "$references_given" ] || set_setting COMENI_REFERENCE_ROOT "$references_given"
     [ -z "$bind_given" ] || set_setting WEB_BIND_ADDRESS "$bind_given"
+    # Compose reads COMPOSE_PROFILES from the settings: `ai` adds the local model server.
+    case "$profiles_given" in
+        ai) set_setting COMPOSE_PROFILES ai ;;
+        none) set_setting COMPOSE_PROFILES "" ;;
+    esac
     port="${WEB_HOST_PORT:-$(setting WEB_HOST_PORT)}"  # the shell wins, as it does for Compose
     port="${port:-80}"
     data="$(setting COMENI_DATA_ROOT)"
@@ -523,7 +543,11 @@ bring_up() {
         say "Shared: anyone who can reach this machine can use it ($(addresses))."
         say "Keep it to this machine: $ME start --private"
     fi
-    printf '\n    Next: add a model in Comeni under Settings %s Models\n\n' "$ARROW"
+    printf '\n    Next: add a model in Comeni under Settings %s Models\n' "$ARROW"
+    if [ "$(setting COMPOSE_PROFILES)" = ai ]; then
+        say "Local models: download one with $ME add-model <name>, e.g. $ME add-model qwen3:8b"
+    fi
+    printf '\n'
     say "Start again:  $ME start"
     say "Stop:         $ME stop"
     say "Remove:       $ME uninstall"
@@ -699,6 +723,7 @@ case "$command" in
     logs) locate_home; need_install; compose logs --no-color --tail 200 "$@" ;;
     backup) locate_home; backup "$@" ;;
     restore) locate_home; restore "$@" ;;
+    add-model) locate_home; add_model "$@" ;;
     doctor) locate_home; doctor ;;
     cleanup) cleanup ;;
     uninstall) locate_home; uninstall "$@" ;;

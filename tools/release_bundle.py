@@ -42,6 +42,8 @@ DEV_ONLY = {
 }
 """Services left out of the bundle, and why."""
 
+HOST_GATEWAY = "host.docker.internal:host-gateway"
+
 REGISTRY_TARGET = "/app/registry"
 """Where the image carries its registry, the fallback when no signed registry release has been
 fetched yet (production follows releases into `registries`). The checkout mounts its submodule
@@ -125,6 +127,10 @@ def bundle_services(config: dict) -> tuple[dict, set[str]]:
             else:
                 raise BundleError(f"{name} mounts {source}, which a release bundle cannot carry")
         service.setdefault("logging", LOGGING)
+        if "COMENI_AI_BASE_URL" in json.dumps(service.get("environment", {})):
+            # A model server on this machine (Ollama, LM Studio) is host.docker.internal, which
+            # Linux containers resolve only when mapped; Docker Desktop maps it itself.
+            service.setdefault("extra_hosts", [HOST_GATEWAY])
         services[name] = service
     return services, ops
 
