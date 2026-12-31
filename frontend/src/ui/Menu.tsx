@@ -1,11 +1,11 @@
 import { useEffect, useRef } from "react";
 
-export type MenuItem = { id: string; label: string; danger?: boolean };
+export type MenuItem = { id: string; label: string; danger?: boolean; hint?: string };
 
-/** **A step's menu** (#499): what a person can do to this step, one list, from a right-click,
- *  a long press, `⋯`, or Shift+F10 and the menu key. Arrows move, Enter chooses, Esc closes; the
- *  caller puts focus back on the step. No *Why is it here?*: that is asked in the chat. */
-export function StepMenu({ label, items, onChoose, onClose }: {
+/** **A thing's menu** (#499): what a person can do to a step or an analysis, one list, from a
+ *  right-click, a long press, `⋯`, or Shift+F10 and the menu key. Arrows move, Enter chooses, Esc
+ *  closes; the caller puts focus back on the thing. A `hint` is the item's shortcut, shown right. */
+export function Menu({ label, items, onChoose, onClose }: {
   label: string;
   items: MenuItem[];
   onChoose: (id: string) => void;
@@ -32,10 +32,11 @@ export function StepMenu({ label, items, onChoose, onClose }: {
          style={{ background: "var(--surface)", borderColor: "var(--line-2)" }}>
       {items.map((item) => (
         <button key={item.id} type="button" role="menuitem" tabIndex={-1} onClick={() => onChoose(item.id)}
-                className={`text-left px-[12px] py-[7px] min-h-[36px] md:min-h-0 bg-transparent border-0 text-[13px]
+                className={`flex items-center gap-6 text-left px-[12px] py-[7px] min-h-[36px] md:min-h-0 bg-transparent border-0 text-[13px]
                             cursor-pointer hover:bg-[var(--hover)] focus-visible:bg-[var(--hover)] focus-visible:outline-none
                             ${item.danger ? "text-needs-you-ink" : "text-ink"}`}>
-          {item.label}
+          <span className="grow">{item.label}</span>
+          {item.hint && <span className="text-[11.5px] text-ink-3">{item.hint}</span>}
         </button>
       ))}
     </div>

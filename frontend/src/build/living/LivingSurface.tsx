@@ -5,7 +5,7 @@ import { get } from "../../api/client";
 
 import { processName } from "./format";
 import { StepCard, hasInputs, type CardKind } from "./StepCard";
-import { StepMenu, type MenuItem } from "./StepMenu";
+import { Menu, type MenuItem } from "../../ui/Menu";
 
 import type { AuthoringSession, DraftGraph } from "../../api/types";
 import type { components } from "../../api/schema";
@@ -171,7 +171,7 @@ export function LivingSurface({
   };
   const beside = menuFor && present(menuFor) ? {
     node: menuFor,
-    content: <StepMenu label={`${processName(menuFor)} menu`} items={menuItems(menuFor)}
+    content: <Menu label={`${processName(menuFor)} menu`} items={menuItems(menuFor)}
                        onChoose={(item) => choose(menuFor, item)} onClose={() => closeMenu(menuFor)} />,
   } : carded && kind !== "settings" ? {
     node: carded,

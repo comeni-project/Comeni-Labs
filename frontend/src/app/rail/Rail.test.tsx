@@ -84,6 +84,16 @@ describe("the rail", () => {
     expect(within(rail()).getByRole("button", { name: "Expand sidebar" })).toBeTruthy();
   });
 
+  it("the logo heads the rail: the wordmark open, the lens alone collapsed", () => {
+    at("/");
+    const home = within(rail()).getByRole("link", { name: "Comeni Labs home" });
+    expect(home.querySelector("svg[aria-label='comeni/labs']")).toBeTruthy();
+    fireEvent.click(within(rail()).getByRole("button", { name: "Collapse sidebar" }));
+    const lens = within(rail()).getByRole("link", { name: "Comeni Labs home" });
+    expect(lens.querySelector("svg[aria-label='comeni/labs']")).toBeNull();
+    expect(lens.querySelector("svg")).toBeTruthy();
+  });
+
   it("on a phone starts as icons, and opens over the page", () => {
     vi.stubGlobal("matchMedia", (query: string) => ({
       matches: query.includes("max-width"), addEventListener: () => {}, removeEventListener: () => {},

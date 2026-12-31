@@ -17,7 +17,7 @@ import { useTypeNames } from "./useTypeNames";
 import { valuesOf } from "./values";
 import type { Author } from "./format";
 import { anchorOf, cardHeight, foldedInputs, LivingNode, OUT_W, shownPorts, type ReviewState, type StepProgress } from "./LivingNode";
-import { StepMenu } from "./StepMenu";
+import { Menu } from "../../ui/Menu";
 
 type Channel = components["schemas"]["ChannelView"];
 type Rule = components["schemas"]["InputRule"];
@@ -493,7 +493,7 @@ export function LivingCanvas({
           <span ref={probe} hidden />
           {here && onAddHere && (
             <div className="step-beside absolute z-20" style={{ left: here.x, top: here.y }}>
-              <StepMenu label="canvas menu" items={[{ id: "add", label: "Add step here" }]}
+              <Menu label="canvas menu" items={[{ id: "add", label: "Add step here" }]}
                         onChoose={() => {
                           setHere(null);
                           // The click, from the screen into the drawing's own coordinates.
