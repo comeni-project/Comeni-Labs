@@ -28,36 +28,49 @@ run's waiting lives in Redis.
 ---
 
 ### Task 1: a refusal hook on Installation
-- [ ] Test in `comeni-core/tests`: a refusal raising `IllegalValue` stops the write; the stored value is unchanged.
-- [ ] `Installation(..., refusals: Mapping[str, Callable[[object], None]])`, called in `put` with the checked value.
+- [x] Test in `comeni-core/tests`: a refusal raising `IllegalValue` stops the write; the stored value is unchanged.
+- [x] `Installation(..., refusals: Mapping[str, Callable[[object], None]])`, called in `put` with the checked value.
 
 ### Task 2: no removing a place with unfinished runs
-- [ ] Test: removing a runner with a queued run is refused naming it; with only ended runs it saves.
-- [ ] `services/installation.py` wires `refusals={RUNNERS.key: places_in_use}`.
+- [x] Test: removing a runner with a queued run is refused naming it; with only ended runs it saves.
+- [x] `services/installation.py` wires `refusals={RUNNERS.key: places_in_use}`.
 
 ### Task 3: claim the next run
-- [ ] Tests: `repository.next_claimable(session, lab_id, full)` oldest first, skipping places in `full`;
+- [x] Tests: `repository.next_claimable(session, lab_id, full)` oldest first, skipping places in `full`;
       `launcher.claim_next(host, slots_free)` marks it launching with `pid_host`; Postgres test: two
       sessions claim two different runs.
-- [ ] Split `launch` into `_claim` + `launch_claimed(run)`; `launch(run_id)` keeps both.
+- [x] Split `launch` into `_claim` + `launch_claimed(run)`; `launch(run_id)` keeps both.
 
 ### Task 4: the worker's claim loop
-- [ ] Tests: submit queues nothing in Redis; the loop launches a queued run; `end_interrupted`
+- [x] Tests: submit queues nothing in Redis; the loop launches a queued run; `end_interrupted`
       ends only this host's launches.
-- [ ] `worker.claim_loop(ctx)` started in `on_startup`; delete `launch_job`, `requeue_queued`, the enqueue.
+- [x] `worker.claim_loop(ctx)` started in `on_startup`; delete `launch_job`, `requeue_queued`, the enqueue.
 
 ### Task 5: runs at once
-- [ ] Tests: a place at its limit is skipped; unset is no limit.
-- [ ] `Runner.at_once` from a config field `at_once` on remote kinds; this computer's from the new
+- [x] Tests: a place at its limit is skipped; unset is no limit.
+- [x] `Runner.at_once` from a config field `at_once` on remote kinds; this computer's from the new
       setting `running.at_once_here`.
 
 ### Task 6: launching with no owner present
-- [ ] Test: the heartbeat ends a launching run whose owner is absent past lost-after; present owner, untouched.
+- [x] Test: the heartbeat ends a launching run whose owner is absent past lost-after; present owner, untouched.
 
 ### Task 7: presence and the queue on Home
-- [ ] `RunnersPage.worker: bool | None`; Home's strip says *No worker is running* when runs wait and none is;
+- [x] `RunnersPage.worker: bool | None`; Home's strip says *No worker is running* when runs wait and none is;
       a place's card says *2nd in the queue*. Regenerate the client.
 
 ### Task 8: tidy and check
-- [ ] Wiener's Postgres tests remove their rows. Clicking outside the list clears Home's selection.
+- [x] Wiener's Postgres tests remove their rows. Clicking outside the list clears Home's selection.
       Guard-ledger rows, `make check`, browser check, commit.
+
+## Deviations
+
+- `end_interrupted` already skipped another host's runs; the defect was that a launch had no
+  host until its process started. The claim now writes `pid_host`, and the guard claims as one
+  worker and restarts as another.
+- A place's limit is a choice (No limit, 1, 2, 4, 8, 16, 32), not a number: a number setting
+  needs a number as its default. It comes last in each place's form.
+- Wiener's current Postgres tests leave nothing behind (100 runs before and after the suite); the
+  95 stuck rows were history, removed once from the test database.
+- `format.ts` gained `sizeParts` and `usedOf`: Home's card had written units by hand.
+- Legacy `launch_job` messages still in a Redis after the upgrade are left to arq, which logs
+  them as an unknown function; their runs are claimed from the table.
