@@ -8,7 +8,7 @@ cites its entry; the long form is in [the archive](journal/archive/).
 
 ## Where the work is
 
-- **Released:** 0.0.1 to 0.1.5 (12-06 to 12-31; 0.1.5: redesign, run queue in Postgres); see `CHANGELOG.md`.
+- **Released:** 0.0.1 to 0.1.6 (12-06 to 12-31; 0.1.5 redesign and run queue, 0.1.6 keys); see `CHANGELOG.md`.
 - **0.1.0:** install from a release with `curl … install.sh | sh` (#685); the open-questions gate
   and Run lock (#684). 0.1.1–0.1.3: a calm install; uninstall removes everything; Docker-only launcher. The curl install was walked here on 0.1.0. (12-30)
 - **Then: case studies.** The operator uses the app on real analyses to find where it is hard;

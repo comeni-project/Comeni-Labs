@@ -70,7 +70,7 @@ code moves to the keys; copies are deleted.
 - [x] Code in `comeni-core` settings (refusal hook, already there) and `mendel_api/services/data`.
 
 ### Task 6: release 0.1.6
-- [ ] Changelog, versions (`pyproject`s, `package.json`, `uv lock`, `make client`), guard-ledger rows,
+- [x] Changelog, versions (`pyproject`s, `package.json`, `uv lock`, `make client`), guard-ledger rows,
       `make check`, migrations tried on a copy of the dev databases, browser check, PR.
 
 ## Deviations

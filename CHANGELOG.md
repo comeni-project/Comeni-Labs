@@ -15,6 +15,38 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-31
+
+Every link between records has a key the database holds, and each fact has one source.
+
+### wiener-api
+
+- **A run says what sent it**: an analysis (with its id), the Forge, a registry test (with its
+  fingerprint) or a hand upload, held by check constraints. An analysis's runs, a test's runs and
+  each analysis's latest run are asked of the server by that key, all of them; nothing is joined
+  by a pipeline digest any more. Uploads from before this with no analysis become hand uploads.
+- **Places to run are rows.** A place's name is fixed once made and its label is the rename;
+  removing one keeps its row, so its runs keep their place and label, and it is never offered
+  again. Every run is held to its place by a foreign key; sending a run holds its place, so a
+  removal racing it waits and then refuses while the place has runs waiting or going.
+
+### mendel-api
+
+- **Dead and copied columns are gone**: the decision revisions' turn and proposal ids (never
+  written), a proposal's copied pull request number and its JSON list of dependencies (now rows
+  held to the proposals they name), and the kept drawing fingerprint. Model calls are held by key
+  where they are named. A draft with no build reads as changed and is no longer kept.
+- **A dependency on a proposal that does not exist** is refused as itself (MF0544), not as a race.
+
+### comeni-core
+
+- **A model connection a task uses cannot be removed**; the refusal names the tasks.
+
+### frontend
+
+- **One key everywhere**: the run page, Home, the registry's tests and `/runs/:id` ask Wiener by
+  the key a run carries. A saved place's name is read-only; runs on a removed place keep its label.
+
 ## [0.1.5] - 2026-12-31
 
 ### Brand
