@@ -5,7 +5,7 @@ import { Link } from "react-router";
 import { analysisAddress } from "../app/address";
 import { lastOf, seriesQuery } from "../analysis/run/Overview";
 import { graphQuery } from "../analysis/run/useRuns";
-import { GiB, bytes } from "../format";
+import { GiB, bytes, sizeParts, usedOf } from "../format";
 import { Spark } from "../ui/Spark";
 import type { WienerKinds } from "../wiener/kinds";
 import { type Dot, type Place, inQueue } from "./places";
@@ -164,7 +164,7 @@ function MachineNow() {
     <>
       <div className="flex flex-wrap gap-4">
         <Ring label="CPU" share={now.busy / (now.cpus || 1)} value={`${Math.round(now.busy)} of ${now.cpus} cores`} />
-        <Ring label="Memory" share={used / (now.memory_gb || 1)} value={`${Math.round(used)} of ${Math.round(now.memory_gb)} GB`} />
+        <Ring label="Memory" share={used / (now.memory_gb || 1)} value={usedOf(used * GiB, now.memory_gb * GiB)} />
         <Ring label="Disk" share={1 - now.disk_free_gb / (now.disk_gb || 1)} low={low}
               value={`${bytes(now.disk_free_gb * GiB)} free${low ? ", running low" : ""}`} />
       </div>
@@ -192,7 +192,7 @@ function RunUse({ runId }: { runId: string }) {
     <>
       <div className="flex flex-wrap gap-4">
         <Count label="CPUs" value={String(Math.round(cores))} sub="held by your runs" />
-        <Count label="Memory" value={`${Math.round(memory / GiB)}G`} sub="held by your runs" />
+        <Count label="Memory" value={sizeParts(memory)[0]} sub={`${sizeParts(memory)[1]} held by your runs`} />
       </div>
       {pts.length > 1 && (
         <div className="flex flex-col gap-1">

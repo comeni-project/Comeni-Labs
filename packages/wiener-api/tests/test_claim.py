@@ -8,8 +8,8 @@ from wiener_api.services import control, launcher
 
 
 def _queued(session, minutes_ago: int, runner: str = "local", **more):
-    return wiener_rows.a_run(session, runner=runner, phase="queued",
-                             submitted_at=datetime.now(UTC) - timedelta(minutes=minutes_ago), **more)
+    sent = datetime.now(UTC) - timedelta(minutes=minutes_ago)
+    return wiener_rows.a_run(session, runner=runner, phase="queued", submitted_at=sent, **more)
 
 
 def test_the_oldest_queued_run_is_claimed_and_its_worker_owns_it(session):

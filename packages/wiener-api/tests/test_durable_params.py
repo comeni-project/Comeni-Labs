@@ -110,7 +110,8 @@ def test_the_worker_starts_its_claim_loop_when_it_starts(session, monkeypatch, t
 
     monkeypatch.setattr(worker, "warn_about_the_pairing", quiet)
     monkeypatch.setattr(worker, "claim_loop", loop)
-    monkeypatch.setattr(worker, "control_worker", lambda redis: type("W", (), {"async_run": quiet})())
+    idle = type("Idle", (), {"async_run": quiet})
+    monkeypatch.setattr(worker, "control_worker", lambda redis: idle())
     monkeypatch.setattr(worker, "keep_present", lambda redis: quiet(None))
 
     async def start():
