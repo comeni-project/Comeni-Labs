@@ -118,7 +118,8 @@ def test_data_that_does_not_answer_the_pipeline_is_refused(which, root):
     bound = bind(RNASEQ, [sample("Y1", _pair(root, "a"))], [])
     got = which(RNASEQ, bound, [root])
     assert got.entries == [] and got.answers == {}
-    assert "no reference is annotation.gtf" in got.refused
+    # One plain sentence, the same for samples and references: Run lists what is missing.
+    assert got.refused == "Not every input is given yet. Run shows what is missing."
 
 
 @pytest.mark.parametrize("which", [samples, references])
