@@ -61,7 +61,7 @@ describe("the three collection shapes", () => {
   it("says each step runs once or per item, from the server's answer", () => {
     // The boards say it once for the canvas, and the ports' shape says it per step.
     collect();
-    expect(screen.getByTestId("canvas-samples")).toHaveTextContent("12 samples, one task each");
+    expect(screen.getByTestId("canvas-samples")).toHaveTextContent("12 samples, each run on its own");
     expect(screen.getByTestId("living-node-fastqc").querySelector('[data-port-mark="many"]')).not.toBeNull();
     expect(screen.getByTestId("living-node-multiqc").querySelector('[data-port-mark="many"]')).toBeNull();
   });

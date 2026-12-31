@@ -118,7 +118,7 @@ describe("the canvas frame", () => {
   it("captions the pipeline's size and how many samples it runs over", () => {
     collect();
     expect(screen.getByTestId("canvas-caption")).toHaveTextContent(/steps · \d+ inputs/);
-    expect(screen.getByTestId("canvas-samples")).toHaveTextContent("12 samples, one task each");
+    expect(screen.getByTestId("canvas-samples")).toHaveTextContent("12 samples, each run on its own");
   });
 
   it("has Fit and a legend of what the colours mean", () => {
