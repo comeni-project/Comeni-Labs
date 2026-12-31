@@ -6,7 +6,7 @@ import { RailControls } from "../app/rail/RailContext";
 import { Icon, isIconName } from "../app/rail/icons";
 import { useTitle } from "../app/useTitle";
 import { Empty, Failed, Loading } from "../ui/States";
-import { drawnFor } from "./controls";
+import { drawnFor, TimelineAxis } from "./controls";
 import { sourceOf } from "./shared";
 import { SettingRow } from "./SettingRow";
 import { type Entry, type Menu, type Server, useLastSweep, useMenu, useWienerMenu, useWrite } from "./usePreferences";
@@ -151,6 +151,10 @@ export function SettingsPage() {
                   </div>
                 )}
                 {g.entries.some((e) => e.setting.control === "timeline") && <LastCleared served={g.section.served_by} />}
+                {(() => {
+                  const first = g.entries.find((e) => e.setting.control === "timeline");
+                  return first ? <TimelineAxis entry={first} /> : null;
+                })()}
                 {blocksOf(g.entries).map((block) => {
                   const rows = block.entries.map((entry) => (
                     <SettingRow key={entry.setting.key} entry={entry} menu={menu.data}

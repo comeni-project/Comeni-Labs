@@ -185,7 +185,11 @@ steps here (test names, files, signatures) before any code, and ticks them as th
   registry, each with Set up, which opens the form on that kind (`Runners.test.tsx`); This computer;
   the runner kinds' lines and the reported rows reworded plainly (no setup variable names); the
   recorded kinds re-recorded from the route.
-- [ ] Task 10 (#700): Data storage timeline.
+- [x] Task 10 (#700): Data storage timeline. Every limit lies on one axis in time order
+  (`retention.AXIS`: End of run … Forever), each point named short and said as a sentence; *End of
+  run* is unavailable, with why, for what is not a run's. The timeline control draws a bar to the
+  point picked; the axis is named once per group. Also: the segmented control's styles were scoped
+  to it (they had styled every radio group: cards, previews), and the model tile drops the prefix.
 - [ ] Task 11 (#701): Building, Appearance, Registry, This install.
 
 ### Task 12: Check against the boards (#703)

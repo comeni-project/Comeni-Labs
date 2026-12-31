@@ -180,3 +180,19 @@ it("shows the server's note under the control: where a task's text goes (issue 6
   render(<SettingRow entry={entry({}, { note: "stays on this computer or your network" })} onWrite={vi.fn()} />);
   expect(screen.getByText("stays on this computer or your network")).toBeTruthy();
 });
+
+it("draws a limit as a bar on the time axis, set by clicking a point (issue 700)", async () => {
+  const onWrite = vi.fn();
+  const AXIS = [["0", "End of run", "deleted when the run ends"], ["7", "7 days", "deleted after 7 days"],
+                ["30", "30 days", "deleted after 30 days"], ["keep", "Forever", "kept until you delete it"]];
+  render(<SettingRow entry={entry({ control: "timeline", label: "AI responses", default: "30",
+    options: AXIS.map(([value, label, description]) => ({ value, label, description,
+      designed: value === "0" ? "only for the temporary files a run leaves behind" : null })) },
+    { value: "7" })} onWrite={onWrite} />);
+  expect(screen.getByRole("radiogroup", { name: "AI responses" })).toBeTruthy();
+  expect(screen.getAllByRole("radio")).toHaveLength(4);
+  expect((screen.getByRole("radio", { name: /End of run/ }) as HTMLInputElement).disabled).toBe(true);
+  expect(screen.getByText("Deleted after 7 days")).toBeTruthy();
+  await userEvent.click(screen.getByRole("radio", { name: /30 days/ }));
+  expect(onWrite).toHaveBeenCalledWith("30");
+});

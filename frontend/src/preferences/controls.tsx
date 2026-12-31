@@ -43,8 +43,7 @@ export const CONTROLS: Record<NonNullable<Control>, Drawn> = {
   cards: { draw: (p) => <Cards {...p} />, inline: false, resettable: true, summary: picked },
   previews: { draw: (p) => <Previews {...p} />, inline: false, resettable: true, summary: picked },
   sentence: { draw: (p) => <Sentence {...p} />, inline: true, resettable: true, summary: picked },
-  // Drawn as a row of options until the time axis lands (#700).
-  timeline: { draw: (p) => <Segmented {...p} />, inline: false, resettable: true, summary: picked },
+  timeline: { draw: (p) => <Timeline {...p} />, inline: false, resettable: true, summary: picked },
   toggle: { draw: (p) => <Toggle {...p} />, inline: true, resettable: true,
             summary: (e) => (e.shown.value === true ? "On" : "Off") },
   text: { draw: (p) => <Typed key={String(p.value)} {...p} />, inline: true, resettable: true, summary: plain },
@@ -55,7 +54,8 @@ export const CONTROLS: Record<NonNullable<Control>, Drawn> = {
            inline: true, resettable: true,
            summary: (e) => {
              const v = e.shown.value as { model?: string } | null;
-             return v && typeof v === "object" && v.model ? v.model : "Not set up yet";
+             // Without the dialect prefix the server needs (`ollama_chat/`), as a person reads it.
+             return v && typeof v === "object" && v.model ? v.model.slice(v.model.indexOf("/") + 1) : "Not set up yet";
            } },
   report: { draw: (p) => <Reported {...p} />, inline: true, resettable: false, summary: plain },
   collection: { draw: (p) => <Collection entry={p.entry} onWrite={p.onWrite} />, inline: false, resettable: false,
@@ -83,7 +83,7 @@ function Segmented({ entry, value, disabled, onWrite }: ControlProps) {
   return (
     <div className="flex flex-col gap-[4px] max-w-full">
       <div role="radiogroup" aria-label={setting.label}
-           className={`flex flex-col md:inline-flex md:flex-row md:flex-wrap w-fit max-w-full
+           className={`segmented flex flex-col md:inline-flex md:flex-row md:flex-wrap w-fit max-w-full
                        rounded-control border border-line-2 ${disabled ? "border-dashed" : ""}`}>
         {options(entry).map((option) => {
           const on = value === option.value;
@@ -154,6 +154,51 @@ function Previews({ entry, value, disabled, onWrite }: ControlProps) {
           </label>
         );
       })}
+    </div>
+  );
+}
+
+/** A point on one time axis (#700): the options, in time order, as points on a track, and a bar
+ *  from the start to the point picked, so every kind of file on the page lines up. The last point
+ *  is *forever*, drawn as a quiet bar. An option not offered here is a greyed point, with why. Under
+ *  the track, what the point means for the files, in the option's own words. */
+function Timeline({ entry, value, disabled, onWrite }: ControlProps) {
+  const points = options(entry);
+  const at = Math.max(0, points.findIndex((o) => o.value === value));
+  const forever = at === points.length - 1;
+  const said = points[at]?.description ?? points[at]?.label ?? "";
+  return (
+    <div className="flex flex-col gap-[8px]">
+      <div role="radiogroup" aria-label={entry.setting.label} className="timeline"
+           style={{ gridTemplateColumns: `repeat(${points.length}, minmax(0, 1fr))` }}>
+        <span aria-hidden className="timeline-track" style={{ left: `${50 / points.length}%`, right: `${50 / points.length}%` }} />
+        <span aria-hidden className={`timeline-bar ${forever ? "timeline-bar-forever" : ""}`}
+              style={{ width: `${((at + 0.5) / points.length) * 100}%` }} />
+        {points.map((point, i) => {
+          const off = disabled || Boolean(point.designed);
+          return (
+            <label key={point.value} title={point.designed ? `${point.label}: ${point.designed}` : point.label}
+                   className={`timeline-point ${off ? "cursor-not-allowed" : "cursor-pointer"}`}>
+              <input type="radio" className="sr-only" name={entry.setting.key} value={point.value}
+                     checked={i === at} disabled={off} onChange={() => onWrite(point.value)} />
+              <span aria-hidden className={`timeline-dot ${i === at ? "is-on" : i < at ? "is-before" : ""} ${point.designed ? "is-off" : ""}`} />
+              <span className="sr-only">{point.label}{point.designed ? `: ${point.designed}` : ""}</span>
+            </label>
+          );
+        })}
+      </div>
+      <span className="text-secondary text-ink-2">{said.charAt(0).toUpperCase() + said.slice(1)}</span>
+    </div>
+  );
+}
+
+/** The axis's names, once above a group of timelines (#700), lined up with their points. */
+export function TimelineAxis({ entry }: { entry: Entry }) {
+  const points = options(entry);
+  return (
+    <div aria-hidden className="grid pt-[14px] text-[11.5px] text-ink-3"
+         style={{ gridTemplateColumns: `repeat(${points.length}, minmax(0, 1fr))` }}>
+      {points.map((p) => <span key={p.value} className="text-center">{p.label}</span>)}
     </div>
   );
 }

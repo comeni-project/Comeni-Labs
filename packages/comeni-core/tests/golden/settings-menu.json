@@ -775,39 +775,45 @@
             "env": "COMENI_RETENTION_MODEL_REPLIES_DAYS",
             "options": [
               {
-                "value": "keep",
-                "label": "Kept until deleted",
-                "description": null,
-                "designed": null
+                "value": "0",
+                "label": "End of run",
+                "description": "deleted when the run ends",
+                "designed": "only for the temporary files a run leaves behind"
               },
               {
                 "value": "1",
-                "label": "After 1 day",
-                "description": null,
+                "label": "1 day",
+                "description": "deleted after 1 day",
                 "designed": null
               },
               {
                 "value": "7",
-                "label": "After 7 days",
-                "description": null,
+                "label": "7 days",
+                "description": "deleted after 7 days",
                 "designed": null
               },
               {
                 "value": "30",
-                "label": "After 30 days",
-                "description": null,
+                "label": "30 days",
+                "description": "deleted after 30 days",
                 "designed": null
               },
               {
                 "value": "90",
-                "label": "After 90 days",
-                "description": null,
+                "label": "90 days",
+                "description": "deleted after 90 days",
                 "designed": null
               },
               {
                 "value": "365",
-                "label": "After 365 days",
-                "description": null,
+                "label": "1 year",
+                "description": "deleted after 1 year",
+                "designed": null
+              },
+              {
+                "value": "keep",
+                "label": "Forever",
+                "description": "kept until you delete it",
                 "designed": null
               }
             ],
@@ -844,39 +850,45 @@
             "env": "COMENI_RETENTION_DRAFTS_DAYS",
             "options": [
               {
-                "value": "keep",
-                "label": "Kept until deleted",
-                "description": null,
-                "designed": null
+                "value": "0",
+                "label": "End of run",
+                "description": "deleted when the run ends",
+                "designed": "only for the temporary files a run leaves behind"
               },
               {
                 "value": "1",
-                "label": "After 1 day",
-                "description": null,
+                "label": "1 day",
+                "description": "deleted after 1 day",
                 "designed": null
               },
               {
                 "value": "7",
-                "label": "After 7 days",
-                "description": null,
+                "label": "7 days",
+                "description": "deleted after 7 days",
                 "designed": null
               },
               {
                 "value": "30",
-                "label": "After 30 days",
-                "description": null,
+                "label": "30 days",
+                "description": "deleted after 30 days",
                 "designed": null
               },
               {
                 "value": "90",
-                "label": "After 90 days",
-                "description": null,
+                "label": "90 days",
+                "description": "deleted after 90 days",
                 "designed": null
               },
               {
                 "value": "365",
-                "label": "After 365 days",
-                "description": null,
+                "label": "1 year",
+                "description": "deleted after 1 year",
+                "designed": null
+              },
+              {
+                "value": "keep",
+                "label": "Forever",
+                "description": "kept until you delete it",
                 "designed": null
               }
             ],

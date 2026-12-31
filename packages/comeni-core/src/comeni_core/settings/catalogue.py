@@ -4,7 +4,7 @@ from comeni_core.runtime import Runtime
 from comeni_core.settings.declare import FROM_ENV, Control, EnvItem, Setting, Where
 from comeni_core.settings.providers import PROVIDERS
 from comeni_core.settings.reasons import Designed, ReadOnlyHere
-from comeni_core.settings.retention import CHOICES, WHEN_IT_ENDS
+from comeni_core.settings.retention import AXIS, ONLY_FOR_RUNS, WHEN_IT_ENDS
 from comeni_core.settings.sections import Catalogue, Page, Section
 
 THEME = Setting.choice(
@@ -281,10 +281,13 @@ MODEL_SERVER = _reported(
 
 def _limit(key: str, label: str, description: str, consequence: str, default: str, env: str,
            *, when_it_ends: bool = False) -> Setting:
-    """Declare a retention choice, optionally including deletion when a run ends."""
-    options = [CHOICES[0], WHEN_IT_ENDS, *CHOICES[1:]] if when_it_ends else CHOICES
+    """Declare a retention limit on the shared time axis; *End of run* is offered only to what a
+    run leaves behind (#700)."""
     return Setting.choice(key=key, label=label, description=description, consequence=consequence,
-                          options=options, default=default, env=env, control=Control.TIMELINE)
+                          options=[(value, name) for value, name, _ in AXIS],
+                          described={value: said for value, _, said in AXIS},
+                          designed={} if when_it_ends else {WHEN_IT_ENDS: ONLY_FOR_RUNS},
+                          default=default, env=env, control=Control.TIMELINE)
 
 
 MODEL_REPLIES = _limit(
