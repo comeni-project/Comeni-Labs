@@ -24,6 +24,7 @@ const ISOLATES = {
 };
 const RUNNING = {
   id: "cccc3333", phase: "running", executor: "local", runner: "local", name: null, submitted_by: "operator",
+  sent_by: "analysis", analysis: "aaaa1111",
   submitted_at: "2026-11-16T09:00:00Z", ended_at: null,
   tasks_done: 14, tasks_seen: 24, run_identity: DIGEST,
 };
@@ -49,6 +50,15 @@ function at({ drafts = [COUNTS, ISOLATES] as unknown[], runs = [RUNNING] as unkn
       return { ok: true, status: 204, json: async () => ({}) };
     }
     if (url.endsWith("/graph") && wiener) return { ok: true, status: 200, json: async () => ({ nodes: NODES }) };
+    if (url.includes("/api/runs/latest") && wiener) {
+      // As Wiener answers it: each analysis's newest run, by the one key.
+      const latest: Record<string, unknown> = {};
+      for (const r of runs as { analysis?: string | null; submitted_at: string }[]) {
+        const seen = r.analysis ? latest[r.analysis] as { submitted_at: string } | undefined : undefined;
+        if (r.analysis && (!seen || r.submitted_at > seen.submitted_at)) latest[r.analysis] = r;
+      }
+      return { ok: true, status: 200, json: async () => ({ latest }) };
+    }
     if (url.endsWith("/api/wiener/runners") && wiener) return { ok: true, status: 200, json: async () => ({ runners: [HERE], worker }) };
     if (url.endsWith("/health/ai")) return new Promise(() => {});
     if (url.includes("/api/runs") && !wiener) throw new TypeError("unreachable");
@@ -217,6 +227,7 @@ describe("Home (mix H)", () => {
     const sent = vi.fn();
     at({ sent });
     await analyses();
+    await within(row("Liver RNA-seq counts")).findByText("STAR · 1 of 4 steps done");  // its run has arrived
     fireEvent.contextMenu(row("Liver RNA-seq counts"));
     const menu = screen.getByRole("menu", { name: "Liver RNA-seq counts menu" });
     expect(within(menu).getAllByRole("menuitem").map((b) => b.textContent))
@@ -304,7 +315,8 @@ describe("Home's queue", () => {
 
 describe("Home's runs", () => {
   it("a Forge test run is counted at its place but never named", async () => {
-    at({ runs: [{ ...RUNNING, id: "f1", name: "forge test: nf-core/quast@5.3.0", run_identity: "sha256:" + "f".repeat(64) }] });
+    at({ runs: [{ ...RUNNING, id: "f1", name: "forge test: nf-core/quast@5.3.0", sent_by: "forge", analysis: null,
+                 run_identity: "sha256:" + "f".repeat(64) }] });
     const here = await screen.findByRole("button", { name: /This computer/ });
     fireEvent.click(here);
     const card = await screen.findByRole("dialog", { name: "This computer" });

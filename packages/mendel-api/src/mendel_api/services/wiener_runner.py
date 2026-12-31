@@ -32,7 +32,7 @@ class WienerRunner:
         return answer.json()
 
     def submit(self, bundle: bytes, name: str, params: dict) -> str:
-        stored = self._call("POST", "/api/artifacts", data={"name": name},
+        stored = self._call("POST", "/api/artifacts", data={"name": name, "sent_by": "forge"},
                             files={"bundle": ("pipeline.zip", bundle, "application/zip")})
         accepted = self._call("POST", "/api/runs", json={"artifact_id": stored["artifact_id"],
                                                          "params": params})

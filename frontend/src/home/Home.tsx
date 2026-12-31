@@ -20,7 +20,7 @@ import { usePins } from "./pins";
 import { placesOf } from "./places";
 import { Places } from "./Places";
 import { Preview } from "./Preview";
-import { dataLine, latestFor, needsOf, standing } from "./progress";
+import { type RunRow, dataLine, needsOf, standing } from "./progress";
 import { useAiConfigured } from "./useAiConfigured";
 import { Welcome } from "./Welcome";
 
@@ -44,6 +44,15 @@ export function Home() {
     retry: false,
     refetchInterval: 5_000,
   });
+  // Each analysis's newest run, asked of Wiener by the one key: never joined from a capped page.
+  const ids = (drafts.data?.drafts ?? []).map((d) => d.id);
+  const latest = useQuery({
+    queryKey: ["runs", "latest", ids],
+    queryFn: () => fromWiener<{ latest: Record<string, RunRow> }>(`/api/runs/latest?analyses=${ids.join(",")}`),
+    enabled: ids.length > 0,
+    retry: false,
+    refetchInterval: 5_000,
+  });
   const runners = useRunners();
   const kinds = useWienerKinds().data;
   // Waited for with the rest, so the question box does not arrive after the page and lose typing.
@@ -56,8 +65,7 @@ export function Home() {
 
   const analyses = drafts.data?.drafts ?? [];
   const board = runs.data?.runs ?? [];
-  const latest = latestFor(board, analyses);
-  const runOf = (d: (typeof analyses)[number]) => latest.get(d.id);
+  const runOf = (d: (typeof analyses)[number]) => latest.data?.latest[d.id];
   // Steps are counted only for runs that are live or went wrong: the rest say done or ready.
   const asked = analyses.map(runOf).filter((r) => r && phaseOf(kinds, r.phase)?.tone !== "done"
                                                      && phaseOf(kinds, r.phase)?.tone !== "stopped");

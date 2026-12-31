@@ -210,7 +210,7 @@ def _artifact(client) -> str:
 
 
 def test_a_run_reads_cloud_data_only_where_its_place_can_and_never_staged(
-    client, offered, monkeypatch
+    client, offered, monkeypatch, session
 ):
     from wiener_api.services import artifacts
 
@@ -254,6 +254,10 @@ def test_a_run_reads_cloud_data_only_where_its_place_can_and_never_staged(
         ),
     }
     monkeypatch.setattr(runners, "of_installation", lambda: runners.configured([ssh_record]))
+    import wiener_rows
+
+    wiener_rows.a_place(session, "hpc", kind="ssh")
+    session.commit()
     on_cluster = client.post(
         "/api/runs", json={"artifact_id": artifact, "params": {"input": sheet}, "runner": "hpc"}
     )

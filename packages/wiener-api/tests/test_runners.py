@@ -3,6 +3,7 @@ cleaning, and no shell beside a remote run."""
 
 import io
 import zipfile
+from datetime import UTC, datetime
 
 import pytest
 from fastapi.testclient import TestClient
@@ -47,8 +48,13 @@ def test_the_shell_is_a_property_of_the_runners_class():
 
 
 @pytest.fixture
-def aws(monkeypatch):
-    """`lab-aws` configured, on a MemoryStore, so nothing reaches AWS."""
+def aws(monkeypatch, session):
+    """`lab-aws` configured, on a MemoryStore, so nothing reaches AWS; its row is there, as every
+    run's place is (keys and one source)."""
+    import wiener_rows
+
+    wiener_rows.a_place(session, "lab-aws", kind="awsbatch")
+    session.commit()
     store = MemoryStore("s3://lab-bucket/comeni")
 
     def built():
@@ -127,6 +133,11 @@ def test_a_run_whose_runner_was_removed_fails_at_launch_and_is_never_run_elsewhe
     monkeypatch.setattr(settings, "artifact_root", tmp_path / "artifacts")
     monkeypatch.setattr(settings, "work_root", tmp_path / "work")
     (settings.artifact_root / a_run.artifact_id).mkdir(parents=True)
+    import wiener_rows
+    from wiener_api.models import Runner
+
+    wiener_rows.a_place(session, "gone", kind="awsbatch")
+    session.get(Runner, (a_run.lab_id, "gone")).removed_at = datetime.now(UTC)
     a_run.runner, a_run.executor = "gone", "awsbatch"
     session.commit()
     monkeypatch.setattr(runners, "of_installation", lambda: runners.configured([]))
@@ -157,6 +168,9 @@ def test_no_shell_opens_beside_a_remote_run(a_run, session, tmp_path, monkeypatc
     monkeypatch.setattr(settings, "work_root", tmp_path / "work")
     monkeypatch.setattr(settings, "api_token", "")
     launcher.work_dir(a_run.id).mkdir(parents=True)
+    import wiener_rows
+
+    wiener_rows.a_place(session, "lab-aws", kind="awsbatch")
     a_run.executor, a_run.runner = "awsbatch", "lab-aws"
     session.commit()
     client = TestClient(terminal.create_app())

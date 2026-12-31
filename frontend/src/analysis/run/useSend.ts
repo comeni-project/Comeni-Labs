@@ -42,7 +42,7 @@ export function useSend(draftId: string, { name = "", keep = false, runner = "lo
       if (answered.missing.length) throw new Error(answered.missing.map((m) => m.why).join("; "));
       const archive = await blob(`/pipeline/drafts/${at}/bundle`);
       const stored = await upload<ArtifactStored>("/api/artifacts", "bundle", archive,
-                                                  `pipeline-${draftId}.zip`, { ...(name ? { name } : {}), analysis: draftId });
+                                                  `pipeline-${draftId}.zip`, { ...(name ? { name } : {}), sent_by: "analysis", analysis: draftId });
       return await toWiener<RunAccepted>("/api/runs", {
         artifact_id: stored.artifact_id, params: answered.params, data: answered.data, runner,
       });

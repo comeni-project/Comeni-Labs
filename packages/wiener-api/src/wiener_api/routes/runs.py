@@ -18,6 +18,7 @@ from fastapi import (
     APIRouter,
     Form,
     HTTPException,
+    Query,
     Request,
     Response,
     UploadFile,
@@ -34,7 +35,7 @@ from wiener_core.state import ENDED, Attempt, RunPhase
 from wiener_core.timeline import Timeline, lanes
 
 from wiener_api import db, jobs, repository
-from wiener_api.models import Run, RunArtifact
+from wiener_api.models import Run, RunArtifact, SentBy
 from wiener_api.outputs import kind_of_file
 from wiener_api.runners.home import Homecoming
 from wiener_api.services import (
@@ -224,17 +225,18 @@ class RunRow(BaseModel):
     """**Tasks, not steps.** `steps_declared` is in the artifact and reading one per row is
     what the board could never afford; how many tasks a run has seen is one GROUP BY over the
     `run_task` projection W2 built."""
-    analysis: str = ""
-    """Which analysis sent it (#536): how a page lists an analysis's runs, its pipeline changed
-    since or not. `""` for a hand upload, which only its digest can place."""
+    sent_by: SentBy = SentBy.HAND
+    """What sent it (keys and one source, decision 1)."""
+    analysis: str | None = None
+    """The analysis that sent it, exactly when `sent_by` is `analysis`: **the one key** from a run
+    to its analysis (#536). Ask `?analysis=` for an analysis's runs rather than filtering a page."""
+    test: str | None = None
+    """The registered test that sent it, exactly when `sent_by` is `registry`."""
     run_identity: str | None = None
-    """Which pipeline this run is of — **the join key the browser reads.**
-
-    Mendel reports the same value for every pipeline it holds, computed by the same method over
-    the same bytes, so a page can put the two beside each other without either server learning
-    the other's identifiers (`wiener.md` §12). `None` for an artifact uploaded before this was
-    recorded, which shows as a run without a pipeline rather than as somebody else's.
-    """
+    """Which pipeline this run is of: Mendel reports the same value for every kept pipeline,
+    computed the same way, so a page can say whether an analysis's kept file is the one this run
+    ran. **Not a join key**: two analyses kept from one pipeline share it; `analysis` is the key.
+    `None` for an artifact uploaded before this was recorded."""
 
 
 class RunsPage(BaseModel):
@@ -278,8 +280,10 @@ class BoardSummary(BaseModel):
     """
 
 
-ANALYSIS_ID = r"^[A-Za-z0-9_-]{0,64}$"
-"""An analysis is an id (a Mendel draft's), never text or a path (#536)."""
+ANALYSIS_ID = r"^[A-Za-z0-9_-]{1,64}$"
+"""An analysis is an id (a Mendel draft's), never text or a path, and never empty (#536)."""
+TEST_ID = r"^[A-Za-z0-9_.:-]{1,128}$"
+"""A registered test's fingerprint."""
 
 
 @router.post("/artifacts", status_code=201, operation_id="uploadArtifact",
@@ -287,13 +291,24 @@ ANALYSIS_ID = r"^[A-Za-z0-9_-]{0,64}$"
 async def upload_artifact(
     bundle: UploadFile,
     name: Annotated[str, Form()] = "",
-    analysis: Annotated[str, Form(pattern=ANALYSIS_ID)] = "",
+    sent_by: Annotated[SentBy, Form()] = SentBy.HAND,
+    analysis: Annotated[str | None, Form(pattern=ANALYSIS_ID)] = None,
+    test: Annotated[str | None, Form(pattern=TEST_ID)] = None,
 ) -> ArtifactStored:
     """**`name` is optional and stays optional.** The browser is the courier and it has the
     draft's name to send; `curl -F bundle=@run.zip` has nothing to send and must keep working,
     because an air-gapped site uploading a `mendel build` artifact by hand is invariant 13's
     customer rather than a degraded one. An artifact with no name reads `run <id>`.
+
+    **What sent it** (keys and one source): an analysis names itself, a registry test its
+    fingerprint, exactly then; a hand upload names nothing. Half of one, or two at once, is
+    refused here, before the database's own check would.
     """
+    if (sent_by is SentBy.ANALYSIS) != (analysis is not None) \
+            or (sent_by is SentBy.REGISTRY) != (test is not None):
+        raise HTTPException(status_code=422, detail=(
+            "An upload names an analysis exactly when sent by one, and a test exactly when sent "
+            "by a registry test."))
     try:
         artifact_id, digest, size, runs_as = admit(await bundle.read())
     except ValueError as exc:
@@ -303,7 +318,7 @@ async def upload_artifact(
         repository.add(session, settings.lab_id, RunArtifact(
             id=artifact_id, uploaded_by="operator", uploaded_at=datetime.now(UTC),
             digest=digest, size_bytes=size, name=name.strip()[:200],
-            analysis=analysis,
+            sent_by=sent_by, analysis=analysis, test=test,
             # **The column stopped being decoration here.** Declared in W1 and never assigned;
             # it is the key that lets the browser put runs beside pipelines without either
             # server learning the other exists.
@@ -334,6 +349,14 @@ async def submit(body: SubmitRequest) -> RunAccepted:
     with db.session_scope() as session:
         if repository.artifact(session, settings.lab_id, body.artifact_id) is None:
             raise HTTPException(status_code=404, detail="no such artifact")
+        # **Its place, held while it is sent** (keys and one source, decision 2): a removal waits
+        # for this transaction, and one that came first leaves the place removed, refused here.
+        if chosen.name == repository.HERE:
+            repository.here(session, settings.lab_id)
+        place = repository.runner(session, settings.lab_id, chosen.name, lock="share")
+        if place is None or place.removed_at is not None:
+            raise HTTPException(status_code=422, detail=coded(
+                "MW0104", f"there is no runner {body.runner!r} on this installation"))
 
         given = {k: v.model_dump() if isinstance(v, Staged) else v
                  for k, v in body.params.items()}
@@ -382,36 +405,56 @@ def delete_run(run_id: str) -> None:
 
 @router.get("/runs", operation_id="listRuns", summary="The board")
 def board(phase: RunPhase | None = None, who: str | None = None, executor: str | None = None,
+          analysis: Annotated[str | None, Query(pattern=ANALYSIS_ID)] = None,
+          test: Annotated[str | None, Query(pattern=TEST_ID)] = None,
           after: int = 0, limit: int = 25) -> RunsPage:
-    """One page of runs, newest first, with each row's task tally beside it."""
+    """One page of runs, newest first, with each row's task tally beside it. `analysis` or `test`
+    gives all of that analysis's or test's runs, unpaged: the key asked of the server."""
     with db.session_scope() as session:
         page, total = repository.runs_page(session, settings.lab_id, phase=phase, who=who,
-                                           executor=executor, after=after, limit=limit)
-        counts = repository.task_counts(session, settings.lab_id, [r.id for r in page])
-        # One statement for the page, like the tallies above — never one lookup per row.
-        digests = repository.run_identities(
-            session, settings.lab_id, [r.artifact_id for r in page]
-        )
-        names = repository.artifact_names(
-            session, settings.lab_id, [r.artifact_id for r in page]
-        )
-        analyses = repository.artifact_analyses(
-            session, settings.lab_id, [r.artifact_id for r in page]
-        )
-        return RunsPage(
-            runs=[
-                RunRow(id=r.id, phase=r.phase, executor=r.executor, runner=r.runner,
-                       submitted_by=r.submitted_by, submitted_at=r.submitted_at,
-                       ended_at=r.ended_at,
-                       tasks_done=counts.get(r.id, (0, 0))[0],
-                       tasks_seen=counts.get(r.id, (0, 0))[1],
-                       run_identity=digests.get(r.artifact_id),
-                       name=names.get(r.artifact_id, ""),
-                       analysis=analyses.get(r.artifact_id, ""))
-                for r in page
-            ],
-            total=total,
-        )
+                                           executor=executor, analysis=analysis, test=test,
+                                           after=after, limit=limit)
+        return RunsPage(runs=_rows(session, page),
+                        total=total)
+
+
+def _rows(session, page: list) -> list[RunRow]:
+    """Board rows for runs, each with its task tally and what its upload says, in one statement
+    per kind rather than one per row."""
+    counts = repository.task_counts(session, settings.lab_id, [r.id for r in page])
+    artifacts = repository.artifacts_of(session, settings.lab_id, [r.artifact_id for r in page])
+
+    def row(r) -> RunRow:
+        art = artifacts.get(r.artifact_id)
+        return RunRow(id=r.id, phase=r.phase, executor=r.executor, runner=r.runner,
+                      submitted_by=r.submitted_by, submitted_at=r.submitted_at,
+                      ended_at=r.ended_at,
+                      tasks_done=counts.get(r.id, (0, 0))[0],
+                      tasks_seen=counts.get(r.id, (0, 0))[1],
+                      run_identity=art.run_identity if art else None,
+                      name=art.name if art else "",
+                      sent_by=art.sent_by if art else SentBy.HAND,
+                      analysis=art.analysis if art else None,
+                      test=art.test if art else None)
+
+    return [row(r) for r in page]
+
+
+class LatestRuns(BaseModel):
+    latest: dict[str, RunRow]
+    """Each analysis asked for that has a run, by its id, with its newest run."""
+
+
+@router.get("/runs/latest", operation_id="readLatestRuns",
+            summary="Each analysis's newest run")
+def latest_runs(analyses: str = "") -> LatestRuns:
+    """`?analyses=a,b,c`: what Home shows beside each analysis, in one call. **Declared before
+    `/runs/{run_id}`**, as `summary` is, or `latest` would be taken for a run id."""
+    asked = [a for a in analyses.split(",") if a][:500]
+    with db.session_scope() as session:
+        latest = repository.latest_by_analysis(session, settings.lab_id, asked)
+        rows = dict(zip(latest, _rows(session, list(latest.values())), strict=True))
+    return LatestRuns(latest=rows)
 
 
 @router.get("/runs/summary", operation_id="readBoardSummary",
@@ -459,9 +502,11 @@ def read(run_id: str, request: Request, response: Response) -> dict:
         # from the events, and a name is not in the events — it came off the upload. Folding it
         # in would put a field on the pure type that no event can produce, which is how a
         # projection stops being replayable from its own record.
-        state["name"] = repository.artifact_names(
-            session, settings.lab_id, [row.artifact_id]
-        ).get(row.artifact_id, "")
+        art = repository.artifact(session, settings.lab_id, row.artifact_id)
+        state["name"] = art.name if art else ""
+        # What sent it (keys and one source): `/runs/:id` opens a run under its analysis by this.
+        state["sent_by"] = art.sent_by if art else SentBy.HAND.value
+        state["analysis"] = art.analysis if art else None
         # **Where the run went, beside how long it took.** The artboard's header reads
         # `local · started 21:04`, and the executor was on the board's rows and nowhere on the
         # run itself — so the page that shows one run could not say where it ran.

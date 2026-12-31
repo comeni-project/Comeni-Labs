@@ -3711,6 +3711,18 @@ MF0543:
     The assistant read the start of a file of your own while drafting. It is told never to copy
     it into an item, but only you can tell; a pull request is public.
 
+MF0544:
+  emitted_by: api
+  concern: catalogue
+  says: "a proposal can only wait for proposals that exist"
+  fires_on: [forging]
+  refuses: true
+  fix: |
+    Open it again naming only proposals the Forge still has, or none.
+  explanation: |
+    A proposal can wait for others to land first. Each one it names is kept by its key, so a
+    proposal that does not exist cannot be waited for.
+
 MI0001:
   emitted_by: api
   concern: gates

@@ -19,6 +19,10 @@ export interface paths {
          *     draft's name to send; `curl -F bundle=@run.zip` has nothing to send and must keep working,
          *     because an air-gapped site uploading a `mendel build` artifact by hand is invariant 13's
          *     customer rather than a degraded one. An artifact with no name reads `run <id>`.
+         *
+         *     **What sent it** (keys and one source): an analysis names itself, a registry test its
+         *     fingerprint, exactly then; a hand upload names nothing. Half of one, or two at once, is
+         *     refused here, before the database's own check would.
          */
         post: operations["uploadArtifact"];
         delete?: never;
@@ -36,7 +40,8 @@ export interface paths {
         };
         /**
          * The board
-         * @description One page of runs, newest first, with each row's task tally beside it.
+         * @description One page of runs, newest first, with each row's task tally beside it. `analysis` or `test`
+         *     gives all of that analysis's or test's runs, unpaged: the key asked of the server.
          */
         get: operations["listRuns"];
         put?: never;
@@ -65,6 +70,27 @@ export interface paths {
          *     Its pipeline goes too when no other run uses it (Part H).
          */
         delete: operations["deleteRun"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/latest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Each analysis's newest run
+         * @description `?analyses=a,b,c`: what Home shows beside each analysis, in one call. **Declared before
+         *     `/runs/{run_id}`**, as `summary` is, or `latest` would be taken for a run id.
+         */
+        get: operations["readLatestRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -863,11 +889,12 @@ export interface components {
              * @default
              */
             name: string;
-            /**
-             * Analysis
-             * @default
-             */
-            analysis: string;
+            /** @default hand */
+            sent_by: components["schemas"]["SentBy"];
+            /** Analysis */
+            analysis?: string | null;
+            /** Test */
+            test?: string | null;
         };
         /**
          * CancelRequest
@@ -1326,6 +1353,13 @@ export interface components {
                 [key: string]: number;
             };
         };
+        /** LatestRuns */
+        LatestRuns: {
+            /** Latest */
+            latest: {
+                [key: string]: components["schemas"]["RunRow"];
+            };
+        };
         /** Manifest */
         Manifest: {
             data?: components["schemas"]["Dataset-Output"] | null;
@@ -1726,6 +1760,13 @@ export interface components {
             /** Says */
             says: string;
         };
+        /** RemovedPlace */
+        RemovedPlace: {
+            /** Name */
+            name: string;
+            /** Label */
+            label: string;
+        };
         /**
          * ResultFile
          * @description One published file. Every field is read off the filesystem; nothing is inferred.
@@ -1864,11 +1905,12 @@ export interface components {
              * @default 0
              */
             tasks_seen: number;
-            /**
-             * Analysis
-             * @default
-             */
-            analysis: string;
+            /** @default hand */
+            sent_by: components["schemas"]["SentBy"];
+            /** Analysis */
+            analysis?: string | null;
+            /** Test */
+            test?: string | null;
             /** Run Identity */
             run_identity?: string | null;
         };
@@ -1967,6 +2009,11 @@ export interface components {
             runners: components["schemas"]["RunnerView"][];
             /** Unusable */
             unusable: components["schemas"]["RunnerProblem"][];
+            /**
+             * Removed
+             * @default []
+             */
+            removed: components["schemas"]["RemovedPlace"][];
             /** Worker */
             worker: boolean | null;
         };
@@ -2042,6 +2089,15 @@ export interface components {
             /** Measured Under */
             measured_under?: string | null;
         };
+        /**
+         * SentBy
+         * @description **What sent a pipeline to run**, one key per kind (keys and one source, decision 1). An
+         *     analysis names its Mendel draft; a registry test its fingerprint. The Forge's runs are its own:
+         *     Mendel's `forge_test_run.run_id` holds that link, so nothing here repeats it. A hand upload
+         *     (`curl -F bundle=@run.zip`) names nothing.
+         * @enum {string}
+         */
+        SentBy: "analysis" | "forge" | "registry" | "hand";
         /**
          * Series
          * @description Every curve a run's attempts can honestly support, and the window they cover.
@@ -2475,6 +2531,8 @@ export interface operations {
                 phase?: components["schemas"]["RunPhase"] | null;
                 who?: string | null;
                 executor?: string | null;
+                analysis?: string | null;
+                test?: string | null;
                 after?: number;
                 limit?: number;
             };
@@ -2587,6 +2645,37 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    readLatestRuns: {
+        parameters: {
+            query?: {
+                analyses?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LatestRuns"];
+                };
             };
             /** @description Validation Error */
             422: {

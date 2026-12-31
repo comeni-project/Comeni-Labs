@@ -177,7 +177,6 @@ def _write(
     position=None,
     acknowledge=False,
     legacy=False,
-    proposal_id=None,
 ):
     attribution = Attribution(kind=actor_kind, who=who, legacy=legacy)
     subject_type, revision_type = _FAMILIES[family]
@@ -191,7 +190,7 @@ def _write(
         getattr(current, name) == value for name, value in fields.items()
     )
     reordered = subject is not None and position is not None and position != subject.position
-    if same and not acknowledge and proposal_id is None and not reordered:
+    if same and not acknowledge and not reordered:
         return current
     revision_id = token_hex(16)
     if subject is None:
@@ -207,8 +206,6 @@ def _write(
     elif position is not None:
         subject.position = position
     recorded = dict(fields)
-    if proposal_id is not None:
-        recorded["proposal_id"] = proposal_id
     revision = revision_type(
         id=revision_id,
         draft_id=draft.id,
@@ -316,7 +313,6 @@ def set_fact(
     who,
     expected_revision=None,
     actor_kind=ActorKind.PERSON,
-    proposal_id=None,
     heard=None,
     heard_seq=None,
     varies=False,
@@ -346,7 +342,6 @@ def set_fact(
                         actor_kind=actor_kind,
                         action="retain",
                         acknowledge=True,
-                        proposal_id=proposal_id,
                     ).id
         observation = (
             _observe(db, draft, fact, heard=heard, heard_seq=heard_seq)
@@ -361,12 +356,11 @@ def set_fact(
             who=who,
             actor_kind=actor_kind,
             action="select" if observation else "retract",
-            proposal_id=proposal_id,
         ).id
 
 
 def select_observation(
-    draft_id, subject, observation_id, *, who, expected_revision=None, proposal_id=None
+    draft_id, subject, observation_id, *, who, expected_revision=None
 ):
     with session_scope() as db:
         draft = _draft(db, draft_id, expected_revision)
@@ -382,7 +376,6 @@ def select_observation(
             subject,
             {"observation_id": observation_id},
             who=who,
-            proposal_id=proposal_id,
         ).id
 
 
@@ -806,7 +799,7 @@ def release_producer(draft_id, site: Site, *, who, expected_revision=None,
 
 
 def set_input(
-    draft_id, decision: InputDecision, *, who, actor_kind=ActorKind.PERSON, proposal_id=None,
+    draft_id, decision: InputDecision, *, who, actor_kind=ActorKind.PERSON,
     heard=None, heard_seq=None,
 ):
     with session_scope() as db:
@@ -819,7 +812,6 @@ def set_input(
             _heard(decision.model_dump(mode="json", exclude={"key"}), heard, heard_seq),
             who=who,
             actor_kind=actor_kind,
-            proposal_id=proposal_id,
         ).id
 
 
@@ -849,8 +841,7 @@ def _current_of(db, draft_id, family, key):
     return next((r for s, r in _current(db, draft_id, family) if s.subject_key == key), None)
 
 
-def set_want(draft_id, type_id, *, who, actor_kind=ActorKind.PERSON, heard=None, heard_seq=None,
-             proposal_id=None):
+def set_want(draft_id, type_id, *, who, actor_kind=ActorKind.PERSON, heard=None, heard_seq=None):
     with session_scope() as db:
         draft = _draft(db, draft_id)
         old = _current_of(db, draft_id, "want", type_id)
@@ -861,10 +852,10 @@ def set_want(draft_id, type_id, *, who, actor_kind=ActorKind.PERSON, heard=None,
             "states_order": old.states_order if old else None,
         }
         return _write(db, draft, "want", type_id, _heard(fields, heard, heard_seq), who=who,
-                      actor_kind=actor_kind, proposal_id=proposal_id).id
+                      actor_kind=actor_kind).id
 
 
-def retract_want(draft_id, type_id, *, who, actor_kind=ActorKind.PERSON, proposal_id=None):
+def retract_want(draft_id, type_id, *, who, actor_kind=ActorKind.PERSON):
     """`None` when nothing was wanted: retracting what was never recorded changes nothing."""
     with session_scope() as db:
         draft = _draft(db, draft_id)
@@ -874,11 +865,11 @@ def retract_want(draft_id, type_id, *, who, actor_kind=ActorKind.PERSON, proposa
         fields = {"type_id": type_id, "states": list(old.states), "present": False,
                   "states_order": old.states_order}
         return _write(db, draft, "want", type_id, fields, who=who, actor_kind=actor_kind,
-                      action="retract", proposal_id=proposal_id).id
+                      action="retract").id
 
 
 def require_states(draft_id, type_id, states, *, who, actor_kind=ActorKind.PERSON, heard=None,
-                   heard_seq=None, proposal_id=None):
+                   heard_seq=None):
     with session_scope() as db:
         draft = _draft(db, draft_id)
         old = _current_of(db, draft_id, "want", type_id)
@@ -887,11 +878,11 @@ def require_states(draft_id, type_id, states, *, who, actor_kind=ActorKind.PERSO
         fields = {"type_id": type_id, "states": sorted(states), "present": True,
                   "states_order": old.states_order}
         return _write(db, draft, "want", type_id, _heard(fields, heard, heard_seq), who=who,
-                      actor_kind=actor_kind, proposal_id=proposal_id).id
+                      actor_kind=actor_kind).id
 
 
 def pin_producer(draft_id, site: Site, contract, *, who, actor_kind=ActorKind.PERSON, heard=None,
-                 heard_seq=None, proposal_id=None, because=None):
+                 heard_seq=None, because=None):
     with session_scope() as db:
         draft = _draft(db, draft_id)
         # **Pinning a tool withdraws its exclusion at that site** (A1): the later intent wins,
@@ -901,7 +892,7 @@ def pin_producer(draft_id, site: Site, contract, *, who, actor_kind=ActorKind.PE
         fields = {"type_id": site.type_id, "states": sorted(site.states), "contract": contract,
                   "because": because}
         return _write(db, draft, "producer", _site_key(site), _heard(fields, heard, heard_seq),
-                      who=who, actor_kind=actor_kind, proposal_id=proposal_id).id
+                      who=who, actor_kind=actor_kind).id
 
 
 def exclusion_key(site: Site, contract) -> str:
@@ -925,17 +916,17 @@ def _withdraw(db, draft, family, key, *, who, actor_kind=ActorKind.PERSON):
     _write(db, draft, family, key, fields, who=who, actor_kind=actor_kind, action="retract")
 
 
-def switch_off_role(draft_id, role, *, who, actor_kind=ActorKind.PERSON, proposal_id=None,
+def switch_off_role(draft_id, role, *, who, actor_kind=ActorKind.PERSON,
                     expected_revision=None):
     """A role a person switched off (A1)."""
     with session_scope() as db:
         draft = _draft(db, draft_id, expected_revision)
         return _write(db, draft, "role", role, {"role": role, "absent": True}, who=who,
-                      actor_kind=actor_kind, proposal_id=proposal_id).id
+                      actor_kind=actor_kind).id
 
 
-def exclude_producer(draft_id, site: Site, contract, *, who, actor_kind=ActorKind.PERSON,
-                     proposal_id=None, expected_revision=None):
+def exclude_producer(draft_id, site: Site, contract,
+        *, who, actor_kind=ActorKind.PERSON, expected_revision=None):
     """A tool a person excluded at a site (A1). Withdraws a pin of that tool there."""
     with session_scope() as db:
         draft = _draft(db, draft_id, expected_revision)
@@ -945,36 +936,36 @@ def exclude_producer(draft_id, site: Site, contract, *, who, actor_kind=ActorKin
         fields = {"type_id": site.type_id, "states": sorted(site.states), "contract": contract,
                   "excluded": True}
         return _write(db, draft, "exclusion", exclusion_key(site, contract), fields, who=who,
-                      actor_kind=actor_kind, proposal_id=proposal_id).id
+                      actor_kind=actor_kind).id
 
 
-def pin_source(draft_id, consumer, port, producer, *, who, actor_kind=ActorKind.PERSON,
-               proposal_id=None, expected_revision=None):
+def pin_source(draft_id, consumer, port, producer,
+        *, who, actor_kind=ActorKind.PERSON, expected_revision=None):
     """What a person chose to feed a step's input (A1)."""
     with session_scope() as db:
         draft = _draft(db, draft_id, expected_revision)
         fields = {"consumer": consumer, "port": port, "producer": producer}
         return _write(db, draft, "source", source_key(consumer, port), fields, who=who,
-                      actor_kind=actor_kind, proposal_id=proposal_id).id
+                      actor_kind=actor_kind).id
 
 
-def set_optional_input(draft_id, contract, port, state, *, who, actor_kind=ActorKind.PERSON,
-                       proposal_id=None, expected_revision=None):
+def set_optional_input(draft_id, contract, port, state,
+        *, who, actor_kind=ActorKind.PERSON, expected_revision=None):
     """A person's choice for a tool's optional input (#460): `off`, `optional` or `required`."""
     with session_scope() as db:
         draft = _draft(db, draft_id, expected_revision)
         fields = {"contract": contract, "port": port, "state": InputState(state).value}
         return _write(db, draft, "optional_input", source_key(contract, port), fields, who=who,
-                      actor_kind=actor_kind, proposal_id=proposal_id).id
+                      actor_kind=actor_kind).id
 
 
-def keep_whole(draft_id, contract, *, who, actor_kind=ActorKind.PERSON, proposal_id=None,
+def keep_whole(draft_id, contract, *, who, actor_kind=ActorKind.PERSON,
                expected_revision=None):
     """A tool a person keeps whole rather than running on parts of each sample (#466)."""
     with session_scope() as db:
         draft = _draft(db, draft_id, expected_revision)
         return _write(db, draft, "whole", contract, {"contract": contract, "whole": True},
-                      who=who, actor_kind=actor_kind, proposal_id=proposal_id).id
+                      who=who, actor_kind=actor_kind).id
 
 
 _INTENTS = ("role", "exclusion", "source", "optional_input", "whole")
@@ -1007,13 +998,13 @@ def intent_history(draft_id, family, key) -> list[dict]:
 
 
 def set_parameter(draft_id, name, value, *, who, actor_kind=ActorKind.PERSON, heard=None,
-                  heard_seq=None, proposal_id=None, because=None):
+                  heard_seq=None, because=None):
     with session_scope() as db:
         draft = _draft(db, draft_id)
         return _write(db, draft, "parameter", name,
                       _heard({"name": name, "value": value, "because": because}, heard,
                              heard_seq), who=who,
-                      actor_kind=actor_kind, proposal_id=proposal_id).id
+                      actor_kind=actor_kind).id
 
 
 @dataclass(frozen=True)
@@ -1022,17 +1013,16 @@ class Asked:
     heard_seq: int | None
 
 
-def set_asked(draft_id, phrase, *, who, actor_kind=ActorKind.PERSON, heard=None, heard_seq=None,
-              proposal_id=None):
+def set_asked(draft_id, phrase, *, who, actor_kind=ActorKind.PERSON, heard=None, heard_seq=None):
     key = " ".join(phrase.split()).casefold()[:400]
     with session_scope() as db:
         draft = _draft(db, draft_id)
         return _write(db, draft, "asked", key,
                       _heard({"phrase": phrase, "present": True}, heard, heard_seq), who=who,
-                      actor_kind=actor_kind, proposal_id=proposal_id).id
+                      actor_kind=actor_kind).id
 
 
-def retract_asked(draft_id, phrase, *, who, actor_kind=ActorKind.PERSON, proposal_id=None):
+def retract_asked(draft_id, phrase, *, who, actor_kind=ActorKind.PERSON):
     key = " ".join(phrase.split()).casefold()[:400]
     with session_scope() as db:
         draft = _draft(db, draft_id)
@@ -1040,8 +1030,7 @@ def retract_asked(draft_id, phrase, *, who, actor_kind=ActorKind.PERSON, proposa
         if old is None or not old.present:
             return None
         return _write(db, draft, "asked", key, {"phrase": old.phrase, "present": False},
-                      who=who, actor_kind=actor_kind, action="retract",
-                      proposal_id=proposal_id).id
+                      who=who, actor_kind=actor_kind, action="retract").id
 
 
 def read_asked(draft_id) -> list[Asked]:
@@ -1110,7 +1099,7 @@ def reviews(draft_id):
     return review_state(draft_id).retained
 
 
-def record_review(draft_id, blueprint, node, *, who, actor_kind=ActorKind.PERSON, proposal_id=None):
+def record_review(draft_id, blueprint, node, *, who, actor_kind=ActorKind.PERSON):
     from mendel_authoring.reviews import review
 
     chosen = review(blueprint, node, who, actor_kind=actor_kind)
@@ -1127,7 +1116,6 @@ def record_review(draft_id, blueprint, node, *, who, actor_kind=ActorKind.PERSON
                 "fingerprint": chosen.fingerprint,
                 "status": "reviewed",
                 "decision_revision": draft.decision_revision,
-                "proposal_id": proposal_id,
             },
             who=who,
             actor_kind=actor_kind,

@@ -1,6 +1,6 @@
 [project]
 name = "comeni-report"
-version = "0.1.5"
+version = "0.1.6"
 requires-python = ">=3.12"
 description = "The pipeline report: one readable page of what was done, chosen and cited. Pure."
 dependencies = [

@@ -98,25 +98,6 @@ def test_an_illegal_value_is_refused_and_nothing_is_stored():
     assert inst.store.rows == {}
 
 
-def test_a_refusal_stops_a_write_and_nothing_is_stored():
-    """A server may refuse a value its own state makes wrong: Wiener refuses removing a place
-    that has runs going. The refusal sees the checked value, before the store."""
-    seen = []
-
-    def busy(value):
-        seen.append(value)
-        if value == "together":
-            raise IllegalValue("two analyses are using it")
-
-    inst = Installation(CATALOGUE, MemoryStore(), {}, codec=REVERSING,
-                        refusals={"building.pacing": busy})
-    with pytest.raises(IllegalValue, match="two analyses"):
-        inst.put("building.pacing", "together", by="someone")
-    assert inst.store.rows == {}
-    inst.put("building.pacing", "ask", by="someone")
-    assert (seen, inst.store.rows) == (["together", "ask"], {"building.pacing": "ask"})
-
-
 def test_an_unknown_key_is_a_key_error():
     with pytest.raises(KeyError):
         _installation().put("building.nothing", 1, by="someone")
@@ -294,14 +275,28 @@ def test_the_env_record_key_comes_from_env():
     assert inst.shown(CONNECTIONS).value[0]["key"] == {"set": True, "last4": "9999"}
 
 
-def test_a_model_naming_a_gone_connection_needs_another():
+def test_a_connection_a_task_uses_cannot_be_removed():
+    """Keys and one source, decision 4: a task names its connection by name, so removing it would
+    leave the task naming nothing. Refused, naming the task; nothing is stored."""
     inst = _models()
     inst.put("models.connections", [LOCAL], by="a")
     inst.put("models.want", {"connection": "Local", "model": "ollama_chat/gemma3:4b"}, by="a")
-    inst.put("models.connections", [], by="a")
-    got = inst.resolved(WANT)
+    with pytest.raises(IllegalValue, match="Want"):
+        inst.put("models.connections", [], by="a")
+    assert [r["name"] for r in inst.store.rows["models.connections"]] == ["Local"]
+    inst.put("models.want", None, by="a")
+    inst.put("models.connections", [], by="a")  # once no task uses it, it goes
+
+
+def test_a_model_naming_a_connection_gone_from_env_needs_another():
+    """The connection `.env` gave goes when `.env` stops giving it: no removal to refuse."""
+    env = {"COMENI_AI_MODEL": "ollama_chat/gemma3:12b", "COMENI_AI_BASE_URL": "http://o"}
+    store = MemoryStore()
+    Installation(MODELS, store, env, REVERSING).put(
+        "models.want", {"connection": FROM_ENV, "model": "ollama_chat/gemma3:4b"}, by="a")
+    got = Installation(MODELS, store, {}, REVERSING).resolved(WANT)
     assert (got.value, got.locked) == (None, False)
-    assert "Local" in got.reason.what
+    assert FROM_ENV in got.reason.what
 
 
 def test_a_model_cannot_be_put_naming_a_connection_that_does_not_exist():

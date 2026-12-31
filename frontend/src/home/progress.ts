@@ -1,5 +1,5 @@
 import type { components } from "../api/schema";
-import { belongsTo, ownerOf, type RunNode, type RunRow } from "../analysis/run/model";
+import { ownerOf, type RunNode, type RunRow } from "../analysis/run/model";
 import { phaseOf, type WienerKinds } from "../wiener/kinds";
 
 export type Draft = components["schemas"]["DraftRow"];
@@ -9,19 +9,6 @@ export { ownerOf };
 /** Where each analysis stands, derived here from what the two servers already say. Neither knows
  *  the other: a run belongs to the analysis that sent it (#536), and an older run to the kept
  *  pipeline whose digest it carries (`wiener.md` §12). */
-
-/** Each analysis's newest run, by analysis id, matched as the run page matches them. */
-export function latestFor(runs: RunRow[], drafts: Draft[]): Map<string, RunRow> {
-  const latest = new Map<string, RunRow>();
-  for (const d of drafts) {
-    for (const run of runs) {
-      if (!belongsTo(run, d.id, d.run_identity)) continue;
-      const seen = latest.get(d.id);
-      if (!seen || run.submitted_at > seen.submitted_at) latest.set(d.id, run);
-    }
-  }
-  return latest;
-}
 
 /** **What only the person can settle** on an analysis, each reason in words with the page that
  *  settles it. Home's *Needs you* block and its *Needs you* filter both read this. */

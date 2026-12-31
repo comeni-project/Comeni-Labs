@@ -7,19 +7,15 @@ import type { components } from "../api/schema";
 import { LivingBuilder } from "../build/living/LivingBuilder";
 import { Failed, Loading } from "../ui/States";
 import { get as fromWiener } from "../wiener/api/client";
-import type { components as wiener } from "../wiener/api/schema";
 import { useAnalysisRuns } from "../analysis/run/useRuns";
 import { analysisAddress } from "./address";
-import { ownerOf } from "../analysis/run/model";
 import { AnalysisSlot, type AnalysisPage } from "./rail/AnalysisSlot";
 import { RailSlot } from "./rail/RailContext";
 import { useWienerKinds, wordsOf } from "../wiener/kinds";
 
 type DraftOut = components["schemas"]["DraftOut"];
 type AnalysisData = components["schemas"]["AnalysisDataView"];
-type DraftsPage = components["schemas"]["DraftsPage"];
 type AuthoringSessionView = components["schemas"]["AuthoringSessionView"];
-type RunsPage = wiener["schemas"]["RunsPage"];
 
 type Analysis = { draftId: string; name: string };
 const AnalysisContext = createContext<Analysis | null>(null);
@@ -98,23 +94,18 @@ export function LegacyBuild() {
   return error ? <Failed error={error} /> : <Loading what="the pipeline" />;
 }
 
-/** `/runs/:id`, moved to the analysis whose pipeline it ran: the draft whose digest it carries.
- *  The run shows at once; the move happens when both lists have answered, and never if no draft
- *  ran it (a pipeline uploaded to Wiener by hand). */
+/** `/runs/:id`, moved to the analysis that sent it, as the run itself says (keys and one source).
+ *  The run shows at once; the move happens when it has answered, and never if no analysis sent it
+ *  (a Forge or registry test, or a hand upload). */
 export function LegacyRun({ fallback }: { fallback: React.ReactNode }) {
   const { id = "" } = useParams();
   const navigate = useNavigate();
-  // A run's own view does not carry its digest; its row in the list does.
-  const runs = useQuery({
-    queryKey: ["runs", "digests"],
-    queryFn: () => fromWiener<RunsPage>("/api/runs?limit=1000"),
+  const run = useQuery({
+    queryKey: ["run", id, "sender"],
+    queryFn: () => fromWiener<{ analysis?: string | null }>(`/api/runs/${encodeURIComponent(id)}`),
     retry: false,
   });
-  const drafts = useQuery({ queryKey: ["drafts"], queryFn: () => get<DraftsPage>("/pipeline/drafts") });
-  const run = runs.data?.runs?.find((r) => r.id === id);
-  // The analysis the run records first: two analyses can share a pipeline, and its digest would
-  // pick whichever is listed first (#613). An older run recorded none; its digest still finds one.
-  const owner = run && drafts.data ? ownerOf(run, drafts.data.drafts ?? [])?.id : undefined;
+  const owner = run.data?.analysis;
   useEffect(() => {
     if (owner) navigate(analysisAddress(owner, "run", encodeURIComponent(id)), { replace: true });
   }, [owner, id, navigate]);

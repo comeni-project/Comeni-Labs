@@ -27,10 +27,12 @@ from sqlalchemy.exc import IntegrityError
 from mendel_api import db
 from mendel_api.models import (
     ForgeProposal,
+    ForgeProposalDependency,
     ForgeProposalEvent,
     ForgeProposalItem,
     ForgeProposalPiece,
     ForgeProposalRevision,
+    ForgePullRequest,
 )
 
 REASON: TypeAdapter = TypeAdapter(Proposal.model_fields["reason"].annotation)
@@ -89,9 +91,25 @@ def load(proposal_id: str) -> Proposal:
             id=row.id, subject=row.subject, pieces=pieces, reason=REASON.validate_python(
                 row.reason), state=row.state, drafts=drafts, assembly=row.assembly,
             tests=TestOutcome.model_validate(row.tests) if row.tests else None,
-            failure=row.failure, pull_request=row.pull_request,
-            depends_on=tuple(row.depends_on or ()), opened_by=row.opened_by,
+            failure=row.failure, pull_request=_pull_request(session, proposal_id),
+            depends_on=_depends_on(session, proposal_id), opened_by=row.opened_by,
             opened_at=row.opened_at)
+
+
+def _pull_request(session, proposal_id: str) -> int | None:
+    """The proposal's pull request: its newest one not closed, from `forge_pull_request`, the one
+    record of it. A closed one sent the proposal back to review."""
+    return session.scalar(
+        sa.select(ForgePullRequest.number)
+        .where(ForgePullRequest.proposal == proposal_id, ForgePullRequest.state != "closed")
+        .order_by(ForgePullRequest.opened_at.desc(), ForgePullRequest.id.desc()).limit(1))
+
+
+def _depends_on(session, proposal_id: str) -> tuple[str, ...]:
+    return tuple(session.scalars(
+        sa.select(ForgeProposalDependency.depends_on)
+        .where(ForgeProposalDependency.proposal == proposal_id)
+        .order_by(ForgeProposalDependency.position)))
 
 
 def save(before: Proposal | None, after: Proposal, events: list[ProposalEvent]) -> None:
@@ -101,6 +119,10 @@ def save(before: Proposal | None, after: Proposal, events: list[ProposalEvent]) 
         with db.session_scope() as session:
             _write(session, before, after, events)
     except IntegrityError as error:
+        # A missing proposal it waits for is not a race: said as itself.
+        if "forge_proposal_dependency" in str(error.orig):
+            raise Refused(coded("MF0544", "it waits for a proposal that does not exist: "
+                                          + ", ".join(after.depends_on))) from error
         raise Refused(coded("MF0506", "the proposal changed while you decided: reload and "
                                       "decide again")) from error
 
@@ -111,14 +133,16 @@ def _write(session, before: Proposal | None, after: Proposal,
     columns = {"subject": after.subject, "reason": after.reason.model_dump(mode="json"),
                "state": after.state.value, "assembly": after.assembly,
                "tests": after.tests.model_dump(mode="json") if after.tests else None,
-               "failure": after.failure, "pull_request": after.pull_request,
-               "depends_on": list(after.depends_on)}
+               "failure": after.failure}
     if before is None:
         session.add(ForgeProposal(id=after.id, opened_by=after.opened_by,
                                   opened_at=after.opened_at, row_version=1, **columns))
         session.flush()
         for position, piece in enumerate(after.pieces):
             session.add(ForgeProposalPiece(proposal=after.id, ref=str(piece), position=position))
+        for position, other in enumerate(after.depends_on):
+            session.add(ForgeProposalDependency(proposal=after.id, depends_on=other,
+                                                position=position))
     else:
         row = session.get(ForgeProposal, after.id)
         for key, value in columns.items():

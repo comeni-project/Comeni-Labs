@@ -125,14 +125,11 @@ class Installation:
         checks: Mapping[str, Callable[[], object]] | None = None,
         notes: Mapping[str, Callable[[], str | None]] | None = None,
         offers: Mapping[str, Callable[[], list[Offer]]] | None = None,
-        refusals: Mapping[str, Callable[[object], None]] | None = None,
     ):
         """Create a settings facade for one serving process.
 
         `server` controls which sections may be written, `secrets_need` explains an unavailable
-        codec, and `reporters` compute read-only values by setting key. `refusals` let the server
-        refuse a checked value its own state makes wrong, by raising `IllegalValue`: Wiener
-        refuses removing a place that has runs going.
+        codec, and `reporters` compute read-only values by setting key.
         """
         self.catalogue = catalogue
         self.store = store
@@ -144,7 +141,6 @@ class Installation:
         self.checks = dict(checks or {})
         self.notes = dict(notes or {})
         self.offers = dict(offers or {})
-        self.refusals = dict(refusals or {})
 
     # Reading and presentation
 
@@ -319,19 +315,33 @@ class Installation:
             raise DesignedOption(setting, Designed(where=f"{value} is {option.designed}"))
         if setting.kind is Kind.COLLECTION:
             checked = self._sealed_records(setting, value)
+            self._kept_in_use(setting, checked)
         else:
             checked = setting.check(value)
         if setting.kind is Kind.MODEL and checked is not None:
             names = {r["name"] for r in self._records_of(setting)}
             if checked["connection"] not in names:
                 raise IllegalValue(f"no connection called {checked['connection']!r}")
-        if key in self.refusals:
-            self.refusals[key](checked)
         if setting.kind is Kind.SECRET:
             assert self.codec is not None
             checked = self.codec.seal(checked)
         self.store.put(key, checked, by)
         return self.shown(setting)
+
+    def _kept_in_use(self, collection: Setting, records: list[dict]) -> None:
+        """**An item a setting names stays** (keys and one source, decision 4): a task names its
+        model connection by name, so removing the connection would leave the task naming nothing.
+        Refused, naming the settings that use it. An item `.env` gives is not saved here, so it
+        is never refused; it goes when `.env` stops giving it."""
+        kept = {r[collection.item_name] for r in records}
+        if collection.from_env is not None:
+            kept.add(collection.from_env.name)
+        using = [model.label for model in self.catalogue.settings()
+                 if model.kind is Kind.MODEL and model.of == collection.key
+                 and isinstance(value := self.store.values().get(model.key), dict)
+                 and value.get("connection") not in kept]
+        if using:
+            raise IllegalValue(f"{', '.join(using)} still use it; choose another there first")
 
     def _sealed_records(self, setting: Setting, value: object) -> list[dict]:
         """Validate and seal collection records for storage.

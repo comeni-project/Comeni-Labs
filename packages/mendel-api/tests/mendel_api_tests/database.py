@@ -45,13 +45,17 @@ def truncate(statement: str):
     if not statement.startswith(prefix):
         raise ValueError("expected a test truncation statement")
     tables = {name.strip() for name in statement[len(prefix) :].split(",")}
-    if "pipeline_draft" in tables:
-        tables.update(
-            name
-            for name in inspect(engine).get_table_names()
-            if (name.startswith("pipeline_") and not name.startswith("pipeline_authoring_"))
-            or name == "analysis_data"  # an analysis's data references its draft (#511)
-        )
+    # **Every table that references one being emptied empties with it**, read from the database's
+    # own foreign keys rather than a list kept by hand: each is `RESTRICT`, and a list missed the
+    # tables that began naming a model call (keys and one source).
+    seen = inspect(engine)
+    referencing = {name: {fk["referred_table"] for fk in seen.get_foreign_keys(name)}
+                   for name in seen.get_table_names()}
+    grown = True
+    while grown:
+        more = {name for name, refers in referencing.items() if refers & tables} - tables
+        tables |= more
+        grown = bool(more)
     return text(prefix + ", ".join(sorted(tables)))
 
 

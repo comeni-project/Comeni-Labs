@@ -47,6 +47,12 @@ def replay(session: Session, lab_id: str, runs: DemoRuns) -> list[str]:
     for demo in runs.runs:
         row = repository.run(session, lab_id, demo.run_id)
         if row is None:
+            # A demo run names a place that exists, as any run does: this computer is made if it
+            # is not there; another place must be set up first (keys and one source).
+            if demo.runner == repository.HERE:
+                repository.here(session, lab_id, "demo")
+            elif repository.runner(session, lab_id, demo.runner) is None:
+                raise ValueError(f"no place called {demo.runner!r}; set it up before its demo runs")
             repository.add(session, lab_id, Run(
                 id=demo.run_id, artifact_id=demo.artifact_id, submitted_by="demo",
                 submitted_at=datetime.fromtimestamp(demo.submitted_at_ms / 1000, UTC),

@@ -22,26 +22,18 @@ export type TimelineData = { lanes: Lane[]; from_ms: number; to_ms: number; open
 /** What Run needs to know of a step from Build: what it does, and whether it runs per sample. */
 export type StepFacts = { does?: string | null; perSample: boolean; gathers: boolean };
 
-/** **Whether a run is this analysis's** (#536): the analysis that sent it; a run from before runs
- *  carried their analysis, by its pipeline's digest. Two analyses built from the same pipeline
- *  keep their own runs. The run page and Home both ask this. */
-export function belongsTo(run: RunRow, draftId: string, digest: string | null | undefined): boolean {
-  return run.analysis ? run.analysis === draftId : !!digest && run.run_identity === digest;
+/** **The analysis that sent a run** (keys and one source): its upload names it, and that is the
+ *  one key. None for a run no analysis sent: a Forge test, a registry test, a hand upload, or one
+ *  whose analysis was deleted. Home names runs with it. */
+export function ownerOf<D extends { id: string }>(run: RunRow, drafts: D[]): D | undefined {
+  return run.analysis ? drafts.find((d) => d.id === run.analysis) : undefined;
 }
 
-/** **The analysis that sent a run**, by `belongsTo`: none for a run that is no analysis's, such
- *  as a Forge test. Home names runs with it; `/runs/:id` moves to the analysis it finds. */
-export function ownerOf<D extends { id: string; run_identity?: string | null }>(run: RunRow, drafts: D[]): D | undefined {
-  return drafts.find((d) => belongsTo(run, d.id, d.run_identity));
-}
-
-/** This analysis's runs, newest first, each with its number: Run 1 is the first sent. **By the
- *  analysis that sent them** (#536), so a change to the pipeline after a run keeps it listed; a run
- *  sent before runs carried their analysis is placed by its digest, as before. */
-export function numbered(runs: RunRow[], digest: string | null | undefined, draftId: string): { run: RunRow; n: number }[] {
-  const mine = runs.filter((r) => belongsTo(r, draftId, digest))
-    .sort((a, b) => a.submitted_at.localeCompare(b.submitted_at));
-  return mine.map((run, i) => ({ run, n: i + 1 })).reverse();
+/** An analysis's runs, as Wiener gives them for `?analysis=`, newest first, each with its number:
+ *  Run 1 is the first sent. Wiener gives all of them, so a number never shifts. */
+export function numbered(runs: RunRow[]): { run: RunRow; n: number }[] {
+  const ordered = [...runs].sort((a, b) => a.submitted_at.localeCompare(b.submitted_at));
+  return ordered.map((run, i) => ({ run, n: i + 1 })).reverse();
 }
 
 /** How the samples stand: finished every per-sample step, started one, or not started. A sample

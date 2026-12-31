@@ -302,6 +302,16 @@ def test_a_draft_edited_after_it_was_kept_says_so(client):
     assert row["kept"] is True and row["changed_since_kept"] is True
 
 
+def test_a_draft_with_no_build_is_never_the_same_as_what_was_kept():
+    """Keys and one source, decision 3: with the drawing comparison gone, no build compared with no
+    kept build must read as changed, never as unchanged."""
+    from mendel_api.services import drafts
+
+    assert drafts._changed(build=None, kept_build=None) is True
+    assert drafts._changed(build=None, kept_build="b1") is True
+    assert drafts._changed(build="b1", kept_build="b1") is False
+
+
 def test_a_rename_after_keep_is_not_a_change(client):
     case = _built()
     made = {"id": case.draft_id}

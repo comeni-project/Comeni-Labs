@@ -59,7 +59,10 @@ class Api:
         return json.loads(raw) if raw else None
 
     def upload(self, bundle: bytes, name: str, analysis: str = "") -> dict[str, Any]:
+        """A pipeline, saying what sent it: an analysis when there is one, else a hand upload."""
         boundary = "----comeni-demo-seed"
+        sender = {"sent_by": "analysis", "analysis": analysis} if analysis else {}
+        fields = {"name": name, **sender}
         body = (
             (
                 f"--{boundary}\r\n"
@@ -67,13 +70,13 @@ class Api:
                 "Content-Type: application/zip\r\n\r\n"
             ).encode()
             + bundle
-            + (
-                f"\r\n--{boundary}\r\n"
-                f'Content-Disposition: form-data; name="name"\r\n\r\n{name}\r\n'
+            + b"\r\n"
+            + "".join(
                 f"--{boundary}\r\n"
-                f'Content-Disposition: form-data; name="analysis"\r\n\r\n{analysis}\r\n'
-                f"--{boundary}--\r\n"
+                f'Content-Disposition: form-data; name="{key}"\r\n\r\n{value}\r\n'
+                for key, value in fields.items()
             ).encode()
+            + f"--{boundary}--\r\n".encode()
         )
         req = Request(
             f"{self.base}/artifacts",

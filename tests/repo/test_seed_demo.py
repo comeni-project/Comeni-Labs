@@ -144,3 +144,28 @@ def test_fake_run_seeding_says_why_wiener_refused(monkeypatch):
     with pytest.raises(RuntimeError, match="no such service"):
         seed_demo.seed_fake_runs(EmptyApi(), "draft-1", "RNA-seq demo",
                                  [{"id": "align", "process": "STAR_ALIGN"}])
+
+
+def test_an_upload_with_an_analysis_says_an_analysis_sent_it(monkeypatch):
+    """Keys and one source: Wiener refuses an analysis id without `sent_by=analysis`, and an
+    empty one; a demo pipeline uploaded for an analysis says both, one without says neither."""
+    sent = []
+
+    class Answer:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def read(self):
+            return b'{"artifact_id": "a1"}'
+
+    monkeypatch.setattr(seed_demo, "urlopen",
+                        lambda request, timeout: sent.append(request.data) or Answer())
+    api = seed_demo.Api("http://wiener/api", 5)
+    api.upload(b"zip", "demo", "draft-7")
+    api.upload(b"zip", "hand")
+    assert b'name="sent_by"\r\n\r\nanalysis' in sent[0]
+    assert b'name="analysis"\r\n\r\ndraft-7' in sent[0]
+    assert b'name="analysis"' not in sent[1] and b'name="sent_by"' not in sent[1]

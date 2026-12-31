@@ -31,6 +31,8 @@ def test_submit_uploads_then_runs_with_the_bearer_token():
     assert [r.url.path for r in seen] == ["/api/artifacts", "/api/runs"]
     assert all(r.headers["authorization"] == f"Bearer {TOKEN}" for r in seen)
     assert json.loads(seen[1].content) == {"artifact_id": "a1", "params": {"reads": "https://x"}}
+    # What sent it (keys and one source): the Forge's, which Mendel's forge_test_run keeps.
+    assert b'name="sent_by"\r\n\r\nforge' in seen[0].content
 
 
 def test_a_refusal_raises_with_its_reason():

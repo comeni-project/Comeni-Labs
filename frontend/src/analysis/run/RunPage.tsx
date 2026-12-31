@@ -40,15 +40,17 @@ export function RunPage() {
 }
 
 /** *Runs of this analysis*, in the rail: each with its state, and a new one. */
-/** A runner's label and what it is, by name, from Wiener's list; a removed one by its name. */
+/** A place's label and what it is, by name, from Wiener's list: a removed place keeps its row, so
+ *  its runs keep their label (keys and one source). */
 function useRunnerNames() {
   const page = useRunners().data;
   const find = (name: string) => page?.runners?.find((r) => r.name === name);
-  /** A run with no runner, or Wiener's default place (this machine), ran here. */
+  const removed = (name: string) => page?.removed?.find((r) => r.name === name);
+  /** A run with no runner, or Wiener's default place (this computer), ran here. */
   const here = (name?: string | null) => !name || name === page?.default;
   return {
     here,
-    labelOf: (name: string) => (here(name) ? "this machine" : find(name)?.label ?? name),
+    labelOf: (name: string) => (here(name) ? "this computer" : find(name)?.label ?? removed(name)?.label ?? name),
     kindOf: (name: string) => (here(name) ? "" : find(name)?.detail ?? ""),
   };
 }
