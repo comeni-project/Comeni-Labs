@@ -80,7 +80,8 @@ def test_a_deleted_draft_leaves_no_row_and_no_directory(authoring_case):
 def test_a_draft_holding_every_kind_of_decision_is_deleted(authoring_case):
     """Deletion kept its own list of decision tables, and missed the five added with the one
     builder (role, exclusion, source, optional input, whole): an analysis where a person kept a
-    tool whole could not be deleted (`RESTRICT`). Found reviewing 0.1.5, which puts Delete on Home."""
+    tool whole could not be deleted (`RESTRICT`). Found reviewing 0.1.5, which puts Delete on
+    Home."""
     from mendel_api.services import decisions
 
     draft_id = _draft_of(authoring_case.session_id)
