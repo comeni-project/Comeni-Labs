@@ -106,7 +106,7 @@ function PlaceOption({ runner, selected, params, onPick }: {
             className={`flex flex-col items-start gap-[3px] w-full px-3 py-[10px] rounded-control text-left border cursor-pointer disabled:cursor-not-allowed
                         ${selected ? "border-now-line bg-now-soft" : ok ? "border-transparent bg-surface hover:bg-hover" : "border-transparent bg-surface-2"}`}>
       <span className={`text-[14px] font-semibold ${ok ? "text-ink" : "text-ink-3"}`}>
-        {runner.remote ? runner.label : "This machine"}
+        {runner.label}
         {runner.remote && <span className="font-medium text-ink-3"> · {runner.detail}</span>}
       </span>
       <span className="text-[12.5px] text-ink-2">{doesLine(runner, copies.data)}</span>

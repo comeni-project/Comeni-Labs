@@ -117,7 +117,7 @@ export function stubRunServers({ runs = [], bindings, posted = () => {}, graph, 
       : path.endsWith("/measured") ? { facts: [], decided: [] }
       : path.includes("/results") ? { files: [], total: 0, published: true }
       : path.endsWith("/api/wiener/runners") ? { default: "local", unusable: [], runners: [
-          { name: "local", label: "This machine", kind: "local", kind_label: "This machine", detail: "", how_it_runs: "Every step runs here.", remote: false, destination: "", summary: "12 cores", problems: [] },
+          { name: "local", label: "This computer", kind: "local", kind_label: "This computer", detail: "", how_it_runs: "Every step runs here.", remote: false, destination: "", summary: "12 cores", problems: [] },
           { name: "lab-hpc", label: "Lab HPC", kind: "ssh", kind_label: "Cluster over SSH", detail: "Slurm", how_it_runs: "Nextflow runs on ana@login and submits each step (Slurm).", remote: true, destination: "h:/scratch", summary: "ana@login · Slurm", problems: [] }] }
       : path.includes("/events") ? { events: [], next: null }
       : /\/api\/runs\/[^/]+$/.test(path) ? { run_id: path.split("/").pop(), phase: "succeeded",

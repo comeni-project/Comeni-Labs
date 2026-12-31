@@ -11,11 +11,11 @@ const WEEK_MS = 7 * 86_400_000;
 
 export type Needing = { draft: Draft; reasons: Reason[] };
 
-/** **The right column when nothing is selected** (mix H): what needs you, new results, updates and
- *  what happened, in that order. *Needs you* always shows, saying so when nothing does; the others
- *  shrink to one line when empty, so the column keeps its shape. */
-export function Overview({ needing, drafts, runs, kinds, now = Date.now() }: {
-  needing: Needing[]; drafts: Draft[]; runs: RunRow[]; kinds: WienerKinds | undefined; now?: number;
+/** **The rest of the overview** (mix H), under *Needs you*: new results, updates and what happened.
+ *  Each shrinks to one line when empty, so the column keeps its shape. On a phone it follows the
+ *  list, while *Needs you* goes above it. */
+export function Overview({ drafts, runs, kinds, now = Date.now() }: {
+  drafts: Draft[]; runs: RunRow[]; kinds: WienerKinds | undefined; now?: number;
 }) {
   const byDigest = new Map(drafts.filter((d) => d.run_identity).map((d) => [d.run_identity!, d]));
   const finished = runs
@@ -25,7 +25,6 @@ export function Overview({ needing, drafts, runs, kinds, now = Date.now() }: {
     .slice(0, 3);
   return (
     <aside aria-label="Overview" className="flex flex-col gap-3 min-w-0">
-      <NeedsYou needing={needing} />
       {finished.length ? (
         <Block title="New results">
           {finished.map((r) => {
@@ -43,7 +42,8 @@ export function Overview({ needing, drafts, runs, kinds, now = Date.now() }: {
   );
 }
 
-function NeedsYou({ needing }: { needing: Needing[] }) {
+/** **Needs you** always shows, saying so when nothing does. */
+export function NeedsYou({ needing }: { needing: Needing[] }) {
   if (!needing.length) {
     return (
       <section aria-label="Needs you" className="flex items-center gap-3 px-4 py-[14px] rounded-panel border border-line bg-surface">

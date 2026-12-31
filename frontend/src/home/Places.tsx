@@ -85,7 +85,7 @@ const DOT_WORDS: Record<Dot, string> = {
 };
 
 function PlaceDot({ dot }: { dot: Dot }) {
-  return <span role="img" aria-label={DOT_WORDS[dot]} className={`w-2 h-2 shrink-0 rounded-full box-border ${DOT[dot]}`} />;
+  return <span role="img" aria-label={DOT_WORDS[dot]} className={`w-[8px] h-[8px] shrink-0 rounded-full box-border ${DOT[dot]}`} />;
 }
 
 /** **A place's card**: the same layout for every place. This computer adds the machine's own
@@ -182,7 +182,7 @@ function RunUse({ runId }: { runId: string }) {
     <>
       <div className="flex flex-wrap gap-4">
         <Count label="CPUs" value={String(Math.round(cores))} sub="held by your runs" />
-        <Count label="Memory" value={bytes(memory)} sub="held by your runs" />
+        <Count label="Memory" value={`${Math.round(memory / GiB)}G`} sub="held by your runs" />
       </div>
       {pts.length > 1 && (
         <div className="flex flex-col gap-1">

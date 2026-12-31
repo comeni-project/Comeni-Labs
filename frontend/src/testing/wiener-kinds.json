@@ -46,7 +46,7 @@
   "runners": [
     {
       "kind": "local",
-      "label": "This machine",
+      "label": "This computer",
       "says": "",
       "remote": false,
       "fields": []

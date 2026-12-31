@@ -33,7 +33,7 @@ class LocalRunner(Runner):
     own folder under its sample's name, and any other path is read in place."""
 
     kind: ClassVar[str] = "local"
-    kind_label: ClassVar[str] = "This machine"
+    kind_label: ClassVar[str] = "This computer"
     remote: ClassVar[bool] = False
     console_shell: ClassVar[bool] = True
 
@@ -43,7 +43,7 @@ class LocalRunner(Runner):
     def how_it_runs(self) -> str:
         return "Every step runs here."
 
-    def __init__(self, name: str = "local", label: str = "This machine"):
+    def __init__(self, name: str = "local", label: str = "This computer"):
         super().__init__(name, label)
 
     def work_uri(self, run: Run, workdir: Path) -> str:

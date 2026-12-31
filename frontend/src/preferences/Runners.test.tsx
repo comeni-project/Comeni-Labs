@@ -9,7 +9,7 @@ const calls = vi.hoisted(() => ({ posted: [] as [string, unknown][] }));
 vi.mock("../wiener/api/client", () => ({
   get: vi.fn(async () => ({
     default: "local", runners: [
-      { name: "local", label: "This machine", kind: "local", kind_label: "This machine", detail: "", how_it_runs: "Every step runs here.", remote: false, destination: "", summary: "20 cores", problems: [] },
+      { name: "local", label: "This computer", kind: "local", kind_label: "This computer", detail: "", how_it_runs: "Every step runs here.", remote: false, destination: "", summary: "20 cores", problems: [] },
       { name: "lab-aws", label: "Lab AWS", kind: "awsbatch", kind_label: "AWS Batch", detail: "AWS Batch", how_it_runs: "Nextflow runs here; each step runs on AWS Batch (eu-west-1 · queue q).", remote: true, destination: "s3://b/comeni/",
         summary: "eu-west-1 · queue q", checked_at: new Date(Date.now() - 120000).toISOString(), problems: [] },
       { name: "lab-hpc", label: "Lab HPC", kind: "ssh", kind_label: "Cluster over SSH", detail: "Slurm", how_it_runs: "Nextflow runs on ana@login and submits each step (Slurm).", remote: true, destination: "h:/scratch", summary: "ana@h · Slurm",

@@ -15,7 +15,7 @@ import type { components as wiener } from "../wiener/api/schema";
 import { phaseOf, useWienerKinds } from "../wiener/kinds";
 import { Analyses, type Row } from "./Analyses";
 import { Ask } from "./Ask";
-import { Overview } from "./Overview";
+import { NeedsYou, Overview } from "./Overview";
 import { usePins } from "./pins";
 import { placesOf } from "./places";
 import { Places } from "./Places";
@@ -102,17 +102,25 @@ export function Home() {
         <h1 className="sr-only">Home</h1>
         <Places places={places} drafts={analyses} kinds={kinds} away={!!runs.error} />
         <Ask starters={[]} inputRef={bar} />
-        <div className="grid gap-[18px] items-start lg:[grid-template-columns:minmax(0,1fr)_400px]">
-          <Analyses rows={rows} selected={chosen ? selected : null} onSelect={select} pinned={pinned} onPin={toggle}
-                    onDownload={(id) => { setSelected(id); setDownload(true); }} />
-          <div className="max-lg:order-first lg:sticky lg:top-4">
-            {chosen ? (
+        {/* Beside the list on a wide screen; on a phone *Needs you* goes above it and the rest after. */}
+        <div className="grid gap-x-[18px] gap-y-3 items-start [grid-template-areas:'needs'_'list'_'rest']
+                        lg:[grid-template-areas:'list_needs'_'list_rest'] lg:[grid-template-columns:minmax(0,1fr)_400px]
+                        lg:[grid-template-rows:auto_1fr]">
+          <div className="[grid-area:list] min-w-0">
+            <Analyses rows={rows} selected={chosen ? selected : null} onSelect={select} pinned={pinned} onPin={toggle}
+                      onDownload={(id) => { setSelected(id); setDownload(true); }} />
+          </div>
+          {chosen ? (
+            <div className="[grid-area:needs] lg:row-span-2">
               <Preview row={chosen} run={runOf(chosen.draft)} places={places} kinds={kinds} download={download}
                        onClose={() => select(null)} />
-            ) : (
-              <Overview needing={needing} drafts={analyses} runs={board} kinds={kinds} />
-            )}
-          </div>
+            </div>
+          ) : (
+            <>
+              <div className="[grid-area:needs] min-w-0"><NeedsYou needing={needing} /></div>
+              <div className="[grid-area:rest] min-w-0"><Overview drafts={analyses} runs={board} kinds={kinds} /></div>
+            </>
+          )}
         </div>
       </div>
     </div>

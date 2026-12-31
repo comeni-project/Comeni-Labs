@@ -33,14 +33,16 @@ export function Preview({ row, run, places, kinds, download, onClose }: {
     window.addEventListener("keydown", close);
     return () => window.removeEventListener("keydown", close);
   }, [onClose]);
-  const place = run && (places.find((p) => p.name === run.runner)?.label ?? run.runner);
+  // A name mid-sentence: this computer is not a proper name, the others are.
+  const at = run && places.find((p) => p.name === run.runner);
+  const place = run && (at?.here ? "this computer" : at?.label ?? run.runner);
   const main = live ? { to: analysisAddress(d.id, "run", run!.id), words: "Watch the run" }
     : run && phase?.tone === "done" ? { to: analysisAddress(d.id, "run", run.id), words: "Open results" }
     : { to: analysisAddress(d.id), words: "Open" };
   const facts: [string, string][] = [
     ["Samples", dataLine(d)],
     ...(d.steps ? [["Steps", String(d.steps)] as [string, string]] : []),
-    ...(place ? [[live ? "Running on" : "Ran on", place] as [string, string]] : []),
+    ...(place ? [[live ? "Running on" : "Ran on", at?.label ?? place] as [string, string]] : []),
     ...(run ? [[live ? "Started" : "Last run", ago(run.ended_at ?? run.submitted_at)] as [string, string]] : []),
     ...(d.makes?.length ? [["Makes", d.makes.join(", ")] as [string, string]] : []),
   ];
@@ -54,7 +56,7 @@ export function Preview({ row, run, places, kinds, download, onClose }: {
       </div>
       <h2 className="m-0 text-[19px] font-semibold text-ink">{name}</h2>
       <span className="text-[12.5px] text-ink-2">{row.standing.words}{place && live ? ` · on ${place}` : ""}</span>
-      <div className="h-[220px] rounded-control border border-line bg-canvas overflow-hidden">
+      <div className="h-[300px] flex flex-col rounded-control border border-line bg-canvas overflow-hidden">
         <PipelineMap row={row} run={run} live={live} />
       </div>
       <StandingBar parts={row.standing.parts} words={row.standing.words} />

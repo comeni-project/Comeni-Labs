@@ -52,7 +52,7 @@ export function Rail() {
                      ${rail.overlay ? "fixed inset-y-0 left-0 z-40 shadow-e3" : ""}`}>
       {/* The logo heads every page from here, so no page places its own; collapsed, the lens. */}
       <Link to="/" aria-label="Comeni Labs home"
-            className={`flex items-center no-underline rounded-control mb-3 ${mini ? "w-10 h-10 mx-auto justify-center" : "px-[10px] pt-1 pb-[2px]"}`}>
+            className={`flex items-center no-underline rounded-control mb-3 ${mini ? "w-10 h-10 mx-auto justify-center" : "px-[10px] pt-[6px] pb-[2px]"}`}>
         {mini ? <Lens size={26} /> : <Wordmark suffix="labs" height={22} />}
       </Link>
       <ul aria-label="Places" className="list-none m-0 p-0 flex flex-col gap-[2px]">

@@ -18,7 +18,7 @@ vi.mock("../../wiener/api/client", () => ({
 
 import { RunOn, WhatHappens, useChosenRunner, type Runner } from "./RunOn";
 
-const LOCAL: Runner = { name: "local", label: "This machine", kind: "local", kind_label: "This machine", detail: "", how_it_runs: "Every step runs here.", remote: false, destination: "", summary: "20 cores", problems: [] };
+const LOCAL: Runner = { name: "local", label: "This computer", kind: "local", kind_label: "This computer", detail: "", how_it_runs: "Every step runs here.", remote: false, destination: "", summary: "20 cores", problems: [] };
 const AWS: Runner = { name: "lab-aws", label: "Lab AWS", kind: "awsbatch", kind_label: "AWS Batch", detail: "AWS Batch", how_it_runs: "Nextflow runs here; each step runs on AWS Batch (eu-west-1 · queue q).", remote: true, destination: "s3://lab-bucket/comeni/",
                       summary: "eu-west-1 · queue q", checked_at: new Date().toISOString(), problems: [] };
 const HPC: Runner = { name: "lab-hpc", label: "Lab HPC", kind: "ssh", kind_label: "Cluster over SSH", detail: "Slurm", how_it_runs: "Nextflow runs on ana@login and submits each step (Slurm).", remote: true, destination: "h:/scratch",
