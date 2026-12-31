@@ -74,7 +74,10 @@ class Shown(BaseModel):
     last4: str | None = None
     note: str | None = Field(default=None, exclude_if=lambda said: said is None)
     offers: list[Offer] = Field(default_factory=list, exclude_if=lambda none: not none)
-    """Values the server suggests writing, such as the release in use (#701)."""
+    """Values the server suggests writing (#701), drawn as buttons beside the row. Its first user
+    is the registry version row (`mendel_api.services.registry_releases.offers`: *Stop updating*
+    writes the release in use). Another setting gains offers by registering a function in
+    `Installation.offers`; the page needs no change."""
     """A short line the server says under the control, such as where a task's text goes (#698)."""
     checks: bool = Field(default=False, exclude_if=lambda on: not on)
     """A slower check of this value follows at `GET /settings/<key>/check`, so the menu need not

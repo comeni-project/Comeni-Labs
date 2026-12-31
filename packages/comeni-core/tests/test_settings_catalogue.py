@@ -155,7 +155,7 @@ def test_every_setting_says_how_it_is_drawn():
 
 
 def test_a_control_must_suit_its_kind():
-    with pytest.raises(ValidationError, match="control"):
+    with pytest.raises(ValidationError, match="cannot draw a choice"):
         Setting.choice(key="x.y", label="Y", description="Which of two things this setting picks.",
                        options=[("a", "A"), ("b", "B")], default="a", control="runners")
 

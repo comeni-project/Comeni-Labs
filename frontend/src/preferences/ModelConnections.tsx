@@ -6,7 +6,7 @@ import { useState } from "react";
 import { ConnectionSetup, type SetupResult } from "./ConnectionSetup";
 import { Badge } from "./parts";
 import { useKinds } from "../kinds";
-import { primaryButton, providerOf, secondaryButton, type Connection, type Provider } from "./providers";
+import { modelName, primaryButton, providerOf, secondaryButton, type Connection, type Provider } from "./providers";
 import { listModels } from "./useAction";
 import { useWrite, type Entry, type Menu } from "./usePreferences";
 
@@ -108,8 +108,6 @@ function useFound(detectable: Provider[]) {
   });
 }
 
-/** A model id as a person reads it: without the dialect prefix the server needs (`ollama_chat/`). */
-const named = (model: string) => model.includes("/") ? model.slice(model.indexOf("/") + 1) : model;
 const SHOWN_MODELS = 6;
 
 function ConnectionCard({ record, disabled, current, canMakeDefault, onMakeDefault, onEdit, onRemove }: {
@@ -146,10 +144,10 @@ function ConnectionCard({ record, disabled, current, canMakeDefault, onMakeDefau
             const isDefault = current?.connection === record.name && current.model === model;
             return (
               <li key={model} className="flex items-center gap-3 py-[7px] border-t border-line-soft first:border-t-0 text-secondary">
-                <span className="flex-1 min-w-0 truncate font-data text-ink">{named(model)}</span>
+                <span className="flex-1 min-w-0 truncate font-data text-ink">{modelName(model)}</span>
                 {isDefault ? <span className="text-now-ink font-semibold">Default</span>
                   : canMakeDefault && (
-                    <button type="button" disabled={disabled} aria-label={`Make ${named(model)} the default`}
+                    <button type="button" disabled={disabled} aria-label={`Make ${modelName(model)} the default`}
                             onClick={() => void onMakeDefault(record.name, model)}
                             className="border-0 bg-transparent p-0 text-ink-3 cursor-pointer hover:text-ink">Make default</button>
                   )}

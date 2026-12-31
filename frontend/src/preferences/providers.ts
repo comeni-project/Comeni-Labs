@@ -19,3 +19,8 @@ export function providerOf(providers: Provider[], connection: Connection): Provi
 export const setupField = "connection-field";
 export const secondaryButton = "connection-button";
 export const primaryButton = "connection-button connection-primary";
+
+/** A model id as a person reads it: without the dialect prefix the server needs to call it
+ *  (`ollama_chat/qwen3:8b` is *qwen3:8b*). The one place a model is named for show. */
+export const modelName = (model: string) => (model.includes("/") ? model.slice(model.indexOf("/") + 1) : model);
+

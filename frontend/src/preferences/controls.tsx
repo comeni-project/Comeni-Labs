@@ -8,8 +8,10 @@ import { ModelConnections } from "./ModelConnections";
 import { ModelPicker } from "./ModelPicker";
 import { Report } from "./Report";
 import { Runners, Sources } from "./Runners";
+import { modelName } from "./providers";
 import { FIELD } from "./shared";
-import type { Entry, Menu } from "./usePreferences";
+import { LastCleared } from "./LastCleared";
+import type { Entry, Menu, Server } from "./usePreferences";
 
 /** How a setting is drawn (#695): one component per control, in one registry. The catalogue
  *  declares each setting's control (`Control` in comeni-core); the row looks it up here and
@@ -32,6 +34,8 @@ interface Drawn {
   summary: (entry: Entry) => string;
   /** Draws the server's note itself, so the row does not repeat it under the label. */
   ownsNote?: boolean;
+  /** Drawn once above a group of rows with this control (the timeline's axis and sweep line). */
+  groupHead?: (props: { entry: Entry; served: Server }) => ReactNode;
 }
 
 const options = (entry: Entry) => entry.setting.options ?? [];
@@ -45,7 +49,8 @@ export const CONTROLS: Record<NonNullable<Control>, Drawn> = {
   cards: { draw: (p) => <Cards {...p} />, inline: false, resettable: true, summary: picked },
   previews: { draw: (p) => <Previews {...p} />, inline: false, resettable: true, summary: picked },
   sentence: { draw: (p) => <Sentence {...p} />, inline: true, resettable: true, summary: picked },
-  timeline: { draw: (p) => <Timeline {...p} />, inline: false, resettable: true, summary: picked },
+  timeline: { draw: (p) => <Timeline {...p} />, inline: false, resettable: true, summary: picked,
+              groupHead: ({ entry, served }) => <><LastCleared served={served} /><TimelineAxis entry={entry} /></> },
   toggle: { draw: (p) => <Toggle {...p} />, inline: true, resettable: true,
             summary: (e) => (e.shown.value === true ? "On" : "Off") },
   text: { draw: (p) => <Typed key={String(p.value)} {...p} />, inline: true, resettable: true, summary: plain },
@@ -56,8 +61,7 @@ export const CONTROLS: Record<NonNullable<Control>, Drawn> = {
            inline: true, resettable: true,
            summary: (e) => {
              const v = e.shown.value as { model?: string } | null;
-             // Without the dialect prefix the server needs (`ollama_chat/`), as a person reads it.
-             return v && typeof v === "object" && v.model ? v.model.slice(v.model.indexOf("/") + 1) : "Not set up yet";
+             return v && typeof v === "object" && v.model ? modelName(v.model) : "Not set up yet";
            } },
   report: { draw: (p) => <Reported {...p} />, inline: true, resettable: false, summary: plain },
   collection: { draw: (p) => <Collection entry={p.entry} onWrite={p.onWrite} />, inline: false, resettable: false,
@@ -196,7 +200,7 @@ function Timeline({ entry, value, disabled, onWrite }: ControlProps) {
 }
 
 /** The axis's names, once above a group of timelines (#700), lined up with their points. */
-export function TimelineAxis({ entry }: { entry: Entry }) {
+function TimelineAxis({ entry }: { entry: Entry }) {
   const points = options(entry);
   return (
     <div aria-hidden className="timeline-axis grid pt-[14px] text-[11.5px] text-ink-3"
