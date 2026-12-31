@@ -49,16 +49,16 @@ see it against their running install), then Settings, whose tasks change the API
 **Files:** Modify `frontend/src/tokens.css`, `docs/explanation/visual-identity.md`; test
 `frontend/src/tokens.test.ts`.
 
-- [ ] Add a guard test to `tokens.test.ts`: the light block sets `--paper: #F5F2EA`, `--action:
+- [x] Add a guard test to `tokens.test.ts`: the light block sets `--paper: #F5F2EA`, `--action:
   #0B7F86`; both dark blocks set `--paper: #111111`, `--action: #5FD9D9`, `--on-action: #111111`;
   and the two dark blocks are identical (they are written twice today and can drift). Watch it
   fail.
-- [ ] Set the neutrals and accent per the spec; retune `--now` (light: teal family; dark: neutral
+- [x] Set the neutrals and accent per the spec; retune `--now` (light: teal family; dark: neutral
   selection greys with `--now-ink` light ink), `--regions` off cyan so files' colour does not read
   as the action, the grid and shadow values; keep done/measured/needs-you/ai hues.
-- [ ] Check every `-ink` against its grounds (a small contrast script in the test).
-- [ ] Rewrite the colour table and "Light first, dark kept" in `visual-identity.md`.
-- [ ] `npx vitest run src/tokens.test.ts && npx tsc -b`; commit.
+- [x] Check every `-ink` against its grounds (already guarded: "keeps every text colour readable").
+- [x] Rewrite the colour table and "Light first, dark kept" in `visual-identity.md` (also corrected the faces: Inter and JetBrains Mono, not Lexend and Geist Mono).
+- [x] `npx vitest run` (760 passed) and `npx tsc -b`; looked at Home in both palettes; commit.
 
 ### Task 2: The logo
 
