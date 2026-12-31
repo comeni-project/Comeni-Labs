@@ -44,7 +44,8 @@ class AwsBatchConfig(BaseModel):
 class AwsBatchRunner(BatchRunner):
     kind: ClassVar[str] = "awsbatch"
     kind_label: ClassVar[str] = "AWS Batch"
-    says: ClassVar[str] = "Steps on Batch; files via S3"
+    says: ClassVar[str] = (
+        "Run on Amazon's cloud. Files are copied there for each run, then removed.")
     reads: ClassVar[frozenset[str]] = frozenset({"s3"})
 
     def __init__(self, config: AwsBatchConfig, store: ObjectStore | None = None,

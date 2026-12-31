@@ -77,9 +77,17 @@ it("lists each place with its last check, what it found, and one that cannot be 
   expect(screen.getByRole("listitem", { name: "lab-azure, cannot be used" })).toHaveTextContent("batch_account_key: Field required");
 });
 
+it("offers each kind of place as a card that sets one up (issue 699)", async () => {
+  shown();
+  for (const label of ["AWS Batch", "Azure Batch", "Cluster over SSH"]) {
+    expect(await screen.findByRole("button", { name: `Set up ${label}` })).toBeTruthy();
+  }
+  expect(screen.queryByRole("button", { name: "Add a place to run" })).toBeNull();
+});
+
 it("a new place shows only its kind's fields, with the private key in a hidden multi-line box", async () => {
   shown();
-  fireEvent.click(await screen.findByRole("button", { name: "Add a place to run" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Set up AWS Batch" }));
   expect(screen.getByLabelText("Region")).toBeTruthy();
   expect(screen.queryByLabelText("Host")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: /Cluster over SSH/ }));
@@ -93,7 +101,7 @@ it("a new place shows only its kind's fields, with the private key in a hidden m
 
 it("shows each kind's own fields, as Wiener serves them", async () => {
   shown();
-  fireEvent.click(await screen.findByRole("button", { name: "Add a place to run" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Set up AWS Batch" }));
   const kinds = KINDS.filter((k) => k.fields.length);
   expect(kinds.length).toBeGreaterThan(0);
   for (const kind of kinds) {
@@ -107,8 +115,7 @@ it("shows each kind's own fields, as Wiener serves them", async () => {
 
 it("checks before saving with what was typed, and saves the whole list with stored secrets kept", async () => {
   const onWrite = shown();
-  fireEvent.click(await screen.findByRole("button", { name: "Add a place to run" }));
-  fireEvent.click(screen.getByRole("button", { name: /Cluster over SSH/ }));
+  fireEvent.click(await screen.findByRole("button", { name: "Set up Cluster over SSH" }));
   fireEvent.change(screen.getByLabelText("Name"), { target: { value: "lab-hpc2" } });
   fireEvent.change(screen.getByLabelText("Host"), { target: { value: "login.example.org" } });
   fireEvent.change(screen.getByLabelText("Private key"), { target: { value: "KEY" } });

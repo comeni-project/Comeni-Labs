@@ -435,8 +435,8 @@ WIENER_ENV = ReadOnlyHere(why="set when Comeni was installed")
 CONTAINER_RUNTIME = _reported(
     "running.runtime",
     "Container runtime",
-    "What runs each step's container here: " + ", ".join(r.value for r in Runtime)
-    + ". WIENER_CONTAINER_PROFILE.",
+    "What runs each step's container on this computer: "
+    + ", ".join(r.label for r in Runtime) + ".",
     WIENER_ENV,
 )
 LOST_AFTER = Setting.choice(
@@ -457,14 +457,15 @@ LOST_AFTER = Setting.choice(
 API_TOKEN = _reported(
     "running.token",
     "Who may submit runs",
-    "Whether Wiener asks for a token. Open is fine on a laptop; anything reachable needs one.",
+    "Whether running a pipeline needs a token. Fine without one on a laptop; needed anywhere "
+    "others can reach.",
     WIENER_ENV,
 )
 TELEMETRY = _reported(
     "running.telemetry",
-    "Telemetry",
-    "Whether run traces and metrics are sent anywhere. Off unless WIENER_OTLP_ENDPOINT is set; "
-    "a privacy matter, kept here because Wiener is what sends them.",
+    "Run reports sent elsewhere",
+    "Whether traces and timings of your runs are sent anywhere. Off unless an address was given "
+    "when Comeni was installed.",
     WIENER_ENV,
 )
 RUNNERS = Setting.collection(

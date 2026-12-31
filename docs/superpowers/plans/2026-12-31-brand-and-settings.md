@@ -181,7 +181,11 @@ steps here (test names, files, signatures) before any code, and ticks them as th
     default writes `models.default`; a running local server not yet added is offered.
   - [x] Implement; look at it; commit. Also: setup takes a `preset` (provider and address) so
     Add on a found server starts a new connection rather than editing one.
-- [ ] Task 9 (#699): Running.  Task 10 (#700): Data storage timeline.
+- [x] Task 9 (#699): Running. The kinds of place a run can go are cards from Wiener's runner
+  registry, each with Set up, which opens the form on that kind (`Runners.test.tsx`); This computer;
+  the runner kinds' lines and the reported rows reworded plainly (no setup variable names); the
+  recorded kinds re-recorded from the route.
+- [ ] Task 10 (#700): Data storage timeline.
 - [ ] Task 11 (#701): Building, Appearance, Registry, This install.
 
 ### Task 12: Check against the boards (#703)
