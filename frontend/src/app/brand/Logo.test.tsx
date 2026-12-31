@@ -11,7 +11,7 @@ it("names itself comeni, and a product's suffix after a slash", () => {
 
 it("paints co in the accent and the rest in ink, from the tokens", () => {
   const { container } = render(<Wordmark />);
-  const strokes = [...container.querySelectorAll("path, circle")].map((el) => el.getAttribute("stroke") ?? el.getAttribute("fill"));
+  const strokes = Array.from(container.querySelectorAll("path, circle")).map((el) => el.getAttribute("stroke") ?? el.getAttribute("fill"));
   expect(strokes.length).toBeGreaterThan(6);
   expect(strokes).toContain("var(--action)");
   expect(strokes).toContain("var(--ink)");
