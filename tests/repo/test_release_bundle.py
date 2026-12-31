@@ -1010,6 +1010,30 @@ def test_a_backup_holds_what_a_new_machine_needs(installable):
     assert VERSION in manifest and "mendel.dump" in manifest
 
 
+def test_a_backup_leaves_out_a_registry_release_still_downloading(installable):
+    """The worker follows registry releases into `registries/`, a new one arriving as a hidden
+    `.<tag>.partial` folder renamed when whole. Archived as one folder while that happened, tar
+    stopped with *file changed as we read it* and the backup failed (the 0.1.6 release's smoke
+    install, the moment v0.9.3 came out). Finished releases are kept; one still arriving is not."""
+    copy, env, _ = installable
+    assert _comeni(copy, env, "start").returncode == 0
+    registries = _home(env) / "registries"
+    (registries / "v0.9.2").mkdir(parents=True, exist_ok=True)
+    (registries / "v0.9.2" / "layer.yml").write_text("whole")
+    (registries / ".v0.9.3.partial").mkdir()
+    (registries / ".v0.9.3.partial" / "layer.yml").write_text("arriving")
+    assert _comeni(copy, env, "backup").returncode == 0
+    [made] = list((_home(env) / "backups").glob("*.tar.gz"))
+    names = set(_archive(made))
+    assert "registries/v0.9.2/layer.yml" in names
+    assert not any(".partial" in name for name in names)
+    # Restore still finds the registries in it, though only their releases are archived.
+    (registries / "v0.9.2" / "layer.yml").write_text("changed since")
+    done = _typed(copy, env, "RESTORE", "restore", str(made), "--replace")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert (registries / "v0.9.2" / "layer.yml").read_text() == "whole"
+
+
 def test_a_backup_can_include_results_and_go_elsewhere(installable, tmp_path):
     copy, env, _ = installable
     assert _comeni(copy, env, "start").returncode == 0
