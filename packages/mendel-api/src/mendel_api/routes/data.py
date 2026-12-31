@@ -3,7 +3,7 @@ ticks, and what was found in them. An analysis is a draft, so its data is addres
 draft's id."""
 
 import logging
-from pathlib import PurePath
+from pathlib import Path, PurePath
 from typing import Literal
 
 from comeni_core.data.dataset import DataFile, Reference
@@ -104,6 +104,18 @@ def _ticks() -> tuple[int, int] | None:
 _last_ticks: list[tuple[int, int]] = []
 
 
+def installed_gb(blocks: Path, fallback: float) -> float:
+    """Memory fitted, in GiB: the online memory blocks Linux lists, each `block_size_bytes`.
+    `MemTotal` leaves out what firmware and the kernel keep, so 32 GB reads 31.0 there."""
+    try:
+        size = int((blocks / "block_size_bytes").read_text().strip(), 16)
+        online = sum(1 for state in blocks.glob("memory*/state")
+                     if state.read_text().strip() == "online")
+    except (OSError, ValueError):
+        return fallback
+    return round(size * online / 2**30, 2) if online else fallback
+
+
 @router.get("/machine", operation_id="readMachine", summary="This machine: CPUs, memory, disk",
             responses=REFUSES)
 def machine() -> Machine:
@@ -138,7 +150,8 @@ def machine() -> Machine:
     if now is not None:
         _last_ticks[:] = [now]
     return Machine(cpus=cpus, load=round(os.getloadavg()[0], 1), busy=busy,
-                   memory_gb=round(meminfo("MemTotal"), 1),
+                   memory_gb=installed_gb(Path("/sys/devices/system/memory"),
+                                          round(meminfo("MemTotal"), 1)),
                    memory_free_gb=round(meminfo("MemAvailable"), 1), disk_free_gb=round(free, 1),
                    disk_gb=round(size, 1))
 

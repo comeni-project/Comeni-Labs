@@ -171,6 +171,7 @@ describe("Home (mix H)", () => {
     fireEvent.click(here);
     const card = await screen.findByRole("dialog", { name: "This computer" });
     expect(await within(card).findByText("10 of 12 cores")).toBeTruthy();
+    expect(within(card).getByText("31 of 64 GB")).toBeTruthy();
     expect(within(card).getByText("212 GB free")).toBeTruthy();
     expect(within(card).getByRole("link", { name: "Watch" })).toBeTruthy();
     fireEvent.keyDown(window, { key: "Escape" });

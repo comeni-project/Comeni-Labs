@@ -149,13 +149,13 @@ function MachineNow() {
   const used = Math.max(0, now.memory_gb - now.memory_free_gb);
   const from = history[0]?.at_ms ?? Date.now();
   const span = Math.max(1, (history.at(-1)?.at_ms ?? from) - from);
-  // Low when under a tenth of the disk, or under 20 GB: what a run's working folder can fill.
-  const low = now.disk_free_gb < 20 || now.disk_free_gb < now.disk_gb / 10;
+  // Low when under a tenth of the disk is free, the share the ring draws.
+  const low = now.disk_free_gb < now.disk_gb / 10;
   return (
     <>
       <div className="flex flex-wrap gap-4">
         <Ring label="CPU" share={now.busy / (now.cpus || 1)} value={`${Math.round(now.busy)} of ${now.cpus} cores`} />
-        <Ring label="Memory" share={used / (now.memory_gb || 1)} value={`${bytes(used * GiB)} of ${bytes(now.memory_gb * GiB)}`} />
+        <Ring label="Memory" share={used / (now.memory_gb || 1)} value={`${Math.round(used)} of ${Math.round(now.memory_gb)} GB`} />
         <Ring label="Disk" share={1 - now.disk_free_gb / (now.disk_gb || 1)} low={low}
               value={`${bytes(now.disk_free_gb * GiB)} free${low ? ", running low" : ""}`} />
       </div>

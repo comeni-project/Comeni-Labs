@@ -196,6 +196,23 @@ def test_busy_is_the_share_of_cpu_time_between_two_reads():
     assert busy_between((100, 100), (100, 100), cpus=20) == 0.0
 
 
+def test_memory_is_what_is_installed_where_linux_says_so(tmp_path):
+    """MemTotal leaves out what firmware and the kernel keep (32 GB reads 31.0); the online
+    memory blocks add up to what is fitted. Without them, MemTotal is all there is."""
+    from mendel_api.routes.data import installed_gb
+
+    blocks = tmp_path / "memory"
+    blocks.mkdir()
+    (blocks / "block_size_bytes").write_text("8000000\n")
+    for i in range(254):
+        (blocks / f"memory{i}").mkdir()
+        (blocks / f"memory{i}" / "state").write_text("online\n")
+    (blocks / "memory999").mkdir()
+    (blocks / "memory999" / "state").write_text("offline\n")
+    assert installed_gb(blocks, fallback=31.0) == 31.75
+    assert installed_gb(tmp_path / "absent", fallback=31.0) == 31.0
+
+
 def test_the_polled_view_counts_the_files_where_they_are_kept(clean, client, root):
     """#592. The data view, polled every 2 s while a scan runs, loaded every listed file to
     count them and add their sizes. It asks the database for the two numbers."""
