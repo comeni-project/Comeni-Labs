@@ -44,6 +44,7 @@ function Row({ entry, onWrite, refusal, menu, value = entry.shown.value }: Props
             {setting.label}
           </label>
           <Help label={setting.label} description={setting.description} consequence={setting.consequence}
+                defaultWords={drawn.resettable ? drawn.summary({ ...entry, shown: { ...shown, value: setting.default ?? null } }) : null}
                 reason={reason?.says} locked={shown.locked && !designed} />
           {designed && <Badge dashed>Not built</Badge>}
           <span className="basis-full text-secondary text-ink-3">{setting.description}</span>

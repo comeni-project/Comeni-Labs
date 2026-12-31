@@ -158,7 +158,9 @@ steps here (test names, files, signatures) before any code, and ticks them as th
     menu; three tiles (AI model, where pipelines run, temporary files) link to their pages; search
     narrows rows and says when nothing matches; a saved change shows *Saved*.
   - [x] Implement; look at it at 1440 and 390; commit.
-- [ ] Task 7 (#697): (?) hover cards.
+- [x] Task 7 (#697): (?) hover cards. `Help` opens on hover, focus and tap, is a tooltip the
+  button is described by, closes on Escape, leave or blur; it shows the description, *If you
+  change it* and *Default:*, worded by the control's `summary` (`Help.test.tsx`).
 - [ ] Task 8 (#698): Models.  Task 9 (#699): Running.  Task 10 (#700): Data storage timeline.
 - [ ] Task 11 (#701): Building, Appearance, Registry, This install.
 

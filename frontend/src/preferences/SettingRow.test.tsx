@@ -169,3 +169,9 @@ describe("a setting row", () => {
   });
 });
 
+
+it("says the default in the (?) card, in the control's own words (issue 697)", async () => {
+  render(<SettingRow entry={entry({ consequence: "this changes how often you are asked." }, { value: "together", source: "installation" })} onWrite={vi.fn()} />);
+  await userEvent.hover(screen.getByRole("button", { name: "About Pacing" }));
+  expect(screen.getByRole("tooltip").textContent).toContain("Default: Ask");
+});
