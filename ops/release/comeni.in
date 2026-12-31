@@ -315,7 +315,19 @@ make_backup() {
             "${revision:-unknown}" >>"$stage/manifest"
     done
     paths=".backup settings.env"
-    for path in $BACKED_UP; do [ ! -e "$home/$path" ] || paths="$paths $path"; done
+    for path in $BACKED_UP; do
+        [ -e "$home/$path" ] || continue
+        if [ "$path" = registries ]; then
+            # Each finished release, never the folder whole: the worker may be downloading a new
+            # one into a hidden .<tag>.partial folder, and tar fails on a folder changing as it
+            # reads. A release is renamed into place whole, so a finished one does not change.
+            for release in "$home/registries"/*; do
+                [ ! -e "$release" ] || paths="$paths registries/${release##*/}"
+            done
+        else
+            paths="$paths $path"
+        fi
+    done
     [ -z "$results" ] || [ ! -e "$home/wiener/work" ] || paths="$paths wiener/work"
     # shellcheck disable=SC2086  # the paths are Comeni's own folder names
     (umask 077; cd "$home" && tar -czf "$part" $paths) \
@@ -389,9 +401,11 @@ restore() {
     fi
     # What the backup holds, at the level it was backed up: a backup without results leaves
     # this install's results alone.
-    held="settings.env"
+    # Listed once and matched here, not by asking tar for each folder: a folder may be held only
+    # by what is inside it (registries, release by release), and tars differ in matching that.
+    held="settings.env" members="$(tar -tzf "$file" 2>/dev/null)"
     for path in $BACKED_UP wiener/work; do
-        tar -tzf "$file" "$path" >/dev/null 2>&1 && held="$held $path"
+        printf '%s\n' "$members" | grep -q "^$path\(/\|\$\)" && held="$held $path"
     done
     installed="" project_here=""
     if [ -f "$settings" ]; then installed=yes; project_here="$(project)"; fi

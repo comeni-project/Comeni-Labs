@@ -19,6 +19,11 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 Every link between records has a key the database holds, and each fact has one source.
 
+### Release
+
+- **A backup never fails on a registry release still downloading** (#708). It archived the
+  registry folder whole while a new release arrived in it, and tar stopped.
+
 ### wiener-api
 
 - **A run says what sent it**: an analysis (with its id), the Forge, a registry test (with its
