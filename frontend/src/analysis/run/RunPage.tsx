@@ -46,8 +46,9 @@ function useRunnerNames() {
   const page = useRunners().data;
   const find = (name: string) => page?.runners?.find((r) => r.name === name);
   const removed = (name: string) => page?.removed?.find((r) => r.name === name);
-  /** A run with no runner, or Wiener's default place (this computer), ran here. */
-  const here = (name?: string | null) => !name || name === page?.default;
+  /** A run with no runner, or Wiener's default place (this computer), ran here. Until the list has
+   *  answered nothing says otherwise, so a place's raw name never shows in its stead. */
+  const here = (name?: string | null) => !name || !page || name === page.default;
   return {
     here,
     labelOf: (name: string) => (here(name) ? "this computer" : find(name)?.label ?? removed(name)?.label ?? name),
@@ -123,7 +124,7 @@ function RunView({ draftId, runId, n, sub, base }: {
           <span className="text-[13px] text-ink-2">
             {state.started_at_ms != null && `started ${new Date(state.started_at_ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · `}
             <span className="tabular-nums">{elapsed(state.started_at_ms, state.ended_at_ms, now)}</span>
-            {here(state.runner) && " · this machine"}
+            {here(state.runner) && " · this computer"}
           </span>
           {!here(state.runner) && state.runner && (
             <span data-testid="run-where" className="inline-flex items-center gap-[6px] h-[26px] px-[10px] rounded-full border border-now-line bg-now-soft text-[12.5px] font-semibold text-now-ink">
@@ -155,7 +156,7 @@ function RunView({ draftId, runId, n, sub, base }: {
           : sub === "console" ? <ConsolePage draftId={draftId} runId={runId} phase={state.phase}
                                              remoteOn={!here(state.runner) && state.runner ? labelOf(state.runner) : undefined} />
           : <Overview draftId={draftId} runId={runId} base={base} state={state} live={run.live}
-                      where={!here(state.runner) && state.runner ? labelOf(state.runner) : "this machine"}
+                      where={!here(state.runner) && state.runner ? labelOf(state.runner) : "this computer"}
                       stop={run.live ? <Cancel runId={runId} /> : null} />}
       </div>
     </div>

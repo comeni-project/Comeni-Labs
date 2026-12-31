@@ -44,7 +44,7 @@ function Rebuilt() {
              className="m-3 mb-0 p-3 rounded-panel border border-line bg-surface text-[13px] text-ink-2 flex gap-3">
       <div className="min-w-0 flex-1">
         <p className="m-0 text-ink font-medium">
-          This file was built again with the tools on this machine, and {moved.length === 1 ? "one thing differs" : `${moved.length} things differ`}{" "}
+          This file was built again with the tools on this computer, and {moved.length === 1 ? "one thing differs" : `${moved.length} things differ`}{" "}
           from what it saved. Review the pipeline, then keep it to save it anew.
         </p>
         <ul className="m-0 mt-2 pl-5 max-h-[120px] overflow-auto">
