@@ -1,0 +1,105 @@
+# Brand, Settings and the start page: implementation plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this
+> plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Land the agreed logo, the Graphite/Paper palettes, the new start page and the Settings
+redesign, so the operator can use the app and adjust it as they go.
+
+**Architecture:** The palettes are new values for the existing tokens; the logo is one React
+module whose numbers also produce the favicon; the start page is rebuilt from WelcomeC; Settings
+moves section placement, wording and control kinds into the `comeni-core` catalogue so the page
+draws what it is served through one control registry.
+
+**Tech Stack:** React + Tailwind (frontend), Pydantic settings catalogue (`comeni-core`), FastAPI
+menu endpoints (`mendel-api`, `wiener-api`), Vitest, pytest.
+
+**Spec:** `docs/superpowers/specs/2026-12-31-brand-and-settings-design.md`
+
+## Global Constraints
+
+- One owner per piece of knowledge: colours in `tokens.css`; setting text, kinds and placement in
+  the catalogue; the frontend switches on no setting key or section key.
+- Plain wording: concrete consequences, no AI-style phrasing (operator, 2026-12-30).
+- Motion stops under `prefers-reduced-motion`.
+- The side menu and the analysis cards keep their structure (operator, 2026-12-30).
+- Text contrast 4.5:1 in both palettes.
+- Lands as one PR at the end; parts are commits on `feat/settings-redesign`.
+
+## Review Focus
+
+1. Text that wore `--now` or `--action` colours now sits on new grounds: every `-ink` shade must
+   still reach 4.5:1 on Graphite and on Paper.
+2. Places that relied on `--now` as "link blue" (links, inputs, selection) must stay legible when
+   the accent is reserved for the main action.
+3. The start page under reduced motion: no typing placeholder, no moving dots, a static example.
+4. A setting the catalogue adds later still renders (unknown control kind falls back to its
+   generic control, never to nothing).
+5. Narrow widths: the start page's background pipeline must never sit under the question box.
+
+## Order, and why it differs from #693's list
+
+Brand first (every screen depends on it), then the start page (frontend only, so the operator can
+see it against their running install), then Settings, whose tasks change the API.
+
+---
+
+### Task 1: Graphite and Paper in the tokens (#704)
+
+**Files:** Modify `frontend/src/tokens.css`, `docs/explanation/visual-identity.md`; test
+`frontend/src/tokens.test.ts`.
+
+- [ ] Add a guard test to `tokens.test.ts`: the light block sets `--paper: #F5F2EA`, `--action:
+  #0B7F86`; both dark blocks set `--paper: #111111`, `--action: #5FD9D9`, `--on-action: #111111`;
+  and the two dark blocks are identical (they are written twice today and can drift). Watch it
+  fail.
+- [ ] Set the neutrals and accent per the spec; retune `--now` (light: teal family; dark: neutral
+  selection greys with `--now-ink` light ink), `--regions` off cyan so files' colour does not read
+  as the action, the grid and shadow values; keep done/measured/needs-you/ai hues.
+- [ ] Check every `-ink` against its grounds (a small contrast script in the test).
+- [ ] Rewrite the colour table and "Light first, dark kept" in `visual-identity.md`.
+- [ ] `npx vitest run src/tokens.test.ts && npx tsc -b`; commit.
+
+### Task 2: The logo
+
+**Files:** Create `frontend/src/app/brand/Logo.tsx` (+ test); modify `frontend/public/favicon.svg`,
+`frontend/index.html` (title `Comeni Labs`).
+
+- [ ] Test: `<Wordmark />` renders an `svg` with `aria-label="comeni"`; `<Wordmark suffix="labs" />`
+  labels `comeni/labs`; `<Lens size={16} />` has no glint path, `size={32}` has one.
+- [ ] Implement from the Round-five geometry (x-height 100, stroke 20; c and e cut from the lens
+  circle; i at x 600; glint arc `M141 41 A20 20 0 0 1 151 31`), colours from tokens
+  (`--action` for `co`, `--ink` for `meni`).
+- [ ] Favicon: the lens in `#5FD9D9` on `#111111`, no glint (16 px). Commit.
+
+### Task 3: The start page (#702, revised)
+
+**Files:** Modify `frontend/src/home/Welcome.tsx`, `Ask.tsx`, `main.css` (`.welcome-*`); tests in
+`Home.test.tsx`.
+
+- [ ] Tests: the top bar has the `comeni/labs` logo, Settings link, theme switch and Help; the
+  question box's start button is disabled and labelled while empty; "See examples" is collapsed by
+  default and "Use this question" fills the box; the background is `aria-hidden`.
+- [ ] Rebuild Welcome as WelcomeC; the lens button; the typed placeholder (static under reduced
+  motion); the background pipeline that follows the current example and lights up while typing.
+- [ ] Home with analyses: the bar's words and the glow on New analysis.
+- [ ] Look at it in a browser at 1440 px and 390 px, dark and light, against the boards. Commit.
+
+### Tasks 4–11: Settings (#694–#701), refined before each starts
+
+Each task opens by reading its issue, the V3 board region and the code it touches, then writes its
+steps here (test names, files, signatures) before any code, and ticks them as they land.
+
+- [ ] Task 4 (#694): catalogue `description` and `consequence` per setting; plain wording; served.
+- [ ] Task 5 (#695): a declared control kind per setting; one frontend registry; status only when
+  changed or locked.
+- [ ] Task 6 (#696): sections own title, intro, icon and order in the catalogue (the frontend's
+  `BOARD`/`placesOf` goes); summary tiles; search; Saved notice; motion.
+- [ ] Task 7 (#697): (?) hover cards.
+- [ ] Task 8 (#698): Models.  Task 9 (#699): Running.  Task 10 (#700): Data storage timeline.
+- [ ] Task 11 (#701): Building, Appearance, Registry, This install.
+
+### Task 12: Check against the boards (#703)
+
+- [ ] Screenshots at 1440 px and narrow, both palettes, against V3, SettingsLight, WelcomeC,
+  WelcomeLight; fix differences; the operator reviews the wording.
