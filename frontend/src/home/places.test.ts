@@ -41,11 +41,6 @@ describe("the places a run can go", () => {
       .toMatchObject({ words: "Idle", dot: "idle", live: [] });
   });
 
-  it("a run on a place since removed still shows, under the name it was sent to", () => {
-    const places = placesOf([runner("local", "This computer", false)], [run("a", "old-cluster", "running")], kinds);
-    expect(places.map((p) => [p.label, p.words])).toEqual([["This computer", "Idle"], ["old-cluster", "1 run"]]);
-  });
-
   it("a place's waiting runs are in the order they will start", () => {
     const later = { ...run("late", "hpc", "queued"), submitted_at: "2026-12-31T11:00:00Z" };
     const sooner = { ...run("soon", "hpc", "queued"), submitted_at: "2026-12-31T09:00:00Z" };

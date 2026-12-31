@@ -7,6 +7,7 @@ the two halves — which is what `RunArtifact.run_identity` is for.
 
 from datetime import UTC, datetime, timedelta
 
+import wiener_rows
 from wiener_api import repository
 from wiener_api.models import Run, RunArtifact
 from wiener_api.settings import settings
@@ -29,6 +30,7 @@ def _finished(session, artifact_id: str, minutes: int) -> None:
     import secrets
 
     started = datetime.now(UTC) - timedelta(days=1)
+    wiener_rows.a_place(session)
     session.add(Run(
         id=secrets.token_hex(16), lab_id=settings.lab_id, artifact_id=artifact_id,
         submitted_by="test", submitted_at=started, phase="succeeded", executor="local",
@@ -72,6 +74,7 @@ def test_a_run_that_never_finished_is_not_a_fast_run(session):
         _finished(session, _artifact(session, digest), minutes)
 
     import secrets
+    wiener_rows.a_place(session)
     session.add(Run(
         id=secrets.token_hex(16), lab_id=settings.lab_id,
         artifact_id=_artifact(session, digest), submitted_by="test",

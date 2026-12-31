@@ -26,6 +26,7 @@ from wiener_api.models import (
     RunArtifact,
     RunEventRow,
     RunIntent,
+    Runner,
     RunnerCheck,
     RunTask,
     WienerSetting,
@@ -465,6 +466,67 @@ def add(session: Session, lab_id: str, row) -> None:
     """Insert, with the laboratory stamped here rather than at the call site."""
     row.lab_id = lab_id
     session.add(row)
+
+
+HERE = "local"
+"""This computer's place: always there, set up by nobody."""
+
+
+def runner(session: Session, lab_id: str, name: str, *, lock: str | None = None) -> Runner | None:
+    """A place, removed or not. `lock="share"` holds it while a run is sent to it, so a removal
+    waits; `lock="update"` is the removal's own lock, so a run sent meanwhile waits."""
+    query = select(Runner).where(Runner.lab_id == lab_id, Runner.name == name)
+    if lock:
+        query = query.with_for_update(read=lock == "share")
+    return session.scalar(query)
+
+
+def places(session: Session, lab_id: str) -> list[Runner]:
+    """Every place this lab has had, this computer first, then by name."""
+    rows = session.scalars(select(Runner).where(Runner.lab_id == lab_id).order_by(Runner.name))
+    return sorted(rows, key=lambda r: r.name != HERE)
+
+
+def here(session: Session, lab_id: str, by: str = "wiener") -> Runner:
+    """This computer's row, made the first time it is asked for."""
+    row = runner(session, lab_id, HERE)
+    if row is None:
+        row = Runner(lab_id=lab_id, name=HERE, record={"name": HERE, "kind": HERE},
+                     updated_at=datetime.now(UTC), updated_by=by)
+        session.add(row)
+        session.flush()
+    return row
+
+
+def put_places(session: Session, lab_id: str, records: list[dict], by: str) -> list[str]:
+    """Settings' whole list of places, as rows: a new name is added (or restored, if it was
+    removed), a listed one takes its new record, an unlisted one is removed. **A place with runs
+    waiting or going is not removed**: its name and count come back, and nothing is changed."""
+    here(session, lab_id, by)
+    now = datetime.now(UTC)
+    listed = {str(r["name"]): r for r in records}
+    rows = {r.name: r for r in places(session, lab_id) if r.name != HERE}
+    gone = [name for name, row in rows.items() if row.removed_at is None and name not in listed]
+    # **Locked before its runs are counted**: a run being sent holds its place, so the count
+    # waits for it and sees it. Counted first, a removal could pass and then remove the place
+    # under the run that had just been sent.
+    for name in gone:
+        runner(session, lab_id, name, lock="update")
+    going = [r.runner for r in unfinished(session, lab_id)]
+    blocked = [f"{name} has {going.count(name)} {'run' if going.count(name) == 1 else 'runs'}"
+               for name in gone if name in going]
+    if blocked:
+        return blocked
+    for name in gone:
+        rows[name].removed_at, rows[name].updated_at, rows[name].updated_by = now, now, by
+    for name, record in listed.items():
+        row = rows.get(name)
+        if row is None:
+            session.add(Runner(lab_id=lab_id, name=name, record=record, updated_at=now,
+                               updated_by=by))
+        else:
+            row.record, row.removed_at, row.updated_at, row.updated_by = record, None, now, by
+    return []
 
 
 def setting_values(session: Session, lab_id: str) -> dict[str, object]:

@@ -70,8 +70,15 @@ def test_an_env_variable_pins_a_retention_limit(client, monkeypatch):
 def test_a_place_with_runs_waiting_or_going_cannot_be_removed(client, session):
     """The run queue in Postgres, goal 6: a run left on a place that no longer exists waits for
     ever (the 7 December AWS walk). Removing the place is refused and names what is on it."""
-    import wiener_rows
+    from datetime import UTC, datetime
 
+    import wiener_rows
+    from wiener_api.models import Runner
+
+    session.add(Runner(lab_id=settings.lab_id, name="lab-hpc",
+                       record={"name": "lab-hpc", "kind": "ssh"},
+                       updated_at=datetime.now(UTC), updated_by="test"))
+    session.commit()
     waiting = wiener_rows.a_run(session, runner="lab-hpc", executor="ssh", phase="queued")
     answer = client.put("/api/wiener/settings/running.runners", json={"value": []})
     assert answer.status_code == 422

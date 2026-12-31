@@ -29,6 +29,7 @@ def two_queued():
     ids = [secrets.token_hex(16), secrets.token_hex(16)]
     with maker() as session:
         artifact_id = wiener_rows.an_artifact(session, lab)
+        wiener_rows.a_place(session, lab_id=lab)
         for i, run_id in enumerate(ids):
             session.add(Run(id=run_id, lab_id=lab, artifact_id=artifact_id, submitted_by="test",
                             submitted_at=datetime.now(UTC) - timedelta(minutes=5 - i),
@@ -38,6 +39,7 @@ def two_queued():
     with engine.begin() as connection:
         connection.execute(text("DELETE FROM run WHERE lab_id = :l"), {"l": lab})
         connection.execute(text("DELETE FROM run_artifact WHERE lab_id = :l"), {"l": lab})
+        connection.execute(text("DELETE FROM runner WHERE lab_id = :l"), {"l": lab})
     engine.dispose()
 
 

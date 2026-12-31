@@ -48,6 +48,10 @@ class Run(Base):
         # Its artifact, in its lab (issue 274).
         ForeignKeyConstraint(["lab_id", "artifact_id"], ["run_artifact.lab_id", "run_artifact.id"],
                              name="fk_run_artifact", ondelete="RESTRICT"),
+        # Its place, which exists (keys and one source, decision 2): a removed place keeps its
+        # row, so a run never names a place that is gone.
+        ForeignKeyConstraint(["lab_id", "runner"], ["runner.lab_id", "runner.name"],
+                             name="fk_run_runner", ondelete="RESTRICT"),
     )
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True)
@@ -327,6 +331,24 @@ class RunArtifact(Base):
     name: Mapped[str] = mapped_column(String(200), default="")
 
 
+class Runner(Base):
+    """**A place to run, as a row** (keys and one source, decision 2). Its name is its key, fixed
+    once made; its label is what a person renames. Everything else about it, its kind, label,
+    settings and runs at once, is its `record`, as Settings saves it, with its keys sealed: one
+    copy, never columns beside it. Removing a place sets `removed_at`: the row stays, so its runs
+    keep their place and their label, and it is never offered again. This computer is the row
+    named `local`."""
+
+    __tablename__ = "runner"
+
+    lab_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    name: Mapped[str] = mapped_column(String(40), primary_key=True)
+    record: Mapped[dict] = mapped_column(Json)
+    removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    updated_by: Mapped[str] = mapped_column(String(200))
+
+
 class WienerSetting(Base):
     """**The sixth table, and its argument** (Part H, operator 2026-10-12: *make sure it appears
     on the settings menus so people can know it exists*): a laboratory changes how long runs are
@@ -359,7 +381,9 @@ class RetentionSweep(Base):
 class RunnerCheck(Base):
     """**The last check of each runner** (#618): Settings and the run sheet say *checked 3 minutes
     ago* and what it found, so a runner that stopped working is seen before a run is sent. One
-    row per runner per lab, replaced by each check; deleting the runner leaves it unread."""
+    row per runner per lab, replaced by each check. **No foreign key to `runner`**: it holds the
+    checks of cloud data sources too, keyed `source:<name>` (keys and one source, a finding of its
+    own)."""
 
     __tablename__ = "runner_check"
 

@@ -307,8 +307,10 @@ function ItemForm({ spec, fields, initial, startKind = "", taken, onCancel, onSa
       <div key={name} className="flex flex-col gap-[6px]">{label}
         <input id={id} aria-describedby={`${id}-help`} type={f.kind === "secret" ? "password" : f.kind === "number" ? "number" : "text"} autoComplete="off"
                value={f.kind === "secret" ? secrets[name] ?? "" : values[name]}
+               // A saved item's name is its key, fixed once made: its label is the rename.
+               readOnly={name === "name" && !!initial}
                onChange={(e) => f.kind === "secret" ? setSecrets({ ...secrets, [name]: e.target.value }) : setValues({ ...values, [name]: e.target.value })}
-               className={INPUT} />{help}
+               className={`${INPUT} read-only:text-ink-3 read-only:bg-surface-2`} />{help}
       </div>
     );
   };

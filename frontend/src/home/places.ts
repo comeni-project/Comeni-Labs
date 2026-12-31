@@ -21,14 +21,12 @@ export type Place = {
 
 const runs = (n: number) => `${n} ${n === 1 ? "run" : "runs"}`;
 
-/** Every runner, in Wiener's order, then any place a run names that is no longer set up. */
+/** Every place to run, in Wiener's order. A run waiting or going is always on one of them: a place
+ *  with such a run cannot be removed, and the database holds every run to its place. */
 export function placesOf(runners: Runner[], board: RunRow[], kinds: WienerKinds | undefined): Place[] {
   const going = board.filter((r) => phaseOf(kinds, r.phase)?.ended === false);
   const named = new Map<string, { label: string; detail: string; here: boolean; problems: string[] }>(
     runners.map((r) => [r.name, { label: r.label, detail: r.detail, here: !r.remote, problems: r.problems ?? [] }]));
-  for (const r of going) {
-    if (!named.has(r.runner)) named.set(r.runner, { label: r.runner, detail: "", here: false, problems: [] });
-  }
   return [...named].map(([name, place]) => {
     const mine = going.filter((r) => r.runner === name);
     const live = mine.filter((r) => phaseOf(kinds, r.phase)?.tone === "happening");

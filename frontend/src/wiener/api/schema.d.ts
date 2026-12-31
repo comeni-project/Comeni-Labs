@@ -1760,6 +1760,13 @@ export interface components {
             /** Says */
             says: string;
         };
+        /** RemovedPlace */
+        RemovedPlace: {
+            /** Name */
+            name: string;
+            /** Label */
+            label: string;
+        };
         /**
          * ResultFile
          * @description One published file. Every field is read off the filesystem; nothing is inferred.
@@ -2002,6 +2009,11 @@ export interface components {
             runners: components["schemas"]["RunnerView"][];
             /** Unusable */
             unusable: components["schemas"]["RunnerProblem"][];
+            /**
+             * Removed
+             * @default []
+             */
+            removed: components["schemas"]["RemovedPlace"][];
             /** Worker */
             worker: boolean | null;
         };

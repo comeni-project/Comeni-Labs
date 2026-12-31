@@ -157,6 +157,14 @@ it("editing keeps a stored secret unless it is replaced", async () => {
   expect(screen.getByLabelText("Secret access key")).toBeTruthy();
 });
 
+it("a saved place's name is fixed and its label is what you rename (keys and one source)", async () => {
+  shown();
+  const card = await screen.findByRole("listitem", { name: "Lab AWS" });
+  fireEvent.click(within(card).getByRole("button", { name: "Edit" }));
+  expect((screen.getByLabelText("Name") as HTMLInputElement).readOnly).toBe(true);
+  expect((screen.getByLabelText("Label") as HTMLInputElement).readOnly).toBe(false);
+});
+
 it("removing asks first", async () => {
   const onWrite = shown();
   const card = await screen.findByRole("listitem", { name: "Lab AWS" });

@@ -382,7 +382,6 @@ model {
   comeni.app.wiener_api.runs -[uses]-> comeni.lib.wiener_core.state 'imports Attempt, ENDED, RunPhase and 1 more'
   comeni.app.wiener_api.settings -[uses]-> comeni.app.wiener_api.persistence 'imports db, repository'
   comeni.app.wiener_api.settings -[uses]-> comeni.app.wiener_api.retention 'imports retention'
-  comeni.app.wiener_api.settings -[uses]-> comeni.app.wiener_api.runners 'imports LOCAL'
   comeni.app.wiener_api.settings -[uses]-> comeni.lib.comeni_core.diagnostics 'imports misspelled'
   comeni.app.wiener_api.settings -[uses]-> comeni.lib.comeni_core.settings 'imports CATALOGUE, catalogue, codec_from_env and 7 more'
   comeni.app.wiener_api.sources -[uses]-> comeni.app.wiener_api.persistence 'imports db, repository, sources'

@@ -349,6 +349,14 @@ async def submit(body: SubmitRequest) -> RunAccepted:
     with db.session_scope() as session:
         if repository.artifact(session, settings.lab_id, body.artifact_id) is None:
             raise HTTPException(status_code=404, detail="no such artifact")
+        # **Its place, held while it is sent** (keys and one source, decision 2): a removal waits
+        # for this transaction, and one that came first leaves the place removed, refused here.
+        if chosen.name == repository.HERE:
+            repository.here(session, settings.lab_id)
+        place = repository.runner(session, settings.lab_id, chosen.name, lock="share")
+        if place is None or place.removed_at is not None:
+            raise HTTPException(status_code=422, detail=coded(
+                "MW0104", f"there is no runner {body.runner!r} on this installation"))
 
         given = {k: v.model_dump() if isinstance(v, Staged) else v
                  for k, v in body.params.items()}

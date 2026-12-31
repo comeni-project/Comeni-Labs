@@ -32,6 +32,7 @@ def sessions():
     run_id = secrets.token_hex(16)
     with maker() as session:
         artifact_id = wiener_rows.an_artifact(session)
+        wiener_rows.a_place(session)
         session.add(Run(
             id=run_id, lab_id=settings.lab_id, artifact_id=artifact_id,
             submitted_by="test", submitted_at=datetime.now(UTC), phase="running",

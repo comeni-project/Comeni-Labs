@@ -44,11 +44,11 @@ code moves to the keys; copies are deleted.
       `kept_runs`, `DraftRow.run_identity`, `artifacts.run_identity` say what the digest is for now.
 
 ### Task 3: places as a table (Wiener)
-- [ ] Tests: whole-list save diffed into rows; rename refused; removal soft-deletes, refused while a
+- [x] Tests: whole-list save diffed into rows; rename refused; removal soft-deletes, refused while a
       run waits or goes (under the run's lock); a removed place is not offered and keeps its runs'
       label; `runner_check` cascades; FK refusal is `IllegalValue`; migration from JSON (bad records,
       duplicates, `local`, runs on places already gone) on Postgres.
-- [ ] Migration: `runner` table, data moved, `run`→`runner` and `runner_check`→`runner` FKs, the
+- [x] Migration: `runner` table, data moved, `run`→`runner` and `runner_check`→`runner` FKs, the
       `running.runners` row deleted. A `Store` for that key in `services/installation.py`; `configured`
       reads rows; this computer's `at_once` in its row; `AT_ONCE_HERE` deleted (catalogue, golden,
       tests); `places_in_use` and the `places.ts` gone-place branch deleted; the form makes `name`
@@ -72,3 +72,16 @@ code moves to the keys; copies are deleted.
 ### Task 6: release 0.1.6
 - [ ] Changelog, versions (`pyproject`s, `package.json`, `uv lock`, `make client`), guard-ledger rows,
       `make check`, migrations tried on a copy of the dev databases, browser check, PR.
+
+## Deviations
+
+- Task 3: `runner_check` keeps no foreign key to `runner`. Trying the migration on a copy of the
+  branch database showed it holds the checks of cloud data sources too, keyed `source:<name>`: one
+  free-text column mixing two kinds. Raised with the operator as its own finding.
+- Task 3: a place's kind, label and runs at once stay in its `record`, not columns beside it, so
+  each fact has one copy; the row's columns are its key and its removal.
+- Task 3: `running.at_once_here` stays a setting on the page, stored in this computer's row by the
+  store, instead of being deleted: one home for the value, no change to Settings.
+- Task 3: the race test caught `put_places` counting a place's runs before locking it; fixed.
+- Task 3: the `refusals` hook added to `Installation` in 0.1.5 had no user once the store refused;
+  deleted with its test.
