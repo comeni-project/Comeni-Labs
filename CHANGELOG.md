@@ -15,6 +15,13 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-12-31
+
+### Brand
+
+- **Comeni Labs has its own wordmark**: *co* drawn with a lens for the *o*, in the Graphite and
+  Paper palettes. The start page asks the question over a quiet drawing of a pipeline.
+
 ### wiener-api
 
 - **The run table is the queue.** A worker claims the oldest queued run on a place with room,
@@ -30,7 +37,10 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 - **Home is redesigned**: one strip of places with live cards, one row per analysis with a bar of
   its steps, a menu on every row (open, build, run, rename, pin, download, delete), and an
   overview or the selected analysis's pipeline beside the list.
-- **Settings is redesigned**, and the Comeni Labs logo heads the rail.
+- **Settings is redesigned**: pages for models, running, data, building, appearance, the registry
+  and this install, each setting in one plain sentence with what changing it does, controls
+  chosen per setting, a search, and places to run added only when asked for.
+- **The Comeni Labs logo heads the rail**, and the lens alone when it is collapsed.
 
 ### mendel-api
 
