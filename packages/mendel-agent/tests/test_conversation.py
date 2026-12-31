@@ -44,11 +44,14 @@ class NotesSubject:
     def __init__(self) -> None:
         self.notes: list[str] = []
         self.seen: list[tuple] = []
+        self.calls: list[str | None] = []
+        self.call = lambda: None
 
     def revision(self) -> int:
         return len(self.notes)
 
-    def tool_context(self, who: str):
+    def tool_context(self, who: str, call):
+        self.call = call
         return self
 
     def annotate(self):
@@ -63,6 +66,7 @@ class NotesSubject:
 
 def _note(subject: NotesSubject, given: Note) -> Notes:
     subject.notes.append(given.text)
+    subject.calls.append(subject.call())
     return Notes(notes=subject.notes)
 
 
@@ -90,6 +94,7 @@ def notes(clean, monkeypatch):
     """A conversation with the stand-in kind, which stands in for every 'builder' row here."""
     SUBJECT.notes.clear()
     SUBJECT.seen.clear()
+    SUBJECT.calls.clear()
     monkeypatch.setitem(kinds.KINDS, AgentName.BUILDER.value, NOTES)
     monkeypatch.setattr(conversation, "model_access", lambda kind: object())
     monkeypatch.setattr(record, "redis", lambda: FakeRedis(decode_responses=True))
@@ -109,6 +114,20 @@ def test_a_turn_runs_and_the_subject_sees_before_and_after(notes):
     assert SUBJECT.notes == ["milk"]
     assert SUBJECT.seen == [(seq, 0, 1, "answered")]
     assert _kinds(notes)[:3] == ["said", "tool_call", "tool_result"]
+
+
+def test_a_tool_knows_the_model_call_that_asked_for_it(notes):
+    """An AI choice names the model call that made it: the call is recorded before its tools run,
+    and the subject's context reads it, so a write can carry it (keys and one source)."""
+    seq = conversation.add_person_turn(notes, "remember milk")
+    script = ScriptedAgentTransport([
+        AgentReply(calls=[ToolCall(id="n", name="note", arguments={"text": "milk"})]),
+        AgentReply(text="Noted.")])
+    conversation.run_turn(notes, seq, transport=script)
+    with session_scope() as db:
+        first = db.scalars(sa.select(AiInvocation.id).where(AiInvocation.conversation_id == notes)
+                           .order_by(AiInvocation.started_at)).first()
+    assert first is not None and SUBJECT.calls == [first]
 
 
 def test_ask_first_waits_and_resume_goes_on(notes):

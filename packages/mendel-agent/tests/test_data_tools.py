@@ -69,3 +69,27 @@ def test_read_data_names_the_references_by_kind(clean, client, root):
     got = read_data(ctx, Nothing())
     assert got.references == ["genome.fasta"]
     assert str(root) not in got.model_dump_json()
+
+
+def test_a_fact_the_ai_sets_names_the_model_call_that_set_it(clean, client):
+    """Keys and one source: the observation an AI choice writes keeps the model call's id, so a
+    reviewer can open what the model was sent and said."""
+    from datetime import UTC, datetime
+
+    import sqlalchemy as sa
+    from mendel_agent.change import FactArgs, set_fact
+    from mendel_api.db import session_scope
+    from mendel_api.models import AiInvocation, PipelineObservation
+
+    d = draft(client)
+    with session_scope() as db:
+        db.add(AiInvocation(id="inv-fact", agent="builder", purpose="agent", model="m",
+                            prompt_id="p", prompt_digest="d", state="succeeded",
+                            started_at=datetime.now(UTC)))
+    ctx = ToolContext(draft_id=d, session_id=None, who="builder-agent", expected_revision=0,
+                      call=lambda: "inv-fact")
+    set_fact(ctx, FactArgs(subject="read_length", value=151, because="the person said 151"))
+    with session_scope() as db:
+        made = db.scalar(sa.select(PipelineObservation.invocation_id).where(
+            PipelineObservation.draft_id == d, PipelineObservation.subject == "read_length"))
+    assert made == "inv-fact"

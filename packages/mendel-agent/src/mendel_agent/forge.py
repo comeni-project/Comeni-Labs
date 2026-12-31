@@ -12,8 +12,8 @@ module files and diffs, the proposal's own items, the engine's checks. No lab da
 
 import contextlib
 import json
-from collections.abc import Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from comeni_ai.agent.describe import AgentDescription
@@ -67,6 +67,8 @@ WHO = "forge-agent"
 class ForgeContext:
     proposal_id: str
     who: str
+    call: Callable[[], str | None] = field(default=lambda: None, compare=False, repr=False)
+    """The model call that asked for the tool running now, when a model did (`Subject`)."""
 
 
 class _Input(BaseModel):
@@ -248,7 +250,8 @@ def propose_items(ctx: ForgeContext, given: ProposeItems) -> DraftView:
             move = Move.REVISE if existing else Move.DRAFT
             current, more = current.change(ref, Command(
                 move=move, actor=Actor.AI, item=item.key, value=item.value,
-                because=item.because, expected=existing.current.n if existing else None))
+                because=item.because, expected=existing.current.n if existing else None,
+                invocation=ctx.call()))
             events += more
         return current, events
 
@@ -401,8 +404,8 @@ class ProposalSubject:
         with session_scope() as db:
             return db.get(ForgeProposal, self.proposal_id).row_version
 
-    def tool_context(self, who: str) -> ForgeContext:
-        return ForgeContext(proposal_id=self.proposal_id, who=who)
+    def tool_context(self, who: str, call) -> ForgeContext:
+        return ForgeContext(proposal_id=self.proposal_id, who=who, call=call)
 
     def annotate(self):
         def note(name: str, arguments: dict, result) -> dict:

@@ -31,14 +31,15 @@ def retracts_something(draft_id: str, change: DecisionChange) -> bool:
     return handler(change.kind).retracts(draft_id, change)
 
 
-def apply(draft_id: str, change: DecisionChange, *, who: str) -> bool:
+def apply(draft_id: str, change: DecisionChange, *, who: str,
+          invocation: str | None = None) -> bool:
     """Write one change; whether the decisions moved. Retracting what is not there is no
-    change (Review Focus 5 of plan A)."""
+    change (Review Focus 5 of plan A). `invocation`: the model call that made it, if one did."""
     before = _revision(draft_id)
     said = {"who": who, "actor_kind": ActorKind(change.actor)}
     heard = {"heard": change.heard, "heard_seq": change.heard_seq}
     if not handler(change.kind).apply(draft_id, change, registry.stack(), said=said, heard=heard,
-                                      who=who):
+                                      who=who, invocation=invocation):
         return False
     return _revision(draft_id) != before
 

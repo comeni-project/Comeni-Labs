@@ -11,6 +11,7 @@ from fakeredis import FakeRedis
 from mendel_agent import conversation, forge
 from mendel_agent import forge_drafting as drafting
 from mendel_api.db import session_scope
+from mendel_api.models import AiInvocation
 from mendel_api.services import agent_record as record
 from mendel_api.services import catalogue
 from mendel_api.services.forge import proposals, store
@@ -59,6 +60,10 @@ def test_a_drafting_turn_proposes_as_the_ai_and_leaves_it_for_a_person(opened):
     assert (item.status, item.current.actor, item.current.because) == (
         Status.PROPOSED, Actor.AI, "STAR needs no rule of its own")
     assert proposal.state is State.REVIEWING
+    with session_scope() as db:  # the AI's revision names the model call that asked for it
+        asked = db.scalars(sa.select(AiInvocation)
+                           .where(AiInvocation.conversation_id == talk)).all()
+    assert item.current.invocation == next(i.id for i in asked if "propose_items" in i.response)
     results = [e for e in record.events(talk) if e["kind"] == "tool_result"]
     assert [r["name"] for r in results] == ["read_module", "propose_items"]
     assert all(r["ok"] for r in results)

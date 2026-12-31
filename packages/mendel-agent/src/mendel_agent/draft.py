@@ -37,9 +37,9 @@ class DraftSubject:
     def revision(self) -> int:
         return decisions.revision(self.draft_id)
 
-    def tool_context(self, who: str) -> ToolContext:
+    def tool_context(self, who: str, call) -> ToolContext:
         return ToolContext(draft_id=self.draft_id, session_id=self.session_id, who=who,
-                           expected_revision=decisions.revision(self.draft_id))
+                           expected_revision=decisions.revision(self.draft_id), call=call)
 
     def annotate(self):
         from mendel_agent.builder import annotator
