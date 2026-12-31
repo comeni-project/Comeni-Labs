@@ -79,3 +79,18 @@ def test_a_launch_whose_worker_is_here_or_unknown_is_left_alone(session, a_run, 
     worker._beat_every_run(later, present=None)  # Redis could not say: nothing is ended on a guess
     session.expire_all()
     assert repository.run(session, a_run.lab_id, a_run.id).phase == "launching"
+
+
+def test_a_run_on_a_place_since_removed_is_claimed_and_ends_saying_why(session, tmp_path,
+                                                                       monkeypatch):
+    """It never waits: claimed like any other, its launch finds no such place and ends the run."""
+    from wiener_api.settings import settings
+
+    monkeypatch.setattr(settings, "work_root", tmp_path / "work")
+    monkeypatch.setattr(settings, "artifact_root", tmp_path / "artifacts")
+    orphan = _queued(session, 3, runner="lab-aws", executor="awsbatch")
+    run = launcher.claim_next()
+    assert run is not None and run.id == orphan.id
+    assert launcher.launch_claimed(run) is False
+    session.expire_all()
+    assert repository.run(session, orphan.lab_id, orphan.id).phase == "failed"
