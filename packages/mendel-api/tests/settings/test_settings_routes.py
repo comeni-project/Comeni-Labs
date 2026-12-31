@@ -11,16 +11,16 @@ HELP = "How the build walks you through its steps, one at a time or all at once.
 PACING = Setting.choice(
     key="building.pacing",
     label="Pacing",
-    help=HELP,
+    description=HELP,
     options=[("together", "Together"), ("ask", "Ask")],
     default="ask",
     env="COMENI_BUILD_PACING",
 )
-KEY = Setting.secret(key="models.key", label="Key", help=HELP)
+KEY = Setting.secret(key="models.key", label="Key", description=HELP)
 LEVEL = Setting.choice(
     key="building.level",
     label="Level",
-    help=HELP,
+    description=HELP,
     default="zero",
     options=[("zero", "Zero"), ("sealed", "Sealed")],
     designed={"sealed": "designed (issue 71)"},

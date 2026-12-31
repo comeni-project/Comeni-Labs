@@ -10,7 +10,7 @@ const HELP = "How the build walks you through its steps, one at a time.";
 function entry(over: Record<string, unknown> = {}, shown: Record<string, unknown> = {}): Entry {
   return {
     setting: {
-      key: "building.pacing", label: "Pacing", help: HELP, kind: "choice", default: "ask",
+      key: "building.pacing", label: "Pacing", description: HELP, kind: "choice", default: "ask",
       env: null, options: [{ value: "together", label: "Together" }, { value: "ask", label: "Ask" }],
       minimum: null, maximum: null, unavailable: null, where: "installation", ...over,
     },

@@ -8,7 +8,7 @@ import type { Entry } from "./usePreferences";
 
 const HELP = "Where models are reached, from this machine or a provider.";
 const field = (key: string, kind: string, extra = {}) => ({
-  key, label: key.split(".")[1], help: HELP, kind, default: kind === "secret" ? null : "",
+  key, label: key.split(".")[1], description: HELP, kind, default: kind === "secret" ? null : "",
   env: null, options: [], minimum: null, maximum: null, unavailable: null, where: "installation",
   fields: [], item_name: "name", from_env: null, actions: [], of: null, ...extra,
 });

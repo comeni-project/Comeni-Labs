@@ -2030,8 +2030,10 @@ export interface components {
             key: string;
             /** Label */
             label: string;
-            /** Help */
-            help: string;
+            /** Description */
+            description: string;
+            /** Consequence */
+            consequence?: string | null;
             kind: components["schemas"]["comeni_core__settings__declare__Kind"];
             default?: components["schemas"]["JsonValue"];
             /** Env */

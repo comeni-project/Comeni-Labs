@@ -96,7 +96,25 @@ see it against their running install), then Settings, whose tasks change the API
 Each task opens by reading its issue, the V3 board region and the code it touches, then writes its
 steps here (test names, files, signatures) before any code, and ticks them as they land.
 
-- [ ] Task 4 (#694): catalogue `description` and `consequence` per setting; plain wording; served.
+- [x] Task 4 (#694): catalogue `description` and `consequence` per setting; plain wording; served.
+  **Files:** `packages/comeni-core/src/comeni_core/settings/declare.py` (`Setting`), `catalogue.py`,
+  tests `packages/comeni-core/tests/test_settings_catalogue.py` and its golden
+  `golden/settings-menu.json`, the other comeni-core settings tests, `mendel-api` settings route
+  tests, `tests/guards/test_settings_secrets.py`; `make client`; frontend `SettingRow.tsx`,
+  `Help.tsx`, `Runners.tsx`, `ConnectionSetup.tsx` and their tests.
+  **Interfaces:** `Setting.help` is replaced by `Setting.description: str` (one plain line, 20–200
+  characters, no line breaks) and `Setting.consequence: str | None` (what changing it does, the
+  hover card's *If you change it*). Served as `description` and `consequence`.
+  - [x] Test `test_every_changeable_setting_says_what_changing_it_does`: every top-level setting
+    that is not read-only declares a consequence; `test_descriptions_are_one_plain_line`: every
+    description, fields included, is 20–200 characters with no newline. Watch both fail.
+  - [x] Rename the field (a replacement deletes what it replaces); rewrite every label,
+    description and consequence in plain words, from board V3 where it has them.
+  - [x] Regenerate the golden menu; read its diff as the wording review.
+  - [x] `make client`; the page shows `description` under the label and passes `consequence` to
+    `Help` (the hover card itself is Task 7).
+  - [x] comeni-core (747) and the settings route tests; `npx vitest run` (767), `npx tsc -b`; commit.
+    The secrets guard needs the test database: it runs with the batch's full `make check`.
 - [ ] Task 5 (#695): a declared control kind per setting; one frontend registry; status only when
   changed or locked.
 - [ ] Task 6 (#696): sections own title, intro, icon and order in the catalogue (the frontend's

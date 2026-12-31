@@ -54,9 +54,6 @@ const TONE: Record<string, string> = {
   environment: "text-ink-2 bg-surface border-line-2",
 };
 
-/** The first sentence of the help, shown under an inline row's label; the ⓘ holds the rest. */
-const hintOf = (help: string) => help.split(/(?<=\.)\s+/)[0];
-
 function Row({
   entry, onWrite, refusal, menu, value = entry.shown.value, badge,
 }: Props & { value?: unknown; badge?: string }) {
@@ -87,13 +84,14 @@ function Row({
           >
             {setting.label}
           </label>
-          <Help label={setting.label} help={setting.help} reason={reason?.says} locked={shown.locked} />
+          <Help label={setting.label} description={setting.description} consequence={setting.consequence}
+                reason={reason?.says} locked={shown.locked} />
           {shown.locked && !designed && (
             <span className="text-ink-3 inline-flex"><LockIcon label="Locked" /></span>
           )}
           {designed && <Badge dashed>Not built</Badge>}
           {inline && (
-            <span className="basis-full text-secondary text-ink-3">{hintOf(setting.help)}</span>
+            <span className="basis-full text-secondary text-ink-3">{setting.description}</span>
           )}
         </div>
         {inline ? (

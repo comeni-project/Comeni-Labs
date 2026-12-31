@@ -22,11 +22,33 @@ def test_the_catalogue_is_not_empty():
     assert CATALOGUE.settings(), "no setting is declared — every test below would pass on nothing"
 
 
-def test_every_setting_has_help_and_a_legal_default():
+def test_every_setting_has_a_legal_default():
     for setting in CATALOGUE.settings():
-        assert len(setting.help) >= 20, setting.key
         if setting.kind not in (Kind.SECRET, Kind.READONLY):
             assert setting.check(setting.default) == setting.default
+
+
+def _with_fields(settings):
+    for setting in settings:
+        yield setting
+        yield from setting.fields
+
+
+def test_descriptions_are_one_plain_line():
+    """The page shows a description under each label (#694): one line, never a paragraph."""
+    described = list(_with_fields(CATALOGUE.settings()))
+    assert len(described) > 40
+    for setting in described:
+        assert 20 <= len(setting.description) <= 200, (setting.key, len(setting.description))
+        assert "\n" not in setting.description, setting.key
+
+
+def test_every_changeable_setting_says_what_changing_it_does():
+    """The (?) card's *If you change it* (#694, #697) is declared, never improvised by the page."""
+    changeable = [s for s in CATALOGUE.settings() if s.kind is not Kind.READONLY]
+    assert changeable
+    missing = [s.key for s in changeable if not s.consequence]
+    assert missing == []
 
 
 def test_every_locked_setting_says_why_with_and_without_env():
@@ -37,7 +59,7 @@ def test_every_locked_setting_says_why_with_and_without_env():
 
 
 def test_the_served_menu_matches_the_golden_file():
-    """A renamed key or reworded help shows up as a reviewable diff. Regenerate with
+    """A renamed key or reworded description shows up as a reviewable diff. Regenerate with
     SETTINGS_GOLDEN=update, and READ the diff before committing it."""
     produced = Installation(CATALOGUE, Empty(), {}).menu().model_dump_json(indent=2) + "\n"
     if os.environ.get("SETTINGS_GOLDEN") == "update":
@@ -77,7 +99,7 @@ def test_a_default_cannot_be_a_designed_option():
 
     with pytest.raises(ValueError, match="must be built"):
         Setting.choice(
-            key="x.y", label="Y", help="Which of two things this setting picks.", default="b",
+            key="x.y", label="Y", description="Which of two things this setting picks.", default="b",
             options=[("a", "A"), ("b", "B")], designed={"b": "issue 1"},
         )
 

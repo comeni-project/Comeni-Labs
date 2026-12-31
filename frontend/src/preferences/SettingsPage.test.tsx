@@ -9,7 +9,7 @@ import { routes } from "../app/router";
 const HELP = "A setting this page has never seen. Served by a newer API than it.";
 
 const setting = (key: string, kind: string, extra: Record<string, unknown> = {}) => ({
-  key, label: key.split(".")[1], help: HELP, kind, default: null, env: null, options: [],
+  key, label: key.split(".")[1], description: HELP, kind, default: null, env: null, options: [],
   minimum: null, maximum: null, unavailable: null, where: "installation", fields: [],
   item_name: "name", from_env: null, actions: [], of: null, ...extra,
 });

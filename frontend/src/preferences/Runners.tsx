@@ -24,7 +24,7 @@ export type Spec = {
   listPath: string; queryKey: string; checkPath: (name: string) => string; checkUnsavedPath: string;
   items: (page: unknown) => { items: Item[]; unusable: { name: string; why: string[] }[] };
 };
-type Field = { key: string; label: string; help: string; kind: string; default?: unknown;
+type Field = { key: string; label: string; description: string; kind: string; default?: unknown;
                options?: { value: string; label: string }[] };
 type Stored = { [field: string]: unknown };
 type Secret = { set?: boolean; last4?: string | null };
@@ -245,7 +245,7 @@ function ItemForm({ spec, fields, initial, taken, onCancel, onSave }: {
     const id = `runner-${name}`;
     const stored = initial?.[name] as Secret | undefined;
     const label = <label htmlFor={id} className="text-[13px] font-semibold text-ink-2">{f.label}</label>;
-    const help = <span id={`${id}-help`} className="text-[12px] text-ink-3">{f.help}</span>;
+    const help = <span id={`${id}-help`} className="text-[12px] text-ink-3">{f.description}</span>;
     if (f.kind === "secret" && stored?.set && !replacing[name]) {
       return (
         <div key={name} className={`flex flex-col gap-[6px] ${spec.multiline.has(name) ? "sm:col-span-2" : ""}`}>

@@ -6176,8 +6176,10 @@ export interface components {
             key: string;
             /** Label */
             label: string;
-            /** Help */
-            help: string;
+            /** Description */
+            description: string;
+            /** Consequence */
+            consequence?: string | null;
             kind: components["schemas"]["Kind"];
             default?: components["schemas"]["JsonValue"];
             /** Env */

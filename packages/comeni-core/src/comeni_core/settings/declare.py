@@ -22,8 +22,10 @@ def _is_key(key: str) -> bool:
         part and part[0] in LOWER and set(part) <= LOWER | DIGITS | {"_"} for part in parts
     )
 
-HELP_FLOOR = 20
+DESCRIPTION_FLOOR = 20
 """Shorter than this is a label repeated, not an explanation."""
+DESCRIPTION_CEILING = 200
+"""Longer than this is a paragraph; the page shows one line under each label (#694)."""
 
 TRUE = frozenset({"1", "true", "yes", "on"})
 FALSE = frozenset({"0", "false", "no", "off"})
@@ -110,8 +112,11 @@ class Setting(BaseModel):
 
     key: str
     label: str
-    help: str
-    """User-facing explanation of the setting and the effect of changing it."""
+    description: str
+    """What the setting is, in one plain line, shown under its label."""
+    consequence: str | None = None
+    """What changing it does: the (?) card's *If you change it* (#694, #697). Every changeable
+    top-level setting declares one (`test_settings_catalogue`)."""
     kind: Kind
     default: JsonValue = None
     env: str | None = None
@@ -144,12 +149,16 @@ class Setting(BaseModel):
             raise ValueError(f"key {key!r} must be dotted and lower case, as `section.name`")
         return key
 
-    @field_validator("help")
+    @field_validator("description")
     @classmethod
-    def _help(cls, text: str) -> str:
-        if len(text.strip()) < HELP_FLOOR:
-            raise ValueError(f"help must say what the setting is, in {HELP_FLOOR}+ characters")
-        return text.strip()
+    def _description(cls, text: str) -> str:
+        text = " ".join(text.split())
+        if len(text) < DESCRIPTION_FLOOR:
+            raise ValueError(f"a description says what the setting is, in {DESCRIPTION_FLOOR}+ characters")
+        if len(text) > DESCRIPTION_CEILING:
+            raise ValueError(f"a description is one line: {DESCRIPTION_CEILING} characters at most; "
+                             "what changing it does goes in `consequence`")
+        return text
 
     @model_validator(mode="after")
     def _coherent(self) -> "Setting":

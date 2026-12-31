@@ -29,24 +29,24 @@ import { COMMON, Runners } from "./Runners";
 
 const KINDS = recorded.runners;
 
-const text = (key: string, label: string, help = `${label} help text here.`) => ({ key: `runner.${key}`, label, help, kind: "text" });
+const text = (key: string, label: string, description = `${label} description here.`) => ({ key: `runner.${key}`, label, description, kind: "text" });
 const FIELDS = [
   text("name", "Name"), text("label", "Label"),
-  { key: "runner.kind", label: "Kind", help: "Which service runs the steps.", kind: "choice", default: "awsbatch",
+  { key: "runner.kind", label: "Kind", description: "Which service runs the steps.", kind: "choice", default: "awsbatch",
     options: [{ value: "awsbatch", label: "AWS Batch" }, { value: "azurebatch", label: "Azure Batch" }, { value: "ssh", label: "SSH" }] },
   text("region", "Region", "AWS: the region, e.g. eu-west-1."), text("queue", "Job queue"), text("bucket", "Bucket"),
   text("prefix", "Prefix"), text("cli_path", "AWS CLI path"), text("access_key_id", "Access key id"),
-  { key: "runner.secret_access_key", label: "Secret access key", help: "AWS: stored sealed.", kind: "secret" },
+  { key: "runner.secret_access_key", label: "Secret access key", description: "AWS: stored sealed.", kind: "secret" },
   text("location", "Location"), text("batch_account", "Batch account"),
-  { key: "runner.batch_account_key", label: "Batch account key", help: "Azure: stored sealed.", kind: "secret" },
+  { key: "runner.batch_account_key", label: "Batch account key", description: "Azure: stored sealed.", kind: "secret" },
   text("storage_account", "Storage account"),
-  { key: "runner.storage_account_key", label: "Storage account key", help: "Azure: stored sealed.", kind: "secret" },
+  { key: "runner.storage_account_key", label: "Storage account key", description: "Azure: stored sealed.", kind: "secret" },
   text("container", "Container"), text("host", "Host"),
-  { key: "runner.port", label: "Port", help: "SSH: the port sshd listens on.", kind: "number", default: 22 },
+  { key: "runner.port", label: "Port", description: "SSH: the port sshd listens on.", kind: "number", default: 22 },
   text("user", "User"), text("host_key", "Host key"),
-  { key: "runner.private_key", label: "Private key", help: "SSH: stored sealed; never touches disk.", kind: "secret" },
+  { key: "runner.private_key", label: "Private key", description: "SSH: stored sealed; never touches disk.", kind: "secret" },
   text("remote_root", "Folder on the host"),
-  { key: "runner.scheduler", label: "Scheduler", help: "SSH: what runs each step there.", kind: "choice", default: "slurm",
+  { key: "runner.scheduler", label: "Scheduler", description: "SSH: what runs each step there.", kind: "choice", default: "slurm",
     options: [{ value: "slurm", label: "Slurm" }, { value: "local", label: "None" }] },
   text("shared_here", "Shared folder here"), text("shared_there", "Same folder on the cluster"),
 ];

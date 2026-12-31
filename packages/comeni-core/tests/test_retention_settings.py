@@ -39,8 +39,8 @@ def test_each_choice_says_its_limit_in_words():
 
 def test_each_limit_says_what_goes_and_what_stays():
     for key in DEFAULTS:
-        help_text = _settings()[key].help
-        assert help_text and ("stay" in help_text or "deleted" in help_text), key
+        then = _settings()[key].consequence
+        assert then and ("kept" in then or "deleted" in then), key
 
 
 def test_days_reads_a_choice():

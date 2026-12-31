@@ -11,7 +11,8 @@
           "setting": {
             "key": "appearance.theme",
             "label": "Theme",
-            "help": "Light or dark. Kept by this browser, so another browser or another person keeps their own. Match the system follows your operating system's setting.",
+            "description": "Light, dark, or the same as your computer. This browser only.",
+            "consequence": "only this browser changes; another browser or another person keeps their own.",
             "kind": "choice",
             "default": "system",
             "env": null,
@@ -65,24 +66,25 @@
           "setting": {
             "key": "building.pacing",
             "label": "Pacing",
-            "help": "How the build walks you through its steps: together, step by step, or set up at once and stopping only where it needs you. Ask me every time asks at the start of each build.",
+            "description": "How often the assistant stops to ask you something while it builds.",
+            "consequence": "this changes how often you are asked, not what gets built. Every choice is still recorded, and you can review it later.",
             "kind": "choice",
             "default": "ask",
             "env": "COMENI_BUILD_PACING",
             "options": [
               {
                 "value": "together",
-                "label": "Go through it together",
+                "label": "Step by step",
                 "designed": null
               },
               {
                 "value": "stop_where_needed",
-                "label": "Set it up, stop only where you need me",
+                "label": "Only when needed",
                 "designed": null
               },
               {
                 "value": "ask",
-                "label": "Ask me every time",
+                "label": "Ask each time",
                 "designed": null
               }
             ],
@@ -110,7 +112,8 @@
           "setting": {
             "key": "building.explain",
             "label": "Explain each question",
-            "help": "Under each question about your data: what it is, where it usually comes from, and why this analysis needs it. Kept by this browser. Each explanation can still be opened or folded on its own.",
+            "description": "A short explanation under each question about your data: what it means and why it is needed. This browser only.",
+            "consequence": "each explanation can still be opened or folded on its own.",
             "kind": "choice",
             "default": "open",
             "env": null,
@@ -149,20 +152,21 @@
         {
           "setting": {
             "key": "building.tier4",
-            "label": "Choices no rule settles",
-            "help": "What happens at a tier-4 choice, where no rule decides. In the consultant build it always stops for you; letting a model propose the answer, always flagged as a model's, is designed.",
+            "label": "Choices no rule decides",
+            "description": "For now Comeni always asks you. Letting the AI suggest an answer, clearly marked as its suggestion, is planned.",
+            "consequence": "nothing yet: this setting cannot be changed until the AI may suggest answers.",
             "kind": "choice",
             "default": "stop",
             "env": "COMENI_BUILD_TIER4",
             "options": [
               {
                 "value": "stop",
-                "label": "Always stop for me",
+                "label": "Always ask me",
                 "designed": null
               },
               {
                 "value": "model",
-                "label": "Let a model answer, flagged",
+                "label": "Let the AI suggest, marked",
                 "designed": null
               }
             ],
@@ -170,8 +174,8 @@
             "maximum": null,
             "unavailable": {
               "kind": "designed",
-              "where": "letting a model answer comes after the consultant build",
-              "says": "Designed, not built yet: letting a model answer comes after the consultant build."
+              "where": "letting the AI suggest answers comes later",
+              "says": "Designed, not built yet: letting the AI suggest answers comes later."
             },
             "where": "installation",
             "fields": [],
@@ -187,8 +191,8 @@
             "locked": true,
             "reason": {
               "kind": "designed",
-              "where": "letting a model answer comes after the consultant build",
-              "says": "Designed, not built yet: letting a model answer comes after the consultant build."
+              "where": "letting the AI suggest answers comes later",
+              "says": "Designed, not built yet: letting the AI suggest answers comes later."
             },
             "set": null,
             "last4": null
@@ -199,7 +203,7 @@
     {
       "key": "models",
       "title": "Models",
-      "lede": "Where models are reached, and which one answers each part of the conversation.",
+      "lede": "The AI models Comeni uses, and where your text is sent.",
       "order": 3,
       "served_by": "mendel",
       "entries": [
@@ -207,7 +211,8 @@
           "setting": {
             "key": "models.connections",
             "label": "Connections",
-            "help": "Where models are reached: a model server on this machine or your network, or a provider with a key. Add one, test it, then choose a model for each purpose below.",
+            "description": "How Comeni reaches an AI model: one on this computer (like Ollama), a company's API with your key, or your ChatGPT subscription.",
+            "consequence": "anything using a removed connection stops working until you pick another model.",
             "kind": "collection",
             "default": [],
             "env": null,
@@ -220,7 +225,8 @@
               {
                 "key": "connection.provider",
                 "label": "Provider",
-                "help": "The provider used for setup, model discovery, and authentication.",
+                "description": "The provider used for setup, model discovery, and authentication.",
+                "consequence": null,
                 "kind": "choice",
                 "default": "custom",
                 "env": null,
@@ -280,7 +286,8 @@
               {
                 "key": "connection.name",
                 "label": "Name",
-                "help": "What this connection is called here, e.g. Local Ollama.",
+                "description": "What this connection is called here, e.g. Local Ollama.",
+                "consequence": null,
                 "kind": "text",
                 "default": "",
                 "env": null,
@@ -299,7 +306,8 @@
               {
                 "key": "connection.server",
                 "label": "Server",
-                "help": "What answers at the endpoint. It decides how model ids are written.",
+                "description": "What answers at the endpoint. It decides how model ids are written.",
+                "consequence": null,
                 "kind": "choice",
                 "default": "ollama",
                 "env": null,
@@ -334,7 +342,8 @@
               {
                 "key": "connection.endpoint",
                 "label": "Endpoint",
-                "help": "The server's address, e.g. http://ollama:11434. Empty for a hosted provider.",
+                "description": "The server's address, e.g. http://ollama:11434. Empty for a hosted provider.",
+                "consequence": null,
                 "kind": "text",
                 "default": "",
                 "env": null,
@@ -353,7 +362,8 @@
               {
                 "key": "connection.key",
                 "label": "Key",
-                "help": "The provider's API key. Stored sealed; shown only as its last four characters.",
+                "description": "The provider's API key. Stored sealed; shown only as its last four characters.",
+                "consequence": null,
                 "kind": "secret",
                 "default": null,
                 "env": null,
@@ -406,7 +416,8 @@
           "setting": {
             "key": "models.default",
             "label": "Default model",
-            "help": "The model every purpose uses unless it names its own. Choose it here; an install set up with COMENI_AI_MODEL shows that model through its own connection.",
+            "description": "The model Comeni uses for every task, unless you pick another one for that task.",
+            "consequence": "your text is sent to wherever the model runs. A model on this computer keeps it here; an online service such as OpenAI receives it.",
             "kind": "model",
             "default": null,
             "env": "COMENI_AI_MODEL",
@@ -434,8 +445,9 @@
         {
           "setting": {
             "key": "models.want",
-            "label": "Understanding what you want",
-            "help": "Reads what you asked for and picks what it should produce. The call most worth a strong model.",
+            "label": "Understanding your request",
+            "description": "Works out what you are asking for. The task most worth a strong model.",
+            "consequence": "what this task sends goes to wherever the model you pick runs.",
             "kind": "model",
             "default": null,
             "env": "COMENI_AI_MODEL_WANT",
@@ -463,8 +475,9 @@
         {
           "setting": {
             "key": "models.talk",
-            "label": "Talking with you",
-            "help": "Phrases the questions the build asks you and reads your replies. A small model is enough.",
+            "label": "Asking you questions",
+            "description": "Writes the questions the assistant asks and reads your answers. A small model is enough.",
+            "consequence": "what this task sends goes to wherever the model you pick runs.",
             "kind": "model",
             "default": null,
             "env": "COMENI_AI_MODEL_TALK",
@@ -492,8 +505,9 @@
         {
           "setting": {
             "key": "models.tier4",
-            "label": "Choosing where the rules cannot",
-            "help": "Proposes an answer to a choice no rule settles (tier 4). Always shown to you as a model's.",
+            "label": "Suggesting answers",
+            "description": "Suggests an answer when no rule decides, always marked for you to check.",
+            "consequence": "what this task sends goes to wherever the model you pick runs.",
             "kind": "model",
             "default": null,
             "env": "COMENI_AI_MODEL_TIER4",
@@ -521,8 +535,9 @@
         {
           "setting": {
             "key": "models.readback",
-            "label": "Reading the plan back",
-            "help": "Says back, in a sentence, what the pipeline will do, so you can check it was understood.",
+            "label": "Summarising the pipeline",
+            "description": "Describes in one sentence what the pipeline will do, so you can check it was understood.",
+            "consequence": "what this task sends goes to wherever the model you pick runs.",
             "kind": "model",
             "default": null,
             "env": "COMENI_AI_MODEL_READBACK",
@@ -550,8 +565,9 @@
         {
           "setting": {
             "key": "models.forge",
-            "label": "Adapting tools",
-            "help": "Drafts a new tool's contract in the registry's workshop, for a person to review.",
+            "label": "Adding new tools",
+            "description": "Drafts the description of a new tool for someone to review.",
+            "consequence": "what this task sends goes to wherever the model you pick runs.",
             "kind": "model",
             "default": null,
             "env": "COMENI_AI_MODEL_FORGE",
@@ -579,8 +595,9 @@
         {
           "setting": {
             "key": "models.forge_review",
-            "label": "Reviewing tool drafts",
-            "help": "Comments on each drafted item for you to check. Off unless a model is chosen here.",
+            "label": "Reviewing new tools",
+            "description": "Comments on each drafted tool for you to check. Off until you pick a model for it.",
+            "consequence": "picking a model turns it on; what it reads goes to wherever that model runs.",
             "kind": "model",
             "default": null,
             "env": "COMENI_AI_MODEL_FORGE_REVIEW",
@@ -617,8 +634,9 @@
         {
           "setting": {
             "key": "privacy.where",
-            "label": "Where each purpose goes",
-            "help": "For each purpose, whether what it sends stays on this machine or your network, or goes to a provider. Worked out from the connection each purpose uses.",
+            "label": "Where each task's text goes",
+            "description": "For each task, whether its text stays on this computer or goes to an online service.",
+            "consequence": null,
             "kind": "readonly",
             "default": null,
             "env": null,
@@ -627,8 +645,8 @@
             "maximum": null,
             "unavailable": {
               "kind": "read_only_here",
-              "why": "worked out from Settings → Models",
-              "says": "Shown here, set elsewhere: worked out from Settings → Models."
+              "why": "worked out from the model each task uses",
+              "says": "Shown here, set elsewhere: worked out from the model each task uses."
             },
             "where": "installation",
             "fields": [],
@@ -644,8 +662,8 @@
             "locked": true,
             "reason": {
               "kind": "read_only_here",
-              "why": "worked out from Settings → Models",
-              "says": "Shown here, set elsewhere: worked out from Settings → Models."
+              "why": "worked out from the model each task uses",
+              "says": "Shown here, set elsewhere: worked out from the model each task uses."
             },
             "set": null,
             "last4": null
@@ -655,16 +673,17 @@
     },
     {
       "key": "retention",
-      "title": "Data retention",
-      "lede": "How long this installation keeps what it stores while you build. Anything not listed is kept until you delete it.",
+      "title": "Data storage",
+      "lede": "How long Comeni keeps each kind of file before deleting it. Anything not listed is kept until you delete it.",
       "order": 5,
       "served_by": "mendel",
       "entries": [
         {
           "setting": {
             "key": "retention.model_replies_days",
-            "label": "Model replies",
-            "help": "The text a model sent back, including anything it quoted from a sample it read, is cleared after this long. The record that the call happened, and every decision, stay.",
+            "label": "AI responses",
+            "description": "The text an AI model sent back. It can include parts of sample files it read.",
+            "consequence": "responses are deleted after this time. Your decisions and the log of each request are kept, so you can still see how a pipeline was built.",
             "kind": "choice",
             "default": "30",
             "env": "COMENI_RETENTION_MODEL_REPLIES_DAYS",
@@ -723,8 +742,9 @@
         {
           "setting": {
             "key": "retention.drafts_days",
-            "label": "Drafts and conversations",
-            "help": "A pipeline nobody has changed for this long is deleted, with its conversation, its decisions and its gate results. Its runs stay: they are kept under Data retention: runs.",
+            "label": "Unfinished pipelines",
+            "description": "Pipelines you started, with their chat history and the checks they ran.",
+            "consequence": "a pipeline nobody has opened for this long is deleted with its chat. Its runs are kept.",
             "kind": "choice",
             "default": "keep",
             "env": "COMENI_RETENTION_DRAFTS_DAYS",
@@ -792,8 +812,9 @@
         {
           "setting": {
             "key": "registry.release",
-            "label": "Registry release",
-            "help": "Which release of the registry to build with: latest, or a version such as v0.5.0 to stay on it. A pinned installation never moves; latest moves when a newer release loads.",
+            "label": "Registry version",
+            "description": "The version of the registry, the library of tools new pipelines are built from: latest, or one such as v0.5.0.",
+            "consequence": "if you stop updating, new pipelines are built the same way until you update again. Pipelines you already built keep the version they were made with.",
             "kind": "text",
             "default": "latest",
             "env": "MENDEL_REGISTRY_RELEASE",
@@ -822,7 +843,8 @@
           "setting": {
             "key": "registry.release_in_use",
             "label": "Release in use",
-            "help": "What this installation is built with now, and why, if it is not what was asked for.",
+            "description": "What this installation is built with now, and why, if it is not what was asked for.",
+            "consequence": null,
             "kind": "readonly",
             "default": null,
             "env": null,
@@ -859,7 +881,8 @@
           "setting": {
             "key": "registry.root",
             "label": "Registry",
-            "help": "The folder the tools and types are read from, set when Comeni was installed.",
+            "description": "The folder the tools and types are read from, set when Comeni was installed.",
+            "consequence": null,
             "kind": "readonly",
             "default": null,
             "env": null,
@@ -896,7 +919,8 @@
           "setting": {
             "key": "registry.layers",
             "label": "Layers",
-            "help": "Each layer stacked on the registry, in order. A later layer can replace an earlier one's tool.",
+            "description": "Each layer stacked on the registry, in order. A later layer can replace an earlier one's tool.",
+            "consequence": null,
             "kind": "readonly",
             "default": null,
             "env": null,
@@ -933,7 +957,8 @@
           "setting": {
             "key": "registry.github",
             "label": "GitHub token",
-            "help": "Lets the forge open pull requests and publish releases on the registry. Set or not.",
+            "description": "Lets the forge open pull requests and publish releases on the registry. Set or not.",
+            "consequence": null,
             "kind": "readonly",
             "default": null,
             "env": null,
@@ -970,7 +995,8 @@
           "setting": {
             "key": "registry.reference_downloads",
             "label": "Download standard references",
-            "help": "Lets References download a standard genome and its annotation, such as human GRCh38 from Ensembl, once for every analysis on this machine. Each file comes from the address the registry pins and is used only if its checksum matches. Nothing about your data is sent. Off, Comeni makes no such request.",
+            "description": "Let Comeni download common reference genomes, such as human GRCh38 from Ensembl. Each is downloaded once and shared by all your analyses.",
+            "consequence": "on, each file comes from the address the tool library names and is used only if its checksum matches; nothing about your data is sent. Off, Comeni makes no such request.",
             "kind": "toggle",
             "default": false,
             "env": "COMENI_REFERENCE_DOWNLOADS",
@@ -1008,7 +1034,8 @@
           "setting": {
             "key": "system.author",
             "label": "Your name",
-            "help": "Written beside what is done here: a pipeline started, an answer given, a tool approved. Attribution, not an account: everyone using this installation is recorded under it. Empty uses the name git knows, if it knows one.",
+            "description": "Written beside what is done here: a pipeline started, an answer given, a tool approved.",
+            "consequence": "new records carry the new name; earlier ones keep theirs. Everyone using this install is recorded under it. Empty uses the name git knows, if any.",
             "kind": "text",
             "default": "",
             "env": "COMENI_AUTHOR",
@@ -1037,7 +1064,8 @@
           "setting": {
             "key": "system.versions",
             "label": "Versions",
-            "help": "The version of each part of this installation.",
+            "description": "The version of each part of this installation.",
+            "consequence": null,
             "kind": "readonly",
             "default": null,
             "env": null,
@@ -1074,7 +1102,8 @@
           "setting": {
             "key": "system.database",
             "label": "Database",
-            "help": "Whether Mendel's database answers.",
+            "description": "Whether Mendel's database answers.",
+            "consequence": null,
             "kind": "readonly",
             "default": null,
             "env": null,
@@ -1111,7 +1140,8 @@
           "setting": {
             "key": "system.redis",
             "label": "Job queue",
-            "help": "Whether the queue that runs model jobs answers.",
+            "description": "Whether the queue that runs model jobs answers.",
+            "consequence": null,
             "kind": "readonly",
             "default": null,
             "env": null,
@@ -1148,7 +1178,8 @@
           "setting": {
             "key": "system.model",
             "label": "Default model's server",
-            "help": "Whether anything answers at the default model's endpoint. A hosted provider is not probed.",
+            "description": "Whether anything answers at the default model's endpoint. A hosted provider is not probed.",
+            "consequence": null,
             "kind": "readonly",
             "default": null,
             "env": null,
@@ -1194,7 +1225,8 @@
           "setting": {
             "key": "forge.cooldown_days",
             "label": "Wait before proposing an update",
-            "help": "Days an upstream change must settle before the forge proposes it, so a burst of nf-core commits becomes one proposal. Only while the forge is switched on (COMENI_FORGE=on).",
+            "description": "Days an upstream change must settle before the forge proposes it.",
+            "consequence": "a burst of upstream changes becomes one proposal; a longer wait means fewer, later proposals.",
             "kind": "number",
             "default": 3,
             "env": "COMENI_FORGE_COOLDOWN_DAYS",
@@ -1223,7 +1255,8 @@
           "setting": {
             "key": "forge.limit",
             "label": "Proposals at once",
-            "help": "How many proposals may be open at a time. The forge drafts and tests each one, which spends model calls and runs tests on this machine; it opens no more than this.",
+            "description": "How many update proposals may be open at a time.",
+            "consequence": "each proposal is drafted and tested, which uses AI calls and runs tests on this computer.",
             "kind": "number",
             "default": 3,
             "env": "COMENI_FORGE_LIMIT",
@@ -1252,7 +1285,8 @@
           "setting": {
             "key": "forge.ignored",
             "label": "Never propose updates for",
-            "help": "Tools the forge leaves alone, by name, separated by commas: samtools, fastp.",
+            "description": "Tools the forge leaves alone, by name, separated by commas: samtools, fastp.",
+            "consequence": "the forge proposes nothing for these tools, ever, until you remove them here.",
             "kind": "text",
             "default": "",
             "env": "COMENI_FORGE_IGNORED",
@@ -1281,7 +1315,8 @@
           "setting": {
             "key": "forge.pinned",
             "label": "Hold where they are",
-            "help": "Tools kept at the version the registry has, by name, separated by commas. The forge proposes nothing for them until they are taken off this list.",
+            "description": "Tools kept at the version the tool library has, by name, separated by commas.",
+            "consequence": "the forge proposes nothing for them until you take them off this list.",
             "kind": "text",
             "default": "",
             "env": "COMENI_FORGE_PINNED",
@@ -1319,7 +1354,8 @@
           "setting": {
             "key": "dev.mode",
             "label": "Dev mode",
-            "help": "Add registry detail to the build: each gap's kind and the file that would fix it, and a stop at every step with a gap. Off, the build still says what the registry lacks and still stops wherever it needs you.",
+            "description": "Show tool-library detail while building: each gap and the file that would fix it.",
+            "consequence": "on, the build also stops at every step with a gap. Off, it still says what the tool library lacks and still stops wherever it needs you.",
             "kind": "toggle",
             "default": false,
             "env": "COMENI_DEV_MODE",

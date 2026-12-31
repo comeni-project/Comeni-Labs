@@ -14,7 +14,7 @@ from mendel_api.services.settings_codec import FernetCodec
 
 PLAIN = "sk-guard-0123456789"
 HELP = "The key a provider asks for. Stored sealed, and shown only as its last four."
-KEY = Setting.secret(key="models.key", label="Key", help=HELP)
+KEY = Setting.secret(key="models.key", label="Key", description=HELP)
 CATALOGUE = Catalogue(sections=(Section(key="models", title="Models", order=1, settings=(KEY,)),))
 
 

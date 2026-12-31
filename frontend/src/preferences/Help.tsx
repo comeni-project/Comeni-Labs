@@ -4,11 +4,12 @@ import { useEffect, useId, useRef, useState } from "react";
  *
  * **A toggletip, not a hover tooltip.** A touch screen has no hover and a keyboard cannot reach
  * one, so it opens on click, tap or Enter and closes on Escape or a click elsewhere. The words
- * are the API's: `help` from the declaration, `reason` from the closed list of reasons.
+ * are the API's: `description` and `consequence` from the declaration (#694), `reason` from the
+ * closed list of reasons.
  */
 export function Help({
-  label, help, reason, locked = true,
-}: { label: string; help: string; reason?: string | null; locked?: boolean }) {
+  label, description, consequence, reason, locked = true,
+}: { label: string; description: string; consequence?: string | null; reason?: string | null; locked?: boolean }) {
   const [open, setOpen] = useState(false);
   const id = useId();
   const box = useRef<HTMLSpanElement>(null);
@@ -54,7 +55,10 @@ export function Help({
           className="absolute left-0 right-0 top-full z-10 mt-[4px]
                      border border-line bg-surface p-[12px] text-secondary text-ink shadow-lg"
         >
-          <span className="block">{help}</span>
+          <span className="block">{description}</span>
+          {consequence && (
+            <span className="block mt-[8px]"><span className="text-measured-ink">If you change it: </span>{consequence}</span>
+          )}
           {reason && (
             <span className="block mt-[8px] text-ink-2">
               {/* Only a locked setting is greyed; an unlocked one can carry a note (review I-4). */}

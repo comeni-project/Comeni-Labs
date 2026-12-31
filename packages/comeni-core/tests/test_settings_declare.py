@@ -48,7 +48,7 @@ def _pacing(**over):
     fields = {
         "key": "building.pacing",
         "label": "Pacing",
-        "help": HELP,
+        "description": HELP,
         "options": [("together", "Go through it together"), ("ask", "Ask me every time")],
         "default": "ask",
         "env": "COMENI_BUILD_PACING",
@@ -74,19 +74,21 @@ def test_designed_metadata_names_an_existing_option():
         _pacing(designed={"later": "not built yet"})
 
 
-def test_help_is_required_and_says_something():
-    with pytest.raises(ValidationError, match="help"):
-        Setting.toggle(key="a.b", label="B", help="short", default=False)
+def test_a_description_says_something_in_one_line():
+    with pytest.raises(ValidationError, match="description"):
+        Setting.toggle(key="a.b", label="B", description="short", default=False)
+    with pytest.raises(ValidationError, match="one line"):
+        Setting.toggle(key="a.b", label="B", description="x" * 201, default=False)
 
 
 def test_a_key_is_dotted_and_lower_case():
     with pytest.raises(ValidationError, match="key"):
-        Setting.toggle(key="Pacing", label="B", help=HELP, default=False)
+        Setting.toggle(key="Pacing", label="B", description=HELP, default=False)
 
 
 def test_a_number_respects_its_bounds_and_refuses_a_bool():
     lost = Setting.number(
-        key="running.lost_after", label="Lost after", help=HELP, default=30, minimum=1, maximum=600
+        key="running.lost_after", label="Lost after", description=HELP, default=30, minimum=1, maximum=600
     )
     assert lost.check(45) == 45
     for bad in (0, 601, True, "45"):
@@ -95,22 +97,22 @@ def test_a_number_respects_its_bounds_and_refuses_a_bool():
 
 
 def test_a_toggle_reads_the_usual_spellings_from_env():
-    flag = Setting.toggle(key="privacy.telemetry", label="T", help=HELP, default=False)
+    flag = Setting.toggle(key="privacy.telemetry", label="T", description=HELP, default=False)
     assert flag.parse_env("true") is True and flag.parse_env("0") is False
     with pytest.raises(IllegalValue):
         flag.parse_env("maybe")
 
 
 def test_a_number_reads_an_integer_from_env_as_an_int():
-    n = Setting.number(key="a.n", label="N", help=HELP, default=1)
+    n = Setting.number(key="a.n", label="N", description=HELP, default=1)
     assert n.parse_env("30") == 30 and isinstance(n.parse_env("30"), int)
     assert n.parse_env("0.5") == 0.5
 
 
 def test_a_secret_has_no_default():
     with pytest.raises(ValidationError, match="secret"):
-        Setting(key="a.k", label="K", help=HELP, kind=Kind.SECRET, default="sk-123")
-    key = Setting.secret(key="models.key", label="Key", help=HELP)
+        Setting(key="a.k", label="K", description=HELP, kind=Kind.SECRET, default="sk-123")
+    key = Setting.secret(key="models.key", label="Key", description=HELP)
     assert key.default is None
     with pytest.raises(IllegalValue):
         key.check("")
@@ -119,20 +121,20 @@ def test_a_secret_has_no_default():
 def test_a_browser_setting_cannot_be_pinned_by_the_server():
     with pytest.raises(ValidationError, match="browser"):
         Setting.choice(
-            key="appearance.theme", label="Theme", help=HELP, options=[("dark", "Dark")],
+            key="appearance.theme", label="Theme", description=HELP, options=[("dark", "Dark")],
             default="dark", where=Where.BROWSER, env="COMENI_THEME",
         )
 
 
 def test_a_readonly_setting_can_never_be_written():
-    shown = Setting.readonly(key="system.version", label="Version", help=HELP, default="0.1.0")
+    shown = Setting.readonly(key="system.version", label="Version", description=HELP, default="0.1.0")
     with pytest.raises(IllegalValue, match="read-only"):
         shown.check("0.2.0")
 
 
 def test_options_belong_to_choices_only():
     with pytest.raises(ValidationError, match="options"):
-        Setting(key="a.t", label="T", help=HELP, kind=Kind.TEXT, default="", options=(("a", "A"),))
+        Setting(key="a.t", label="T", description=HELP, kind=Kind.TEXT, default="", options=(("a", "A"),))
 
 
 def _section(key="building", order=2, *settings):
@@ -173,14 +175,14 @@ def test_sections_come_back_in_their_order():
     assert [s.key for s in catalogue.sections] == ["building", "zeta"]
 
 
-NAME = Setting.text(key="connection.name", label="Name", help=HELP)
-ENDPOINT = Setting.text(key="connection.endpoint", label="Endpoint", help=HELP)
-SECRET = Setting.secret(key="connection.key", label="Key", help=HELP)
+NAME = Setting.text(key="connection.name", label="Name", description=HELP)
+ENDPOINT = Setting.text(key="connection.endpoint", label="Endpoint", description=HELP)
+SECRET = Setting.secret(key="connection.key", label="Key", description=HELP)
 
 
 def _connections(**over):
     return Setting.collection(
-        key="models.connections", label="Connections", help=HELP,
+        key="models.connections", label="Connections", description=HELP,
         fields=(NAME, ENDPOINT, SECRET), actions=("test",), **over,
     )
 
@@ -213,13 +215,13 @@ def test_a_missing_field_takes_its_default():
 def test_a_collection_names_its_record_field():
     with pytest.raises(ValidationError, match="name"):
         Setting.collection(
-            key="models.connections", label="C", help=HELP, fields=(ENDPOINT,)
+            key="models.connections", label="C", description=HELP, fields=(ENDPOINT,)
         )
 
 
 def test_a_model_is_the_default_or_a_connection_and_a_model():
     want = Setting.model(
-        key="models.want", label="Want", help=HELP, of="models.connections",
+        key="models.want", label="Want", description=HELP, of="models.connections",
         env="COMENI_AI_MODEL_WANT",
     )
     assert want.check(None) is None
@@ -234,7 +236,7 @@ def test_a_model_is_the_default_or_a_connection_and_a_model():
 def test_a_model_choice_can_tune_the_call():
     """#457: a reasoning model refuses temperature 0, so each purpose says its own."""
     want = Setting.model(
-        key="models.want", label="Want", help=HELP, of="models.connections",
+        key="models.want", label="Want", description=HELP, of="models.connections",
         env="COMENI_AI_MODEL_WANT",
     )
     tuned = {"connection": "ChatGPT", "model": "chatgpt/gpt-6.1-sol", "temperature": 1,
@@ -248,7 +250,7 @@ def test_a_model_choice_can_tune_the_call():
 
 def test_a_model_says_which_collection_it_picks_from():
     with pytest.raises(ValidationError, match="of"):
-        Setting.model(key="models.want", label="Want", help=HELP)
+        Setting.model(key="models.want", label="Want", description=HELP)
 
 
 def test_an_env_record_names_fields_the_collection_has():
