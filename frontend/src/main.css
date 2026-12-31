@@ -958,4 +958,6 @@ body {
 .timeline-dot.is-off { opacity: .3; }
 .timeline-point:hover .timeline-dot:not(.is-off):not(.is-on) { border-color: var(--ink-3); transform: scale(1.15); }
 .timeline-point:has(:focus-visible) .timeline-dot { box-shadow: var(--ring); }
+/* Seven names do not fit a phone's width; each row's own words say its value there. */
+@media (max-width: 560px) { .timeline-axis { display: none; } }
 

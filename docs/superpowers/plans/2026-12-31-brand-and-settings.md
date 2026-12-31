@@ -208,5 +208,7 @@ steps here (test names, files, signatures) before any code, and ticks them as th
 
 ### Task 12: Check against the boards (#703)
 
-- [ ] Screenshots at 1440 px and narrow, both palettes, against V3, SettingsLight, WelcomeC,
-  WelcomeLight; fix differences; the operator reviews the wording.
+- [x] Screenshots at 1440 px and narrow, both palettes, against V3, SettingsLight, WelcomeC,
+  WelcomeLight; fix differences; the operator reviews the wording. Fixed here: Running's reported
+  rows split into two folds (now together, guarded); the timeline's axis names crowd a phone (hidden
+  under 560 px). Left for the operator: the wording review, status pills on This install.

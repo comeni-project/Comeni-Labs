@@ -600,7 +600,7 @@ RUNNING = Section(
     lede="How runs execute: where, and when a quiet run is called lost.",
     order=7,
     served_by="wiener",
-    settings=(RUNNERS, SOURCES, CONTAINER_RUNTIME, LOST_AFTER, API_TOKEN, TELEMETRY),
+    settings=(RUNNERS, SOURCES, LOST_AFTER, CONTAINER_RUNTIME, API_TOKEN, TELEMETRY),
 )
 
 DEV_MODE = Setting.toggle(

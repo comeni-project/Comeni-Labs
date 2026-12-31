@@ -206,3 +206,10 @@ def test_the_forge_and_developer_sections_need_the_forge_switched_on():
     shown = lambda env: {s.key for s in Installation(CATALOGUE, Empty(), env).menu().sections}  # noqa: E731
     assert "forge" not in shown({}) and "dev" not in shown({})
     assert {"forge", "dev"} <= shown({"COMENI_FORGE": "on"})
+
+
+def test_each_sections_technical_rows_sit_together_so_they_fold_as_one():
+    for section in CATALOGUE.sections:
+        groups = [s.group for s in section.settings]
+        seen = [g for i, g in enumerate(groups) if g and (i == 0 or groups[i - 1] != g)]
+        assert len(seen) == len(set(seen)), (section.key, groups)

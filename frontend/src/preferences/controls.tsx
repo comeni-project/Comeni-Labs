@@ -199,7 +199,7 @@ function Timeline({ entry, value, disabled, onWrite }: ControlProps) {
 export function TimelineAxis({ entry }: { entry: Entry }) {
   const points = options(entry);
   return (
-    <div aria-hidden className="grid pt-[14px] text-[11.5px] text-ink-3"
+    <div aria-hidden className="timeline-axis grid pt-[14px] text-[11.5px] text-ink-3"
          style={{ gridTemplateColumns: `repeat(${points.length}, minmax(0, 1fr))` }}>
       {points.map((p) => <span key={p.value} className="text-center">{p.label}</span>)}
     </div>
