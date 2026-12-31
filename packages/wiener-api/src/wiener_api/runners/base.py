@@ -67,6 +67,9 @@ class Runner(ABC):
     """Whether Run → Console may open a shell beside the run (audit D6: only on this machine)."""
     runtimes: ClassVar[frozenset[Runtime]] = frozenset(Runtime)
     """The container runtimes a place of this kind can have (audit 5)."""
+    at_once: int | None = None
+    """How many of this place's runs launch or run at once, `None` for no limit: the place's own
+    field, or for this computer its setting (the run queue in Postgres, goal 3)."""
 
     def __init__(self, name: str, label: str):
         self.name = name

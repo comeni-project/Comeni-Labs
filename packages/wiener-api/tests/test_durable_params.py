@@ -22,11 +22,15 @@ def _submit(client, a_bundle, params):
                                           "params": params, "executor": "local"})
 
 
-def test_submit_writes_the_parameters_beside_the_run_and_queues_only_its_id(client, a_bundle):
+def test_submit_writes_the_parameters_beside_the_run_and_sends_nothing_to_redis(client, a_bundle,
+                                                                              session):
+    """The run queue in Postgres: the row is the queue, so submitting is one transaction and no
+    Redis call. A refused enqueue used to leave the run waiting for ever (the AWS walk)."""
     answer = _submit(client, a_bundle, PARAMS)
     run_id = answer.json()["run_id"]
     assert json.loads(launcher.params_path(run_id).read_text()) == PARAMS
-    assert client.queued == [("launch_job", (run_id,))]
+    assert client.queued == []
+    assert repository.run(session, settings.lab_id, run_id).phase == "queued"
 
 
 def test_a_failed_write_leaves_no_queued_run(client, a_bundle, monkeypatch, session):
@@ -41,21 +45,35 @@ def test_a_failed_write_leaves_no_queued_run(client, a_bundle, monkeypatch, sess
     assert client.queued == []
 
 
-def test_a_run_whose_job_was_lost_is_queued_again(session, monkeypatch, tmp_path):
+def test_the_worker_s_loop_claims_a_queued_run_and_launches_it(session, monkeypatch, tmp_path):
+    """What replaces the launch job: the worker fills its slots from the run table."""
     from wiener_api import worker
 
     monkeypatch.setattr(settings, "work_root", tmp_path / "work")
     queued = wiener_rows.a_run(session, phase="queued")
     wiener_rows.a_run(session, phase="running")
-    sent(queued, {"input": "/d"})
-    enqueued = []
+    launched = []
+    monkeypatch.setattr(launcher, "launch_claimed", lambda run: launched.append(run.id) or True)
 
-    class Redis:
-        async def enqueue_job(self, name, *args):
-            enqueued.append((name, args))
+    async def fill():
+        slots: set = set()
+        started = await worker.fill_slots(slots)
+        await asyncio.gather(*slots)
+        return started
 
-    assert asyncio.run(worker.requeue_queued({"redis": Redis()})) == 1
-    assert enqueued == [("launch_job", (queued.id,))]
+    assert asyncio.run(fill()) == 1
+    assert launched == [queued.id]
+    session.expire_all()
+    assert repository.run(session, settings.lab_id, queued.id).phase == "launching"
+
+
+def test_a_full_worker_claims_nothing_more(session, monkeypatch):
+    from wiener_api import worker
+
+    wiener_rows.a_run(session, phase="queued")
+    busy = {object() for _ in range(worker.LAUNCH_SLOTS)}
+    assert asyncio.run(worker.fill_slots(busy)) == 0
+    assert repository.runs(session, settings.lab_id)[0].phase == "queued"
 
 
 def test_launch_reads_the_parameters_from_the_run_s_directory(a_run, session, tmp_path,
@@ -76,25 +94,33 @@ def test_launch_reads_the_parameters_from_the_run_s_directory(a_run, session, tm
     assert json.loads(launcher.params_path(a_run.id).read_text())["fasta"] == "/refs/g.fa"
 
 
-def test_the_worker_queues_lost_runs_again_when_it_starts(session, monkeypatch, tmp_path):
-    """The hook arq runs, not the function alone: a requeue nothing calls recovers nothing."""
+def test_the_worker_starts_its_claim_loop_when_it_starts(session, monkeypatch, tmp_path):
+    """The hook arq runs, not the function alone: a loop nothing starts launches nothing."""
     from wiener_api import worker
 
     monkeypatch.setattr(settings, "work_root", tmp_path / "work")
-    queued = wiener_rows.a_run(session, phase="queued")
 
     async def quiet(ctx):
         return None
 
+    looping = []
+
+    async def loop(ctx):
+        looping.append(True)
+
     monkeypatch.setattr(worker, "warn_about_the_pairing", quiet)
-    sent = []
+    monkeypatch.setattr(worker, "claim_loop", loop)
+    monkeypatch.setattr(worker, "control_worker", lambda redis: type("W", (), {"async_run": quiet})())
+    monkeypatch.setattr(worker, "keep_present", lambda redis: quiet(None))
 
-    class Redis:
-        async def enqueue_job(self, name, *args):
-            sent.append((name, args))
+    async def start():
+        ctx = {"redis": None}
+        await worker.WorkerSettings.on_startup(ctx)
+        await asyncio.sleep(0)
+        await ctx["claiming"]
 
-    asyncio.run(worker.WorkerSettings.on_startup({"redis": Redis()}))
-    assert sent == [("launch_job", (queued.id,))]
+    asyncio.run(start())
+    assert looping == [True]
 
 
 def _declaring(a_run, tmp_path, monkeypatch):
@@ -120,14 +146,3 @@ def test_a_run_whose_parameters_are_gone_fails_instead_of_launching_empty(a_run,
     session.expire_all()
     run = repository.run(session, settings.lab_id, a_run.id)
     assert run.phase == "failed" and run.ended_at is not None
-
-
-def test_a_job_queued_before_the_upgrade_still_carries_its_parameters(a_run, session, tmp_path,
-                                                                     monkeypatch):
-    """The upgrade window: a job enqueued as `launch_job(run_id, params)` keeps them."""
-    from wiener_api import worker
-
-    spawned = _declaring(a_run, tmp_path, monkeypatch)
-    asyncio.run(worker.launch_job({}, a_run.id, {"input": "/d/sheet.csv"}))
-    assert spawned, "the run did not launch"
-    assert json.loads(launcher.params_path(a_run.id).read_text())["input"] == "/d/sheet.csv"

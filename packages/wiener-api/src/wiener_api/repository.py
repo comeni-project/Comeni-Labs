@@ -343,11 +343,27 @@ def delete_artifact(session: Session, lab_id: str, artifact_id: str) -> None:
                                               RunArtifact.id == artifact_id))
 
 
-def queued(session: Session, lab_id: str) -> list[Run]:
-    """Runs submitted and not yet claimed, oldest first: what a starting worker queues again."""
-    return list(session.scalars(select(Run)
-                                .where(Run.lab_id == lab_id, Run.phase == RunPhase.QUEUED)
-                                .order_by(Run.submitted_at)))
+def next_claimable(session: Session, lab_id: str, full: set[str]) -> Run | None:
+    """**The run table is the queue** (spec 2026-12-31, Galaxy's `db-skip-locked`): the oldest
+    run still `queued` on a place with room, its row locked. `SKIP LOCKED` passes over a row
+    another worker is claiming, so two workers never wait on, or take, the same run."""
+    return session.scalar(
+        select(Run)
+        .where(Run.lab_id == lab_id, Run.phase == RunPhase.QUEUED, Run.runner.notin_(full))
+        .order_by(Run.submitted_at, Run.id)
+        .limit(1)
+        .with_for_update(skip_locked=True)
+    )
+
+
+def going_by_place(session: Session, lab_id: str) -> dict[str, int]:
+    """How many runs each place is launching or running now: what its limit is counted against."""
+    rows = session.execute(
+        select(Run.runner, func.count())
+        .where(Run.lab_id == lab_id, Run.phase.in_([RunPhase.LAUNCHING, RunPhase.RUNNING]))
+        .group_by(Run.runner)
+    )
+    return {runner: count for runner, count in rows}
 
 
 def artifact(session: Session, lab_id: str, artifact_id: str) -> RunArtifact | None:

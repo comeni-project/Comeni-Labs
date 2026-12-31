@@ -208,3 +208,23 @@ def test_an_unsaved_runner_is_checked_with_the_stored_secret_and_nothing_is_kept
     bad = client.post("/api/wiener/runners/check",
                       json={"record": {**record, "name": "new-aws"}}).json()
     assert bad["ok"] is False and bad["problems"][0].startswith("secret_access_key")
+
+
+def test_a_place_s_runs_at_once_is_its_own_and_this_computer_s_is_the_setting():
+    """The run queue in Postgres, goal 3: a full place's runs wait their turn. Unset is no limit,
+    which is how runs went before."""
+    built = runners.configured([{**RECORD, "at_once": 3}, {**RECORD, "name": "lab-aws-2"}],
+                               here_at_once=2)
+    assert built.runners["lab-aws"].at_once == 3
+    assert built.runners["lab-aws-2"].at_once is None
+    assert built.runners["local"].at_once == 2
+    assert runners.configured([]).runners["local"].at_once is None
+
+
+def test_the_worker_counts_each_place_against_its_own_limit(monkeypatch):
+    from wiener_api import worker
+
+    monkeypatch.setattr(runners, "of_installation",
+                        lambda: runners.configured([{**RECORD, "at_once": 3}], here_at_once=2))
+    limit = worker.places_at_once()
+    assert (limit("local"), limit("lab-aws"), limit("a-place-since-removed")) == (2, 3, None)

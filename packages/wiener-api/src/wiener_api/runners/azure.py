@@ -32,6 +32,8 @@ class AzureBatchConfig(BaseModel):
     kind: Literal["azurebatch"] = "azurebatch"
     name: str = Field(pattern=r"^[a-z0-9][a-z0-9-]{0,39}$")
     label: str = Field(default="Azure Batch", min_length=1, max_length=80)
+    at_once: int | None = Field(default=None, ge=1, le=100)
+    """How many of this place's runs launch or run at once; `None` for no limit."""
     location: str = Field(pattern=r"^[a-z][a-z0-9]{1,29}$")
     """The Batch account's region, e.g. `westeurope`."""
     batch_account: str = Field(pattern=_ACCOUNT)

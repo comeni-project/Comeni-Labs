@@ -125,11 +125,14 @@ class Installation:
         checks: Mapping[str, Callable[[], object]] | None = None,
         notes: Mapping[str, Callable[[], str | None]] | None = None,
         offers: Mapping[str, Callable[[], list[Offer]]] | None = None,
+        refusals: Mapping[str, Callable[[object], None]] | None = None,
     ):
         """Create a settings facade for one serving process.
 
         `server` controls which sections may be written, `secrets_need` explains an unavailable
-        codec, and `reporters` compute read-only values by setting key.
+        codec, and `reporters` compute read-only values by setting key. `refusals` let the server
+        refuse a checked value its own state makes wrong, by raising `IllegalValue`: Wiener
+        refuses removing a place that has runs going.
         """
         self.catalogue = catalogue
         self.store = store
@@ -141,6 +144,7 @@ class Installation:
         self.checks = dict(checks or {})
         self.notes = dict(notes or {})
         self.offers = dict(offers or {})
+        self.refusals = dict(refusals or {})
 
     # Reading and presentation
 
@@ -321,6 +325,8 @@ class Installation:
             names = {r["name"] for r in self._records_of(setting)}
             if checked["connection"] not in names:
                 raise IllegalValue(f"no connection called {checked['connection']!r}")
+        if key in self.refusals:
+            self.refusals[key](checked)
         if setting.kind is Kind.SECRET:
             assert self.codec is not None
             checked = self.codec.seal(checked)

@@ -28,6 +28,8 @@ class AwsBatchConfig(BaseModel):
     kind: Literal["awsbatch"] = "awsbatch"
     name: str = Field(pattern=r"^[a-z0-9][a-z0-9-]{0,39}$")
     label: str = Field(default="AWS Batch", min_length=1, max_length=80)
+    at_once: int | None = Field(default=None, ge=1, le=100)
+    """How many of this place's runs launch or run at once; `None` for no limit."""
     region: str = Field(pattern=r"^[a-z]{2}(-[a-z]+)+-\d$")
     queue: str = Field(pattern=r"^(arn:aws[a-z-]*:batch:[a-z0-9-]+:\d{12}:job-queue/)?"
                                r"[A-Za-z0-9_-]{1,128}$")

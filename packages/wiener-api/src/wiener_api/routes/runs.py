@@ -362,7 +362,8 @@ async def submit(body: SubmitRequest) -> RunAccepted:
             raise HTTPException(status_code=507, detail=coded(
                 "MW0101", f"the run's parameters could not be written: {exc.strerror}",
             )) from exc
-    await jobs.enqueue("launch_job", run_id)
+    # **The row is the queue** (spec 2026-12-31): a worker claims it from the run table, so
+    # nothing is sent to Redis and nothing can leave the run waiting if Redis refuses.
     return RunAccepted(run_id=run_id)
 
 

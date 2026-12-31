@@ -5,6 +5,7 @@ milliseconds, and the work that can take three days happens somewhere a browser 
 """
 
 import asyncio
+import contextlib
 import logging
 from datetime import UTC, datetime, timedelta
 
@@ -17,40 +18,62 @@ from wiener_core.policy import IntentKind, Policy, Reason, decide
 from wiener_api import db, main, repository
 from wiener_api.services import control, launcher, projection, retention, stream, verbs
 from wiener_api.services.installation import lost_after_ms
-from wiener_api.services.launcher import launch
 from wiener_api.services.projection import beat
 from wiener_api.settings import settings
 
+LAUNCH_SLOTS = 10
+"""How many runs one worker launches at once: arq's `max_jobs`, which bounded launches before."""
 
-async def launch_job(ctx: dict, run_id: str, params: dict | None = None) -> str:
-    """The run id only. Its parameters wait in its own directory (`launcher.params_path`), never
-    in a table (invariant 15) and no longer in this job, so a Redis that loses the job loses a
-    delay, not the run (#273).
+LOOK_EVERY_SECONDS = 2.0
+"""How often a worker with a free slot looks for a queued run, and at once when a launch ends."""
 
-    `params` is accepted for a job queued before that change: they are written where the
-    launcher reads them, unless the run already has its file."""
-    if params and not launcher.params_path(run_id).exists():
-        launcher.write_params(run_id, params)
-    # In a thread (#568): `launch` is blocking work, and on the worker's event loop it held
-    # every other job, the heartbeat included, until the run had started.
-    await asyncio.to_thread(launch, run_id)
-    return run_id
+
+async def fill_slots(slots: set, at_once=None, on_end=None) -> int:
+    """**The run table is the queue** (spec 2026-12-31): while this worker has a free slot, claim
+    the next run with room and launch it in a thread. How many were started. `launch_claimed` is
+    blocking work that can upload for days, so each runs off the event loop (#568)."""
+    started = 0
+    while len(slots) < LAUNCH_SLOTS:
+        run = await asyncio.to_thread(launcher.claim_next, at_once or places_at_once())
+        if run is None:
+            break
+        task = asyncio.create_task(asyncio.to_thread(launcher.launch_claimed, run))
+        slots.add(task)
+        task.add_done_callback(slots.discard)
+        if on_end is not None:
+            task.add_done_callback(on_end)
+        started += 1
+    return started
+
+
+def places_at_once():
+    """Each place's limit of runs at once, `None` for none (the run queue in Postgres, goal 3),
+    read now, so a change in Settings reaches the next claim. A place since removed has none."""
+    from wiener_api import runners
+
+    built = runners.of_installation().runners
+    return lambda place: built[place].at_once if place in built else None
+
+
+async def claim_loop(ctx: dict) -> None:
+    """Fill the slots, then wait for a launch to end or `LOOK_EVERY_SECONDS`, for good. A database
+    that does not answer is logged and tried again: a run waits in its row, never in this loop."""
+    slots: set = set()
+    ended = asyncio.Event()
+    while True:
+        try:
+            await fill_slots(slots, on_end=lambda _: ended.set())
+        except Exception:  # noqa: BLE001 — the loop must outlive one bad look
+            logging.getLogger(__name__).exception("could not look for queued runs")
+        ended.clear()
+        with contextlib.suppress(TimeoutError):
+            await asyncio.wait_for(ended.wait(), LOOK_EVERY_SECONDS)
 
 
 async def fetch_results_job(ctx: dict, run_id: str) -> str:
     """Bring a run's results home again, when the first copy did not arrive whole."""
     await asyncio.to_thread(launcher.fetch_results, run_id)
     return run_id
-
-
-async def requeue_queued(ctx: dict) -> int:
-    """Every run still `queued` is queued again when the worker starts. Safe because `launch`
-    claims a run before it does anything and skips one already claimed (#273)."""
-    with db.session_scope() as session:
-        ids = [run.id for run in repository.queued(session, settings.lab_id)]
-    for run_id in ids:
-        await ctx["redis"].enqueue_job("launch_job", run_id)
-    return len(ids)
 
 
 async def heartbeat_job(ctx: dict) -> int:
@@ -171,7 +194,7 @@ def _control_ended(task: asyncio.Task, presence: asyncio.Task) -> None:
 async def on_startup(ctx: dict) -> None:
     await warn_about_the_pairing(ctx)
     await asyncio.to_thread(launcher.end_interrupted)
-    await requeue_queued(ctx)
+    ctx["claiming"] = asyncio.create_task(claim_loop(ctx))
     ctx["control"] = control_worker(ctx["redis"])
     serving = asyncio.create_task(ctx["control"].async_run())
     presence = asyncio.create_task(keep_present(ctx["redis"]))
@@ -180,6 +203,8 @@ async def on_startup(ctx: dict) -> None:
 
 
 async def on_shutdown(ctx: dict) -> None:
+    if "claiming" in ctx:
+        ctx["claiming"].cancel()
     if "control" in ctx:
         for task in ctx["control_tasks"]:
             task.cancel()
@@ -188,8 +213,6 @@ async def on_shutdown(ctx: dict) -> None:
 
 class WorkerSettings:
     functions = [
-        # No limit of minutes: a launch uploads its run's files to where it runs (audit 2, D11).
-        func(launch_job, timeout=timedelta(days=7)),
         func(fetch_results_job, timeout=timedelta(days=1)),
     ]
     on_startup = on_startup

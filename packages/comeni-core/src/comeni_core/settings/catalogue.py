@@ -448,6 +448,17 @@ LOST_AFTER = Setting.choice(
     default="30",
     env="WIENER_LOST_AFTER_MINUTES",
 )
+AT_ONCE_HERE = Setting.choice(
+    key="running.at_once_here",
+    label="Runs at once on this computer",
+    description="How many runs this computer starts at the same time. The rest wait their turn.",
+    consequence=(
+        "More at once finishes a batch sooner, but each run gets less of the computer."
+    ),
+    options=[("1", "1"), ("2", "2"), ("4", "4"), ("8", "8"), ("any", "No limit")],
+    default="any",
+    env="WIENER_AT_ONCE_HERE",
+)
 API_TOKEN = _reported(
     "running.token",
     "Who may submit runs",
@@ -527,6 +538,11 @@ RUNNERS = Setting.collection(
                        options=[("", "Same as this machine"),
                                 *((r.value, r.label) for r in Runtime)],
                        default=""),
+        Setting.choice(key="runner.at_once", label="Runs at once",
+                       description="How many runs this place starts at the same time.",
+                       options=[("", "No limit"), ("1", "1"), ("2", "2"), ("4", "4"), ("8", "8"),
+                                ("16", "16"), ("32", "32")],
+                       default=""),
         Setting.text(key="runner.shared_here", label="Shared folder here",
                      description="A folder here that the cluster can also see."),
         Setting.text(key="runner.shared_there", label="Same folder on the cluster",
@@ -575,7 +591,8 @@ RUNNING = Section(
     lede="Where pipelines run.",
     order=7,
     served_by="wiener",
-    settings=(RUNNERS, SOURCES, LOST_AFTER, CONTAINER_RUNTIME, API_TOKEN, TELEMETRY),
+    settings=(RUNNERS, SOURCES, LOST_AFTER, AT_ONCE_HERE, CONTAINER_RUNTIME, API_TOKEN,
+              TELEMETRY),
 )
 
 DEV_MODE = Setting.toggle(

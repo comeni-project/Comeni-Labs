@@ -98,6 +98,25 @@ def test_an_illegal_value_is_refused_and_nothing_is_stored():
     assert inst.store.rows == {}
 
 
+def test_a_refusal_stops_a_write_and_nothing_is_stored():
+    """A server may refuse a value its own state makes wrong: Wiener refuses removing a place
+    that has runs going. The refusal sees the checked value, before the store."""
+    seen = []
+
+    def busy(value):
+        seen.append(value)
+        if value == "together":
+            raise IllegalValue("two analyses are using it")
+
+    inst = Installation(CATALOGUE, MemoryStore(), {}, codec=REVERSING,
+                        refusals={"building.pacing": busy})
+    with pytest.raises(IllegalValue, match="two analyses"):
+        inst.put("building.pacing", "together", by="someone")
+    assert inst.store.rows == {}
+    inst.put("building.pacing", "ask", by="someone")
+    assert (seen, inst.store.rows) == (["together", "ask"], {"building.pacing": "ask"})
+
+
 def test_an_unknown_key_is_a_key_error():
     with pytest.raises(KeyError):
         _installation().put("building.nothing", 1, by="someone")

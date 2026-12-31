@@ -54,6 +54,8 @@ class SshConfig(BaseModel):
     kind: Literal["ssh"] = "ssh"
     name: str = Field(pattern=r"^[a-z0-9][a-z0-9-]{0,39}$")
     label: str = Field(default="Cluster", min_length=1, max_length=80)
+    at_once: int | None = Field(default=None, ge=1, le=100)
+    """How many of this place's runs launch or run at once; `None` for no limit."""
     host: str = Field(pattern=r"^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$")
     port: int = Field(default=22, ge=1, le=65535)
     user: str = Field(pattern=r"^[a-z_][a-z0-9_.-]{0,31}$")

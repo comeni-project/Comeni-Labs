@@ -36,7 +36,7 @@ def test_an_archive_that_escapes_its_directory_is_refused(client):
     ).status_code == 422
 
 
-def test_submitting_a_run_returns_an_opaque_id_and_queues_work(client, a_bundle):
+def test_submitting_a_run_returns_an_opaque_id_and_queues_it_in_its_row(client, a_bundle):
     artifact = client.post("/api/artifacts", files={"bundle": ("p.zip", a_bundle)}).json()
     # Local paths: a cloud URI is accepted only inside a configured source now (#516), and this
     # test is about the id and the queue, not about where inputs come from.
@@ -44,7 +44,7 @@ def test_submitting_a_run_returns_an_opaque_id_and_queues_work(client, a_bundle)
     response = client.post("/api/runs", json={"artifact_id": artifact["artifact_id"],
                                               "params": params, "executor": "local"})
     assert response.status_code == 202 and len(response.json()["run_id"]) == 32
-    assert client.queued == [("launch_job", (response.json()["run_id"],))]
+    assert client.queued == [], "the run's row is its place in the queue, not a Redis job"
 
 
 def test_a_key_the_artifact_never_declared_is_refused(client, a_bundle):
@@ -90,7 +90,7 @@ def test_the_params_reach_a_params_file_and_the_argv(client, a_bundle, session, 
     params = {"input": ["r1.fastq.gz", "r2.fastq.gz"], "fasta": "/refs/GRCh38.fa"}
     run_id = client.post("/api/runs", json={"artifact_id": artifact["artifact_id"],
                                             "params": params}).json()["run_id"]
-    assert client.queued == [("launch_job", (run_id,))]
+    assert client.queued == []
 
     # The launcher records what it spawned (Plan 6 phase 1), so a stand-in for a process
     # has to look like one. `os.getpid()` because the pid is verified against `/proc`.
