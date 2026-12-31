@@ -71,9 +71,10 @@ class Altered(ValueError):
 
 
 def run_identity(artifact_id: str) -> str:
-    """Which pipeline this artifact runs: the key that puts runs beside pipelines, worked out from
-    the files held here (`comeni_core.artifact.bundle`). Mendel reports the same for what it saved,
-    so the browser joins the two and neither server learns the other exists.
+    """Which pipeline this artifact runs, worked out from the files held here
+    (`comeni_core.artifact.bundle`). Mendel reports the same for what it saved, so a page can say
+    whether a run ran an analysis's kept file as it stands. Not the key from a run to its analysis:
+    the upload names that (keys and one source).
 
     **Refused when its `pipeline.yml` names another** (`MW0109`): the workflow or a tool's code
     was changed after the pipeline was saved, and it is not what the file says it is. A file that

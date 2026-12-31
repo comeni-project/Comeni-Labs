@@ -31,14 +31,14 @@ code moves to the keys; copies are deleted.
 ---
 
 ### Task 1: what sent a run (Wiener)
-- [ ] Tests: upload with `analysis` → `sent_by=analysis`; with `test` → `registry`; neither → `hand`;
+- [x] Tests: upload with `analysis` → `sent_by=analysis`; with `test` → `registry`; neither → `hand`;
       `analysis=""` refused (`{1,64}`); `CHECK`s hold on Postgres; `GET /api/runs?analysis=a` lists
       only `a`'s runs, all of them; `GET /api/runs/latest?analyses=a,b` gives each one's newest.
-- [ ] Migration: `run_artifact.sent_by` (default `hand`), `analysis` nullable (`""` → null, `hand`),
+- [x] Migration: `run_artifact.sent_by` (default `hand`), `analysis` nullable (`""` → null, `hand`),
       `test` column, the two `CHECK`s. Model, upload route, list filter, latest route, client regenerated.
 
 ### Task 2: senders and the browser use the key
-- [ ] Forge (`wiener_runner.submit`) sends `sent_by=forge`; registry tests send `test=fingerprint` and
+- [x] Forge (`wiener_runner.submit`) sends `sent_by=forge`; registry tests send `test=fingerprint` and
       join runs by `test`; the run page asks `?analysis=`; Home asks the latest route. `belongsTo`,
       `numbered`'s filter, `latestFor` and `ownerOf` lose the digest; tests updated; docstrings of
       `kept_runs`, `DraftRow.run_identity`, `artifacts.run_identity` say what the digest is for now.

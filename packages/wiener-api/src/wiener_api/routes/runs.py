@@ -494,9 +494,11 @@ def read(run_id: str, request: Request, response: Response) -> dict:
         # from the events, and a name is not in the events — it came off the upload. Folding it
         # in would put a field on the pure type that no event can produce, which is how a
         # projection stops being replayable from its own record.
-        state["name"] = repository.artifact_names(
-            session, settings.lab_id, [row.artifact_id]
-        ).get(row.artifact_id, "")
+        art = repository.artifact(session, settings.lab_id, row.artifact_id)
+        state["name"] = art.name if art else ""
+        # What sent it (keys and one source): `/runs/:id` opens a run under its analysis by this.
+        state["sent_by"] = art.sent_by if art else SentBy.HAND.value
+        state["analysis"] = art.analysis if art else None
         # **Where the run went, beside how long it took.** The artboard's header reads
         # `local · started 21:04`, and the executor was on the board's rows and nowhere on the
         # run itself — so the page that shows one run could not say where it ran.

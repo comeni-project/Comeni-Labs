@@ -146,9 +146,10 @@ class DraftRow(BaseModel):
     """Whether the graph differs from the one that was kept (issue 277), compared by content, so
     the digest and outputs beside it describe an older state. Always false for an unkept draft."""
     run_identity: str | None = None
-    """What the kept pipeline runs: **the join key to a run.** Wiener works out the same from the
-    files it was sent, so the browser puts runs beside pipelines without either server learning the
-    other exists. `None` until the draft is kept."""
+    """What the kept pipeline runs. Wiener works out the same from the files it was sent, so a page
+    can say whether a run ran the kept file as it stands. **Not the key from a run to its
+    analysis**: two analyses kept from one pipeline share it; the run's own `analysis` is the key
+    (keys and one source). `None` until the draft is kept."""
 
     provenance: Provenance | None = None
     """**Absent, not three zeroes**, for a draft that has never been kept.

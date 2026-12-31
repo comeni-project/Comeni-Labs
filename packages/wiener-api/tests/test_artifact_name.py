@@ -72,9 +72,8 @@ def test_an_upload_without_a_name_is_ordinary_and_not_an_error(client):
     assert got.status_code == 201, got.text
 
 
-def test_an_unnamed_artifact_is_absent_from_the_map_rather_than_empty(session):
-    """Absence and `""` are one fact and must have one spelling, so the caller has one rule:
-    `names.get(id, "")` and draw `run <id>`. Two spellings is what a reader has to remember."""
+def test_a_page_s_artifacts_are_read_in_one_statement_and_an_unnamed_one_reads_empty(session):
+    """One spelling for no name, `""`, so the caller has one rule: draw `run <id>`."""
     repository.add(session, settings.lab_id, RunArtifact(
         id="a" * 32, uploaded_by="operator", uploaded_at=datetime.now(UTC),
         digest="sha256:" + "0" * 64, size_bytes=1, name="",
@@ -85,8 +84,8 @@ def test_an_unnamed_artifact_is_absent_from_the_map_rather_than_empty(session):
     ))
     session.flush()
 
-    got = repository.artifact_names(session, settings.lab_id, ["a" * 32, "b" * 32])
-    assert got == {"b" * 32: "rnaseq-counts"}
+    got = repository.artifacts_of(session, settings.lab_id, ["a" * 32, "b" * 32])
+    assert {k: v.name for k, v in got.items()} == {"a" * 32: "", "b" * 32: "rnaseq-counts"}
 
 
 def test_a_name_is_not_folded_into_the_projection(session):

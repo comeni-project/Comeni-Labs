@@ -49,9 +49,12 @@ const task = (id: number, process: string, tag: string, status: string) => ({
   last_change_ms: 0, peak_rss_bytes: 1_200_000_000, realtime_ms: 61_000, pct_cpu: 99, tag, history: [],
 });
 
+/** A run of the pipeline `digest`; the shown analysis's own (`d1`) when that is `DIGEST`, else
+ *  another analysis's. What sent it is the key (keys and one source); the digest is not. */
 export const RUN = (id: string, digest: string, at: string, phase = "succeeded") => ({
   id, phase, executor: "local", name: "Yeast counts", submitted_by: "operator", submitted_at: at,
   ended_at: phase === "running" ? null : at, tasks_done: 4, tasks_seen: 4, run_identity: digest,
+  sent_by: "analysis", analysis: digest === DIGEST ? "d1" : "d2",
 });
 
 type Answers = {
@@ -99,7 +102,12 @@ export function stubRunServers({ runs = [], bindings, posted = () => {}, graph, 
       : path.includes("/data/d1") ? { folders: ["/data/yeast"], files: 6, references: [], checks: [], revision: 1,
                                       scan: { state: "done" }, rule: {}, fixes: [], kinds: [], columns: {}, unfit: [],
                                       samples: ["WT_REP1", "WT_REP2", "RAP1"].map((name) => ({ name, files: [], facts: [], left_out: false, type_id: "fastq.reads" })) }
-      : path.startsWith("/api/runs?") ? { runs, total: runs.length }
+      : path.startsWith("/api/runs?") ? (() => {
+        // As Wiener answers `?analysis=`: that analysis's runs, all of them.
+        const asked = new URLSearchParams(path.split("?")[1]).get("analysis");
+        const mine = asked ? (runs as { analysis?: string }[]).filter((r) => r.analysis === asked) : runs;
+        return { runs: mine, total: mine.length };
+      })()
       : path.endsWith("/overview") ? { rows: [], steps_declared: 2, steps_finished: 1 }
       : path.endsWith("/graph") && graph ? graph
       : path.endsWith("/graph") ? { nodes: [node("star_align", "STAR_ALIGN", 3, 0), node("samtools_sort", "SAMTOOLS_SORT", 1, 1)], wires: [] }

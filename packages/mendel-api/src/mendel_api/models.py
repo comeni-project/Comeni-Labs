@@ -182,8 +182,9 @@ class PipelineDraft(Base):
     """The fingerprint of the graph that was kept (`drafts.fingerprint`), so the listing can say
     *changed since kept* by content — whichever path edited the graph, and not for a rename."""
     kept_runs: Mapped[str | None] = mapped_column(String(80), nullable=True)
-    """The identity of what that file runs (`comeni_core.artifact.bundle.Bundle`): the join key to
-    a run. A reason changed, or a choice reviewed, is the same pipeline to run."""
+    """The identity of what that file runs (`comeni_core.artifact.bundle.Bundle`): whether a run ran
+    the kept file as it stands. A reason changed, or a choice reviewed, is the same pipeline to run.
+    Not the key from a run to its analysis: the run's upload names the analysis."""
     kept_digest: Mapped[str | None] = mapped_column(String(71), nullable=True)
     """`Pipeline.content_digest()` of the file written: which document it is."""
 

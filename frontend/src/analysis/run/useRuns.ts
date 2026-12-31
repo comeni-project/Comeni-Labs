@@ -15,18 +15,18 @@ type RunsPage = wiener["schemas"]["RunsPage"];
 type Manifest = wiener["schemas"]["Manifest"];
 export type Drawing = components["schemas"]["Drawing"];
 
-/** **Runs of this analysis**: the runs it sent (by analysis, #536), newest first.
- *  The same query key as `LegacyRun`, so one request answers both. */
+/** **Runs of this analysis**: the runs it sent, all of them, asked of Wiener by its id (keys and
+ *  one source), newest first. */
 export function useAnalysisRuns(draftId: string) {
   const drafts = useQuery({ queryKey: ["drafts"], queryFn: () => get<DraftsPage>("/pipeline/drafts") });
   const runs = useQuery({
-    queryKey: ["runs", "digests"],
-    queryFn: () => fromWiener<RunsPage>("/api/runs?limit=1000"),
+    queryKey: ["runs", "analysis", draftId],
+    queryFn: () => fromWiener<RunsPage>(`/api/runs?analysis=${encodeURIComponent(draftId)}`),
     refetchInterval: 5_000,
     retry: false,
   });
   const row = drafts.data?.drafts?.find((d) => d.id === draftId);
-  const list = numbered(runs.data?.runs ?? [], row?.run_identity, draftId);
+  const list = numbered(runs.data?.runs ?? []);
   const kinds = useWienerKinds().data;
   return {
     list,

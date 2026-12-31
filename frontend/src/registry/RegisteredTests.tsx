@@ -8,18 +8,15 @@ import { hasEnded, phaseOf, useWienerKinds } from "../wiener/kinds";
 
 type Test = components["schemas"]["ModulePage"]["tests"][number];
 type Case = { name: string; fingerprint: string; run_name: string };
-type Run = { id: string; name?: string; phase: string; submitted_at: string; ended_at?: string | null };
+type Run = { id: string; name?: string; test?: string | null; phase: string; submitted_at: string; ended_at?: string | null };
 const HISTORY = ["registry-sanity-runs"];
 
-async function history(): Promise<Run[]> {
-  const found: Run[] = [];
-  let total = Infinity;
-  while (found.length < total) {
-    const page = await fromRunner<{ runs: Run[]; total: number }>(`/api/runs?after=${found.length}&limit=200`);
-    found.push(...page.runs); total = page.total;
-    if (!page.runs.length) break;
-  }
-  return found;
+/** Each test's runs, asked of Wiener by its fingerprint, the key its upload carries (keys and one
+ *  source): never every run on the server matched by display name. */
+async function history(fingerprints: string[]): Promise<Run[]> {
+  const pages = await Promise.all(fingerprints.map((fingerprint) =>
+    fromRunner<{ runs: Run[] }>(`/api/runs?test=${encodeURIComponent(fingerprint)}`)));
+  return pages.flatMap((page) => page.runs);
 }
 
 /** Sanity checks use public registered fixtures and durable runs, never analysis data. */
@@ -30,7 +27,9 @@ export function RegisteredTests({ toolId, tests }: { toolId: string; tests: Test
   const [submitting, setSubmitting] = useState<string | null>(null);
   const cases = useQuery({ queryKey: ["registered-test-cases", toolId],
     queryFn: () => get<Case[]>(`/tool-tests?contract=${encodeURIComponent(toolId)}`), enabled: tests.length > 0 });
-  const runs = useQuery({ queryKey: HISTORY, queryFn: history, enabled: tests.length > 0,
+  const fingerprints = (cases.data ?? []).map((test) => test.fingerprint).sort();
+  const runs = useQuery({ queryKey: [...HISTORY, fingerprints], queryFn: () => history(fingerprints),
+    enabled: fingerprints.length > 0,
     refetchInterval: (query) => query.state.data?.some((run) => !hasEnded(kinds, run.phase)) ? 3000 : false });
   const launch = useMutation({ mutationFn: async (names: string[]) => {
     if (lock.current) return;
@@ -39,18 +38,19 @@ export function RegisteredTests({ toolId, tests }: { toolId: string; tests: Test
       for (const name of names) {
         const test = cases.data?.find((test) => test.name === name);
         if (!test) throw new Error("The test definition could not be loaded. Refresh and try again.");
-        if (client.getQueryData<Run[]>(HISTORY)?.some((run) => run.name === test.run_name && !hasEnded(kinds, run.phase))) continue;
+        if (runs.data?.some((run) => run.test === test.fingerprint && !hasEnded(kinds, run.phase))) continue;
         setSubmitting(name);
         const prepared = await post<{ bundle: string; params: Record<string, unknown>; run_name: string }>("/tool-tests/prepare", {
           contract: toolId, name, fingerprint: test.fingerprint,
         });
         const bytes = Uint8Array.from(atob(prepared.bundle), (character) => character.charCodeAt(0));
         const stored = await upload<{ artifact_id: string }>("/api/artifacts", "bundle",
-          new Blob([bytes.buffer], { type: "application/zip" }), "registered-test.zip", { name: prepared.run_name });
+          new Blob([bytes.buffer], { type: "application/zip" }), "registered-test.zip",
+          { name: prepared.run_name, sent_by: "registry", test: test.fingerprint });
         const accepted = await toRunner<{ run_id: string }>("/api/runs", { artifact_id: stored.artifact_id,
           params: prepared.params, executor: "local" });
-        client.setQueryData<Run[]>(HISTORY, (known = []) => [{ id: accepted.run_id, name: prepared.run_name,
-          phase: "queued", submitted_at: new Date().toISOString() }, ...known]);
+        client.setQueryData<Run[]>([...HISTORY, fingerprints], (known = []) => [{ id: accepted.run_id,
+          name: prepared.run_name, test: test.fingerprint, phase: "queued", submitted_at: new Date().toISOString() }, ...known]);
       }
     } finally {
       lock.current = false; setSubmitting(null);
@@ -58,7 +58,7 @@ export function RegisteredTests({ toolId, tests }: { toolId: string; tests: Test
     }
   } });
   const unavailable = cases.isPending || cases.isError || runs.isPending || runs.isError;
-  const live = (test: Case) => runs.data?.some((run) => run.name === test.run_name && !hasEnded(kinds, run.phase));
+  const live = (test: Case) => runs.data?.some((run) => run.test === test.fingerprint && !hasEnded(kinds, run.phase));
   const button = "px-3 py-2 rounded-control border border-line-2 bg-surface text-[12px] font-semibold text-ink cursor-pointer hover:bg-hover disabled:opacity-50 disabled:cursor-not-allowed";
   if (!tests.length) return <p className="m-0 text-[12.5px] text-ink-2">No registered tests for this version. Draft the tool again in the Forge to add them.</p>;
   return <div className="flex flex-col gap-3">
@@ -75,7 +75,7 @@ export function RegisteredTests({ toolId, tests }: { toolId: string; tests: Test
     {launch.isError && <p role="alert" className="m-0 text-[12px] text-needs-you-ink">{launch.error.message}</p>}
     {tests.map((test) => {
       const definition = cases.data?.find((one) => one.name === test.name);
-      const previous = definition ? (runs.data ?? []).filter((run) => run.name === definition.run_name)
+      const previous = definition ? (runs.data ?? []).filter((run) => run.test === definition.fingerprint)
         .sort((a, b) => b.submitted_at.localeCompare(a.submitted_at)) : [];
       return <section key={test.name} aria-label={`Test ${test.name}`} className="p-3 rounded-control border border-line bg-surface-2 flex flex-col gap-2">
         <div className="flex flex-wrap items-center justify-between gap-2">

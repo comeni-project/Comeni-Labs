@@ -73,3 +73,9 @@ def test_each_analysis_s_latest_run_in_one_call(client, session):
     only_b = _run_of(session, "b", 5)
     latest = client.get("/api/runs/latest", params={"analyses": "a,b,c"}).json()["latest"]
     assert {k: v["id"] for k, v in latest.items()} == {"a": newest_a.id, "b": only_b.id}
+
+
+def test_a_run_s_own_page_says_what_sent_it(client, session):
+    run = _run_of(session, "draft-9", 3)
+    state = client.get(f"/api/runs/{run.id}").json()
+    assert (state["sent_by"], state["analysis"]) == ("analysis", "draft-9")
