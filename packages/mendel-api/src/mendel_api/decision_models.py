@@ -81,8 +81,6 @@ class _Revision(Base):
         server_default=text("'select'"),
     )
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    turn_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    proposal_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
     heard: Mapped[str | None] = mapped_column(Text, nullable=True)
     """The person's own words this revision was taken from, checked against what they typed
     (Part I.0 §5.3); `None` when nobody quoted them. Never written into a payload."""
@@ -143,7 +141,10 @@ class PipelineObservation(Base):
     pieces: Mapped[list] = mapped_column(Json, default=list)
     evidence: Mapped[dict | None] = mapped_column(Json, nullable=True)
     measured_by: Mapped[str | None] = mapped_column(String(200), nullable=True)
-    invocation_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    invocation_id: Mapped[str | None] = mapped_column(
+        String(32), ForeignKey("ai_invocation.id", ondelete="RESTRICT"), nullable=True)
+    """The model call that made it, when one did: invocations are never deleted, only their text
+    cleared, so the key always holds (keys and one source)."""
     ingestion_key: Mapped[str | None] = mapped_column(String(128), nullable=True)
     seq: Mapped[int] = mapped_column(Integer)
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

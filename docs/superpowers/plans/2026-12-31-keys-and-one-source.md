@@ -55,10 +55,10 @@ code moves to the keys; copies are deleted.
       read-only once saved.
 
 ### Task 4: Mendel clean-ups
-- [ ] Tests: each invocation FK refuses a dangling id; a draft with no build reads as not kept after
+- [x] Tests: each invocation FK refuses a dangling id; a draft with no build reads as not kept after
       the migration; the proposal's pull request is read from `forge_pull_request`; dependencies are a
       table with FKs; `kept_runs` has one computation.
-- [ ] Migration: drop `*_revision.turn_id`, `*_revision.proposal_id`, `forge_proposal.pull_request`,
+- [x] Migration: drop `*_revision.turn_id`, `*_revision.proposal_id`, `forge_proposal.pull_request`,
       `pipeline_draft.kept_graph`; invocation FKs `NOT VALID` → clean → validate;
       `forge_proposal_dependency`; build-less drafts `kept_at = NULL`. Code: `_changed` drawing branch
       and keep's drawing validation deleted; store reads the pull request and dependencies.
@@ -85,3 +85,14 @@ code moves to the keys; copies are deleted.
 - Task 3: the race test caught `put_places` counting a place's runs before locking it; fixed.
 - Task 3: the `refusals` hook added to `Installation` in 0.1.5 had no user once the store refused;
   deleted with its test.
+- Task 4: `pipeline_observation.invocation_id` and `forge_proposal_revision.invocation` are never
+  written either (the agent's `Command` and the decision services leave them empty); they got
+  their foreign keys as decided, and are flagged to the operator as unwired provenance.
+- Task 4: the preview's drawing validation for a build-less draft was legacy too; it now says
+  there is no pipeline yet (MI0219).
+- Task 4: a dependency on a missing proposal needed its own refusal (MF0544): the store read every
+  integrity error as a race (MF0506), which would have told a person the wrong thing.
+- Task 4: the test fixtures' truncation lists were completed from the database's own foreign keys,
+  instead of lists kept by hand, which the new keys had broken.
+- Task 4: Mendel's migration moves dependencies in one SQL statement: the migration tests render
+  every migration as static SQL.

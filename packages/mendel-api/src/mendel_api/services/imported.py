@@ -15,7 +15,6 @@ import yaml
 from comeni_core import yaml_strict
 from comeni_core.artifact.bundle import Bundle
 from comeni_core.artifact.pipeline import Pipeline
-from comeni_core.plan.draft import DraftGraph
 from mendel_compiler import pipeline_file
 from mendel_compiler.emission import emitted
 from pydantic import ValidationError
@@ -89,10 +88,9 @@ def _keep(draft_id: str, text: str, saved: Pipeline) -> None:
     for name, text in emitted(saved).items():
         (out / name).write_text(text)
     with session_scope() as db:
-        graph = DraftGraph.model_validate(db.get(PipelineDraft, draft_id).graph)
         build = builds.stored(db.get(PipelineDraft, draft_id))
-    drafts._record_kept(draft_id, drafts.fingerprint(graph), build.identity,
-                        saved.content_digest(), Bundle.in_directory(out).identity)
+    drafts._record_kept(draft_id, build.identity, saved.content_digest(),
+                        Bundle.in_directory(out).identity)
 
 
 def open_file(text: str, *, name: str = "", who: str) -> Imported:

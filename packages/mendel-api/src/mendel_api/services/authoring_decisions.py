@@ -45,7 +45,7 @@ def facts(draft_id):
     ]
 
 
-def record(draft_id, fact: KnownFact, *, who, proposal_id=None):
+def record(draft_id, fact: KnownFact, *, who):
     if fact.kind is FactKind.INPUT:
         return decisions.set_input(
             draft_id,
@@ -56,11 +56,10 @@ def record(draft_id, fact: KnownFact, *, who, proposal_id=None):
                 origin=FactOrigin(fact.source),
             ),
             who=who,
-            proposal_id=proposal_id,
         )
     if fact.source in (FactSource.OPEN, FactSource.PERSON_SAID, FactSource.VARIES):
         return decisions.set_fact(
-            draft_id, fact.subject, fact.value, who=who, proposal_id=proposal_id,
+            draft_id, fact.subject, fact.value, who=who,
             varies=fact.source is FactSource.VARIES,
         )
     observed = decisions.observe(
@@ -72,7 +71,7 @@ def record(draft_id, fact: KnownFact, *, who, proposal_id=None):
         evidence=fact.evidence,
     )
     return decisions.select_observation(
-        draft_id, fact.subject, observed, who=who, proposal_id=proposal_id
+        draft_id, fact.subject, observed, who=who
     )
 
 

@@ -9,7 +9,6 @@ with the storage monkeypatched. A `keep` that reached straight into a session wo
 only a developer machine could check.
 """
 
-import hashlib
 import logging
 import secrets
 import shutil
@@ -28,7 +27,6 @@ from comeni_core.plan.draft import (
 )
 from comeni_core.plan.ir import ValueSource
 from comeni_core.spell.routes import OMITTABLE
-from mendel_authoring.canonical import canonical_json
 from mendel_compiler import emission, locate, pipeline_file, staging
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -36,7 +34,6 @@ from mendel_api import agent_hook
 from mendel_api.db import session_scope
 from mendel_api.models import PipelineAuthoringSession, PipelineDraft
 from mendel_api.services import builds, decisions, registry
-from mendel_api.services import validate as validation
 from mendel_api.settings import settings
 
 
@@ -241,9 +238,7 @@ def list_drafts(*, after: int = 0, limit: int = 50) -> tuple[list[DraftRow], int
         )
         listed = [
             (row.id, row.name, row.who, row.updated_at, DraftGraph.model_validate(row.graph),
-             row.kept_at is not None, _changed(
-                 build=row.build_identity, kept_build=row.kept_build,
-                 graph=DraftGraph.model_validate(row.graph), kept_graph=row.kept_graph),
+             row.kept_at is not None, _changed(build=row.build_identity, kept_build=row.kept_build),
              row.kept_digest, row.kept_runs)
             for row in rows
         ]
@@ -352,14 +347,13 @@ class Stored(NamedTuple):
     build: Build | None = None
 
 
-def _record_kept(draft_id: str, graph: str, build: str, digest: str, runs: str) -> None:
+def _record_kept(draft_id: str, build: str, digest: str, runs: str) -> None:
     """The storage seam `keep` writes through, beside `_load`: what was kept, and when."""
     with session_scope() as session:
         row = session.get(PipelineDraft, draft_id)
         if row is None:
             raise KeyError(draft_id)
         row.kept_at = datetime.now(UTC)
-        row.kept_graph = graph
         row.kept_build = build
         row.kept_digest = digest
         row.kept_runs = runs
@@ -410,18 +404,7 @@ def keep(draft_id: str, *, by: str = "", ai: AiProvenance | None = None) -> Path
     tool and sits beside another. A drawing is refused when it is illegal; an unmet port is not.
     """
     stored = _load(draft_id)
-    if stored.build is None:
-        verdict = validation.of(stored.graph)
-        if verdict.illegal:
-            first = verdict.illegal[0]
-            raise ValueError(
-                coded(
-                    first.code,
-                    f"this graph cannot be kept: {first.message}. "
-                    f"{len(verdict.illegal)} illegal finding(s) in total.",
-                )
-            )
-    elif stored.projection_current and builds.moved(stored.build):
+    if stored.build is not None and stored.projection_current and builds.moved(stored.build):
         _built_again(draft_id)
     build = _build_of(draft_id, by=by, ai=ai)
     if build is None:
@@ -435,8 +418,9 @@ def keep(draft_id: str, *, by: str = "", ai: AiProvenance | None = None) -> Path
     for name, text in emission.emitted(pipeline).items():
         (out / name).write_text(text)
     pipeline = pipeline_file.stamp(out, pipeline)
-    _record_kept(draft_id, fingerprint(stored.graph), build.identity, pipeline.content_digest(),
-                 pipeline.emitted.runs)
+    # What the file runs, computed as Wiener computes it from the files it is sent: one way.
+    _record_kept(draft_id, build.identity, pipeline.content_digest(),
+                 Bundle.in_directory(out).identity)
     return out / "pipeline.yml"
 
 
@@ -458,11 +442,10 @@ def _built_again(draft_id: str) -> None:
         agent_hook.agent().rebuilt_view(draft_id, owned, who)
 
 
-def _changed(*, build: str | None, kept_build: str | None, graph: DraftGraph,
-             kept_graph: str | None) -> bool:
-    """Whether a kept draft moved since: its build is another one. A drawn draft has no stored
-    build, so its drawing is compared."""
-    return build != kept_build if build is not None else fingerprint(graph) != kept_graph
+def _changed(*, build: str | None, kept_build: str | None) -> bool:
+    """Whether a kept draft moved since: its build is another one. A draft with no build has
+    nothing the kept file can be the same as, so it has changed (keys and one source)."""
+    return build is None or build != kept_build
 
 
 def up_to_date(draft_id: str) -> bool:
@@ -472,8 +455,7 @@ def up_to_date(draft_id: str) -> bool:
         row = session.get(PipelineDraft, draft_id)
         if row is None:
             raise KeyError(draft_id)
-        changed = _changed(build=row.build_identity, kept_build=row.kept_build,
-                           graph=DraftGraph.model_validate(row.graph), kept_graph=row.kept_graph)
+        changed = _changed(build=row.build_identity, kept_build=row.kept_build)
         current = row.projection_current
     artifact = artifact_path(draft_id)
     if artifact is None or changed or not current:
@@ -485,12 +467,6 @@ def up_to_date(draft_id: str) -> bool:
     # The folder beside it still holds what it was saved with: otherwise it is saved again.
     return saved.emitted is not None and saved.emitted.runs == Bundle.in_directory(
         artifact.parent).identity
-
-
-def fingerprint(graph: DraftGraph) -> str:
-    """The graph's content, as a digest: what *changed since kept* compares (issue 277)."""
-    canonical = canonical_json(graph.model_dump(mode="json"))
-    return "sha256:" + hashlib.sha256(canonical.encode()).hexdigest()
 
 
 class Preview(NamedTuple):
@@ -540,9 +516,8 @@ def _previewed(draft_id: str, *, ai: AiProvenance | None
             "the selected facts changed; resolve the corrected pipeline before keeping it")]
     if not stored.graph.nodes:
         return revision, "empty", None, []
-    verdict = validation.of(stored.graph) if stored.build is None else None
-    if verdict is not None and verdict.illegal:
-        return revision, "illegal", None, [f"{f.code}: {f.message}" for f in verdict.illegal[:5]]
+    if stored.build is None:  # every draft has had a build since builds were stored
+        return revision, "unavailable", None, [coded("MI0219", "there is no pipeline to keep yet")]
     try:
         build = _build_of(draft_id, ai=ai)
         pipeline = builds.document(draft_id, build)

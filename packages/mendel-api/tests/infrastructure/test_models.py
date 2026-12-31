@@ -109,6 +109,7 @@ def test_the_registry_is_not_in_the_database():
         "forge_proposal_item",
         "forge_proposal_revision",
         "forge_proposal_event",
+        "forge_proposal_dependency",
         # What the AI did, step by step, which the chat follows (#420).
         # Advice about drafts; builds still read only published registry files.
         "forge_test_run",

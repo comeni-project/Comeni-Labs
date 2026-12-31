@@ -24,7 +24,7 @@ def _t(path: str) -> PieceRef:
 @pytest.fixture(autouse=True)
 def empty():
     with session_scope() as db:
-        for table in ("forge_pull_request", "forge_test_run",
+        for table in ("forge_pull_request", "forge_test_run", "forge_proposal_dependency",
                       "forge_proposal_event", "forge_proposal_revision", "forge_proposal_item",
                       "forge_proposal_sample", "forge_proposal_piece", "forge_proposal"):
             db.execute(sa.text(f"DELETE FROM {table}"))
@@ -84,3 +84,39 @@ def test_summaries_say_what_waits():
     assert summary.pieces == ["tool:samtools/sort", "tool:samtools/index"]
     [open_] = store.open_proposals()
     assert (open_.id, open_.tool, open_.changes) == ("p1", "samtools", ())
+
+
+def _opened_on(proposal_id: str, *depends_on: str) -> Proposal:
+    proposal, events = Proposal.open(proposal_id, "samtools", (_t("samtools/sort"),), Import(),
+                                     by="ana", at=AT, depends_on=depends_on)
+    store.save(None, proposal, events)
+    return proposal
+
+
+def test_dependencies_are_rows_held_to_the_proposals_they_name():
+    """Keys and one source, decision 3: a JSON list of ids named proposals nothing held."""
+    _opened_on("p0")
+    _opened_on("p00")
+    _opened_on("p1", "p00", "p0")
+    assert store.load("p1").depends_on == ("p00", "p0"), "in the order they were given"
+    with session_scope() as db:
+        rows = db.execute(sa.text("SELECT depends_on FROM forge_proposal_dependency "
+                                  "WHERE proposal = 'p1' ORDER BY position")).scalars().all()
+    assert rows == ["p00", "p0"]
+
+
+def test_a_dependency_on_no_proposal_is_refused():
+    with pytest.raises(Refused, match="MF0544"):
+        _opened_on("p1", "nothing")
+
+
+def test_the_pull_request_is_read_from_its_own_row():
+    """Keys and one source, decision 3: the proposal kept the number beside the row holding it."""
+    _opened()
+    with session_scope() as db:
+        for number, state in ((41, "closed"), (42, "open")):
+            db.execute(sa.text(
+                "INSERT INTO forge_pull_request (proposal, number, url, branch, state, checks, "
+                "head, digest, opened_by, opened_at) VALUES ('p1', :n, 'u', 'b', :s, 'pending', "
+                "'', '', 'ana', now())"), {"n": number, "s": state})
+    assert store.load("p1").pull_request == 42

@@ -178,9 +178,6 @@ class PipelineDraft(Base):
     """That build's identity, so a list can compare it without reading the build."""
     kept_build: Mapped[str | None] = mapped_column(String(80), nullable=True)
     """The identity of the build that was saved: *changed since saved* is the two differing."""
-    kept_graph: Mapped[str | None] = mapped_column(String(71), nullable=True)
-    """The fingerprint of the graph that was kept (`drafts.fingerprint`), so the listing can say
-    *changed since kept* by content — whichever path edited the graph, and not for a rename."""
     kept_runs: Mapped[str | None] = mapped_column(String(80), nullable=True)
     """The identity of what that file runs (`comeni_core.artifact.bundle.Bundle`): whether a run ran
     the kept file as it stands. A reason changed, or a choice reviewed, is the same pipeline to run.
@@ -713,8 +710,8 @@ class ForgeProposal(Base):
     assembly: Mapped[str | None] = mapped_column(String(80), nullable=True)
     tests: Mapped[dict | None] = mapped_column(Json, nullable=True)
     failure: Mapped[str | None] = mapped_column(Text, nullable=True)
-    pull_request: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    depends_on: Mapped[list] = mapped_column(Json, default=list)
+    # Its pull request is `forge_pull_request`'s, and what it depends on is
+    # `forge_proposal_dependency`: held by keys, never copied here (keys and one source).
     opened_by: Mapped[str] = mapped_column(String(128))
     opened_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     row_version: Mapped[int] = mapped_column(Integer, default=1)
@@ -722,6 +719,19 @@ class ForgeProposal(Base):
         String(32), ForeignKey("agent_conversation.id", ondelete="RESTRICT"), nullable=True,
         unique=True, index=True)
     """The conversation with the forge's agent about this proposal (forge plan, slice 3)."""
+
+
+class ForgeProposalDependency(Base):
+    """**A proposal another waits for** (keys and one source, decision 3): set when it is opened,
+    in the order given, each held to a proposal that exists."""
+
+    __tablename__ = "forge_proposal_dependency"
+
+    proposal: Mapped[str] = mapped_column(
+        String(32), ForeignKey("forge_proposal.id", ondelete="RESTRICT"), primary_key=True)
+    depends_on: Mapped[str] = mapped_column(
+        String(32), ForeignKey("forge_proposal.id", ondelete="RESTRICT"), primary_key=True)
+    position: Mapped[int] = mapped_column(Integer)
 
 
 class ForgeProposalPiece(Base):
@@ -793,7 +803,10 @@ class ForgeProposalRevision(Base):
     actor: Mapped[str] = mapped_column(String(16))
     value: Mapped[Any] = mapped_column(Json, nullable=True)
     because: Mapped[str | None] = mapped_column(Text, nullable=True)
-    invocation: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    invocation: Mapped[str | None] = mapped_column(
+        String(32), ForeignKey("ai_invocation.id", ondelete="RESTRICT"), nullable=True)
+    """The model call that made it, when one did: invocations are never deleted (keys and one
+    source)."""
     by: Mapped[str | None] = mapped_column(String(128), nullable=True)
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
@@ -835,7 +848,10 @@ class RuleProposal(Base):
     rows: Mapped[list] = mapped_column(Json, default=list)
     why: Mapped[str] = mapped_column(Text, default="")
     evidence_digest: Mapped[str] = mapped_column(String(71))
-    invocation: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    invocation: Mapped[str | None] = mapped_column(
+        String(32), ForeignKey("ai_invocation.id", ondelete="RESTRICT"), nullable=True)
+    """The model call that made it, when one did: invocations are never deleted (keys and one
+    source)."""
     status: Mapped[str] = mapped_column(String(16), index=True)
     """`proposed`, `approved`, `rejected`, `withdrawn`, `superseded`, `refused` (the reply failed
     the engine's checks twice) or `no_rule` (the model found no pattern)."""
