@@ -17,6 +17,8 @@
   --done: #2E9A5A; --done-soft: #E3F1E6; --done-ink: #1C6B3E; --done-line: #B9DCC6;
   /* The main button wears the logo's accent (#704): deep teal on Paper. */
   --action: #0B7F86; --on-action: #FFFFFF; --action-edge: #086168;
+  /* The highlight in the logo's lens: pale teal on Paper, white on Graphite. */
+  --glint: #8FD3D6;
   --measured: #C48A1A; --measured-soft: #FBEFD6; --measured-ink: #85480A; --measured-line: #EBD5A6;
   --needs-you: #C2410C; --needs-you-soft: #FAEADF; --needs-you-ink: #9C3D0A; --needs-you-line: #F0C6AA;
   --now: #0B7F86; --now-mid: #5AA9AC; --now-soft: #E3EFEC; --now-ink: #08636A; --now-line: #B5D6D4;
@@ -47,7 +49,7 @@
     --line: #2B2B2B; --line-2: #3A3A3A; --line-soft: #242424;
     --ink: #EDEDED; --ink-2: #B5B5B5; --ink-3: #8F8F8F;
     --done: #4CC38A; --done-soft: #132A1E; --done-ink: #6FD6A0; --done-line: #1F4A33;
-    --action: #5FD9D9; --on-action: #111111; --action-edge: #3AA7A7;
+    --action: #5FD9D9; --on-action: #111111; --action-edge: #3AA7A7; --glint: #FFFFFF;
     --measured: #E3B04B; --measured-soft: #2E2512; --measured-ink: #E8B85A; --measured-line: #4D3D18;
     --needs-you: #FF6E73; --needs-you-soft: #351B1D; --needs-you-ink: #FF8A8E; --needs-you-line: #5A2A2F;
     --now: #5FD9D9; --now-mid: #3AA7A7; --now-soft: #232323; --now-ink: #DADADA; --now-line: #3A3A3A;
@@ -69,7 +71,7 @@
   --line: #2B2B2B; --line-2: #3A3A3A; --line-soft: #242424;
   --ink: #EDEDED; --ink-2: #B5B5B5; --ink-3: #8F8F8F;
   --done: #4CC38A; --done-soft: #132A1E; --done-ink: #6FD6A0; --done-line: #1F4A33;
-  --action: #5FD9D9; --on-action: #111111; --action-edge: #3AA7A7;
+  --action: #5FD9D9; --on-action: #111111; --action-edge: #3AA7A7; --glint: #FFFFFF;
   --measured: #E3B04B; --measured-soft: #2E2512; --measured-ink: #E8B85A; --measured-line: #4D3D18;
   --needs-you: #FF6E73; --needs-you-soft: #351B1D; --needs-you-ink: #FF8A8E; --needs-you-line: #5A2A2F;
   --now: #5FD9D9; --now-mid: #3AA7A7; --now-soft: #232323; --now-ink: #DADADA; --now-line: #3A3A3A;

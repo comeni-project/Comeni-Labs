@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 
-const SITE = "Mendel · Comeni Labs";
+const SITE = "Comeni Labs";
 
 /** What the browser tab says.
  *

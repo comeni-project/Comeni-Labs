@@ -65,12 +65,13 @@ see it against their running install), then Settings, whose tasks change the API
 **Files:** Create `frontend/src/app/brand/Logo.tsx` (+ test); modify `frontend/public/favicon.svg`,
 `frontend/index.html` (title `Comeni Labs`).
 
-- [ ] Test: `<Wordmark />` renders an `svg` with `aria-label="comeni"`; `<Wordmark suffix="labs" />`
+- [x] Test: `<Wordmark />` renders an `svg` with `aria-label="comeni"`; `<Wordmark suffix="labs" />`
   labels `comeni/labs`; `<Lens size={16} />` has no glint path, `size={32}` has one.
-- [ ] Implement from the Round-five geometry (x-height 100, stroke 20; c and e cut from the lens
+- [x] Implement from the Round-five geometry (x-height 100, stroke 20; c and e cut from the lens
   circle; i at x 600; glint arc `M141 41 A20 20 0 0 1 151 31`), colours from tokens
   (`--action` for `co`, `--ink` for `meni`).
-- [ ] Favicon: the lens in `#5FD9D9` on `#111111`, no glint (16 px). Commit.
+- [x] Favicon: the lens in `#5FD9D9` on `#111111`, no glint (16 px). Commit.
+  Deviation: the glint's colour became a token, `--glint` (white on Graphite, pale teal on Paper), since no colour may live outside `tokens.css`.
 
 ### Task 3: The start page (#702, revised)
 
