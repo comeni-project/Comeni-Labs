@@ -28,7 +28,7 @@ def lab():
     name = "keys-" + secrets.token_hex(4)
     yield maker, name
     with engine.begin() as connection:
-        for table in ("run", "run_artifact", "runner"):
+        for table in ("runner_check", "run", "run_artifact", "runner"):
             connection.execute(text(f"DELETE FROM {table} WHERE lab_id = :l"), {"l": name})
     engine.dispose()
 
@@ -78,3 +78,15 @@ def test_a_removal_racing_a_submit_waits_for_it_then_refuses(lab):
     assert blocked == ["hpc has 1 run"]
     with maker() as session:
         assert repository.runner(session, name, "hpc").removed_at is None
+
+
+def test_a_check_names_a_place_that_exists(lab):
+    """Keys and one source: a place's check is held to its place, now that sources' checks have
+    their own table."""
+    from wiener_api.models import RunnerCheck
+
+    maker, name = lab
+    with maker() as session, pytest.raises(IntegrityError, match="fk_runner_check_runner"):
+        session.add(RunnerCheck(lab_id=name, name="nowhere", checked_at=datetime.now(UTC),
+                                problems=[]))
+        session.commit()

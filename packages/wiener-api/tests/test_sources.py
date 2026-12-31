@@ -479,3 +479,19 @@ def test_the_launchs_cloud_read_holds_no_database_lock(a_run, session, offered, 
                         lambda argv, cwd, env=None: SimpleNamespace(pid=os.getpid()))
     assert launcher.launch(a_run.id)
     assert read_inside == [False], "the source was read inside the locked transaction"
+
+
+def test_a_source_s_check_is_kept_as_a_source_s_not_a_place_s(client, offered, session,
+                                                              monkeypatch):
+    """Keys and one source: a source's check was kept in the places' table under `source:<name>`,
+    one free-text column for two kinds. Each kind has its own table now."""
+    from wiener_api.models import RunnerCheck, SourceCheck
+    from wiener_api.settings import settings
+
+    monkeypatch.setattr(type(offered.sources["lab-bucket"]), "check", lambda self: [])
+    assert client.post("/api/wiener/sources/lab-bucket/check").json()["ok"] is True
+    session.expire_all()
+    assert session.get(SourceCheck, (settings.lab_id, "lab-bucket")) is not None
+    assert session.query(RunnerCheck).count() == 0
+    listed = client.get("/api/wiener/sources").json()["sources"]
+    assert next(s for s in listed if s["name"] == "lab-bucket")["checked_at"] is not None

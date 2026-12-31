@@ -379,13 +379,28 @@ class RetentionSweep(Base):
 
 
 class RunnerCheck(Base):
-    """**The last check of each runner** (#618): Settings and the run sheet say *checked 3 minutes
-    ago* and what it found, so a runner that stopped working is seen before a run is sent. One
-    row per runner per lab, replaced by each check. **No foreign key to `runner`**: it holds the
-    checks of cloud data sources too, keyed `source:<name>` (keys and one source, a finding of its
-    own)."""
+    """**The last check of each place to run** (#618): Settings and the run sheet say *checked 3
+    minutes ago* and what it found, so a place that stopped working is seen before a run is sent.
+    One row per place per lab, replaced by each check, held to its place by key."""
 
     __tablename__ = "runner_check"
+    __table_args__ = (
+        ForeignKeyConstraint(["lab_id", "name"], ["runner.lab_id", "runner.name"],
+                             name="fk_runner_check_runner", ondelete="CASCADE"),
+    )
+
+    lab_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    name: Mapped[str] = mapped_column(String(40), primary_key=True)
+    checked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    problems: Mapped[object] = mapped_column(Json)
+
+
+class SourceCheck(Base):
+    """**The last check of each cloud data source**, as `RunnerCheck` is a place's: its own table,
+    not a `source:` prefix in the places' (keys and one source). Sources live in Settings, so no
+    row of theirs can hold it by key."""
+
+    __tablename__ = "source_check"
 
     lab_id: Mapped[str] = mapped_column(String(32), primary_key=True)
     name: Mapped[str] = mapped_column(String(40), primary_key=True)

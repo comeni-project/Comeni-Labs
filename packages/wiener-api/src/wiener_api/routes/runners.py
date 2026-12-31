@@ -9,6 +9,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, JsonValue
 
 from wiener_api import db, repository, runners
+from wiener_api.models import RunnerCheck
 from wiener_api.services import admission, launcher
 from wiener_api.settings import settings
 
@@ -71,7 +72,7 @@ def _view(runner: runners.Runner, checks: dict) -> RunnerView:
 
 def _checks() -> dict:
     with db.session_scope() as session:
-        return repository.runner_checks(session, settings.lab_id)
+        return repository.checks(session, settings.lab_id, RunnerCheck)
 
 
 def _runner(name: str) -> runners.Runner:
@@ -122,7 +123,8 @@ def check_runner(name: str) -> Checked:
     """Checked now, and remembered: Settings and the run sheet show when, and what it found."""
     problems = [p.what for p in _runner(name).check()]
     with db.session_scope() as session:
-        repository.record_check(session, settings.lab_id, name, datetime.now(UTC), problems)
+        repository.record_check(session, settings.lab_id, RunnerCheck, name, datetime.now(UTC),
+                                problems)
     return Checked(name=name, ok=not problems, problems=problems)
 
 
