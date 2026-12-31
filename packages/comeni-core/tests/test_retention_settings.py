@@ -53,7 +53,7 @@ def test_end_of_run_is_offered_only_for_what_a_run_leaves_behind():
 def test_each_limit_says_what_goes_and_what_stays():
     for key in DEFAULTS:
         then = _settings()[key].consequence
-        assert then and ("kept" in then or "deleted" in then), key
+        assert then and any(stem in then.lower() for stem in ("keep", "kept", "delet")), key
 
 
 def test_days_reads_a_choice():

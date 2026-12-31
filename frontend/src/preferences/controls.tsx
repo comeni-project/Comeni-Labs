@@ -34,6 +34,8 @@ interface Drawn {
   summary: (entry: Entry) => string;
   /** Draws the server's note itself, so the row does not repeat it under the label. */
   ownsNote?: boolean;
+  /** What the tile asks of a person when the value says something is missing (#696). */
+  prompt?: (entry: Entry) => string | null;
   /** Drawn once above a group of rows with this control (the timeline's axis and sweep line). */
   groupHead?: (props: { entry: Entry; served: Server }) => ReactNode;
 }
@@ -62,14 +64,19 @@ export const CONTROLS: Record<NonNullable<Control>, Drawn> = {
            summary: (e) => {
              const v = e.shown.value as { model?: string } | null;
              return v && typeof v === "object" && v.model ? modelName(v.model) : "Not set up yet";
-           } },
+           },
+           prompt: (e) => (e.shown.value ? null : "Add a connection") },
   report: { draw: (p) => <Reported {...p} />, inline: true, resettable: false, summary: plain },
   collection: { draw: (p) => <Collection entry={p.entry} onWrite={p.onWrite} />, inline: false, resettable: false,
                 summary: (e) => (records(e) ? `${records(e)} added` : "None yet") },
   connections: { draw: (p) => <ModelConnections entry={p.entry} menu={p.menu} />, inline: false, resettable: false,
                  summary: (e) => (records(e) ? `${records(e)} connected` : "None yet") },
   runners: { draw: (p) => <Runners entry={p.entry} onWrite={p.onWrite} />, inline: false, resettable: false,
-             summary: (e) => (records(e) ? `This computer and ${records(e)} more` : "This computer") },
+             summary: (e) => {
+               const places = (Array.isArray(e.shown.value) ? e.shown.value : []) as { label?: string; name?: string }[];
+               if (!places.length) return "This computer";
+               return places.length === 1 ? `This computer and ${places[0].label || places[0].name}` : `This computer and ${places.length} other places`;
+             } },
   release: { draw: (p) => <Release {...p} />, inline: false, resettable: true, summary: plain, ownsNote: true },
   sources: { draw: (p) => <Sources entry={p.entry} onWrite={p.onWrite} />, inline: false, resettable: false,
              summary: (e) => (records(e) ? `${records(e)} added` : "None yet") },

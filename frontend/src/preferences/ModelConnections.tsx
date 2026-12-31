@@ -67,10 +67,8 @@ export function ModelConnections({ entry, menu }: { entry: Entry; menu?: Menu })
                   className={secondaryButton}>Add</button>
         </div>
       ))}
-      {!records.length && !editing && <div className="connection-empty">
-        <span className="provider-monogram" aria-hidden>↗</span>
-        <div><h3 className="m-0 text-body font-semibold">Choose how Comeni connects</h3>
-          <p className="mt-1 mb-0 text-secondary text-ink-3">Local models, API keys, or your ChatGPT subscription.</p></div>
+      {!records.length && !editing && <div className="flex items-center gap-4 flex-wrap">
+        <p className="m-0 flex-1 text-secondary text-ink-2">No connection yet.</p>
         <button type="button" onClick={() => open("new")} disabled={entry.shown.locked}
           className={primaryButton}>Add connection</button>
       </div>}

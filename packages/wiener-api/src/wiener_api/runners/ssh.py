@@ -101,9 +101,7 @@ def _quote(value: str) -> str:
 class SshRunner(Runner):
     kind: ClassVar[str] = "ssh"
     kind_label: ClassVar[str] = "Cluster over SSH"
-    says: ClassVar[str] = (
-        "Run on a computing cluster you can log into, such as your university's (Slurm, PBS, "
-        "LSF, SGE), or on one server.")
+    says: ClassVar[str] = "Run on a university or lab cluster you can log into."
 
     def __init__(self, config: SshConfig):
         super().__init__(config.name, config.label)

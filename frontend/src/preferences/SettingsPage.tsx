@@ -168,7 +168,7 @@ export function SettingsPage() {
             ))}
           </section>
         ))}
-        <p className="m-0 text-[12.5px] text-ink-3">A value fixed when Comeni was set up always wins, and shows as locked.</p>
+        <p className="m-0 text-[12.5px] text-ink-3">Settings fixed at install show a lock and can't be changed here.</p>
       </div>
       {saved > 0 && (
         <div role="status" aria-label="Saved" className="settings-saved settle">
@@ -231,6 +231,9 @@ function Tiles({ pages, sections }: { pages: Page[]; sections: Section[] }) {
              className="lift flex flex-col gap-[4px] bg-surface border border-line rounded-panel px-[16px] py-[14px] no-underline">
             <span className="text-[12px] text-ink-3">{page.tile_label}</span>
             <span className="text-[15px] font-semibold text-ink">{drawnFor(entry).summary(entry)}</span>
+            {drawnFor(entry).prompt?.(entry) && (
+              <span className="text-[13px] font-semibold text-now-ink">{drawnFor(entry).prompt!(entry)} →</span>
+            )}
           </a>
         );
       })}

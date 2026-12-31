@@ -53,8 +53,8 @@ const FIELDS = [
 const STORED = [{ name: "lab-aws", label: "Lab AWS", kind: "awsbatch", region: "eu-west-1", queue: "q", bucket: "b",
                   prefix: "comeni", cli_path: "/aws", access_key_id: "AKIA", secret_access_key: { set: true, last4: "EKEY" } }];
 
-function shown(onWrite = vi.fn()) {
-  const entry = { setting: { key: "running.runners", fields: FIELDS }, shown: { value: STORED } } as never;
+function shown(onWrite = vi.fn(), stored: unknown[] = STORED) {
+  const entry = { setting: { key: "running.runners", fields: FIELDS }, shown: { value: stored } } as never;
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
     <Runners entry={entry} onWrite={onWrite} />
   </QueryClientProvider>);
@@ -77,17 +77,33 @@ it("lists each place with its last check, what it found, and one that cannot be 
   expect(screen.getByRole("listitem", { name: "lab-azure, cannot be used" })).toHaveTextContent("batch_account_key: Field required");
 });
 
-it("offers each kind of place as a card that sets one up (issue 699)", async () => {
+it("keeps the kinds of place out of the way until you add one, then offers each (issue 699)", async () => {
   shown();
+  const add = await screen.findByRole("button", { name: "Add a place to run" });
+  expect(screen.queryByRole("button", { name: "Set up AWS Batch" })).toBeNull();
+  fireEvent.click(add);
   for (const label of ["AWS Batch", "Azure Batch", "Cluster over SSH"]) {
-    expect(await screen.findByRole("button", { name: `Set up ${label}` })).toBeTruthy();
+    expect(screen.getByRole("button", { name: `Set up ${label}` })).toBeTruthy();
   }
-  expect(screen.queryByRole("button", { name: "Add a place to run" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Set up AWS Batch" }));
+  expect(screen.getByLabelText("Region")).toBeTruthy();
+});
+
+it("lets a place that cannot be used be edited or removed", async () => {
+  const onWrite = shown(vi.fn(), [...STORED, { name: "lab-azure", label: "Lab Azure", kind: "azurebatch" }]);
+  const item = await screen.findByRole("listitem", { name: "lab-azure, cannot be used" });
+  expect(within(item).getByRole("button", { name: "Edit lab-azure" })).toBeTruthy();
+  expect(within(item).getByRole("button", { name: "Remove lab-azure" })).toBeTruthy();
+  expect(within(item).queryByText("Fix it")).toBeNull();
+  fireEvent.click(within(item).getByRole("button", { name: "Remove lab-azure" }));
+  const [saved] = onWrite.mock.calls[0] as [Record<string, unknown>[]];
+  expect(saved.map((r) => r.name)).toEqual(["lab-aws"]);
 });
 
 it("a new place shows only its kind's fields, with the private key in a hidden multi-line box", async () => {
   shown();
-  fireEvent.click(await screen.findByRole("button", { name: "Set up AWS Batch" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Add a place to run" }));
+  fireEvent.click(screen.getByRole("button", { name: "Set up AWS Batch" }));
   expect(screen.getByLabelText("Region")).toBeTruthy();
   expect(screen.queryByLabelText("Host")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: /Cluster over SSH/ }));
@@ -101,7 +117,8 @@ it("a new place shows only its kind's fields, with the private key in a hidden m
 
 it("shows each kind's own fields, as Wiener serves them", async () => {
   shown();
-  fireEvent.click(await screen.findByRole("button", { name: "Set up AWS Batch" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Add a place to run" }));
+  fireEvent.click(screen.getByRole("button", { name: "Set up AWS Batch" }));
   const kinds = KINDS.filter((k) => k.fields.length);
   expect(kinds.length).toBeGreaterThan(0);
   for (const kind of kinds) {
@@ -115,7 +132,8 @@ it("shows each kind's own fields, as Wiener serves them", async () => {
 
 it("checks before saving with what was typed, and saves the whole list with stored secrets kept", async () => {
   const onWrite = shown();
-  fireEvent.click(await screen.findByRole("button", { name: "Set up Cluster over SSH" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Add a place to run" }));
+  fireEvent.click(screen.getByRole("button", { name: "Set up Cluster over SSH" }));
   fireEvent.change(screen.getByLabelText("Name"), { target: { value: "lab-hpc2" } });
   fireEvent.change(screen.getByLabelText("Host"), { target: { value: "login.example.org" } });
   fireEvent.change(screen.getByLabelText("Private key"), { target: { value: "KEY" } });

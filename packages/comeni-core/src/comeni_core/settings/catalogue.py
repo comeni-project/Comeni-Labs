@@ -11,8 +11,8 @@ THEME = Setting.choice(
     key="appearance.theme",
     control=Control.PREVIEWS,
     label="Theme",
-    description="Light, dark, or the same as your computer. This browser only.",
-    consequence="only this browser changes; another browser or another person keeps their own.",
+    description="Choose light, dark or the same as your computer.",
+    consequence="Only this browser changes.",
     options=[("system", "Match the system"), ("light", "Light"), ("dark", "Dark")],
     default="system",
     where=Where.BROWSER,
@@ -31,10 +31,12 @@ PACING = Setting.choice(
     key="building.pacing",
     control=Control.CARDS,
     label="Pacing",
-    description="How often the assistant stops to ask you something while it builds.",
+    description="How often the assistant stops to ask you something.",
     consequence=(
-        "this changes how often you are asked, not what gets built. Every choice is still "
-        "recorded, and you can review it later."
+        
+            "You are asked more or less often. What gets built stays the same, and every choice is "
+            "still recorded."
+        
     ),
     options=[
         ("together", "Step by step"),
@@ -42,9 +44,9 @@ PACING = Setting.choice(
         ("ask", "Ask each time"),
     ],
     described={
-        "together": "The assistant checks with you at every step.",
-        "stop_where_needed": "It sets things up and only asks what it can't work out.",
-        "ask": "You choose at the start of every build.",
+        "together": "It checks with you at every step.",
+        "stop_where_needed": "It only asks what it can't work out.",
+        "ask": "You choose when each build starts.",
     },
     default="ask",
     env="COMENI_BUILD_PACING",
@@ -54,10 +56,9 @@ EXPLAIN = Setting.choice(
     key="building.explain",
     label="Explain each question",
     description=(
-        "A short explanation under each question about your data: what it means and why it is "
-        "needed. This browser only."
+        "Show a short explanation under each question about your data."
     ),
-    consequence="each explanation can still be opened or folded on its own.",
+    consequence="Only this browser changes. You can still open or fold each explanation.",
     options=[("open", "Open"), ("collapsed", "Collapsed")],
     default="open",
     where=Where.BROWSER,
@@ -67,10 +68,9 @@ TIER4_ANSWERS = Setting.choice(
     key="building.tier4",
     label="Choices no rule decides",
     description=(
-        "For now Comeni always asks you. Letting the AI suggest an answer, clearly marked as its "
-        "suggestion, is planned."
+        "Comeni always asks you for now. Letting the AI suggest an answer is planned."
     ),
-    consequence="nothing yet: this setting cannot be changed until the AI may suggest answers.",
+    consequence="Nothing yet. This can't be changed until the AI may suggest answers.",
     options=[("stop", "Always ask me"), ("model", "Let the AI suggest, marked")],
     default="stop",
     env="COMENI_BUILD_TIER4",
@@ -81,7 +81,7 @@ BUILDING = Section(
     page="building",
     key="building",
     title="Building",
-    lede="How the build walks you through a pipeline, and how much it explains on the way.",
+    lede="How the assistant works with you.",
     order=2,
     settings=(PACING, EXPLAIN, TIER4_ANSWERS),
 )
@@ -95,26 +95,25 @@ CONNECTIONS = Setting.collection(
     control=Control.CONNECTIONS,
     label="Connections",
     description=(
-        "How Comeni reaches an AI model: one on this computer (like Ollama), a company's API "
-        "with your key, or your ChatGPT subscription."
+        "How Comeni reaches an AI model, on this computer or online."
     ),
-    consequence="anything using a removed connection stops working until you pick another model.",
+    consequence="Anything using a removed connection stops until you pick another model.",
     fields=(
         Setting.choice(
             key="connection.provider", label="Provider",
-            description="The provider used for setup, model discovery, and authentication.",
+            description="Who provides the model.",
             options=[(p.id, p.label) for p in PROVIDERS],
             default="custom",
         ),
         Setting.text(
             key="connection.name",
             label="Name",
-            description="What this connection is called here, e.g. Local Ollama.",
+            description="What this connection is called here.",
         ),
         Setting.choice(
             key="connection.server",
             label="Server",
-            description="What answers at the endpoint. It decides how model ids are written.",
+            description="The kind of server at this address.",
             options=[
                 ("ollama", "Ollama"),
                 ("openai_compatible", "Another OpenAI-compatible server (vLLM, LM Studio)"),
@@ -126,14 +125,14 @@ CONNECTIONS = Setting.collection(
             key="connection.endpoint",
             label="Endpoint",
             description=(
-                "The server's address, e.g. http://ollama:11434. Empty for a hosted provider."
+                "The server's address. Leave it empty for an online provider."
             ),
         ),
         Setting.secret(
             key="connection.key",
             label="Key",
             description=(
-                "The provider's API key. Stored sealed; shown only as its last four characters."
+                "The provider's key. It is stored sealed."
             ),
         ),
     ),
@@ -169,10 +168,9 @@ def _purpose(name: str, label: str, description: str, consequence: str) -> Setti
 DEFAULT_MODEL = Setting.model(
     key="models.default",
     label="Default model",
-    description="The model Comeni uses for every task, unless you pick another one for that task.",
+    description="The model Comeni uses unless you pick another one for a task.",
     consequence=(
-        "your text is sent to wherever the model runs. A model on this computer keeps it here; "
-        "an online service such as OpenAI receives it."
+        "Your text goes to wherever this model runs. A model on this computer keeps it here."
     ),
     of="models.connections",
     env="COMENI_AI_MODEL",
@@ -181,37 +179,37 @@ SENT = "what this task sends goes to wherever the model you pick runs."
 MODEL_WANT = _purpose(
     "want",
     "Understanding your request",
-    "Works out what you are asking for. The task most worth a strong model.",
-    SENT,
+    "Works out what you are asking for. This task deserves your strongest model.",
+    "Its text goes to wherever the model you pick runs.",
 )
 MODEL_TALK = _purpose(
     "talk",
     "Asking you questions",
-    "Writes the questions the assistant asks and reads your answers. A small model is enough.",
-    SENT,
+    "Writes the questions you are asked and reads your answers. A small model is enough.",
+    "Its text goes to wherever the model you pick runs.",
 )
 MODEL_TIER4 = _purpose(
     "tier4",
     "Suggesting answers",
-    "Suggests an answer when no rule decides, always marked for you to check.",
-    SENT,
+    "Suggests an answer when no rule decides. You always check it.",
+    "Its text goes to wherever the model you pick runs.",
 )
 MODEL_READBACK = _purpose(
     "readback",
     "Summarising the pipeline",
-    "Describes in one sentence what the pipeline will do, so you can check it was understood.",
-    SENT,
+    "Says in one sentence what the pipeline will do, so you can check it.",
+    "Its text goes to wherever the model you pick runs.",
 )
 MODEL_FORGE = _purpose(
     "forge",
     "Adding new tools",
     "Drafts the description of a new tool for someone to review.",
-    SENT,
+    "Its text goes to wherever the model you pick runs.",
 )
 MODEL_FORGE_REVIEW = _purpose(
     "forge_review", "Reviewing new tools",
-    "Comments on each drafted tool for you to check. Off until you pick a model for it.",
-    "picking a model turns it on; what it reads goes to wherever that model runs.",
+    "Comments on each drafted tool. It stays off until you pick a model.",
+    "Picking a model turns it on. Its text goes to wherever that model runs.",
 ).model_copy(update={"inherit_default": False})
 PURPOSE_SETTINGS = (MODEL_WANT, MODEL_TALK, MODEL_TIER4, MODEL_READBACK, MODEL_FORGE,
                     MODEL_FORGE_REVIEW)
@@ -241,25 +239,22 @@ def _reported(key: str, label: str, description: str, why: ReadOnlyHere = RO,
 REGISTRY_ROOT = _reported(
     "registry.root",
     "Registry",
-    "The folder the tools and types are read from, set when Comeni was installed.",
+    "The folder the tools are read from.",
 )
 REGISTRY_LAYERS = _reported(
     "registry.layers",
     "Layers",
-    "Each layer stacked on the registry, in order. A later layer can replace an earlier "
-    "one's tool.",
+    "Extra tool folders stacked on the registry, in order.",
 )
 REGISTRY_RELEASE = Setting.text(
     key="registry.release",
     control=Control.RELEASE,
     label="Registry version",
     description=(
-        "The version of the registry, the library of tools new pipelines are built from: latest, "
-        "or one such as v0.5.0."
+        "The version of the tool library new pipelines are built from."
     ),
     consequence=(
-        "if you stop updating, new pipelines are built the same way until you update again. "
-        "Pipelines you already built keep the version they were made with."
+        "New pipelines follow it. Pipelines you already built keep their version."
     ),
     env="MENDEL_REGISTRY_RELEASE",
     default="latest",
@@ -267,18 +262,18 @@ REGISTRY_RELEASE = Setting.text(
 GITHUB_TOKEN = _reported(
     "registry.github",
     "GitHub token",
-    "Lets the forge open pull requests and publish releases on the registry. Set or not.",
+    "Lets the forge open pull requests on the registry.",
     ReadOnlyHere(why="the forge needs a source install, where it is COMENI_FORGE_GITHUB_TOKEN"),
 )
 VERSIONS = _reported(
-    "system.versions", "Versions", "The version of each part of this installation."
+    "system.versions", "Versions", "The version of each part of this install."
 )
 DATABASE = _reported("system.database", "Database", "Whether the database answers.")
 REDIS = _reported("system.redis", "Task queue", "Whether the queue that runs AI tasks answers.")
 MODEL_SERVER = _reported(
     "system.model",
     "Default model's server",
-    "Whether anything answers at the default model's endpoint. A hosted provider is not probed.",
+    "Whether the default model's server answers.",
 )
 
 def _limit(key: str, label: str, description: str, consequence: str, default: str, env: str,
@@ -294,15 +289,17 @@ def _limit(key: str, label: str, description: str, consequence: str, default: st
 
 MODEL_REPLIES = _limit(
     "retention.model_replies_days", "AI responses",
-    "The text an AI model sent back. It can include parts of sample files it read.",
-    "responses are deleted after this time. Your decisions and the log of each request are kept, "
-    "so you can still see how a pipeline was built.",
+    "The text an AI model sends back. It can quote your sample files.",
+    (
+        "Old responses are deleted. Your decisions are kept, so you can still see how each "
+        "pipeline was built."
+    ),
     "30", "COMENI_RETENTION_MODEL_REPLIES_DAYS",
 )
 DRAFTS = _limit(
     "retention.drafts_days", "Unfinished pipelines",
-    "Pipelines you started, with their chat history and the checks they ran.",
-    "a pipeline nobody has opened for this long is deleted with its chat. Its runs are kept.",
+    "Pipelines you started and never finished, with their chat.",
+    "A pipeline nobody opens for this long is deleted. Its runs are kept.",
     "keep", "COMENI_RETENTION_DRAFTS_DAYS",
 )
 RETENTION = Section(
@@ -316,24 +313,20 @@ RETENTION = Section(
 
 WORK_SUCCEEDED = _limit(
     "retention_runs.work_succeeded_days", "Temporary files, successful runs",
-    "Files Nextflow writes while a run is in progress. They hold data from your samples and can "
-    "be very large.",
-    "deleting them frees disk space. Your results are kept, but you can't resume the run "
-    "partway through.",
+    "The files Nextflow writes while a run works. They can be very large.",
+    "Deleting them frees disk space. You keep your results but can't resume the run.",
     "0", "WIENER_RETENTION_WORK_SUCCEEDED_DAYS", when_it_ends=True,
 )
 WORK_FAILED = _limit(
     "retention_runs.work_failed_days", "Temporary files, failed or stopped runs",
-    "The same temporary files, from a run that failed or that you stopped.",
-    "keeping them lets you find out what went wrong or resume the run. Once they are deleted, "
-    "a resumed run starts again from the beginning.",
+    "The same files from a run that failed or that you stopped.",
+    "Keeping them lets you see what went wrong. Once deleted, a resumed run starts over.",
     "7", "WIENER_RETENTION_WORK_FAILED_DAYS", when_it_ends=True,
 )
 RUNS = _limit(
     "retention_runs.runs_days", "Finished runs and results",
-    "Everything about a finished run: its history, results and files.",
-    "the whole run is deleted, results included. Only set a limit if you need the disk space "
-    "more than the history.",
+    "Everything about a finished run, results included.",
+    "The whole run is deleted. Only set a limit if you need the disk space.",
     "keep", "WIENER_RETENTION_RUNS_DAYS",
 )
 RETENTION_RUNS = Section(
@@ -351,12 +344,10 @@ REFERENCE_DOWNLOADS = Setting.toggle(
     key="registry.reference_downloads",
     label="Download standard references",
     description=(
-        "Let Comeni download common reference genomes, such as human GRCh38 from Ensembl. Each "
-        "is downloaded once and shared by all your analyses."
+        "Let Comeni download common reference genomes such as human GRCh38."
     ),
     consequence=(
-        "on, each file comes from the address the tool library names and is used only if its "
-        "checksum matches; nothing about your data is sent. Off, Comeni makes no such request."
+        "Each genome is downloaded once and checked before use. Nothing about your data is sent."
     ),
     default=False,
     env="COMENI_REFERENCE_DOWNLOADS",
@@ -365,7 +356,7 @@ REGISTRY = Section(
     page="registry",
     key="registry",
     title="Version and downloads",
-    lede="Which tools new pipelines are built from, and what Comeni may download.",
+    lede="The tools new pipelines are built from.",
     order=8,
     settings=(REGISTRY_RELEASE, REGISTRY_ROOT, REGISTRY_LAYERS, GITHUB_TOKEN,
               REFERENCE_DOWNLOADS),
@@ -373,35 +364,33 @@ REGISTRY = Section(
 FORGE_COOLDOWN = Setting.number(
     key="forge.cooldown_days",
     label="Wait before proposing an update",
-    description="Days an upstream change must settle before the forge proposes it.",
+    description="How many days an upstream change must settle before the forge proposes it.",
     consequence=(
-        "a burst of upstream changes becomes one proposal; a longer wait means fewer, later "
-        "proposals."
+        "A longer wait means fewer proposals that arrive later."
     ),
     default=3, minimum=0, maximum=60, env="COMENI_FORGE_COOLDOWN_DAYS",
 )
 FORGE_LIMIT = Setting.number(
     key="forge.limit",
     label="Proposals at once",
-    description="How many update proposals may be open at a time.",
+    description="How many update proposals may be open at once.",
     consequence=(
-        "each proposal is drafted and tested, which uses AI calls and runs tests on this "
-        "computer."
+        "Each proposal uses AI calls and runs tests on this computer."
     ),
     default=3, minimum=1, maximum=20, env="COMENI_FORGE_LIMIT",
 )
 FORGE_IGNORED = Setting.text(
     key="forge.ignored",
     label="Never propose updates for",
-    description="Tools the forge leaves alone, by name, separated by commas: samtools, fastp.",
-    consequence="the forge proposes nothing for these tools, ever, until you remove them here.",
+    description="Tools the forge never proposes updates for.",
+    consequence="The forge leaves these tools alone until you remove them.",
     env="COMENI_FORGE_IGNORED",
 )
 FORGE_PINNED = Setting.text(
     key="forge.pinned",
     label="Hold where they are",
-    description="Tools kept at the version the tool library has, by name, separated by commas.",
-    consequence="the forge proposes nothing for them until you take them off this list.",
+    description="Tools kept at the version they have now.",
+    consequence="The forge proposes nothing for them until you remove them.",
     env="COMENI_FORGE_PINNED",
 )
 FORGE = Section(
@@ -409,7 +398,7 @@ FORGE = Section(
     page="registry",
     key="forge",
     title="Updates from the forge",
-    lede="How the forge proposes updates when upstream tools change.",
+    lede="How the forge proposes tool updates.",
     order=10,
     settings=(FORGE_COOLDOWN, FORGE_LIMIT, FORGE_IGNORED, FORGE_PINNED),
 )
@@ -418,11 +407,10 @@ AUTHOR = Setting.text(
     key="system.author",
     label="Your name",
     description=(
-        "Written beside what is done here: a pipeline started, an answer given, a tool approved."
+        "The name written beside what you do here."
     ),
     consequence=(
-        "new records carry the new name; earlier ones keep theirs. Everyone using this install is "
-        "recorded under it. Empty uses the name git knows, if any."
+        "New records carry the new name. Older records keep theirs."
     ),
     env="COMENI_AUTHOR",
 )
@@ -431,7 +419,7 @@ SYSTEM = Section(
     page="install",
     key="system",
     title="This install",
-    lede="Who is recorded as working here, what is installed, and whether each part answers.",
+    lede="Who works here and what is installed.",
     order=9,
     settings=(AUTHOR, VERSIONS, DATABASE, REDIS, MODEL_SERVER),
 )
@@ -441,19 +429,19 @@ WIENER_ENV = ReadOnlyHere(why="set when Comeni was installed")
 CONTAINER_RUNTIME = _reported(
     "running.runtime",
     "Container runtime",
-    "What runs each step's container on this computer: "
-    + ", ".join(r.label for r in Runtime) + ".",
+    "The program that runs each step's container here.",
     WIENER_ENV,
 )
 LOST_AFTER = Setting.choice(
     key="running.lost_after",
     control=Control.SENTENCE,
     label="Mark a run as lost if it sends no updates for",
-    description="How long a run can go without sending an update before Comeni marks it as lost.",
+    description="How long a run can stay silent before Comeni calls it lost.",
     consequence=(
-        "if it is too short, a slow step (for example a STAR alignment on a large genome) can be "
-        "marked lost while it is still working. If it is too long, a crashed run takes that long "
-        "to show up. A lost run goes back to running if it sends an update."
+        
+            "Too short and a slow step looks lost while it still works. Too long and a crash takes "
+            "longer to show up."
+        
     ),
     options=[("30", "30 minutes"), ("60", "1 hour"), ("120", "2 hours"), ("360", "6 hours"),
              ("720", "12 hours"), ("1440", "24 hours")],
@@ -463,15 +451,13 @@ LOST_AFTER = Setting.choice(
 API_TOKEN = _reported(
     "running.token",
     "Who may submit runs",
-    "Whether running a pipeline needs a token. Fine without one on a laptop; needed anywhere "
-    "others can reach.",
+    "Whether running a pipeline needs a token.",
     WIENER_ENV,
 )
 TELEMETRY = _reported(
     "running.telemetry",
     "Run reports sent elsewhere",
-    "Whether traces and timings of your runs are sent anywhere. Off unless an address was given "
-    "when Comeni was installed.",
+    "Whether run traces are sent anywhere. Off unless set up at install.",
     WIENER_ENV,
 )
 RUNNERS = Setting.collection(
@@ -479,81 +465,72 @@ RUNNERS = Setting.collection(
     control=Control.RUNNERS,
     label="Places to run",
     description=(
-        "Somewhere besides this computer to run a pipeline's steps: AWS Batch, Azure Batch, or a "
-        "cluster you log into over SSH."
+        "Run steps somewhere other than this computer."
     ),
     consequence=(
-        "Comeni copies only the files a run needs, keeps them there for that run only, and brings "
-        "the results back here. Use a key limited to one bucket and one queue."
+        "Comeni copies only the files a run needs and brings the results back here."
     ),
     fields=(
         Setting.text(key="runner.name", label="Name",
-                     description="How a run sheet names it: lowercase letters, digits and dashes."),
+                     description="A short name with lowercase letters, digits and dashes."),
         Setting.text(key="runner.label", label="Label",
-                     description="What a run sheet shows, e.g. AWS Batch."),
+                     description="The name shown when you start a run."),
         Setting.text(key="runner.kind", label="Kind",
-                     description="Which service runs the steps; Wiener lists the kinds it "
-                                 "can run on."),
+                     description="The service that runs the steps."),
         Setting.text(key="runner.region", label="Region",
-                     description="The region, e.g. eu-west-1."),
+                     description="The region the service runs in."),
         Setting.text(key="runner.queue", label="Job queue",
-                     description="The Batch job queue's name or ARN, ENABLED and VALID; or the "
-                          "scheduler's partition or queue, if any."),
+                     description="The job queue, or the cluster's queue if it has one."),
         Setting.text(key="runner.bucket", label="Bucket",
-                     description="The S3 bucket a run's inputs and work are copied to."),
+                     description="The S3 bucket a run's files are copied to."),
         Setting.text(key="runner.prefix", label="Prefix",
-                     description="The folder in the bucket or container Comeni may use, "
-                                 "e.g. comeni."),
+                     description="The folder in the bucket that Comeni may use."),
         Setting.text(key="runner.cli_path", label="AWS CLI path",
-                     description="Where the AWS CLI is on the queue's instances, e.g. "
-                          "/home/ec2-user/miniconda/bin/aws."),
+                     description="Where the AWS command line tool is on the machines."),
         Setting.text(key="runner.access_key_id", label="Access key id",
-                     description="An IAM user's access key id, limited to the bucket prefix and "
-                          "the queue."),
+                     description="A key limited to that bucket and queue."),
         Setting.secret(key="runner.secret_access_key", label="Secret access key",
-                       description="Stored sealed; shown only as its last four characters."),
+                       description="It is stored sealed."),
         Setting.text(key="runner.location", label="Location",
-                     description="The Batch account's region, e.g. westeurope."),
+                     description="The region of the Batch account."),
         Setting.text(key="runner.batch_account", label="Batch account",
-                     description="The Batch account's name."),
+                     description="The name of the Batch account."),
         Setting.secret(key="runner.batch_account_key", label="Batch account key",
-                       description="Stored sealed; shown only as its last four characters."),
+                       description="It is stored sealed."),
         Setting.text(key="runner.storage_account", label="Storage account",
-                     description="The storage account a run's inputs and work are copied to."),
+                     description="The storage account a run's files are copied to."),
         Setting.secret(key="runner.storage_account_key", label="Storage account key",
-                       description="Stored sealed; shown only as its last four characters."),
+                       description="It is stored sealed."),
         Setting.text(key="runner.container", label="Container",
-                     description="The blob container in that storage account."),
+                     description="The container in that storage account."),
         Setting.text(key="runner.host", label="Host",
-                     description="The cluster's login node or the server, e.g. "
-                          "login.hpc.example.org."),
+                     description="The cluster's login address."),
         Setting.number(key="runner.port", label="Port",
-                       description="The port sshd listens on; usually 22.", default=22,
+                       description="The port to connect to, usually 22.", default=22,
                        minimum=1, maximum=65535),
-        Setting.text(key="runner.user", label="User", description="Your account on the host."),
+        Setting.text(key="runner.user", label="User", description="Your account on the cluster."),
         Setting.text(key="runner.host_key", label="Host key",
-                     description="The host's line from known_hosts, e.g. from ssh-keyscan; no host "
-                          "is trusted on first use."),
+                     description=(
+                         "The cluster's line from known_hosts. No host is trusted blindly."
+                     )),
         Setting.secret(key="runner.private_key", label="Private key",
-                       description="Stored sealed; it never touches the disk, even during a run."),
+                       description="It is stored sealed and never written to disk."),
         Setting.text(key="runner.remote_root", label="Folder on the host",
-                     description="Where runs are kept there, e.g. /scratch/you/comeni."),
+                     description="The folder on the cluster where runs are kept."),
         Setting.choice(key="runner.scheduler", label="Scheduler",
-                       description="What runs each step there.",
+                       description="What schedules each step on the cluster.",
                        options=[("slurm", "Slurm"), ("pbspro", "PBS Pro"), ("lsf", "LSF"),
                                 ("sge", "Grid Engine"), ("local", "No scheduler")],
                        default="slurm"),
         Setting.choice(key="runner.runtime", label="Container runtime",
-                       description="What runs each step's container there. Clusters usually have "
-                            "Apptainer or Singularity.",
+                       description="What runs containers on the cluster.",
                        options=[("", "Same as this machine"),
                                 *((r.value, r.label) for r in Runtime)],
                        default=""),
         Setting.text(key="runner.shared_here", label="Shared folder here",
-                     description="A folder on this machine the cluster also sees, e.g. /mnt/lab. "
-                          "Files under it are read in place, never copied."),
+                     description="A folder here that the cluster can also see."),
         Setting.text(key="runner.shared_there", label="Same folder on the cluster",
-                     description="That folder as the cluster sees it, e.g. /shared/lab."),
+                     description="The same folder as the cluster sees it."),
     ),
 )
 SOURCES = Setting.collection(
@@ -561,43 +538,41 @@ SOURCES = Setting.collection(
     control=Control.SOURCES,
     label="Cloud data",
     description=(
-        "Use data stored in an S3 or Azure bucket without downloading it first. Comeni only reads "
-        "from it."
+        "Use data from an S3 or Azure bucket without downloading it."
     ),
     consequence=(
-        "Data lists the bucket's folders and a run reads the files where they are. Use a key "
-        "that can read that bucket and nothing else."
+        "Comeni only reads the bucket. Give it a key that can do nothing else."
     ),
     fields=(
         Setting.text(key="source.name", label="Name",
-                     description="How Data names it: lowercase letters, digits and dashes."),
+                     description="A short name with lowercase letters, digits and dashes."),
         Setting.text(key="source.label", label="Label",
-                     description="What Data shows, e.g. Lab bucket."),
+                     description="The name shown in Data."),
         Setting.text(key="source.kind", label="Kind",
-                     description="Which storage the data is in; Wiener lists the kinds it "
-                                 "can read."),
-        Setting.text(key="source.region", label="Region", description="S3: the bucket's region."),
-        Setting.text(key="source.bucket", label="Bucket", description="S3: the bucket's name."),
+                     description="Where the data is stored."),
+        Setting.text(key="source.region", label="Region", description=(
+            "The region the bucket is in."
+        )),
+        Setting.text(key="source.bucket", label="Bucket", description="The name of the bucket."),
         Setting.text(key="source.access_key_id", label="Access key id",
-                     description="S3: a key that can list and read the bucket, and nothing else."),
+                     description="A key that can only read this bucket."),
         Setting.secret(key="source.secret_access_key", label="Secret access key",
-                       description="S3: stored sealed; shown only as its last four characters."),
+                       description="It is stored sealed."),
         Setting.text(key="source.storage_account", label="Storage account",
                      description="The storage account's name."),
         Setting.secret(key="source.storage_account_key", label="Storage account key",
-                       description="Stored sealed; shown only as its last four characters."),
+                       description="It is stored sealed."),
         Setting.text(key="source.container", label="Container",
-                     description="The blob container the data is in."),
+                     description="The container the data is in."),
         Setting.text(key="source.prefix", label="Folder",
-                     description="Only this folder of the bucket or container is offered; "
-                                 "empty for all."),
+                     description="Only this folder is offered. Leave it empty for all."),
     ),
 )
 RUNNING = Section(
     page="running",
     key="running",
     title="Running",
-    lede="How runs execute: where, and when a quiet run is called lost.",
+    lede="Where pipelines run.",
     order=7,
     served_by="wiener",
     settings=(RUNNERS, SOURCES, LOST_AFTER, CONTAINER_RUNTIME, API_TOKEN, TELEMETRY),
@@ -606,10 +581,9 @@ RUNNING = Section(
 DEV_MODE = Setting.toggle(
     key="dev.mode",
     label="Dev mode",
-    description="Show tool-library detail while building: each gap and the file that would fix it.",
+    description="Show what the tool library is missing while you build.",
     consequence=(
-        "on, the build also stops at every step with a gap. Off, it still says what the tool "
-        "library lacks and still stops wherever it needs you."
+        "The build also stops at every step with a gap."
     ),
     default=False,
     env="COMENI_DEV_MODE",
@@ -619,31 +593,31 @@ DEVELOPER = Section(
     page="install",
     key="dev",
     title="Developer",
-    lede="For the people fixing the registry: what the build would otherwise route around.",
+    lede="For people fixing the tool library.",
     order=99,
     settings=(DEV_MODE,),
 )
 
 PAGES = (
     Page(key="models", title="Models",
-         lede="The AI models Comeni uses, and where your text is sent.",
+         lede="The AI models Comeni uses and where your text goes.",
          icon="spark", tone="ai", order=1, tile="models.default", tile_label="AI model"),
     Page(key="running", title="Running", lede="Where your pipelines run.",
          icon="run", tone="done", order=2, tile="running.runners", tile_label="Pipelines run on"),
     Page(key="data", title="Data storage",
-         lede="How long Comeni keeps each kind of file before deleting it.",
+         lede="How long Comeni keeps each kind of file.",
          icon="data", tone="measured", order=3, tile="retention_runs.work_succeeded_days",
          tile_label="Temporary files deleted"),
     Page(key="building", title="Building",
-         lede="How the assistant works with you while you build a pipeline.",
+         lede="How the assistant works with you.",
          icon="build", tone="now", order=4),
-    Page(key="appearance", title="Appearance", lede="The theme, for this browser only.",
+    Page(key="appearance", title="Appearance", lede="How Comeni looks in this browser.",
          icon="moon", tone="ink", order=5),
     Page(key="registry", title="Registry",
-         lede="The library of tools and rules Comeni builds pipelines from.",
+         lede="The tools Comeni builds pipelines from.",
          icon="registry", tone="regions", order=6),
     Page(key="install", title="This install",
-         lede="What is installed here, and whether each part answers.",
+         lede="What is installed here and whether it works.",
          icon="info", tone="ink", order=7),
 )
 """The Settings page's parts, in board V3's order (#696)."""

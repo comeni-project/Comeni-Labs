@@ -140,6 +140,17 @@ describe("the settings page (board 4 · Settings)", () => {
     expect(within(tile).getByText("Plain")).toBeTruthy();
   });
 
+  it("leads to adding a connection from the AI model tile when there is no model (issue 696)", async () => {
+    const MODELS = { key: "models", title: "Models", lede: "", icon: "spark", tone: "ai", order: 1, tile: "models.default", tile_label: "AI model" };
+    const menu = { pages: [MODELS], sections: [{ key: "models", title: "Models", lede: "", order: 1, served_by: "mendel", page: "models",
+      entries: [{ setting: setting("models.default", "model", { of: "models.connections" }), shown: shown({ value: null }) }] }] };
+    at("/settings", serving(menu));
+    const tile = await screen.findByRole("link", { name: /AI model/ });
+    expect(tile.textContent).toContain("Not set up yet");
+    expect(tile.textContent).toContain("Add a connection");
+    expect(tile.getAttribute("href")).toBe("#models");
+  });
+
   it("narrows the rows to a search, and says when nothing matches", async () => {
     at("/settings");
     await screen.findByText("Flavour");
@@ -222,7 +233,7 @@ describe("the settings page (board 4 · Settings)", () => {
   it("says that .env wins", async () => {
     at("/settings");
     expect(await screen.findByText((_, el) => el?.tagName === "P"
-      && el.textContent === "A value fixed when Comeni was set up always wins, and shows as locked.")).toBeTruthy();
+      && el.textContent === "Settings fixed at install show a lock and can't be changed here.")).toBeTruthy();
   });
 
   it("answers the old overlay address as nothing special: the page you were on", async () => {

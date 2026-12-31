@@ -3,7 +3,7 @@
     {
       "key": "models",
       "title": "Models",
-      "lede": "The AI models Comeni uses, and where your text is sent.",
+      "lede": "The AI models Comeni uses and where your text goes.",
       "icon": "spark",
       "tone": "ai",
       "order": 1,
@@ -23,7 +23,7 @@
     {
       "key": "data",
       "title": "Data storage",
-      "lede": "How long Comeni keeps each kind of file before deleting it.",
+      "lede": "How long Comeni keeps each kind of file.",
       "icon": "data",
       "tone": "measured",
       "order": 3,
@@ -33,7 +33,7 @@
     {
       "key": "building",
       "title": "Building",
-      "lede": "How the assistant works with you while you build a pipeline.",
+      "lede": "How the assistant works with you.",
       "icon": "build",
       "tone": "now",
       "order": 4,
@@ -43,7 +43,7 @@
     {
       "key": "appearance",
       "title": "Appearance",
-      "lede": "The theme, for this browser only.",
+      "lede": "How Comeni looks in this browser.",
       "icon": "moon",
       "tone": "ink",
       "order": 5,
@@ -53,7 +53,7 @@
     {
       "key": "registry",
       "title": "Registry",
-      "lede": "The library of tools and rules Comeni builds pipelines from.",
+      "lede": "The tools Comeni builds pipelines from.",
       "icon": "registry",
       "tone": "regions",
       "order": 6,
@@ -63,7 +63,7 @@
     {
       "key": "install",
       "title": "This install",
-      "lede": "What is installed here, and whether each part answers.",
+      "lede": "What is installed here and whether it works.",
       "icon": "info",
       "tone": "ink",
       "order": 7,
@@ -84,8 +84,8 @@
           "setting": {
             "key": "appearance.theme",
             "label": "Theme",
-            "description": "Light, dark, or the same as your computer. This browser only.",
-            "consequence": "only this browser changes; another browser or another person keeps their own.",
+            "description": "Choose light, dark or the same as your computer.",
+            "consequence": "Only this browser changes.",
             "kind": "choice",
             "control": "previews",
             "group": null,
@@ -136,7 +136,7 @@
     {
       "key": "building",
       "title": "Building",
-      "lede": "How the build walks you through a pipeline, and how much it explains on the way.",
+      "lede": "How the assistant works with you.",
       "order": 2,
       "served_by": "mendel",
       "page": "building",
@@ -145,8 +145,8 @@
           "setting": {
             "key": "building.pacing",
             "label": "Pacing",
-            "description": "How often the assistant stops to ask you something while it builds.",
-            "consequence": "this changes how often you are asked, not what gets built. Every choice is still recorded, and you can review it later.",
+            "description": "How often the assistant stops to ask you something.",
+            "consequence": "You are asked more or less often. What gets built stays the same, and every choice is still recorded.",
             "kind": "choice",
             "control": "cards",
             "group": null,
@@ -156,19 +156,19 @@
               {
                 "value": "together",
                 "label": "Step by step",
-                "description": "The assistant checks with you at every step.",
+                "description": "It checks with you at every step.",
                 "designed": null
               },
               {
                 "value": "stop_where_needed",
                 "label": "Only when needed",
-                "description": "It sets things up and only asks what it can't work out.",
+                "description": "It only asks what it can't work out.",
                 "designed": null
               },
               {
                 "value": "ask",
                 "label": "Ask each time",
-                "description": "You choose at the start of every build.",
+                "description": "You choose when each build starts.",
                 "designed": null
               }
             ],
@@ -196,8 +196,8 @@
           "setting": {
             "key": "building.explain",
             "label": "Explain each question",
-            "description": "A short explanation under each question about your data: what it means and why it is needed. This browser only.",
-            "consequence": "each explanation can still be opened or folded on its own.",
+            "description": "Show a short explanation under each question about your data.",
+            "consequence": "Only this browser changes. You can still open or fold each explanation.",
             "kind": "choice",
             "control": "segmented",
             "group": null,
@@ -241,8 +241,8 @@
           "setting": {
             "key": "building.tier4",
             "label": "Choices no rule decides",
-            "description": "For now Comeni always asks you. Letting the AI suggest an answer, clearly marked as its suggestion, is planned.",
-            "consequence": "nothing yet: this setting cannot be changed until the AI may suggest answers.",
+            "description": "Comeni always asks you for now. Letting the AI suggest an answer is planned.",
+            "consequence": "Nothing yet. This can't be changed until the AI may suggest answers.",
             "kind": "choice",
             "control": "segmented",
             "group": null,
@@ -304,8 +304,8 @@
           "setting": {
             "key": "models.connections",
             "label": "Connections",
-            "description": "How Comeni reaches an AI model: one on this computer (like Ollama), a company's API with your key, or your ChatGPT subscription.",
-            "consequence": "anything using a removed connection stops working until you pick another model.",
+            "description": "How Comeni reaches an AI model, on this computer or online.",
+            "consequence": "Anything using a removed connection stops until you pick another model.",
             "kind": "collection",
             "control": "connections",
             "group": null,
@@ -320,7 +320,7 @@
               {
                 "key": "connection.provider",
                 "label": "Provider",
-                "description": "The provider used for setup, model discovery, and authentication.",
+                "description": "Who provides the model.",
                 "consequence": null,
                 "kind": "choice",
                 "control": "segmented",
@@ -391,7 +391,7 @@
               {
                 "key": "connection.name",
                 "label": "Name",
-                "description": "What this connection is called here, e.g. Local Ollama.",
+                "description": "What this connection is called here.",
                 "consequence": null,
                 "kind": "text",
                 "control": "text",
@@ -413,7 +413,7 @@
               {
                 "key": "connection.server",
                 "label": "Server",
-                "description": "What answers at the endpoint. It decides how model ids are written.",
+                "description": "The kind of server at this address.",
                 "consequence": null,
                 "kind": "choice",
                 "control": "segmented",
@@ -454,7 +454,7 @@
               {
                 "key": "connection.endpoint",
                 "label": "Endpoint",
-                "description": "The server's address, e.g. http://ollama:11434. Empty for a hosted provider.",
+                "description": "The server's address. Leave it empty for an online provider.",
                 "consequence": null,
                 "kind": "text",
                 "control": "text",
@@ -476,7 +476,7 @@
               {
                 "key": "connection.key",
                 "label": "Key",
-                "description": "The provider's API key. Stored sealed; shown only as its last four characters.",
+                "description": "The provider's key. It is stored sealed.",
                 "consequence": null,
                 "kind": "secret",
                 "control": "secret",
@@ -532,8 +532,8 @@
           "setting": {
             "key": "models.default",
             "label": "Default model",
-            "description": "The model Comeni uses for every task, unless you pick another one for that task.",
-            "consequence": "your text is sent to wherever the model runs. A model on this computer keeps it here; an online service such as OpenAI receives it.",
+            "description": "The model Comeni uses unless you pick another one for a task.",
+            "consequence": "Your text goes to wherever this model runs. A model on this computer keeps it here.",
             "kind": "model",
             "control": "model",
             "group": null,
@@ -564,8 +564,8 @@
           "setting": {
             "key": "models.want",
             "label": "Understanding your request",
-            "description": "Works out what you are asking for. The task most worth a strong model.",
-            "consequence": "what this task sends goes to wherever the model you pick runs.",
+            "description": "Works out what you are asking for. This task deserves your strongest model.",
+            "consequence": "Its text goes to wherever the model you pick runs.",
             "kind": "model",
             "control": "model",
             "group": "Pick a model per task",
@@ -596,8 +596,8 @@
           "setting": {
             "key": "models.talk",
             "label": "Asking you questions",
-            "description": "Writes the questions the assistant asks and reads your answers. A small model is enough.",
-            "consequence": "what this task sends goes to wherever the model you pick runs.",
+            "description": "Writes the questions you are asked and reads your answers. A small model is enough.",
+            "consequence": "Its text goes to wherever the model you pick runs.",
             "kind": "model",
             "control": "model",
             "group": "Pick a model per task",
@@ -628,8 +628,8 @@
           "setting": {
             "key": "models.tier4",
             "label": "Suggesting answers",
-            "description": "Suggests an answer when no rule decides, always marked for you to check.",
-            "consequence": "what this task sends goes to wherever the model you pick runs.",
+            "description": "Suggests an answer when no rule decides. You always check it.",
+            "consequence": "Its text goes to wherever the model you pick runs.",
             "kind": "model",
             "control": "model",
             "group": "Pick a model per task",
@@ -660,8 +660,8 @@
           "setting": {
             "key": "models.readback",
             "label": "Summarising the pipeline",
-            "description": "Describes in one sentence what the pipeline will do, so you can check it was understood.",
-            "consequence": "what this task sends goes to wherever the model you pick runs.",
+            "description": "Says in one sentence what the pipeline will do, so you can check it.",
+            "consequence": "Its text goes to wherever the model you pick runs.",
             "kind": "model",
             "control": "model",
             "group": "Pick a model per task",
@@ -693,7 +693,7 @@
             "key": "models.forge",
             "label": "Adding new tools",
             "description": "Drafts the description of a new tool for someone to review.",
-            "consequence": "what this task sends goes to wherever the model you pick runs.",
+            "consequence": "Its text goes to wherever the model you pick runs.",
             "kind": "model",
             "control": "model",
             "group": "Pick a model per task",
@@ -724,8 +724,8 @@
           "setting": {
             "key": "models.forge_review",
             "label": "Reviewing new tools",
-            "description": "Comments on each drafted tool for you to check. Off until you pick a model for it.",
-            "consequence": "picking a model turns it on; what it reads goes to wherever that model runs.",
+            "description": "Comments on each drafted tool. It stays off until you pick a model.",
+            "consequence": "Picking a model turns it on. Its text goes to wherever that model runs.",
             "kind": "model",
             "control": "model",
             "group": "Pick a model per task",
@@ -766,8 +766,8 @@
           "setting": {
             "key": "retention.model_replies_days",
             "label": "AI responses",
-            "description": "The text an AI model sent back. It can include parts of sample files it read.",
-            "consequence": "responses are deleted after this time. Your decisions and the log of each request are kept, so you can still see how a pipeline was built.",
+            "description": "The text an AI model sends back. It can quote your sample files.",
+            "consequence": "Old responses are deleted. Your decisions are kept, so you can still see how each pipeline was built.",
             "kind": "choice",
             "control": "timeline",
             "group": null,
@@ -841,8 +841,8 @@
           "setting": {
             "key": "retention.drafts_days",
             "label": "Unfinished pipelines",
-            "description": "Pipelines you started, with their chat history and the checks they ran.",
-            "consequence": "a pipeline nobody has opened for this long is deleted with its chat. Its runs are kept.",
+            "description": "Pipelines you started and never finished, with their chat.",
+            "consequence": "A pipeline nobody opens for this long is deleted. Its runs are kept.",
             "kind": "choice",
             "control": "timeline",
             "group": null,
@@ -917,7 +917,7 @@
     {
       "key": "registry",
       "title": "Version and downloads",
-      "lede": "Which tools new pipelines are built from, and what Comeni may download.",
+      "lede": "The tools new pipelines are built from.",
       "order": 8,
       "served_by": "mendel",
       "page": "registry",
@@ -926,8 +926,8 @@
           "setting": {
             "key": "registry.release",
             "label": "Registry version",
-            "description": "The version of the registry, the library of tools new pipelines are built from: latest, or one such as v0.5.0.",
-            "consequence": "if you stop updating, new pipelines are built the same way until you update again. Pipelines you already built keep the version they were made with.",
+            "description": "The version of the tool library new pipelines are built from.",
+            "consequence": "New pipelines follow it. Pipelines you already built keep their version.",
             "kind": "text",
             "control": "release",
             "group": null,
@@ -958,7 +958,7 @@
           "setting": {
             "key": "registry.root",
             "label": "Registry",
-            "description": "The folder the tools and types are read from, set when Comeni was installed.",
+            "description": "The folder the tools are read from.",
             "consequence": null,
             "kind": "readonly",
             "control": "report",
@@ -998,7 +998,7 @@
           "setting": {
             "key": "registry.layers",
             "label": "Layers",
-            "description": "Each layer stacked on the registry, in order. A later layer can replace an earlier one's tool.",
+            "description": "Extra tool folders stacked on the registry, in order.",
             "consequence": null,
             "kind": "readonly",
             "control": "report",
@@ -1038,7 +1038,7 @@
           "setting": {
             "key": "registry.github",
             "label": "GitHub token",
-            "description": "Lets the forge open pull requests and publish releases on the registry. Set or not.",
+            "description": "Lets the forge open pull requests on the registry.",
             "consequence": null,
             "kind": "readonly",
             "control": "report",
@@ -1078,8 +1078,8 @@
           "setting": {
             "key": "registry.reference_downloads",
             "label": "Download standard references",
-            "description": "Let Comeni download common reference genomes, such as human GRCh38 from Ensembl. Each is downloaded once and shared by all your analyses.",
-            "consequence": "on, each file comes from the address the tool library names and is used only if its checksum matches; nothing about your data is sent. Off, Comeni makes no such request.",
+            "description": "Let Comeni download common reference genomes such as human GRCh38.",
+            "consequence": "Each genome is downloaded once and checked before use. Nothing about your data is sent.",
             "kind": "toggle",
             "control": "toggle",
             "group": null,
@@ -1111,7 +1111,7 @@
     {
       "key": "system",
       "title": "This install",
-      "lede": "Who is recorded as working here, what is installed, and whether each part answers.",
+      "lede": "Who works here and what is installed.",
       "order": 9,
       "served_by": "mendel",
       "page": "install",
@@ -1120,8 +1120,8 @@
           "setting": {
             "key": "system.author",
             "label": "Your name",
-            "description": "Written beside what is done here: a pipeline started, an answer given, a tool approved.",
-            "consequence": "new records carry the new name; earlier ones keep theirs. Everyone using this install is recorded under it. Empty uses the name git knows, if any.",
+            "description": "The name written beside what you do here.",
+            "consequence": "New records carry the new name. Older records keep theirs.",
             "kind": "text",
             "control": "text",
             "group": null,
@@ -1152,7 +1152,7 @@
           "setting": {
             "key": "system.versions",
             "label": "Versions",
-            "description": "The version of each part of this installation.",
+            "description": "The version of each part of this install.",
             "consequence": null,
             "kind": "readonly",
             "control": "report",
@@ -1272,7 +1272,7 @@
           "setting": {
             "key": "system.model",
             "label": "Default model's server",
-            "description": "Whether anything answers at the default model's endpoint. A hosted provider is not probed.",
+            "description": "Whether the default model's server answers.",
             "consequence": null,
             "kind": "readonly",
             "control": "report",

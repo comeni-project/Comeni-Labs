@@ -55,7 +55,7 @@ class AzureBatchConfig(BaseModel):
 class AzureBatchRunner(BatchRunner):
     kind: ClassVar[str] = "azurebatch"
     kind_label: ClassVar[str] = "Azure Batch"
-    says: ClassVar[str] = "Run on Microsoft's cloud, the same way."
+    says: ClassVar[str] = "Run on Microsoft's cloud. Files are copied there for each run."
     reads: ClassVar[frozenset[str]] = frozenset({"azure"})
 
     def __init__(self, config: AzureBatchConfig, store: ObjectStore | None = None,

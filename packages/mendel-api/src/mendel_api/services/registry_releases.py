@@ -244,13 +244,20 @@ def _on_disk() -> list[Release]:
 
 
 def describe() -> str:
-    """What Settings says about following releases."""
+    """What Settings says about the release in use, in short plain sentences (#701)."""
     found = status()
-    said = f"Using {found.using or 'the configured folder'}, following {found.wanted}"
+    if not found.using:
+        said = ["Using the tool folder this install was set up with."]
+    elif found.wanted == LATEST:
+        said = [f"Using {found.using}.", "Newer versions are picked up as they come out."]
+    else:
+        said = [f"Staying on {found.using}."]
     if found.using and found.signature and found.signature != VERIFIED:
-        said += (". Its code is not signed by the registry" if found.signature == UNSIGNED
-                 else f". Its code is not trusted: {found.signature.removeprefix('untrusted: ')}")
-    return f"{said}. {found.problem}" if found.problem else f"{said}."
+        said.append("Its code is not signed by the registry." if found.signature == UNSIGNED
+                    else f"Its code is not trusted: {found.signature.removeprefix('untrusted: ')}.")
+    if found.problem:
+        said.append(found.problem)
+    return " ".join(said)
 
 
 def offers() -> list[Offer]:

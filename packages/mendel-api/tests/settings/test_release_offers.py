@@ -21,3 +21,16 @@ def test_nothing_is_offered_while_no_release_is_in_use(monkeypatch):
     found = FollowStatus(using=None, wanted="latest")
     monkeypatch.setattr(registry_releases, "status", lambda: found)
     assert registry_releases.offers() == []
+
+
+def test_the_sentence_says_which_release_is_used_in_plain_words(monkeypatch):
+    found = FollowStatus(using="v0.9.1", wanted="latest")
+    monkeypatch.setattr(registry_releases, "status", lambda: found)
+    said = registry_releases.describe()
+    assert said == "Using v0.9.1. Newer versions are picked up as they come out."
+    found = FollowStatus(using="v0.9.1", wanted="v0.9.1")
+    monkeypatch.setattr(registry_releases, "status", lambda: found)
+    assert registry_releases.describe() == "Staying on v0.9.1."
+    found = FollowStatus(using=None, wanted="latest")
+    monkeypatch.setattr(registry_releases, "status", lambda: found)
+    assert registry_releases.describe() == "Using the tool folder this install was set up with."

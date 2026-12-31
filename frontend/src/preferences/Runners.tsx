@@ -19,8 +19,8 @@ type Item = { name: string; label: string; kind: string; kindLabel: string; summ
  *  and their fields, and where the list and its checks are. Everything else is the same editor. */
 export type Spec = {
   noun: string; adding: string; empty: string; ariaList: string;
-  /** How a new one is started: one card per kind, each with Set up (places to run, #699), or one
-   *  button whose form then asks the kind (cloud data). */
+  /** After *Add*, how the kind is chosen: a card per kind to pick from first (places to run,
+   *  #699), or in the form itself (cloud data). */
   addAs: "cards" | "button";
   kinds: { id: string; label: string; says: string; fields: string[] }[];
   common: string[]; multiline: Set<string>;
@@ -98,7 +98,9 @@ function Editor({ spec, entry, onWrite }: { spec: Spec; entry: Entry; onWrite: (
   const page = useQuery({ queryKey: listKey, queryFn: () => fromWiener<unknown>(spec.listPath), retry: false });
   const [editing, setEditing] = useState<Stored | "new" | null>(null);
   const [startKind, setStartKind] = useState("");
-  const begin = (kind = "") => { setStartKind(kind); setEditing("new"); };
+  const [choosing, setChoosing] = useState(false);
+  const begin = (kind = "") => { setStartKind(kind); setChoosing(false); setEditing("new"); };
+  const add = () => (spec.addAs === "cards" && spec.kinds.length ? setChoosing(true) : begin());
   const check = useMutation({
     mutationFn: (name: string) => toWiener<Checked>(spec.checkPath(name), {}),
     onSettled: () => void client.invalidateQueries({ queryKey: listKey }),
@@ -129,12 +131,6 @@ function Editor({ spec, entry, onWrite }: { spec: Spec; entry: Entry; onWrite: (
   }
   return (
     <div className="flex flex-col gap-3 w-full">
-      {spec.addAs === "button" && (
-        <button type="button" onClick={() => begin()}
-                className="self-start h-[38px] px-4 rounded-button border border-line-2 bg-surface text-ink text-[13.5px] font-semibold cursor-pointer hover:bg-hover">
-          {spec.adding}
-        </button>
-      )}
       {page.error && <p role="alert" className="m-0 text-[13px] text-needs-you-ink">The run service did not answer, so this list cannot be shown.</p>}
       {!page.isPending && !items.length && !unusable.length && spec.empty && <p className="m-0 text-[13px] text-ink-3">{spec.empty}</p>}
       <ul aria-label={spec.ariaList} className="list-none m-0 p-0 flex flex-col gap-2">
@@ -152,23 +148,39 @@ function Editor({ spec, entry, onWrite }: { spec: Spec; entry: Entry; onWrite: (
               <span className="text-[12.5px] text-ink-2">{u.why.join("; ")}</span>
             </span>
             {stored.some((s) => s.name === u.name) && (
-              <button type="button" className={`${GHOST} text-now-ink`}
-                      onClick={() => setEditing(stored.find((s) => s.name === u.name) ?? null)}>Fix it</button>
+              <span className="flex gap-[6px]">
+                <button type="button" className={`${GHOST} text-ink-2`} aria-label={`Edit ${u.name}`}
+                        onClick={() => setEditing(stored.find((s) => s.name === u.name) ?? null)}>Edit</button>
+                <button type="button" className={`${GHOST} text-ink-2`} aria-label={`Remove ${u.name}`}
+                        onClick={() => remove(u.name)}>Remove</button>
+              </span>
             )}
           </li>
         ))}
       </ul>
-      {spec.addAs === "cards" && spec.kinds.length > 0 && (
-        <ul aria-label={`Kinds of ${spec.noun}`} className="list-none m-0 p-0 grid gap-2 [grid-template-columns:repeat(auto-fit,minmax(200px,1fr))]">
-          {spec.kinds.map((k) => (
-            <li key={k.id} className="flex flex-col gap-[6px] px-4 py-3 rounded-panel border border-dashed border-line-2">
-              <span className="text-[14px] font-semibold text-ink">{k.label}</span>
-              <span className="flex-1 text-[12.5px] text-ink-3 leading-[1.5]">{k.says}</span>
-              <button type="button" aria-label={`Set up ${k.label}`} onClick={() => begin(k.id)}
-                      className="self-start border-0 bg-transparent p-0 text-[13px] font-semibold text-now-ink cursor-pointer">Set up</button>
-            </li>
-          ))}
-        </ul>
+      {!choosing && (
+        <button type="button" onClick={add}
+                className="self-start h-[38px] px-4 rounded-button border border-line-2 bg-surface text-ink text-[13.5px] font-semibold cursor-pointer hover:bg-hover">
+          {spec.adding}
+        </button>
+      )}
+      {choosing && (
+        <div className="settle flex flex-col gap-2">
+          <p className="m-0 text-[13px] text-ink-2">Where should runs go?</p>
+          <ul aria-label={`Kinds of ${spec.noun}`} className="list-none m-0 p-0 grid gap-2 [grid-template-columns:repeat(auto-fit,minmax(200px,1fr))]">
+            {spec.kinds.map((k) => (
+              <li key={k.id}>
+                <button type="button" aria-label={`Set up ${k.label}`} onClick={() => begin(k.id)}
+                        className="lift w-full h-full flex flex-col items-start gap-[4px] px-4 py-3 text-left rounded-panel border border-line bg-surface cursor-pointer hover:border-now">
+                  <span className="text-[14px] font-semibold text-ink">{k.label}</span>
+                  <span className="text-[12.5px] text-ink-2 leading-[1.5]">{k.says}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <button type="button" onClick={() => setChoosing(false)}
+                  className="self-start border-0 bg-transparent p-0 text-[13px] text-ink-3 cursor-pointer hover:text-ink">Cancel</button>
+        </div>
       )}
       {check.error && <p role="alert" className="m-0 text-[13px] text-needs-you-ink">{check.error.message}</p>}
     </div>

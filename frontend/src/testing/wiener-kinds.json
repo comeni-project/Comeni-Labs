@@ -54,7 +54,7 @@
     {
       "kind": "awsbatch",
       "label": "AWS Batch",
-      "says": "Run on Amazon's cloud. Files are copied there for each run, then removed.",
+      "says": "Run on Amazon's cloud. Files are copied there for each run.",
       "remote": true,
       "fields": [
         "region",
@@ -69,7 +69,7 @@
     {
       "kind": "azurebatch",
       "label": "Azure Batch",
-      "says": "Run on Microsoft's cloud, the same way.",
+      "says": "Run on Microsoft's cloud. Files are copied there for each run.",
       "remote": true,
       "fields": [
         "location",
@@ -84,7 +84,7 @@
     {
       "kind": "ssh",
       "label": "Cluster over SSH",
-      "says": "Run on a computing cluster you can log into, such as your university's (Slurm, PBS, LSF, SGE), or on one server.",
+      "says": "Run on a university or lab cluster you can log into.",
       "remote": true,
       "fields": [
         "host",

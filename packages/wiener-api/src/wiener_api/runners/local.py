@@ -54,7 +54,7 @@ class LocalRunner(Runner):
 
     def summary(self) -> str:
         cores = os.cpu_count() or 1
-        return f"{cores} cores · steps run here, in containers"
+        return f"{cores} cores. Each step runs in its own container."
 
     def reads_in_place(self, path: str) -> bool:
         return True
