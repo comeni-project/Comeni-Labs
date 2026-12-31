@@ -56,7 +56,7 @@ function at({ drafts = [COUNTS, ISOLATES] as unknown[], runs = [RUNNING] as unkn
       : url.includes("/pipeline/drafts") ? { drafts, total: drafts.length }
       : url.includes("/api/runs") ? { runs, total: runs.length }
       : url.endsWith("/data/machine")
-        ? { cpus: 12, load: 10, memory_gb: 64, memory_free_gb: 33, disk_free_gb: 212 }
+        ? { cpus: 12, load: 10, busy: 10, memory_gb: 64, memory_free_gb: 33, disk_free_gb: 212, disk_gb: 500 }
       : url.includes("/data/tree") ? { path: null, files: 0, folders: [] }
       : url.includes("/api/data/") ? { folders: [], samples: [], references: [], checks: [], files: 0,
                                        scan: { state: "idle" }, rule: {}, fixes: [], kinds: [],
@@ -170,7 +170,8 @@ describe("Home (mix H)", () => {
     expect(here.textContent).toContain("1 run");
     fireEvent.click(here);
     const card = await screen.findByRole("dialog", { name: "This computer" });
-    expect(await within(card).findByText("10 of 12")).toBeTruthy();
+    expect(await within(card).findByText("10 of 12 cores")).toBeTruthy();
+    expect(within(card).getByText("212 GB free")).toBeTruthy();
     expect(within(card).getByRole("link", { name: "Watch" })).toBeTruthy();
     fireEvent.keyDown(window, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "This computer" })).toBeNull());

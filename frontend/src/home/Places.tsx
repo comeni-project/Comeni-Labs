@@ -149,14 +149,15 @@ function MachineNow() {
   const used = Math.max(0, now.memory_gb - now.memory_free_gb);
   const from = history[0]?.at_ms ?? Date.now();
   const span = Math.max(1, (history.at(-1)?.at_ms ?? from) - from);
-  const low = now.disk_free_gb < 20;
+  // Low when under a tenth of the disk, or under 20 GB: what a run's working folder can fill.
+  const low = now.disk_free_gb < 20 || now.disk_free_gb < now.disk_gb / 10;
   return (
     <>
       <div className="flex flex-wrap gap-4">
-        <Ring label="CPU" share={now.load / (now.cpus || 1)} value={`${Math.round(now.load)} of ${now.cpus}`} />
+        <Ring label="CPU" share={now.busy / (now.cpus || 1)} value={`${Math.round(now.busy)} of ${now.cpus} cores`} />
         <Ring label="Memory" share={used / (now.memory_gb || 1)} value={`${bytes(used * GiB)} of ${bytes(now.memory_gb * GiB)}`} />
-        {/* The machine says what is free, not how big the disk is, so no ring: a number, amber when low. */}
-        <Count label="Disk free" value={`${Math.round(now.disk_free_gb)}G`} sub={low ? "running low" : bytes(now.disk_free_gb * GiB)} low={low} />
+        <Ring label="Disk" share={1 - now.disk_free_gb / (now.disk_gb || 1)} low={low}
+              value={`${bytes(now.disk_free_gb * GiB)} free${low ? ", running low" : ""}`} />
       </div>
       {history.length > 1 && (
         <div className="flex flex-col gap-1">
@@ -194,7 +195,7 @@ function RunUse({ runId }: { runId: string }) {
   );
 }
 
-function Ring({ label, share, value }: { label: string; share: number; value: string }) {
+function Ring({ label, share, value, low = false }: { label: string; share: number; value: string; low?: boolean }) {
   const r = 18, c = 2 * Math.PI * r;
   const pct = Math.round(Math.min(1, Math.max(0, share)) * 100);
   return (
@@ -203,7 +204,7 @@ function Ring({ label, share, value }: { label: string; share: number; value: st
       <svg aria-hidden width="44" height="44" viewBox="0 0 44 44">
         <circle cx="22" cy="22" r={r} fill="none" strokeWidth="4" stroke="var(--line)" />
         <circle cx="22" cy="22" r={r} fill="none" strokeWidth="4" strokeLinecap="round"
-                stroke="var(--now-mid)" strokeDasharray={`${(c * pct) / 100} ${c}`}
+                stroke={low ? "var(--measured)" : "var(--now-mid)"} strokeDasharray={`${(c * pct) / 100} ${c}`}
                 transform="rotate(-90 22 22)" />
         <text x="22" y="26" textAnchor="middle" fontSize="10.5" fontWeight="600" fill="var(--ink)">
           {pct}%
@@ -217,10 +218,10 @@ function Ring({ label, share, value }: { label: string; share: number; value: st
   );
 }
 
-function Count({ label, value, sub, low = false }: { label: string; value: string; sub: string; low?: boolean }) {
+function Count({ label, value, sub }: { label: string; value: string; sub: string }) {
   return (
     <div className="flex items-center gap-2">
-      <span className={`w-11 h-11 rounded-full border-[1.5px] ${low ? "border-measured" : "border-line-2"} flex items-center justify-center text-[13px]
+      <span className={`w-11 h-11 rounded-full border-[1.5px] border-line-2 flex items-center justify-center text-[13px]
                        font-semibold text-ink tabular-nums`}>{value}</span>
       <div className="flex flex-col">
         <span className="text-[11.5px] text-ink-3">{label}</span>

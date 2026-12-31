@@ -27,7 +27,7 @@ export function useMachine() {
   const { data, dataUpdatedAt } = machine;
   useEffect(() => {
     if (!data) return;
-    setHistory((h) => kept(h, { at_ms: dataUpdatedAt, cpu: data.load,
+    setHistory((h) => kept(h, { at_ms: dataUpdatedAt, cpu: data.busy,
                                 memory: Math.max(0, data.memory_gb - data.memory_free_gb) }));
   }, [data, dataUpdatedAt]);
   return { now: data, history };

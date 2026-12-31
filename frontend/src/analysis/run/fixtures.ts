@@ -95,7 +95,7 @@ export function stubRunServers({ runs = [], bindings, posted = () => {}, graph, 
                                                          changed_since_kept: false, steps: 2, who: "", updated_at: "" }], total: 1 }
       : path.includes("/pipeline/drafts/d1") ? { id: "d1", name: "Yeast counts", graph: { nodes: [], edges: [] }, revision: 3 }
       : path.includes("/pipeline/authoring/") ? CANVAS_SESSION
-      : path.endsWith("/data/machine") ? { cpus: 12, load: 4, memory_gb: 64, memory_free_gb: 40, disk_free_gb: 200 }
+      : path.endsWith("/data/machine") ? { cpus: 12, load: 4, busy: 4, memory_gb: 64, memory_free_gb: 40, disk_free_gb: 200, disk_gb: 500 }
       : path.includes("/data/d1") ? { folders: ["/data/yeast"], files: 6, references: [], checks: [], revision: 1,
                                       scan: { state: "done" }, rule: {}, fixes: [], kinds: [], columns: {}, unfit: [],
                                       samples: ["WT_REP1", "WT_REP2", "RAP1"].map((name) => ({ name, files: [], facts: [], left_out: false, type_id: "fastq.reads" })) }

@@ -75,10 +75,33 @@ class Machine(BaseModel):
     cpus: int
     load: float
     """Processes waiting or running, over the last minute."""
+    busy: float
+    """Cores busy since the previous read: what is happening now, where `load` is smoothed."""
     memory_gb: float
     memory_free_gb: float
     disk_free_gb: float
     """Free space where the data is, or where this server runs when no data folder is set."""
+    disk_gb: float
+    """The size of that disk, so free space can be shown as a share."""
+
+
+def busy_between(before: tuple[int, int], after: tuple[int, int], cpus: int) -> float:
+    """Cores busy between two reads of `/proc/stat`'s total and idle ticks."""
+    total, idle = after[0] - before[0], after[1] - before[1]
+    return round(cpus * (total - idle) / total, 1) if total > 0 else 0.0
+
+
+def _ticks() -> tuple[int, int] | None:
+    """All and idle (idle + iowait) CPU ticks since boot, from `/proc/stat`'s first line."""
+    try:
+        with open("/proc/stat") as handle:
+            fields = [int(x) for x in handle.readline().split()[1:]]
+    except (OSError, ValueError):
+        return None
+    return sum(fields), fields[3] + (fields[4] if len(fields) > 4 else 0)
+
+
+_last_ticks: list[tuple[int, int]] = []
 
 
 @router.get("/machine", operation_id="readMachine", summary="This machine: CPUs, memory, disk",
@@ -99,12 +122,25 @@ def machine() -> Machine:
 
     where = settings.person_roots[0] if settings.person_roots else "."
     try:
-        free = shutil.disk_usage(where).free / 2**30
+        usage = shutil.disk_usage(where)
+        free, size = usage.free / 2**30, usage.total / 2**30
     except OSError:
-        free = 0.0
-    return Machine(cpus=os.cpu_count() or 1, load=round(os.getloadavg()[0], 1),
+        free = size = 0.0
+    cpus = os.cpu_count() or 1
+    # Busy since the previous read; the first read compares with itself a moment later.
+    now = _ticks()
+    if now is not None and not _last_ticks:
+        import time
+        time.sleep(0.2)
+        _last_ticks.append(now)
+        now = _ticks()
+    busy = busy_between(_last_ticks[0], now, cpus) if now is not None and _last_ticks else 0.0
+    if now is not None:
+        _last_ticks[:] = [now]
+    return Machine(cpus=cpus, load=round(os.getloadavg()[0], 1), busy=busy,
                    memory_gb=round(meminfo("MemTotal"), 1),
-                   memory_free_gb=round(meminfo("MemAvailable"), 1), disk_free_gb=round(free, 1))
+                   memory_free_gb=round(meminfo("MemAvailable"), 1), disk_free_gb=round(free, 1),
+                   disk_gb=round(size, 1))
 
 
 @router.get("/reference-types", operation_id="readReferenceTypes",

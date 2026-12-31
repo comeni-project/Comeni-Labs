@@ -180,6 +180,22 @@ def test_this_machine_says_cpus_memory_and_disk(clean, client, root):
     assert got["load"] >= 0
 
 
+def test_this_machine_says_how_busy_it_is_now_and_how_big_its_disk_is(clean, client, root):
+    """Home's card moves live (mix H): the cores busy since the last read, not the one-minute
+    load average, and the disk's size beside what is free, so disk can be drawn as a share."""
+    got = client.get("/api/data/machine").json()
+    assert 0 <= got["busy"] <= got["cpus"]
+    assert got["disk_gb"] >= got["disk_free_gb"] >= 0 and got["disk_gb"] > 0
+
+
+def test_busy_is_the_share_of_cpu_time_between_two_reads():
+    from mendel_api.routes.data import busy_between
+
+    # 20 cores; between the reads 1000 ticks passed on every core, 250 of them idle per core.
+    assert busy_between((0, 0), (20_000, 5_000), cpus=20) == 15.0
+    assert busy_between((100, 100), (100, 100), cpus=20) == 0.0
+
+
 def test_the_polled_view_counts_the_files_where_they_are_kept(clean, client, root):
     """#592. The data view, polled every 2 s while a scan runs, loaded every listed file to
     count them and add their sizes. It asks the database for the two numbers."""

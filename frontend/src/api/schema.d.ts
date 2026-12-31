@@ -4640,12 +4640,16 @@ export interface components {
             cpus: number;
             /** Load */
             load: number;
+            /** Busy */
+            busy: number;
             /** Memory Gb */
             memory_gb: number;
             /** Memory Free Gb */
             memory_free_gb: number;
             /** Disk Free Gb */
             disk_free_gb: number;
+            /** Disk Gb */
+            disk_gb: number;
         };
         /**
          * Measured
