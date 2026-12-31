@@ -161,7 +161,27 @@ steps here (test names, files, signatures) before any code, and ticks them as th
 - [x] Task 7 (#697): (?) hover cards. `Help` opens on hover, focus and tap, is a tooltip the
   button is described by, closes on Escape, leave or blur; it shows the description, *If you
   change it* and *Default:*, worded by the control's `summary` (`Help.test.tsx`).
-- [ ] Task 8 (#698): Models.  Task 9 (#699): Running.  Task 10 (#700): Data storage timeline.
+- [x] Task 8 (#698): Models.
+  **Files:** comeni-core `installation.py` (`Shown.note`, `Installation.notes`), `declare.py`
+  (`Setting.group`), `catalogue.py` (the purposes in a group; `privacy.where` and its section
+  go); mendel-api `services/models.py` (`where_purposes` becomes `goes_for(inst, setting)`),
+  `services/installation.py` (notes for each task); tests incl. `test_models_per_purpose.py`;
+  client; frontend `SettingRow.tsx` (note), `SettingsPage.tsx` (a group as a disclosure),
+  `ModelConnections.tsx` (each connection's models, Default / Make default; local servers found
+  running but not added).
+  **Interfaces:** `Shown.note: str | None` (a short line under a control, served for any setting
+  that registers one); `Setting.group: str | None` (consecutive rows sharing it open under one
+  disclosure titled by it). Deviations: no model sizes (an OpenAI-style `/models` list has none);
+  "found but not running" is not detectable from the container, so only running servers not yet
+  added are offered.
+  - [x] Tests: a task's shown state notes where its text goes (the five setups of
+    `test_models_per_purpose` move to notes); the catalogue has no `privacy.where`; the purposes
+    share the group "Pick a model per task". Frontend: a note shows under its row; a group opens
+    on request and says how many in it are changed; a connection lists its models and Make
+    default writes `models.default`; a running local server not yet added is offered.
+  - [x] Implement; look at it; commit. Also: setup takes a `preset` (provider and address) so
+    Add on a found server starts a new connection rather than editing one.
+- [ ] Task 9 (#699): Running.  Task 10 (#700): Data storage timeline.
 - [ ] Task 11 (#701): Building, Appearance, Registry, This install.
 
 ### Task 12: Check against the boards (#703)

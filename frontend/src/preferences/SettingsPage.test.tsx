@@ -150,6 +150,23 @@ describe("the settings page (board 4 · Settings)", () => {
     expect(screen.getByText(/No setting matches/)).toBeTruthy();
   });
 
+  it("opens rows that share a group under one disclosure, saying how many are changed (issue 698)", async () => {
+    const task = (key: string, value: string) => ({
+      setting: setting(key, "choice", { group: "Pick a model per task", default: "a",
+        options: [{ value: "a", label: "A" }, { value: "b", label: "B" }] }),
+      shown: shown({ value, source: value === "a" ? "default" : "installation" }),
+    });
+    const menu = { pages: [LAB], sections: [{ key: "lab", title: "Lab", lede: "", order: 1, served_by: "mendel", page: "lab",
+      entries: [task("lab.one", "a"), task("lab.two", "b"), task("lab.three", "a")] }] };
+    at("/settings", serving(menu));
+    const toggle = await screen.findByRole("button", { name: /Pick a model per task/ });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(toggle.textContent).toContain("1 changed");
+    expect(screen.queryByText("one")).toBeNull();
+    await userEvent.click(toggle);
+    expect(screen.getByText("one")).toBeTruthy();
+  });
+
   it("says Saved after a change is accepted", async () => {
     at("/settings");
     await userEvent.click(await screen.findByLabelText("Spiced"));

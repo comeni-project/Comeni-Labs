@@ -27,7 +27,7 @@ def test_the_two_sections_sit_side_by_side_and_wiener_serves_its_own():
     assert sections["retention_runs"].served_by == "wiener"
     keys = [s.key for s in CATALOGUE.sections]
     assert keys.index("retention_runs") == keys.index("retention") + 1
-    assert keys.index("retention") == keys.index("privacy") + 1
+    assert keys.index("retention") > keys.index("models")
 
 
 def test_each_choice_says_its_limit_in_words():

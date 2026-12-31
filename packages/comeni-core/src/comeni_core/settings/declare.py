@@ -176,6 +176,8 @@ class Setting(BaseModel):
     kind: Kind
     control: Control | None = None
     """How the page draws it; derived from `kind` when not declared (#695)."""
+    group: str | None = None
+    """Rows that share a group open together under one disclosure titled by it (#698)."""
     default: JsonValue = None
     env: str | None = None
     """Environment variable that pins and locks this setting when present."""
@@ -212,10 +214,11 @@ class Setting(BaseModel):
     def _description(cls, text: str) -> str:
         text = " ".join(text.split())
         if len(text) < DESCRIPTION_FLOOR:
-            raise ValueError(f"a description says what the setting is, in {DESCRIPTION_FLOOR}+ characters")
+            raise ValueError(
+                f"a description says what the setting is, in {DESCRIPTION_FLOOR}+ characters")
         if len(text) > DESCRIPTION_CEILING:
-            raise ValueError(f"a description is one line: {DESCRIPTION_CEILING} characters at most; "
-                             "what changing it does goes in `consequence`")
+            raise ValueError(f"a description is one line: {DESCRIPTION_CEILING} characters at "
+                             "most; what changing it does goes in `consequence`")
         return text
 
     @model_validator(mode="after")
@@ -223,7 +226,8 @@ class Setting(BaseModel):
         if self.control is None:
             object.__setattr__(self, "control", DRAWN_AS[self.kind])
         elif self.control not in SUITS[self.kind]:
-            raise ValueError(f"control {self.control.value!r} cannot draw a {self.kind.value} setting")
+            raise ValueError(
+                f"control {self.control.value!r} cannot draw a {self.kind.value} setting")
         return self
 
     @model_validator(mode="after")

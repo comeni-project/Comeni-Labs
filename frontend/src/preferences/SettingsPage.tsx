@@ -7,6 +7,7 @@ import { Icon, isIconName } from "../app/rail/icons";
 import { useTitle } from "../app/useTitle";
 import { Empty, Failed, Loading } from "../ui/States";
 import { drawnFor } from "./controls";
+import { sourceOf } from "./shared";
 import { SettingRow } from "./SettingRow";
 import { type Entry, type Menu, type Server, useLastSweep, useMenu, useWienerMenu, useWrite } from "./usePreferences";
 
@@ -150,11 +151,16 @@ export function SettingsPage() {
                   </div>
                 )}
                 {g.entries.some((e) => e.setting.control === "timeline") && <LastCleared served={g.section.served_by} />}
-                {g.entries.map((entry) => (
-                  <SettingRow key={entry.setting.key} entry={entry} menu={menu.data}
-                              onWrite={(value, done) => save(entry.setting.key, value, g.section.served_by, done)}
-                              refusal={refused?.key === entry.setting.key ? refused.message : null} />
-                ))}
+                {blocksOf(g.entries).map((block) => {
+                  const rows = block.entries.map((entry) => (
+                    <SettingRow key={entry.setting.key} entry={entry} menu={menu.data}
+                                onWrite={(value, done) => save(entry.setting.key, value, g.section.served_by, done)}
+                                refusal={refused?.key === entry.setting.key ? refused.message : null} />
+                  ));
+                  return block.group
+                    ? <Fold key={block.group} title={block.group} entries={block.entries} open={Boolean(q)}>{rows}</Fold>
+                    : rows;
+                })}
               </div>
             ))}
           </section>
@@ -167,6 +173,41 @@ export function SettingsPage() {
           Saved
         </div>
       )}
+    </div>
+  );
+}
+
+/** Consecutive rows that share a group, held together; rows with none stand alone (#698). */
+function blocksOf(entries: Entry[]): { group: string | null; entries: Entry[] }[] {
+  const blocks: { group: string | null; entries: Entry[] }[] = [];
+  for (const entry of entries) {
+    const group = entry.setting.group ?? null;
+    const last = blocks[blocks.length - 1];
+    if (group && last?.group === group) last.entries.push(entry);
+    else blocks.push({ group, entries: [entry] });
+  }
+  return blocks;
+}
+
+/** A group of rows behind one disclosure (*Pick a model per task*), saying how many are changed,
+ *  so a quiet group stays folded and a changed one says so before it is opened. A search opens it. */
+function Fold({ title, entries, open, children }: { title: string; entries: Entry[]; open: boolean; children: React.ReactNode }) {
+  const [shown, setShown] = useState(false);
+  const changed = entries.filter((e) => sourceOf(e) === "installation").length;
+  const isOpen = shown || open;
+  return (
+    <div className="border-t border-line-soft first:border-t-0">
+      <button type="button" aria-expanded={isOpen} onClick={() => setShown(!shown)}
+              className="w-full flex items-center gap-[8px] py-[14px] border-0 bg-transparent text-left cursor-pointer text-[14px] text-ink">
+        <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden className={`transition-transform duration-200 text-ink-3 ${isOpen ? "rotate-90" : ""}`}>
+          <path d="M6 4l4 4-4 4" stroke="currentColor" strokeWidth="1.6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+        <span className="font-medium">{title}</span>
+        <span className="text-[12.5px] text-ink-3">
+          · {entries.length} {changed ? `· ${changed} changed` : "· all as the default"}
+        </span>
+      </button>
+      {isOpen && <div className="settle pl-[21px]">{children}</div>}
     </div>
   );
 }

@@ -125,12 +125,16 @@ CONNECTIONS = Setting.collection(
         Setting.text(
             key="connection.endpoint",
             label="Endpoint",
-            description="The server's address, e.g. http://ollama:11434. Empty for a hosted provider.",
+            description=(
+                "The server's address, e.g. http://ollama:11434. Empty for a hosted provider."
+            ),
         ),
         Setting.secret(
             key="connection.key",
             label="Key",
-            description="The provider's API key. Stored sealed; shown only as its last four characters.",
+            description=(
+                "The provider's API key. Stored sealed; shown only as its last four characters."
+            ),
         ),
     ),
     from_env=EnvItem(
@@ -146,9 +150,14 @@ CONNECTIONS = Setting.collection(
 )
 
 
+TASKS = "Pick a model per task"
+"""The disclosure the per-task models open under (#698)."""
+
+
 def _purpose(name: str, label: str, description: str, consequence: str) -> Setting:
     return Setting.model(
         key=f"models.{name}",
+        group=TASKS,
         label=label,
         description=description,
         consequence=consequence,
@@ -207,12 +216,6 @@ MODEL_FORGE_REVIEW = _purpose(
 PURPOSE_SETTINGS = (MODEL_WANT, MODEL_TALK, MODEL_TIER4, MODEL_READBACK, MODEL_FORGE,
                     MODEL_FORGE_REVIEW)
 
-WHERE_PURPOSES = Setting.readonly(
-    key="privacy.where",
-    label="Where each task's text goes",
-    description="For each task, whether its text stays on this computer or goes to an online service.",
-    unavailable=ReadOnlyHere(why="worked out from the model each task uses"),
-)
 
 MODELS = Section(
     page="models",
@@ -243,7 +246,10 @@ REGISTRY_LAYERS = _reported(
 REGISTRY_RELEASE = Setting.text(
     key="registry.release",
     label="Registry version",
-    description="The version of the registry, the library of tools new pipelines are built from: latest, or one such as v0.5.0.",
+    description=(
+        "The version of the registry, the library of tools new pipelines are built from: latest, "
+        "or one such as v0.5.0."
+    ),
     consequence=(
         "if you stop updating, new pipelines are built the same way until you update again. "
         "Pipelines you already built keep the version they were made with."
@@ -273,14 +279,6 @@ MODEL_SERVER = _reported(
     "Whether anything answers at the default model's endpoint. A hosted provider is not probed.",
 )
 
-PRIVACY = Section(
-    page="models",
-    key="privacy",
-    title="Where your text goes",
-    lede="Worked out from the model each task uses.",
-    order=4,
-    settings=(WHERE_PURPOSES,),
-)
 def _limit(key: str, label: str, description: str, consequence: str, default: str, env: str,
            *, when_it_ends: bool = False) -> Setting:
     """Declare a retention choice, optionally including deletion when a run ends."""
@@ -371,14 +369,20 @@ FORGE_COOLDOWN = Setting.number(
     key="forge.cooldown_days",
     label="Wait before proposing an update",
     description="Days an upstream change must settle before the forge proposes it.",
-    consequence="a burst of upstream changes becomes one proposal; a longer wait means fewer, later proposals.",
+    consequence=(
+        "a burst of upstream changes becomes one proposal; a longer wait means fewer, later "
+        "proposals."
+    ),
     default=3, minimum=0, maximum=60, env="COMENI_FORGE_COOLDOWN_DAYS",
 )
 FORGE_LIMIT = Setting.number(
     key="forge.limit",
     label="Proposals at once",
     description="How many update proposals may be open at a time.",
-    consequence="each proposal is drafted and tested, which uses AI calls and runs tests on this computer.",
+    consequence=(
+        "each proposal is drafted and tested, which uses AI calls and runs tests on this "
+        "computer."
+    ),
     default=3, minimum=1, maximum=20, env="COMENI_FORGE_LIMIT",
 )
 FORGE_IGNORED = Setting.text(
@@ -407,7 +411,9 @@ FORGE = Section(
 AUTHOR = Setting.text(
     key="system.author",
     label="Your name",
-    description="Written beside what is done here: a pipeline started, an answer given, a tool approved.",
+    description=(
+        "Written beside what is done here: a pipeline started, an answer given, a tool approved."
+    ),
     consequence=(
         "new records carry the new name; earlier ones keep theirs. Everyone using this install is "
         "recorded under it. Empty uses the name git knows, if any."
@@ -479,15 +485,18 @@ RUNNERS = Setting.collection(
         Setting.text(key="runner.label", label="Label",
                      description="What a run sheet shows, e.g. AWS Batch."),
         Setting.text(key="runner.kind", label="Kind",
-                     description="Which service runs the steps; Wiener lists the kinds it can run on."),
-        Setting.text(key="runner.region", label="Region", description="The region, e.g. eu-west-1."),
+                     description="Which service runs the steps; Wiener lists the kinds it "
+                                 "can run on."),
+        Setting.text(key="runner.region", label="Region",
+                     description="The region, e.g. eu-west-1."),
         Setting.text(key="runner.queue", label="Job queue",
                      description="The Batch job queue's name or ARN, ENABLED and VALID; or the "
                           "scheduler's partition or queue, if any."),
         Setting.text(key="runner.bucket", label="Bucket",
                      description="The S3 bucket a run's inputs and work are copied to."),
         Setting.text(key="runner.prefix", label="Prefix",
-                     description="The folder in the bucket or container Comeni may use, e.g. comeni."),
+                     description="The folder in the bucket or container Comeni may use, "
+                                 "e.g. comeni."),
         Setting.text(key="runner.cli_path", label="AWS CLI path",
                      description="Where the AWS CLI is on the queue's instances, e.g. "
                           "/home/ec2-user/miniconda/bin/aws."),
@@ -555,9 +564,11 @@ SOURCES = Setting.collection(
     fields=(
         Setting.text(key="source.name", label="Name",
                      description="How Data names it: lowercase letters, digits and dashes."),
-        Setting.text(key="source.label", label="Label", description="What Data shows, e.g. Lab bucket."),
+        Setting.text(key="source.label", label="Label",
+                     description="What Data shows, e.g. Lab bucket."),
         Setting.text(key="source.kind", label="Kind",
-                     description="Which storage the data is in; Wiener lists the kinds it can read."),
+                     description="Which storage the data is in; Wiener lists the kinds it "
+                                 "can read."),
         Setting.text(key="source.region", label="Region", description="S3: the bucket's region."),
         Setting.text(key="source.bucket", label="Bucket", description="S3: the bucket's name."),
         Setting.text(key="source.access_key_id", label="Access key id",
@@ -571,7 +582,8 @@ SOURCES = Setting.collection(
         Setting.text(key="source.container", label="Container",
                      description="The blob container the data is in."),
         Setting.text(key="source.prefix", label="Folder",
-                     description="Only this folder of the bucket or container is offered; empty for all."),
+                     description="Only this folder of the bucket or container is offered; "
+                                 "empty for all."),
     ),
 )
 RUNNING = Section(
@@ -605,7 +617,8 @@ DEVELOPER = Section(
 )
 
 PAGES = (
-    Page(key="models", title="Models", lede="The AI models Comeni uses, and where your text is sent.",
+    Page(key="models", title="Models",
+         lede="The AI models Comeni uses, and where your text is sent.",
          icon="spark", tone="ai", order=1, tile="models.default", tile_label="AI model"),
     Page(key="running", title="Running", lede="Where your pipelines run.",
          icon="run", tone="done", order=2, tile="running.runners", tile_label="Pipelines run on"),
@@ -629,6 +642,6 @@ PAGES = (
 
 CATALOGUE = Catalogue(
     pages=PAGES,
-    sections=(APPEARANCE, BUILDING, MODELS, PRIVACY, RETENTION, RETENTION_RUNS, RUNNING, REGISTRY,
+    sections=(APPEARANCE, BUILDING, MODELS, RETENTION, RETENTION_RUNS, RUNNING, REGISTRY,
               FORGE, SYSTEM, DEVELOPER)
 )

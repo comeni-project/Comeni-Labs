@@ -13,10 +13,16 @@ from mendel_agent.main import create_app
 from mendel_api.services.installation import installation
 from mendel_api.services.settings_codec import FernetCodec
 
+PAGE = Page(key="p", title="P", lede="A test page.", icon="x", tone="ink", order=1)
+"""The one page these sections are drawn under."""
+
 PLAIN = "sk-guard-0123456789"
 HELP = "The key a provider asks for. Stored sealed, and shown only as its last four."
 KEY = Setting.secret(key="models.key", label="Key", description=HELP)
-CATALOGUE = Catalogue(pages=(Page(key="p", title="P", lede="A test page.", icon="x", tone="ink", order=1),), sections=(Section(page="p", key="models", title="Models", order=1, settings=(KEY,)),))
+CATALOGUE = Catalogue(
+    pages=(PAGE,),
+    sections=(Section(page="p", key="models", title="Models", order=1, settings=(KEY,)),),
+)
 
 
 class MemoryStore:

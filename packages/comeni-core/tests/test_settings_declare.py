@@ -13,6 +13,9 @@ from comeni_core.settings.reasons import (
 from comeni_core.settings.sections import Catalogue, Page, Section
 from pydantic import TypeAdapter, ValidationError
 
+PAGE = Page(key="p", title="P", lede="A test page.", icon="x", tone="ink", order=1)
+"""The one page these sections are drawn under."""
+
 
 def test_every_reason_says_something_a_person_can_read():
     reasons = [
@@ -88,7 +91,8 @@ def test_a_key_is_dotted_and_lower_case():
 
 def test_a_number_respects_its_bounds_and_refuses_a_bool():
     lost = Setting.number(
-        key="running.lost_after", label="Lost after", description=HELP, default=30, minimum=1, maximum=600
+        key="running.lost_after", label="Lost after", description=HELP, default=30, minimum=1,
+        maximum=600
     )
     assert lost.check(45) == 45
     for bad in (0, 601, True, "45"):
@@ -127,22 +131,25 @@ def test_a_browser_setting_cannot_be_pinned_by_the_server():
 
 
 def test_a_readonly_setting_can_never_be_written():
-    shown = Setting.readonly(key="system.version", label="Version", description=HELP, default="0.1.0")
+    shown = Setting.readonly(key="system.version", label="Version", description=HELP,
+                             default="0.1.0")
     with pytest.raises(IllegalValue, match="read-only"):
         shown.check("0.2.0")
 
 
 def test_options_belong_to_choices_only():
     with pytest.raises(ValidationError, match="options"):
-        Setting(key="a.t", label="T", description=HELP, kind=Kind.TEXT, default="", options=(("a", "A"),))
+        Setting(key="a.t", label="T", description=HELP, kind=Kind.TEXT, default="",
+                options=(("a", "A"),))
 
 
 def _section(key="building", order=2, *settings):
-    return Section(page="p", key=key, title=key.title(), order=order, settings=settings or (_pacing(),))
+    return Section(page="p", key=key, title=key.title(), order=order,
+                   settings=settings or (_pacing(),))
 
 
 def test_a_catalogue_finds_a_setting_by_key():
-    catalogue = Catalogue(pages=(Page(key="p", title="P", lede="A test page.", icon="x", tone="ink", order=1),), sections=(_section(),))
+    catalogue = Catalogue(pages=(PAGE,), sections=(_section(),))
     assert catalogue.setting("building.pacing").label == "Pacing"
     with pytest.raises(KeyError):
         catalogue.setting("building.nothing")
@@ -150,13 +157,13 @@ def test_a_catalogue_finds_a_setting_by_key():
 
 def test_a_key_declared_twice_is_refused_when_the_catalogue_is_built():
     with pytest.raises(ValidationError, match="building.pacing"):
-        Catalogue(pages=(Page(key="p", title="P", lede="A test page.", icon="x", tone="ink", order=1),), sections=(_section("building", 1), _section("other", 2)))
+        Catalogue(pages=(PAGE,), sections=(_section("building", 1), _section("other", 2)))
 
 
 def test_an_env_name_used_twice_is_refused():
     other = _pacing(key="other.pacing")
     with pytest.raises(ValidationError, match="COMENI_BUILD_PACING"):
-        Catalogue(pages=(Page(key="p", title="P", lede="A test page.", icon="x", tone="ink", order=1),), sections=(_section(), _section("other", 3, other)))
+        Catalogue(pages=(PAGE,), sections=(_section(), _section("other", 3, other)))
 
 
 def test_a_section_needs_at_least_one_setting():
@@ -171,7 +178,7 @@ def test_a_setting_lives_in_the_section_its_key_names():
 
 def test_sections_come_back_in_their_order():
     later = _section("zeta", 9, _pacing(key="zeta.pacing", env=None))
-    catalogue = Catalogue(pages=(Page(key="p", title="P", lede="A test page.", icon="x", tone="ink", order=1),), sections=(later, _section()))
+    catalogue = Catalogue(pages=(PAGE,), sections=(later, _section()))
     assert [s.key for s in catalogue.sections] == ["building", "zeta"]
 
 

@@ -10,9 +10,9 @@ from comeni_core.settings.catalogue import (
 from comeni_core.settings.declare import (
     FROM_ENV,
     ChoiceOption,
+    Control,
     EnvItem,
     IllegalValue,
-    Control,
     Kind,
     Setting,
     Where,

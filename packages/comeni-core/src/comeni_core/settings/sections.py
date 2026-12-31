@@ -6,7 +6,6 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from comeni_core.settings.declare import Setting
 
-
 Tone = Literal["ai", "done", "measured", "now", "regions", "ink"]
 """A meaning family from the frontend's tokens, for a page's icon."""
 
@@ -76,7 +75,8 @@ class Catalogue(BaseModel):
         pages = {p.key for p in self.pages}
         for section in self.sections:
             if section.page not in pages:
-                raise ValueError(f"section {section.key} names page {section.page!r}, which is not declared")
+                raise ValueError(
+                    f"section {section.key} names page {section.page!r}, which is not declared")
         for page in self.pages:
             if page.tile is not None and page.tile not in seen_keys:
                 raise ValueError(f"page {page.key}'s tile names {page.tile}, which is not declared")

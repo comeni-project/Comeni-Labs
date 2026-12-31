@@ -6,7 +6,7 @@ before settings existed — so an installation configured only by `.env`, includ
 deprecated `MENDEL_*` names, behaves exactly as it did.
 
 **Invariant 13:** a connection becomes a `ModelAccess` the same way whatever its server is. Only
-`where_purposes`, a report for a person, reads the server kind.
+`goes_for`, a note for a person, reads the server kind.
 """
 
 from collections.abc import Mapping
@@ -87,30 +87,21 @@ def _goes(endpoint: str | None, server: str | None, model: str) -> str:
     a provider reached at a custom address."""
     if not endpoint or server == "hosted":
         return f"goes to {model.split('/', 1)[0]}"
-    return "stays on this machine or your network"
+    return "stays on this computer or your network"
 
 
-def where_purposes(inst: Installation) -> list[dict]:
-    """For each purpose, where what it sends goes (spec §6). **The fallback is the one the calls
+def goes_for(inst: Installation, setting: Setting) -> str:
+    """Where one task's text goes, said under its row (#698). **The fallback is the one the calls
     take**: with nothing chosen, the environment as `ModelAccess.from_env` reads it, old names
-    included — a Privacy page saying *nothing is sent* while calls are sent would be false
-    (review M5)."""
-    rows = []
+    included — a page saying *nothing is sent* while calls are sent would be false (review M5)."""
     default = inst.get(c.DEFAULT_MODEL)
+    choice = inst.get(setting) or (default if setting.inherit_default else None)
+    record = inst.record(c.CONNECTIONS, choice["connection"]) if choice else None
+    if not setting.inherit_default and record is None:
+        return "turned off: nothing is sent"
+    if record is not None:
+        return _goes(record.get("endpoint"), record.get("server"), choice["model"])
     legacy = ModelAccess.from_env(inst.env)
-    for setting in c.PURPOSE_SETTINGS:
-        choice = inst.get(setting) or (default if setting.inherit_default else None)
-        record = inst.record(c.CONNECTIONS, choice["connection"]) if choice else None
-        if not setting.inherit_default and record is None:
-            rows.append({"purpose": setting.label, "connection": None,
-                         "goes": "no model: nothing is sent"})
-            continue
-        if record is not None:
-            goes = _goes(record.get("endpoint"), record.get("server"), choice["model"])
-            connection = choice["connection"]
-        elif legacy is not None:
-            goes, connection = _goes(legacy.base_url, None, legacy.model), "From .env"
-        else:
-            goes, connection = "no model: nothing is sent", None
-        rows.append({"purpose": setting.label, "connection": connection, "goes": goes})
-    return rows
+    if legacy is not None:
+        return _goes(legacy.base_url, None, legacy.model)
+    return "no model yet: nothing is sent"

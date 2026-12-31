@@ -175,3 +175,8 @@ it("says the default in the (?) card, in the control's own words (issue 697)", a
   await userEvent.hover(screen.getByRole("button", { name: "About Pacing" }));
   expect(screen.getByRole("tooltip").textContent).toContain("Default: Ask");
 });
+
+it("shows the server's note under the control: where a task's text goes (issue 698)", () => {
+  render(<SettingRow entry={entry({}, { note: "stays on this computer or your network" })} onWrite={vi.fn()} />);
+  expect(screen.getByText("stays on this computer or your network")).toBeTruthy();
+});

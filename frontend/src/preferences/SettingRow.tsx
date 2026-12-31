@@ -47,7 +47,10 @@ function Row({ entry, onWrite, refusal, menu, value = entry.shown.value }: Props
                 defaultWords={drawn.resettable ? drawn.summary({ ...entry, shown: { ...shown, value: setting.default ?? null } }) : null}
                 reason={reason?.says} locked={shown.locked && !designed} />
           {designed && <Badge dashed>Not built</Badge>}
-          <span className="basis-full text-secondary text-ink-3">{setting.description}</span>
+          <span className="basis-full text-secondary text-ink-3">
+            {setting.description}
+            {shown.note && <> · <span className="text-ink-2">{shown.note}</span></>}
+          </span>
         </div>
         {drawn.inline ? (
           <>

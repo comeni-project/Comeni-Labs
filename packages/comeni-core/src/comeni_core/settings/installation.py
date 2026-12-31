@@ -62,6 +62,8 @@ class Shown(BaseModel):
     reason: Reason | None = None
     set: bool | None = None
     last4: str | None = None
+    note: str | None = Field(default=None, exclude_if=lambda said: said is None)
+    """A short line the server says under the control, such as where a task's text goes (#698)."""
     checks: bool = Field(default=False, exclude_if=lambda on: not on)
     """A slower check of this value follows at `GET /settings/<key>/check`, so the menu need not
     wait for it (an unreachable model server held the whole page for its timeout)."""
@@ -106,6 +108,7 @@ class Installation:
         secrets_need: str | None = None,
         reporters: Mapping[str, Callable[[], object]] | None = None,
         checks: Mapping[str, Callable[[], object]] | None = None,
+        notes: Mapping[str, Callable[[], str | None]] | None = None,
     ):
         """Create a settings facade for one serving process.
 
@@ -120,6 +123,7 @@ class Installation:
         self.secrets_need = secrets_need
         self.reporters = dict(reporters or {})
         self.checks = dict(checks or {})
+        self.notes = dict(notes or {})
 
     # Reading and presentation
 
@@ -227,6 +231,11 @@ class Installation:
         return SecretStr(str(got.value))
 
     def shown(self, setting: Setting) -> Shown:
+        shown = self._shown(setting)
+        said = self.notes.get(setting.key)
+        return shown.model_copy(update={"note": said()}) if said else shown
+
+    def _shown(self, setting: Setting) -> Shown:
         got = self.resolved(setting)
         if setting.kind is Kind.COLLECTION:
             return Shown(

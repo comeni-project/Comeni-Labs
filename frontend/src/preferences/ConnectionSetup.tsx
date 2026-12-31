@@ -14,16 +14,21 @@ const STEPS: Step[] = ["provider", "connect", "model", "review"];
 const LABELS = ["Provider", "Connect", "Model", "Finish"];
 
 /** Each step asks for one decision. URLs and provider prefixes stay behind the choices. */
-export function ConnectionSetup({ initial, names, defaultAllowed, suggestDefault, pending, error, onSave, onCancel }: {
-  initial?: Connection; names: string[]; defaultAllowed: boolean; suggestDefault: boolean;
+export function ConnectionSetup({ initial, preset, names, defaultAllowed, suggestDefault, pending, error, onSave, onCancel }: {
+  /** A connection being edited. */
+  initial?: Connection;
+  /** A new connection to a server already found running here (#698): its provider and address. */
+  preset?: { provider: Provider; endpoint: string };
+  names: string[]; defaultAllowed: boolean; suggestDefault: boolean;
   pending: boolean; error: string | null; onSave: (result: SetupResult) => void; onCancel: () => void;
 }) {
   const providers = useKinds().data?.providers ?? [];
   const needsProvider = initial?.server === "hosted" && (!initial.provider || !!providerOf(providers, initial)?.custom);
-  const [step, setStep] = useState<Step>(initial && !needsProvider ? "connect" : "provider");
-  const [provider, setProvider] = useState<Provider | null>(initial && !needsProvider ? providerOf(providers, initial) ?? null : null);
-  const [name, setName] = useState(initial?.name ?? "");
-  const [endpoint, setEndpoint] = useState(initial?.endpoint ?? "");
+  const [step, setStep] = useState<Step>((initial && !needsProvider) || preset ? "connect" : "provider");
+  const [provider, setProvider] = useState<Provider | null>(
+    preset?.provider ?? (initial && !needsProvider ? providerOf(providers, initial) ?? null : null));
+  const [name, setName] = useState(initial?.name ?? preset?.provider.label ?? "");
+  const [endpoint, setEndpoint] = useState(initial?.endpoint ?? preset?.endpoint ?? "");
   const [key, setKey] = useState("");
   const [showKey, setShowKey] = useState(false);
   const [result, setResult] = useState<ActionResult | null>(null);

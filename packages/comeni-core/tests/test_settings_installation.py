@@ -7,6 +7,9 @@ from comeni_core.settings.installation import Installation, SettingLocked
 from comeni_core.settings.reasons import Designed
 from comeni_core.settings.sections import Catalogue, Page, Section
 
+PAGE = Page(key="p", title="P", lede="A test page.", icon="x", tone="ink", order=1)
+"""The one page these sections are drawn under."""
+
 HELP = "How the build walks you through its steps, one at a time or all at once."
 
 
@@ -51,9 +54,10 @@ LATER = Setting.toggle(
     unavailable=Designed(where="arrives with 14.7.8"),
 )
 CATALOGUE = Catalogue(
-    pages=(Page(key="p", title="P", lede="A test page.", icon="x", tone="ink", order=1),),
+    pages=(PAGE,),
     sections=(
-        Section(page="p", key="building", title="Building", order=2, settings=(PACING, LATER, LEVEL)),
+        Section(page="p", key="building", title="Building", order=2,
+                settings=(PACING, LATER, LEVEL)),
         Section(page="p", key="models", title="Models", order=3, settings=(KEY,)),
         Section(page="p", key="appearance", title="Appearance", order=1, settings=(THEME,)),
     )
@@ -187,7 +191,7 @@ def test_a_setting_another_server_serves_is_never_written_here():
     """A serving process cannot write a section owned by another server."""
     running = Setting.toggle(key="running.flag", label="Flag", description=HELP, default=False)
     catalogue = Catalogue(
-        pages=(Page(key="p", title="P", lede="A test page.", icon="x", tone="ink", order=1),),
+        pages=(PAGE,),
         sections=(Section(page="p", key="running", title="Running", order=1, served_by="wiener",
                           settings=(running,)),)
     )
@@ -215,8 +219,9 @@ WHERE = Setting.readonly(
     key="models.where", label="Where", description=HELP, unavailable=ReadOnlyHere(why="worked out"),
 )
 MODELS = Catalogue(
-    pages=(Page(key="p", title="P", lede="A test page.", icon="x", tone="ink", order=1),),
-    sections=(Section(page="p", key="models", title="Models", order=1, settings=(CONNECTIONS, WANT, WHERE)),)
+    pages=(PAGE,),
+    sections=(Section(page="p", key="models", title="Models", order=1,
+                      settings=(CONNECTIONS, WANT, WHERE)),)
 )
 LOCAL = {"name": "Local", "endpoint": "http://ollama:11434", "key": None}
 
@@ -309,3 +314,12 @@ def test_putting_a_designed_option_is_refused_and_a_built_one_is_not():
     with pytest.raises(DesignedOption, match="designed \\(issue 71\\)"):
         inst.put("building.level", "sealed", by="ana")
     assert inst.put("building.level", "zero", by="ana").value == "zero"
+
+
+def test_a_registered_note_is_served_under_its_setting_only():
+    """A short line under a control (#698): where a task's text goes, said by the server."""
+    inst = Installation(CATALOGUE, MemoryStore(), {})
+    inst.notes = {PACING.key: lambda: "said by the server"}
+    assert inst.shown(PACING).note == "said by the server"
+    assert inst.shown(THEME).note is None
+    assert "note" not in inst.shown(THEME).model_dump()

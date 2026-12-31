@@ -2078,6 +2078,8 @@ export interface components {
             consequence?: string | null;
             kind: components["schemas"]["comeni_core__settings__declare__Kind"];
             control?: components["schemas"]["Control"] | null;
+            /** Group */
+            group?: string | null;
             default?: components["schemas"]["JsonValue"];
             /** Env */
             env?: string | null;
@@ -2133,6 +2135,8 @@ export interface components {
             set?: boolean | null;
             /** Last4 */
             last4?: string | null;
+            /** Note */
+            note?: string | null;
             /**
              * Checks
              * @default false

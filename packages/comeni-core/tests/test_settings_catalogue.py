@@ -4,8 +4,18 @@ import json
 import os
 from pathlib import Path
 
-from comeni_core.settings import CATALOGUE, Designed, Installation, Kind, Source, resolve
+import pytest
+from comeni_core.settings import (
+    CATALOGUE,
+    Designed,
+    Installation,
+    Kind,
+    Setting,
+    Source,
+    resolve,
+)
 from comeni_core.settings.catalogue import BUILDING, EXPLAIN, PACING, TIER4_ANSWERS
+from pydantic import ValidationError
 
 GOLDEN = Path(__file__).parent / "golden" / "settings-menu.json"
 
@@ -99,7 +109,8 @@ def test_a_default_cannot_be_a_designed_option():
 
     with pytest.raises(ValueError, match="must be built"):
         Setting.choice(
-            key="x.y", label="Y", description="Which of two things this setting picks.", default="b",
+            key="x.y", label="Y", description="Which of two things this setting picks.",
+            default="b",
             options=[("a", "A"), ("b", "B")], designed={"b": "issue 1"},
         )
 
@@ -144,11 +155,6 @@ def test_every_setting_says_how_it_is_drawn():
 
 
 def test_a_control_must_suit_its_kind():
-    import pytest
-    from pydantic import ValidationError
-
-    from comeni_core.settings import Setting
-
     with pytest.raises(ValidationError, match="control"):
         Setting.choice(key="x.y", label="Y", description="Which of two things this setting picks.",
                        options=[("a", "A"), ("b", "B")], default="a", control="runners")
@@ -171,3 +177,13 @@ def test_each_summary_tile_shows_a_setting_of_its_own_page():
     assert [p.key for p in tiles] == ["models", "running", "data"]
     for page in tiles:
         assert CATALOGUE.section_of(page.tile).page == page.key, page.key
+
+
+def test_the_tasks_open_under_one_disclosure_and_say_where_their_text_goes():
+    """#698: the per-task models sit behind *Pick a model per task*; where each one's text goes is
+    a note on its row, not a second list."""
+    from comeni_core.settings.catalogue import PURPOSE_SETTINGS
+
+    assert PURPOSE_SETTINGS
+    assert {s.group for s in PURPOSE_SETTINGS} == {"Pick a model per task"}
+    assert "privacy.where" not in {s.key for s in CATALOGUE.settings()}
