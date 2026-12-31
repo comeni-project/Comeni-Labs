@@ -3,7 +3,7 @@ import { LivingCanvas } from "../../build/living/LivingCanvas";
 import { Loading } from "../../ui/States";
 import type { StepProgress } from "../../build/living/LivingNode";
 import { progressOf, type RunNode, type StepFacts } from "./model";
-import { factsOf, useRunData, useRunDrawing } from "./useRuns";
+import { type Drawing, factsOf, useRunData, useRunDrawing } from "./useRuns";
 
 /** **The run, drawn on Build's canvas** (#511, `Run.dc.html`): the steps of the pipeline it used,
  *  from the run's own file, each with how far it has got. The one other drawing is of a run whose
@@ -38,12 +38,7 @@ export function RunCanvas({ draftId, runId, nodes, inferred = false, samples, li
   const progress = Object.fromEntries(frame.steps.map((s) => [s.id, progressOf(byId[s.id], facts[s.id], samples, live)]));
   return (
     <LivingCanvas
-      graph={frame.graph}
-      positions={frame.placement as Positions}
-      steps={Object.fromEntries(frame.steps.map((s) => [s.id, s]))}
-      channels={frame.channels.map((channel) => channel.grain === "sample"
-        ? { ...channel, count: samples } : channel)}
-      authors={{}}
+      {...drawn(frame, samples)}
       selected={selected}
       onSelect={onSelect}
       samples={samples || undefined}
@@ -56,6 +51,18 @@ export function RunCanvas({ draftId, runId, nodes, inferred = false, samples, li
       fitTo={fitTo}
     />
   );
+}
+
+/** **A drawing as Build's canvas takes it**: the pipeline's graph, where each step sits, the steps
+ *  by id, and its channels with the sample count. A run's page and Home's preview both draw this. */
+export function drawn(frame: Drawing, samples: number) {
+  return {
+    graph: frame.graph,
+    positions: frame.placement as Positions,
+    steps: Object.fromEntries(frame.steps.map((s) => [s.id, s])),
+    channels: frame.channels.map((channel) => channel.grain === "sample" ? { ...channel, count: samples } : channel),
+    authors: {},
+  };
 }
 
 const SHADE: Record<StepProgress["state"], string> = {

@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
+import { Spark } from "../../ui/Spark";
 
 import { get } from "../../api/client";
 import type { components } from "../../api/schema";
@@ -214,6 +215,21 @@ function ResultsSoFar({ runId, base, nodes, facts, samples, live }: {
 type Curve = { name: string; unit: string; points: { at_ms: number; value: number }[] };
 type Series = { curves: Curve[]; from_ms: number; to_ms: number; open: boolean };
 
+/** **What a run reserved and used over its life**: one query for the run page and Home. */
+export function seriesQuery(runId: string, live: boolean) {
+  return {
+    queryKey: ["series", runId],
+    queryFn: () => fromWiener<Series>(`/api/runs/${runId}/series`),
+    refetchInterval: live ? 5_000 : (false as const),
+  };
+}
+
+/** The last value of a named curve, or 0. */
+export function lastOf(series: Series | undefined, name: string): number {
+  const pts = series?.curves?.find((c) => c.name === name)?.points ?? [];
+  return pts.length ? pts[pts.length - 1].value : 0;
+}
+
 /** **What the run uses** (#511), from what Wiener recorded over its life: cores and memory its
  *  tasks reserved, and how many ran at once — drawn over the run's time. While it runs, the card is
  *  *Now*, with the machine's free cores and memory beside it (counting every program on it); once
@@ -227,11 +243,7 @@ export function MachineCard({ runId, rows, live, nameOf, where = "this machine" 
     refetchInterval: live ? 10_000 : false,
     retry: false,
   });
-  const series = useQuery({
-    queryKey: ["series", runId],
-    queryFn: () => fromWiener<Series>(`/api/runs/${runId}/series`),
-    refetchInterval: live ? 5_000 : false,
-  });
+  const series = useQuery(seriesQuery(runId, live));
   const m = machine.data;
   const curve = (name: string) => series.data?.curves?.find((c) => c.name === name)?.points ?? [];
   const cores = curve("cpu reserved");
@@ -323,30 +335,4 @@ function Stat({ label, value, detail }: { label: string; value: string; detail: 
   );
 }
 
-/** A step curve over the run's time, filled under: what was reserved, moment by moment. */
-/** A stepped chart: what was reserved, filled; what was used, if known, as a line over it. */
-function Spark({ points, over, from, span, top }: {
-  points: { at_ms: number; value: number }[]; over?: { at_ms: number; value: number }[];
-  from: number; span: number; top: number;
-}) {
-  const W = 320, H = 40;
-  const x = (ms: number) => ((ms - from) / span) * W;
-  const y = (v: number) => H - (v / top) * (H - 2);
-  const stepped = (pts: { at_ms: number; value: number }[]) => {
-    let line = `M0 ${y(0).toFixed(1)}`;
-    for (const p of pts) line += ` H${x(p.at_ms).toFixed(1)} V${y(p.value).toFixed(1)}`;
-    return `${line} H${W}`;
-  };
-  const line = stepped(points);
-  return (
-    <svg aria-hidden viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="w-full h-[40px] rounded-xs bg-surface-2">
-      <path d={`${line} V${H} H0 Z`} fill="var(--now-soft)" />
-      <path d={line} fill="none" stroke="var(--now-mid)" strokeWidth={1.25} vectorEffect="non-scaling-stroke" />
-      {over && over.length > 0 && (
-        <path data-curve="used" d={stepped(over)} fill="none" stroke="var(--done)" strokeWidth={1.75}
-              vectorEffect="non-scaling-stroke" />
-      )}
-    </svg>
-  );
-}
 

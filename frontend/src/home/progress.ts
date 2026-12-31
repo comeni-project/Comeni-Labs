@@ -1,5 +1,6 @@
 import type { components } from "../api/schema";
 import type { components as wiener } from "../wiener/api/schema";
+import type { RunNode } from "../analysis/run/model";
 import { phaseOf, type WienerKinds } from "../wiener/kinds";
 
 export type Draft = components["schemas"]["DraftRow"];
@@ -27,6 +28,21 @@ export function dataStage(d: Draft): Stage {
   return d.data.checks > 0 ? "look" : "done";
 }
 
+/** **What only the person can settle** on an analysis, each reason in words with the page that
+ *  settles it. Home's *Needs you* block and its *Needs you* filter both read this. */
+export type Reason = { text: string; page: "data" | "build" | "run"; runId?: string; bad?: boolean };
+
+export function needsOf(d: Draft, run: RunRow | undefined, kinds: WienerKinds | undefined): Reason[] {
+  const reasons: Reason[] = [];
+  if (d.data?.scan === "failed") reasons.push({ text: "The files could not be read", page: "data", bad: true });
+  if (d.data?.checks) reasons.push({ text: `${d.data.checks} to check in Data`, page: "data" });
+  const open = openChoices(d);
+  if (open) reasons.push({ text: `${open} ${open === 1 ? "choice" : "choices"} to review in Build`, page: "build" });
+  const phase = run && phaseOf(kinds, run.phase);
+  if (run && phase?.tone === "wrong") reasons.push({ text: `The last run ${phase.words.toLowerCase()}`, page: "run", runId: run.id, bad: true });
+  return reasons;
+}
+
 export function openChoices(d: Draft): number {
   return (d.questions ?? []).length + d.questions_not_named;
 }
@@ -42,6 +58,43 @@ export function runStage(run: RunRow | undefined, kinds: WienerKinds | undefined
   if (!phase.ended) return "now";
   if (phase.tone === "done") return "done";
   return phase.tone === "stopped" ? "none" : "failed";
+}
+
+/** **Where an analysis stands, as one bar and a few words** (mix H): the bar's parts count steps
+ *  done, running, waiting on the person, failed and still to come, so it reads the same at 3 steps
+ *  or 40. `nodes` are the latest run's steps (`/graph`), asked only for a live or failed run; the
+ *  words say *step*, never *job* or *task*. */
+export type Parts = { done: number; now: number; ask: number; failed: number; todo: number };
+export type Standing = { parts: Parts; words: string };
+
+export function standing(d: Draft, run: RunRow | undefined, nodes: RunNode[] | undefined,
+                         kinds: WienerKinds | undefined): Standing {
+  const none: Parts = { done: 0, now: 0, ask: 0, failed: 0, todo: 0 };
+  const steps = (n: number) => `${n} ${n === 1 ? "step" : "steps"}`;
+  if (d.steps === 0) return { parts: none, words: "Not built yet" };
+  const phase = run && phaseOf(kinds, run.phase);
+  if (!phase) {
+    if (d.data?.scan === "failed") return { parts: { ...none, failed: d.steps }, words: "The files could not be read" };
+    const open = openChoices(d), checks = d.data?.checks ?? 0;
+    if (open || checks) {
+      const ask = Math.min(open || checks, d.steps);
+      return { parts: { ...none, ask, todo: d.steps - ask },
+               words: open ? `${open} ${open === 1 ? "choice" : "choices"} to review` : `${checks} to check in Data` };
+    }
+    return { parts: { ...none, todo: d.steps }, words: `Ready to run · ${steps(d.steps)}` };
+  }
+  if (phase.tone === "done") return { parts: { ...none, done: d.steps }, words: `Done · ${steps(d.steps)}` };
+  if (!nodes?.length) return { parts: { ...none, todo: d.steps }, words: phase.words };
+  const state = (n: RunNode) => n.running > 0 ? "now"
+    : n.failed > 0 && n.done < n.total ? "failed"
+    : n.total > 0 && n.done >= n.total ? "done" : "todo";
+  const parts = { ...none };
+  for (const n of nodes) parts[state(n)] += 1;
+  const at = nodes.findIndex((n) => state(n) === (phase.tone === "wrong" ? "failed" : "now"));
+  const where = at >= 0 ? `step ${at + 1} of ${nodes.length}` : `${parts.done} of ${steps(nodes.length)} done`;
+  if (phase.tone === "wrong") return { parts, words: at >= 0 ? `Failed at ${nodes[at].process} · ${where}` : `${phase.words} · ${where}` };
+  if (phase.ended) return { parts, words: `${phase.words} · ${where}` };
+  return { parts, words: at >= 0 ? `${nodes[at].process} · ${where}` : `${phase.words} · ${where}` };
 }
 
 export const STAGE_WORDS: Record<Stage, string> = {

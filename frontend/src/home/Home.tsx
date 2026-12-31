@@ -1,5 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
-import { useRef } from "react";
+import { useQueries, useQuery } from "@tanstack/react-query";
+import { useCallback, useRef, useState } from "react";
 import { Link } from "react-router";
 
 import { get } from "../api/client";
@@ -7,28 +7,31 @@ import type { components } from "../api/schema";
 import { analysisAddress } from "../app/address";
 import { RailControls } from "../app/rail/RailContext";
 import { useTitle } from "../app/useTitle";
+import { useRunners } from "../analysis/run/runners";
+import { graphQuery } from "../analysis/run/useRuns";
 import { Failed, Loading } from "../ui/States";
 import { get as fromWiener } from "../wiener/api/client";
 import type { components as wiener } from "../wiener/api/schema";
-import { Analyses } from "./Analyses";
+import { phaseOf, useWienerKinds } from "../wiener/kinds";
+import { Analyses, type Row } from "./Analyses";
 import { Ask } from "./Ask";
-import { NeedsYou, RunningNow } from "./Bands";
-import { ThisMachine } from "./Machine";
-import { dataLine } from "./progress";
+import { Overview } from "./Overview";
+import { usePins } from "./pins";
+import { placesOf } from "./places";
+import { Places } from "./Places";
+import { Preview } from "./Preview";
+import { dataLine, latestRuns, needsOf, standing } from "./progress";
 import { useAiConfigured } from "./useAiConfigured";
 import { Welcome } from "./Welcome";
 
 type DraftsPage = components["schemas"]["DraftsPage"];
 type RunsPage = wiener["schemas"]["RunsPage"];
 
-const STARTERS = ["Gene counts from RNA-seq", "Assemble bacterial isolates", "Variants against a reference"];
-
-/** Home (board: `Home.dc.html`): the question, what runs now, what needs you, every analysis, and
- *  this machine. Before there is any analysis it is Welcome instead.
+/** Home (mix H): where runs go, the question, every analysis, and beside them the overview or the
+ *  selected analysis. Before there is any analysis it is Welcome instead.
  *
- *  **Absence is absence**: a band with nothing in it is not drawn, so a quiet page is shorter,
- *  not filled with reassurance. **Never an inventory**: this page shows the laboratory's analyses
- *  and runs, never a contract id, a registry subject or a count of what the product knows.
+ *  **Never an inventory**: this page shows the laboratory's analyses and runs, never a contract id,
+ *  a registry subject or a count of what the product knows.
  *
  *  Mendel and Wiener do not know each other; the browser joins them on the kept pipeline's digest.
  *  Wiener may be away, and then the analyses are still listed, without their runs. */
@@ -39,17 +42,46 @@ export function Home() {
     queryKey: ["runs", "board"],
     queryFn: () => fromWiener<RunsPage>("/api/runs?limit=200"),
     retry: false,
-    refetchInterval: 10_000,
+    refetchInterval: 5_000,
   });
+  const runners = useRunners();
+  const kinds = useWienerKinds().data;
   // Waited for with the rest, so the question box does not arrive after the page and lose typing.
   const model = useAiConfigured();
   const bar = useRef<HTMLInputElement>(null);
+  const { pinned, toggle } = usePins();
+  const [selected, setSelected] = useState<string | null>(null);
+  const [download, setDownload] = useState(false);
+  const select = useCallback((id: string | null) => { setSelected(id); setDownload(false); }, []);
+
+  const analyses = drafts.data?.drafts ?? [];
+  const board = runs.data?.runs ?? [];
+  const latest = latestRuns(board);
+  const runOf = (d: (typeof analyses)[number]) => (d.run_identity ? latest.get(d.run_identity) : undefined);
+  // Steps are counted only for runs that are live or went wrong: the rest say done or ready.
+  const asked = analyses.map(runOf).filter((r) => r && phaseOf(kinds, r.phase)?.tone !== "done"
+                                                     && phaseOf(kinds, r.phase)?.tone !== "stopped");
+  const graphs = useQueries({ queries: asked.map((r) => graphQuery(r!.id, phaseOf(kinds, r!.phase)?.ended === false)) });
+  const nodesFor = new Map(asked.map((r, i) => [r!.id, graphs[i]?.data?.nodes]));
 
   if (drafts.isLoading || model.pending) return <Loading what="your analyses" />;
   if (drafts.error) return <Failed error={drafts.error} />;
-  const analyses = drafts.data?.drafts ?? [];
   if (!analyses.length) return <Welcome />;
-  const board = runs.data?.runs ?? [];
+
+  const rows: Row[] = analyses.map((d) => {
+    const run = runOf(d);
+    const phase = run && phaseOf(kinds, run.phase);
+    return {
+      draft: d,
+      standing: standing(d, run, run && nodesFor.get(run.id), kinds),
+      needsYou: needsOf(d, run, kinds).length > 0,
+      running: phase?.ended === false,
+      ran: !!run,
+    };
+  });
+  const needing = analyses.map((d) => ({ draft: d, reasons: needsOf(d, runOf(d), kinds) })).filter((n) => n.reasons.length);
+  const places = placesOf(runners.data?.runners ?? [], board, kinds);
+  const chosen = rows.find((r) => r.draft.id === selected);
 
   return (
     <div className="overflow-auto">
@@ -68,19 +100,20 @@ export function Home() {
       </RailControls>
       <div className="page">
         <h1 className="sr-only">Home</h1>
-        <Ask starters={STARTERS} inputRef={bar} />
-        <div className="grid gap-4 items-start [grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr))] empty:hidden">
-          <RunningNow runs={board} drafts={analyses} />
-          <NeedsYou runs={board} drafts={analyses} />
+        <Places places={places} drafts={analyses} kinds={kinds} away={!!runs.error} />
+        <Ask starters={[]} inputRef={bar} />
+        <div className="grid gap-[18px] items-start lg:[grid-template-columns:minmax(0,1fr)_400px]">
+          <Analyses rows={rows} selected={chosen ? selected : null} onSelect={select} pinned={pinned} onPin={toggle}
+                    onDownload={(id) => { setSelected(id); setDownload(true); }} />
+          <div className="max-lg:order-first lg:sticky lg:top-4">
+            {chosen ? (
+              <Preview row={chosen} run={runOf(chosen.draft)} places={places} kinds={kinds} download={download}
+                       onClose={() => select(null)} />
+            ) : (
+              <Overview needing={needing} drafts={analyses} runs={board} kinds={kinds} />
+            )}
+          </div>
         </div>
-        <Analyses drafts={analyses} runs={board} onNew={() => {
-          bar.current?.scrollIntoView?.({ block: "center", behavior: "smooth" });
-          bar.current?.focus({ preventScroll: true });
-        }} />
-        {runs.error && (
-          <p className="m-0 text-[12.5px] text-ink-3">Runs are not shown: the run service did not answer.</p>
-        )}
-        <ThisMachine />
       </div>
     </div>
   );
