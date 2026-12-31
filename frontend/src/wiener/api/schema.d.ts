@@ -1374,6 +1374,8 @@ export interface components {
         };
         /** Menu */
         Menu: {
+            /** Pages */
+            pages: components["schemas"]["Page"][];
             /** Sections */
             sections: components["schemas"]["MenuSection"][];
         };
@@ -1395,6 +1397,8 @@ export interface components {
              * @enum {string}
              */
             served_by: "mendel" | "wiener";
+            /** Page */
+            page: string;
             /** Entries */
             entries: components["schemas"]["comeni_core__settings__installation__Entry"][];
         };
@@ -1446,6 +1450,35 @@ export interface components {
              * @default 0
              */
             steps_finished: number;
+        };
+        /**
+         * Page
+         * @description A part of the Settings page (#696): what the side menu lists and a heading names. Sections
+         *     from either server are drawn under the page they name, in the pages' order.
+         */
+        Page: {
+            /** Key */
+            key: string;
+            /** Title */
+            title: string;
+            /** Lede */
+            lede: string;
+            /** Icon */
+            icon: string;
+            /**
+             * Tone
+             * @enum {string}
+             */
+            tone: "ai" | "done" | "measured" | "now" | "regions" | "ink";
+            /** Order */
+            order: number;
+            /** Tile */
+            tile?: string | null;
+            /**
+             * Tile Label
+             * @default
+             */
+            tile_label: string;
         };
         /** PhaseView */
         PhaseView: {

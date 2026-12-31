@@ -28,26 +28,44 @@ interface Drawn {
   inline: boolean;
   /** Has a default worth going back to, so a changed value offers Reset. */
   resettable: boolean;
+  /** The value in a few words, for a summary tile at the top of Settings (#696). */
+  summary: (entry: Entry) => string;
 }
 
+const options = (entry: Entry) => entry.setting.options ?? [];
+const picked = (entry: Entry) =>
+  options(entry).find((o) => o.value === entry.shown.value)?.label ?? String(entry.shown.value ?? "—");
+const records = (entry: Entry) => (Array.isArray(entry.shown.value) ? entry.shown.value.length : 0);
+const plain = (entry: Entry) => (entry.shown.value == null || entry.shown.value === "" ? "—" : String(entry.shown.value));
+
 export const CONTROLS: Record<NonNullable<Control>, Drawn> = {
-  segmented: { draw: (p) => <Segmented {...p} />, inline: false, resettable: true },
-  cards: { draw: (p) => <Cards {...p} />, inline: false, resettable: true },
-  previews: { draw: (p) => <Previews {...p} />, inline: false, resettable: true },
-  sentence: { draw: (p) => <Sentence {...p} />, inline: true, resettable: true },
+  segmented: { draw: (p) => <Segmented {...p} />, inline: false, resettable: true, summary: picked },
+  cards: { draw: (p) => <Cards {...p} />, inline: false, resettable: true, summary: picked },
+  previews: { draw: (p) => <Previews {...p} />, inline: false, resettable: true, summary: picked },
+  sentence: { draw: (p) => <Sentence {...p} />, inline: true, resettable: true, summary: picked },
   // Drawn as a row of options until the time axis lands (#700).
-  timeline: { draw: (p) => <Segmented {...p} />, inline: false, resettable: true },
-  toggle: { draw: (p) => <Toggle {...p} />, inline: true, resettable: true },
-  text: { draw: (p) => <Typed key={String(p.value)} {...p} />, inline: true, resettable: true },
-  number: { draw: (p) => <Typed key={String(p.value)} {...p} numeric />, inline: true, resettable: true },
-  secret: { draw: (p) => <Secret {...p} />, inline: true, resettable: false },
+  timeline: { draw: (p) => <Segmented {...p} />, inline: false, resettable: true, summary: picked },
+  toggle: { draw: (p) => <Toggle {...p} />, inline: true, resettable: true,
+            summary: (e) => (e.shown.value === true ? "On" : "Off") },
+  text: { draw: (p) => <Typed key={String(p.value)} {...p} />, inline: true, resettable: true, summary: plain },
+  number: { draw: (p) => <Typed key={String(p.value)} {...p} numeric />, inline: true, resettable: true, summary: plain },
+  secret: { draw: (p) => <Secret {...p} />, inline: true, resettable: false,
+            summary: (e) => (e.shown.set ? "Set" : "Not set") },
   model: { draw: (p) => (p.menu ? <ModelPicker entry={p.entry} menu={p.menu} onWrite={p.onWrite} /> : null),
-           inline: true, resettable: true },
-  report: { draw: (p) => <Reported {...p} />, inline: true, resettable: false },
-  collection: { draw: (p) => <Collection entry={p.entry} onWrite={p.onWrite} />, inline: false, resettable: false },
-  connections: { draw: (p) => <ModelConnections entry={p.entry} menu={p.menu} />, inline: false, resettable: false },
-  runners: { draw: (p) => <Runners entry={p.entry} onWrite={p.onWrite} />, inline: false, resettable: false },
-  sources: { draw: (p) => <Sources entry={p.entry} onWrite={p.onWrite} />, inline: false, resettable: false },
+           inline: true, resettable: true,
+           summary: (e) => {
+             const v = e.shown.value as { model?: string } | null;
+             return v && typeof v === "object" && v.model ? v.model : "Not set up yet";
+           } },
+  report: { draw: (p) => <Reported {...p} />, inline: true, resettable: false, summary: plain },
+  collection: { draw: (p) => <Collection entry={p.entry} onWrite={p.onWrite} />, inline: false, resettable: false,
+                summary: (e) => (records(e) ? `${records(e)} added` : "None yet") },
+  connections: { draw: (p) => <ModelConnections entry={p.entry} menu={p.menu} />, inline: false, resettable: false,
+                 summary: (e) => (records(e) ? `${records(e)} connected` : "None yet") },
+  runners: { draw: (p) => <Runners entry={p.entry} onWrite={p.onWrite} />, inline: false, resettable: false,
+             summary: (e) => (records(e) ? `This computer and ${records(e)} more` : "This computer") },
+  sources: { draw: (p) => <Sources entry={p.entry} onWrite={p.onWrite} />, inline: false, resettable: false,
+             summary: (e) => (records(e) ? `${records(e)} added` : "None yet") },
 };
 
 /** The control for a setting; a report for one this page does not know. */
@@ -55,7 +73,6 @@ export function drawnFor(entry: Entry): Drawn {
   return CONTROLS[entry.setting.control as NonNullable<Control>] ?? CONTROLS.report;
 }
 
-const options = (entry: Entry) => entry.setting.options ?? [];
 
 /** A row of options, one picked. The radio sits inside each segment's label, so a keyboard and a
  *  screen reader meet a plain radio group; a greyed setting is drawn dashed rather than only

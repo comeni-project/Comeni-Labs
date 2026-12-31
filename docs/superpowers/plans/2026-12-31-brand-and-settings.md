@@ -139,8 +139,25 @@ steps here (test names, files, signatures) before any code, and ticks them as th
     until Task 10).
   - [x] Tests; commit. Additions: `ChoiceOption.description` (a line under each card); the
     theme previews read two theme-independent tokens; the guard is in `controls.guard.test.ts`.
-- [ ] Task 6 (#696): sections own title, intro, icon and order in the catalogue (the frontend's
+- [x] Task 6 (#696): sections own title, intro, icon and order in the catalogue (the frontend's
   `BOARD`/`placesOf` goes); summary tiles; search; Saved notice; motion.
+  **Files:** `comeni_core/settings/sections.py` (`Page`, `Section.page`, `Catalogue.pages`),
+  `installation.py` (`Menu.pages`, `MenuSection.page`), `catalogue.py`; golden; `make client`;
+  frontend `SettingsPage.tsx` (`BOARD` and its key tests go), `controls.tsx` (`summary` per
+  control), `app/rail/icons.tsx` (`spark`, `info`), `main.css`; tests.
+  **Interfaces:** `Page(key, title, lede, icon, tone, order, tile: str | None, tile_label: str)`;
+  `tone` is a meaning family from the tokens (`ai`, `done`, `measured`, `now`, `regions`, `ink`);
+  `tile` names the setting whose value the page's summary tile shows. Pages, in V3's order:
+  models, running, data, building, appearance, registry, install. `Menu.pages` lists them (both
+  servers serve the same list); each `MenuSection` carries `page`. Frontend: `placesOf(pages,
+  sections)` groups by page, in page order; a section naming an unknown page keeps its own title
+  after them. `CONTROLS[c].summary?(entry) => string` words a tile.
+  - [x] Tests (comeni-core): every section names a declared page; pages are in V3's order; each
+    tile names a setting in that page. Watch them fail. Declare; golden; client.
+  - [x] Tests (frontend): sections appear under their page in page order with its icon in the side
+    menu; three tiles (AI model, where pipelines run, temporary files) link to their pages; search
+    narrows rows and says when nothing matches; a saved change shows *Saved*.
+  - [x] Implement; look at it at 1440 and 390; commit.
 - [ ] Task 7 (#697): (?) hover cards.
 - [ ] Task 8 (#698): Models.  Task 9 (#699): Running.  Task 10 (#700): Data storage timeline.
 - [ ] Task 11 (#701): Building, Appearance, Registry, This install.

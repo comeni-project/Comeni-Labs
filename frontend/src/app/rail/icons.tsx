@@ -15,9 +15,14 @@ const paths = {
   tool: <path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17v3h3l5.3-5.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z" />,
   check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
   publish: <path d="M7 17L17 7M9 7h8v8" />,
+  spark: <path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM18.5 16l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z" />,
+  info: <><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></>,
 } as const;
 
 export type IconName = keyof typeof paths;
+
+/** Whether a name the server sent is one this set draws (a page's icon, #696). */
+export const isIconName = (name: string): name is IconName => name in paths;
 
 export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
   return (

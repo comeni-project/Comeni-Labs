@@ -1,4 +1,76 @@
 {
+  "pages": [
+    {
+      "key": "models",
+      "title": "Models",
+      "lede": "The AI models Comeni uses, and where your text is sent.",
+      "icon": "spark",
+      "tone": "ai",
+      "order": 1,
+      "tile": "models.default",
+      "tile_label": "AI model"
+    },
+    {
+      "key": "running",
+      "title": "Running",
+      "lede": "Where your pipelines run.",
+      "icon": "run",
+      "tone": "done",
+      "order": 2,
+      "tile": "running.runners",
+      "tile_label": "Pipelines run on"
+    },
+    {
+      "key": "data",
+      "title": "Data storage",
+      "lede": "How long Comeni keeps each kind of file before deleting it.",
+      "icon": "data",
+      "tone": "measured",
+      "order": 3,
+      "tile": "retention_runs.work_succeeded_days",
+      "tile_label": "Temporary files deleted"
+    },
+    {
+      "key": "building",
+      "title": "Building",
+      "lede": "How the assistant works with you while you build a pipeline.",
+      "icon": "build",
+      "tone": "now",
+      "order": 4,
+      "tile": null,
+      "tile_label": ""
+    },
+    {
+      "key": "appearance",
+      "title": "Appearance",
+      "lede": "The theme, for this browser only.",
+      "icon": "moon",
+      "tone": "ink",
+      "order": 5,
+      "tile": null,
+      "tile_label": ""
+    },
+    {
+      "key": "registry",
+      "title": "Registry",
+      "lede": "The library of tools and rules Comeni builds pipelines from.",
+      "icon": "registry",
+      "tone": "regions",
+      "order": 6,
+      "tile": null,
+      "tile_label": ""
+    },
+    {
+      "key": "install",
+      "title": "This install",
+      "lede": "What is installed here, and whether each part answers.",
+      "icon": "info",
+      "tone": "ink",
+      "order": 7,
+      "tile": null,
+      "tile_label": ""
+    }
+  ],
   "sections": [
     {
       "key": "appearance",
@@ -6,6 +78,7 @@
       "lede": "How Comeni looks in this browser.",
       "order": 1,
       "served_by": "mendel",
+      "page": "appearance",
       "entries": [
         {
           "setting": {
@@ -65,6 +138,7 @@
       "lede": "How the build walks you through a pipeline, and how much it explains on the way.",
       "order": 2,
       "served_by": "mendel",
+      "page": "building",
       "entries": [
         {
           "setting": {
@@ -220,6 +294,7 @@
       "lede": "The AI models Comeni uses, and where your text is sent.",
       "order": 3,
       "served_by": "mendel",
+      "page": "models",
       "entries": [
         {
           "setting": {
@@ -664,10 +739,11 @@
     },
     {
       "key": "privacy",
-      "title": "Privacy & data",
-      "lede": "Where each purpose's data goes.",
+      "title": "Where your text goes",
+      "lede": "Worked out from the model each task uses.",
       "order": 4,
       "served_by": "mendel",
+      "page": "models",
       "entries": [
         {
           "setting": {
@@ -712,10 +788,11 @@
     },
     {
       "key": "retention",
-      "title": "Data storage",
-      "lede": "How long Comeni keeps each kind of file before deleting it. Anything not listed is kept until you delete it.",
+      "title": "While you build",
+      "lede": "AI responses and unfinished pipelines.",
       "order": 5,
       "served_by": "mendel",
+      "page": "data",
       "entries": [
         {
           "setting": {
@@ -857,10 +934,11 @@
     },
     {
       "key": "registry",
-      "title": "Registry & sources",
-      "lede": "Where tools and types are read from, and what the forge can reach.",
+      "title": "Version and downloads",
+      "lede": "Which tools new pipelines are built from, and what Comeni may download.",
       "order": 8,
       "served_by": "mendel",
+      "page": "registry",
       "entries": [
         {
           "setting": {
@@ -1084,10 +1162,11 @@
     },
     {
       "key": "system",
-      "title": "System",
+      "title": "This install",
       "lede": "Who is recorded as working here, what is installed, and whether each part answers.",
       "order": 9,
       "served_by": "mendel",
+      "page": "install",
       "entries": [
         {
           "setting": {
@@ -1280,10 +1359,11 @@
     },
     {
       "key": "forge",
-      "title": "Forge",
-      "lede": "How the forge proposes updates when upstream changes. Off unless COMENI_FORGE=on.",
+      "title": "Updates from the forge",
+      "lede": "How the forge proposes updates when upstream tools change.",
       "order": 10,
       "served_by": "mendel",
+      "page": "registry",
       "entries": [
         {
           "setting": {
@@ -1417,6 +1497,7 @@
       "lede": "For the people fixing the registry: what the build would otherwise route around.",
       "order": 99,
       "served_by": "mendel",
+      "page": "install",
       "entries": [
         {
           "setting": {

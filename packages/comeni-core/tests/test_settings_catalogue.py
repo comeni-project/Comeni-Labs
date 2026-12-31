@@ -156,3 +156,18 @@ def test_a_control_must_suit_its_kind():
 
 def test_pacing_cards_each_say_what_they_mean():
     assert all(o.description for o in PACING.options)
+
+
+def test_every_section_belongs_to_a_page_in_the_boards_order():
+    """The page's structure is declared, not kept by the browser (#696)."""
+    pages = [p.key for p in CATALOGUE.pages]
+    assert pages == ["models", "running", "data", "building", "appearance", "registry", "install"]
+    for section in CATALOGUE.sections:
+        assert section.page in pages, section.key
+
+
+def test_each_summary_tile_shows_a_setting_of_its_own_page():
+    tiles = [p for p in CATALOGUE.pages if p.tile]
+    assert [p.key for p in tiles] == ["models", "running", "data"]
+    for page in tiles:
+        assert CATALOGUE.section_of(page.tile).page == page.key, page.key

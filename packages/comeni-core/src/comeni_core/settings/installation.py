@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, JsonValue, SecretStr
 from comeni_core.settings.declare import IllegalValue, Kind, Setting, Where
 from comeni_core.settings.reasons import Designed, Needs, ReadOnlyHere, Reason
 from comeni_core.settings.resolve import SETTINGS_KEY_ENV, Resolved, Source, resolve
-from comeni_core.settings.sections import Catalogue
+from comeni_core.settings.sections import Catalogue, Page
 
 
 class SettingsStore(Protocol):
@@ -82,12 +82,15 @@ class MenuSection(BaseModel):
     lede: str = ""
     order: int
     served_by: Literal["mendel", "wiener"]
+    page: str
     entries: list[Entry]
 
 
 class Menu(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
+    pages: list[Page]
+    """Every page of Settings, in order: both servers serve the same list (#696)."""
     sections: list[MenuSection]
 
 
@@ -333,6 +336,7 @@ class Installation:
 
     def menu(self, server: Literal["mendel", "wiener"] = "mendel") -> Menu:
         return Menu(
+            pages=list(self.catalogue.pages),
             sections=[
                 MenuSection(
                     key=section.key,
@@ -340,6 +344,7 @@ class Installation:
                     lede=section.lede,
                     order=section.order,
                     served_by=section.served_by,
+                    page=section.page,
                     entries=[Entry(setting=s, shown=self.shown(s)) for s in section.settings],
                 )
                 for section in self.catalogue.served_by(server)

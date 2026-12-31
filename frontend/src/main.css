@@ -937,3 +937,10 @@ body {
 .theme-preview-system::before { background: linear-gradient(90deg, var(--theme-paper-ink) 50%, var(--theme-graphite-ink) 50%); opacity: .7; }
 .theme-preview-system::after { background: linear-gradient(90deg, var(--theme-paper-card) 50%, var(--theme-graphite-card) 50%); width: auto; right: 10px; }
 
+/* Settings (#696): the notice a saved change shows, and the search box above the pages. */
+.settings-saved {
+  position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 40;
+  display: flex; align-items: center; gap: 8px; padding: 9px 16px; border-radius: 999px;
+  background: var(--ink); color: var(--paper); font-size: 13px; font-weight: 600; box-shadow: var(--e3);
+}
+

@@ -3,6 +3,7 @@ the transport, and the store has its own tests."""
 
 import pytest
 from comeni_core.settings import Catalogue, Installation, Section, Setting
+from comeni_core.settings.sections import Page
 from fastapi.testclient import TestClient
 from mendel_agent.main import create_app
 from mendel_api.services.installation import installation
@@ -26,9 +27,10 @@ LEVEL = Setting.choice(
     designed={"sealed": "designed (issue 71)"},
 )
 CATALOGUE = Catalogue(
+    pages=(Page(key="p", title="P", lede="A test page.", icon="x", tone="ink", order=1),),
     sections=(
-        Section(key="building", title="Building", order=1, settings=(PACING, LEVEL)),
-        Section(key="models", title="Models", order=2, settings=(KEY,)),
+        Section(page="p", key="building", title="Building", order=1, settings=(PACING, LEVEL)),
+        Section(page="p", key="models", title="Models", order=2, settings=(KEY,)),
     )
 )
 

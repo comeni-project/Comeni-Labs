@@ -5,7 +5,7 @@ from comeni_core.settings.declare import FROM_ENV, Control, EnvItem, Setting, Wh
 from comeni_core.settings.providers import PROVIDERS
 from comeni_core.settings.reasons import Designed, ReadOnlyHere
 from comeni_core.settings.retention import CHOICES, WHEN_IT_ENDS
-from comeni_core.settings.sections import Catalogue, Section
+from comeni_core.settings.sections import Catalogue, Page, Section
 
 THEME = Setting.choice(
     key="appearance.theme",
@@ -19,6 +19,7 @@ THEME = Setting.choice(
 )
 
 APPEARANCE = Section(
+    page="appearance",
     key="appearance",
     title="Appearance",
     lede="How Comeni looks in this browser.",
@@ -77,6 +78,7 @@ TIER4_ANSWERS = Setting.choice(
 )
 
 BUILDING = Section(
+    page="building",
     key="building",
     title="Building",
     lede="How the build walks you through a pipeline, and how much it explains on the way.",
@@ -213,6 +215,7 @@ WHERE_PURPOSES = Setting.readonly(
 )
 
 MODELS = Section(
+    page="models",
     key="models",
     title="Models",
     lede="The AI models Comeni uses, and where your text is sent.",
@@ -271,9 +274,10 @@ MODEL_SERVER = _reported(
 )
 
 PRIVACY = Section(
+    page="models",
     key="privacy",
-    title="Privacy & data",
-    lede="Where each purpose's data goes.",
+    title="Where your text goes",
+    lede="Worked out from the model each task uses.",
     order=4,
     settings=(WHERE_PURPOSES,),
 )
@@ -299,10 +303,10 @@ DRAFTS = _limit(
     "keep", "COMENI_RETENTION_DRAFTS_DAYS",
 )
 RETENTION = Section(
+    page="data",
     key="retention",
-    title="Data storage",
-    lede="How long Comeni keeps each kind of file before deleting it. Anything not listed is "
-         "kept until you delete it.",
+    title="While you build",
+    lede="AI responses and unfinished pipelines.",
     order=5,
     settings=(MODEL_REPLIES, DRAFTS),
 )
@@ -330,9 +334,10 @@ RUNS = _limit(
     "keep", "WIENER_RETENTION_RUNS_DAYS",
 )
 RETENTION_RUNS = Section(
+    page="data",
     key="retention_runs",
-    title="Data storage: runs",
-    lede="How long Comeni keeps what a run leaves behind.",
+    title="Runs",
+    lede="What a run leaves behind.",
     order=6,
     served_by="wiener",
     settings=(WORK_SUCCEEDED, WORK_FAILED, RUNS),
@@ -354,9 +359,10 @@ REFERENCE_DOWNLOADS = Setting.toggle(
     env="COMENI_REFERENCE_DOWNLOADS",
 )
 REGISTRY = Section(
+    page="registry",
     key="registry",
-    title="Registry & sources",
-    lede="Where tools and types are read from, and what the forge can reach.",
+    title="Version and downloads",
+    lede="Which tools new pipelines are built from, and what Comeni may download.",
     order=8,
     settings=(REGISTRY_RELEASE, RELEASE_IN_USE, REGISTRY_ROOT, REGISTRY_LAYERS, GITHUB_TOKEN,
               REFERENCE_DOWNLOADS),
@@ -390,9 +396,10 @@ FORGE_PINNED = Setting.text(
     env="COMENI_FORGE_PINNED",
 )
 FORGE = Section(
+    page="registry",
     key="forge",
-    title="Forge",
-    lede="How the forge proposes updates when upstream changes. Off unless COMENI_FORGE=on.",
+    title="Updates from the forge",
+    lede="How the forge proposes updates when upstream tools change.",
     order=10,
     settings=(FORGE_COOLDOWN, FORGE_LIMIT, FORGE_IGNORED, FORGE_PINNED),
 )
@@ -409,8 +416,9 @@ AUTHOR = Setting.text(
 )
 
 SYSTEM = Section(
+    page="install",
     key="system",
-    title="System",
+    title="This install",
     lede="Who is recorded as working here, what is installed, and whether each part answers.",
     order=9,
     settings=(AUTHOR, VERSIONS, DATABASE, REDIS, MODEL_SERVER),
@@ -567,6 +575,7 @@ SOURCES = Setting.collection(
     ),
 )
 RUNNING = Section(
+    page="running",
     key="running",
     title="Running",
     lede="How runs execute: where, and when a quiet run is called lost.",
@@ -587,6 +596,7 @@ DEV_MODE = Setting.toggle(
     env="COMENI_DEV_MODE",
 )
 DEVELOPER = Section(
+    page="install",
     key="dev",
     title="Developer",
     lede="For the people fixing the registry: what the build would otherwise route around.",
@@ -594,7 +604,31 @@ DEVELOPER = Section(
     settings=(DEV_MODE,),
 )
 
+PAGES = (
+    Page(key="models", title="Models", lede="The AI models Comeni uses, and where your text is sent.",
+         icon="spark", tone="ai", order=1, tile="models.default", tile_label="AI model"),
+    Page(key="running", title="Running", lede="Where your pipelines run.",
+         icon="run", tone="done", order=2, tile="running.runners", tile_label="Pipelines run on"),
+    Page(key="data", title="Data storage",
+         lede="How long Comeni keeps each kind of file before deleting it.",
+         icon="data", tone="measured", order=3, tile="retention_runs.work_succeeded_days",
+         tile_label="Temporary files deleted"),
+    Page(key="building", title="Building",
+         lede="How the assistant works with you while you build a pipeline.",
+         icon="build", tone="now", order=4),
+    Page(key="appearance", title="Appearance", lede="The theme, for this browser only.",
+         icon="moon", tone="ink", order=5),
+    Page(key="registry", title="Registry",
+         lede="The library of tools and rules Comeni builds pipelines from.",
+         icon="registry", tone="regions", order=6),
+    Page(key="install", title="This install",
+         lede="What is installed here, and whether each part answers.",
+         icon="info", tone="ink", order=7),
+)
+"""The Settings page's parts, in board V3's order (#696)."""
+
 CATALOGUE = Catalogue(
+    pages=PAGES,
     sections=(APPEARANCE, BUILDING, MODELS, PRIVACY, RETENTION, RETENTION_RUNS, RUNNING, REGISTRY,
               FORGE, SYSTEM, DEVELOPER)
 )

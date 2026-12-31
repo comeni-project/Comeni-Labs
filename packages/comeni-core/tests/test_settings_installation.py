@@ -5,7 +5,7 @@ from comeni_core.settings import ReadOnlyHere, Source
 from comeni_core.settings.declare import FROM_ENV, EnvItem, IllegalValue, Setting, Where
 from comeni_core.settings.installation import Installation, SettingLocked
 from comeni_core.settings.reasons import Designed
-from comeni_core.settings.sections import Catalogue, Section
+from comeni_core.settings.sections import Catalogue, Page, Section
 
 HELP = "How the build walks you through its steps, one at a time or all at once."
 
@@ -51,10 +51,11 @@ LATER = Setting.toggle(
     unavailable=Designed(where="arrives with 14.7.8"),
 )
 CATALOGUE = Catalogue(
+    pages=(Page(key="p", title="P", lede="A test page.", icon="x", tone="ink", order=1),),
     sections=(
-        Section(key="building", title="Building", order=2, settings=(PACING, LATER, LEVEL)),
-        Section(key="models", title="Models", order=3, settings=(KEY,)),
-        Section(key="appearance", title="Appearance", order=1, settings=(THEME,)),
+        Section(page="p", key="building", title="Building", order=2, settings=(PACING, LATER, LEVEL)),
+        Section(page="p", key="models", title="Models", order=3, settings=(KEY,)),
+        Section(page="p", key="appearance", title="Appearance", order=1, settings=(THEME,)),
     )
 )
 
@@ -186,7 +187,8 @@ def test_a_setting_another_server_serves_is_never_written_here():
     """A serving process cannot write a section owned by another server."""
     running = Setting.toggle(key="running.flag", label="Flag", description=HELP, default=False)
     catalogue = Catalogue(
-        sections=(Section(key="running", title="Running", order=1, served_by="wiener",
+        pages=(Page(key="p", title="P", lede="A test page.", icon="x", tone="ink", order=1),),
+        sections=(Section(page="p", key="running", title="Running", order=1, served_by="wiener",
                           settings=(running,)),)
     )
     inst = Installation(catalogue, MemoryStore(), {}, codec=REVERSING)
@@ -213,7 +215,8 @@ WHERE = Setting.readonly(
     key="models.where", label="Where", description=HELP, unavailable=ReadOnlyHere(why="worked out"),
 )
 MODELS = Catalogue(
-    sections=(Section(key="models", title="Models", order=1, settings=(CONNECTIONS, WANT, WHERE)),)
+    pages=(Page(key="p", title="P", lede="A test page.", icon="x", tone="ink", order=1),),
+    sections=(Section(page="p", key="models", title="Models", order=1, settings=(CONNECTIONS, WANT, WHERE)),)
 )
 LOCAL = {"name": "Local", "endpoint": "http://ollama:11434", "key": None}
 
