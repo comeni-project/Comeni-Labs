@@ -1,19 +1,14 @@
 import type { components } from "../api/schema";
-import { belongsTo, type RunNode, type RunRow } from "../analysis/run/model";
+import { belongsTo, ownerOf, type RunNode, type RunRow } from "../analysis/run/model";
 import { phaseOf, type WienerKinds } from "../wiener/kinds";
 
 export type Draft = components["schemas"]["DraftRow"];
 export type { RunRow };
+export { ownerOf };
 
 /** Where each analysis stands, derived here from what the two servers already say. Neither knows
  *  the other: a run belongs to the analysis that sent it (#536), and an older run to the kept
  *  pipeline whose digest it carries (`wiener.md` §12). */
-
-/** The analysis that sent a run, matched as the run page matches them; none for a run that is
- *  no analysis's, such as a Forge test. */
-export function ownerOf(run: RunRow, drafts: Draft[]): Draft | undefined {
-  return drafts.find((d) => belongsTo(run, d.id, d.run_identity));
-}
 
 /** Each analysis's newest run, by analysis id, matched as the run page matches them. */
 export function latestFor(runs: RunRow[], drafts: Draft[]): Map<string, RunRow> {

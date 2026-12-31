@@ -29,6 +29,12 @@ export function belongsTo(run: RunRow, draftId: string, digest: string | null | 
   return run.analysis ? run.analysis === draftId : !!digest && run.run_identity === digest;
 }
 
+/** **The analysis that sent a run**, by `belongsTo`: none for a run that is no analysis's, such
+ *  as a Forge test. Home names runs with it; `/runs/:id` moves to the analysis it finds. */
+export function ownerOf<D extends { id: string; run_identity?: string | null }>(run: RunRow, drafts: D[]): D | undefined {
+  return drafts.find((d) => belongsTo(run, d.id, d.run_identity));
+}
+
 /** This analysis's runs, newest first, each with its number: Run 1 is the first sent. **By the
  *  analysis that sent them** (#536), so a change to the pipeline after a run keeps it listed; a run
  *  sent before runs carried their analysis is placed by its digest, as before. */

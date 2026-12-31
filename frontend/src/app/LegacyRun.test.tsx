@@ -33,3 +33,9 @@ it("falls back to the digest for a run that records no analysis", async () => {
   const router = visit({ id: "r1", run_identity: "sha256:same", analysis: null });
   await waitFor(() => expect(router.state.location.pathname).toBe("/a/other/run/r1"));
 });
+
+it("falls back to the digest for a run Wiener sends with an empty analysis, as it does", async () => {
+  // Wiener's `analysis` is `""` for a run from before #536, never null: `??` let it through.
+  const router = visit({ id: "r1", run_identity: "sha256:same", analysis: "" });
+  await waitFor(() => expect(router.state.location.pathname).toBe("/a/other/run/r1"));
+});

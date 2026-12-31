@@ -10,6 +10,7 @@ import { get as fromWiener } from "../wiener/api/client";
 import type { components as wiener } from "../wiener/api/schema";
 import { useAnalysisRuns } from "../analysis/run/useRuns";
 import { analysisAddress } from "./address";
+import { ownerOf } from "../analysis/run/model";
 import { AnalysisSlot, type AnalysisPage } from "./rail/AnalysisSlot";
 import { RailSlot } from "./rail/RailContext";
 import { useWienerKinds, wordsOf } from "../wiener/kinds";
@@ -113,9 +114,7 @@ export function LegacyRun({ fallback }: { fallback: React.ReactNode }) {
   const run = runs.data?.runs?.find((r) => r.id === id);
   // The analysis the run records first: two analyses can share a pipeline, and its digest would
   // pick whichever is listed first (#613). An older run recorded none; its digest still finds one.
-  const digest = run?.run_identity;
-  const owner = run?.analysis
-    ?? (digest ? drafts.data?.drafts?.find((d) => d.run_identity === digest)?.id : undefined);
+  const owner = run && drafts.data ? ownerOf(run, drafts.data.drafts ?? [])?.id : undefined;
   useEffect(() => {
     if (owner) navigate(analysisAddress(owner, "run", encodeURIComponent(id)), { replace: true });
   }, [owner, id, navigate]);
