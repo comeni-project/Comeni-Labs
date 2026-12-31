@@ -77,6 +77,21 @@ def test_a_deleted_draft_leaves_no_row_and_no_directory(authoring_case):
     assert not (settings.draft_root / draft_id).exists()
 
 
+def test_a_draft_holding_every_kind_of_decision_is_deleted(authoring_case):
+    """Deletion kept its own list of decision tables, and missed the five added with the one
+    builder (role, exclusion, source, optional input, whole): an analysis where a person kept a
+    tool whole could not be deleted (`RESTRICT`). Found reviewing 0.1.5, which puts Delete on
+    Home."""
+    from mendel_api.services import decisions
+
+    draft_id = _draft_of(authoring_case.session_id)
+    ids = [authoring_case.session_id], [_conversation(authoring_case.session_id)]
+    decisions.keep_whole(draft_id, "nf-core/fastqc@0.12.1", who="t")
+    assert "pipeline_whole" in _naming(draft_id, *ids), "measuring nothing"
+    deletion.delete_draft(draft_id)
+    assert _naming(draft_id, *ids) == {}
+
+
 def test_its_model_calls_keep_their_record_and_lose_their_text(authoring_case):
     _call(_conversation(authoring_case.session_id))
     deletion.delete_draft(_draft_of(authoring_case.session_id))

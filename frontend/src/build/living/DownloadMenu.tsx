@@ -6,8 +6,12 @@ import { bytes } from "../../format";
 
 /** **Download** for a pipeline: a tick for each thing the zip may hold, and the results of a
  *  run beside it. The browser fetches each zip itself, so a large one never sits in this page. */
-export function DownloadMenu({ draftId, onFile }: { draftId: string; onFile: () => void }) {
-  const [open, setOpen] = useState(false);
+export function DownloadMenu({ draftId, onFile, startOpen = false }: {
+  draftId: string; onFile: () => void;
+  /** Opened at once: Home's row menu asks for *Download…* and the preview opens this. */
+  startOpen?: boolean;
+}) {
+  const [open, setOpen] = useState(startOpen);
   const root = useRef<HTMLDivElement>(null);
   const close = (refocus: boolean) => {
     setOpen(false);

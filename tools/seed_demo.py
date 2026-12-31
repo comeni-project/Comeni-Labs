@@ -58,7 +58,7 @@ class Api:
             raise RuntimeError(f"{method} {req.full_url} failed: {error.reason}") from error
         return json.loads(raw) if raw else None
 
-    def upload(self, bundle: bytes, name: str) -> dict[str, Any]:
+    def upload(self, bundle: bytes, name: str, analysis: str = "") -> dict[str, Any]:
         boundary = "----comeni-demo-seed"
         body = (
             (
@@ -70,6 +70,8 @@ class Api:
             + (
                 f"\r\n--{boundary}\r\n"
                 f'Content-Disposition: form-data; name="name"\r\n\r\n{name}\r\n'
+                f"--{boundary}\r\n"
+                f'Content-Disposition: form-data; name="analysis"\r\n\r\n{analysis}\r\n'
                 f"--{boundary}--\r\n"
             ).encode()
         )
@@ -214,7 +216,9 @@ def seed_fake_runs(
     existing = api.request("GET", "/runs?limit=200")
     if any(row.get("name") == name for row in existing.get("runs", [])):
         return []
-    artifact = api.upload(bundle_of(draft_id), name)
+    # Sent with its analysis (#536), so its runs are this analysis's, not every analysis's that
+    # was built from the same example.
+    artifact = api.upload(bundle_of(draft_id), name, draft_id)
     runs = demo_runs(draft_id, artifact["artifact_id"], steps, running)
     result = subprocess.run(
         ["docker", "compose", "exec", "-T", "wiener-api", "python", "-m", "wiener_api.demo"],

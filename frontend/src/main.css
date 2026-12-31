@@ -159,7 +159,7 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* ═══ FIVE MOVEMENTS, ONE CURVE. NOTHING ELSE MOVES. ═══════════════════════════════════════
+/* ═══ SIX MOVEMENTS, ONE CURVE. NOTHING ELSE MOVES. ═══════════════════════════════════════
 
    Plan 4 phase 0. The reference implementation is the `<style>` block in
    `docs/boards/runs_boards.py`; this is that block lifted, not re-derived, and the redesign canvas
@@ -174,6 +174,16 @@ body {
    settles. Elapsed time, task counts and byte figures snap, in `.tnum`.
 
    Adding a sixth movement is a design decision, not an implementation one. Raise it. */
+
+/* 6. TRAVEL — data moving along the start page's backdrop (#702; the operator approved it on the
+   Backgrounds board, 2026-12-31). Only there; under reduced motion the dots are not drawn. */
+.travel { fill: var(--ink-3); animation: travel 5s linear infinite; }
+@keyframes travel {
+  from { offset-distance: 0%; opacity: 0; }
+  10%, 90% { opacity: 1; }
+  to { offset-distance: 100%; opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .travel { animation: none; opacity: 0; } }
 
 /* 1. SETTLE — rows and cards arriving. */
 .settle { animation: settle 200ms var(--ease) backwards; }
@@ -877,10 +887,10 @@ body {
 .model-popover-option:hover { background: var(--now-soft); }
 .model-popover-option small { display: block; color: var(--ink-3); font-size: 11px; margin-top: 2px; }
 .model-popover-option > span:first-child { min-width: 0; overflow-wrap: anywhere; }
-.setting-row [role="radiogroup"] { padding: 3px; gap: 3px; background: var(--surface-2); border-color: var(--line); }
-.setting-row [role="radiogroup"] > label { border: 0; border-radius: 6px; }
-.setting-row [role="radiogroup"] > label:has(input:checked) { background: var(--now-soft); color: var(--now-ink); box-shadow: inset 0 0 0 1px var(--now-line); }
-.setting-row [role="radiogroup"] > label:has(input:disabled) { color: var(--ink-3); }
+.setting-row .segmented { padding: 3px; gap: 3px; background: var(--surface-2); border-color: var(--line); }
+.setting-row .segmented > label { border: 0; border-radius: 6px; }
+.setting-row .segmented > label:has(input:checked) { background: var(--now-soft); color: var(--now-ink); box-shadow: inset 0 0 0 1px var(--now-line); }
+.setting-row .segmented > label:has(input:disabled) { color: var(--ink-3); }
 .setting-toggle { appearance: none; position: relative; width: 34px; height: 20px; border: 1px solid var(--line-2); border-radius: 999px; background: var(--line); cursor: pointer; }
 .setting-toggle::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--ink-3); }
 .setting-toggle:checked { background: var(--action); border-color: var(--action); }
@@ -891,37 +901,63 @@ body {
   .connection-steps { gap: 12px; flex-wrap: wrap; }
 }
 
-/* Welcome decoration keeps its own scale; the centre stays clear for the question. */
-.welcome {
-  background-image: radial-gradient(ellipse at 50% 42%, color-mix(in srgb, var(--now) 5%, transparent), transparent 65%);
+/* The start page's backdrop (#702): a quiet grey pipeline beside the question box, never under
+   it. Files fan in from the left, steps run down the right to a grey lens. Lit while typing. */
+.backdrop { position: absolute; inset: 0; pointer-events: none; }
+.backdrop svg { position: absolute; top: calc(50% - 150px); overflow: visible; }
+.backdrop-in { right: 100%; }
+.backdrop-out { left: 100%; }
+.backdrop-edge { fill: none; stroke: var(--line); stroke-width: 1.3; transition: stroke 400ms var(--ease); }
+.backdrop-node { fill: var(--paper); stroke: var(--line); stroke-width: 1.2; transition: stroke 400ms var(--ease); }
+.backdrop-label { font: 11px var(--font-data); fill: color-mix(in oklab, var(--ink-3) 55%, var(--paper));
+                  transition: fill 400ms var(--ease); }
+.backdrop-lens { stroke: var(--line-2); }
+.backdrop-lens-dot { fill: var(--line-2); }
+.backdrop.lit .backdrop-edge, .backdrop.lit .backdrop-node { stroke: var(--line-2); }
+.backdrop.lit .backdrop-label { fill: var(--ink-3); }
+.backdrop.lit .backdrop-lens { stroke: var(--ink-3); }
+.backdrop.lit .backdrop-lens-dot { fill: var(--ink-3); }
+/* Room for the box (760) and both sides (2 × 300); below that the box stands alone. */
+@media (max-width: 1380px) { .backdrop { display: none; } }
+.lens-button svg { transition: transform var(--t); }
+.lens-button:not(:disabled):hover svg { transform: scale(1.06); }
+
+/* Settings → Theme (#701): each option as a small page in its own palette. */
+.theme-preview { position: relative; overflow: hidden; }
+.theme-preview::before, .theme-preview::after { content: ""; position: absolute; border-radius: 3px; }
+.theme-preview::before { left: 10px; right: 10px; top: 10px; height: 6px; }
+.theme-preview::after { left: 10px; width: 55%; top: 24px; bottom: 10px; }
+.theme-preview-light { background: var(--theme-paper); }
+.theme-preview-light::before { background: var(--theme-paper-ink); opacity: .7; }
+.theme-preview-light::after { background: var(--theme-paper-card); }
+.theme-preview-dark { background: var(--theme-graphite); }
+.theme-preview-dark::before { background: var(--theme-graphite-ink); opacity: .7; }
+.theme-preview-dark::after { background: var(--theme-graphite-card); }
+.theme-preview-system { background: linear-gradient(90deg, var(--theme-paper) 50%, var(--theme-graphite) 50%); }
+.theme-preview-system::before { background: linear-gradient(90deg, var(--theme-paper-ink) 50%, var(--theme-graphite-ink) 50%); opacity: .7; }
+.theme-preview-system::after { background: linear-gradient(90deg, var(--theme-paper-card) 50%, var(--theme-graphite-card) 50%); width: auto; right: 10px; }
+
+/* Settings (#696): the notice a saved change shows, and the search box above the pages. */
+.settings-saved {
+  position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 40;
+  display: flex; align-items: center; gap: 8px; padding: 9px 16px; border-radius: 999px;
+  background: var(--ink); color: var(--paper); font-size: 13px; font-weight: 600; box-shadow: var(--e3);
 }
-.welcome-drawing {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-  z-index: -1;
-}
-.welcome-drawing::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background-image: radial-gradient(var(--line-2) .7px, transparent .7px);
-  background-size: 24px 24px;
-  opacity: .3;
-  mask-image: radial-gradient(ellipse at center, transparent 30%, black 100%);
-}
-.welcome-pipeline {
-  position: absolute;
-  width: clamp(280px, 34vw, 480px);
-  height: auto;
-  opacity: .45;
-  mask-image: linear-gradient(90deg, black 55%, transparent);
-}
-.welcome-pipeline-start { top: 10%; left: -32px; }
-.welcome-pipeline-end { bottom: 10%; right: -32px; transform: rotate(180deg); }
-@media (max-width: 760px) {
-  .welcome-pipeline { opacity: .2; }
-  .welcome-pipeline-start { top: 0; left: -140px; }
-  .welcome-pipeline-end { bottom: 0; right: -140px; }
-}
+
+/* Data storage (#700): a limit as a bar on one time axis, a point per option. */
+.timeline { position: relative; display: grid; height: 24px; align-items: center; }
+.timeline-track { position: absolute; top: 50%; height: 2px; margin-top: -1px; background: var(--line-2); border-radius: 2px; }
+.timeline-bar { position: absolute; left: 0; top: 50%; height: 6px; margin-top: -3px; border-radius: 6px;
+                background: var(--done); transition: width var(--t); }
+.timeline-bar-forever { background: var(--line-2); }
+.timeline-point { position: relative; display: flex; justify-content: center; align-items: center; height: 24px; }
+.timeline-dot { width: 14px; height: 14px; border-radius: 50%; background: var(--surface); border: 2px solid var(--line-2);
+                transition: transform var(--t), border-color var(--t), background var(--t); }
+.timeline-dot.is-before { border-color: var(--done); }
+.timeline-dot.is-on { background: var(--ink); border-color: var(--ink); transform: scale(1.15); }
+.timeline-dot.is-off { opacity: .3; }
+.timeline-point:hover .timeline-dot:not(.is-off):not(.is-on) { border-color: var(--ink-3); transform: scale(1.15); }
+.timeline-point:has(:focus-visible) .timeline-dot { box-shadow: var(--ring); }
+/* Seven names do not fit a phone's width; each row's own words say its value there. */
+@media (max-width: 560px) { .timeline-axis { display: none; } }
+

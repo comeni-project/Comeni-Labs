@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 
-import { get, post } from "../../api/client";
+import { blob, get, post } from "../../api/client";
 import type { components } from "../../api/schema";
 import type { AuthoringSession } from "../../api/types";
 import type { AnalysisData } from "../data/types";
@@ -64,6 +64,18 @@ export function useRunDrawing(runId: string) {
   });
 }
 
+/** **The kept pipeline, drawn**: the analysis's saved `pipeline.yml`, drawn as `useRunDrawing`
+ *  draws a run's. Nothing to draw until the analysis has been kept. */
+export function useKeptDrawing(draftId: string, kept: boolean) {
+  return useQuery({
+    queryKey: ["kept-drawing", draftId],
+    queryFn: async () => post<Drawing>("/pipeline/drawing", {
+      text: await (await blob(`/pipeline/drafts/${encodeURIComponent(draftId)}/artifact`)).text() }),
+    enabled: kept,
+    retry: false,
+  });
+}
+
 /** What Run needs of each step, by step id. */
 export function factsOf(drawing: Drawing | undefined): Record<string, StepFacts> {
   return Object.fromEntries((drawing?.steps ?? []).map((s) => [s.id, {
@@ -71,6 +83,16 @@ export function factsOf(drawing: Drawing | undefined): Record<string, StepFacts>
     perSample: s.runs === "per_item",
     gathers: s.ports.some((p) => p.side === "in" && p.gathers),
   }]));
+}
+
+/** **A run's steps, as Wiener counts them**: one query for the run page and Home, read again
+ *  while the run is live. */
+export function graphQuery(runId: string, live: boolean) {
+  return {
+    queryKey: ["run-graph", runId],
+    queryFn: () => fromWiener<{ nodes: RunNode[]; inferred?: boolean }>(`/api/runs/${runId}/graph`),
+    refetchInterval: live ? 4_000 : (false as const),
+  };
 }
 
 /** One run's record, read again while it is live. */
@@ -87,11 +109,7 @@ export function useRun(runId: string) {
     queryFn: () => fromWiener<{ rows: ProcessRow[] }>(`/api/runs/${runId}/overview`),
     refetchInterval: live ? 4_000 : false,
   });
-  const graph = useQuery({
-    queryKey: ["run-graph", runId],
-    queryFn: () => fromWiener<{ nodes: RunNode[]; inferred?: boolean }>(`/api/runs/${runId}/graph`),
-    refetchInterval: live ? 4_000 : false,
-  });
+  const graph = useQuery(graphQuery(runId, live));
   // **Read once more when it ends** (walk 2026-11-16): polling stops with the run, and the last
   // poll can land before the last task, leaving a finished run at "4 of 5".
   const wasLive = useRef(live);

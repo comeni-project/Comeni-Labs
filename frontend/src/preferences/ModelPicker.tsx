@@ -1,6 +1,7 @@
 import { useQueries } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
+import { modelName } from "./providers";
 import { listModels } from "./useAction";
 import { FIELD } from "./shared";
 import type { Entry, Menu } from "./usePreferences";
@@ -10,7 +11,6 @@ import type { Entry, Menu } from "./usePreferences";
  * lists nothing. */
 /** A model's name as a person reads it: the provider prefix LiteLLM needs is the value, not the
  *  label (`ollama_chat/gemma3:4b` reads *gemma3:4b*). */
-const short = (model: string) => model.includes("/") ? model.slice(model.indexOf("/") + 1) : model;
 
 type Tuning = { temperature?: number; reasoning_effort?: string; timeout_seconds?: number };
 type Choice = ({ connection: string; model: string } & Tuning) | null;
@@ -133,7 +133,7 @@ export function ModelPicker({ entry, menu, onWrite }: { entry: Entry; menu: Menu
           if (!open) lists.forEach((list) => { if (list.isStale) void list.refetch(); });
         }}
         className={`${FIELD} flex items-center justify-between gap-2 text-left cursor-pointer`}>
-        <span className="truncate">{current ? short(current.model) : emptyLabel}</span><span aria-hidden>⌄</span>
+        <span className="truncate">{current ? modelName(current.model) : emptyLabel}</span><span aria-hidden>⌄</span>
       </button>
       {open && <div role="dialog" aria-label={`Choose model for ${entry.setting.label}`} className="model-popover">
         <label className="sr-only" htmlFor={`search-${entry.setting.key}`}>Search models</label>
@@ -144,10 +144,10 @@ export function ModelPicker({ entry, menu, onWrite }: { entry: Entry; menu: Menu
             <span>{emptyLabel}</span>{!current && <span aria-hidden>✓</span>}
           </button>
           {current && !known && <button type="button" onClick={() => choose(current)} className="model-popover-option">
-            <span>{short(current.model)}<small>{current.connection}</small></span><span aria-hidden>✓</span>
+            <span>{modelName(current.model)}<small>{current.connection}</small></span><span aria-hidden>✓</span>
           </button>}
           {visible.map((o) => <button type="button" key={encode(o)} onClick={() => choose(o)} className="model-popover-option">
-            <span>{short(o.model)}<small>{o.connection}</small></span>{encode(o) === encode(current) && <span aria-hidden>✓</span>}
+            <span>{modelName(o.model)}<small>{o.connection}</small></span>{encode(o) === encode(current) && <span aria-hidden>✓</span>}
           </button>)}
           {listing && <p role="status" className="m-0 p-3 text-secondary text-ink-3">Loading models…</p>}
           {!listing && !visible.length && <p role="status" className="m-0 p-3 text-secondary text-ink-3">{records.length ? "No models match. Check a connection or enter an ID below." : "Add a connection above to discover models."}</p>}

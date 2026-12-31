@@ -77,6 +77,8 @@ class SshConfig(BaseModel):
     """A folder on this machine the cluster also sees, e.g. `/mnt/lab`."""
     shared_there: str | None = Field(default=None, pattern=_PATH)
     """The same folder as the cluster sees it, e.g. `/shared/lab`."""
+    at_once: int | None = Field(default=None, ge=1, le=100)
+    """How many of this place's runs launch or run at once; `None` for no limit."""
 
     @field_validator("private_key")
     @classmethod
@@ -101,7 +103,7 @@ def _quote(value: str) -> str:
 class SshRunner(Runner):
     kind: ClassVar[str] = "ssh"
     kind_label: ClassVar[str] = "Cluster over SSH"
-    says: ClassVar[str] = "Slurm, PBS, LSF, SGE, or one server"
+    says: ClassVar[str] = "Run on a university or lab cluster you can log into."
 
     def __init__(self, config: SshConfig):
         super().__init__(config.name, config.label)

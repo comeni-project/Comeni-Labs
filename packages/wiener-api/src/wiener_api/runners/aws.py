@@ -39,12 +39,14 @@ class AwsBatchConfig(BaseModel):
     with it."""
     access_key_id: str = Field(pattern=r"^[A-Z0-9]{16,128}$")
     secret_access_key: SecretStr
+    at_once: int | None = Field(default=None, ge=1, le=100)
+    """How many of this place's runs launch or run at once; `None` for no limit."""
 
 
 class AwsBatchRunner(BatchRunner):
     kind: ClassVar[str] = "awsbatch"
     kind_label: ClassVar[str] = "AWS Batch"
-    says: ClassVar[str] = "Steps on Batch; files via S3"
+    says: ClassVar[str] = "Run on Amazon's cloud. Files are copied there for each run."
     reads: ClassVar[frozenset[str]] = frozenset({"s3"})
 
     def __init__(self, config: AwsBatchConfig, store: ObjectStore | None = None,

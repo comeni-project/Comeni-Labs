@@ -16,8 +16,9 @@ def test_running_is_reported_with_each_value(monkeypatch, session):
     assert rows["running.token"]["value"].startswith("open")
     assert rows["running.telemetry"]["value"] == "off"
     # Reported from Wiener's own environment, so locked; the places to run (#618), the cloud
-    # data sources (#516) and when a quiet run is called lost are what a person sets here.
-    added = {"running.runners", "running.sources", "running.lost_after"}
+    # data sources (#516), when a quiet run is called lost, and how many runs this computer
+    # starts at once (the run queue in Postgres) are what a person sets here.
+    added = {"running.runners", "running.sources", "running.lost_after", "running.at_once_here"}
     assert rows["running.lost_after"]["value"] == "30"
     assert all(shown["locked"] for key, shown in rows.items() if key not in added)
     assert not any(rows[key]["locked"] for key in added)
@@ -64,3 +65,17 @@ def test_an_env_variable_pins_a_retention_limit(client, monkeypatch):
     monkeypatch.setenv("WIENER_RETENTION_WORK_FAILED_DAYS", "1")
     shown = _entries(client)["retention_runs.work_failed_days"]["shown"]
     assert shown["value"] == "1" and shown["locked"] and shown["reason"]["kind"] == "pinned"
+
+
+def test_a_place_with_runs_waiting_or_going_cannot_be_removed(client, session):
+    """The run queue in Postgres, goal 6: a run left on a place that no longer exists waits for
+    ever (the 7 December AWS walk). Removing the place is refused and names what is on it."""
+    import wiener_rows
+
+    waiting = wiener_rows.a_run(session, runner="lab-hpc", executor="ssh", phase="queued")
+    answer = client.put("/api/wiener/settings/running.runners", json={"value": []})
+    assert answer.status_code == 422
+    assert "lab-hpc" in answer.json()["detail"] and "1 run" in answer.json()["detail"]
+    waiting.phase = "cancelled"
+    session.commit()
+    assert client.put("/api/wiener/settings/running.runners", json={"value": []}).status_code == 200

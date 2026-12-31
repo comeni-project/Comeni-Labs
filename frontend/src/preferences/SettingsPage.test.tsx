@@ -8,8 +8,10 @@ import { routes } from "../app/router";
 
 const HELP = "A setting this page has never seen. Served by a newer API than it.";
 
+/** What the server derives when a setting declares no control (`DRAWN_AS` in comeni-core). */
+const DRAWN: Record<string, string> = { choice: "segmented", readonly: "report", collection: "collection" };
 const setting = (key: string, kind: string, extra: Record<string, unknown> = {}) => ({
-  key, label: key.split(".")[1], help: HELP, kind, default: null, env: null, options: [],
+  key, label: key.split(".")[1], description: HELP, kind, control: DRAWN[kind] ?? kind, default: null, env: null, options: [],
   minimum: null, maximum: null, unavailable: null, where: "installation", fields: [],
   item_name: "name", from_env: null, actions: [], of: null, ...extra,
 });
@@ -20,11 +22,14 @@ const shown = (extra: Record<string, unknown> = {}) => ({
 /** **A setting the frontend has never seen.** The menu draws whatever the API serves; this is
  *  the proof that adding a setting needs no frontend change (spec §9). Three sections, one of
  *  each group the rail draws: kept by this browser, by this installation, and reported. */
+const LAB = { key: "lab", title: "Laboratory", lede: "What this laboratory prefers, for everyone here.",
+              icon: "build", tone: "now", order: 1, tile: "lab.flavour", tile_label: "House flavour" };
 const MENU = {
+  pages: [LAB],
   sections: [
     {
       key: "look", title: "Look", lede: "How it looks in this browser, and only here.", order: 1,
-      served_by: "mendel",
+      served_by: "mendel", page: "look",
       entries: [{
         setting: setting("look.shade", "choice", {
           label: "Shade", where: "browser", default: "dim",
@@ -34,8 +39,8 @@ const MENU = {
       }],
     },
     {
-      key: "lab", title: "Laboratory", lede: "What this laboratory prefers, for everyone here.",
-      order: 2, served_by: "mendel",
+      key: "lab", title: "Lab settings", lede: "One section of the Laboratory page.",
+      order: 2, served_by: "mendel", page: "lab",
       entries: [
         {
           setting: setting("lab.flavour", "choice", {
@@ -57,7 +62,7 @@ const MENU = {
     },
     {
       key: "facts", title: "Facts", lede: "What the server reports about itself.", order: 3,
-      served_by: "mendel",
+      served_by: "mendel", page: "facts",
       entries: [{
         setting: setting("facts.version", "readonly", { label: "Version" }),
         shown: shown({
@@ -73,7 +78,7 @@ type Answer = { ok: boolean; status: number; json: () => Promise<unknown> };
 const ok = (body: unknown): Answer => ({ ok: true, status: 200, json: async () => body });
 
 /** Mendel answers with `menu`, Wiener with `wiener` (none by default). */
-const serving = (menu: unknown = MENU, wiener: Answer = ok({ sections: [] })) =>
+const serving = (menu: unknown = MENU, wiener: Answer = ok({ pages: [], sections: [] })) =>
   vi.fn().mockImplementation((url: string, init?: RequestInit) =>
     Promise.resolve(
       url === "/api/wiener/settings" ? wiener
@@ -112,19 +117,71 @@ describe("the settings page (board 4 · Settings)", () => {
     expect(screen.getByLabelText("Spiced")).toBeTruthy();
   });
 
-  it("puts the board's sections first, in its order, and lists every section in the rail", async () => {
-    const menu = { sections: [
+  it("lists the served pages in their order, then any section on no page, under its own title", async () => {
+    const page = (key: string, title: string, order: number) => ({ key, title, lede: "", icon: "data", tone: "ink", order, tile: null, tile_label: "" });
+    const menu = { pages: [page("appearance", "Appearance", 2), page("models", "Models", 1)], sections: [
       ...MENU.sections,
-      { key: "models", title: "Models", lede: "", order: 3, served_by: "mendel", entries: MENU.sections[1].entries.slice(0, 1) },
-      { key: "appearance", title: "Appearance", lede: "", order: 1, served_by: "mendel", entries: MENU.sections[0].entries },
+      { key: "models", title: "Models", lede: "", order: 3, served_by: "mendel", page: "models", entries: MENU.sections[1].entries.slice(0, 1) },
+      { key: "appearance", title: "Appearance", lede: "", order: 1, served_by: "mendel", page: "appearance", entries: MENU.sections[0].entries },
     ] };
     at("/settings", serving(menu));
     const rail = await screen.findByRole("navigation", { name: "Settings sections" });
-    await within(rail).findByText("General");
+    await within(rail).findByText("Models");
     const names = within(rail).getAllByRole("link").map((l) => l.textContent);
-    expect(names.slice(0, 2)).toEqual(["General", "Models"]);
-    expect(names).toContain("Laboratory");
+    expect(names.slice(0, 2)).toEqual(["Models", "Appearance"]);
+    expect(names).toContain("Look");
     expect(within(rail).getByRole("link", { name: "Models" }).getAttribute("href")).toBe("#models");
+  });
+
+  it("sums up a page in a tile at the top that links to it (issue 696)", async () => {
+    at("/settings");
+    const tile = await screen.findByRole("link", { name: /House flavour/ });
+    expect(tile.getAttribute("href")).toBe("#lab");
+    expect(within(tile).getByText("Plain")).toBeTruthy();
+  });
+
+  it("leads to adding a connection from the AI model tile when there is no model (issue 696)", async () => {
+    const MODELS = { key: "models", title: "Models", lede: "", icon: "spark", tone: "ai", order: 1, tile: "models.default", tile_label: "AI model" };
+    const menu = { pages: [MODELS], sections: [{ key: "models", title: "Models", lede: "", order: 1, served_by: "mendel", page: "models",
+      entries: [{ setting: setting("models.default", "model", { of: "models.connections" }), shown: shown({ value: null }) }] }] };
+    at("/settings", serving(menu));
+    const tile = await screen.findByRole("link", { name: /AI model/ });
+    expect(tile.textContent).toContain("Not set up yet");
+    expect(tile.textContent).toContain("Add a connection");
+    expect(tile.getAttribute("href")).toBe("#models");
+  });
+
+  it("narrows the rows to a search, and says when nothing matches", async () => {
+    at("/settings");
+    await screen.findByText("Flavour");
+    await userEvent.type(screen.getByRole("searchbox", { name: "Search settings" }), "flav");
+    expect(screen.getAllByText("Flavour").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Shade")).toBeNull();
+    await userEvent.type(screen.getByRole("searchbox", { name: "Search settings" }), "zzz");
+    expect(screen.getByText(/No setting matches/)).toBeTruthy();
+  });
+
+  it("opens rows that share a group under one disclosure, saying how many are changed (issue 698)", async () => {
+    const task = (key: string, value: string) => ({
+      setting: setting(key, "choice", { group: "Pick a model per task", default: "a",
+        options: [{ value: "a", label: "A" }, { value: "b", label: "B" }] }),
+      shown: shown({ value, source: value === "a" ? "default" : "installation" }),
+    });
+    const menu = { pages: [LAB], sections: [{ key: "lab", title: "Lab", lede: "", order: 1, served_by: "mendel", page: "lab",
+      entries: [task("lab.one", "a"), task("lab.two", "b"), task("lab.three", "a")] }] };
+    at("/settings", serving(menu));
+    const toggle = await screen.findByRole("button", { name: /Pick a model per task/ });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(toggle.textContent).toContain("1 changed");
+    expect(screen.queryByText("one")).toBeNull();
+    await userEvent.click(toggle);
+    expect(screen.getByText("one")).toBeTruthy();
+  });
+
+  it("says Saved after a change is accepted", async () => {
+    at("/settings");
+    await userEvent.click(await screen.findByLabelText("Spiced"));
+    expect(await screen.findByRole("status", { name: "Saved" })).toBeTruthy();
   });
 
   it("writes a change and asks for the menu again", async () => {
@@ -154,8 +211,8 @@ describe("the settings page (board 4 · Settings)", () => {
   });
 
   it("puts Wiener's own sections under Running", async () => {
-    const running = { sections: [{
-      key: "running", title: "Running", lede: "As Wiener reports it.", order: 5, served_by: "wiener",
+    const running = { pages: [], sections: [{
+      key: "running", title: "Running", lede: "As Wiener reports it.", order: 5, served_by: "wiener", page: "running",
       entries: [{
         setting: setting("running.runtime", "readonly", { label: "Container runtime" }),
         shown: shown({ value: "docker", source: "reported", locked: true }),
@@ -176,7 +233,7 @@ describe("the settings page (board 4 · Settings)", () => {
   it("says that .env wins", async () => {
     at("/settings");
     expect(await screen.findByText((_, el) => el?.tagName === "P"
-      && el.textContent === "A value fixed when Comeni was set up always wins, and shows as locked.")).toBeTruthy();
+      && el.textContent === "Settings fixed at install show a lock and can't be changed here.")).toBeTruthy();
   });
 
   it("answers the old overlay address as nothing special: the page you were on", async () => {
@@ -189,19 +246,21 @@ describe("the settings page (board 4 · Settings)", () => {
 describe("data retention", () => {
   const limit = (key: string, value: string) => ({
     setting: setting(key, "choice", {
-      label: key.split(".")[1], default: value,
+      label: key.split(".")[1], default: value, control: "timeline",
       options: [{ value: "keep", label: "Kept until deleted" }, { value: "7", label: "After 7 days" },
                 { value: "30", label: "After 30 days" }],
     }),
     shown: shown({ value }),
   });
-  const MENDEL = { sections: [{
-    key: "retention", title: "Data retention", lede: "How long this installation keeps it.",
-    order: 5, served_by: "mendel", entries: [limit("retention.model_replies_days", "30")],
+  const DATA = { key: "data", title: "Data storage", lede: "How long Comeni keeps each kind of file.",
+                 icon: "data", tone: "measured", order: 1, tile: null, tile_label: "" };
+  const MENDEL = { pages: [DATA], sections: [{
+    key: "retention", title: "While you build", lede: "AI responses and unfinished pipelines.",
+    order: 5, served_by: "mendel", page: "data", entries: [limit("retention.model_replies_days", "30")],
   }] };
-  const WIENER = { sections: [{
-    key: "retention_runs", title: "Data retention: runs", lede: "How long Wiener keeps it.",
-    order: 6, served_by: "wiener", entries: [limit("retention_runs.work_failed_days", "7")],
+  const WIENER = { pages: [DATA], sections: [{
+    key: "retention_runs", title: "Runs", lede: "What a run leaves behind.",
+    order: 6, served_by: "wiener", page: "data", entries: [limit("retention_runs.work_failed_days", "7")],
   }] };
   const LAST = { ran_at: "2026-10-12T04:00:00Z", removed: { model_replies: 41, drafts: 0 } };
   const LAST_RUNS = { ran_at: "2026-10-12T04:00:00Z",
@@ -236,11 +295,11 @@ describe("data retention", () => {
       "/api/settings/retention.model_replies_days", expect.objectContaining({ method: "PUT" })));
   });
 
-  it("puts both under Data & privacy, side by side", async () => {
+  it("puts both servers' limits on the Data storage page, each under its section's title", async () => {
     at("/settings", both());
-    const section = await screen.findByRole("region", { name: "Data & privacy" });
-    expect(await within(section).findByRole("heading", { name: "Data retention: runs" })).toBeTruthy();
-    expect(within(section).getByRole("heading", { name: "Data retention" })).toBeTruthy();
+    const section = await screen.findByRole("region", { name: "Data storage" });
+    expect(await within(section).findByRole("heading", { name: "Runs" })).toBeTruthy();
+    expect(within(section).getByRole("heading", { name: "While you build" })).toBeTruthy();
   });
 
   it("keeps Mendel's limits usable when Wiener does not answer", async () => {

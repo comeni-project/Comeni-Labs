@@ -6,6 +6,7 @@ import os
 
 from comeni_core.settings import CATALOGUE, Installation, catalogue
 from comeni_core.settings.codec import codec_from_env, key_problem
+from comeni_core.settings.declare import IllegalValue
 
 from wiener_api import db, repository
 from wiener_api.settings import settings
@@ -35,6 +36,25 @@ def _reporters() -> dict:
     }
 
 
+def places_in_use(records: object) -> None:
+    """**A place with runs waiting or going stays** (the run queue in Postgres, goal 6): its
+    runs would wait for ever on a place that is gone. Refused naming the place and its runs; a
+    place whose runs have all ended may go, and its runs keep its name in their record."""
+    from wiener_api.runners import LOCAL
+
+    listed = records if isinstance(records, list) else []
+    kept = {str(r.get("name")) for r in listed if isinstance(r, dict)}
+    with db.session_scope() as session:
+        going = [run.runner for run in repository.unfinished(session, settings.lab_id)]
+    left = sorted({name for name in going if name != LOCAL and name not in kept})
+    if left:
+        def runs(n: int) -> str:
+            return f"{n} run" if n == 1 else f"{n} runs"
+
+        named = ", ".join(f"{name} has {runs(going.count(name))}" for name in left)
+        raise IllegalValue(f"{named} waiting or going; let them end or cancel them first")
+
+
 LOST_AFTER_FALLBACK_MINUTES = 30
 
 
@@ -51,4 +71,5 @@ def installation() -> Installation:
     stored sealed and opened only by the worker that launches (#618, safety audit D3)."""
     return Installation(CATALOGUE, Store(), os.environ, codec_from_env(os.environ),
                         server="wiener", secrets_need=key_problem(os.environ),
-                        reporters=_reporters())
+                        reporters=_reporters(),
+                        refusals={catalogue.RUNNERS.key: places_in_use})

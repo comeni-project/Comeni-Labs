@@ -906,9 +906,18 @@ export interface components {
             value: string;
             /** Label */
             label: string;
+            /** Description */
+            description?: string | null;
             /** Designed */
             designed?: string | null;
         };
+        /**
+         * Control
+         * @description How the page draws a setting (#695). One component per control in one frontend registry,
+         *     so the page never asks which setting it is drawing.
+         * @enum {string}
+         */
+        Control: "segmented" | "cards" | "previews" | "sentence" | "timeline" | "toggle" | "text" | "number" | "secret" | "model" | "report" | "collection" | "connections" | "runners" | "sources" | "release";
         /**
          * Copies
          * @description What a run on this runner would do with the files it names, before anything is sent.
@@ -1365,6 +1374,8 @@ export interface components {
         };
         /** Menu */
         Menu: {
+            /** Pages */
+            pages: components["schemas"]["Page"][];
             /** Sections */
             sections: components["schemas"]["MenuSection"][];
         };
@@ -1386,6 +1397,8 @@ export interface components {
              * @enum {string}
              */
             served_by: "mendel" | "wiener";
+            /** Page */
+            page: string;
             /** Entries */
             entries: components["schemas"]["comeni_core__settings__installation__Entry"][];
         };
@@ -1403,6 +1416,16 @@ export interface components {
             what: string;
             /** Says */
             readonly says: string;
+        };
+        /**
+         * Offer
+         * @description A value the server suggests writing, with what to call it (#701): *Stop updating* writes
+         *     the release in use.
+         */
+        Offer: {
+            /** Label */
+            label: string;
+            value: components["schemas"]["JsonValue"];
         };
         /**
          * OutputKindView
@@ -1437,6 +1460,35 @@ export interface components {
              * @default 0
              */
             steps_finished: number;
+        };
+        /**
+         * Page
+         * @description A part of the Settings page (#696): what the side menu lists and a heading names. Sections
+         *     from either server are drawn under the page they name, in the pages' order.
+         */
+        Page: {
+            /** Key */
+            key: string;
+            /** Title */
+            title: string;
+            /** Lede */
+            lede: string;
+            /** Icon */
+            icon: string;
+            /**
+             * Tone
+             * @enum {string}
+             */
+            tone: "ai" | "done" | "measured" | "now" | "regions" | "ink";
+            /** Order */
+            order: number;
+            /** Tile */
+            tile?: string | null;
+            /**
+             * Tile Label
+             * @default
+             */
+            tile_label: string;
         };
         /** PhaseView */
         PhaseView: {
@@ -1915,6 +1967,8 @@ export interface components {
             runners: components["schemas"]["RunnerView"][];
             /** Unusable */
             unusable: components["schemas"]["RunnerProblem"][];
+            /** Worker */
+            worker: boolean | null;
         };
         /**
          * RunsPage
@@ -2030,9 +2084,14 @@ export interface components {
             key: string;
             /** Label */
             label: string;
-            /** Help */
-            help: string;
+            /** Description */
+            description: string;
+            /** Consequence */
+            consequence?: string | null;
             kind: components["schemas"]["comeni_core__settings__declare__Kind"];
+            control?: components["schemas"]["Control"] | null;
+            /** Group */
+            group?: string | null;
             default?: components["schemas"]["JsonValue"];
             /** Env */
             env?: string | null;
@@ -2088,6 +2147,10 @@ export interface components {
             set?: boolean | null;
             /** Last4 */
             last4?: string | null;
+            /** Note */
+            note?: string | null;
+            /** Offers */
+            offers?: components["schemas"]["Offer"][];
             /**
              * Checks
              * @default false

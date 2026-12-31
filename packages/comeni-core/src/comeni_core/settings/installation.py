@@ -9,10 +9,10 @@ from typing import Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, SecretStr
 
-from comeni_core.settings.declare import IllegalValue, Kind, Setting, Where
+from comeni_core.settings.declare import TRUE, IllegalValue, Kind, Setting, Where
 from comeni_core.settings.reasons import Designed, Needs, ReadOnlyHere, Reason
 from comeni_core.settings.resolve import SETTINGS_KEY_ENV, Resolved, Source, resolve
-from comeni_core.settings.sections import Catalogue
+from comeni_core.settings.sections import Catalogue, Page
 
 
 class SettingsStore(Protocol):
@@ -51,6 +51,16 @@ LAST4_FLOOR = 12
 """Minimum secret length for showing a four-character suffix."""
 
 
+class Offer(BaseModel):
+    """A value the server suggests writing, with what to call it (#701): *Stop updating* writes
+    the release in use."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    label: str
+    value: JsonValue
+
+
 class Shown(BaseModel):
     """What a server may say about a value. For a secret, `value` is always `None`."""
 
@@ -62,6 +72,13 @@ class Shown(BaseModel):
     reason: Reason | None = None
     set: bool | None = None
     last4: str | None = None
+    note: str | None = Field(default=None, exclude_if=lambda said: said is None)
+    offers: list[Offer] = Field(default_factory=list, exclude_if=lambda none: not none)
+    """Values the server suggests writing (#701), drawn as buttons beside the row. Its first user
+    is the registry version row (`mendel_api.services.registry_releases.offers`: *Stop updating*
+    writes the release in use). Another setting gains offers by registering a function in
+    `Installation.offers`; the page needs no change."""
+    """A short line the server says under the control, such as where a task's text goes (#698)."""
     checks: bool = Field(default=False, exclude_if=lambda on: not on)
     """A slower check of this value follows at `GET /settings/<key>/check`, so the menu need not
     wait for it (an unreachable model server held the whole page for its timeout)."""
@@ -82,12 +99,15 @@ class MenuSection(BaseModel):
     lede: str = ""
     order: int
     served_by: Literal["mendel", "wiener"]
+    page: str
     entries: list[Entry]
 
 
 class Menu(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
+    pages: list[Page]
+    """Every page of Settings, in order: both servers serve the same list (#696)."""
     sections: list[MenuSection]
 
 
@@ -103,11 +123,16 @@ class Installation:
         secrets_need: str | None = None,
         reporters: Mapping[str, Callable[[], object]] | None = None,
         checks: Mapping[str, Callable[[], object]] | None = None,
+        notes: Mapping[str, Callable[[], str | None]] | None = None,
+        offers: Mapping[str, Callable[[], list[Offer]]] | None = None,
+        refusals: Mapping[str, Callable[[object], None]] | None = None,
     ):
         """Create a settings facade for one serving process.
 
         `server` controls which sections may be written, `secrets_need` explains an unavailable
-        codec, and `reporters` compute read-only values by setting key.
+        codec, and `reporters` compute read-only values by setting key. `refusals` let the server
+        refuse a checked value its own state makes wrong, by raising `IllegalValue`: Wiener
+        refuses removing a place that has runs going.
         """
         self.catalogue = catalogue
         self.store = store
@@ -117,6 +142,9 @@ class Installation:
         self.secrets_need = secrets_need
         self.reporters = dict(reporters or {})
         self.checks = dict(checks or {})
+        self.notes = dict(notes or {})
+        self.offers = dict(offers or {})
+        self.refusals = dict(refusals or {})
 
     # Reading and presentation
 
@@ -224,6 +252,15 @@ class Installation:
         return SecretStr(str(got.value))
 
     def shown(self, setting: Setting) -> Shown:
+        shown = self._shown(setting)
+        update: dict[str, object] = {}
+        if said := self.notes.get(setting.key):
+            update["note"] = said()
+        if offered := self.offers.get(setting.key):
+            update["offers"] = offered()
+        return shown.model_copy(update=update) if update else shown
+
+    def _shown(self, setting: Setting) -> Shown:
         got = self.resolved(setting)
         if setting.kind is Kind.COLLECTION:
             return Shown(
@@ -288,6 +325,8 @@ class Installation:
             names = {r["name"] for r in self._records_of(setting)}
             if checked["connection"] not in names:
                 raise IllegalValue(f"no connection called {checked['connection']!r}")
+        if key in self.refusals:
+            self.refusals[key](checked)
         if setting.kind is Kind.SECRET:
             assert self.codec is not None
             checked = self.codec.seal(checked)
@@ -333,6 +372,7 @@ class Installation:
 
     def menu(self, server: Literal["mendel", "wiener"] = "mendel") -> Menu:
         return Menu(
+            pages=list(self.catalogue.pages),
             sections=[
                 MenuSection(
                     key=section.key,
@@ -340,9 +380,12 @@ class Installation:
                     lede=section.lede,
                     order=section.order,
                     served_by=section.served_by,
+                    page=section.page,
                     entries=[Entry(setting=s, shown=self.shown(s)) for s in section.settings],
                 )
                 for section in self.catalogue.served_by(server)
+                if section.requires is None
+                or str(self.env.get(section.requires, "")).lower() in TRUE
             ]
         )
 

@@ -22,8 +22,10 @@ def _is_key(key: str) -> bool:
         part and part[0] in LOWER and set(part) <= LOWER | DIGITS | {"_"} for part in parts
     )
 
-HELP_FLOOR = 20
+DESCRIPTION_FLOOR = 20
 """Shorter than this is a label repeated, not an explanation."""
+DESCRIPTION_CEILING = 200
+"""Longer than this is a paragraph; the page shows one line under each label (#694)."""
 
 TRUE = frozenset({"1", "true", "yes", "on"})
 FALSE = frozenset({"0", "false", "no", "off"})
@@ -45,6 +47,42 @@ class Kind(StrEnum):
     `TUNING` keys for that call."""
     COLLECTION = "collection"
     """A list of records, each keyed by field name. Connections are one."""
+
+
+class Control(StrEnum):
+    """How the page draws a setting (#695). One component per control in one frontend registry,
+    so the page never asks which setting it is drawing."""
+
+    SEGMENTED = "segmented"
+    """A row of options, one picked."""
+    CARDS = "cards"
+    """A few options as cards, each with a line under its name (Pacing)."""
+    PREVIEWS = "previews"
+    """Options shown as small pictures of themselves (Theme)."""
+    SENTENCE = "sentence"
+    """The label is a sentence and the options a select inside it (lost after)."""
+    TIMELINE = "timeline"
+    """A point on one time axis: how long something is kept (Data storage)."""
+    TOGGLE = "toggle"
+    TEXT = "text"
+    NUMBER = "number"
+    SECRET = "secret"
+    MODEL = "model"
+    REPORT = "report"
+    """A value the server reports; nothing to change."""
+    COLLECTION = "collection"
+    CONNECTIONS = "connections"
+    """Model connections, with their detected models."""
+    RUNNERS = "runners"
+    """Places to run, from the runner registry."""
+    SOURCES = "sources"
+    """Cloud data."""
+    RELEASE = "release"
+    """Which registry release to build with: the server's sentence and its offers as buttons."""
+
+
+SUITS: dict["Kind", frozenset[Control]] = {}
+"""Which controls can draw each kind; filled once `Kind` exists, below."""
 
 
 REASONING_EFFORTS = ("none", "minimal", "low", "medium", "high")
@@ -69,6 +107,26 @@ def _tuning_problem(key: str, value: Any) -> str | None:
     return None if ok else f"{key} must be {TUNING[key]}"
 
 
+SUITS.update({
+    Kind.CHOICE: frozenset({Control.SEGMENTED, Control.CARDS, Control.PREVIEWS, Control.SENTENCE,
+                            Control.TIMELINE}),
+    Kind.TEXT: frozenset({Control.TEXT, Control.RELEASE}),
+    Kind.NUMBER: frozenset({Control.NUMBER}),
+    Kind.TOGGLE: frozenset({Control.TOGGLE}),
+    Kind.SECRET: frozenset({Control.SECRET}),
+    Kind.READONLY: frozenset({Control.REPORT}),
+    Kind.MODEL: frozenset({Control.MODEL}),
+    Kind.COLLECTION: frozenset({Control.COLLECTION, Control.CONNECTIONS, Control.RUNNERS,
+                                Control.SOURCES}),
+})
+DRAWN_AS: dict[Kind, Control] = {
+    Kind.CHOICE: Control.SEGMENTED, Kind.TEXT: Control.TEXT, Kind.NUMBER: Control.NUMBER,
+    Kind.TOGGLE: Control.TOGGLE, Kind.SECRET: Control.SECRET, Kind.READONLY: Control.REPORT,
+    Kind.MODEL: Control.MODEL, Kind.COLLECTION: Control.COLLECTION,
+}
+"""A setting that declares no control is drawn the plain way for its kind."""
+
+
 class Where(StrEnum):
     """Persistence boundary for a setting; browser values never reach the server."""
 
@@ -81,6 +139,8 @@ class ChoiceOption(BaseModel):
 
     value: str
     label: str
+    description: str | None = None
+    """A line under the option's name, where the control draws one (cards)."""
     designed: str | None = None
     """Explanation shown when an option is designed but unavailable."""
 
@@ -110,9 +170,16 @@ class Setting(BaseModel):
 
     key: str
     label: str
-    help: str
-    """User-facing explanation of the setting and the effect of changing it."""
+    description: str
+    """What the setting is, in one plain line, shown under its label."""
+    consequence: str | None = None
+    """What changing it does: the (?) card's *If you change it* (#694, #697). Every changeable
+    top-level setting declares one (`test_settings_catalogue`)."""
     kind: Kind
+    control: Control | None = None
+    """How the page draws it; derived from `kind` when not declared (#695)."""
+    group: str | None = None
+    """Rows that share a group open together under one disclosure titled by it (#698)."""
     default: JsonValue = None
     env: str | None = None
     """Environment variable that pins and locks this setting when present."""
@@ -144,12 +211,26 @@ class Setting(BaseModel):
             raise ValueError(f"key {key!r} must be dotted and lower case, as `section.name`")
         return key
 
-    @field_validator("help")
+    @field_validator("description")
     @classmethod
-    def _help(cls, text: str) -> str:
-        if len(text.strip()) < HELP_FLOOR:
-            raise ValueError(f"help must say what the setting is, in {HELP_FLOOR}+ characters")
-        return text.strip()
+    def _description(cls, text: str) -> str:
+        text = " ".join(text.split())
+        if len(text) < DESCRIPTION_FLOOR:
+            raise ValueError(
+                f"a description says what the setting is, in {DESCRIPTION_FLOOR}+ characters")
+        if len(text) > DESCRIPTION_CEILING:
+            raise ValueError(f"a description is one line: {DESCRIPTION_CEILING} characters at "
+                             "most; what changing it does goes in `consequence`")
+        return text
+
+    @model_validator(mode="after")
+    def _drawn(self) -> "Setting":
+        if self.control is None:
+            object.__setattr__(self, "control", DRAWN_AS[self.kind])
+        elif self.control not in SUITS[self.kind]:
+            raise ValueError(
+                f"control {self.control.value!r} cannot draw a {self.kind.value} setting")
+        return self
 
     @model_validator(mode="after")
     def _coherent(self) -> "Setting":
@@ -279,17 +360,22 @@ class Setting(BaseModel):
         *,
         options: list[tuple[str, str]],
         designed: dict[str, str] | None = None,
+        described: dict[str, str] | None = None,
         **fields: Any,
     ) -> "Setting":
-        """`designed` maps an option's value to why it is not built yet."""
+        """`designed` maps an option's value to why it is not built yet; `described` to the line
+        under its name."""
         designed = designed or {}
-        unknown = set(designed) - {v for v, _ in options}
+        described = described or {}
+        unknown = (set(designed) | set(described)) - {v for v, _ in options}
         if unknown:
             raise ValueError(f"designed names options that do not exist: {sorted(unknown)}")
         return cls(
             kind=Kind.CHOICE,
             options=tuple(
-                ChoiceOption(value=v, label=label, designed=designed.get(v)) for v, label in options
+                ChoiceOption(value=v, label=label, description=described.get(v),
+                             designed=designed.get(v))
+                for v, label in options
             ),
             **fields,
         )

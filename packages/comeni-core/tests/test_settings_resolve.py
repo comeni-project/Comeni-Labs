@@ -6,10 +6,10 @@ from comeni_core.settings.resolve import SETTINGS_KEY_ENV, Source, resolve
 
 HELP = "How the build walks you through its steps, one at a time or all at once."
 PACING = Setting.choice(
-    key="building.pacing", label="Pacing", help=HELP,
+    key="building.pacing", label="Pacing", description=HELP,
     options=[("together", "Together"), ("ask", "Ask")], default="ask", env="COMENI_BUILD_PACING",
 )
-KEY = Setting.secret(key="models.key", label="Key", help=HELP, env="COMENI_AI_API_KEY")
+KEY = Setting.secret(key="models.key", label="Key", description=HELP, env="COMENI_AI_API_KEY")
 
 
 def test_nothing_set_is_the_default():
@@ -53,7 +53,7 @@ def test_designed_says_designed_even_when_env_is_set():
 
 def test_read_only_here_still_shows_the_pinned_value():
     lost = Setting.readonly(
-        key="running.lost_after", label="Lost after", help=HELP, default=30,
+        key="running.lost_after", label="Lost after", description=HELP, default=30,
         env="WIENER_LOST_AFTER_MS", unavailable=ReadOnlyHere(why="Wiener reads its own .env"),
     )
     assert resolve(lost, {}, {}).reason == lost.unavailable

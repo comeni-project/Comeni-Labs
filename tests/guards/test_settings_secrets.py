@@ -6,16 +6,23 @@ resolved value: one line, and the most likely way a key would reach a browser.
 """
 
 from comeni_core.settings import Catalogue, Installation, Section, Setting
+from comeni_core.settings.sections import Page
 from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
 from mendel_agent.main import create_app
 from mendel_api.services.installation import installation
 from mendel_api.services.settings_codec import FernetCodec
 
+PAGE = Page(key="p", title="P", lede="A test page.", icon="x", tone="ink", order=1)
+"""The one page these sections are drawn under."""
+
 PLAIN = "sk-guard-0123456789"
 HELP = "The key a provider asks for. Stored sealed, and shown only as its last four."
-KEY = Setting.secret(key="models.key", label="Key", help=HELP)
-CATALOGUE = Catalogue(sections=(Section(key="models", title="Models", order=1, settings=(KEY,)),))
+KEY = Setting.secret(key="models.key", label="Key", description=HELP)
+CATALOGUE = Catalogue(
+    pages=(PAGE,),
+    sections=(Section(page="p", key="models", title="Models", order=1, settings=(KEY,)),),
+)
 
 
 class MemoryStore:

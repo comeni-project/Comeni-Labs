@@ -44,6 +44,9 @@ model {
   comeni.wiener.worker -[runs]-> comeni.app.wiener_api.live_stream
   comeni.wiener.worker -[runs]-> comeni.app.wiener_api.persistence
   comeni.wiener.worker -[runs]-> comeni.app.wiener_api.retention
+  comeni.wiener.worker -[runs]-> comeni.app.wiener_api.runs
   comeni.wiener.worker -[runs]-> comeni.app.wiener_api.settings
+  comeni.wiener.worker -[runs]-> comeni.lib.comeni_core.diagnostics
   comeni.wiener.worker -[runs]-> comeni.lib.wiener_core.policy
+  comeni.wiener.worker -[runs]-> comeni.lib.wiener_core.state
 }

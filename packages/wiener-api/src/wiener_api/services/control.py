@@ -46,6 +46,16 @@ async def forget(redis) -> None:
         await redis.delete(_presence_key(host()))
 
 
+async def present_hosts() -> set[str] | None:
+    """Every worker that is here, by host, or `None` when Redis cannot say."""
+    try:
+        keys = await (await jobs.pool()).keys(_presence_key("*"))
+    except Exception:  # noqa: BLE001 — "cannot say" is an answer the caller acts on
+        return None
+    names = (k.decode() if isinstance(k, bytes) else k for k in keys)
+    return {name.removeprefix(_presence_key("")) for name in names}
+
+
 async def someone_present() -> str | None:
     """A worker that is here, any of them, or `None`: every worker on this host holds its
     Docker socket, so any can stop a run's containers."""

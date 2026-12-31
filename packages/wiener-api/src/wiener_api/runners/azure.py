@@ -43,6 +43,8 @@ class AzureBatchConfig(BaseModel):
     prefix: str = Field(default="comeni", pattern=r"^[A-Za-z0-9!_.*'()/-]{1,200}$")
     """The folder in the container Comeni may use. Never empty: Nextflow refuses a work directory
     at a container's root."""
+    at_once: int | None = Field(default=None, ge=1, le=100)
+    """How many of this place's runs launch or run at once; `None` for no limit."""
 
     @field_validator("container")
     @classmethod
@@ -55,7 +57,7 @@ class AzureBatchConfig(BaseModel):
 class AzureBatchRunner(BatchRunner):
     kind: ClassVar[str] = "azurebatch"
     kind_label: ClassVar[str] = "Azure Batch"
-    says: ClassVar[str] = "Steps on Batch pools; files via Blob"
+    says: ClassVar[str] = "Run on Microsoft's cloud. Files are copied there for each run."
     reads: ClassVar[frozenset[str]] = frozenset({"azure"})
 
     def __init__(self, config: AzureBatchConfig, store: ObjectStore | None = None,

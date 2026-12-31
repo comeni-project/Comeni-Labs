@@ -46,7 +46,7 @@
   "runners": [
     {
       "kind": "local",
-      "label": "This machine",
+      "label": "This computer",
       "says": "",
       "remote": false,
       "fields": []
@@ -54,7 +54,7 @@
     {
       "kind": "awsbatch",
       "label": "AWS Batch",
-      "says": "Steps on Batch; files via S3",
+      "says": "Run on Amazon's cloud. Files are copied there for each run.",
       "remote": true,
       "fields": [
         "region",
@@ -63,13 +63,14 @@
         "prefix",
         "cli_path",
         "access_key_id",
-        "secret_access_key"
+        "secret_access_key",
+        "at_once"
       ]
     },
     {
       "kind": "azurebatch",
       "label": "Azure Batch",
-      "says": "Steps on Batch pools; files via Blob",
+      "says": "Run on Microsoft's cloud. Files are copied there for each run.",
       "remote": true,
       "fields": [
         "location",
@@ -78,13 +79,14 @@
         "storage_account",
         "storage_account_key",
         "container",
-        "prefix"
+        "prefix",
+        "at_once"
       ]
     },
     {
       "kind": "ssh",
       "label": "Cluster over SSH",
-      "says": "Slurm, PBS, LSF, SGE, or one server",
+      "says": "Run on a university or lab cluster you can log into.",
       "remote": true,
       "fields": [
         "host",
@@ -97,7 +99,8 @@
         "scheduler",
         "queue",
         "shared_here",
-        "shared_there"
+        "shared_there",
+        "at_once"
       ]
     }
   ],

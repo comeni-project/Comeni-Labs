@@ -3142,6 +3142,8 @@ export interface components {
             value: string;
             /** Label */
             label: string;
+            /** Description */
+            description?: string | null;
             /** Designed */
             designed?: string | null;
         };
@@ -3338,6 +3340,13 @@ export interface components {
             /** Whole */
             whole?: string[];
         };
+        /**
+         * Control
+         * @description How the page draws a setting (#695). One component per control in one frontend registry,
+         *     so the page never asks which setting it is drawing.
+         * @enum {string}
+         */
+        Control: "segmented" | "cards" | "previews" | "sentence" | "timeline" | "toggle" | "text" | "number" | "secret" | "model" | "report" | "collection" | "connections" | "runners" | "sources" | "release";
         /** CorrectAuthoringFact */
         CorrectAuthoringFact: {
             /** Value */
@@ -4631,12 +4640,16 @@ export interface components {
             cpus: number;
             /** Load */
             load: number;
+            /** Busy */
+            busy: number;
             /** Memory Gb */
             memory_gb: number;
             /** Memory Free Gb */
             memory_free_gb: number;
             /** Disk Free Gb */
             disk_free_gb: number;
+            /** Disk Gb */
+            disk_gb: number;
         };
         /**
          * Measured
@@ -4754,6 +4767,8 @@ export interface components {
         };
         /** Menu */
         Menu: {
+            /** Pages */
+            pages: components["schemas"]["Page"][];
             /** Sections */
             sections: components["schemas"]["MenuSection"][];
         };
@@ -4775,6 +4790,8 @@ export interface components {
              * @enum {string}
              */
             served_by: "mendel" | "wiener";
+            /** Page */
+            page: string;
             /** Entries */
             entries: components["schemas"]["Entry"][];
         };
@@ -5023,6 +5040,16 @@ export interface components {
             by: "person" | "model";
         };
         /**
+         * Offer
+         * @description A value the server suggests writing, with what to call it (#701): *Stop updating* writes
+         *     the release in use.
+         */
+        Offer: {
+            /** Label */
+            label: string;
+            value: components["schemas"]["JsonValue"];
+        };
+        /**
          * OfferContext
          * @description What the frame was drawn against, so a stale frame is recognisable.
          */
@@ -5115,6 +5142,35 @@ export interface components {
             fingerprint: string;
             /** Files */
             files: string[];
+        };
+        /**
+         * Page
+         * @description A part of the Settings page (#696): what the side menu lists and a heading names. Sections
+         *     from either server are drawn under the page they name, in the pages' order.
+         */
+        Page: {
+            /** Key */
+            key: string;
+            /** Title */
+            title: string;
+            /** Lede */
+            lede: string;
+            /** Icon */
+            icon: string;
+            /**
+             * Tone
+             * @enum {string}
+             */
+            tone: "ai" | "done" | "measured" | "now" | "regions" | "ink";
+            /** Order */
+            order: number;
+            /** Tile */
+            tile?: string | null;
+            /**
+             * Tile Label
+             * @default
+             */
+            tile_label: string;
         };
         /**
          * ParamOverride
@@ -6176,9 +6232,14 @@ export interface components {
             key: string;
             /** Label */
             label: string;
-            /** Help */
-            help: string;
+            /** Description */
+            description: string;
+            /** Consequence */
+            consequence?: string | null;
             kind: components["schemas"]["Kind"];
+            control?: components["schemas"]["Control"] | null;
+            /** Group */
+            group?: string | null;
             default?: components["schemas"]["JsonValue"];
             /** Env */
             env?: string | null;
@@ -6347,6 +6408,10 @@ export interface components {
             set?: boolean | null;
             /** Last4 */
             last4?: string | null;
+            /** Note */
+            note?: string | null;
+            /** Offers */
+            offers?: components["schemas"]["Offer"][];
             /**
              * Checks
              * @default false

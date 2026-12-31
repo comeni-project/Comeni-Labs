@@ -67,10 +67,13 @@ def _why(refused: ValidationError) -> str:
     return f"{where}: {first['msg']}"
 
 
-def configured(records: list[dict] | None) -> Configured:
+def configured(records: list[dict] | None, here_at_once: int | None = None) -> Configured:
     """Runners from `running.runners` records, as `Installation.get` returns them: secrets
-    already opened as `SecretStr`, or `None` when they cannot be."""
-    runners: dict[str, Runner] = {LOCAL: LocalRunner()}
+    already opened as `SecretStr`, or `None` when they cannot be. `here_at_once` is this
+    computer's limit of runs at once, from its own setting."""
+    here = LocalRunner()
+    here.at_once = here_at_once
+    runners: dict[str, Runner] = {LOCAL: here}
     problems: dict[str, list[Problem]] = {}
     for record in records or []:
         if not record:
@@ -83,10 +86,12 @@ def configured(records: list[dict] | None) -> Configured:
         given = {k: v for k, v in record.items()
                  if k in kind.config.model_fields and v not in (None, "")}
         try:
-            runner = kind.runner(kind.config.model_validate(given))
+            config = kind.config.model_validate(given)
+            runner = kind.runner(config)
         except ValidationError as refused:
             problems[name] = [Problem(_why(refused))]
             continue
+        runner.at_once = getattr(config, "at_once", None)
         if runner.name == LOCAL or runner.name in runners:
             problems[name] = [Problem(f"the name {runner.name!r} is already taken")]
             continue
@@ -100,7 +105,9 @@ def of_installation() -> Configured:
 
     from wiener_api.services.installation import installation
 
-    return configured(installation().get(catalogue.RUNNERS))
+    chosen = str(installation().get(catalogue.AT_ONCE_HERE))
+    return configured(installation().get(catalogue.RUNNERS),
+                      here_at_once=int(chosen) if chosen.isdigit() else None)
 
 
 __all__ = ["KINDS", "LOCAL", "Configured", "Problem", "Runner", "configured", "of_installation",

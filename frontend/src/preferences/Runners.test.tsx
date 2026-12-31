@@ -9,7 +9,7 @@ const calls = vi.hoisted(() => ({ posted: [] as [string, unknown][] }));
 vi.mock("../wiener/api/client", () => ({
   get: vi.fn(async () => ({
     default: "local", runners: [
-      { name: "local", label: "This machine", kind: "local", kind_label: "This machine", detail: "", how_it_runs: "Every step runs here.", remote: false, destination: "", summary: "20 cores", problems: [] },
+      { name: "local", label: "This computer", kind: "local", kind_label: "This computer", detail: "", how_it_runs: "Every step runs here.", remote: false, destination: "", summary: "20 cores", problems: [] },
       { name: "lab-aws", label: "Lab AWS", kind: "awsbatch", kind_label: "AWS Batch", detail: "AWS Batch", how_it_runs: "Nextflow runs here; each step runs on AWS Batch (eu-west-1 · queue q).", remote: true, destination: "s3://b/comeni/",
         summary: "eu-west-1 · queue q", checked_at: new Date(Date.now() - 120000).toISOString(), problems: [] },
       { name: "lab-hpc", label: "Lab HPC", kind: "ssh", kind_label: "Cluster over SSH", detail: "Slurm", how_it_runs: "Nextflow runs on ana@login and submits each step (Slurm).", remote: true, destination: "h:/scratch", summary: "ana@h · Slurm",
@@ -29,32 +29,32 @@ import { COMMON, Runners } from "./Runners";
 
 const KINDS = recorded.runners;
 
-const text = (key: string, label: string, help = `${label} help text here.`) => ({ key: `runner.${key}`, label, help, kind: "text" });
+const text = (key: string, label: string, description = `${label} description here.`) => ({ key: `runner.${key}`, label, description, kind: "text" });
 const FIELDS = [
   text("name", "Name"), text("label", "Label"),
-  { key: "runner.kind", label: "Kind", help: "Which service runs the steps.", kind: "choice", default: "awsbatch",
+  { key: "runner.kind", label: "Kind", description: "Which service runs the steps.", kind: "choice", default: "awsbatch",
     options: [{ value: "awsbatch", label: "AWS Batch" }, { value: "azurebatch", label: "Azure Batch" }, { value: "ssh", label: "SSH" }] },
   text("region", "Region", "AWS: the region, e.g. eu-west-1."), text("queue", "Job queue"), text("bucket", "Bucket"),
   text("prefix", "Prefix"), text("cli_path", "AWS CLI path"), text("access_key_id", "Access key id"),
-  { key: "runner.secret_access_key", label: "Secret access key", help: "AWS: stored sealed.", kind: "secret" },
+  { key: "runner.secret_access_key", label: "Secret access key", description: "AWS: stored sealed.", kind: "secret" },
   text("location", "Location"), text("batch_account", "Batch account"),
-  { key: "runner.batch_account_key", label: "Batch account key", help: "Azure: stored sealed.", kind: "secret" },
+  { key: "runner.batch_account_key", label: "Batch account key", description: "Azure: stored sealed.", kind: "secret" },
   text("storage_account", "Storage account"),
-  { key: "runner.storage_account_key", label: "Storage account key", help: "Azure: stored sealed.", kind: "secret" },
+  { key: "runner.storage_account_key", label: "Storage account key", description: "Azure: stored sealed.", kind: "secret" },
   text("container", "Container"), text("host", "Host"),
-  { key: "runner.port", label: "Port", help: "SSH: the port sshd listens on.", kind: "number", default: 22 },
+  { key: "runner.port", label: "Port", description: "SSH: the port sshd listens on.", kind: "number", default: 22 },
   text("user", "User"), text("host_key", "Host key"),
-  { key: "runner.private_key", label: "Private key", help: "SSH: stored sealed; never touches disk.", kind: "secret" },
+  { key: "runner.private_key", label: "Private key", description: "SSH: stored sealed; never touches disk.", kind: "secret" },
   text("remote_root", "Folder on the host"),
-  { key: "runner.scheduler", label: "Scheduler", help: "SSH: what runs each step there.", kind: "choice", default: "slurm",
+  { key: "runner.scheduler", label: "Scheduler", description: "SSH: what runs each step there.", kind: "choice", default: "slurm",
     options: [{ value: "slurm", label: "Slurm" }, { value: "local", label: "None" }] },
   text("shared_here", "Shared folder here"), text("shared_there", "Same folder on the cluster"),
 ];
 const STORED = [{ name: "lab-aws", label: "Lab AWS", kind: "awsbatch", region: "eu-west-1", queue: "q", bucket: "b",
                   prefix: "comeni", cli_path: "/aws", access_key_id: "AKIA", secret_access_key: { set: true, last4: "EKEY" } }];
 
-function shown(onWrite = vi.fn()) {
-  const entry = { setting: { key: "running.runners", fields: FIELDS }, shown: { value: STORED } } as never;
+function shown(onWrite = vi.fn(), stored: unknown[] = STORED) {
+  const entry = { setting: { key: "running.runners", fields: FIELDS }, shown: { value: stored } } as never;
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
     <Runners entry={entry} onWrite={onWrite} />
   </QueryClientProvider>);
@@ -77,9 +77,33 @@ it("lists each place with its last check, what it found, and one that cannot be 
   expect(screen.getByRole("listitem", { name: "lab-azure, cannot be used" })).toHaveTextContent("batch_account_key: Field required");
 });
 
+it("keeps the kinds of place out of the way until you add one, then offers each (issue 699)", async () => {
+  shown();
+  const add = await screen.findByRole("button", { name: "Add a place to run" });
+  expect(screen.queryByRole("button", { name: "Set up AWS Batch" })).toBeNull();
+  fireEvent.click(add);
+  for (const label of ["AWS Batch", "Azure Batch", "Cluster over SSH"]) {
+    expect(screen.getByRole("button", { name: `Set up ${label}` })).toBeTruthy();
+  }
+  fireEvent.click(screen.getByRole("button", { name: "Set up AWS Batch" }));
+  expect(screen.getByLabelText("Region")).toBeTruthy();
+});
+
+it("lets a place that cannot be used be edited or removed", async () => {
+  const onWrite = shown(vi.fn(), [...STORED, { name: "lab-azure", label: "Lab Azure", kind: "azurebatch" }]);
+  const item = await screen.findByRole("listitem", { name: "lab-azure, cannot be used" });
+  expect(within(item).getByRole("button", { name: "Edit lab-azure" })).toBeTruthy();
+  expect(within(item).getByRole("button", { name: "Remove lab-azure" })).toBeTruthy();
+  expect(within(item).queryByText("Fix it")).toBeNull();
+  fireEvent.click(within(item).getByRole("button", { name: "Remove lab-azure" }));
+  const [saved] = onWrite.mock.calls[0] as [Record<string, unknown>[]];
+  expect(saved.map((r) => r.name)).toEqual(["lab-aws"]);
+});
+
 it("a new place shows only its kind's fields, with the private key in a hidden multi-line box", async () => {
   shown();
   fireEvent.click(await screen.findByRole("button", { name: "Add a place to run" }));
+  fireEvent.click(screen.getByRole("button", { name: "Set up AWS Batch" }));
   expect(screen.getByLabelText("Region")).toBeTruthy();
   expect(screen.queryByLabelText("Host")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: /Cluster over SSH/ }));
@@ -94,6 +118,7 @@ it("a new place shows only its kind's fields, with the private key in a hidden m
 it("shows each kind's own fields, as Wiener serves them", async () => {
   shown();
   fireEvent.click(await screen.findByRole("button", { name: "Add a place to run" }));
+  fireEvent.click(screen.getByRole("button", { name: "Set up AWS Batch" }));
   const kinds = KINDS.filter((k) => k.fields.length);
   expect(kinds.length).toBeGreaterThan(0);
   for (const kind of kinds) {
@@ -108,7 +133,7 @@ it("shows each kind's own fields, as Wiener serves them", async () => {
 it("checks before saving with what was typed, and saves the whole list with stored secrets kept", async () => {
   const onWrite = shown();
   fireEvent.click(await screen.findByRole("button", { name: "Add a place to run" }));
-  fireEvent.click(screen.getByRole("button", { name: /Cluster over SSH/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Set up Cluster over SSH" }));
   fireEvent.change(screen.getByLabelText("Name"), { target: { value: "lab-hpc2" } });
   fireEvent.change(screen.getByLabelText("Host"), { target: { value: "login.example.org" } });
   fireEvent.change(screen.getByLabelText("Private key"), { target: { value: "KEY" } });

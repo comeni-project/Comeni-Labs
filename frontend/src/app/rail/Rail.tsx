@@ -1,6 +1,7 @@
 import { Link, NavLink, useLocation } from "react-router";
 
 import { DOCS_URL } from "../address";
+import { Lens, Wordmark } from "../brand/Logo";
 import { Jump } from "../Jump";
 import { painted, useTheme } from "../useTheme";
 import { Icon, type IconName } from "./icons";
@@ -49,6 +50,11 @@ export function Rail() {
          className={`flex flex-col shrink-0 h-dvh overflow-y-auto overflow-x-hidden bg-surface border-r border-line box-border
                      transition-[flex-basis,width] duration-200 ${mini ? "w-[60px] px-2 py-3" : "w-[244px] px-[10px] py-3"}
                      ${rail.overlay ? "fixed inset-y-0 left-0 z-40 shadow-e3" : ""}`}>
+      {/* The logo heads every page from here, so no page places its own; collapsed, the lens. */}
+      <Link to="/" aria-label="Comeni Labs home"
+            className={`flex items-center no-underline rounded-control mb-3 ${mini ? "w-10 h-10 mx-auto justify-center" : "px-[10px] pt-[6px] pb-[2px]"}`}>
+        {mini ? <Lens size={26} /> : <Wordmark suffix="labs" height={22} />}
+      </Link>
       <ul aria-label="Places" className="list-none m-0 p-0 flex flex-col gap-[2px]">
         <Place to="/" icon="home" label="Home" mini={mini} end
                inside={location.pathname.startsWith("/a/")} />

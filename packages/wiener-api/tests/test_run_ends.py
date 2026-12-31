@@ -186,6 +186,21 @@ def test_a_launch_cut_off_by_a_restart_ends_and_is_not_repeated(ready, client, s
     assert launcher.end_interrupted() == 0
 
 
+def test_a_restart_ends_only_the_launches_this_worker_claimed(ready, client, monkeypatch):
+    """The run queue in Postgres, goal 4: the claiming worker is written at the claim, so one
+    worker's restart leaves another worker's launch alone. Before, a launch had no host until
+    its process started, and whichever worker restarted ended it."""
+    from wiener_api.services import control
+
+    monkeypatch.setattr(control, "host", lambda: "worker-a")
+    assert launcher._claim(ready.id) is not None
+    monkeypatch.setattr(control, "host", lambda: "worker-b")
+    assert launcher.end_interrupted() == 0
+    assert _shown(client, ready.id)[0] == "launching"
+    monkeypatch.setattr(control, "host", lambda: "worker-a")
+    assert launcher.end_interrupted() == 1, "its own worker, restarted, ends it"
+
+
 def test_a_run_waiting_its_turn_is_not_taken_for_one_cut_off(ready, client):
     assert launcher.end_interrupted() == 0
     assert launcher.launch(ready.id)

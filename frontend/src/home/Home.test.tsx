@@ -23,25 +23,40 @@ const ISOLATES = {
   data: { samples: 3, checks: 2, scan: "done", folders: 1 },
 };
 const RUNNING = {
-  id: "cccc3333", phase: "running", executor: "local", name: null, submitted_by: "operator",
+  id: "cccc3333", phase: "running", executor: "local", runner: "local", name: null, submitted_by: "operator",
   submitted_at: "2026-11-16T09:00:00Z", ended_at: null,
   tasks_done: 14, tasks_seen: 24, run_identity: DIGEST,
 };
 
+const NODES = [
+  { id: "fastp", process: "fastp", done: 24, total: 24, running: 0, failed: 0, attempts: 24 },
+  { id: "star", process: "STAR", done: 10, total: 24, running: 4, failed: 0, attempts: 14 },
+  { id: "fc", process: "featureCounts", done: 0, total: 0, running: 0, failed: 0, attempts: 0 },
+  { id: "mqc", process: "MultiQC", done: 0, total: 0, running: 0, failed: 0, attempts: 0 },
+];
+const HERE = { name: "local", label: "This computer", kind: "local", kind_label: "", detail: "20 cores", how_it_runs: "",
+               remote: false, destination: "", summary: "", problems: [] };
+
 function at({ drafts = [COUNTS, ISOLATES] as unknown[], runs = [RUNNING] as unknown[], model = true,
-              wiener = true, posted = vi.fn() } = {}) {
+              wiener = true, posted = vi.fn(), sent = vi.fn(), worker = true as boolean | null } = {}) {
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     if (url.endsWith("/pipeline/drafts") && init?.method === "POST") {
       posted(JSON.parse(String(init.body)));
       return { ok: true, status: 201, json: async () => ({ id: "new1" }) };
     }
+    if (init?.method === "PUT" || init?.method === "DELETE") {
+      sent(init.method, url);
+      return { ok: true, status: 204, json: async () => ({}) };
+    }
+    if (url.endsWith("/graph") && wiener) return { ok: true, status: 200, json: async () => ({ nodes: NODES }) };
+    if (url.endsWith("/api/wiener/runners") && wiener) return { ok: true, status: 200, json: async () => ({ runners: [HERE], worker }) };
     if (url.endsWith("/health/ai")) return new Promise(() => {});
     if (url.includes("/api/runs") && !wiener) throw new TypeError("unreachable");
     const body = url.endsWith("/settings/ai") ? { configured: model }
       : url.includes("/pipeline/drafts") ? { drafts, total: drafts.length }
       : url.includes("/api/runs") ? { runs, total: runs.length }
       : url.endsWith("/data/machine")
-        ? { cpus: 12, load: 10, memory_gb: 64, memory_free_gb: 33, disk_free_gb: 212 }
+        ? { cpus: 12, load: 10, busy: 10, memory_gb: 64, memory_free_gb: 33, disk_free_gb: 212, disk_gb: 500 }
       : url.includes("/data/tree") ? { path: null, files: 0, folders: [] }
       : url.includes("/api/data/") ? { folders: [], samples: [], references: [], checks: [], files: 0,
                                        scan: { state: "idle" }, rule: {}, fixes: [], kinds: [],
@@ -61,83 +76,194 @@ function at({ drafts = [COUNTS, ISOLATES] as unknown[], runs = [RUNNING] as unkn
 
 afterEach(() => vi.unstubAllGlobals());
 
-describe("Welcome", () => {
-  it("no drafts renders Welcome without a rail", async () => {
+describe("Welcome (issue 702, board WelcomeC)", () => {
+  const box = () => screen.getByRole("textbox", { name: "What do you want to find out?" }) as HTMLInputElement;
+  const start = () => screen.getByRole("button", { name: "Start building" }) as HTMLButtonElement;
+
+  it("puts the question first, under the comeni/labs logo, with Settings, theme and Help and no rail", async () => {
     at({ drafts: [], runs: [] });
-    expect(await screen.findByText("Omnes omnia omnino")).toBeTruthy();
-    expect(screen.getByRole("textbox", { name: "What do you want to find out?" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "What do you want to find out?" })).toBeTruthy();
+    expect(screen.getByRole("img", { name: "comeni/labs" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Settings" }).getAttribute("href")).toBe("/settings");
+    expect(screen.getByRole("button", { name: "Light or dark theme" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Help" })).toBeTruthy();
     expect(screen.queryByRole("navigation", { name: "Comeni" })).toBeNull();
-    for (const starter of ["Gene counts from RNA-seq", "Assemble and check bacterial isolates",
-      "Variants against a reference", "Species in a metagenome"]) {
-      expect(screen.getByRole("button", { name: starter })).toBeTruthy();
-    }
   });
 
-  it("add a folder creates a draft and opens its data", async () => {
+  it("waits while the box is empty and starts once there is a question", async () => {
+    at({ drafts: [], runs: [] });
+    await screen.findByRole("heading", { level: 1 });
+    expect(start().disabled).toBe(true);
+    fireEvent.change(box(), { target: { value: "Is my isolate contaminated?" } });
+    expect(start().disabled).toBe(false);
+  });
+
+  it("keeps the examples folded until asked, and Use this question fills the box", async () => {
+    at({ drafts: [], runs: [] });
+    const toggle = await screen.findByRole("button", { name: "Not sure what to ask? See examples" });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByRole("button", { name: /Use this question/ })).toBeNull();
+    fireEvent.click(toggle);
+    const uses = screen.getAllByRole("button", { name: /Use this question/ });
+    expect(uses.length).toBeGreaterThan(1);
+    fireEvent.click(uses[0]);
+    expect(box().value).toMatch(/\?$/);
+    expect(screen.queryByRole("button", { name: /Use this question/ })).toBeNull();
+  });
+
+  it("choosing a data folder creates an analysis and opens its data", async () => {
     const posted = vi.fn();
     const router = at({ drafts: [], runs: [], posted });
-    fireEvent.click(await screen.findByRole("button", { name: "Add a folder" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Data folder/ }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/a/new1/data"));
     expect(posted).toHaveBeenCalledOnce();
   });
 
-  it("build by hand opens an empty analysis's Build", async () => {
+  it("building step by step opens an empty analysis's Build", async () => {
     const router = at({ drafts: [], runs: [] });
-    fireEvent.click(await screen.findByRole("button", { name: "Build by hand" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Build a pipeline step by step" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/a/new1/build"));
   });
 
-  it("a starter fills the question rather than starting at once", async () => {
-    at({ drafts: [], runs: [] });
-    fireEvent.click(await screen.findByRole("button", { name: "Species in a metagenome" }));
-    expect((screen.getByRole("textbox", { name: "What do you want to find out?" }) as HTMLInputElement)
-      .value).toBe("Species in a metagenome");
+  it("without a model it says so, links to Settings, and a folder still starts", async () => {
+    at({ drafts: [], runs: [], model: false });
+    const setUp = await screen.findByRole("link", { name: "set one up" });
+    expect(setUp.getAttribute("href")).toBe("/settings#models");
+    fireEvent.change(box(), { target: { value: "Which genes change?" } });
+    expect(start().disabled).toBe(true);
+    expect((screen.getByRole("button", { name: /Data folder/ }) as HTMLButtonElement).disabled).toBe(false);
   });
 
-  it("without a model the question says why it waits, and a folder still starts", async () => {
-    at({ drafts: [], runs: [], model: false });
-    expect(await screen.findByText(/Set up a model/)).toBeTruthy();
-    expect((screen.getByRole("button", { name: "Start" }) as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByRole("button", { name: "Add a folder" }) as HTMLButtonElement).disabled).toBe(false);
+  it("draws a quiet pipeline behind the box, hidden from screen readers, that follows the example", async () => {
+    at({ drafts: [], runs: [] });
+    await screen.findByRole("heading", { level: 1 });
+    const drawing = document.querySelector("[data-backdrop]");
+    expect(drawing).toBeTruthy();
+    expect(drawing!.getAttribute("aria-hidden")).toBe("true");
+    expect(drawing!.textContent).toMatch(/STAR|featureCounts/);
   });
 });
 
-describe("Home", () => {
-  it("an analysis card shows the data, build and run strip from data_summary", async () => {
+describe("Home (mix H)", () => {
+  const analyses = () => screen.findByRole("region", { name: "Analyses" });
+  const row = (name: RegExp | string) => screen.getByRole("button", { name });
+
+  it("the bar starts a new analysis", async () => {
     at();
-    const analyses = await screen.findByRole("region", { name: "Analyses" });
-    const card = within(analyses).getByRole("link", { name: /E\. coli isolate assembly QC/ });
-    expect(within(card).getByText("3 samples · 2 to check")).toBeTruthy();
-    const strip = within(card).getByRole("list", { name: "Data, Build, Run" });
-    expect(within(strip).getAllByRole("listitem").map((li) => li.getAttribute("aria-label")))
-      .toEqual(["Data: needs a look", "Build: needs a look", "Run: not yet"]);
-    const counts = within(analyses).getByRole("link", { name: /Liver RNA-seq counts/ });
-    expect(within(counts).getByRole("listitem", { name: "Run: running" })).toBeTruthy();
+    const bar = await screen.findByRole("textbox", { name: "What do you want to find out?" });
+    expect(bar.getAttribute("placeholder")).toBe("Start a new analysis: what do you want to find out?");
   });
 
-  it("puts running now, then needs you, then the analyses", async () => {
+  it("a row shows its data and one bar with where it stands, in steps", async () => {
     at();
-    const running = await screen.findByRole("region", { name: "Running now" });
-    expect(within(running).getByText(/14 of 24 tasks/)).toBeTruthy();
-    const needs = screen.getByRole("region", { name: "Needs you" });
+    await analyses();
+    expect(within(row("E. coli isolate assembly QC")).getByText("3 samples · 2 to check")).toBeTruthy();
+    expect(within(row("E. coli isolate assembly QC")).getByText("2 choices to review")).toBeTruthy();
+    expect(await within(row("Liver RNA-seq counts")).findByText("STAR · 1 of 4 steps done")).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/\btasks?\b|\bjobs?\b/);
+  });
+
+  it("every place is in the strip, and its card opens on click with this computer's numbers", async () => {
+    at();
+    const strip = await screen.findByRole("group", { name: "Places to run" });
+    const here = await within(strip).findByRole("button", { name: /This computer/ });
+    expect(here.textContent).toContain("1 run");
+    fireEvent.click(here);
+    const card = await screen.findByRole("dialog", { name: "This computer" });
+    expect(await within(card).findByText("10 of 12 cores")).toBeTruthy();
+    expect(within(card).getByText("31 of 64 GB")).toBeTruthy();
+    expect(within(card).getByText("212 GB free")).toBeTruthy();
+    expect(within(card).getByRole("link", { name: "Watch" })).toBeTruthy();
+    fireEvent.keyDown(window, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "This computer" })).toBeNull());
+  });
+
+  it("needs you names each analysis's reasons", async () => {
+    at();
+    const needs = await screen.findByRole("region", { name: "Needs you" });
     expect(within(needs).getByText("E. coli isolate assembly QC")).toBeTruthy();
-    expect(within(needs).getByText(/2 to check in Data/)).toBeTruthy();
-    const analyses = screen.getByRole("region", { name: "Analyses" });
-    expect(running.compareDocumentPosition(needs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(needs.compareDocumentPosition(analyses) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(within(analyses).getByRole("button", { name: "+ New analysis" })).toBeTruthy();
+    expect(within(needs).getByText("2 to check in Data · 2 choices to review in Build")).toBeTruthy();
   });
 
-  it("running now and needs you are absent when empty", async () => {
+  it("on a quiet day needs you says so and the other blocks shrink to a line", async () => {
     at({ drafts: [COUNTS], runs: [] });
-    await screen.findByRole("region", { name: "Analyses" });
-    expect(screen.queryByRole("region", { name: "Running now" })).toBeNull();
-    expect(screen.queryByRole("region", { name: "Needs you" })).toBeNull();
+    expect(await screen.findByText("Nothing needs you")).toBeTruthy();
+    expect(within(screen.getByRole("region", { name: "New results" })).getByText("None this week")).toBeTruthy();
+    expect(within(screen.getByRole("region", { name: "Updates" })).getByText("Up to date")).toBeTruthy();
+  });
+
+  it("selecting a row shows it in the right column, and Esc brings the overview back", async () => {
+    at();
+    await analyses();
+    fireEvent.click(row("E. coli isolate assembly QC"));
+    expect(await screen.findByRole("complementary", { name: "E. coli isolate assembly QC, selected" })).toBeTruthy();
+    expect(screen.getByText("This pipeline has not been kept yet. Open it in Build to see it.")).toBeTruthy();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(await screen.findByRole("complementary", { name: "Overview" })).toBeTruthy();
+  });
+
+  it("clicking anywhere but a row or the preview clears the selection", async () => {
+    at();
+    await analyses();
+    fireEvent.click(row("E. coli isolate assembly QC"));
+    const preview = await screen.findByRole("complementary", { name: "E. coli isolate assembly QC, selected" });
+    fireEvent.mouseDown(preview);
+    expect(screen.getByRole("complementary", { name: "E. coli isolate assembly QC, selected" })).toBeTruthy();
+    fireEvent.mouseDown(screen.getByRole("heading", { level: 2, name: "Analyses" }));
+    expect(await screen.findByRole("complementary", { name: "Overview" })).toBeTruthy();
+  });
+
+  it("right-click opens the row's menu, and an empty name is refused without sending anything", async () => {
+    const sent = vi.fn();
+    at({ sent });
+    await analyses();
+    fireEvent.contextMenu(row("Liver RNA-seq counts"));
+    const menu = screen.getByRole("menu", { name: "Liver RNA-seq counts menu" });
+    expect(within(menu).getAllByRole("menuitem").map((b) => b.textContent))
+      .toEqual(["OpenEnter", "Open in Build", "Run again", "RenameF2", "Pin", "Download…", "Delete…"]);
+    fireEvent.click(within(menu).getByRole("menuitem", { name: /Rename/ }));
+    const field = screen.getByRole("textbox", { name: "New name" });
+    fireEvent.change(field, { target: { value: "  " } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    expect(screen.getByText("A name is needed.")).toBeTruthy();
+    expect(sent).not.toHaveBeenCalled();
+  });
+
+  it("delete asks first, then deletes the analysis", async () => {
+    const sent = vi.fn();
+    at({ sent });
+    await analyses();
+    fireEvent.click(screen.getByRole("button", { name: "E. coli isolate assembly QC menu" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Delete…" }));
+    const ask = screen.getByRole("alertdialog", { name: "Delete E. coli isolate assembly QC" });
+    fireEvent.click(within(ask).getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(sent).toHaveBeenCalledWith("DELETE", "/api/pipeline/drafts/bbbb2222"));
+  });
+
+  it("the needs you filter and the search narrow the list", async () => {
+    at();
+    const list = await analyses();
+    fireEvent.click(within(list).getByRole("button", { name: /Needs you/ }));
+    expect(within(list).queryByRole("button", { name: "Liver RNA-seq counts" })).toBeNull();
+    fireEvent.click(within(list).getByRole("button", { name: /^All/ }));
+    fireEvent.change(within(list).getByRole("searchbox"), { target: { value: "liver" } });
+    expect(within(list).queryByRole("button", { name: "E. coli isolate assembly QC" })).toBeNull();
+    expect(within(list).getByRole("button", { name: "Liver RNA-seq counts" })).toBeTruthy();
+  });
+
+  it("a pin puts the analysis in its own group first", async () => {
+    at();
+    await analyses();
+    fireEvent.contextMenu(row("E. coli isolate assembly QC"));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Pin" }));
+    const pinned = screen.getByRole("list", { name: "Pinned" });
+    expect(within(pinned).getByRole("button", { name: "E. coli isolate assembly QC" })).toBeTruthy();
+    localStorage.clear();
   });
 
   it("home never renders a contract id", async () => {
     at();
-    await screen.findByRole("region", { name: "Analyses" });
+    await analyses();
     expect(document.body.textContent).not.toContain("nf-core/quast");
   });
 
@@ -148,35 +274,41 @@ describe("Home", () => {
       .toEqual([expect.stringContaining("Liver RNA-seq counts"), expect.stringContaining("E. coli")]);
   });
 
-  it("this machine shows CPU, memory and disk", async () => {
-    at();
-    const machine = await screen.findByRole("region", { name: "This machine" });
-    await within(machine).findByText("10/12");
-    expect(within(machine).getByText("31 GB of 64 GB")).toBeTruthy();
-    expect(within(machine).getByText("212 GB")).toBeTruthy();
-  });
-
-  it("search narrows the analyses", async () => {
-    at();
-    const analyses = await screen.findByRole("region", { name: "Analyses" });
-    fireEvent.change(within(analyses).getByRole("searchbox"), { target: { value: "liver" } });
-    expect(within(analyses).queryByText("E. coli isolate assembly QC")).toBeNull();
-    expect(within(analyses).getByText("Liver RNA-seq counts")).toBeTruthy();
-  });
-
-  it("still lists the analyses when Wiener is unreachable", async () => {
+  it("still lists the analyses when Wiener is unreachable, and says where runs go is not shown", async () => {
     at({ wiener: false });
-    const analyses = await screen.findByRole("region", { name: "Analyses" });
-    expect(within(analyses).getByRole("link", { name: /Liver RNA-seq counts/ })).toBeTruthy();
-    expect(screen.queryByRole("region", { name: "Running now" })).toBeNull();
+    await analyses();
+    expect(row("Liver RNA-seq counts")).toBeTruthy();
+    expect(await screen.findByText("The run service did not answer, so where runs go is not shown.")).toBeTruthy();
+  });
+});
+
+describe("Home's queue", () => {
+  it("says when runs wait and no worker is there to start them", async () => {
+    at({ runs: [{ ...RUNNING, phase: "queued" }], worker: false });
+    expect(await screen.findByText("No worker is running. Runs wait until one starts.")).toBeTruthy();
+  });
+
+  it("says nothing of workers when one is there, or when Redis cannot say", async () => {
+    at({ runs: [{ ...RUNNING, phase: "queued" }], worker: null });
+    await screen.findByRole("group", { name: "Places to run" });
+    expect(screen.queryByText(/No worker is running/)).toBeNull();
+  });
+
+  it("a waiting run's card says its place in the queue", async () => {
+    at({ runs: [{ ...RUNNING, phase: "queued" }] });
+    fireEvent.click(await screen.findByRole("button", { name: /This computer/ }));
+    const card = await screen.findByRole("dialog", { name: "This computer" });
+    expect(within(card).getByText("Next in the queue")).toBeTruthy();
   });
 });
 
 describe("Home's runs", () => {
-  it("a run that is not an analysis's (a Forge test) is not running now", async () => {
+  it("a Forge test run is counted at its place but never named", async () => {
     at({ runs: [{ ...RUNNING, id: "f1", name: "forge test: nf-core/quast@5.3.0", run_identity: "sha256:" + "f".repeat(64) }] });
-    await screen.findByRole("region", { name: "Analyses" });
-    expect(screen.queryByRole("region", { name: "Running now" })).toBeNull();
+    const here = await screen.findByRole("button", { name: /This computer/ });
+    fireEvent.click(here);
+    const card = await screen.findByRole("dialog", { name: "This computer" });
+    expect(within(card).getByText("A tool test")).toBeTruthy();
     expect(document.body.textContent).not.toContain("nf-core/quast");
   });
 });

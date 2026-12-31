@@ -21,6 +21,7 @@ import yaml
 from comeni_core import registry_manifest as rm
 from comeni_core.artifact.digest import digest_of_directory
 from comeni_core.settings import catalogue
+from comeni_core.settings.installation import Offer
 from mendel_compiler.locate import RELEASE_FILE
 from mendel_forge.releases import Release, ReleaseUnavailable, newest_first
 from mendel_resolver import layers
@@ -243,10 +244,29 @@ def _on_disk() -> list[Release]:
 
 
 def describe() -> str:
-    """What Settings says about following releases."""
+    """What Settings says about the release in use, in short plain sentences (#701)."""
     found = status()
-    said = f"Using {found.using or 'the configured folder'}, following {found.wanted}"
+    if not found.using:
+        said = ["Using the tool folder this install was set up with."]
+    elif found.wanted == LATEST:
+        said = [f"Using {found.using}.", "Newer versions are picked up as they come out."]
+    else:
+        said = [f"Staying on {found.using}."]
     if found.using and found.signature and found.signature != VERIFIED:
-        said += (". Its code is not signed by the registry" if found.signature == UNSIGNED
-                 else f". Its code is not trusted: {found.signature.removeprefix('untrusted: ')}")
-    return f"{said}. {found.problem}" if found.problem else f"{said}."
+        said.append("Its code is not signed by the registry." if found.signature == UNSIGNED
+                    else f"Its code is not trusted: {found.signature.removeprefix('untrusted: ')}.")
+    if found.problem:
+        said.append(found.problem)
+    return " ".join(said)
+
+
+def offers() -> list[Offer]:
+    """The one button the version row offers (#701): stay on the release in use while following
+    the latest, or follow the latest again once pinned. Nothing until a release is in use."""
+    found = status()
+    if not found.using:
+        return []
+    if found.wanted == LATEST:
+        return [Offer(label="Stop updating", value=found.using)]
+    return [Offer(label="Update again", value=LATEST)]
+

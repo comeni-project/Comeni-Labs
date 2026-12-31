@@ -36,14 +36,14 @@ function referenced(): Map<string, string[]> {
   return found;
 }
 
-/** The five movements, plus the two utilities that travel with them.
+/** The six movements, plus the two utilities that travel with them.
  *
  *  Listed rather than discovered, because the point of the list is that adding a sixth is a
- *  design decision — `docs/explanation/visual-identity.md`, Motion. A name that is not here cannot be caught by this guard,
+ *  design decision — `docs/explanation/visual-identity.md`, Motion (the sixth, `travel`, was one: #702). A name that is not here cannot be caught by this guard,
  *  which is the trade: a closed list catches a deleted rule and misses an invented class, and
  *  the invented one is what code review is for.
  */
-const MOVEMENTS = ["settle", "stagger", "grow-x", "flow", "live", "blink", "lift", "tnum"];
+const MOVEMENTS = ["settle", "stagger", "grow-x", "flow", "live", "blink", "lift", "travel", "tnum"];
 
 /** The layout utilities, which fail the same silent way: `className="band"` with no rule is a
  *  one-column grid that looks like a deliberate one-column grid. */
@@ -319,6 +319,20 @@ it("sets the same tokens in every theme", () => {
   expect([...palette("dark").keys()].sort()).toEqual(light);
   expect([...palette("media").keys()].sort()).toEqual(light);
   expect(palette("media")).toEqual(palette("dark"));
+});
+
+it("wears the brand: Paper in light, Graphite in dark, the accent on the main action (#704)", () => {
+  const light = palette("light");
+  const dark = palette("dark");
+  expect([light.get("--paper"), light.get("--surface"), light.get("--ink"), light.get("--line")])
+    .toEqual(["#F5F2EA", "#FFFFFF", "#16181D", "#E3DED1"]);
+  expect([light.get("--action"), light.get("--on-action")]).toEqual(["#0B7F86", "#FFFFFF"]);
+  expect([dark.get("--paper"), dark.get("--surface"), dark.get("--ink"), dark.get("--line")])
+    .toEqual(["#111111", "#1A1A1A", "#EDEDED", "#2B2B2B"]);
+  expect([dark.get("--action"), dark.get("--on-action")]).toEqual(["#5FD9D9", "#111111"]);
+  // The files' colour must not read as the action: it left cyan when the accent took it.
+  expect(dark.get("--regions")).not.toEqual(dark.get("--action"));
+  expect(light.get("--regions")).not.toEqual(light.get("--action"));
 });
 
 it("lets an explicit light choice beat a dark system", () => {

@@ -6,6 +6,27 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from comeni_core.settings.declare import Setting
 
+Tone = Literal["ai", "done", "measured", "now", "regions", "ink"]
+"""A meaning family from the frontend's tokens, for a page's icon."""
+
+
+class Page(BaseModel):
+    """A part of the Settings page (#696): what the side menu lists and a heading names. Sections
+    from either server are drawn under the page they name, in the pages' order."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    key: str
+    title: str
+    lede: str
+    icon: str
+    """An icon name the frontend's icon set draws; one it does not know is left out."""
+    tone: Tone
+    order: int
+    tile: str | None = None
+    """The setting whose value the page's summary tile shows, at the top of Settings."""
+    tile_label: str = ""
+
 
 class Section(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -17,6 +38,11 @@ class Section(BaseModel):
     order: int
     served_by: Literal["mendel", "wiener"] = "mendel"
     """API responsible for reporting the section and reading its environment."""
+    page: str
+    """The page it is drawn under."""
+    requires: str | None = None
+    """An environment switch without which the menu leaves the section out (#701): the forge's
+    settings mean nothing where the forge cannot run."""
     settings: tuple[Setting, ...] = Field(min_length=1)
 
     @model_validator(mode="after")
@@ -30,6 +56,7 @@ class Section(BaseModel):
 class Catalogue(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
+    pages: tuple[Page, ...]
     sections: tuple[Section, ...]
 
     @model_validator(mode="after")
@@ -47,6 +74,15 @@ class Catalogue(BaseModel):
                     seen_env.add(setting.env)
         ordered = tuple(sorted(self.sections, key=lambda s: (s.order, s.key)))
         object.__setattr__(self, "sections", ordered)
+        object.__setattr__(self, "pages", tuple(sorted(self.pages, key=lambda p: p.order)))
+        pages = {p.key for p in self.pages}
+        for section in self.sections:
+            if section.page not in pages:
+                raise ValueError(
+                    f"section {section.key} names page {section.page!r}, which is not declared")
+        for page in self.pages:
+            if page.tile is not None and page.tile not in seen_keys:
+                raise ValueError(f"page {page.key}'s tile names {page.tile}, which is not declared")
         return self
 
     def settings(self) -> tuple[Setting, ...]:

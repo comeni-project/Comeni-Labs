@@ -5,7 +5,10 @@ from comeni_core.settings import ReadOnlyHere, Source
 from comeni_core.settings.declare import FROM_ENV, EnvItem, IllegalValue, Setting, Where
 from comeni_core.settings.installation import Installation, SettingLocked
 from comeni_core.settings.reasons import Designed
-from comeni_core.settings.sections import Catalogue, Section
+from comeni_core.settings.sections import Catalogue, Page, Section
+
+PAGE = Page(key="p", title="P", lede="A test page.", icon="x", tone="ink", order=1)
+"""The one page these sections are drawn under."""
 
 HELP = "How the build walks you through its steps, one at a time or all at once."
 
@@ -34,27 +37,29 @@ class Reversing:
 
 
 PACING = Setting.choice(
-    key="building.pacing", label="Pacing", help=HELP,
+    key="building.pacing", label="Pacing", description=HELP,
     options=[("together", "Together"), ("ask", "Ask")], default="ask", env="COMENI_BUILD_PACING",
 )
-KEY = Setting.secret(key="models.key", label="Key", help=HELP)
+KEY = Setting.secret(key="models.key", label="Key", description=HELP)
 THEME = Setting.choice(
-    key="appearance.theme", label="Theme", help=HELP, options=[("dark", "Dark")],
+    key="appearance.theme", label="Theme", description=HELP, options=[("dark", "Dark")],
     default="dark", where=Where.BROWSER,
 )
 LEVEL = Setting.choice(
-    key="building.level", label="Level", help=HELP, default="zero",
+    key="building.level", label="Level", description=HELP, default="zero",
     options=[("zero", "Zero"), ("sealed", "Sealed")], designed={"sealed": "designed (issue 71)"},
 )
 LATER = Setting.toggle(
-    key="building.later", label="Later", help=HELP, default=False,
+    key="building.later", label="Later", description=HELP, default=False,
     unavailable=Designed(where="arrives with 14.7.8"),
 )
 CATALOGUE = Catalogue(
+    pages=(PAGE,),
     sections=(
-        Section(key="building", title="Building", order=2, settings=(PACING, LATER, LEVEL)),
-        Section(key="models", title="Models", order=3, settings=(KEY,)),
-        Section(key="appearance", title="Appearance", order=1, settings=(THEME,)),
+        Section(page="p", key="building", title="Building", order=2,
+                settings=(PACING, LATER, LEVEL)),
+        Section(page="p", key="models", title="Models", order=3, settings=(KEY,)),
+        Section(page="p", key="appearance", title="Appearance", order=1, settings=(THEME,)),
     )
 )
 
@@ -91,6 +96,25 @@ def test_an_illegal_value_is_refused_and_nothing_is_stored():
     with pytest.raises(IllegalValue):
         inst.put("building.pacing", "sometimes", by="someone")
     assert inst.store.rows == {}
+
+
+def test_a_refusal_stops_a_write_and_nothing_is_stored():
+    """A server may refuse a value its own state makes wrong: Wiener refuses removing a place
+    that has runs going. The refusal sees the checked value, before the store."""
+    seen = []
+
+    def busy(value):
+        seen.append(value)
+        if value == "together":
+            raise IllegalValue("two analyses are using it")
+
+    inst = Installation(CATALOGUE, MemoryStore(), {}, codec=REVERSING,
+                        refusals={"building.pacing": busy})
+    with pytest.raises(IllegalValue, match="two analyses"):
+        inst.put("building.pacing", "together", by="someone")
+    assert inst.store.rows == {}
+    inst.put("building.pacing", "ask", by="someone")
+    assert (seen, inst.store.rows) == (["together", "ask"], {"building.pacing": "ask"})
 
 
 def test_an_unknown_key_is_a_key_error():
@@ -184,9 +208,10 @@ def test_why_secrets_cannot_be_stored_can_be_said_precisely():
 
 def test_a_setting_another_server_serves_is_never_written_here():
     """A serving process cannot write a section owned by another server."""
-    running = Setting.toggle(key="running.flag", label="Flag", help=HELP, default=False)
+    running = Setting.toggle(key="running.flag", label="Flag", description=HELP, default=False)
     catalogue = Catalogue(
-        sections=(Section(key="running", title="Running", order=1, served_by="wiener",
+        pages=(PAGE,),
+        sections=(Section(page="p", key="running", title="Running", order=1, served_by="wiener",
                           settings=(running,)),)
     )
     inst = Installation(catalogue, MemoryStore(), {}, codec=REVERSING)
@@ -197,23 +222,25 @@ def test_a_setting_another_server_serves_is_never_written_here():
 
 
 CONNECTIONS = Setting.collection(
-    key="models.connections", label="Connections", help=HELP,
+    key="models.connections", label="Connections", description=HELP,
     fields=(
-        Setting.text(key="connection.name", label="Name", help=HELP),
-        Setting.text(key="connection.endpoint", label="Endpoint", help=HELP),
-        Setting.secret(key="connection.key", label="Key", help=HELP),
+        Setting.text(key="connection.name", label="Name", description=HELP),
+        Setting.text(key="connection.endpoint", label="Endpoint", description=HELP),
+        Setting.secret(key="connection.key", label="Key", description=HELP),
     ),
     from_env=EnvItem(
         name=FROM_ENV, present_when="COMENI_AI_MODEL",
         fields={"endpoint": "COMENI_AI_BASE_URL", "key": "COMENI_AI_API_KEY"},
     ),
 )
-WANT = Setting.model(key="models.want", label="Want", help=HELP, of="models.connections")
+WANT = Setting.model(key="models.want", label="Want", description=HELP, of="models.connections")
 WHERE = Setting.readonly(
-    key="models.where", label="Where", help=HELP, unavailable=ReadOnlyHere(why="worked out"),
+    key="models.where", label="Where", description=HELP, unavailable=ReadOnlyHere(why="worked out"),
 )
 MODELS = Catalogue(
-    sections=(Section(key="models", title="Models", order=1, settings=(CONNECTIONS, WANT, WHERE)),)
+    pages=(PAGE,),
+    sections=(Section(page="p", key="models", title="Models", order=1,
+                      settings=(CONNECTIONS, WANT, WHERE)),)
 )
 LOCAL = {"name": "Local", "endpoint": "http://ollama:11434", "key": None}
 
@@ -306,3 +333,22 @@ def test_putting_a_designed_option_is_refused_and_a_built_one_is_not():
     with pytest.raises(DesignedOption, match="designed \\(issue 71\\)"):
         inst.put("building.level", "sealed", by="ana")
     assert inst.put("building.level", "zero", by="ana").value == "zero"
+
+
+def test_a_registered_note_is_served_under_its_setting_only():
+    """A short line under a control (#698): where a task's text goes, said by the server."""
+    inst = Installation(CATALOGUE, MemoryStore(), {})
+    inst.notes = {PACING.key: lambda: "said by the server"}
+    assert inst.shown(PACING).note == "said by the server"
+    assert inst.shown(THEME).note is None
+    assert "note" not in inst.shown(THEME).model_dump()
+
+
+def test_offers_are_served_under_their_setting_only():
+    """Values the server suggests writing (#701), such as *Stop updating* → the release in use."""
+    from comeni_core.settings.installation import Offer
+
+    inst = Installation(CATALOGUE, MemoryStore(), {})
+    inst.offers = {PACING.key: lambda: [Offer(label="Go step by step", value="together")]}
+    assert inst.shown(PACING).offers == [Offer(label="Go step by step", value="together")]
+    assert "offers" not in inst.shown(THEME).model_dump()

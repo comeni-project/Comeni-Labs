@@ -19,6 +19,7 @@ import subprocess
 import termios
 import threading
 import time
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
@@ -314,24 +315,52 @@ def end(run_id: str, why: str) -> None:
     clean(ref)
 
 
+def claim_next(at_once: Callable[[str], int | None] = lambda place: None) -> Run | None:
+    """**The next run to launch, claimed** (the run queue in Postgres): the oldest `queued` run on
+    a place with room, marked launching and owned by this worker, in one transaction. `at_once`
+    is each place's limit, `None` for none; a full place's runs wait their turn."""
+    from wiener_api.services.control import host
+
+    with db.session_scope() as session:
+        going = repository.going_by_place(session, settings.lab_id)
+        full = {place for place, n in going.items()
+                if (limit := at_once(place)) is not None and n >= limit}
+        row = repository.next_claimable(session, settings.lab_id, full)
+        if row is None:
+            return None
+        return _mark_ours(session, row.id, host())
+
+
+def _mark_ours(session, run_id: str, owner: str) -> Run | None:
+    """Launching, and owned by `owner`, in the caller's transaction: the `LAUNCHED` event and the
+    owner written together, so a restarting worker ends only the launches it claimed."""
+    run = projection.mark_launched(session, settings.lab_id, run_id, int(time.time() * 1000))
+    if run is None:
+        return None
+    run.pid_host = owner
+    session.flush()
+    session.refresh(run)
+    session.expunge(run)  # read after this transaction, never written through
+    return run
+
+
 def _claim(run_id: str) -> Run | None:
     """The run, if it waits to be launched and is now ours. **Only a `queued` run is launched, and
     claimed first** (issue 273): arq delivers at least once, so a worker restarted mid-launch
     re-delivers the job, and without this a second Nextflow started in the same work directory.
     The row is locked, read and marked in one short transaction."""
+    from wiener_api.services.control import host
+
     with db.session_scope() as session:
         run = repository.run(session, settings.lab_id, run_id, lock=True)
         if run is None:
             raise LookupError(f"no run {run_id}")
-        if projection.mark_launched(session, settings.lab_id, run_id,
-                                    int(time.time() * 1000)) is None:
+        phase = run.phase
+        claimed = _mark_ours(session, run_id, host())
+        if claimed is None:
             log.info("run %s is %s, not queued: already claimed, not launched again",
-                     run_id, run.phase)
-            return None
-        session.flush()
-        session.refresh(run)
-        session.expunge(run)  # read after this transaction, never written through
-        return run
+                     run_id, phase)
+        return claimed
 
 
 def _checked_pipeline(run: Run) -> None:
@@ -425,11 +454,18 @@ def launch(run_id: str) -> bool:
 
     **Whatever stops it ends the run with the reason** (audit 2, D8). A failed upload used to
     leave it `queued`, and restarting the service then ran it again, unasked."""
-    from wiener_api.runners.store import StoreError
-
     run = _claim(run_id)
     if run is None:
         return False
+    return launch_claimed(run)
+
+
+def launch_claimed(run: Run) -> bool:
+    """Launch a run this worker has claimed (`claim_next` or `_claim`). Answers whether it
+    launched; whatever stops it ends the run with the reason."""
+    from wiener_api.runners.store import StoreError
+
+    run_id = run.id
     try:
         ready = _prepared(run)
     except Stopped as why:

@@ -20,9 +20,10 @@ colour at all.
 | Settled | none (the neutral inks and lines) | values a rule or a convention decided |
 | Measured | `--measured` (amber) | values read from your files; a model's answer still awaiting review |
 | Needs you | `--needs-you` (red) | an open value, or something that went wrong |
-| Selected / now | `--now` (blue) | what is selected, running or on offer, inputs, and links |
-| Valid / done | `--done` (teal-green) | a valid pipeline, finished stages |
-| The main button | `--action` | the one primary action on a screen, raised by a 3px edge |
+| Selected / now | `--now` (the accent's family) | what is selected, running or on offer, inputs, and links; on Graphite its text shade is a light neutral, so the accent itself stays rare |
+| Valid / done | `--done` (green) | a valid pipeline, finished stages |
+| The main button | `--action` (the logo's accent) | the one primary action on a screen, raised by a 3px edge |
+| Files | `--regions` (blue) | format families and a file's way through the pipeline; never the accent |
 
 Each meaning has three shades. The plain token marks a dot, a bar or a border; `-soft` is the
 tinted ground behind a chip or a selected row; `-ink` is the shade text wears. Text never wears
@@ -32,19 +33,26 @@ words, so it reads in print, in greyscale and for a reader who does not see the 
 
 ## Light first, dark kept
 
+Two palettes, one system ([#704](https://github.com/comeni-project/Comeni-Labs/issues/704)).
+Light is **Paper**: a warm white ground, white surfaces, ink near black. Dark is **Graphite**:
+neutral greys with no blue in them. The accent is the logo's: deep teal on Paper, cyan on
+Graphite. It marks the logo and the one main action on a screen, and little else, so the eye
+finds the next step at once.
+
 The light palette is the default. Under *Match the system* (Settings → Appearance) the dark
 palette applies when the operating system asks for dark; *Light* and *Dark* override the system.
 Both palettes set the same tokens, so nothing exists in one theme only.
 
 ## Faces and type roles
 
-The interface is set in **Lexend**; data (identifiers, types, paths, numbers in tables) in
-**Geist Mono**. Both are bundled with the application rather than fetched, so an installation
+The interface, headlines included, is set in **Inter**; data (identifiers, types, paths,
+numbers in tables) and the product suffix in the logo (`/labs`) in **JetBrains Mono**. No second
+display face competes with the drawn logo. Both are bundled with the application rather than fetched, so an installation
 with no internet access renders the same page ([invariant 13](invariants.md)).
 
 Text sizes come from a closed set of roles, so a new size is a design decision rather than a
 guess: hero 32 px, title 22, heading 16, lede 15, body 14, secondary 13, label 12, brand 17.
-Labels are Lexend at 12 px in `--ink-3`; they are not uppercase.
+Labels are Inter at 12 px in `--ink-3`; they are not uppercase.
 
 ## Shapes
 
@@ -54,8 +62,10 @@ a hairline border. Graphs you edit are drawn with right-angled wires.
 
 ## Motion
 
-One easing curve (`--ease`) for every transition. Five movements and nothing else moves:
+One easing curve (`--ease`) for every transition. Six movements and nothing else moves:
 *settle* (rows and cards arriving), *grow-x* (bars drawing on first paint), *flow* (something is
-happening right now), *blink* (the live cursor) and *lift* (hover on what can be clicked).
+happening right now), *blink* (the live cursor), *lift* (hover on what can be clicked) and *travel* (data moving
+along the start page's quiet pipeline, the only decoration that moves; added with the operator's
+approval for #702).
 Nothing that encodes a quantity moves, and numbers never tween. The page body never scrolls
 sideways; a wide table scrolls inside its own `.tbl` container.
