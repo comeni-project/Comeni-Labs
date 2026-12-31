@@ -100,8 +100,11 @@ export function Home() {
       </RailControls>
       <div className="page">
         <h1 className="sr-only">Home</h1>
-        <Places places={places} drafts={analyses} kinds={kinds} away={!!runs.error}
-                worker={runners.data?.worker ?? null} />
+        {/* Not before the places are known: until then a run's place is only its raw name. */}
+        {(runners.data || runners.error || runs.error) && (
+          <Places places={places} drafts={analyses} kinds={kinds} away={!!runs.error}
+                  worker={runners.data?.worker ?? null} />
+        )}
         <Ask starters={[]} inputRef={bar} />
         {/* Beside the list on a wide screen; on a phone *Needs you* goes above it and the rest after. */}
         <div className="grid gap-x-[18px] gap-y-3 items-start [grid-template-areas:'needs'_'list'_'rest']

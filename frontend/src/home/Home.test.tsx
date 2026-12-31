@@ -159,7 +159,7 @@ describe("Home (mix H)", () => {
     await analyses();
     expect(within(row("E. coli isolate assembly QC")).getByText("3 samples · 2 to check")).toBeTruthy();
     expect(within(row("E. coli isolate assembly QC")).getByText("2 choices to review")).toBeTruthy();
-    expect(await within(row("Liver RNA-seq counts")).findByText("STAR · step 2 of 4")).toBeTruthy();
+    expect(await within(row("Liver RNA-seq counts")).findByText("STAR · 1 of 4 steps done")).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/\btasks?\b|\bjobs?\b/);
   });
 

@@ -9,7 +9,7 @@ import { GiB, bytes, sizeParts, usedOf } from "../format";
 import { Spark } from "../ui/Spark";
 import type { WienerKinds } from "../wiener/kinds";
 import { type Dot, type Place, inQueue } from "./places";
-import { type Draft, standing } from "./progress";
+import { type Draft, ownerOf, standing } from "./progress";
 import { StandingBar } from "./StandingBar";
 import { useMachine } from "./useMachine";
 
@@ -102,7 +102,6 @@ function PlaceCard({ place, drafts, kinds }: { place: Place; drafts: Draft[]; ki
   const graphs = useQueries({ queries: going.map((r) => graphQuery(r.id, true)) });
   const nodesOf = (i: number) => graphs[i]?.data?.nodes;
   const steps = graphs.reduce((n, g) => n + (g.data?.nodes ?? []).filter((s) => s.running > 0).length, 0);
-  const byDigest = new Map(drafts.filter((d) => d.run_identity).map((d) => [d.run_identity!, d]));
   return (
     <div id={`place-${place.name}`} role="dialog" aria-label={place.label}
          className="absolute left-0 top-full mt-2 z-20 w-[420px] max-w-[calc(100vw-32px)] flex flex-col gap-3 p-4 rounded-panel
@@ -124,7 +123,7 @@ function PlaceCard({ place, drafts, kinds }: { place: Place; drafts: Draft[]; ki
         <ul className="list-none m-0 p-0 flex flex-col gap-3">
           {going.map((r, i) => {
             // Not an analysis's run: a Forge test, which names a tool, and Home never shows one.
-            const d = r.run_identity ? byDigest.get(r.run_identity) : undefined;
+            const d = ownerOf(r, drafts);
             const queued = place.waiting.indexOf(r);
             const waits = { parts: { done: 0, now: 0, ask: 0, failed: 0, todo: d?.steps || 1 }, words: inQueue(queued + 1) };
             const s = queued >= 0 ? waits : d ? standing(d, r, nodesOf(i), kinds) : undefined;

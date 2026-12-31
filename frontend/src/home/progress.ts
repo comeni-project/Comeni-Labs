@@ -4,10 +4,16 @@ import { phaseOf, type WienerKinds } from "../wiener/kinds";
 
 export type Draft = components["schemas"]["DraftRow"];
 export type { RunRow };
-export type Stage = "done" | "now" | "look" | "failed" | "none";
 
 /** Where each analysis stands, derived here from what the two servers already say. Neither knows
- *  the other: a run belongs to an analysis by the kept pipeline's digest (`wiener.md` §12). */
+ *  the other: a run belongs to the analysis that sent it (#536), and an older run to the kept
+ *  pipeline whose digest it carries (`wiener.md` §12). */
+
+/** The analysis that sent a run, matched as the run page matches them; none for a run that is
+ *  no analysis's, such as a Forge test. */
+export function ownerOf(run: RunRow, drafts: Draft[]): Draft | undefined {
+  return drafts.find((d) => belongsTo(run, d.id, d.run_identity));
+}
 
 /** Each analysis's newest run, by analysis id, matched as the run page matches them. */
 export function latestFor(runs: RunRow[], drafts: Draft[]): Map<string, RunRow> {
@@ -20,13 +26,6 @@ export function latestFor(runs: RunRow[], drafts: Draft[]): Map<string, RunRow> 
     }
   }
   return latest;
-}
-
-export function dataStage(d: Draft): Stage {
-  if (!d.data) return "none";
-  if (d.data.scan === "scanning") return "now";
-  if (d.data.scan === "failed") return "failed";
-  return d.data.checks > 0 ? "look" : "done";
 }
 
 /** **What only the person can settle** on an analysis, each reason in words with the page that
@@ -46,19 +45,6 @@ export function needsOf(d: Draft, run: RunRow | undefined, kinds: WienerKinds | 
 
 export function openChoices(d: Draft): number {
   return (d.questions ?? []).length + d.questions_not_named;
-}
-
-export function buildStage(d: Draft): Stage {
-  if (d.steps === 0) return "none";
-  return openChoices(d) > 0 ? "look" : "done";
-}
-
-export function runStage(run: RunRow | undefined, kinds: WienerKinds | undefined): Stage {
-  const phase = run && phaseOf(kinds, run.phase);
-  if (!phase) return "none";
-  if (!phase.ended) return "now";
-  if (phase.tone === "done") return "done";
-  return phase.tone === "stopped" ? "none" : "failed";
 }
 
 /** **Where an analysis stands, as one bar and a few words** (mix H): the bar's parts count steps
@@ -85,22 +71,20 @@ export function standing(d: Draft, run: RunRow | undefined, nodes: RunNode[] | u
     return { parts: { ...none, todo: d.steps }, words: `Ready to run · ${steps(d.steps)}` };
   }
   if (phase.tone === "done") return { parts: { ...none, done: d.steps }, words: `Done · ${steps(d.steps)}` };
-  if (!nodes?.length) return { parts: { ...none, todo: d.steps }, words: phase.words };
+  // Waiting to start (queued, starting): no step has begun, so no count of steps done.
+  if (phase.tone === "waiting" || !nodes?.length) return { parts: { ...none, todo: d.steps }, words: phase.words };
   const state = (n: RunNode) => n.running > 0 ? "now"
     : n.failed > 0 && n.done < n.total ? "failed"
     : n.total > 0 && n.done >= n.total ? "done" : "todo";
   const parts = { ...none };
   for (const n of nodes) parts[state(n)] += 1;
-  const at = nodes.findIndex((n) => state(n) === (phase.tone === "wrong" ? "failed" : "now"));
-  const where = at >= 0 ? `step ${at + 1} of ${nodes.length}` : `${parts.done} of ${steps(nodes.length)} done`;
-  if (phase.tone === "wrong") return { parts, words: at >= 0 ? `Failed at ${nodes[at].process} · ${where}` : `${phase.words} · ${where}` };
-  if (phase.ended) return { parts, words: `${phase.words} · ${where}` };
-  return { parts, words: at >= 0 ? `${nodes[at].process} · ${where}` : `${phase.words} · ${where}` };
+  // The count the bar draws: in a pipeline whose steps run side by side, a step's place in the
+  // drawing says nothing about how far the run has got.
+  const done = `${parts.done} of ${steps(nodes.length)} done`;
+  const at = nodes.find((n) => state(n) === (phase.tone === "wrong" ? "failed" : "now"));
+  if (phase.tone === "wrong") return { parts, words: at ? `Failed at ${at.process} · ${done}` : `${phase.words} · ${done}` };
+  return { parts, words: at && !phase.ended ? `${at.process} · ${done}` : `${phase.words} · ${done}` };
 }
-
-export const STAGE_WORDS: Record<Stage, string> = {
-  done: "done", now: "running", look: "needs a look", failed: "failed", none: "not yet",
-};
 
 export function dataLine(d: Draft): string {
   if (!d.data) return "No data yet";
@@ -121,10 +105,4 @@ export function when(iso: string, now = new Date()): string {
 
 function startOfDay(d: Date): number {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-}
-
-export function elapsed(iso: string, now = Date.now()): string {
-  const s = Math.max(0, Math.round((now - new Date(iso).getTime()) / 1000));
-  const m = Math.floor(s / 60);
-  return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : m > 0 ? `${m} min ${s % 60} s` : `${s} s`;
 }

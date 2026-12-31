@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import recorded from "../testing/wiener-kinds.json";
 import type { RunNode } from "../analysis/run/model";
 import type { WienerKinds } from "../wiener/kinds";
-import { type Draft, type RunRow, latestFor, standing } from "./progress";
+import { type Draft, type RunRow, latestFor, ownerOf, standing } from "./progress";
 
 const kinds = recorded as unknown as WienerKinds;
 
@@ -26,16 +26,22 @@ describe("where an analysis stands", () => {
       .toEqual({ parts: { done: 5, now: 0, ask: 0, failed: 0, todo: 0 }, words: "Done · 5 steps" });
   });
 
-  it("a live run names the step it is on and how far along the pipeline that is", () => {
+  it("a live run names a step it is on and how many steps are done, the count the bar draws", () => {
     const nodes = [node("fastp", 4, 4), node("BWA", 4, 4), node("Mutect2", 1, 4, 3), node("report", 0, 0)];
     expect(standing(draft({ steps: 4 }), run("running"), nodes, kinds))
-      .toEqual({ parts: { done: 2, now: 1, ask: 0, failed: 0, todo: 1 }, words: "Mutect2 · step 3 of 4" });
+      .toEqual({ parts: { done: 2, now: 1, ask: 0, failed: 0, todo: 1 }, words: "Mutect2 · 2 of 4 steps done" });
   });
 
   it("a failed run names the step that failed", () => {
     const nodes = [node("STARsolo", 8, 8), node("scanpy", 0, 8, 0, 1), node("report", 0, 0)];
     expect(standing(draft(), run("failed"), nodes, kinds))
-      .toEqual({ parts: { done: 1, now: 0, ask: 0, failed: 1, todo: 1 }, words: "Failed at scanpy · step 2 of 3" });
+      .toEqual({ parts: { done: 1, now: 0, ask: 0, failed: 1, todo: 1 }, words: "Failed at scanpy · 1 of 3 steps done" });
+  });
+
+  it("a run waiting to start says so, and claims no progress", () => {
+    const nodes = [node("fastp", 0, 0), node("BWA", 0, 0)];
+    expect(standing(draft({ steps: 2 }), run("queued"), nodes, kinds))
+      .toEqual({ parts: { done: 0, now: 0, ask: 0, failed: 0, todo: 2 }, words: "Queued" });
   });
 
   it("open choices are what needs the person, before any run", () => {
@@ -63,6 +69,15 @@ describe("where an analysis stands", () => {
     expect(s.parts).toEqual({ done: 0, now: 0, ask: 0, failed: 0, todo: 3 });
     expect(s.words).toMatch(/^[A-Z]/);
     expect(s.words).not.toMatch(/job|task/i);
+  });
+});
+
+describe("whose run it is", () => {
+  it("is the analysis that sent it, among analyses built from the same pipeline", () => {
+    const a = draft({ id: "a", name: "Liver", run_identity: "same" });
+    const b = draft({ id: "b", name: "Yeast", run_identity: "same" });
+    expect(ownerOf({ ...run("running"), analysis: "b", run_identity: "same" }, [a, b])?.name).toBe("Yeast");
+    expect(ownerOf({ ...run("running"), analysis: "", run_identity: "other" }, [a, b])).toBeUndefined();
   });
 });
 

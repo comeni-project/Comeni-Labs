@@ -5,7 +5,7 @@ import { analysisAddress } from "../app/address";
 import { ago } from "../format";
 import { useMenu } from "../preferences/usePreferences";
 import { phaseOf, type WienerKinds } from "../wiener/kinds";
-import type { Draft, Reason, RunRow } from "./progress";
+import { type Draft, type Reason, type RunRow, ownerOf } from "./progress";
 
 const WEEK_MS = 7 * 86_400_000;
 
@@ -17,9 +17,8 @@ export type Needing = { draft: Draft; reasons: Reason[] };
 export function Overview({ drafts, runs, kinds, now = Date.now() }: {
   drafts: Draft[]; runs: RunRow[]; kinds: WienerKinds | undefined; now?: number;
 }) {
-  const byDigest = new Map(drafts.filter((d) => d.run_identity).map((d) => [d.run_identity!, d]));
   const finished = runs
-    .filter((r) => phaseOf(kinds, r.phase)?.tone === "done" && r.ended_at && r.run_identity && byDigest.has(r.run_identity)
+    .filter((r) => phaseOf(kinds, r.phase)?.tone === "done" && r.ended_at && ownerOf(r, drafts)
                    && now - new Date(r.ended_at).getTime() < WEEK_MS)
     .sort((a, b) => b.ended_at!.localeCompare(a.ended_at!))
     .slice(0, 3);
@@ -28,7 +27,7 @@ export function Overview({ drafts, runs, kinds, now = Date.now() }: {
       {finished.length ? (
         <Block title="New results">
           {finished.map((r) => {
-            const d = byDigest.get(r.run_identity!)!;
+            const d = ownerOf(r, drafts)!;
             return (
               <Line key={r.id} title={d.name || "Untitled"} sub={`Finished ${ago(r.ended_at!, now)}`}
                     action={<Action to={analysisAddress(d.id, "run", r.id)} label={`Open results of ${d.name || "Untitled"}`}>Open</Action>} />
@@ -37,7 +36,7 @@ export function Overview({ drafts, runs, kinds, now = Date.now() }: {
         </Block>
       ) : <Slim title="New results" says="None this week" />}
       <Updates />
-      <Activity drafts={drafts} runs={runs} kinds={kinds} byDigest={byDigest} now={now} />
+      <Activity drafts={drafts} runs={runs} kinds={kinds} now={now} />
     </aside>
   );
 }
@@ -87,10 +86,13 @@ type Happened = { at: string; words: string };
 
 /** What happened lately, derived from what the two servers already say: runs started and
  *  finished, analyses changed. Five lines, newest first. */
-function Activity({ drafts, runs, kinds, byDigest, now }: {
-  drafts: Draft[]; runs: RunRow[]; kinds: WienerKinds | undefined; byDigest: Map<string, Draft>; now: number;
+function Activity({ drafts, runs, kinds, now }: {
+  drafts: Draft[]; runs: RunRow[]; kinds: WienerKinds | undefined; now: number;
 }) {
-  const named = (r: RunRow) => (r.run_identity && byDigest.get(r.run_identity)?.name) || null;
+  const named = (r: RunRow) => {
+    const d = ownerOf(r, drafts);
+    return d ? d.name || "Untitled" : null;
+  };
   const seen: Happened[] = [
     ...runs.flatMap((r) => {
       const name = named(r);
