@@ -64,10 +64,10 @@ code moves to the keys; copies are deleted.
       and keep's drawing validation deleted; store reads the pull request and dependencies.
 
 ### Task 5: links held in settings JSON
-- [ ] Tests: a model connection's name cannot change once saved; one in use by a task cannot be
+- [x] Tests: a model connection's name cannot change once saved; one in use by a task cannot be
       removed (refused, tasks named); a cloud folder names its source by name and survives a bucket
       edit.
-- [ ] Code in `comeni-core` settings (refusal hook, already there) and `mendel_api/services/data`.
+- [x] Code in `comeni-core` settings (refusal hook, already there) and `mendel_api/services/data`.
 
 ### Task 6: release 0.1.6
 - [ ] Changelog, versions (`pyproject`s, `package.json`, `uv lock`, `make client`), guard-ledger rows,
@@ -96,3 +96,9 @@ code moves to the keys; copies are deleted.
   instead of lists kept by hand, which the new keys had broken.
 - Task 4: Mendel's migration moves dependencies in one SQL statement: the migration tests render
   every migration as static SQL.
+- Task 5: a cloud folder keeps finding its source by URI. The URI is where the files are; the
+  source is which credentials can read it, by the longest matching root. Storing the source's name
+  on the folder would follow a source edited to another bucket and read the wrong place: a second
+  source for the location, not a key. Raised with the operator.
+- Task 5: a saved connection's name was already read-only in its form; only the server side was
+  missing. The connection `.env` gives is never refused: it goes when `.env` stops giving it.

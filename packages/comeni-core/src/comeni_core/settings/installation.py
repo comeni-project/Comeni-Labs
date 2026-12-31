@@ -315,6 +315,7 @@ class Installation:
             raise DesignedOption(setting, Designed(where=f"{value} is {option.designed}"))
         if setting.kind is Kind.COLLECTION:
             checked = self._sealed_records(setting, value)
+            self._kept_in_use(setting, checked)
         else:
             checked = setting.check(value)
         if setting.kind is Kind.MODEL and checked is not None:
@@ -326,6 +327,21 @@ class Installation:
             checked = self.codec.seal(checked)
         self.store.put(key, checked, by)
         return self.shown(setting)
+
+    def _kept_in_use(self, collection: Setting, records: list[dict]) -> None:
+        """**An item a setting names stays** (keys and one source, decision 4): a task names its
+        model connection by name, so removing the connection would leave the task naming nothing.
+        Refused, naming the settings that use it. An item `.env` gives is not saved here, so it
+        is never refused; it goes when `.env` stops giving it."""
+        kept = {r[collection.item_name] for r in records}
+        if collection.from_env is not None:
+            kept.add(collection.from_env.name)
+        using = [model.label for model in self.catalogue.settings()
+                 if model.kind is Kind.MODEL and model.of == collection.key
+                 and isinstance(value := self.store.values().get(model.key), dict)
+                 and value.get("connection") not in kept]
+        if using:
+            raise IllegalValue(f"{', '.join(using)} still use it; choose another there first")
 
     def _sealed_records(self, setting: Setting, value: object) -> list[dict]:
         """Validate and seal collection records for storage.
