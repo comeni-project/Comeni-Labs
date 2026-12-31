@@ -72,6 +72,7 @@ def runs(session: Session, lab_id: str, limit: int = 50) -> list[Run]:
 
 def runs_page(session: Session, lab_id: str, *, phase: str | None = None,
               who: str | None = None, executor: str | None = None,
+              analysis: str | None = None, test: str | None = None,
               after: int = 0, limit: int = 25) -> tuple[list[Run], int]:
     """One page of the board, filtered — and **the total that matches the same filters**.
 
@@ -85,11 +86,34 @@ def runs_page(session: Session, lab_id: str, *, phase: str | None = None,
         query = query.where(Run.submitted_by == who)
     if executor:
         query = query.where(Run.executor == executor)
+    sender = analysis or test
+    if sender:
+        # **What sent it, asked of the server** (keys and one source): one analysis's or one
+        # test's runs are few, and all of them, so a page joining a capped list never drops one.
+        column = RunArtifact.analysis if analysis else RunArtifact.test
+        query = query.join(RunArtifact, (RunArtifact.lab_id == Run.lab_id)
+                           & (RunArtifact.id == Run.artifact_id)).where(column == sender)
     total = session.scalar(select(func.count()).select_from(query.subquery())) or 0
-    page = list(session.scalars(
-        query.order_by(Run.submitted_at.desc(), Run.id).offset(after).limit(min(limit, 200))
-    ))
+    ordered = query.order_by(Run.submitted_at.desc(), Run.id)
+    paged = ordered if sender else ordered.offset(after).limit(min(limit, 200))
+    page = list(session.scalars(paged))
     return page, total
+
+
+def latest_by_analysis(session: Session, lab_id: str, analyses: list[str]) -> dict[str, Run]:
+    """Each named analysis's newest run, in one statement: what Home shows beside each row."""
+    if not analyses:
+        return {}
+    rows = session.execute(
+        select(RunArtifact.analysis, Run)
+        .join(RunArtifact, (RunArtifact.lab_id == Run.lab_id) & (RunArtifact.id == Run.artifact_id))
+        .where(Run.lab_id == lab_id, RunArtifact.analysis.in_(analyses))
+        .order_by(RunArtifact.analysis, Run.submitted_at.desc(), Run.id.desc())
+    )
+    latest: dict[str, Run] = {}
+    for analysis, run in rows:
+        latest.setdefault(analysis, run)
+    return latest
 
 
 def task_counts(session: Session, lab_id: str, run_ids: list[str]) -> dict[str, tuple[int, int]]:
@@ -155,28 +179,14 @@ def task_windows(session: Session, lab_id: str, run_id: str) -> list[tuple[int, 
     return [(task_id, process, attempts or []) for task_id, process, attempts in rows]
 
 
-def run_identities(session: Session, lab_id: str, artifact_ids: list[str]) -> dict[str, str]:
-    """`{artifact_id: run_identity}` for a page of runs, in one query.
-
-    **The join key, fetched the way `task_counts` fetches tallies** — one statement for the
-    page rather than one per row. A run knows its artifact; the artifact knows which pipeline it
-    is; the browser puts the run beside the pipeline. Neither server learns the other's
-    identifiers, which is `wiener.md` §12's whole shape.
-
-    Artifacts uploaded before 2026-08-30 have no digest recorded and are simply absent from the
-    map. That is the honest answer — they show under *every run* without a pipeline rather than
-    being guessed into somebody else's.
-    """
+def artifacts_of(session: Session, lab_id: str, artifact_ids: list[str]) -> dict[str, RunArtifact]:
+    """`{artifact_id: artifact}` for a page of runs, in one statement rather than one per row:
+    what sent each, its name and which pipeline it is (keys and one source, decision 1)."""
     if not artifact_ids:
         return {}
-    rows = session.execute(
-        select(RunArtifact.id, RunArtifact.run_identity).where(
-            RunArtifact.lab_id == lab_id,
-            RunArtifact.id.in_(artifact_ids),
-            RunArtifact.run_identity.isnot(None),
-        )
-    ).all()
-    return {artifact_id: digest for artifact_id, digest in rows}
+    rows = session.scalars(select(RunArtifact).where(
+        RunArtifact.lab_id == lab_id, RunArtifact.id.in_(artifact_ids)))
+    return {row.id: row for row in rows}
 
 
 def artifact_names(session: Session, lab_id: str, artifact_ids: list[str]) -> dict[str, str]:
@@ -205,21 +215,6 @@ def artifact_names(session: Session, lab_id: str, artifact_ids: list[str]) -> di
         )
     ).all()
     return {artifact_id: name for artifact_id, name in rows}
-
-
-def artifact_analyses(session: Session, lab_id: str, artifact_ids: list[str]) -> dict[str, str]:
-    """`{artifact_id: analysis}` for a page of runs, in one query (#536); a hand upload, with no
-    analysis, is absent."""
-    if not artifact_ids:
-        return {}
-    rows = session.execute(
-        select(RunArtifact.id, RunArtifact.analysis).where(
-            RunArtifact.lab_id == lab_id,
-            RunArtifact.id.in_(artifact_ids),
-            RunArtifact.analysis != "",
-        )
-    ).all()
-    return {artifact_id: analysis for artifact_id, analysis in rows}
 
 
 def durations_by_pipeline(session: Session, lab_id: str, *, days: int = 14,

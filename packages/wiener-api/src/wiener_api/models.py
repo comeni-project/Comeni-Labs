@@ -11,6 +11,7 @@ from enum import StrEnum
 from sqlalchemy import (
     BigInteger,
     Boolean,
+    CheckConstraint,
     DateTime,
     Enum,
     Float,
@@ -263,11 +264,28 @@ class RunIntent(Base):
     cannot tell them apart is an audit of intentions rather than of effects."""
 
 
+class SentBy(StrEnum):
+    """**What sent a pipeline to run**, one key per kind (keys and one source, decision 1). An
+    analysis names its Mendel draft; a registry test its fingerprint. The Forge's runs are its own:
+    Mendel's `forge_test_run.run_id` holds that link, so nothing here repeats it. A hand upload
+    (`curl -F bundle=@run.zip`) names nothing."""
+
+    ANALYSIS = "analysis"
+    FORGE = "forge"
+    REGISTRY = "registry"
+    HAND = "hand"
+
+
 class RunArtifact(Base):
     """A gated pipeline directory somebody uploaded. Wiener owns it — §12."""
 
     __tablename__ = "run_artifact"
-    __table_args__ = (UniqueConstraint("lab_id", "id", name="uq_run_artifact_lab_id_id"),)
+    __table_args__ = (
+        UniqueConstraint("lab_id", "id", name="uq_run_artifact_lab_id_id"),
+        # An analysis's upload names it, and only an analysis's; a registry test's names its test.
+        CheckConstraint("(sent_by = 'analysis') = (analysis IS NOT NULL)", name="analysis_sender"),
+        CheckConstraint("(sent_by = 'registry') = (test IS NOT NULL)", name="test_sender"),
+    )
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True)
     lab_id: Mapped[str] = mapped_column(String(32), index=True)
@@ -277,10 +295,16 @@ class RunArtifact(Base):
     run_identity: Mapped[str | None] = mapped_column(String(80), nullable=True)
     size_bytes: Mapped[int] = mapped_column(BigInteger)
     note: Mapped[str] = mapped_column(Text, default="")
-    analysis: Mapped[str] = mapped_column(String(64), default="", server_default="")
-    """Which analysis (a Mendel draft id) sent it, carried by the browser like the name (#536):
-    what lists a run under its analysis when the pipeline has changed since. `""` for a hand
-    upload."""
+    sent_by: Mapped[str] = mapped_column(_one_of(SentBy, 16, "sent_by"), default=SentBy.HAND,
+                                         server_default=SentBy.HAND.value)
+    analysis: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    """**The one key from a run to its analysis** (a Mendel draft id, #536), carried by the
+    browser: an analysis's runs are the ones that name it, however its pipeline has changed since.
+    Set exactly when `sent_by` is `analysis`. Mendel's database is not this one, so a deleted
+    analysis leaves its runs naming an id that is gone; they are listed under no analysis."""
+    test: Mapped[str | None] = mapped_column(String(128), nullable=True, index=True)
+    """The registered test's fingerprint, exactly when `sent_by` is `registry`: how a test finds
+    its runs, rather than by their display name."""
 
     # --- what a person called this pipeline, carried across the courier -----------------
     #
