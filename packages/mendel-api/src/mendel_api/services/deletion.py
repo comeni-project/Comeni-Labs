@@ -28,11 +28,17 @@ from mendel_api.models import (
 )
 from mendel_api.settings import settings
 
-_SUBJECTS = ("pipeline_input", "pipeline_want", "pipeline_fact", "pipeline_producer",
-             "pipeline_parameter", "pipeline_review", "pipeline_asked")
-"""Each with its `_revision` table. A subject names its current revision and every revision its
-subject, both `RESTRICT`, which Postgres checks at the end of each statement even where the
-constraint is deferrable: so a subject and its revisions go in one statement."""
+
+def _subjects() -> tuple[str, ...]:
+    """**Every decision family's subject table, from the registry that declares them**
+    (`decisions._FAMILIES`), each with its `_revision` table. A list kept here missed the five
+    families the one builder added, and an analysis holding one could not be deleted. A subject
+    names its current revision and every revision its subject, both `RESTRICT`, which Postgres
+    checks at the end of each statement even where the constraint is deferrable: so a subject and
+    its revisions go in one statement."""
+    from mendel_api.services.decisions import _FAMILIES
+
+    return tuple(subject.__tablename__ for subject, _revision in _FAMILIES.values())
 
 _AFTER = ("pipeline_evidence_access", "pipeline_observation", "pipeline_decision_migration",
           "analysis_data")
@@ -93,7 +99,7 @@ def delete_draft(draft_id: str) -> Deleted:
                                         .where(PipelineAuthoringSession.draft_id == draft_id)))
         _hand_inherited_evidence_on(db, draft_id)
         rows = 0
-        for subject in _SUBJECTS:
+        for subject in _subjects():
             rows += db.execute(sa.text(
                 f"WITH gone AS (DELETE FROM {subject} WHERE draft_id = :d RETURNING 1) "
                 f"DELETE FROM {subject}_revision WHERE draft_id = :d"), {"d": draft_id}).rowcount

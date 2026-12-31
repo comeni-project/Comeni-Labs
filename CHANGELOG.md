@@ -45,6 +45,10 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 ### mendel-api
 
 - **This computer is read live**: the cores busy now, the memory fitted and the disk's size.
+- **An analysis holding a newer kind of decision can be deleted.** Deletion kept its own list of
+  decision tables and missed the five the one builder added (a tool kept whole, a source chosen,
+  a role switched off, a tool excluded, an optional input set), so deleting such an analysis
+  failed. It now reads the decision registry.
 
 ## [0.1.4] - 2026-12-30
 
