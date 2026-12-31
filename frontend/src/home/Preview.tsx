@@ -30,8 +30,13 @@ export function Preview({ row, run, places, kinds, download, onClose }: {
   const live = phase?.ended === false;
   useEffect(() => {
     const close = (e: KeyboardEvent) => { if (e.key === "Escape" && !e.defaultPrevented) onClose(); };
+    // A click anywhere but a row, this preview or an open menu clears the selection.
+    const away = (e: MouseEvent) => {
+      if (!(e.target as Element | null)?.closest?.("[data-keeps-selection]")) onClose();
+    };
     window.addEventListener("keydown", close);
-    return () => window.removeEventListener("keydown", close);
+    window.addEventListener("mousedown", away);
+    return () => { window.removeEventListener("keydown", close); window.removeEventListener("mousedown", away); };
   }, [onClose]);
   // A name mid-sentence: this computer is not a proper name, the others are.
   const at = run && places.find((p) => p.name === run.runner);
@@ -47,7 +52,7 @@ export function Preview({ row, run, places, kinds, download, onClose }: {
     ...(d.makes?.length ? [["Makes", d.makes.join(", ")] as [string, string]] : []),
   ];
   return (
-    <aside aria-label={`${name}, selected`}
+    <aside aria-label={`${name}, selected`} data-keeps-selection
            className="flex flex-col gap-3 p-[18px] rounded-panel border border-line bg-surface min-w-0">
       <div className="flex items-center justify-between">
         <span className="text-[12px] text-ink-3">Selected</span>

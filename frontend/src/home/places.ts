@@ -32,7 +32,9 @@ export function placesOf(runners: Runner[], board: RunRow[], kinds: WienerKinds 
   return [...named].map(([name, place]) => {
     const mine = going.filter((r) => r.runner === name);
     const live = mine.filter((r) => phaseOf(kinds, r.phase)?.tone === "happening");
-    const waiting = mine.filter((r) => phaseOf(kinds, r.phase)?.tone !== "happening");
+    // In the order they will start: the worker claims a place's oldest queued run first.
+    const waiting = mine.filter((r) => phaseOf(kinds, r.phase)?.tone !== "happening")
+      .sort((a, b) => a.submitted_at.localeCompare(b.submitted_at));
     const dot: Dot = place.problems.length ? "down" : live.length ? "run" : waiting.length ? "queue" : "idle";
     const words = place.problems.length ? "Can't be used"
       : live.length && waiting.length ? `${runs(live.length)} · ${waiting.length} waiting`
@@ -40,4 +42,12 @@ export function placesOf(runners: Runner[], board: RunRow[], kinds: WienerKinds 
       : waiting.length ? `${runs(waiting.length)} waiting` : "Idle";
     return { name, label: place.label, detail: place.detail, here: place.here, live, waiting, words, dot };
   });
+}
+
+/** *Next in the queue*, *2nd in the queue*, *21st in the queue*. */
+export function inQueue(n: number): string {
+  if (n === 1) return "Next in the queue";
+  const teen = n % 100 >= 11 && n % 100 <= 13;
+  const suffix = teen ? "th" : ({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[n % 10] ?? "th";
+  return `${n}${suffix} in the queue`;
 }

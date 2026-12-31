@@ -82,7 +82,7 @@ export function Analyses({ rows, selected, onSelect, onDownload, pinned, onPin }
     const name = r.draft.name || "Untitled";
     const openMenu = (x: number, y: number) => setMenu({ id, x, y });
     return (
-      <li key={id} className="relative">
+      <li key={id} className="relative" data-keeps-selection>
         <div role="button" tabIndex={0} aria-pressed={selected === id} aria-label={name}
              onClick={() => onSelect(selected === id ? null : id)}
              onDoubleClick={() => navigate(analysisAddress(id))}
@@ -182,8 +182,8 @@ export function Analyses({ rows, selected, onSelect, onDownload, pinned, onPin }
         if (!r) return null;
         return (
           <>
-            <div className="fixed inset-0 z-30" onClick={() => setMenu(null)} onContextMenu={(e) => { e.preventDefault(); setMenu(null); }} />
-            <div className="fixed z-40" style={{ left: Math.max(8, Math.min(menu.x, window.innerWidth - 240)),
+            <div className="fixed inset-0 z-30" data-keeps-selection onClick={() => setMenu(null)} onContextMenu={(e) => { e.preventDefault(); setMenu(null); }} />
+            <div className="fixed z-40" data-keeps-selection style={{ left: Math.max(8, Math.min(menu.x, window.innerWidth - 240)),
                                                  top: Math.min(menu.y, window.innerHeight - 320) }}>
               <Menu label={`${r.draft.name || "Untitled"} menu`} items={itemsFor(r)}
                     onChoose={(action) => choose(menu.id, action)} onClose={() => setMenu(null)} />

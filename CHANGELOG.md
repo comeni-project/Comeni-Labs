@@ -15,6 +15,27 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 ## [Unreleased]
 
+### wiener-api
+
+- **The run table is the queue.** A worker claims the oldest queued run on a place with room,
+  with `SKIP LOCKED`, and owns it from the claim. Submitting a run no longer touches Redis, so a
+  run can no longer be left waiting by a refused or lost job. A launch whose worker is gone is
+  ended once the lost-after time passes, and a place with runs waiting or going cannot be removed.
+- **Runs at once, per place.** A place can say how many runs it takes at a time, and this computer
+  has a setting for it. Unset means no limit.
+- **The runner list says whether a worker is there** to start queued runs.
+
+### frontend
+
+- **Home is redesigned**: one strip of places with live cards, one row per analysis with a bar of
+  its steps, a menu on every row (open, build, run, rename, pin, download, delete), and an
+  overview or the selected analysis's pipeline beside the list.
+- **Settings is redesigned**, and the Comeni Labs logo heads the rail.
+
+### mendel-api
+
+- **This computer is read live**: the cores busy now, the memory fitted and the disk's size.
+
 ## [0.1.4] - 2026-12-30
 
 ### Release

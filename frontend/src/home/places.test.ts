@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import recorded from "../testing/wiener-kinds.json";
 import type { Runner } from "../analysis/run/runners";
 import type { WienerKinds } from "../wiener/kinds";
-import { placesOf } from "./places";
+import { inQueue, placesOf } from "./places";
 import type { RunRow } from "./progress";
 
 const kinds = recorded as unknown as WienerKinds;
@@ -46,9 +46,25 @@ describe("the places a run can go", () => {
     expect(places.map((p) => [p.label, p.words])).toEqual([["This computer", "Idle"], ["old-cluster", "1 run"]]);
   });
 
+  it("a place's waiting runs are in the order they will start", () => {
+    const later = { ...run("late", "hpc", "queued"), submitted_at: "2026-12-31T11:00:00Z" };
+    const sooner = { ...run("soon", "hpc", "queued"), submitted_at: "2026-12-31T09:00:00Z" };
+    expect(placesOf([runner("hpc", "Lab cluster", true)], [later, sooner], kinds)[0].waiting.map((r) => r.id))
+      .toEqual(["soon", "late"]);
+  });
+
   it("running and waiting together count both", () => {
     const places = placesOf([runner("hpc", "Lab cluster", true)],
                             [run("a", "hpc", "running"), run("b", "hpc", "queued")], kinds);
     expect(places[0].words).toBe("1 run · 1 waiting");
+  });
+});
+
+describe("a place in the queue", () => {
+  it("is said in plain order", () => {
+    expect([1, 2, 3, 4, 11, 12, 13, 21, 22].map(inQueue)).toEqual([
+      "Next in the queue", "2nd in the queue", "3rd in the queue", "4th in the queue", "11th in the queue",
+      "12th in the queue", "13th in the queue", "21st in the queue", "22nd in the queue",
+    ]);
   });
 });

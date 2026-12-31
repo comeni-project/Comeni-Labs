@@ -38,7 +38,7 @@ const HERE = { name: "local", label: "This computer", kind: "local", kind_label:
                remote: false, destination: "", summary: "", problems: [] };
 
 function at({ drafts = [COUNTS, ISOLATES] as unknown[], runs = [RUNNING] as unknown[], model = true,
-              wiener = true, posted = vi.fn(), sent = vi.fn() } = {}) {
+              wiener = true, posted = vi.fn(), sent = vi.fn(), worker = true as boolean | null } = {}) {
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     if (url.endsWith("/pipeline/drafts") && init?.method === "POST") {
       posted(JSON.parse(String(init.body)));
@@ -49,7 +49,7 @@ function at({ drafts = [COUNTS, ISOLATES] as unknown[], runs = [RUNNING] as unkn
       return { ok: true, status: 204, json: async () => ({}) };
     }
     if (url.endsWith("/graph") && wiener) return { ok: true, status: 200, json: async () => ({ nodes: NODES }) };
-    if (url.endsWith("/api/wiener/runners") && wiener) return { ok: true, status: 200, json: async () => ({ runners: [HERE] }) };
+    if (url.endsWith("/api/wiener/runners") && wiener) return { ok: true, status: 200, json: async () => ({ runners: [HERE], worker }) };
     if (url.endsWith("/health/ai")) return new Promise(() => {});
     if (url.includes("/api/runs") && !wiener) throw new TypeError("unreachable");
     const body = url.endsWith("/settings/ai") ? { configured: model }
@@ -202,6 +202,17 @@ describe("Home (mix H)", () => {
     expect(await screen.findByRole("complementary", { name: "Overview" })).toBeTruthy();
   });
 
+  it("clicking anywhere but a row or the preview clears the selection", async () => {
+    at();
+    await analyses();
+    fireEvent.click(row("E. coli isolate assembly QC"));
+    const preview = await screen.findByRole("complementary", { name: "E. coli isolate assembly QC, selected" });
+    fireEvent.mouseDown(preview);
+    expect(screen.getByRole("complementary", { name: "E. coli isolate assembly QC, selected" })).toBeTruthy();
+    fireEvent.mouseDown(screen.getByRole("heading", { level: 2, name: "Analyses" }));
+    expect(await screen.findByRole("complementary", { name: "Overview" })).toBeTruthy();
+  });
+
   it("right-click opens the row's menu, and an empty name is refused without sending anything", async () => {
     const sent = vi.fn();
     at({ sent });
@@ -268,6 +279,26 @@ describe("Home (mix H)", () => {
     await analyses();
     expect(row("Liver RNA-seq counts")).toBeTruthy();
     expect(await screen.findByText("The run service did not answer, so where runs go is not shown.")).toBeTruthy();
+  });
+});
+
+describe("Home's queue", () => {
+  it("says when runs wait and no worker is there to start them", async () => {
+    at({ runs: [{ ...RUNNING, phase: "queued" }], worker: false });
+    expect(await screen.findByText("No worker is running. Runs wait until one starts.")).toBeTruthy();
+  });
+
+  it("says nothing of workers when one is there, or when Redis cannot say", async () => {
+    at({ runs: [{ ...RUNNING, phase: "queued" }], worker: null });
+    await screen.findByRole("group", { name: "Places to run" });
+    expect(screen.queryByText(/No worker is running/)).toBeNull();
+  });
+
+  it("a waiting run's card says its place in the queue", async () => {
+    at({ runs: [{ ...RUNNING, phase: "queued" }] });
+    fireEvent.click(await screen.findByRole("button", { name: /This computer/ }));
+    const card = await screen.findByRole("dialog", { name: "This computer" });
+    expect(within(card).getByText("Next in the queue")).toBeTruthy();
   });
 });
 

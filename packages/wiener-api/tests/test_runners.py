@@ -228,3 +228,22 @@ def test_the_worker_counts_each_place_against_its_own_limit(monkeypatch):
                         lambda: runners.configured([{**RECORD, "at_once": 3}], here_at_once=2))
     limit = worker.places_at_once()
     assert (limit("local"), limit("lab-aws"), limit("a-place-since-removed")) == (2, 3, None)
+
+
+def test_the_list_says_whether_a_worker_is_there_to_start_runs(client, monkeypatch):
+    """The run queue in Postgres, goal 7: runs waiting with no worker look busy unless the page
+    can say none is there. `None` when Redis cannot say."""
+    from wiener_api.services import control
+
+    async def here():
+        return {"worker-a"}
+
+    async def nobody():
+        return set()
+
+    async def cannot_say():
+        return None
+
+    for present, said in ((here, True), (nobody, False), (cannot_say, None)):
+        monkeypatch.setattr(control, "present_hosts", present)
+        assert client.get("/api/wiener/runners").json()["worker"] is said

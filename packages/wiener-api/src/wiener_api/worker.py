@@ -12,8 +12,10 @@ from datetime import UTC, datetime, timedelta
 from arq import cron, func
 from arq.connections import RedisSettings
 from arq.worker import Worker
+from comeni_core.diagnostics import coded
 from redis.exceptions import RedisError
 from wiener_core.policy import IntentKind, Policy, Reason, decide
+from wiener_core.state import RunPhase
 
 from wiener_api import db, main, repository
 from wiener_api.services import control, launcher, projection, retention, stream, verbs
@@ -89,10 +91,11 @@ async def heartbeat_job(ctx: dict) -> int:
     merely still watching.
     """
     now_ms = int(datetime.now(UTC).timestamp() * 1000)
-    return await asyncio.to_thread(_beat_every_run, now_ms)
+    present = await control.present_hosts()
+    return await asyncio.to_thread(_beat_every_run, now_ms, present)
 
 
-def _beat_every_run(now_ms: int) -> int:
+def _beat_every_run(now_ms: int, present: set[str] | None = None) -> int:
     """**One transaction per run** (#568): each beat takes its run's row lock, and in one
     transaction every run stayed locked until the last was beaten, while one failure undid
     them all. Off the event loop, as blocking database work."""
@@ -121,7 +124,31 @@ def _beat_every_run(now_ms: int) -> int:
                 except RedisError as exc:
                     logging.getLogger(__name__).warning("run %s: tail not retired: %s",
                                                         run.id, exc)
+    for run_id in _orphaned_launches(ids, present, policy, now_ms):
+        launcher.end(run_id, coded("MW0111", "the worker starting this run stopped before it "
+                                             "began; run it again"))
     return len(ids)
+
+
+def _orphaned_launches(ids: list[str], present: set[str] | None, policy: Policy,
+                       now_ms: int) -> list[str]:
+    """**Launches whose worker is gone** (the run queue in Postgres, goal 5): `launching`, owned
+    by a worker that is not present, and claimed longer ago than a quiet run is given. Its owner
+    would end it when it restarted; one that never comes back left it starting for good. Nothing
+    when Redis cannot say who is here: a run is not ended on a guess."""
+    if present is None:
+        return []
+    gone = []
+    with db.session_scope() as session:
+        for run_id in ids:
+            run = repository.run(session, settings.lab_id, run_id)
+            if run is None or run.phase != RunPhase.LAUNCHING or not run.pid_host \
+                    or run.pid_host in present:
+                continue
+            claimed = repository.launched_at(session, settings.lab_id, run_id)
+            if claimed is not None and now_ms - claimed > policy.lost_after_ms:
+                gone.append(run_id)
+    return gone
 
 
 def _given_up_on(state, policy: Policy, now_ms: int) -> bool:

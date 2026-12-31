@@ -48,6 +48,9 @@ class RunnersPage(BaseModel):
     runners: list[RunnerView]
     unusable: list[RunnerProblem]
     """Configured runners that cannot be built, and why: shown in Settings, never offered."""
+    worker: bool | None
+    """Whether a worker is here to start queued runs; `None` when Redis cannot say. Without one,
+    runs wait in the queue and nothing starts them (the run queue in Postgres, goal 7)."""
 
 
 def _view(runner: runners.Runner, checks: dict) -> RunnerView:
@@ -72,10 +75,17 @@ def _runner(name: str) -> runners.Runner:
 
 
 @router.get("", operation_id="listRunners", summary="Where runs can execute")
-def list_runners() -> RunnersPage:
-    built = runners.of_installation()
-    checks = _checks()
+async def list_runners() -> RunnersPage:
+    import asyncio
+
+    from wiener_api.services import control
+
+    # Database reads off the event loop; Redis is asked on it.
+    built = await asyncio.to_thread(runners.of_installation)
+    checks = await asyncio.to_thread(_checks)
+    present = await control.present_hosts()
     return RunnersPage(
+        worker=None if present is None else bool(present),
         runners=[_view(r, checks) for _, r in sorted(built.runners.items(),
                                              key=lambda item: (item[0] != runners.LOCAL, item[0]))],
         unusable=[RunnerProblem(name=n, why=[p.what for p in ps])

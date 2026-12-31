@@ -40,3 +40,42 @@ def test_a_named_run_is_claimed_with_its_owner_too(session, a_run):
     """`launch(run_id)` claims the run it was given, as the loop's claim does."""
     claimed = launcher._claim(a_run.id)
     assert claimed is not None and claimed.pid_host == control.host()
+
+
+def _claimed_by(session, a_run, monkeypatch, owner: str) -> int:
+    """`a_run`, claimed by `owner`; when, in ms."""
+    import time
+
+    monkeypatch.setattr(control, "host", lambda: owner)
+    assert launcher._claim(a_run.id) is not None
+    return int(time.time() * 1000)
+
+
+def test_a_launch_whose_worker_is_gone_is_ended_once_it_has_waited_long_enough(session, a_run,
+                                                                            monkeypatch):
+    """The run queue in Postgres, goal 5: a worker that dies mid-launch and never comes back left
+    its run `launching` for good. Any worker's heartbeat ends it, once its owner is absent and
+    the lost-after time has passed since the claim."""
+    from wiener_api import worker
+    from wiener_api.services.installation import lost_after_ms
+
+    claimed = _claimed_by(session, a_run, monkeypatch, "gone-worker")
+    monkeypatch.setattr(control, "host", lambda: "this-worker")
+    worker._beat_every_run(claimed + 60_000, present={"this-worker"})
+    session.expire_all()
+    assert repository.run(session, a_run.lab_id, a_run.id).phase == "launching", "too soon"
+    worker._beat_every_run(claimed + lost_after_ms() + 60_000, present={"this-worker"})
+    session.expire_all()
+    assert repository.run(session, a_run.lab_id, a_run.id).phase == "failed"
+
+
+def test_a_launch_whose_worker_is_here_or_unknown_is_left_alone(session, a_run, monkeypatch):
+    from wiener_api import worker
+    from wiener_api.services.installation import lost_after_ms
+
+    claimed = _claimed_by(session, a_run, monkeypatch, "busy-worker")
+    later = claimed + lost_after_ms() + 60_000
+    worker._beat_every_run(later, present={"busy-worker"})
+    worker._beat_every_run(later, present=None)  # Redis could not say: nothing is ended on a guess
+    session.expire_all()
+    assert repository.run(session, a_run.lab_id, a_run.id).phase == "launching"

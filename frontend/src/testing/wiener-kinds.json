@@ -63,7 +63,8 @@
         "prefix",
         "cli_path",
         "access_key_id",
-        "secret_access_key"
+        "secret_access_key",
+        "at_once"
       ]
     },
     {
@@ -78,7 +79,8 @@
         "storage_account",
         "storage_account_key",
         "container",
-        "prefix"
+        "prefix",
+        "at_once"
       ]
     },
     {
@@ -97,7 +99,8 @@
         "scheduler",
         "queue",
         "shared_here",
-        "shared_there"
+        "shared_there",
+        "at_once"
       ]
     }
   ],

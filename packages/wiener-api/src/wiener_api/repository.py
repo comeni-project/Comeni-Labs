@@ -356,6 +356,13 @@ def next_claimable(session: Session, lab_id: str, full: set[str]) -> Run | None:
     )
 
 
+def launched_at(session: Session, lab_id: str, run_id: str) -> int | None:
+    """When the run was last claimed to launch (its `LAUNCHED` event), in ms."""
+    return session.scalar(select(func.max(RunEventRow.at_ms)).where(
+        RunEventRow.lab_id == lab_id, RunEventRow.run_id == run_id,
+        RunEventRow.kind == EventKind.LAUNCHED))
+
+
 def going_by_place(session: Session, lab_id: str) -> dict[str, int]:
     """How many runs each place is launching or running now: what its limit is counted against."""
     rows = session.execute(

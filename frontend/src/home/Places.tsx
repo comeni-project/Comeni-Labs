@@ -8,7 +8,7 @@ import { graphQuery } from "../analysis/run/useRuns";
 import { GiB, bytes } from "../format";
 import { Spark } from "../ui/Spark";
 import type { WienerKinds } from "../wiener/kinds";
-import type { Dot, Place } from "./places";
+import { type Dot, type Place, inQueue } from "./places";
 import { type Draft, standing } from "./progress";
 import { StandingBar } from "./StandingBar";
 import { useMachine } from "./useMachine";
@@ -18,8 +18,10 @@ const SHOWN = 3;
 /** **Every place a run can go, in one strip** (mix H): each drawn alike, a dot, its name and its
  *  runs in words. Hover, click or focus opens its card; Esc closes it. Past three places the rest
  *  wait behind *+N more*, their dots still showing, so a place that can't be used is never hidden. */
-export function Places({ places, drafts, kinds, away }: {
+export function Places({ places, drafts, kinds, away, worker }: {
   places: Place[]; drafts: Draft[]; kinds: WienerKinds | undefined; away: boolean;
+  /** Whether a worker is here to start queued runs; `null` when that cannot be said. */
+  worker: boolean | null;
 }) {
   const [open, setOpen] = useState<string | null>(null);
   const [held, setHeld] = useState(false);
@@ -65,6 +67,11 @@ export function Places({ places, drafts, kinds, away }: {
           {open === p.name && <PlaceCard place={p} drafts={drafts} kinds={kinds} />}
         </div>
       ))}
+      {worker === false && places.some((p) => p.waiting.length > 0) && (
+        <p role="status" className="m-0 flex items-center gap-2 px-4 min-h-[44px] text-[12.5px] text-needs-you-ink">
+          <PlaceDot dot="down" />No worker is running. Runs wait until one starts.
+        </p>
+      )}
       {more.length > 0 && (
         <button type="button" onClick={() => setAll(true)}
                 className="flex items-center gap-[7px] px-4 min-h-[44px] border-0 border-r border-line bg-transparent text-[12.5px]
@@ -118,7 +125,9 @@ function PlaceCard({ place, drafts, kinds }: { place: Place; drafts: Draft[]; ki
           {going.map((r, i) => {
             // Not an analysis's run: a Forge test, which names a tool, and Home never shows one.
             const d = r.run_identity ? byDigest.get(r.run_identity) : undefined;
-            const s = d ? standing(d, r, nodesOf(i), kinds) : undefined;
+            const queued = place.waiting.indexOf(r);
+            const waits = { parts: { done: 0, now: 0, ask: 0, failed: 0, todo: d?.steps || 1 }, words: inQueue(queued + 1) };
+            const s = queued >= 0 ? waits : d ? standing(d, r, nodesOf(i), kinds) : undefined;
             return (
               <li key={r.id} className="flex flex-col gap-[6px]">
                 <div className="flex items-center justify-between gap-3">

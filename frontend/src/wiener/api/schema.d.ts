@@ -1967,6 +1967,8 @@ export interface components {
             runners: components["schemas"]["RunnerView"][];
             /** Unusable */
             unusable: components["schemas"]["RunnerProblem"][];
+            /** Worker */
+            worker: boolean | null;
         };
         /**
          * RunsPage
