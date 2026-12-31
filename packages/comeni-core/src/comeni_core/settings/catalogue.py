@@ -1,7 +1,7 @@
 """Canonical settings catalogue grouped into Mendel- and Wiener-served sections."""
 
 from comeni_core.runtime import Runtime
-from comeni_core.settings.declare import FROM_ENV, EnvItem, Setting, Where
+from comeni_core.settings.declare import FROM_ENV, Control, EnvItem, Setting, Where
 from comeni_core.settings.providers import PROVIDERS
 from comeni_core.settings.reasons import Designed, ReadOnlyHere
 from comeni_core.settings.retention import CHOICES, WHEN_IT_ENDS
@@ -9,6 +9,7 @@ from comeni_core.settings.sections import Catalogue, Section
 
 THEME = Setting.choice(
     key="appearance.theme",
+    control=Control.PREVIEWS,
     label="Theme",
     description="Light, dark, or the same as your computer. This browser only.",
     consequence="only this browser changes; another browser or another person keeps their own.",
@@ -27,6 +28,7 @@ APPEARANCE = Section(
 
 PACING = Setting.choice(
     key="building.pacing",
+    control=Control.CARDS,
     label="Pacing",
     description="How often the assistant stops to ask you something while it builds.",
     consequence=(
@@ -38,6 +40,11 @@ PACING = Setting.choice(
         ("stop_where_needed", "Only when needed"),
         ("ask", "Ask each time"),
     ],
+    described={
+        "together": "The assistant checks with you at every step.",
+        "stop_where_needed": "It sets things up and only asks what it can't work out.",
+        "ask": "You choose at the start of every build.",
+    },
     default="ask",
     env="COMENI_BUILD_PACING",
 )
@@ -83,6 +90,7 @@ PURPOSE_NAMES = ("want", "talk", "tier4", "readback", "forge")
 
 CONNECTIONS = Setting.collection(
     key="models.connections",
+    control=Control.CONNECTIONS,
     label="Connections",
     description=(
         "How Comeni reaches an AI model: one on this computer (like Ollama), a company's API "
@@ -274,7 +282,7 @@ def _limit(key: str, label: str, description: str, consequence: str, default: st
     """Declare a retention choice, optionally including deletion when a run ends."""
     options = [CHOICES[0], WHEN_IT_ENDS, *CHOICES[1:]] if when_it_ends else CHOICES
     return Setting.choice(key=key, label=label, description=description, consequence=consequence,
-                          options=options, default=default, env=env)
+                          options=options, default=default, env=env, control=Control.TIMELINE)
 
 
 MODEL_REPLIES = _limit(
@@ -419,6 +427,7 @@ CONTAINER_RUNTIME = _reported(
 )
 LOST_AFTER = Setting.choice(
     key="running.lost_after",
+    control=Control.SENTENCE,
     label="Mark a run as lost if it sends no updates for",
     description="How long a run can go without sending an update before Comeni marks it as lost.",
     consequence=(
@@ -446,6 +455,7 @@ TELEMETRY = _reported(
 )
 RUNNERS = Setting.collection(
     key="running.runners",
+    control=Control.RUNNERS,
     label="Places to run",
     description=(
         "Somewhere besides this computer to run a pipeline's steps: AWS Batch, Azure Batch, or a "
@@ -524,6 +534,7 @@ RUNNERS = Setting.collection(
 )
 SOURCES = Setting.collection(
     key="running.sources",
+    control=Control.SOURCES,
     label="Cloud data",
     description=(
         "Use data stored in an S3 or Azure bucket without downloading it first. Comeni only reads "

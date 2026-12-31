@@ -6,13 +6,16 @@ import { SettingRow } from "./SettingRow";
 import type { Entry } from "./usePreferences";
 
 const HELP = "How the build walks you through its steps, one at a time.";
+/** What the server derives when a setting declares no control (`DRAWN_AS` in comeni-core). */
+const DRAWN: Record<string, string> = { choice: "segmented", readonly: "report", collection: "collection" };
 
 function entry(over: Record<string, unknown> = {}, shown: Record<string, unknown> = {}): Entry {
   return {
     setting: {
       key: "building.pacing", label: "Pacing", description: HELP, kind: "choice", default: "ask",
       env: null, options: [{ value: "together", label: "Together" }, { value: "ask", label: "Ask" }],
-      minimum: null, maximum: null, unavailable: null, where: "installation", ...over,
+      minimum: null, maximum: null, unavailable: null, where: "installation",
+      control: DRAWN[String(over.kind ?? "choice")] ?? over.kind, ...over,
     },
     shown: { value: "ask", source: "default", locked: false, reason: null, set: null, last4: null, ...shown },
   } as unknown as Entry;
@@ -24,7 +27,35 @@ describe("a setting row", () => {
     render(<SettingRow entry={entry()} onWrite={onWrite} />);
     await userEvent.click(screen.getByLabelText("Together"));
     expect(onWrite).toHaveBeenCalledWith("together");
-    expect(screen.getByText("Default")).toBeTruthy();
+    // A value nobody changed carries no badge: status shows only when it says something (#695).
+    expect(screen.queryByText("Default")).toBeNull();
+    expect(screen.queryByText("Changed")).toBeNull();
+  });
+
+  it("marks a changed value and resets it to the default", async () => {
+    const onWrite = vi.fn();
+    render(<SettingRow entry={entry({}, { value: "together", source: "installation" })} onWrite={onWrite} />);
+    expect(screen.getByText("Changed")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Reset Pacing" }));
+    expect(onWrite).toHaveBeenCalledWith("ask");
+  });
+
+  it("draws each setting with the control it declares, from the registry", () => {
+    render(<SettingRow entry={entry({ control: "cards", options: [
+      { value: "together", label: "Step by step", description: "Checks with you at every step." },
+      { value: "ask", label: "Ask each time", description: "You choose at the start of every build." },
+    ] })} onWrite={vi.fn()} />);
+    expect(screen.getByRole("radio", { name: /Step by step/ })).toBeTruthy();
+    expect(screen.getByText("Checks with you at every step.")).toBeTruthy();
+  });
+
+  it("puts a sentence's select inside the sentence", async () => {
+    const onWrite = vi.fn();
+    render(<SettingRow entry={entry({ control: "sentence", label: "Mark a run as lost if it sends no updates for",
+      options: [{ value: "30", label: "30 minutes" }, { value: "60", label: "1 hour" }], default: "30" },
+      { value: "30" })} onWrite={onWrite} />);
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Mark a run as lost if it sends no updates for" }), "60");
+    expect(onWrite).toHaveBeenCalledWith("60");
   });
 
   it("greys a locked row, marks it, and says why in its ⓘ", async () => {
@@ -81,8 +112,8 @@ describe("a setting row", () => {
     expect(onWrite).toHaveBeenCalledWith("sk-new-5678", expect.any(Function));
   });
 
-  it("draws a kind it does not know as read-only text", () => {
-    render(<SettingRow entry={entry({ kind: "hologram", options: [] }, { value: "shimmer" })} onWrite={vi.fn()} />);
+  it("draws a control it does not know as read-only text", () => {
+    render(<SettingRow entry={entry({ kind: "hologram", control: "hologram", options: [] }, { value: "shimmer" })} onWrite={vi.fn()} />);
     expect(screen.getByText("shimmer")).toBeTruthy();
     expect(screen.queryByRole("radio")).toBeNull();
   });
@@ -124,15 +155,17 @@ describe("a setting row", () => {
     expect(screen.getByLabelText("Pacing")).toBeTruthy();
   });
 
-  it("names a reported value's source", () => {
-    render(<SettingRow entry={entry({ kind: "readonly", options: [] }, { value: "docker", source: "reported", locked: true })} onWrite={vi.fn()} />);
-    expect(screen.getByText("Reported")).toBeTruthy();
+  it("shows a reported value without a badge or a lock: it is not a setting anyone fixed", () => {
+    render(<SettingRow entry={entry({ kind: "readonly", control: "report", options: [] }, { value: "docker", source: "reported", locked: true })} onWrite={vi.fn()} />);
+    expect(screen.getByText("docker")).toBeTruthy();
+    expect(screen.queryByText("Reported")).toBeNull();
+    expect(screen.queryByLabelText("Locked")).toBeNull();
   });
 
   it("calls a stored value that equals the default what it is: the default", () => {
     // A purpose set back to *same as the default* is stored as null, and is the default.
     render(<SettingRow entry={entry({ kind: "model", options: [], default: null, of: "x" }, { value: null, source: "installation" })} onWrite={vi.fn()} />);
-    expect(screen.getByText("Default")).toBeTruthy();
-    expect(screen.queryByText("Set here")).toBeNull();
+    expect(screen.queryByText("Changed")).toBeNull();
   });
 });
+

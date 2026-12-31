@@ -906,9 +906,18 @@ export interface components {
             value: string;
             /** Label */
             label: string;
+            /** Description */
+            description?: string | null;
             /** Designed */
             designed?: string | null;
         };
+        /**
+         * Control
+         * @description How the page draws a setting (#695). One component per control in one frontend registry,
+         *     so the page never asks which setting it is drawing.
+         * @enum {string}
+         */
+        Control: "segmented" | "cards" | "previews" | "sentence" | "timeline" | "toggle" | "text" | "number" | "secret" | "model" | "report" | "collection" | "connections" | "runners" | "sources";
         /**
          * Copies
          * @description What a run on this runner would do with the files it names, before anything is sent.
@@ -2035,6 +2044,7 @@ export interface components {
             /** Consequence */
             consequence?: string | null;
             kind: components["schemas"]["comeni_core__settings__declare__Kind"];
+            control?: components["schemas"]["Control"] | null;
             default?: components["schemas"]["JsonValue"];
             /** Env */
             env?: string | null;

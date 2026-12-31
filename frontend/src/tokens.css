@@ -88,6 +88,10 @@
 /* What does not change with the theme. The derived values read the themed ones above, so they
    follow a theme switch without a second definition. */
 :root {
+  /* The two palettes' grounds, the same in either theme: Settings → Theme previews both at once. */
+  --theme-paper: #F5F2EA; --theme-paper-card: #FFFFFF; --theme-paper-ink: #16181D;
+  --theme-graphite: #111111; --theme-graphite-card: #1A1A1A; --theme-graphite-ink: #EDEDED;
+
   --font-display: "Inter Variable", "Inter", system-ui, sans-serif;
   --font-ui: "Inter Variable", "Inter", system-ui, sans-serif;
   --font-data: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, "SF Mono", monospace;

@@ -122,3 +122,37 @@ def test_explain_each_question_is_kept_by_the_browser_and_starts_open():
     assert setting.where is Where.BROWSER
     assert setting.default == "open"
     assert [o.value for o in setting.options] == ["open", "collapsed"]
+
+
+def test_every_setting_says_how_it_is_drawn():
+    """One control per setting, declared or derived from its kind (#695): the page draws it from
+    one registry and never asks which setting it is."""
+    controls = {s.key: s.control for s in CATALOGUE.settings()}
+    assert controls and all(controls.values())
+    assert controls["building.pacing"] == "cards"
+    assert controls["appearance.theme"] == "previews"
+    assert controls["running.lost_after"] == "sentence"
+    for key in ("retention.model_replies_days", "retention.drafts_days",
+                "retention_runs.work_succeeded_days", "retention_runs.work_failed_days",
+                "retention_runs.runs_days"):
+        assert controls[key] == "timeline", key
+    assert controls["models.connections"] == "connections"
+    assert controls["running.runners"] == "runners"
+    assert controls["running.sources"] == "sources"
+    assert controls["system.versions"] == "report"
+    assert controls["models.default"] == "model"
+
+
+def test_a_control_must_suit_its_kind():
+    import pytest
+    from pydantic import ValidationError
+
+    from comeni_core.settings import Setting
+
+    with pytest.raises(ValidationError, match="control"):
+        Setting.choice(key="x.y", label="Y", description="Which of two things this setting picks.",
+                       options=[("a", "A"), ("b", "B")], default="a", control="runners")
+
+
+def test_pacing_cards_each_say_what_they_mean():
+    assert all(o.description for o in PACING.options)

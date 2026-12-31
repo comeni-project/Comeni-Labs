@@ -115,8 +115,30 @@ steps here (test names, files, signatures) before any code, and ticks them as th
     `Help` (the hover card itself is Task 7).
   - [x] comeni-core (747) and the settings route tests; `npx vitest run` (767), `npx tsc -b`; commit.
     The secrets guard needs the test database: it runs with the batch's full `make check`.
-- [ ] Task 5 (#695): a declared control kind per setting; one frontend registry; status only when
+- [x] Task 5 (#695): a declared control kind per setting; one frontend registry; status only when
   changed or locked.
+  **Files:** `comeni_core/settings/declare.py` (`Control`, `Setting.control`), `catalogue.py`,
+  catalogue tests + golden; `make client`; frontend `preferences/controls.tsx` (new: the
+  registry), `SettingRow.tsx` (its `switch` on kind and key checks go), new small controls in
+  `preferences/controls/`; tests.
+  **Interfaces:** `Control` closed set: `segmented`, `cards`, `previews`, `sentence`, `timeline`,
+  `toggle`, `text`, `number`, `secret`, `model`, `report`, `collection`, `connections`,
+  `runners`, `sources`. `Setting.control` is declared or derived from the kind (choice →
+  segmented, collection → collection, readonly → report, else the kind's name); a control that
+  does not suit its kind is refused. Frontend: `CONTROLS: Record<Control, { draw, inline }>`;
+  an unknown control draws as `report`. Status: nothing for a default value; *Changed · Reset*
+  when the value differs from the default (Reset writes the default); a lock when fixed at setup.
+  - [x] Tests (comeni-core): every setting serves a control; pacing is `cards`, theme `previews`,
+    lost-after `sentence`, each retention limit `timeline`, the three collections their own;
+    `Setting.choice(..., control="runners")` is refused. Watch them fail.
+  - [x] Declare and derive `control`; regenerate the golden; `make client`.
+  - [x] Tests (frontend): the row draws from the registry (no `switch` on kind, no setting key in
+    `SettingRow.tsx`, guarded by a source test); an unknown control falls back to text; a changed
+    value shows *Changed* and *Reset*, and Reset writes the default; a default value shows no badge.
+  - [x] The registry and the cards, previews and sentence controls (timeline draws as segmented
+    until Task 10).
+  - [x] Tests; commit. Additions: `ChoiceOption.description` (a line under each card); the
+    theme previews read two theme-independent tokens; the guard is in `controls.guard.test.ts`.
 - [ ] Task 6 (#696): sections own title, intro, icon and order in the catalogue (the frontend's
   `BOARD`/`placesOf` goes); summary tiles; search; Saved notice; motion.
 - [ ] Task 7 (#697): (?) hover cards.

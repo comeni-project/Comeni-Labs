@@ -8,8 +8,10 @@ import { routes } from "../app/router";
 
 const HELP = "A setting this page has never seen. Served by a newer API than it.";
 
+/** What the server derives when a setting declares no control (`DRAWN_AS` in comeni-core). */
+const DRAWN: Record<string, string> = { choice: "segmented", readonly: "report", collection: "collection" };
 const setting = (key: string, kind: string, extra: Record<string, unknown> = {}) => ({
-  key, label: key.split(".")[1], description: HELP, kind, default: null, env: null, options: [],
+  key, label: key.split(".")[1], description: HELP, kind, control: DRAWN[kind] ?? kind, default: null, env: null, options: [],
   minimum: null, maximum: null, unavailable: null, where: "installation", fields: [],
   item_name: "name", from_env: null, actions: [], of: null, ...extra,
 });

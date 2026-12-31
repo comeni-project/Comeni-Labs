@@ -3142,6 +3142,8 @@ export interface components {
             value: string;
             /** Label */
             label: string;
+            /** Description */
+            description?: string | null;
             /** Designed */
             designed?: string | null;
         };
@@ -3338,6 +3340,13 @@ export interface components {
             /** Whole */
             whole?: string[];
         };
+        /**
+         * Control
+         * @description How the page draws a setting (#695). One component per control in one frontend registry,
+         *     so the page never asks which setting it is drawing.
+         * @enum {string}
+         */
+        Control: "segmented" | "cards" | "previews" | "sentence" | "timeline" | "toggle" | "text" | "number" | "secret" | "model" | "report" | "collection" | "connections" | "runners" | "sources";
         /** CorrectAuthoringFact */
         CorrectAuthoringFact: {
             /** Value */
@@ -6181,6 +6190,7 @@ export interface components {
             /** Consequence */
             consequence?: string | null;
             kind: components["schemas"]["Kind"];
+            control?: components["schemas"]["Control"] | null;
             default?: components["schemas"]["JsonValue"];
             /** Env */
             env?: string | null;

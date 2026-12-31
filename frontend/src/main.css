@@ -922,3 +922,18 @@ body {
 .lens-button svg { transition: transform var(--t); }
 .lens-button:not(:disabled):hover svg { transform: scale(1.06); }
 
+/* Settings → Theme (#701): each option as a small page in its own palette. */
+.theme-preview { position: relative; overflow: hidden; }
+.theme-preview::before, .theme-preview::after { content: ""; position: absolute; border-radius: 3px; }
+.theme-preview::before { left: 10px; right: 10px; top: 10px; height: 6px; }
+.theme-preview::after { left: 10px; width: 55%; top: 24px; bottom: 10px; }
+.theme-preview-light { background: var(--theme-paper); }
+.theme-preview-light::before { background: var(--theme-paper-ink); opacity: .7; }
+.theme-preview-light::after { background: var(--theme-paper-card); }
+.theme-preview-dark { background: var(--theme-graphite); }
+.theme-preview-dark::before { background: var(--theme-graphite-ink); opacity: .7; }
+.theme-preview-dark::after { background: var(--theme-graphite-card); }
+.theme-preview-system { background: linear-gradient(90deg, var(--theme-paper) 50%, var(--theme-graphite) 50%); }
+.theme-preview-system::before { background: linear-gradient(90deg, var(--theme-paper-ink) 50%, var(--theme-graphite-ink) 50%); opacity: .7; }
+.theme-preview-system::after { background: linear-gradient(90deg, var(--theme-paper-card) 50%, var(--theme-graphite-card) 50%); width: auto; right: 10px; }
+

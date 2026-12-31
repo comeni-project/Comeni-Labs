@@ -14,22 +14,26 @@
             "description": "Light, dark, or the same as your computer. This browser only.",
             "consequence": "only this browser changes; another browser or another person keeps their own.",
             "kind": "choice",
+            "control": "previews",
             "default": "system",
             "env": null,
             "options": [
               {
                 "value": "system",
                 "label": "Match the system",
+                "description": null,
                 "designed": null
               },
               {
                 "value": "light",
                 "label": "Light",
+                "description": null,
                 "designed": null
               },
               {
                 "value": "dark",
                 "label": "Dark",
+                "description": null,
                 "designed": null
               }
             ],
@@ -69,22 +73,26 @@
             "description": "How often the assistant stops to ask you something while it builds.",
             "consequence": "this changes how often you are asked, not what gets built. Every choice is still recorded, and you can review it later.",
             "kind": "choice",
+            "control": "cards",
             "default": "ask",
             "env": "COMENI_BUILD_PACING",
             "options": [
               {
                 "value": "together",
                 "label": "Step by step",
+                "description": "The assistant checks with you at every step.",
                 "designed": null
               },
               {
                 "value": "stop_where_needed",
                 "label": "Only when needed",
+                "description": "It sets things up and only asks what it can't work out.",
                 "designed": null
               },
               {
                 "value": "ask",
                 "label": "Ask each time",
+                "description": "You choose at the start of every build.",
                 "designed": null
               }
             ],
@@ -115,17 +123,20 @@
             "description": "A short explanation under each question about your data: what it means and why it is needed. This browser only.",
             "consequence": "each explanation can still be opened or folded on its own.",
             "kind": "choice",
+            "control": "segmented",
             "default": "open",
             "env": null,
             "options": [
               {
                 "value": "open",
                 "label": "Open",
+                "description": null,
                 "designed": null
               },
               {
                 "value": "collapsed",
                 "label": "Collapsed",
+                "description": null,
                 "designed": null
               }
             ],
@@ -156,17 +167,20 @@
             "description": "For now Comeni always asks you. Letting the AI suggest an answer, clearly marked as its suggestion, is planned.",
             "consequence": "nothing yet: this setting cannot be changed until the AI may suggest answers.",
             "kind": "choice",
+            "control": "segmented",
             "default": "stop",
             "env": "COMENI_BUILD_TIER4",
             "options": [
               {
                 "value": "stop",
                 "label": "Always ask me",
+                "description": null,
                 "designed": null
               },
               {
                 "value": "model",
                 "label": "Let the AI suggest, marked",
+                "description": null,
                 "designed": null
               }
             ],
@@ -214,6 +228,7 @@
             "description": "How Comeni reaches an AI model: one on this computer (like Ollama), a company's API with your key, or your ChatGPT subscription.",
             "consequence": "anything using a removed connection stops working until you pick another model.",
             "kind": "collection",
+            "control": "connections",
             "default": [],
             "env": null,
             "options": [],
@@ -228,47 +243,56 @@
                 "description": "The provider used for setup, model discovery, and authentication.",
                 "consequence": null,
                 "kind": "choice",
+                "control": "segmented",
                 "default": "custom",
                 "env": null,
                 "options": [
                   {
                     "value": "custom",
                     "label": "Custom server",
+                    "description": null,
                     "designed": null
                   },
                   {
                     "value": "ollama",
                     "label": "Ollama",
+                    "description": null,
                     "designed": null
                   },
                   {
                     "value": "lmstudio",
                     "label": "LM Studio",
+                    "description": null,
                     "designed": null
                   },
                   {
                     "value": "openai",
                     "label": "OpenAI API",
+                    "description": null,
                     "designed": null
                   },
                   {
                     "value": "anthropic",
                     "label": "Anthropic API",
+                    "description": null,
                     "designed": null
                   },
                   {
                     "value": "gemini",
                     "label": "Google Gemini",
+                    "description": null,
                     "designed": null
                   },
                   {
                     "value": "openrouter",
                     "label": "OpenRouter",
+                    "description": null,
                     "designed": null
                   },
                   {
                     "value": "chatgpt",
                     "label": "ChatGPT subscription",
+                    "description": null,
                     "designed": null
                   }
                 ],
@@ -289,6 +313,7 @@
                 "description": "What this connection is called here, e.g. Local Ollama.",
                 "consequence": null,
                 "kind": "text",
+                "control": "text",
                 "default": "",
                 "env": null,
                 "options": [],
@@ -309,22 +334,26 @@
                 "description": "What answers at the endpoint. It decides how model ids are written.",
                 "consequence": null,
                 "kind": "choice",
+                "control": "segmented",
                 "default": "ollama",
                 "env": null,
                 "options": [
                   {
                     "value": "ollama",
                     "label": "Ollama",
+                    "description": null,
                     "designed": null
                   },
                   {
                     "value": "openai_compatible",
                     "label": "Another OpenAI-compatible server (vLLM, LM Studio)",
+                    "description": null,
                     "designed": null
                   },
                   {
                     "value": "hosted",
                     "label": "A hosted provider",
+                    "description": null,
                     "designed": null
                   }
                 ],
@@ -345,6 +374,7 @@
                 "description": "The server's address, e.g. http://ollama:11434. Empty for a hosted provider.",
                 "consequence": null,
                 "kind": "text",
+                "control": "text",
                 "default": "",
                 "env": null,
                 "options": [],
@@ -365,6 +395,7 @@
                 "description": "The provider's API key. Stored sealed; shown only as its last four characters.",
                 "consequence": null,
                 "kind": "secret",
+                "control": "secret",
                 "default": null,
                 "env": null,
                 "options": [],
@@ -419,6 +450,7 @@
             "description": "The model Comeni uses for every task, unless you pick another one for that task.",
             "consequence": "your text is sent to wherever the model runs. A model on this computer keeps it here; an online service such as OpenAI receives it.",
             "kind": "model",
+            "control": "model",
             "default": null,
             "env": "COMENI_AI_MODEL",
             "options": [],
@@ -449,6 +481,7 @@
             "description": "Works out what you are asking for. The task most worth a strong model.",
             "consequence": "what this task sends goes to wherever the model you pick runs.",
             "kind": "model",
+            "control": "model",
             "default": null,
             "env": "COMENI_AI_MODEL_WANT",
             "options": [],
@@ -479,6 +512,7 @@
             "description": "Writes the questions the assistant asks and reads your answers. A small model is enough.",
             "consequence": "what this task sends goes to wherever the model you pick runs.",
             "kind": "model",
+            "control": "model",
             "default": null,
             "env": "COMENI_AI_MODEL_TALK",
             "options": [],
@@ -509,6 +543,7 @@
             "description": "Suggests an answer when no rule decides, always marked for you to check.",
             "consequence": "what this task sends goes to wherever the model you pick runs.",
             "kind": "model",
+            "control": "model",
             "default": null,
             "env": "COMENI_AI_MODEL_TIER4",
             "options": [],
@@ -539,6 +574,7 @@
             "description": "Describes in one sentence what the pipeline will do, so you can check it was understood.",
             "consequence": "what this task sends goes to wherever the model you pick runs.",
             "kind": "model",
+            "control": "model",
             "default": null,
             "env": "COMENI_AI_MODEL_READBACK",
             "options": [],
@@ -569,6 +605,7 @@
             "description": "Drafts the description of a new tool for someone to review.",
             "consequence": "what this task sends goes to wherever the model you pick runs.",
             "kind": "model",
+            "control": "model",
             "default": null,
             "env": "COMENI_AI_MODEL_FORGE",
             "options": [],
@@ -599,6 +636,7 @@
             "description": "Comments on each drafted tool for you to check. Off until you pick a model for it.",
             "consequence": "picking a model turns it on; what it reads goes to wherever that model runs.",
             "kind": "model",
+            "control": "model",
             "default": null,
             "env": "COMENI_AI_MODEL_FORGE_REVIEW",
             "options": [],
@@ -638,6 +676,7 @@
             "description": "For each task, whether its text stays on this computer or goes to an online service.",
             "consequence": null,
             "kind": "readonly",
+            "control": "report",
             "default": null,
             "env": null,
             "options": [],
@@ -685,37 +724,44 @@
             "description": "The text an AI model sent back. It can include parts of sample files it read.",
             "consequence": "responses are deleted after this time. Your decisions and the log of each request are kept, so you can still see how a pipeline was built.",
             "kind": "choice",
+            "control": "timeline",
             "default": "30",
             "env": "COMENI_RETENTION_MODEL_REPLIES_DAYS",
             "options": [
               {
                 "value": "keep",
                 "label": "Kept until deleted",
+                "description": null,
                 "designed": null
               },
               {
                 "value": "1",
                 "label": "After 1 day",
+                "description": null,
                 "designed": null
               },
               {
                 "value": "7",
                 "label": "After 7 days",
+                "description": null,
                 "designed": null
               },
               {
                 "value": "30",
                 "label": "After 30 days",
+                "description": null,
                 "designed": null
               },
               {
                 "value": "90",
                 "label": "After 90 days",
+                "description": null,
                 "designed": null
               },
               {
                 "value": "365",
                 "label": "After 365 days",
+                "description": null,
                 "designed": null
               }
             ],
@@ -746,37 +792,44 @@
             "description": "Pipelines you started, with their chat history and the checks they ran.",
             "consequence": "a pipeline nobody has opened for this long is deleted with its chat. Its runs are kept.",
             "kind": "choice",
+            "control": "timeline",
             "default": "keep",
             "env": "COMENI_RETENTION_DRAFTS_DAYS",
             "options": [
               {
                 "value": "keep",
                 "label": "Kept until deleted",
+                "description": null,
                 "designed": null
               },
               {
                 "value": "1",
                 "label": "After 1 day",
+                "description": null,
                 "designed": null
               },
               {
                 "value": "7",
                 "label": "After 7 days",
+                "description": null,
                 "designed": null
               },
               {
                 "value": "30",
                 "label": "After 30 days",
+                "description": null,
                 "designed": null
               },
               {
                 "value": "90",
                 "label": "After 90 days",
+                "description": null,
                 "designed": null
               },
               {
                 "value": "365",
                 "label": "After 365 days",
+                "description": null,
                 "designed": null
               }
             ],
@@ -816,6 +869,7 @@
             "description": "The version of the registry, the library of tools new pipelines are built from: latest, or one such as v0.5.0.",
             "consequence": "if you stop updating, new pipelines are built the same way until you update again. Pipelines you already built keep the version they were made with.",
             "kind": "text",
+            "control": "text",
             "default": "latest",
             "env": "MENDEL_REGISTRY_RELEASE",
             "options": [],
@@ -846,6 +900,7 @@
             "description": "What this installation is built with now, and why, if it is not what was asked for.",
             "consequence": null,
             "kind": "readonly",
+            "control": "report",
             "default": null,
             "env": null,
             "options": [],
@@ -884,6 +939,7 @@
             "description": "The folder the tools and types are read from, set when Comeni was installed.",
             "consequence": null,
             "kind": "readonly",
+            "control": "report",
             "default": null,
             "env": null,
             "options": [],
@@ -922,6 +978,7 @@
             "description": "Each layer stacked on the registry, in order. A later layer can replace an earlier one's tool.",
             "consequence": null,
             "kind": "readonly",
+            "control": "report",
             "default": null,
             "env": null,
             "options": [],
@@ -960,6 +1017,7 @@
             "description": "Lets the forge open pull requests and publish releases on the registry. Set or not.",
             "consequence": null,
             "kind": "readonly",
+            "control": "report",
             "default": null,
             "env": null,
             "options": [],
@@ -998,6 +1056,7 @@
             "description": "Let Comeni download common reference genomes, such as human GRCh38 from Ensembl. Each is downloaded once and shared by all your analyses.",
             "consequence": "on, each file comes from the address the tool library names and is used only if its checksum matches; nothing about your data is sent. Off, Comeni makes no such request.",
             "kind": "toggle",
+            "control": "toggle",
             "default": false,
             "env": "COMENI_REFERENCE_DOWNLOADS",
             "options": [],
@@ -1037,6 +1096,7 @@
             "description": "Written beside what is done here: a pipeline started, an answer given, a tool approved.",
             "consequence": "new records carry the new name; earlier ones keep theirs. Everyone using this install is recorded under it. Empty uses the name git knows, if any.",
             "kind": "text",
+            "control": "text",
             "default": "",
             "env": "COMENI_AUTHOR",
             "options": [],
@@ -1067,6 +1127,7 @@
             "description": "The version of each part of this installation.",
             "consequence": null,
             "kind": "readonly",
+            "control": "report",
             "default": null,
             "env": null,
             "options": [],
@@ -1105,6 +1166,7 @@
             "description": "Whether Mendel's database answers.",
             "consequence": null,
             "kind": "readonly",
+            "control": "report",
             "default": null,
             "env": null,
             "options": [],
@@ -1143,6 +1205,7 @@
             "description": "Whether the queue that runs model jobs answers.",
             "consequence": null,
             "kind": "readonly",
+            "control": "report",
             "default": null,
             "env": null,
             "options": [],
@@ -1181,6 +1244,7 @@
             "description": "Whether anything answers at the default model's endpoint. A hosted provider is not probed.",
             "consequence": null,
             "kind": "readonly",
+            "control": "report",
             "default": null,
             "env": null,
             "options": [],
@@ -1228,6 +1292,7 @@
             "description": "Days an upstream change must settle before the forge proposes it.",
             "consequence": "a burst of upstream changes becomes one proposal; a longer wait means fewer, later proposals.",
             "kind": "number",
+            "control": "number",
             "default": 3,
             "env": "COMENI_FORGE_COOLDOWN_DAYS",
             "options": [],
@@ -1258,6 +1323,7 @@
             "description": "How many update proposals may be open at a time.",
             "consequence": "each proposal is drafted and tested, which uses AI calls and runs tests on this computer.",
             "kind": "number",
+            "control": "number",
             "default": 3,
             "env": "COMENI_FORGE_LIMIT",
             "options": [],
@@ -1288,6 +1354,7 @@
             "description": "Tools the forge leaves alone, by name, separated by commas: samtools, fastp.",
             "consequence": "the forge proposes nothing for these tools, ever, until you remove them here.",
             "kind": "text",
+            "control": "text",
             "default": "",
             "env": "COMENI_FORGE_IGNORED",
             "options": [],
@@ -1318,6 +1385,7 @@
             "description": "Tools kept at the version the tool library has, by name, separated by commas.",
             "consequence": "the forge proposes nothing for them until you take them off this list.",
             "kind": "text",
+            "control": "text",
             "default": "",
             "env": "COMENI_FORGE_PINNED",
             "options": [],
@@ -1357,6 +1425,7 @@
             "description": "Show tool-library detail while building: each gap and the file that would fix it.",
             "consequence": "on, the build also stops at every step with a gap. Off, it still says what the tool library lacks and still stops wherever it needs you.",
             "kind": "toggle",
+            "control": "toggle",
             "default": false,
             "env": "COMENI_DEV_MODE",
             "options": [],

@@ -12,6 +12,7 @@ from comeni_core.settings.declare import (
     ChoiceOption,
     EnvItem,
     IllegalValue,
+    Control,
     Kind,
     Setting,
     Where,
@@ -31,6 +32,7 @@ from comeni_core.settings.resolve import SETTINGS_KEY_ENV, Resolved, Source, res
 from comeni_core.settings.sections import Catalogue, Section
 
 __all__ = [
+    "Control",
     "BUILDING",
     "CATALOGUE",
     "DEV_MODE",
