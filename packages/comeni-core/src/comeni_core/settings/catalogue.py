@@ -228,8 +228,14 @@ MODELS = Section(
 
 RO = ReadOnlyHere(why="reported by the server; not changed here")
 
-def _reported(key: str, label: str, description: str, why: ReadOnlyHere = RO) -> Setting:
-    return Setting.readonly(key=key, label=label, description=description, unavailable=why)
+DETAILS = "Technical details"
+"""Where the rows only a person fixing an install needs open (#701)."""
+
+
+def _reported(key: str, label: str, description: str, why: ReadOnlyHere = RO,
+              group: str | None = DETAILS) -> Setting:
+    return Setting.readonly(key=key, label=label, description=description, unavailable=why,
+                            group=group)
 
 
 REGISTRY_ROOT = _reported(
@@ -245,6 +251,7 @@ REGISTRY_LAYERS = _reported(
 )
 REGISTRY_RELEASE = Setting.text(
     key="registry.release",
+    control=Control.RELEASE,
     label="Registry version",
     description=(
         "The version of the registry, the library of tools new pipelines are built from: latest, "
@@ -257,11 +264,6 @@ REGISTRY_RELEASE = Setting.text(
     env="MENDEL_REGISTRY_RELEASE",
     default="latest",
 )
-RELEASE_IN_USE = _reported(
-    "registry.release_in_use",
-    "Release in use",
-    "What this installation is built with now, and why, if it is not what was asked for.",
-)
 GITHUB_TOKEN = _reported(
     "registry.github",
     "GitHub token",
@@ -271,8 +273,8 @@ GITHUB_TOKEN = _reported(
 VERSIONS = _reported(
     "system.versions", "Versions", "The version of each part of this installation."
 )
-DATABASE = _reported("system.database", "Database", "Whether Mendel's database answers.")
-REDIS = _reported("system.redis", "Job queue", "Whether the queue that runs model jobs answers.")
+DATABASE = _reported("system.database", "Database", "Whether the database answers.")
+REDIS = _reported("system.redis", "Task queue", "Whether the queue that runs AI tasks answers.")
 MODEL_SERVER = _reported(
     "system.model",
     "Default model's server",
@@ -365,7 +367,7 @@ REGISTRY = Section(
     title="Version and downloads",
     lede="Which tools new pipelines are built from, and what Comeni may download.",
     order=8,
-    settings=(REGISTRY_RELEASE, RELEASE_IN_USE, REGISTRY_ROOT, REGISTRY_LAYERS, GITHUB_TOKEN,
+    settings=(REGISTRY_RELEASE, REGISTRY_ROOT, REGISTRY_LAYERS, GITHUB_TOKEN,
               REFERENCE_DOWNLOADS),
 )
 FORGE_COOLDOWN = Setting.number(
@@ -403,6 +405,7 @@ FORGE_PINNED = Setting.text(
     env="COMENI_FORGE_PINNED",
 )
 FORGE = Section(
+    requires="COMENI_FORGE",
     page="registry",
     key="forge",
     title="Updates from the forge",
@@ -612,6 +615,7 @@ DEV_MODE = Setting.toggle(
     env="COMENI_DEV_MODE",
 )
 DEVELOPER = Section(
+    requires="COMENI_FORGE",
     page="install",
     key="dev",
     title="Developer",

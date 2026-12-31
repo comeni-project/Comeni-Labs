@@ -49,7 +49,7 @@ function Row({ entry, onWrite, refusal, menu, value = entry.shown.value }: Props
           {designed && <Badge dashed>Not built</Badge>}
           <span className="basis-full text-secondary text-ink-3">
             {setting.description}
-            {shown.note && <> · <span className="text-ink-2">{shown.note}</span></>}
+            {shown.note && !drawn.ownsNote && <> · <span className="text-ink-2">{shown.note}</span></>}
           </span>
         </div>
         {drawn.inline ? (

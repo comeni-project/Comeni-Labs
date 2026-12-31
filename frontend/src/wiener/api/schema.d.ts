@@ -917,7 +917,7 @@ export interface components {
          *     so the page never asks which setting it is drawing.
          * @enum {string}
          */
-        Control: "segmented" | "cards" | "previews" | "sentence" | "timeline" | "toggle" | "text" | "number" | "secret" | "model" | "report" | "collection" | "connections" | "runners" | "sources";
+        Control: "segmented" | "cards" | "previews" | "sentence" | "timeline" | "toggle" | "text" | "number" | "secret" | "model" | "report" | "collection" | "connections" | "runners" | "sources" | "release";
         /**
          * Copies
          * @description What a run on this runner would do with the files it names, before anything is sent.
@@ -1416,6 +1416,16 @@ export interface components {
             what: string;
             /** Says */
             readonly says: string;
+        };
+        /**
+         * Offer
+         * @description A value the server suggests writing, with what to call it (#701): *Stop updating* writes
+         *     the release in use.
+         */
+        Offer: {
+            /** Label */
+            label: string;
+            value: components["schemas"]["JsonValue"];
         };
         /**
          * OutputKindView
@@ -2137,6 +2147,8 @@ export interface components {
             last4?: string | null;
             /** Note */
             note?: string | null;
+            /** Offers */
+            offers?: components["schemas"]["Offer"][];
             /**
              * Checks
              * @default false

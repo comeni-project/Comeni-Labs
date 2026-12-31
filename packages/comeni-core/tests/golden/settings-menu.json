@@ -929,7 +929,7 @@
             "description": "The version of the registry, the library of tools new pipelines are built from: latest, or one such as v0.5.0.",
             "consequence": "if you stop updating, new pipelines are built the same way until you update again. Pipelines you already built keep the version they were made with.",
             "kind": "text",
-            "control": "text",
+            "control": "release",
             "group": null,
             "default": "latest",
             "env": "MENDEL_REGISTRY_RELEASE",
@@ -956,53 +956,13 @@
         },
         {
           "setting": {
-            "key": "registry.release_in_use",
-            "label": "Release in use",
-            "description": "What this installation is built with now, and why, if it is not what was asked for.",
-            "consequence": null,
-            "kind": "readonly",
-            "control": "report",
-            "group": null,
-            "default": null,
-            "env": null,
-            "options": [],
-            "minimum": null,
-            "maximum": null,
-            "unavailable": {
-              "kind": "read_only_here",
-              "why": "reported by the server; not changed here",
-              "says": "Shown here, set elsewhere: reported by the server; not changed here."
-            },
-            "where": "installation",
-            "fields": [],
-            "item_name": "name",
-            "from_env": null,
-            "actions": [],
-            "inherit_default": true,
-            "of": null
-          },
-          "shown": {
-            "value": null,
-            "source": "default",
-            "locked": true,
-            "reason": {
-              "kind": "read_only_here",
-              "why": "reported by the server; not changed here",
-              "says": "Shown here, set elsewhere: reported by the server; not changed here."
-            },
-            "set": null,
-            "last4": null
-          }
-        },
-        {
-          "setting": {
             "key": "registry.root",
             "label": "Registry",
             "description": "The folder the tools and types are read from, set when Comeni was installed.",
             "consequence": null,
             "kind": "readonly",
             "control": "report",
-            "group": null,
+            "group": "Technical details",
             "default": null,
             "env": null,
             "options": [],
@@ -1042,7 +1002,7 @@
             "consequence": null,
             "kind": "readonly",
             "control": "report",
-            "group": null,
+            "group": "Technical details",
             "default": null,
             "env": null,
             "options": [],
@@ -1082,7 +1042,7 @@
             "consequence": null,
             "kind": "readonly",
             "control": "report",
-            "group": null,
+            "group": "Technical details",
             "default": null,
             "env": null,
             "options": [],
@@ -1196,7 +1156,7 @@
             "consequence": null,
             "kind": "readonly",
             "control": "report",
-            "group": null,
+            "group": "Technical details",
             "default": null,
             "env": null,
             "options": [],
@@ -1232,11 +1192,11 @@
           "setting": {
             "key": "system.database",
             "label": "Database",
-            "description": "Whether Mendel's database answers.",
+            "description": "Whether the database answers.",
             "consequence": null,
             "kind": "readonly",
             "control": "report",
-            "group": null,
+            "group": "Technical details",
             "default": null,
             "env": null,
             "options": [],
@@ -1271,12 +1231,12 @@
         {
           "setting": {
             "key": "system.redis",
-            "label": "Job queue",
-            "description": "Whether the queue that runs model jobs answers.",
+            "label": "Task queue",
+            "description": "Whether the queue that runs AI tasks answers.",
             "consequence": null,
             "kind": "readonly",
             "control": "report",
-            "group": null,
+            "group": "Technical details",
             "default": null,
             "env": null,
             "options": [],
@@ -1316,7 +1276,7 @@
             "consequence": null,
             "kind": "readonly",
             "control": "report",
-            "group": null,
+            "group": "Technical details",
             "default": null,
             "env": null,
             "options": [],
@@ -1344,186 +1304,6 @@
               "why": "reported by the server; not changed here",
               "says": "Shown here, set elsewhere: reported by the server; not changed here."
             },
-            "set": null,
-            "last4": null
-          }
-        }
-      ]
-    },
-    {
-      "key": "forge",
-      "title": "Updates from the forge",
-      "lede": "How the forge proposes updates when upstream tools change.",
-      "order": 10,
-      "served_by": "mendel",
-      "page": "registry",
-      "entries": [
-        {
-          "setting": {
-            "key": "forge.cooldown_days",
-            "label": "Wait before proposing an update",
-            "description": "Days an upstream change must settle before the forge proposes it.",
-            "consequence": "a burst of upstream changes becomes one proposal; a longer wait means fewer, later proposals.",
-            "kind": "number",
-            "control": "number",
-            "group": null,
-            "default": 3,
-            "env": "COMENI_FORGE_COOLDOWN_DAYS",
-            "options": [],
-            "minimum": 0.0,
-            "maximum": 60.0,
-            "unavailable": null,
-            "where": "installation",
-            "fields": [],
-            "item_name": "name",
-            "from_env": null,
-            "actions": [],
-            "inherit_default": true,
-            "of": null
-          },
-          "shown": {
-            "value": 3,
-            "source": "default",
-            "locked": false,
-            "reason": null,
-            "set": null,
-            "last4": null
-          }
-        },
-        {
-          "setting": {
-            "key": "forge.limit",
-            "label": "Proposals at once",
-            "description": "How many update proposals may be open at a time.",
-            "consequence": "each proposal is drafted and tested, which uses AI calls and runs tests on this computer.",
-            "kind": "number",
-            "control": "number",
-            "group": null,
-            "default": 3,
-            "env": "COMENI_FORGE_LIMIT",
-            "options": [],
-            "minimum": 1.0,
-            "maximum": 20.0,
-            "unavailable": null,
-            "where": "installation",
-            "fields": [],
-            "item_name": "name",
-            "from_env": null,
-            "actions": [],
-            "inherit_default": true,
-            "of": null
-          },
-          "shown": {
-            "value": 3,
-            "source": "default",
-            "locked": false,
-            "reason": null,
-            "set": null,
-            "last4": null
-          }
-        },
-        {
-          "setting": {
-            "key": "forge.ignored",
-            "label": "Never propose updates for",
-            "description": "Tools the forge leaves alone, by name, separated by commas: samtools, fastp.",
-            "consequence": "the forge proposes nothing for these tools, ever, until you remove them here.",
-            "kind": "text",
-            "control": "text",
-            "group": null,
-            "default": "",
-            "env": "COMENI_FORGE_IGNORED",
-            "options": [],
-            "minimum": null,
-            "maximum": null,
-            "unavailable": null,
-            "where": "installation",
-            "fields": [],
-            "item_name": "name",
-            "from_env": null,
-            "actions": [],
-            "inherit_default": true,
-            "of": null
-          },
-          "shown": {
-            "value": "",
-            "source": "default",
-            "locked": false,
-            "reason": null,
-            "set": null,
-            "last4": null
-          }
-        },
-        {
-          "setting": {
-            "key": "forge.pinned",
-            "label": "Hold where they are",
-            "description": "Tools kept at the version the tool library has, by name, separated by commas.",
-            "consequence": "the forge proposes nothing for them until you take them off this list.",
-            "kind": "text",
-            "control": "text",
-            "group": null,
-            "default": "",
-            "env": "COMENI_FORGE_PINNED",
-            "options": [],
-            "minimum": null,
-            "maximum": null,
-            "unavailable": null,
-            "where": "installation",
-            "fields": [],
-            "item_name": "name",
-            "from_env": null,
-            "actions": [],
-            "inherit_default": true,
-            "of": null
-          },
-          "shown": {
-            "value": "",
-            "source": "default",
-            "locked": false,
-            "reason": null,
-            "set": null,
-            "last4": null
-          }
-        }
-      ]
-    },
-    {
-      "key": "dev",
-      "title": "Developer",
-      "lede": "For the people fixing the registry: what the build would otherwise route around.",
-      "order": 99,
-      "served_by": "mendel",
-      "page": "install",
-      "entries": [
-        {
-          "setting": {
-            "key": "dev.mode",
-            "label": "Dev mode",
-            "description": "Show tool-library detail while building: each gap and the file that would fix it.",
-            "consequence": "on, the build also stops at every step with a gap. Off, it still says what the tool library lacks and still stops wherever it needs you.",
-            "kind": "toggle",
-            "control": "toggle",
-            "group": null,
-            "default": false,
-            "env": "COMENI_DEV_MODE",
-            "options": [],
-            "minimum": null,
-            "maximum": null,
-            "unavailable": null,
-            "where": "installation",
-            "fields": [],
-            "item_name": "name",
-            "from_env": null,
-            "actions": [],
-            "inherit_default": true,
-            "of": null
-          },
-          "shown": {
-            "value": false,
-            "source": "default",
-            "locked": false,
-            "reason": null,
             "set": null,
             "last4": null
           }

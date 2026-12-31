@@ -30,6 +30,8 @@ interface Drawn {
   resettable: boolean;
   /** The value in a few words, for a summary tile at the top of Settings (#696). */
   summary: (entry: Entry) => string;
+  /** Draws the server's note itself, so the row does not repeat it under the label. */
+  ownsNote?: boolean;
 }
 
 const options = (entry: Entry) => entry.setting.options ?? [];
@@ -64,6 +66,7 @@ export const CONTROLS: Record<NonNullable<Control>, Drawn> = {
                  summary: (e) => (records(e) ? `${records(e)} connected` : "None yet") },
   runners: { draw: (p) => <Runners entry={p.entry} onWrite={p.onWrite} />, inline: false, resettable: false,
              summary: (e) => (records(e) ? `This computer and ${records(e)} more` : "This computer") },
+  release: { draw: (p) => <Release {...p} />, inline: false, resettable: true, summary: plain, ownsNote: true },
   sources: { draw: (p) => <Sources entry={p.entry} onWrite={p.onWrite} />, inline: false, resettable: false,
              summary: (e) => (records(e) ? `${records(e)} added` : "None yet") },
 };
@@ -199,6 +202,30 @@ export function TimelineAxis({ entry }: { entry: Entry }) {
     <div aria-hidden className="grid pt-[14px] text-[11.5px] text-ink-3"
          style={{ gridTemplateColumns: `repeat(${points.length}, minmax(0, 1fr))` }}>
       {points.map((p) => <span key={p.value} className="text-center">{p.label}</span>)}
+    </div>
+  );
+}
+
+/** Which registry release to build with (#701): the server's sentence about the release in use,
+ *  its one offer as a button (*Stop updating* or *Update again*), and a field for another version
+ *  on request. */
+function Release(props: ControlProps) {
+  const { entry, disabled, onWrite } = props;
+  const [other, setOther] = useState(false);
+  return (
+    <div className="flex flex-col gap-[10px]">
+      <div className="flex items-center gap-[12px] flex-wrap">
+        {entry.shown.note && <span className="flex-1 min-w-[220px] text-[14px] text-ink">{entry.shown.note}</span>}
+        {(entry.shown.offers ?? []).map((offer) => (
+          <button key={offer.label} type="button" disabled={disabled} onClick={() => onWrite(offer.value)}
+                  className="h-[34px] px-[14px] rounded-button border border-line-2 bg-surface text-[13px] font-semibold text-ink cursor-pointer hover:bg-hover">
+            {offer.label}
+          </button>
+        ))}
+      </div>
+      {other ? <Typed key={String(props.value)} {...props} />
+        : <button type="button" onClick={() => setOther(true)} disabled={disabled}
+                  className="self-start border-0 bg-transparent p-0 text-[12.5px] text-ink-3 cursor-pointer hover:text-ink">Use another version</button>}
     </div>
   );
 }

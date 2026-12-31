@@ -77,6 +77,8 @@ class Control(StrEnum):
     """Places to run, from the runner registry."""
     SOURCES = "sources"
     """Cloud data."""
+    RELEASE = "release"
+    """Which registry release to build with: the server's sentence and its offers as buttons."""
 
 
 SUITS: dict["Kind", frozenset[Control]] = {}
@@ -108,7 +110,7 @@ def _tuning_problem(key: str, value: Any) -> str | None:
 SUITS.update({
     Kind.CHOICE: frozenset({Control.SEGMENTED, Control.CARDS, Control.PREVIEWS, Control.SENTENCE,
                             Control.TIMELINE}),
-    Kind.TEXT: frozenset({Control.TEXT}),
+    Kind.TEXT: frozenset({Control.TEXT, Control.RELEASE}),
     Kind.NUMBER: frozenset({Control.NUMBER}),
     Kind.TOGGLE: frozenset({Control.TOGGLE}),
     Kind.SECRET: frozenset({Control.SECRET}),

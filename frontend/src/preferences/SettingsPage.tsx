@@ -197,7 +197,8 @@ function blocksOf(entries: Entry[]): { group: string | null; entries: Entry[] }[
  *  so a quiet group stays folded and a changed one says so before it is opened. A search opens it. */
 function Fold({ title, entries, open, children }: { title: string; entries: Entry[]; open: boolean; children: React.ReactNode }) {
   const [shown, setShown] = useState(false);
-  const changed = entries.filter((e) => sourceOf(e) === "installation").length;
+  const changeable = entries.filter((e) => drawnFor(e).resettable);
+  const changed = changeable.filter((e) => sourceOf(e) === "installation").length;
   const isOpen = shown || open;
   return (
     <div className="border-t border-line-soft first:border-t-0">
@@ -208,7 +209,7 @@ function Fold({ title, entries, open, children }: { title: string; entries: Entr
         </svg>
         <span className="font-medium">{title}</span>
         <span className="text-[12.5px] text-ink-3">
-          · {entries.length} {changed ? `· ${changed} changed` : "· all as the default"}
+          · {entries.length}{changeable.length ? (changed ? ` · ${changed} changed` : " · all as the default") : ""}
         </span>
       </button>
       {isOpen && <div className="settle pl-[21px]">{children}</div>}

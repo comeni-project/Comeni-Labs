@@ -187,3 +187,22 @@ def test_the_tasks_open_under_one_disclosure_and_say_where_their_text_goes():
     assert PURPOSE_SETTINGS
     assert {s.group for s in PURPOSE_SETTINGS} == {"Pick a model per task"}
     assert "privacy.where" not in {s.key for s in CATALOGUE.settings()}
+
+
+def test_the_registry_version_is_a_sentence_with_its_button_and_the_rest_is_detail():
+    """#701: the version in use is the release row's note, not a row of its own."""
+    keys = {s.key: s for s in CATALOGUE.settings()}
+    assert keys["registry.release"].control == "release"
+    assert "registry.release_in_use" not in keys
+    detail = {k for k, s in keys.items() if s.group == "Technical details"}
+    assert {"registry.root", "registry.layers", "registry.github", "system.versions",
+            "system.database", "system.redis", "system.model"} <= detail
+
+
+def test_the_forge_and_developer_sections_need_the_forge_switched_on():
+    sections = {s.key: s for s in CATALOGUE.sections}
+    assert sections["forge"].requires == "COMENI_FORGE"
+    assert sections["dev"].requires == "COMENI_FORGE"
+    shown = lambda env: {s.key for s in Installation(CATALOGUE, Empty(), env).menu().sections}  # noqa: E731
+    assert "forge" not in shown({}) and "dev" not in shown({})
+    assert {"forge", "dev"} <= shown({"COMENI_FORGE": "on"})

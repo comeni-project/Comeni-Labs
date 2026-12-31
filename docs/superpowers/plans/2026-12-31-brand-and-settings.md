@@ -190,7 +190,21 @@ steps here (test names, files, signatures) before any code, and ticks them as th
   run* is unavailable, with why, for what is not a run's. The timeline control draws a bar to the
   point picked; the axis is named once per group. Also: the segmented control's styles were scoped
   to it (they had styled every radio group: cards, previews), and the model tile drops the prefix.
-- [ ] Task 11 (#701): Building, Appearance, Registry, This install.
+- [x] Task 11 (#701): Building, Appearance, Registry, This install.
+  **Interfaces:** `Shown.offers: list[Offer(label, value)]` (values the server suggests writing,
+  e.g. *Stop updating* → the release in use), registered like notes (`Installation.offers`);
+  control `release` (text) draws the server's note as a sentence with the offers as buttons;
+  `Section.requires: str | None` names an environment switch (`COMENI_FORGE`) without which the
+  menu leaves the section out. The registry's folder, layers and GitHub token, and This install's
+  versions and health rows, open under *Technical details*. Status pills deferred (they need the
+  server to say which reports are health checks); the operator judges the folded version first.
+  - [x] Tests: offers are served under their setting only; `registry.release` is a `release`
+    control with a note and the right offer for latest and for a pinned version; the release-in-use
+    row is gone (it is the note); the forge and developer sections are absent without
+    `COMENI_FORGE=on` and present with it; technical rows share the group. Frontend: the release
+    control says the note and writes an offer.
+  - [x] Implement; look at it; commit. The Running page's reported rows fold under Technical
+    details too (board V3 does not show them).
 
 ### Task 12: Check against the boards (#703)
 

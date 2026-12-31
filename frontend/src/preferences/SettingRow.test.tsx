@@ -196,3 +196,14 @@ it("draws a limit as a bar on the time axis, set by clicking a point (issue 700)
   await userEvent.click(screen.getByRole("radio", { name: /30 days/ }));
   expect(onWrite).toHaveBeenCalledWith("30");
 });
+
+it("says which registry release is in use and offers the server's one button (issue 701)", async () => {
+  const onWrite = vi.fn();
+  render(<SettingRow entry={entry({ kind: "text", control: "release", label: "Registry version", default: "latest", options: [] },
+    { value: "latest", note: "Using v0.9.1, following latest.", offers: [{ label: "Stop updating", value: "v0.9.1" }] })} onWrite={onWrite} />);
+  expect(screen.getByText("Using v0.9.1, following latest.")).toBeTruthy();
+  await userEvent.click(screen.getByRole("button", { name: "Stop updating" }));
+  expect(onWrite).toHaveBeenCalledWith("v0.9.1");
+  await userEvent.click(screen.getByRole("button", { name: "Use another version" }));
+  expect(screen.getByRole("textbox", { name: "Registry version" })).toBeTruthy();
+});

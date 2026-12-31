@@ -9,7 +9,7 @@ from typing import Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, SecretStr
 
-from comeni_core.settings.declare import IllegalValue, Kind, Setting, Where
+from comeni_core.settings.declare import TRUE, IllegalValue, Kind, Setting, Where
 from comeni_core.settings.reasons import Designed, Needs, ReadOnlyHere, Reason
 from comeni_core.settings.resolve import SETTINGS_KEY_ENV, Resolved, Source, resolve
 from comeni_core.settings.sections import Catalogue, Page
@@ -51,6 +51,16 @@ LAST4_FLOOR = 12
 """Minimum secret length for showing a four-character suffix."""
 
 
+class Offer(BaseModel):
+    """A value the server suggests writing, with what to call it (#701): *Stop updating* writes
+    the release in use."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    label: str
+    value: JsonValue
+
+
 class Shown(BaseModel):
     """What a server may say about a value. For a secret, `value` is always `None`."""
 
@@ -63,6 +73,8 @@ class Shown(BaseModel):
     set: bool | None = None
     last4: str | None = None
     note: str | None = Field(default=None, exclude_if=lambda said: said is None)
+    offers: list[Offer] = Field(default_factory=list, exclude_if=lambda none: not none)
+    """Values the server suggests writing, such as the release in use (#701)."""
     """A short line the server says under the control, such as where a task's text goes (#698)."""
     checks: bool = Field(default=False, exclude_if=lambda on: not on)
     """A slower check of this value follows at `GET /settings/<key>/check`, so the menu need not
@@ -109,6 +121,7 @@ class Installation:
         reporters: Mapping[str, Callable[[], object]] | None = None,
         checks: Mapping[str, Callable[[], object]] | None = None,
         notes: Mapping[str, Callable[[], str | None]] | None = None,
+        offers: Mapping[str, Callable[[], list[Offer]]] | None = None,
     ):
         """Create a settings facade for one serving process.
 
@@ -124,6 +137,7 @@ class Installation:
         self.reporters = dict(reporters or {})
         self.checks = dict(checks or {})
         self.notes = dict(notes or {})
+        self.offers = dict(offers or {})
 
     # Reading and presentation
 
@@ -232,8 +246,12 @@ class Installation:
 
     def shown(self, setting: Setting) -> Shown:
         shown = self._shown(setting)
-        said = self.notes.get(setting.key)
-        return shown.model_copy(update={"note": said()}) if said else shown
+        update: dict[str, object] = {}
+        if said := self.notes.get(setting.key):
+            update["note"] = said()
+        if offered := self.offers.get(setting.key):
+            update["offers"] = offered()
+        return shown.model_copy(update=update) if update else shown
 
     def _shown(self, setting: Setting) -> Shown:
         got = self.resolved(setting)
@@ -357,6 +375,8 @@ class Installation:
                     entries=[Entry(setting=s, shown=self.shown(s)) for s in section.settings],
                 )
                 for section in self.catalogue.served_by(server)
+                if section.requires is None
+                or str(self.env.get(section.requires, "")).lower() in TRUE
             ]
         )
 

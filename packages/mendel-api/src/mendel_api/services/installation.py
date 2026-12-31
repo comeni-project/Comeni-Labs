@@ -20,9 +20,9 @@ def _store():
 
 
 def installation() -> Installation:
-    from comeni_core.settings.catalogue import PURPOSE_SETTINGS
+    from comeni_core.settings.catalogue import PURPOSE_SETTINGS, REGISTRY_RELEASE
 
-    from mendel_api.services import reports
+    from mendel_api.services import registry_releases, reports
     from mendel_api.services.models import goes_for
 
     # **Strict, not tolerant**: a secret sealed under a rotated key raises when opened, so
@@ -37,5 +37,8 @@ def installation() -> Installation:
     inst.reporters = dict(reports.REPORTERS)
     # Under each task's row, where its text goes (#698).
     inst.notes = {s.key: (lambda s=s: goes_for(inst, s)) for s in PURPOSE_SETTINGS}
+    # The registry version row says which release is in use and offers one button (#701).
+    inst.notes[REGISTRY_RELEASE.key] = registry_releases.describe
+    inst.offers = {REGISTRY_RELEASE.key: registry_releases.offers}
     inst.checks = dict(reports.CHECKS)
     return inst

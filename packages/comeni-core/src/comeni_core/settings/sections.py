@@ -40,6 +40,9 @@ class Section(BaseModel):
     """API responsible for reporting the section and reading its environment."""
     page: str
     """The page it is drawn under."""
+    requires: str | None = None
+    """An environment switch without which the menu leaves the section out (#701): the forge's
+    settings mean nothing where the forge cannot run."""
     settings: tuple[Setting, ...] = Field(min_length=1)
 
     @model_validator(mode="after")

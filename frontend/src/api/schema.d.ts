@@ -3346,7 +3346,7 @@ export interface components {
          *     so the page never asks which setting it is drawing.
          * @enum {string}
          */
-        Control: "segmented" | "cards" | "previews" | "sentence" | "timeline" | "toggle" | "text" | "number" | "secret" | "model" | "report" | "collection" | "connections" | "runners" | "sources";
+        Control: "segmented" | "cards" | "previews" | "sentence" | "timeline" | "toggle" | "text" | "number" | "secret" | "model" | "report" | "collection" | "connections" | "runners" | "sources" | "release";
         /** CorrectAuthoringFact */
         CorrectAuthoringFact: {
             /** Value */
@@ -5036,6 +5036,16 @@ export interface components {
             by: "person" | "model";
         };
         /**
+         * Offer
+         * @description A value the server suggests writing, with what to call it (#701): *Stop updating* writes
+         *     the release in use.
+         */
+        Offer: {
+            /** Label */
+            label: string;
+            value: components["schemas"]["JsonValue"];
+        };
+        /**
          * OfferContext
          * @description What the frame was drawn against, so a stale frame is recognisable.
          */
@@ -6396,6 +6406,8 @@ export interface components {
             last4?: string | null;
             /** Note */
             note?: string | null;
+            /** Offers */
+            offers?: components["schemas"]["Offer"][];
             /**
              * Checks
              * @default false

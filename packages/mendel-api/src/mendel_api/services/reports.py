@@ -139,12 +139,6 @@ def _model_answers() -> str:
     return "nothing answered"
 
 
-def _release_in_use() -> str:
-    from mendel_api.services import registry_releases
-
-    return registry_releases.describe()
-
-
 def publishing_token_set() -> bool:
     """On the worker, the token; elsewhere, Compose's word that one exists."""
     return token_state("COMENI_FORGE_GITHUB_TOKEN") == "set" or \
@@ -154,7 +148,6 @@ def publishing_token_set() -> bool:
 REPORTERS: dict[str, Callable[[], object]] = {
     "registry.root": lambda: str(active_registry()),
     "registry.layers": _layers,
-    "registry.release_in_use": _release_in_use,
     "registry.github": lambda: "set" if publishing_token_set() else "not set",
     "system.versions": _versions,
     "system.database": _database,

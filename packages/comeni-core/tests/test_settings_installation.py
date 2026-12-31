@@ -323,3 +323,13 @@ def test_a_registered_note_is_served_under_its_setting_only():
     assert inst.shown(PACING).note == "said by the server"
     assert inst.shown(THEME).note is None
     assert "note" not in inst.shown(THEME).model_dump()
+
+
+def test_offers_are_served_under_their_setting_only():
+    """Values the server suggests writing (#701), such as *Stop updating* → the release in use."""
+    from comeni_core.settings.installation import Offer
+
+    inst = Installation(CATALOGUE, MemoryStore(), {})
+    inst.offers = {PACING.key: lambda: [Offer(label="Go step by step", value="together")]}
+    assert inst.shown(PACING).offers == [Offer(label="Go step by step", value="together")]
+    assert "offers" not in inst.shown(THEME).model_dump()
