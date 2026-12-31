@@ -62,8 +62,10 @@ a hairline border. Graphs you edit are drawn with right-angled wires.
 
 ## Motion
 
-One easing curve (`--ease`) for every transition. Five movements and nothing else moves:
+One easing curve (`--ease`) for every transition. Six movements and nothing else moves:
 *settle* (rows and cards arriving), *grow-x* (bars drawing on first paint), *flow* (something is
-happening right now), *blink* (the live cursor) and *lift* (hover on what can be clicked).
+happening right now), *blink* (the live cursor), *lift* (hover on what can be clicked) and *travel* (data moving
+along the start page's quiet pipeline, the only decoration that moves; added with the operator's
+approval for #702).
 Nothing that encodes a quantity moves, and numbers never tween. The page body never scrolls
 sideways; a wide table scrolls inside its own `.tbl` container.

@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useRef } from "react";
 import { Link } from "react-router";
 
 import { get } from "../api/client";
@@ -42,6 +43,7 @@ export function Home() {
   });
   // Waited for with the rest, so the question box does not arrive after the page and lose typing.
   const model = useAiConfigured();
+  const bar = useRef<HTMLInputElement>(null);
 
   if (drafts.isLoading || model.pending) return <Loading what="your analyses" />;
   if (drafts.error) return <Failed error={drafts.error} />;
@@ -66,12 +68,15 @@ export function Home() {
       </RailControls>
       <div className="page">
         <h1 className="sr-only">Home</h1>
-        <Ask starters={STARTERS} />
+        <Ask starters={STARTERS} inputRef={bar} />
         <div className="grid gap-4 items-start [grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr))] empty:hidden">
           <RunningNow runs={board} drafts={analyses} />
           <NeedsYou runs={board} drafts={analyses} />
         </div>
-        <Analyses drafts={analyses} runs={board} />
+        <Analyses drafts={analyses} runs={board} onNew={() => {
+          bar.current?.scrollIntoView?.({ block: "center", behavior: "smooth" });
+          bar.current?.focus({ preventScroll: true });
+        }} />
         {runs.error && (
           <p className="m-0 text-[12.5px] text-ink-3">Runs are not shown: the run service did not answer.</p>
         )}

@@ -6,7 +6,6 @@ import {
   type Draft, type RunRow, type Stage, STAGE_WORDS, buildStage, dataLine, dataStage, latestRuns, runStage, when,
 } from "./progress";
 import { OpenFile } from "./OpenFile";
-import { useStart } from "./useStart";
 import { useWienerKinds } from "../wiener/kinds";
 
 const STAGE_COLOUR: Record<Stage, string> = {
@@ -14,12 +13,12 @@ const STAGE_COLOUR: Record<Stage, string> = {
 };
 
 /** Every analysis as a card: its name, its data in a line, a Data / Build / Run strip, and when it
- *  last changed. A search narrows them by name; *+ New analysis* is the last card. */
-export function Analyses({ drafts, runs }: { drafts: Draft[]; runs: RunRow[] }) {
+ *  last changed. A search narrows them by name; *+ New analysis* is the last card, and takes the
+ *  person to the question bar, where a new analysis starts (#702). */
+export function Analyses({ drafts, runs, onNew }: { drafts: Draft[]; runs: RunRow[]; onNew: () => void }) {
   const kinds = useWienerKinds().data;
   const [query, setQuery] = useState("");
   const latest = latestRuns(runs);
-  const start = useStart("data");
   const shown = drafts.filter((d) => (d.name || "Untitled").toLowerCase().includes(query.trim().toLowerCase()));
   return (
     <section aria-label="Analyses" className="flex flex-col gap-3 min-w-0">
@@ -64,7 +63,7 @@ export function Analyses({ drafts, runs }: { drafts: Draft[]; runs: RunRow[] }) 
           );
         })}
         <li className="min-w-0">
-          <button type="button" onClick={() => start.mutate()} disabled={start.isPending}
+          <button type="button" onClick={onNew}
                   className="w-full h-full min-h-[120px] rounded-panel border border-dashed border-line bg-transparent
                              text-[13.5px] text-ink-2 cursor-pointer hover:bg-hover hover:text-ink">
             + New analysis
@@ -72,7 +71,6 @@ export function Analyses({ drafts, runs }: { drafts: Draft[]; runs: RunRow[] }) 
         </li>
       </ul>
       {query && !shown.length && <p className="m-0 text-[13px] text-ink-3">No analysis is called that.</p>}
-      {start.error && <p role="alert" className="m-0 text-[12.5px] text-needs-you-ink">{start.error.message}</p>}
     </section>
   );
 }

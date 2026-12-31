@@ -61,48 +61,86 @@ function at({ drafts = [COUNTS, ISOLATES] as unknown[], runs = [RUNNING] as unkn
 
 afterEach(() => vi.unstubAllGlobals());
 
-describe("Welcome", () => {
-  it("no drafts renders Welcome without a rail", async () => {
+describe("Welcome (issue 702, board WelcomeC)", () => {
+  const box = () => screen.getByRole("textbox", { name: "What do you want to find out?" }) as HTMLInputElement;
+  const start = () => screen.getByRole("button", { name: "Start building" }) as HTMLButtonElement;
+
+  it("puts the question first, under the comeni/labs logo, with Settings, theme and Help and no rail", async () => {
     at({ drafts: [], runs: [] });
-    expect(await screen.findByText("Omnes omnia omnino")).toBeTruthy();
-    expect(screen.getByRole("textbox", { name: "What do you want to find out?" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "What do you want to find out?" })).toBeTruthy();
+    expect(screen.getByRole("img", { name: "comeni/labs" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Settings" }).getAttribute("href")).toBe("/settings");
+    expect(screen.getByRole("button", { name: "Light or dark theme" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Help" })).toBeTruthy();
     expect(screen.queryByRole("navigation", { name: "Comeni" })).toBeNull();
-    for (const starter of ["Gene counts from RNA-seq", "Assemble and check bacterial isolates",
-      "Variants against a reference", "Species in a metagenome"]) {
-      expect(screen.getByRole("button", { name: starter })).toBeTruthy();
-    }
   });
 
-  it("add a folder creates a draft and opens its data", async () => {
+  it("waits while the box is empty and starts once there is a question", async () => {
+    at({ drafts: [], runs: [] });
+    await screen.findByRole("heading", { level: 1 });
+    expect(start().disabled).toBe(true);
+    fireEvent.change(box(), { target: { value: "Is my isolate contaminated?" } });
+    expect(start().disabled).toBe(false);
+  });
+
+  it("keeps the examples folded until asked, and Use this question fills the box", async () => {
+    at({ drafts: [], runs: [] });
+    const toggle = await screen.findByRole("button", { name: "Not sure what to ask? See examples" });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByRole("button", { name: /Use this question/ })).toBeNull();
+    fireEvent.click(toggle);
+    const uses = screen.getAllByRole("button", { name: /Use this question/ });
+    expect(uses.length).toBeGreaterThan(1);
+    fireEvent.click(uses[0]);
+    expect(box().value).toMatch(/\?$/);
+    expect(screen.queryByRole("button", { name: /Use this question/ })).toBeNull();
+  });
+
+  it("choosing a data folder creates an analysis and opens its data", async () => {
     const posted = vi.fn();
     const router = at({ drafts: [], runs: [], posted });
-    fireEvent.click(await screen.findByRole("button", { name: "Add a folder" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Data folder/ }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/a/new1/data"));
     expect(posted).toHaveBeenCalledOnce();
   });
 
-  it("build by hand opens an empty analysis's Build", async () => {
+  it("building step by step opens an empty analysis's Build", async () => {
     const router = at({ drafts: [], runs: [] });
-    fireEvent.click(await screen.findByRole("button", { name: "Build by hand" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Build a pipeline step by step" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/a/new1/build"));
   });
 
-  it("a starter fills the question rather than starting at once", async () => {
-    at({ drafts: [], runs: [] });
-    fireEvent.click(await screen.findByRole("button", { name: "Species in a metagenome" }));
-    expect((screen.getByRole("textbox", { name: "What do you want to find out?" }) as HTMLInputElement)
-      .value).toBe("Species in a metagenome");
+  it("without a model it says so, links to Settings, and a folder still starts", async () => {
+    at({ drafts: [], runs: [], model: false });
+    const setUp = await screen.findByRole("link", { name: "set one up" });
+    expect(setUp.getAttribute("href")).toBe("/settings#models");
+    fireEvent.change(box(), { target: { value: "Which genes change?" } });
+    expect(start().disabled).toBe(true);
+    expect((screen.getByRole("button", { name: /Data folder/ }) as HTMLButtonElement).disabled).toBe(false);
   });
 
-  it("without a model the question says why it waits, and a folder still starts", async () => {
-    at({ drafts: [], runs: [], model: false });
-    expect(await screen.findByText(/Set up a model/)).toBeTruthy();
-    expect((screen.getByRole("button", { name: "Start" }) as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByRole("button", { name: "Add a folder" }) as HTMLButtonElement).disabled).toBe(false);
+  it("draws a quiet pipeline behind the box, hidden from screen readers, that follows the example", async () => {
+    at({ drafts: [], runs: [] });
+    await screen.findByRole("heading", { level: 1 });
+    const drawing = document.querySelector("[data-backdrop]");
+    expect(drawing).toBeTruthy();
+    expect(drawing!.getAttribute("aria-hidden")).toBe("true");
+    expect(drawing!.textContent).toMatch(/STAR|featureCounts/);
   });
 });
 
 describe("Home", () => {
+  it("says the bar starts a new analysis, and New analysis takes you to it instead of opening an empty one", async () => {
+    const posted = vi.fn();
+    const router = at({ posted });
+    const bar = await screen.findByRole("textbox", { name: "What do you want to find out?" });
+    expect(bar.getAttribute("placeholder")).toBe("Start a new analysis: what do you want to find out?");
+    fireEvent.click(within(screen.getByRole("region", { name: "Analyses" })).getByRole("button", { name: "+ New analysis" }));
+    await waitFor(() => expect(document.activeElement).toBe(bar));
+    expect(router.state.location.pathname).toBe("/");
+    expect(posted).not.toHaveBeenCalled();
+  });
+
   it("an analysis card shows the data, build and run strip from data_summary", async () => {
     at();
     const analyses = await screen.findByRole("region", { name: "Analyses" });

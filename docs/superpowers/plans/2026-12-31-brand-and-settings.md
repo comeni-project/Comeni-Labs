@@ -78,13 +78,18 @@ see it against their running install), then Settings, whose tasks change the API
 **Files:** Modify `frontend/src/home/Welcome.tsx`, `Ask.tsx`, `main.css` (`.welcome-*`); tests in
 `Home.test.tsx`.
 
-- [ ] Tests: the top bar has the `comeni/labs` logo, Settings link, theme switch and Help; the
+- [x] Tests: the top bar has the `comeni/labs` logo, Settings link, theme switch and Help; the
   question box's start button is disabled and labelled while empty; "See examples" is collapsed by
   default and "Use this question" fills the box; the background is `aria-hidden`.
-- [ ] Rebuild Welcome as WelcomeC; the lens button; the typed placeholder (static under reduced
+- [x] Rebuild Welcome as WelcomeC; the lens button; the typed placeholder (static under reduced
   motion); the background pipeline that follows the current example and lights up while typing.
-- [ ] Home with analyses: the bar's words and the glow on New analysis.
-- [ ] Look at it in a browser at 1440 px and 390 px, dark and light, against the boards. Commit.
+- [x] Home with analyses: the bar's words and the glow on New analysis.
+- [x] Look at it in a browser at 1440 px and 390 px, dark and light, against the boards. Commit.
+  Rulings: the moving dots are a sixth movement, `travel`, added to the closed list and the
+  identity page with the operator's approval (Backgrounds board), never drawn under reduced motion.
+  The glow on New analysis is the bar's focus ring, not a new animation. New analysis no longer
+  creates an empty analysis; it brings the person to the bar (#702). The backdrop's tools are
+  illustrative (registry names where the registry has them).
 
 ### Tasks 4–11: Settings (#694–#701), refined before each starts
 
