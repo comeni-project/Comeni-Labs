@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import recorded from "../testing/wiener-kinds.json";
 import type { RunNode } from "../analysis/run/model";
 import type { WienerKinds } from "../wiener/kinds";
-import { type Draft, type RunRow, standing } from "./progress";
+import { type Draft, type RunRow, latestFor, standing } from "./progress";
 
 const kinds = recorded as unknown as WienerKinds;
 
@@ -63,5 +63,21 @@ describe("where an analysis stands", () => {
     expect(s.parts).toEqual({ done: 0, now: 0, ask: 0, failed: 0, todo: 3 });
     expect(s.words).toMatch(/^[A-Z]/);
     expect(s.words).not.toMatch(/job|task/i);
+  });
+});
+
+describe("which run is an analysis's latest", () => {
+  it("is the analysis that sent it, so two analyses with the same pipeline keep their own runs", () => {
+    const a = draft({ id: "a", run_identity: "same" });
+    const b = draft({ id: "b", run_identity: "same" });
+    const mine = { ...run("succeeded"), id: "ra", analysis: "a", run_identity: "same", submitted_at: "2026-12-31T09:00:00Z" };
+    const theirs = { ...run("running"), id: "rb", analysis: "b", run_identity: "same", submitted_at: "2026-12-31T10:00:00Z" };
+    const latest = latestFor([mine, theirs], [a, b]);
+    expect([latest.get("a")?.id, latest.get("b")?.id]).toEqual(["ra", "rb"]);
+  });
+
+  it("a run sent before runs carried their analysis is placed by its pipeline", () => {
+    const old = { ...run("succeeded"), analysis: "", run_identity: "sha" };
+    expect(latestFor([old], [draft()]).get("d1")?.id).toBe("r1");
   });
 });

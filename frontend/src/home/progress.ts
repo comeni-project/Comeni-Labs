@@ -1,22 +1,23 @@
 import type { components } from "../api/schema";
-import type { components as wiener } from "../wiener/api/schema";
-import type { RunNode } from "../analysis/run/model";
+import { belongsTo, type RunNode, type RunRow } from "../analysis/run/model";
 import { phaseOf, type WienerKinds } from "../wiener/kinds";
 
 export type Draft = components["schemas"]["DraftRow"];
-export type RunRow = wiener["schemas"]["RunRow"];
+export type { RunRow };
 export type Stage = "done" | "now" | "look" | "failed" | "none";
 
 /** Where each analysis stands, derived here from what the two servers already say. Neither knows
  *  the other: a run belongs to an analysis by the kept pipeline's digest (`wiener.md` §12). */
 
-/** The newest run of each kept pipeline. */
-export function latestRuns(runs: RunRow[]): Map<string, RunRow> {
+/** Each analysis's newest run, by analysis id, matched as the run page matches them. */
+export function latestFor(runs: RunRow[], drafts: Draft[]): Map<string, RunRow> {
   const latest = new Map<string, RunRow>();
-  for (const run of runs) {
-    if (!run.run_identity) continue;
-    const seen = latest.get(run.run_identity);
-    if (!seen || run.submitted_at > seen.submitted_at) latest.set(run.run_identity, run);
+  for (const d of drafts) {
+    for (const run of runs) {
+      if (!belongsTo(run, d.id, d.run_identity)) continue;
+      const seen = latest.get(d.id);
+      if (!seen || run.submitted_at > seen.submitted_at) latest.set(d.id, run);
+    }
   }
   return latest;
 }

@@ -22,11 +22,18 @@ export type TimelineData = { lanes: Lane[]; from_ms: number; to_ms: number; open
 /** What Run needs to know of a step from Build: what it does, and whether it runs per sample. */
 export type StepFacts = { does?: string | null; perSample: boolean; gathers: boolean };
 
+/** **Whether a run is this analysis's** (#536): the analysis that sent it; a run from before runs
+ *  carried their analysis, by its pipeline's digest. Two analyses built from the same pipeline
+ *  keep their own runs. The run page and Home both ask this. */
+export function belongsTo(run: RunRow, draftId: string, digest: string | null | undefined): boolean {
+  return run.analysis ? run.analysis === draftId : !!digest && run.run_identity === digest;
+}
+
 /** This analysis's runs, newest first, each with its number: Run 1 is the first sent. **By the
  *  analysis that sent them** (#536), so a change to the pipeline after a run keeps it listed; a run
  *  sent before runs carried their analysis is placed by its digest, as before. */
 export function numbered(runs: RunRow[], digest: string | null | undefined, draftId: string): { run: RunRow; n: number }[] {
-  const mine = runs.filter((r) => (r.analysis ? r.analysis === draftId : !!digest && r.run_identity === digest))
+  const mine = runs.filter((r) => belongsTo(r, draftId, digest))
     .sort((a, b) => a.submitted_at.localeCompare(b.submitted_at));
   return mine.map((run, i) => ({ run, n: i + 1 })).reverse();
 }

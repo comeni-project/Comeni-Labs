@@ -87,7 +87,7 @@ def test_fake_run_seeding_is_idempotent_for_a_named_run():
             assert (method, path) == ("GET", "/runs?limit=200")
             return {"runs": [{"name": "RNA-seq demo"}]}
 
-        def upload(self, bundle, name):
+        def upload(self, bundle, name, analysis=""):
             raise AssertionError("an existing demo run must not upload another artifact")
 
     assert seed_demo.seed_fake_runs(ExistingApi(), "draft-1", "RNA-seq demo", []) == []
@@ -110,12 +110,32 @@ def test_fake_runs_are_events_wiener_reads_and_no_sql():
     assert min(lasted) > 5 * 60_000
 
 
+def test_a_demo_pipeline_is_uploaded_with_its_analysis(monkeypatch):
+    """#536: Wiener lists a run under the analysis that sent it. Uploaded without one, every
+    analysis built from the same example showed the same runs (the 0.1.5 seed on the branch)."""
+    sent = {}
+
+    class Wiener:
+        def request(self, method, path):
+            return {"runs": []}
+
+        def upload(self, bundle, name, analysis=""):
+            sent["analysis"] = analysis
+            return {"artifact_id": "a1"}
+
+    monkeypatch.setattr(seed_demo, "bundle_of", lambda draft_id: b"zip")
+    monkeypatch.setattr(seed_demo.subprocess, "run",
+                        lambda *a, **k: type("Done", (), {"returncode": 0})())
+    seed_demo.seed_fake_runs(Wiener(), "draft-7", "demo", [{"process": "STAR"}])
+    assert sent["analysis"] == "draft-7"
+
+
 def test_fake_run_seeding_says_why_wiener_refused(monkeypatch):
     class EmptyApi:
         def request(self, method, path):
             return {"runs": []}
 
-        def upload(self, bundle, name):
+        def upload(self, bundle, name, analysis=""):
             return {"artifact_id": "a" * 32}
 
     monkeypatch.setattr(seed_demo, "bundle_of", lambda draft_id: b"bundle")

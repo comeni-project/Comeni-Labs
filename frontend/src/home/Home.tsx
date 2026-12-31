@@ -20,7 +20,7 @@ import { usePins } from "./pins";
 import { placesOf } from "./places";
 import { Places } from "./Places";
 import { Preview } from "./Preview";
-import { dataLine, latestRuns, needsOf, standing } from "./progress";
+import { dataLine, latestFor, needsOf, standing } from "./progress";
 import { useAiConfigured } from "./useAiConfigured";
 import { Welcome } from "./Welcome";
 
@@ -56,8 +56,8 @@ export function Home() {
 
   const analyses = drafts.data?.drafts ?? [];
   const board = runs.data?.runs ?? [];
-  const latest = latestRuns(board);
-  const runOf = (d: (typeof analyses)[number]) => (d.run_identity ? latest.get(d.run_identity) : undefined);
+  const latest = latestFor(board, analyses);
+  const runOf = (d: (typeof analyses)[number]) => latest.get(d.id);
   // Steps are counted only for runs that are live or went wrong: the rest say done or ready.
   const asked = analyses.map(runOf).filter((r) => r && phaseOf(kinds, r.phase)?.tone !== "done"
                                                      && phaseOf(kinds, r.phase)?.tone !== "stopped");
