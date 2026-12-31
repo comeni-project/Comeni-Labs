@@ -9,20 +9,22 @@ import hashlib
 import logging
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 
 import sqlalchemy as sa
 from mendel_forge import state as state_module
 from mendel_forge.model import Problem, UpstreamModule
+from mendel_forge.nfcore.source import NAME as NF_CORE
 from mendel_forge.nfcore.source import TEST_DATASETS, NfCoreSource
+from mendel_forge.pegi3s import NAME as PEGI3S
 from mendel_forge.source import SHIPS_MODULE, CatalogueSource, SourceUnavailable
 from mendel_forge.state import BEST_ORDER, Held, State
 from mendel_forge.topics import ALIASES, canonical, mentioned
 from pydantic import BaseModel
 from sqlalchemy.dialects.postgresql import ARRAY, insert
 
-from mendel_api import db
+from mendel_api import db, jobs
 from mendel_api.models import (
     TOOL_PATH,
     CatalogueModule,
@@ -583,6 +585,40 @@ def detail_for(upstream_path: str, source: str = "nf-core") -> ModuleDetail | No
         return read_module(source, upstream_path)
     except KeyError:
         return None
+
+
+SOURCES = (NF_CORE, PEGI3S)
+"""The catalogue's sources, each synced by `sync_catalogue_job` and kept fresh on its own day."""
+FRESH = timedelta(days=1)
+"""How long a good sync stands. Comeni is a tool that is often closed, so no clock refreshes the
+catalogue: a launch and opening the Registry do, once a source's last good sync is this old
+(as Homebrew updates before an install once `HOMEBREW_AUTO_UPDATE_SECS` has passed)."""
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+def due(now: datetime) -> list[str]:
+    """The sources never synced, or whose last good sync finished `FRESH` before `now`. A failed
+    try does not count: the last good catalogue stands, and the next use tries again."""
+    with db.session_scope() as session:
+        good = dict(session.execute(
+            sa.select(CatalogueSync.source, sa.func.max(CatalogueSync.finished_at))
+            .where(CatalogueSync.outcome == SyncOutcome.OK).group_by(CatalogueSync.source)).all())
+    return [s for s in SOURCES if good.get(s) is None or now - good[s] >= FRESH]
+
+
+async def refresh() -> bool:
+    """Bring the Registry up to date on use: check for a newer registry release, and sync the
+    catalogue when a source is due. Whether a catalogue sync is under way after it."""
+    await jobs.enqueue("follow_registry_releases", job_id="follow_registry_releases")
+    if sync_running():
+        return True
+    if not due(_now()):
+        return False
+    await jobs.enqueue("sync_catalogue_job", job_id=sync_job_id())
+    return True
 
 
 def sync_job_id() -> str:

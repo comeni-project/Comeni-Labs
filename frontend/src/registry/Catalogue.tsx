@@ -10,7 +10,7 @@ import { SearchBar } from "./SearchBar";
 import { Selected } from "./Selected";
 import type { CataloguePage } from "./useCatalogue";
 import { useCatalogue, useFilters } from "./useCatalogue";
-import { useSyncNow } from "./useSyncNow";
+import { useRefreshOnOpen, useSyncNow } from "./useSyncNow";
 import { ago } from "../format";
 
 /** `/registry` · **Tools** (board "7 · Registry", #511): search with the filters on as chips; the
@@ -23,6 +23,7 @@ export function Catalogue() {
   const filters = useFilters();
   const catalogue = useCatalogue();
   const sync = useSyncNow();
+  useRefreshOnOpen();
   const pages = catalogue.data?.pages ?? [];
   const first = pages[0];
   const rows = pages.flatMap((page) => page.rows);
@@ -42,7 +43,7 @@ export function Catalogue() {
           <section className="bg-surface border border-line rounded-panel p-[18px] flex flex-col gap-[12px] items-start">
             <h1 className="m-0 text-[18px] font-semibold">Find a tool to add</h1>
             <p className="m-0 text-[13px] text-ink-2 max-w-[62ch]">
-              The catalogue has not been synced yet: it is read from nf-core once, then every day.
+              The catalogue has not been synced yet. It is read from nf-core and pegi3s when Comeni starts, then again once it is a day old.
             </p>
             {first.last?.outcome === "failed" && (
               <p className="m-0 text-secondary text-needs-you-ink">The last sync failed: {first.last.error}</p>

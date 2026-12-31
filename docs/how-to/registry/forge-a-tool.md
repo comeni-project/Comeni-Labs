@@ -170,8 +170,8 @@ can see what is merged and unreleased, and cut a release: the page suggests the 
 notes from each pull request's changelog entry, and you can change both. A release is cut only when
 CI on the registry's `main` is green, and it tags exactly the commit whose checks were read.
 
-By default the app follows the newest release: it looks once an hour, fetches a new release into
-a read-only folder and switches only if it loads. To stay on one version, set **Registry release**
+By default the app follows the newest release: it looks each time Comeni starts and each time you
+open **Registry**, fetches a new release into a read-only folder and switches only if it loads. To stay on one version, set **Registry release**
 in **Settings → Registry & sources** to that version, such as `v0.5.0`, or set
 `MENDEL_REGISTRY_RELEASE`. A pinned installation never moves. If GitHub cannot be reached, the app
 keeps the newest release it has, and with no release yet it uses `MENDEL_REGISTRY_ROOT`. The same

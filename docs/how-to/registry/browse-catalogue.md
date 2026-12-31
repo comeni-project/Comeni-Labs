@@ -61,6 +61,7 @@ To bring a module in, [forge it](forge-a-tool.md); to write a contract entirely 
 
 ## Keep the catalogue current
 
-The catalogue syncs from nf-core once a day. Choose **Sync now** in the list's footer to sync
-straight away. If a sync fails, for example because there is no network, the catalogue keeps
+The catalogue syncs from nf-core and pegi3s when Comeni starts and when you open **Registry**, if
+it is more than a day old. The first sync after installing takes a few minutes. Choose **Sync now**
+in the list's footer to sync straight away. If a sync fails, for example because there is no network, the catalogue keeps
 what the last successful sync read and the footer says that it is stale and why.

@@ -143,3 +143,22 @@ def test_a_sync_of_an_unchanged_commit_reads_nothing_again(monkeypatch):
     assert reads[0] == 2, "a new process reads the commit in full"
     catalogue.run_sync(Counted(["fastqc"], commit="c2"))
     assert reads[0] == 3 and _rows()["star/align"].gone is True
+
+
+def test_a_source_never_synced_or_synced_a_day_ago_is_due():
+    """Comeni is a tool that is often closed, so the catalogue refreshes on use: at launch and
+    when the Registry opens, once it is a day old. A failed try leaves the last good one
+    standing."""
+    from datetime import UTC, datetime, timedelta
+
+    from mendel_api.models import CatalogueSync
+
+    now = datetime.now(UTC)
+    assert catalogue.due(now) == ["nf-core", "pegi3s"]
+    catalogue.run_sync(FakeSource(["fastqc"]))
+    assert catalogue.due(now) == ["pegi3s"], "each source keeps its own day"
+    assert catalogue.due(now + timedelta(hours=25)) == ["nf-core", "pegi3s"]
+    with session_scope() as db:
+        db.add(CatalogueSync(source="nf-core", started_at=now, finished_at=now, outcome="failed",
+                             error="offline"))
+    assert catalogue.due(now) == ["pegi3s"]
