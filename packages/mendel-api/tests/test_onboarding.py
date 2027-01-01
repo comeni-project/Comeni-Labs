@@ -90,3 +90,51 @@ def test_the_route_answers_every_fact(monkeypatch):
     body = TestClient(create_app()).get("/api/onboarding").json()
     assert body["facts"] == {k.value: True for k in FactKey}
     assert body["card_shown"] is True and body["tours_finished"] == []
+
+
+def test_opening_the_example_twice_gives_one_analysis(monkeypatch, tmp_path):
+    from mendel_api.services import drafts
+
+    monkeypatch.setattr(settings, "draft_root", tmp_path / "drafts")
+    first = onboarding.open_example()
+    assert onboarding.open_example() == first
+    assert installation().get(onboarding.catalogue.EXAMPLE_ANALYSIS) == first
+    [row] = [r for r in drafts.list_drafts()[0] if r.id == first]
+    assert row.name == "Example: RNA-seq"
+    assert onboarding.onboarding().example == first
+    # The starter is built by the rules, with no model: the tour has steps to show.
+    steps = {n["id"] for n in drafts.read(first).graph["nodes"]}
+    assert "star_align" in steps, steps
+
+
+def test_a_deleted_example_is_opened_again(monkeypatch, tmp_path):
+    from mendel_api.services import deletion
+
+    monkeypatch.setattr(settings, "draft_root", tmp_path / "drafts")
+    first = onboarding.open_example()
+    deletion.delete_draft(first)
+    again = onboarding.open_example()
+    assert again != first
+
+
+def test_the_example_is_not_your_own_analysis(monkeypatch, tmp_path):
+    from mendel_api.services import drafts
+
+    monkeypatch.setattr(settings, "draft_root", tmp_path / "drafts")
+    example = onboarding.open_example()
+    others = [r for r in drafts.list_drafts(limit=500)[0] if r.id != example]
+    assert onboarding.OwnAnalysis().check() is bool(others)
+
+
+def test_the_tour_fact_reads_finished_tours(monkeypatch):
+    monkeypatch.setattr(settings, "wiener_url", "")
+    assert onboarding.onboarding().facts[FactKey.HOW_COMENI_WORKS] is False
+    installation().put("system.tours_finished", "how-comeni-works", by="test")
+    assert onboarding.onboarding().facts[FactKey.HOW_COMENI_WORKS] is True
+
+
+def test_the_route_opens_the_example(monkeypatch, tmp_path):
+    monkeypatch.setattr(settings, "draft_root", tmp_path / "drafts")
+    client = TestClient(create_app())
+    first = client.post("/api/onboarding/example").json()["draft_id"]
+    assert client.post("/api/onboarding/example").json()["draft_id"] == first

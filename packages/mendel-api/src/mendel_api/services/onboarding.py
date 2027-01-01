@@ -32,6 +32,7 @@ class FactKey(StrEnum):
     WORKER = "worker"
     REGISTRY_NEWEST = "registry_newest"
     OWN_ANALYSIS = "own_analysis"
+    HOW_COMENI_WORKS = "toured_how_comeni_works"
 
 
 class Fact(ABC):
@@ -119,17 +120,30 @@ class RegistryNewest(Fact):
 
 
 class OwnAnalysis(Fact):
-    """At least one analysis exists."""
+    """At least one analysis exists besides the example the tour opened."""
 
     key = FactKey.OWN_ANALYSIS
 
     def check(self) -> bool:
         from mendel_api.services import drafts
 
-        return drafts.list_drafts(limit=1)[1] > 0
+        example = _example_id()
+        rows, total = drafts.list_drafts(limit=2)
+        return total > 1 or any(r.id != example for r in rows)
 
 
-FACTS: tuple[Fact, ...] = (DataFiles(), Model(), Worker(), RegistryNewest(), OwnAnalysis())
+class Toured(Fact):
+    """A tour is finished: its id is in `system.tours_finished`."""
+
+    def __init__(self, key: FactKey, tour: str):
+        self.key, self._tour = key, tour
+
+    def check(self) -> bool:
+        return self._tour in _tours_finished()
+
+
+FACTS: tuple[Fact, ...] = (DataFiles(), Model(), Worker(), RegistryNewest(), OwnAnalysis(),
+                           Toured(FactKey.HOW_COMENI_WORKS, "how-comeni-works"))
 
 
 class Onboarding(BaseModel):
@@ -137,6 +151,50 @@ class Onboarding(BaseModel):
     card_shown: bool
     """Whether the person left the card on (Settings › This install › Setup card on Home)."""
     tours_finished: list[str]
+    example: str | None = None
+    """The example analysis the tour opened, while it exists."""
+
+
+def _tours_finished() -> list[str]:
+    from mendel_api.services.installation import installation
+
+    finished = str(installation().get(catalogue.TOURS_FINISHED) or "")
+    return [t.strip() for t in finished.split(",") if t.strip()]
+
+
+def _example_id() -> str | None:
+    """The example analysis, if the tour opened one and it still exists."""
+    from mendel_api.services import drafts
+    from mendel_api.services.installation import installation
+
+    kept = str(installation().get(catalogue.EXAMPLE_ANALYSIS) or "")
+    if not kept:
+        return None
+    try:
+        drafts.read(kept)
+    except KeyError:
+        return None
+    return kept
+
+
+EXAMPLE = Path(__file__).resolve().parents[5] / "examples" / "rnaseq.yml"
+"""The example pipeline, at the repository root and at `/app` in the image."""
+EXAMPLE_NAME = "Example: RNA-seq"
+
+
+def open_example() -> str:
+    """The example analysis: the one the tour opened before, or a new one from the example
+    pipeline, remembered as the example so the setup card leaves it out of *your own*."""
+    from mendel_api.identity import default_author
+    from mendel_api.services import imported
+    from mendel_api.services.installation import installation
+
+    existing = _example_id()
+    if existing:
+        return existing
+    opened = imported.open_file(EXAMPLE.read_text(), name=EXAMPLE_NAME, who=default_author())
+    installation().put(catalogue.EXAMPLE_ANALYSIS.key, opened.draft_id, by=default_author())
+    return opened.draft_id
 
 
 def _answer(fact: Fact) -> bool | None:
@@ -151,10 +209,9 @@ def onboarding() -> Onboarding:
     """Every fact, whether the card is shown, and which tours are finished."""
     from mendel_api.services.installation import installation
 
-    settings_here = installation()
-    finished = str(settings_here.get(catalogue.TOURS_FINISHED) or "")
     return Onboarding(
         facts={fact.key: _answer(fact) for fact in FACTS},
-        card_shown=bool(settings_here.get(catalogue.SETUP_CARD)),
-        tours_finished=[t.strip() for t in finished.split(",") if t.strip()],
+        card_shown=bool(installation().get(catalogue.SETUP_CARD)),
+        tours_finished=_tours_finished(),
+        example=_example_id(),
     )

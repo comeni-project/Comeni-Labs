@@ -770,6 +770,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/onboarding/example": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Open the example analysis for the tour, once */
+        post: operations["openExample"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/pipeline/authoring/vocabulary": {
         parameters: {
             query?: never;
@@ -4027,6 +4044,11 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /** Example */
+        Example: {
+            /** Draft Id */
+            draft_id: string;
+        };
         /**
          * Fact
          * @description One thing measured on one sample or reference.
@@ -4106,7 +4128,7 @@ export interface components {
          * @description What the setup card can ask about. A new fact is a new member and a new class below.
          * @enum {string}
          */
-        FactKey: "data_files" | "model" | "worker" | "registry_newest" | "own_analysis";
+        FactKey: "data_files" | "model" | "worker" | "registry_newest" | "own_analysis" | "toured_how_comeni_works";
         /**
          * FactKind
          * @enum {string}
@@ -5207,6 +5229,8 @@ export interface components {
             card_shown: boolean;
             /** Tours Finished */
             tours_finished: string[];
+            /** Example */
+            example?: string | null;
         };
         /** OpenForgeProposal */
         OpenForgeProposal: {
@@ -8585,6 +8609,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Onboarding"];
+                };
+            };
+        };
+    };
+    openExample: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Example"];
                 };
             };
         };

@@ -430,6 +430,14 @@ TOURS_FINISHED = Setting.text(
     default="",
     group=DETAILS,
 )
+EXAMPLE_ANALYSIS = Setting.text(
+    key="system.example_analysis",
+    label="Example analysis",
+    description="The analysis the tour opened from the example pipeline.",
+    consequence="The tour opens this analysis. Cleared, it opens a new copy of the example.",
+    default="",
+    group=DETAILS,
+)
 DATA_FOLDERS = _reported(
     "system.data_folders",
     "Data folders",
@@ -444,7 +452,7 @@ SYSTEM = Section(
     lede="Who works here and what is installed.",
     order=9,
     settings=(AUTHOR, DATA_FOLDERS, SETUP_CARD, VERSIONS, DATABASE, REDIS, MODEL_SERVER,
-              TOURS_FINISHED),
+              TOURS_FINISHED, EXAMPLE_ANALYSIS),
 )
 
 WIENER_ENV = ReadOnlyHere(why="set when Comeni was installed")

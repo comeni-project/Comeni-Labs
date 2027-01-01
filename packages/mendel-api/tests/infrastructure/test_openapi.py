@@ -39,6 +39,7 @@ def test_every_operation_is_named_by_hand():
         ("/api/registry/choices", "get"): "readChoices",
         ("/api/registry/versions", "get"): "readRegistryVersions",
     ("/api/onboarding", "get"): "readOnboarding",
+    ("/api/onboarding/example", "post"): "openExample",
         # The forge's catalogue of upstream modules (forge part 1, #362).
         ("/api/forge/catalogue", "get"): "readCatalogue",
         # What analyses want that nothing in the registry makes (#534).

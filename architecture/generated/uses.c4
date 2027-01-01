@@ -179,7 +179,7 @@ model {
   comeni.app.mendel_api.drafts -[uses]-> comeni.lib.mendel_resolver.measure_steps 'imports steps_for'
   comeni.app.mendel_api.drafts -[uses]-> comeni.lib.mendel_resolver.resolution 'imports FlagOnlyResolver, Goal'
   comeni.app.mendel_api.drafts -[uses]-> comeni.lib.mendel_resolver.rules 'imports Decision, FactRef'
-  comeni.app.mendel_api.errors -[uses]-> comeni.app.mendel_api.drafts 'imports drafts'
+  comeni.app.mendel_api.errors -[uses]-> comeni.app.mendel_api.drafts 'imports drafts, imported'
   comeni.app.mendel_api.errors -[uses]-> comeni.app.mendel_api.jobs 'imports AI_QUEUE'
   comeni.app.mendel_api.errors -[uses]-> comeni.app.mendel_api.model_setup 'imports answers, PROBE_SECONDS'
   comeni.app.mendel_api.errors -[uses]-> comeni.app.mendel_api.registry 'imports registry, registry_releases'

@@ -312,6 +312,11 @@
   ],
   [
    "POST",
+   "/api/onboarding/example",
+   "openExample"
+  ],
+  [
+   "POST",
    "/api/pipeline",
    "buildPipeline"
   ],

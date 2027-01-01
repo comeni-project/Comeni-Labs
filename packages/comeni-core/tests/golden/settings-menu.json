@@ -1411,6 +1411,38 @@
             "set": null,
             "last4": null
           }
+        },
+        {
+          "setting": {
+            "key": "system.example_analysis",
+            "label": "Example analysis",
+            "description": "The analysis the tour opened from the example pipeline.",
+            "consequence": "The tour opens this analysis. Cleared, it opens a new copy of the example.",
+            "kind": "text",
+            "control": "text",
+            "group": "Technical details",
+            "default": "",
+            "env": null,
+            "options": [],
+            "minimum": null,
+            "maximum": null,
+            "unavailable": null,
+            "where": "installation",
+            "fields": [],
+            "item_name": "name",
+            "from_env": null,
+            "actions": [],
+            "inherit_default": true,
+            "of": null
+          },
+          "shown": {
+            "value": "",
+            "source": "default",
+            "locked": false,
+            "reason": null,
+            "set": null,
+            "last4": null
+          }
         }
       ]
     }
