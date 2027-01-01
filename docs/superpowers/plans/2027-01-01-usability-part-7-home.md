@@ -29,27 +29,40 @@ go on `StandingBar`.
 
 ### Task 1: Place and queue words
 
-- [ ] **Failing tests** (`home/places.test.ts`): a place with one running run says `1 running`;
+- [x] **Failing tests** (`home/places.test.ts`): a place with one running run says `1 running`;
   with two queued `2 queued`; with both `1 running · 2 queued`; `inQueue(1)` is `Next to start`,
   `inQueue(2)` is `1 ahead`, `inQueue(22)` is `21 ahead`.
-- [ ] **Implement** in `places.ts`; update callers' expectations.
-- [ ] **Commit** `feat(home): places and the queue in plain words`
+- [x] **Implement** in `places.ts`; update callers' expectations.
+- [x] **Commit** `feat(home): places and the queue in plain words`
 
 ### Task 2: A running step named by its tool
 
-- [ ] **Failing tests:** `packages/wiener-core/tests/test_graph.py` — a coloured node carries its
+- [x] **Failing tests:** `packages/wiener-core/tests/test_graph.py` — a coloured node carries its
   step's `contract_id`; a recorded (inferred) node has none. `home/progress.test.ts` — a running
   run whose node has `contract_id: "nf-core/samtools/faidx@1.24"` reads `samtools faidx · 5 of 7
   steps done`; a failed one `Failed at samtools faidx · …`; with no contract, the process name.
-- [ ] **Implement:** `NodeRun.contract_id: str | None = None` set in `coloured()`; `make client`;
+- [x] **Implement:** `NodeRun.contract_id: str | None = None` set in `coloured()`; `make client`;
   one `toolOf(contractId)` in `frontend/src/build/tools.ts` (the canvas's line, reused there).
-- [ ] **Commit** `feat(home): a running step is named by its tool`
+- [x] **Commit** `feat(home): a running step is named by its tool`
 
 ### Task 3: Hover for the queue and the progress
 
-- [ ] **Failing tests** (`home/Home.test.tsx`): hovering a running analysis's bar shows a card with
+- [x] **Failing tests** (`home/Home.test.tsx`): hovering a running analysis's bar shows a card with
   `done`, `running`, `waiting` counts and the step it is on; hovering a queued analysis's bar shows
   its place's queue in order with this one marked.
-- [ ] **Implement** a hover card on `StandingBar` (`detail?: ReactNode`), filled by `Analyses`.
-- [ ] **Frontend suite, types, browser check of row 10.**
-- [ ] **Commit** `feat(home): the queue and the progress on hover`
+- [x] **Implement** a hover card on `StandingBar` (`detail?: ReactNode`), filled by `Analyses`.
+- [x] **Frontend suite, types, browser check of row 10.**
+- [x] **Commit** `feat(home): the queue and the progress on hover`
+
+## Done (2027-01-01)
+
+Commits `94c8efe8..` on `feat/usability-redesign`. Frontend 921 tests green, types clean, Wiener graph
+tests green; browser checks of Home at 1440×900 and 390×844.
+Added on the way (board row 10, findings 8 and 17): a queued row says `Queued · 3 ahead` and is not
+counted as running, with a Queued filter; Queued and Pinned chips show only when they have some, so
+the header stays on one line; a run no analysis sent reads "A tool test" in a queue; on a phone the
+places stack and the model notice wraps.
+Rulings: a step is named by its tool (the list reads no registry); the queued row's words drop the
+place (it did not fit the column) and the hover card names it.
+Deferred: on a phone, search and New analysis sit on two rows, not one; New results' run numbers and
+Activity's wording were not touched.
