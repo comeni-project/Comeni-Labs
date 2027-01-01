@@ -273,7 +273,7 @@ export function Send({ draftId, kept }: { draftId: string; kept: boolean }) {
               </section>
             )}
             <WhatHappens runner={places.find((r) => r.name === where) ?? places[0]}
-                         params={(sending.bindings?.params as Record<string, unknown> | undefined) ?? null} machine={m} />
+                         params={(sending.bindings?.params as Record<string, unknown> | undefined) ?? null} />
             {previous && (
               <section aria-label="Last time" className="bg-surface border border-line rounded-panel px-[18px] py-[14px] flex flex-col gap-[6px]">
                 <h2 className="m-0 text-[15.5px] font-semibold text-ink">Last time</h2>
