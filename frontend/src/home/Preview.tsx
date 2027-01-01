@@ -5,7 +5,7 @@ import { Link } from "react-router";
 import { analysisAddress } from "../app/address";
 import { ago } from "../format";
 import { RunCanvas, drawn } from "../analysis/run/RunCanvas";
-import { graphQuery, useKeptDrawing } from "../analysis/run/useRuns";
+import { graphQuery, keptText, useKeptDrawing } from "../analysis/run/useRuns";
 import { DownloadMenu } from "../build/living/DownloadMenu";
 import { LivingCanvas } from "../build/living/LivingCanvas";
 import { Loading } from "../ui/States";
@@ -83,7 +83,7 @@ export function Preview({ row, run, places, kinds, download, onClose }: {
         <Link to={analysisAddress(d.id, "build")}
               className="grow text-center px-4 py-[9px] rounded-button border border-line-2 text-[13px] text-ink no-underline
                          hover:bg-hover">Open in Build</Link>
-        {d.steps > 0 && <DownloadMenu key={String(download)} draftId={d.id} startOpen={download} onFile={() => saveKept(d.id)} />}
+        {d.steps > 0 && <DownloadMenu key={String(download)} draftId={d.id} startOpen={download} onFile={() => void saveKept(d.id)} />}
       </div>
     </aside>
   );
@@ -111,9 +111,12 @@ function Say({ children }: { children: string }) {
   return <p className="m-0 h-full flex items-center justify-center p-4 text-center text-[13px] text-ink-3">{children}</p>;
 }
 
-function saveKept(draftId: string) {
+/** *Just pipeline.yml*: the kept file itself, saved as the browser's own download. */
+async function saveKept(draftId: string) {
+  const url = URL.createObjectURL(new Blob([await keptText(draftId)], { type: "application/yaml" }));
   const link = document.createElement("a");
-  link.href = `/api/pipeline/drafts/${encodeURIComponent(draftId)}/artifact`;
+  link.href = url;
   link.download = "pipeline.yml";
   link.click();
+  URL.revokeObjectURL(url);
 }
