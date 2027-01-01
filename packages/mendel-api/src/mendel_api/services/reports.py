@@ -150,7 +150,7 @@ REPORTERS: dict[str, Callable[[], object]] = {
     "registry.layers": _layers,
     "registry.github": lambda: "set" if publishing_token_set() else "not set",
     "system.versions": _versions,
-    "system.data_folders": lambda: ", ".join(str(p) for p in settings.data_roots),
+    "system.data_folders": lambda: [{"folder": str(p)} for p in settings.data_roots],
     "system.database": _database,
     "system.redis": _redis,
     "system.model": _model,

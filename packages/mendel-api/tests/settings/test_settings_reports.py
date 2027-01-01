@@ -119,4 +119,5 @@ def test_data_folders_are_reported_as_paths(monkeypatch, tmp_path):
     from mendel_api.settings import settings
 
     monkeypatch.setattr(settings, "data_roots", [tmp_path, tmp_path / "more"])
-    assert reports.REPORTERS["system.data_folders"]() == f"{tmp_path}, {tmp_path / 'more'}"
+    assert reports.REPORTERS["system.data_folders"]() == [
+        {"folder": str(tmp_path)}, {"folder": str(tmp_path / "more")}]

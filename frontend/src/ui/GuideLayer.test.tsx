@@ -49,3 +49,17 @@ it("a guide whose target is not on the page still says what to do, without a rin
   expect(await screen.findByRole("dialog", { name: "Guide" })).toBeTruthy();
   expect(screen.queryByTestId("guide-ring")).toBeNull();
 });
+
+it("draws a coach mark with a pointer facing its target", async () => {
+  at("/settings?guide=set-up-a-model&from=%2Fa%2Fd1%2Fbuild");
+  const dialog = await screen.findByRole("dialog", { name: "Guide" });
+  // jsdom lays the target out at the top, so there is room below it: the pointer faces up.
+  expect(dialog.querySelector("[data-side]")?.getAttribute("data-side")).toBe("up");
+  expect(dialog.className).toContain("bg-coach");
+});
+
+it("opens the three new guides on their pages", () => {
+  expect(guideAddress("registry-version")).toBe("/registry/versions?guide=registry-version#registry");
+  expect(guideAddress("data-folder")).toBe("/settings?guide=data-folder#system");
+  expect(guideAddress("where-runs-happen")).toBe("/settings?guide=where-runs-happen#running");
+});

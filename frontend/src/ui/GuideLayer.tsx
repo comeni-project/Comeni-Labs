@@ -42,9 +42,7 @@ export function GuideLayer() {
     next.delete("guide"); next.delete("from");
     setParams(next, { replace: true });
   };
-  const callout = box
-    ? { top: box.top + box.height + 14, left: Math.max(16, Math.min(box.left + box.width - 380, window.innerWidth - 396)) }
-    : { top: window.innerHeight / 2 - 90, left: window.innerWidth / 2 - 190 };
+  const { callout, side } = placeCoach(box);
   return (
     <>
       {box ? (
@@ -53,25 +51,50 @@ export function GuideLayer() {
       ) : (
         <div aria-hidden className="fixed inset-0 z-40 pointer-events-none bg-[var(--scrim)]" />
       )}
-      <div role="dialog" aria-label="Guide" className="fixed z-50 w-[380px] p-4 rounded-panel bg-surface shadow-e2 flex flex-col gap-2"
+      <div role="dialog" aria-label="Guide"
+           className="fixed z-50 w-[380px] px-4 pt-4 pb-[14px] rounded-panel bg-coach text-coach-ink shadow-e3 flex flex-col gap-2"
            style={callout}>
-        <span className="text-[13.5px] font-semibold text-ink">{guide.title}</span>
-        <span className="text-[13px] leading-[1.5] text-ink-2">{guide.body}</span>
-        <span className="flex gap-2 pt-1">
+        {side && <span aria-hidden data-side={side.side} className="coach-pointer" style={side.at} />}
+        <span className="text-[15px] font-semibold">{guide.title}</span>
+        <span className="text-[13px] leading-[1.55] text-coach-ink-2">{guide.body}</span>
+        <span className="flex items-center gap-2 pt-1">
           {from && (
             <button type="button" onClick={() => navigate(from)}
-                    className="h-[32px] px-3 rounded-control border border-line-2 bg-surface text-[13px] font-semibold text-ink cursor-pointer hover:bg-surface-2">
+                    className="h-[32px] px-3 rounded-control border border-coach-line bg-transparent text-[13px] font-semibold text-coach-ink cursor-pointer hover:bg-coach-hover">
               Back to where you were
             </button>
           )}
           <button type="button" onClick={close}
-                  className="h-[32px] px-3 rounded-control border-0 bg-transparent text-[13px] text-ink-3 cursor-pointer hover:text-ink">
+                  className="h-[32px] px-2 rounded-control border-0 bg-transparent text-[13px] text-coach-ink-3 cursor-pointer hover:text-coach-ink">
             Close
           </button>
         </span>
       </div>
     </>
   );
+}
+
+const WIDTH = 380;
+const HEIGHT = 190;
+const GAP = 16;
+
+/** **Where the coach mark goes**: below its target when it fits, else above, else beside; its
+ *  pointer on the side that faces the target. With no target, centred and without a pointer. */
+function placeCoach(box: Box | null): { callout: { top: number; left: number };
+                                         side: { side: "up" | "down" | "left" | "right"; at: { left?: number; top?: number } } | null } {
+  const w = window.innerWidth, h = window.innerHeight;
+  if (!box) return { callout: { top: h / 2 - HEIGHT / 2, left: w / 2 - WIDTH / 2 }, side: null };
+  const centred = Math.max(16, Math.min(box.left + box.width / 2 - WIDTH / 2, w - WIDTH - 16));
+  const pointX = Math.max(18, Math.min(box.left + box.width / 2 - centred - 7, WIDTH - 32));
+  if (box.top + box.height + GAP + HEIGHT <= h - 16)
+    return { callout: { top: box.top + box.height + GAP, left: centred }, side: { side: "up", at: { left: pointX } } };
+  if (box.top - GAP - HEIGHT >= 16)
+    return { callout: { top: box.top - GAP - HEIGHT, left: centred }, side: { side: "down", at: { left: pointX } } };
+  const top = Math.max(16, Math.min(box.top + 20, h - HEIGHT - 16));
+  const pointY = Math.max(18, Math.min(box.top + Math.min(box.height, 60) / 2 - top - 7, HEIGHT - 32));
+  if (box.left + box.width + GAP + WIDTH <= w - 16)
+    return { callout: { top, left: box.left + box.width + GAP }, side: { side: "left", at: { top: pointY } } };
+  return { callout: { top, left: Math.max(16, box.left - GAP - WIDTH) }, side: { side: "right", at: { top: pointY } } };
 }
 
 /** **A link that opens a guide**, coming back to the page it is on. */
