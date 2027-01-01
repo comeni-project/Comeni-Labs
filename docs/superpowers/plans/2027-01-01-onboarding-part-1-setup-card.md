@@ -1,6 +1,6 @@
 # Onboarding Part 1: the setup card — Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** A setup card on Home and Welcome whose lines tick from real state, each with a Show me
 guide drawn as the board's coach mark.
@@ -63,7 +63,7 @@ TanStack Query + Vitest (frontend).
 - Produces: `catalogue.SETUP_CARD` (key `system.setup_card`), `catalogue.TOURS_FINISHED`
   (key `system.tours_finished`), `catalogue.DATA_FOLDERS` (key `system.data_folders`).
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```python
 def test_the_setup_card_and_finished_tours_are_kept_for_the_install():
@@ -87,12 +87,12 @@ def test_data_folders_are_reported_as_paths(monkeypatch, tmp_path):
 (Use the catalogue's existing lookup; if it has no `find`, use the one the catalogue tests already
 use.)
 
-- [ ] **Step 2: Run them to see them fail**
+- [x] **Step 2: Run them to see them fail**
 
 Run: `uv run pytest packages/comeni-core/tests/test_settings_catalogue.py packages/mendel-api/tests/settings/test_settings_reports.py -q`
 Expected: FAIL, no setting `system.setup_card`.
 
-- [ ] **Step 3: Declare the settings and the reporter**
+- [x] **Step 3: Declare the settings and the reporter**
 
 In SYSTEM, copy from the spec:
 - `SETUP_CARD = Setting.toggle(key="system.setup_card", label="Setup card on Home", description="Show the setup card on Home until everything in it is done.", consequence="Only the card changes. Nothing you set up is undone.", default=True)`
@@ -101,12 +101,12 @@ In SYSTEM, copy from the spec:
 
 Reporter: `"system.data_folders": lambda: ", ".join(str(p) for p in settings.data_roots)`.
 
-- [ ] **Step 4: Run the tests to see them pass**
+- [x] **Step 4: Run the tests to see them pass**
 
 Run: the Step 2 command, then `uv run pytest packages/mendel-api/tests/settings -q`.
 Expected: PASS (the every-read-only-has-a-reporter test included).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 `git commit -m "feat(settings): setup card, finished tours and data folders for the install"`
 
@@ -146,7 +146,7 @@ def onboarding() -> Onboarding
 Route: `GET /onboarding`, `operation_id="readOnboarding"`, summary *"What is set up on this
 install, for the setup card"*.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```python
 def test_each_fact_answers_from_the_install(monkeypatch, tmp_path): ...
@@ -167,13 +167,13 @@ def test_every_fact_key_has_one_fact():
     assert [f.key for f in FACTS] == list(FactKey)
 ```
 
-- [ ] **Step 2: Run them to see them fail**
+- [x] **Step 2: Run them to see them fail**
 
 Run: `make test TEST_MENDEL_URL=…_fresh TEST_WIENER_URL=…_fresh` scoped to
 `packages/mendel-api/tests/test_onboarding.py` (use the same pytest invocation `make test` uses).
 Expected: FAIL, no module `services.onboarding`.
 
-- [ ] **Step 3: Implement the facts**
+- [x] **Step 3: Implement the facts**
 
 - `DataFiles(roots)`: any non-hidden file under a root, walking at most 2 levels and stopping at
   the first file found.
@@ -188,17 +188,17 @@ Expected: FAIL, no module `services.onboarding`.
   `card_shown` from `SETUP_CARD`; `tours_finished` split from `TOURS_FINISHED` on commas, blanks
   dropped.
 
-- [ ] **Step 4: Run the tests to see them pass**
+- [x] **Step 4: Run the tests to see them pass**
 
 Expected: PASS.
 
-- [ ] **Step 5: Name the route, refresh the surface and clients**
+- [x] **Step 5: Name the route, refresh the surface and clients**
 
 Add `("/api/onboarding", "get"): "readOnboarding"` to `test_openapi.py`; run
 `SERVED_SURFACE_WRITE=1 uv run pytest tests/repo/test_served_surface.py`; `make client`;
 `uv run python tools/generate_architecture.py`.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 `git commit -m "feat(onboarding): GET /onboarding answers what is set up, fact by fact"`
 
@@ -231,7 +231,7 @@ Copy (board, final):
 - set-up-a-model (reworded): *Add a connection here* / "Add an API key, a model running on this
   computer, or a subscription sign-in. AI help in Build and Data works once one connects."
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```tsx
 it("draws the coach mark with a pointer facing its target", ...)
@@ -242,12 +242,12 @@ it("opens the three new guides on their pages", ...)
   // guideAddress("registry-version") === "/registry/versions?guide=registry-version#registry"
 ```
 
-- [ ] **Step 2: Run them to see them fail**
+- [x] **Step 2: Run them to see them fail**
 
 Run: `cd frontend && npx vitest run src/ui/GuideLayer.test.tsx`
 Expected: FAIL (no pointer, no guide `registry-version`).
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 - Tokens: add `--coach: #16181D; --coach-ink: #FFFFFF; --coach-ink-2: #D2D5DB; --coach-accent: #3FC1C9`
   to light, and a dark pair (`--coach: #26282E`, accent `#5FD9D9`) so the mark stands off the dark
@@ -259,13 +259,13 @@ Expected: FAIL (no pointer, no guide `registry-version`).
   `/registry/versions` add `id="registry"` to the page's main section only if the page has no
   such id; scroll is by target otherwise.
 
-- [ ] **Step 4: Run the tests and look at it**
+- [x] **Step 4: Run the tests and look at it**
 
 Run: `npx vitest run src/ui && npx tsc -b`. Then open each guide in the browser at 1440×900 and
 compare with the board's Show me frames.
 Expected: PASS; the marks match the board.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 `git commit -m "feat(guides): a coach mark with a pointer, and guides to the data folder, places and registry version"`
 
@@ -304,7 +304,7 @@ Lines (board copy; *Take the tour* arrives in Part 2):
 | registry | Registry up to date | The tools Comeni builds pipelines from. Comeni checks for a newer version each time it starts. | Done when you're on the newest version. | registry_newest | guide registry-version |
 | own | Start your own analysis | Describe what you want to find out, start from a folder, or open a pipeline file. | Done when you have an analysis of your own. | own_analysis | to: the New analysis window |
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```tsx
 it("ticks a line only when its fact is true", ...)        // facts {data_files: true, model: null, …}
@@ -319,12 +319,12 @@ it("a hidden card stays hidden", ...)
 it("says nothing until the facts arrive", ...)            // pending -> null, no flash of zeros
 ```
 
-- [ ] **Step 2: Run them to see them fail**
+- [x] **Step 2: Run them to see them fail**
 
 Run: `npx vitest run src/onboarding`
 Expected: FAIL, no module.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 - `useOnboarding`: one query `["onboarding"]` on `/onboarding`, refetched on window focus (a
   person sets something up in another tab and comes back); `hide()` writes `system.setup_card`
@@ -337,13 +337,13 @@ Expected: FAIL, no module.
 - Home: the card at the top of the `needs` area, above `NeedsYou` (on phones it is first, as
   `needs` is). Welcome: under the start box, 560px wide.
 
-- [ ] **Step 4: Run the tests and look at it**
+- [x] **Step 4: Run the tests and look at it**
 
 Run: `npx vitest run src/onboarding src/home && npx tsc -b`; then Home and Welcome in the
 browser at 1440×900 and 390×844 against the board's *Home: setup card* and *Welcome* frames.
 Expected: PASS; layout matches, no overflow on the phone.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 `git commit -m "feat(onboarding): the setup card on Home and Welcome"`
 
@@ -356,7 +356,7 @@ Expected: PASS; layout matches, no overflow on the phone.
   like the other guards)
 - Modify: `tests/fixtures/guard-ledger.md`
 
-- [ ] **Step 1: Write the guard**
+- [x] **Step 1: Write the guard**
 
 For every `GUIDES[id].target`, assert one of two things holds: some `.tsx` under `frontend/src`
 (tests excluded) renders `data-guide="<target>"` literally, or the target is a settings key,
@@ -364,16 +364,16 @@ found as `key="<target>"` in `packages/comeni-core/src/comeni_core/settings/cata
 (every settings row renders `data-guide={setting.key}`). Also assert every `STEPS[i].fact` is a
 member of the generated `FactKey`.
 
-- [ ] **Step 2: Prove it fails against the fault**
+- [x] **Step 2: Prove it fails against the fault**
 
 Temporarily point `registry-version` at `registry.nowhere`; run
 `npx vitest run src/ui/guideTargets.guard.test.ts`; expect FAIL naming the target; restore.
 
-- [ ] **Step 3: Record it**
+- [x] **Step 3: Record it**
 
 Add the guard and its red evidence to `tests/fixtures/guard-ledger.md`.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 `git commit -m "test(guides): every guide's target exists"`
 
@@ -381,10 +381,25 @@ Add the guard and its red evidence to `tests/fixtures/guard-ledger.md`.
 
 ### Task 6: Check and document
 
-- [ ] Run the `code-health` skill on the branch diff (a new kind registry: facts).
-- [ ] `make check TEST_MENDEL_URL=…/mendel_fresh TEST_WIENER_URL=…/wiener_fresh` and
+- [x] Run the `code-health` skill on the branch diff (a new kind registry: facts).
+- [x] `make check TEST_MENDEL_URL=…/mendel_fresh TEST_WIENER_URL=…/wiener_fresh` and
   `cd frontend && npx vitest run && npx tsc -b`; all green.
-- [ ] CHANGELOG `[Unreleased]`: `mendel-api` (`GET /onboarding`), `comeni-core` (three
+- [x] CHANGELOG `[Unreleased]`: `mendel-api` (`GET /onboarding`), `comeni-core` (three
   settings), `frontend` (setup card, coach-mark guides).
-- [ ] Tick this plan's steps, add a *Done* section with rulings and deferrals, update
+- [x] Tick this plan's steps, add a *Done* section with rulings and deferrals, update
   `docs/notes/now.md`.
+
+## Done (2027-01-01)
+
+Commits `31abc71`..`HEAD` on `feat/onboarding`. `make check` after Task 5: 5,369 passed, one
+failure (the architecture files lacked the new modules), fixed in the next commit; lint fixed
+before it.
+
+Rulings:
+- `system.tours_finished` carries a consequence line: the catalogue requires one for every
+  changeable setting.
+- The coach mark keeps the accessible name *Guide* (existing tests and callers); the title is its
+  first text.
+- `system.data_folders` is reported as one row per folder: a long path squeezed the row's label.
+- `?new=1` is built here, not in Part 2: the card's own line needs it.
+- The changelog and `docs/notes/now.md` are written once, when all four parts are done.
