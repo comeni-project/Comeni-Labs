@@ -28,6 +28,20 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 ### frontend
 
 - **The run page says this computer**, as Settings and Home do, and never a place's raw name.
+- **New analysis** sits in the header of Home's list, and as a + beside the analysis switcher.
+  Both open one window with the three ways to start: describe it, start from a folder, or open a
+  pipeline file.
+- **Home draws a kept pipeline again**, and *Just pipeline.yml* saves the file, not the JSON
+  around it.
+- **Download opens where it fits**, upward near the foot of the screen, and says in one sentence
+  why samples or references cannot be included yet.
+- **Home's rows read as two lines**, and a queued run opens plainly instead of offering to watch.
+
+### mendel-api
+
+- **The Registry refreshes on use, not on a clock.** Starting Comeni and opening the Registry
+  look for a newer registry release and sync a module catalogue more than a day old. The 3 am
+  sync and the hourly release check are gone.
 
 ## [0.1.6] - 2026-12-31
 
