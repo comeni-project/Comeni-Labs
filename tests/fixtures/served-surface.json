@@ -306,6 +306,11 @@
    null
   ],
   [
+   "GET",
+   "/api/onboarding",
+   "readOnboarding"
+  ],
+  [
    "POST",
    "/api/pipeline",
    "buildPipeline"

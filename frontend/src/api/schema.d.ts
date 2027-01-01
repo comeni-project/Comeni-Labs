@@ -753,6 +753,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/onboarding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What is set up on this install, for the setup card */
+        get: operations["readOnboarding"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/pipeline/authoring/vocabulary": {
         parameters: {
             query?: never;
@@ -4085,6 +4102,12 @@ export interface components {
             entries: components["schemas"]["FactHistoryEntry"][];
         };
         /**
+         * FactKey
+         * @description What the setup card can ask about. A new fact is a new member and a new class below.
+         * @enum {string}
+         */
+        FactKey: "data_files" | "model" | "worker" | "registry_newest" | "own_analysis";
+        /**
          * FactKind
          * @enum {string}
          */
@@ -5173,6 +5196,17 @@ export interface components {
             session_version: number;
             /** Registry */
             registry: string;
+        };
+        /** Onboarding */
+        Onboarding: {
+            /** Facts */
+            facts: {
+                [key: string]: boolean | null;
+            };
+            /** Card Shown */
+            card_shown: boolean;
+            /** Tours Finished */
+            tours_finished: string[];
         };
         /** OpenForgeProposal */
         OpenForgeProposal: {
@@ -8531,6 +8565,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Attention"];
+                };
+            };
+        };
+    };
+    readOnboarding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Onboarding"];
                 };
             };
         };

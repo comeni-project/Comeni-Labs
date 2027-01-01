@@ -23,6 +23,7 @@ from starlette.types import ASGIApp
 from mendel_api import agent_hook
 from mendel_api.refusals import locked_handler, missing_handler, refusal_handler
 from mendel_api.routes import attention as attention_routes
+from mendel_api.routes import onboarding as onboarding_routes
 from mendel_api.routes import authoring as authoring_routes
 from mendel_api.routes import build as build_routes
 from mendel_api.routes import data as data_routes
@@ -43,6 +44,7 @@ TAGS = [
     {"name": "contracts", "description": "What has landed. Read only."},
     {"name": "sources", "description": "What can be read, and starting a draft."},
     {"name": "attention", "description": "What needs a person, across both halves."},
+    {"name": "onboarding", "description": "What is set up on this install, for the setup card."},
     {
         "name": "settings",
         "description": "What this installation may change, and where each value came from.",
@@ -138,6 +140,7 @@ def create_app(extra_routers: Sequence[APIRouter] = (),
     app.include_router(build_routes.router, prefix="/api")
     app.include_router(download_routes.router, prefix="/api")
     app.include_router(attention_routes.router, prefix="/api")
+    app.include_router(onboarding_routes.router, prefix="/api")
     # The living pipeline. `/pipeline/authoring` sits under the build router's own prefix and
     # declares no path parameter at its root, so it cannot be swallowed by anything above it.
     app.include_router(authoring_routes.router, prefix="/api")
