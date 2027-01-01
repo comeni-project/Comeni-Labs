@@ -14,6 +14,7 @@ cites its entry; the long form is in [the archive](journal/archive/).
 - **Then: case studies.** The operator uses the app on real analyses to find where it is hard;
   each hardship becomes an issue. (12-18)
 - **The PI's requests (#619) are built** (forget mode, a testable zip, the report, a Docker-only download); the download is walked. Remote runs (#618) shipped in 0.0.2; their real walks wait on budget (#645).
+- **Usability audit (2027-01-01):** six walks converged; findings and batches in [the audit](usability-audit-2027-01-01.md). Next: a before/after board, then the fixes.
 - **Open:** the builder chat's quality (#497, #501–#503), the redesign's phone walk (#521–#523),
   one overview instead of the LikeC4 model (#659); later #599, #579, #83.
 - **Walks run on GPT** through the ChatGPT subscription (#457), not local models. (11-10)
