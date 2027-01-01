@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
-import { useLocation, useNavigate, useSearchParams } from "react-router";
+import { useEffect, useState, type ReactNode } from "react";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 
-import { GUIDES, type Guide } from "./guides";
+import { GUIDES, guideAddress, type Guide, type GuideId } from "./guides";
 
 type Box = { top: number; left: number; width: number; height: number };
 
@@ -72,4 +72,10 @@ export function GuideLayer() {
       </div>
     </>
   );
+}
+
+/** **A link that opens a guide**, coming back to the page it is on. */
+export function GuideLink({ guide, className, children }: { guide: GuideId; className?: string; children: ReactNode }) {
+  const { pathname, search } = useLocation();
+  return <Link to={guideAddress(guide, pathname + search)} className={className}>{children}</Link>;
 }

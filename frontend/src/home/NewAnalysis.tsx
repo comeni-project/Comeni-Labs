@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Link, useLocation, useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 
 import { analysisAddress } from "../app/address";
 import { Icon, type IconName } from "../app/rail/icons";
@@ -10,6 +10,7 @@ import { useDropZone } from "./drop";
 import { OpenFile, useOpenPipeline } from "./OpenFile";
 import { useStart } from "./useStart";
 import { useStartFromData } from "./useStartFromData";
+import { GuideLink } from "../ui/GuideLayer";
 
 /** **New analysis** where analyses are: in the header of Home's list, and as a + beside the
  *  analysis switcher once one is open. Both open the same window with the three ways to start. */
@@ -79,7 +80,7 @@ function Ways({ onClose }: { onClose: () => void }) {
         <div className={`grid gap-4 ${model.configured ? "md:grid-cols-[1.4fr_1fr_1fr]" : "md:grid-cols-3"}`}>
           {!model.pending && !model.configured ? (
             <Way icon="spark" title="Describe it" about="Needs a model to read your words.">
-              <Link to="/settings#models" className={OUTLINED}>Set up a model</Link>
+              <GuideLink guide="set-up-a-model" className={OUTLINED}>Set up a model</GuideLink>
             </Way>
           ) : (
             <Way icon="spark" title="Describe it" about="Say what you want to find out.">

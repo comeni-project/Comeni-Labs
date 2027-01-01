@@ -1,9 +1,10 @@
 import { type RefObject, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
 
 import { analysisAddress } from "../app/address";
 import { useAiConfigured } from "./useAiConfigured";
 import { useBegin } from "./useBegin";
+import { GuideLink } from "../ui/GuideLayer";
 
 const QUESTION = "What do you want to find out?";
 
@@ -38,9 +39,9 @@ export function Ask({ starters, inputRef }: { starters: string[]; inputRef?: Ref
                className="min-w-0 grow basis-[200px] bg-transparent border-0 outline-none text-[15px] text-ink placeholder:text-ink-3" />
         <div className="flex items-center shrink-0 ml-auto">
           {!model.pending && !model.configured ? (
-            <Link to="/settings#models"
+            <GuideLink guide="set-up-a-model"
                   className="h-[36px] flex items-center px-4 rounded-button border border-line-2 bg-surface text-[13px]
-                             font-semibold text-ink no-underline hover:bg-hover">Set up a model</Link>
+                             font-semibold text-ink no-underline hover:bg-hover">Set up a model</GuideLink>
           ) : (
           <button type="submit" disabled={!ready}
                   className="h-[33px] px-[18px] border-0 rounded-button font-semibold text-[13.5px] cursor-pointer

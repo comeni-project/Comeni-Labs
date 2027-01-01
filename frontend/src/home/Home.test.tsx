@@ -139,7 +139,7 @@ describe("Welcome (issue 702, board WelcomeC)", () => {
   it("without a model it says so, links to Settings, and a folder still starts", async () => {
     at({ drafts: [], runs: [], model: false });
     const setUp = await screen.findByRole("link", { name: "set one up" });
-    expect(setUp.getAttribute("href")).toBe("/settings#models");
+    expect(setUp.getAttribute("href")).toMatch(/^\/settings\?guide=set-up-a-model&from=%2F.*#models$/);
     fireEvent.change(box(), { target: { value: "Which genes change?" } });
     expect(start().disabled).toBe(true);
     expect((screen.getByRole("button", { name: /Data folder/ }) as HTMLButtonElement).disabled).toBe(false);
@@ -240,7 +240,7 @@ describe("Home (mix H)", () => {
     expect(within(bar).queryByRole("button", { name: /Add a folder/ })).toBeNull();
     // Without a model the bar says so, and its button is to set one up: no link line under it.
     const setUp = await within(bar).findByRole("link", { name: "Set up a model" });
-    expect(setUp.getAttribute("href")).toBe("/settings#models");
+    expect(setUp.getAttribute("href")).toMatch(/^\/settings\?guide=set-up-a-model&from=%2F.*#models$/);
     expect(within(bar).queryByRole("button", { name: "Start" })).toBeNull();
   });
 
