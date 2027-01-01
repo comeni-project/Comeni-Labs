@@ -1,40 +1,31 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 
+import { useOnboardingAnswer } from "../onboarding/useOnboarding";
+import { useWrite } from "../preferences/usePreferences";
 import { GUIDES, guideAddress, type Guide, type GuideId } from "./guides";
+import { TOURS, tourAddress, useTourContext, type TourContext } from "./tours";
 
 type Box = { top: number; left: number; width: number; height: number };
 
-/** **The guide on screen**, once, in the app shell: reads `?guide=`, finds its target, scrolls it
- *  into view, dims the page around it and rings it, and says what to do there. *Back* returns to the
- *  page that sent you (`?from=`); *Close* leaves you here. A target not on the page still gets the
- *  callout, centred, so the words are never lost. */
+/** **Guidance on screen**, once, in the app shell: a guide (`?guide=`) or a tour stop
+ *  (`?tour=&stop=`), each drawn as the same coach mark: the page dimmed around a ringed target,
+ *  and a dark card pointing at it. A target not on the page still gets the card, centred, so the
+ *  words are never lost. */
 export function GuideLayer() {
+  const [params] = useSearchParams();
+  if (params.get("tour")) return <TourStop />;
+  return <GuideStop />;
+}
+
+/** One guide: *Back to where you were* returns to the page that sent you (`?from=`); *Close*
+ *  leaves you here. */
+function GuideStop() {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
-  const location = useLocation();
   const id = params.get("guide");
   const guide: Guide | undefined = id ? (GUIDES as Record<string, Guide>)[id] : undefined;
-  const [box, setBox] = useState<Box | null>(null);
-
-  useEffect(() => {
-    if (!guide) return;
-    let first = true;
-    const place = () => {
-      const target = document.querySelector<HTMLElement>(`[data-guide="${CSS.escape(guide.target)}"]`);
-      if (!target) { setBox(null); return; }
-      if (first) { target.scrollIntoView?.({ block: "center" }); first = false; }
-      const r = target.getBoundingClientRect();
-      setBox({ top: r.top - 6, left: r.left - 6, width: r.width + 12, height: r.height + 12 });
-    };
-    place();
-    // The target may draw after the page's data arrives, and moves as the page scrolls.
-    const again = window.setInterval(place, 400);
-    window.addEventListener("resize", place);
-    window.addEventListener("scroll", place, true);
-    return () => { window.clearInterval(again); window.removeEventListener("resize", place); window.removeEventListener("scroll", place, true); };
-  }, [guide, location.pathname]);
-
+  const box = useTargetBox(guide?.target ?? null);
   if (!guide) return null;
   const from = params.get("from");
   const close = () => {
@@ -42,6 +33,118 @@ export function GuideLayer() {
     next.delete("guide"); next.delete("from");
     setParams(next, { replace: true });
   };
+  return (
+    <CoachMark box={box} label="Guide" title={guide.title} body={guide.body}>
+      {from && <button type="button" onClick={() => navigate(from)} className={BACK}>Back to where you were</button>}
+      <button type="button" onClick={close} className={QUIET}>Close</button>
+    </CoachMark>
+  );
+}
+
+/** One stop of a tour. The tour's place is the address, so Back, Next and a reload all work; a
+ *  stop whose page cannot be filled (no example run yet) is left out of the count and skipped.
+ *  Leaving the stop's page by hand ends the tour without marking it finished. */
+function TourStop() {
+  const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const answer = useOnboardingAnswer();
+  const write = useWrite();
+  const { ready, ...found } = useTourContext();
+  const [extra, setExtra] = useState<TourContext>({});
+  const context: TourContext = { ...found, ...extra };
+  const id = params.get("tour") ?? "";
+  const n = Number(params.get("stop"));
+  const tour = TOURS[id];
+  const stop = tour?.stops[n - 1];
+  const reachable = tour ? tour.stops.map((_, i) => i + 1).filter((i) => i === n || tourAddress(id, i, context)) : [];
+  const after = reachable.filter((i) => i > n);
+  const before = reachable.filter((i) => i < n);
+  const last = after.length === 0;
+  const box = useTargetBox(stop?.target ?? null);
+  const actBox = useTargetBox(stop?.act?.target ?? null);
+
+  const go = (to: number, ctx: TourContext = context) => {
+    const address = tourAddress(id, to, ctx);
+    if (address) navigate(address);
+  };
+  const next = async () => {
+    const more = stop?.next?.run ? await stop.next.run() : {};
+    setExtra((e) => ({ ...e, ...more }));
+    const ctx = { ...context, ...more };
+    const to = tour.stops.map((_, i) => i + 1).find((i) => i > n && tourAddress(id, i, ctx));
+    if (to) go(to, ctx);
+  };
+  const finish = () => {
+    const done = answer.data?.tours_finished ?? [];
+    const value = (done.includes(id) ? done : [...done, id]).join(",");
+    write.mutate({ key: "system.tours_finished", value });
+    navigate("/");
+  };
+  const skip = () => {
+    const rest = new URLSearchParams(params);
+    rest.delete("tour"); rest.delete("stop");
+    setParams(rest, { replace: true });
+  };
+
+  // A stop that waits for a click moves on when its own target is clicked.
+  useEffect(() => {
+    if (!stop?.act || last) return;
+    const target = document.querySelector<HTMLElement>(`[data-guide="${CSS.escape(stop.act.target)}"]`);
+    if (!target) return;
+    const moveOn = () => { void next(); };
+    target.addEventListener("click", moveOn);
+    return () => target.removeEventListener("click", moveOn);
+  });
+
+  if (!tour || !stop || !ready) return null;
+  const here = tourAddress(id, n, context);
+  if (here && here.split("?")[0] !== pathname) return null;
+  if (!here && stop.page.split("?")[0] !== pathname) return null;
+  const position = reachable.indexOf(n) + 1;
+  return (
+    <>
+      {actBox && !last && (
+        <span aria-hidden data-testid="tour-beacon" className="tour-beacon fixed z-50 pointer-events-none"
+              style={{ top: actBox.top + 4, left: actBox.left + actBox.width - 18 }} />
+      )}
+      <CoachMark box={box} label={stop.title} title={stop.title} body={stop.body}
+                 top={<Progress at={position} of={reachable.length} />}
+                 tryIt={last ? undefined : stop.tryIt}>
+        {!last && <button type="button" onClick={skip} className={QUIET}>Skip tour</button>}
+        <span className="flex-1" />
+        {before.length > 0 && (
+          <button type="button" onClick={() => go(before[before.length - 1])} className={BACK}>Back</button>
+        )}
+        {last
+          ? <button type="button" onClick={finish} className={NEXT}>Finish</button>
+          : <button type="button" onClick={() => void next()} className={NEXT}>{stop.next?.label ?? "Next"}</button>}
+      </CoachMark>
+    </>
+  );
+}
+
+function Progress({ at, of }: { at: number; of: number }) {
+  return (
+    <span className="flex items-center gap-[3px]">
+      {Array.from({ length: of }, (_, i) => (
+        <span key={i} className={`w-[18px] h-[3px] rounded-full ${i < at ? "bg-coach-accent" : "bg-coach-line"}`} />
+      ))}
+      <span className="ml-2 text-[12px] text-coach-ink-3">{at} of {of}</span>
+    </span>
+  );
+}
+
+const BTN = "h-[32px] px-3 rounded-control text-[13px] font-semibold cursor-pointer whitespace-nowrap";
+const BACK = `${BTN} border border-coach-line bg-transparent text-coach-ink hover:bg-coach-hover`;
+const NEXT = `${BTN} border border-coach-accent bg-coach-accent text-coach`;
+const QUIET = "h-[32px] px-1 rounded-control border-0 bg-transparent text-[13px] text-coach-ink-3 cursor-pointer hover:text-coach-ink";
+
+/** **The coach mark**: the ring (or the whole page dimmed, with no target) and the dark card with
+ *  its pointer facing the target. */
+function CoachMark({ box, label, title, body, top, tryIt, children }: {
+  box: Box | null; label: string; title: string; body: string; top?: ReactNode; tryIt?: string; children: ReactNode;
+}) {
   const { callout, side } = placeCoach(box);
   return (
     <>
@@ -51,27 +154,43 @@ export function GuideLayer() {
       ) : (
         <div aria-hidden className="fixed inset-0 z-40 pointer-events-none bg-[var(--scrim)]" />
       )}
-      <div role="dialog" aria-label="Guide"
+      <div role="dialog" aria-label={label}
            className="fixed z-50 w-[380px] px-4 pt-4 pb-[14px] rounded-panel bg-coach text-coach-ink shadow-e3 flex flex-col gap-2"
            style={callout}>
         {side && <span aria-hidden data-side={side.side} className="coach-pointer" style={side.at} />}
-        <span className="text-[15px] font-semibold">{guide.title}</span>
-        <span className="text-[13px] leading-[1.55] text-coach-ink-2">{guide.body}</span>
-        <span className="flex items-center gap-2 pt-1">
-          {from && (
-            <button type="button" onClick={() => navigate(from)}
-                    className="h-[32px] px-3 rounded-control border border-coach-line bg-transparent text-[13px] font-semibold text-coach-ink cursor-pointer hover:bg-coach-hover">
-              Back to where you were
-            </button>
-          )}
-          <button type="button" onClick={close}
-                  className="h-[32px] px-2 rounded-control border-0 bg-transparent text-[13px] text-coach-ink-3 cursor-pointer hover:text-coach-ink">
-            Close
-          </button>
-        </span>
+        {top}
+        <span className="text-[15px] font-semibold">{title}</span>
+        <span className="text-[13px] leading-[1.55] text-coach-ink-2">{body}</span>
+        {tryIt && <span className="text-[13px] text-coach-accent">{tryIt}</span>}
+        <span className="flex items-center gap-2 pt-1">{children}</span>
       </div>
     </>
   );
+}
+
+/** **Where a `data-guide` target is**, followed as the page draws and scrolls; `null` when it is
+ *  not on the page. Scrolled into view once. */
+function useTargetBox(target: string | null): Box | null {
+  const location = useLocation();
+  const [box, setBox] = useState<Box | null>(null);
+  useEffect(() => {
+    if (!target) { setBox(null); return; }
+    let first = true;
+    const place = () => {
+      const found = document.querySelector<HTMLElement>(`[data-guide="${CSS.escape(target)}"]`);
+      if (!found) { setBox(null); return; }
+      if (first) { found.scrollIntoView?.({ block: "center" }); first = false; }
+      const r = found.getBoundingClientRect();
+      setBox({ top: r.top - 6, left: r.left - 6, width: r.width + 12, height: r.height + 12 });
+    };
+    place();
+    // The target may draw after the page's data arrives, and moves as the page scrolls.
+    const again = window.setInterval(place, 400);
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    return () => { window.clearInterval(again); window.removeEventListener("resize", place); window.removeEventListener("scroll", place, true); };
+  }, [target, location.pathname]);
+  return box;
 }
 
 const WIDTH = 380;
