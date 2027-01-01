@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, Navigate, useParams } from "react-router";
+import { useForgeOn } from "./useForgeOn";
 
 import { useTitle } from "../app/useTitle";
 import { Failed, Loading } from "../ui/States";
@@ -41,7 +42,9 @@ const shown = (value: unknown) => typeof value === "string" ? value : JSON.strin
 export function ProposalPage() {
   const { id = "" } = useParams();
   const proposal = useProposal(id);
+  const on = useForgeOn();
   useTitle(proposal.data ? `Forge · ${proposal.data.subject}` : "Forge");
+  if (on.data && !on.data.on) return <Navigate to="/registry" replace />;
   if (proposal.isPending) return <Loading what="the proposal" />;
   if (proposal.isError || !proposal.data) return <Failed error={proposal.error} />;
   const view = proposal.data;
