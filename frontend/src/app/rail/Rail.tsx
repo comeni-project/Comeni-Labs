@@ -6,7 +6,7 @@ import { Jump } from "../Jump";
 import { painted, useTheme } from "../useTheme";
 import { Icon, type IconName } from "./icons";
 import { useRail } from "./RailContext";
-import { useForgeOn } from "../../forge/useForgeOn";
+import { ForgeOnly } from "../../forge/useForgeOn";
 
 /** The one rail every page sits beside (#511, "The rail's grammar"):
  *
@@ -24,7 +24,6 @@ export function Rail() {
   const dark = painted(theme) === "dark";
 
   const location = useLocation();
-  const forgeOn = useForgeOn().data?.on ?? false;
   const settings = "/settings";
 
   if (rail.hidden > 0) return null;
@@ -58,7 +57,7 @@ export function Rail() {
       <ul aria-label="Places" className="list-none m-0 p-0 flex flex-col gap-[2px]">
         <Place to="/" icon="home" label="Home" mini={mini} end
                inside={location.pathname.startsWith("/a/")} />
-        {forgeOn && <Place to="/forge" icon="forge" label="Forge" mini={mini} end={false} />}
+        <ForgeOnly><Place to="/forge" icon="forge" label="Forge" mini={mini} end={false} /></ForgeOnly>
         <Place to="/registry" icon="registry" label="Registry" mini={mini}
                end={false} />
       </ul>
