@@ -20,10 +20,15 @@ tasks). The banner says that in one line. The analysis's current data is no long
 
 ### Task 1: A run with no data record names the samples its steps ran
 
-- [ ] **Failing test** (`analysis/run/RunOwnRecord.test.tsx`): with no manifest and tasks tagged
+- [x] **Failing test** (`analysis/run/RunOwnRecord.test.tsx`): with no manifest and tasks tagged
   `WT_REP1`, `RAP1`, `WT_REP1` (and one untagged), the run's samples are `RAP1`, `WT_REP1`, and
   `/data/d1` is never asked. (`RunPage.test.tsx`): the banner reads `This run kept no record of its
   data; its samples are named as its steps recorded them.`
-- [ ] **Implement** in `useRunData` (tags from `/runs/{id}/tasks?limit=500`, distinct, sorted) and
+- [x] **Implement** in `useRunData` (tags from `/runs/{id}/tasks?limit=500`, distinct, sorted) and
   the banner in `RunPage.tsx`.
-- [ ] **Commit** `fix(run): a run's samples are its own, never the analysis's now`
+- [x] **Commit** `fix(run): a run's samples are its own, never the analysis's now`
+
+## Done (2027-01-01)
+
+Frontend 927 tests green, types clean. The analysis id left `useRunData`, `RunCanvas`, `Overview`,
+`Steps` and the console's failure hook, which no longer read the analysis's data.
