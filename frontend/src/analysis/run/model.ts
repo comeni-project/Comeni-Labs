@@ -141,3 +141,18 @@ export function runSummary({ nodes, ended, elapsed, where }: {
   const failures = failed ? `${failed} failed` : "no failures";
   return `${steps} · ${failures} · ${elapsed}${where ? ` on ${where}` : ""}`;
 }
+
+/** **Which absence a run's outputs are**, in one sentence, one owner for Outputs and the overview:
+ *  still running, finished and published nothing, or no record of publishing at all. None when
+ *  there are files. */
+export function absenceOf(results: { total: number; published: boolean } | undefined, live: boolean): string | null {
+  if (!results || results.total > 0) return null;
+  if (live) return "Nothing published yet.";
+  return results.published ? "This run published no files." : "This run kept no record of published files.";
+}
+
+/** The steps whose output nothing else reads: what a pipeline publishes. Measuring steps are not. */
+export function endsOf<T extends { id: string }>(steps: T[], edges: { from_node: string }[]): T[] {
+  const read = new Set(edges.map((e) => e.from_node));
+  return steps.filter((s) => !read.has(s.id) && !/^measure_/.test(s.id));
+}

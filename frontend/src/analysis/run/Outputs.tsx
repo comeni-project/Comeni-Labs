@@ -5,6 +5,7 @@ import { Panel } from "../../ui/Panel";
 import { get as fromWiener } from "../../wiener/api/client";
 import type { components as wiener } from "../../wiener/api/schema";
 import { Measured } from "./Measured";
+import { absenceOf, endsOf } from "./model";
 import { ResultsHome } from "./ResultsHome";
 import { RunCanvas } from "./RunCanvas";
 import { factsOf, nameOfSample, useRun, useRunData, useRunDrawing } from "./useRuns";
@@ -114,8 +115,24 @@ export function Outputs({ draftId, runId, live }: { draftId: string; runId: stri
       .filter((g) => g.files.length);
   }, [by, shown, samples, stepIds]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (results.data && !results.data.published) {
-    return <Panel title="Outputs"><p className="m-0 px-5 pb-4 text-[13px] text-ink-3">Nothing published yet.</p></Panel>;
+  const absent = absenceOf(results.data, live);
+  if (absent) {
+    const ends = endsOf(drawing.data?.steps ?? [], edges);
+    return (
+      <Panel title="Outputs">
+        <div className="flex flex-col gap-2 px-5 pb-4">
+          <p className="m-0 text-[14px] text-ink">{absent}</p>
+          {ends.length > 0 && (
+            <>
+              <span className="text-[12px] text-ink-3">This pipeline publishes</span>
+              <ul aria-label="This pipeline publishes" className="list-none m-0 p-0 flex flex-col gap-1">
+                {ends.map((step) => <li key={step.id} className="text-[13.5px] text-ink">{nameOf(step.id)}</li>)}
+              </ul>
+            </>
+          )}
+        </div>
+      </Panel>
+    );
   }
   // Many samples start folded; a search opens what it finds.
   const isOpen = (key: string) => (q ? true : groups.length > 8 ? !closed.has(key) && closed.has(`open:${key}`) : !closed.has(key));

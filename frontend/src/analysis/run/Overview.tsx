@@ -4,7 +4,7 @@ import { Link, useNavigate } from "react-router";
 
 import { Panel } from "../../ui/Panel";
 import { get as fromWiener } from "../../wiener/api/client";
-import { overAsked, retryWhy, samplesOf, type RunNode, type Task } from "./model";
+import { absenceOf, endsOf, overAsked, retryWhy, samplesOf, type RunNode, type Task } from "./model";
 import { Measured } from "./Measured";
 import { RunCanvas } from "./RunCanvas";
 import { Usage } from "./Usage";
@@ -186,11 +186,9 @@ function Results({ runId, base, nodes, facts, live }: {
     queryFn: () => fromWiener<{ wires: { from_node: string; to_node: string }[] }>(`/api/runs/${runId}/graph`),
     select: (g) => g.wires,
   });
-  const read = new Set((wires.data ?? []).map((w) => w.from_node));
-  const ends = nodes.filter((n) => !read.has(n.id) && !/^measure_/.test(n.id));
+  const ends = endsOf(nodes, wires.data ?? []);
   const r = results.data;
-  const said = !r ? "" : r.total > 0 ? `${r.total} ${r.total === 1 ? "file" : "files"} published · ${bytes(r.bytes)}`
-    : live ? "Nothing published yet." : r.published ? "This run published no files." : "This run kept no record of published files.";
+  const said = !r ? "" : absenceOf(r, live) ?? `${r.total} ${r.total === 1 ? "file" : "files"} published · ${bytes(r.bytes)}`;
   return (
     <Panel title="Results" actions={
       <Link to={`${base}/outputs`} className="h-[28px] px-3 inline-flex items-center rounded-control border border-line-2 bg-surface text-[12.5px] font-semibold text-ink no-underline hover:bg-surface-2">Outputs</Link>
