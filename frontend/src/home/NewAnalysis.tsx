@@ -57,19 +57,19 @@ function Ways({ onClose }: { onClose: () => void }) {
     <div className="fixed inset-0 z-50 flex items-start justify-center pt-[12vh] px-4 bg-[var(--scrim)] overflow-y-auto"
          onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div role="dialog" aria-modal="true" aria-label="New analysis"
-           className="w-full max-w-[880px] flex flex-col gap-4 p-5 mb-8 rounded-panel border border-line bg-canvas shadow-e3">
+           className="w-full max-w-[920px] flex flex-col gap-5 p-6 mb-8 rounded-panel border border-line bg-canvas shadow-e3">
         <div className="flex items-center justify-between">
           <h2 className="m-0 text-[17px] font-semibold text-ink">New analysis</h2>
           <button type="button" onClick={onClose}
                   className="border-0 bg-transparent text-[12px] text-ink-3 cursor-pointer hover:text-ink">Esc to close</button>
         </div>
-        <div className={`grid gap-3 ${model.configured ? "md:grid-cols-[1.4fr_1fr_1fr]" : "md:grid-cols-3"}`}>
+        <div className={`grid gap-4 ${model.configured ? "md:grid-cols-[1.4fr_1fr_1fr]" : "md:grid-cols-3"}`}>
           {!model.pending && !model.configured ? (
-            <Way icon="spark" title="Describe it" about="This needs a model to read what you write.">
+            <Way icon="spark" title="Describe it" about="Needs a model to read your words.">
               <Link to="/settings#models" className={OUTLINED}>Set up a model</Link>
             </Way>
           ) : (
-            <Way icon="spark" title="Describe it" about="Say what you want to find out, and the AI suggests the steps.">
+            <Way icon="spark" title="Describe it" about="Say what you want to find out.">
               <form aria-label="describe a new analysis" className="flex flex-col gap-2"
                     onSubmit={(e) => { e.preventDefault(); if (ready) begin.mutate({ prompt: prompt.trim() }); }}>
                 <textarea ref={input} value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={3}
@@ -85,12 +85,12 @@ function Ways({ onClose }: { onClose: () => void }) {
               </form>
             </Way>
           )}
-          <Way icon="data" title="Start from a folder" about="Pick the folder with your files and choose the steps yourself.">
+          <Way icon="data" title="Start from a folder" about="Pick a folder and choose the steps.">
             <button type="button" onClick={() => folder.mutate()} disabled={folder.isPending} className={OUTLINED}>
               {folder.isPending ? "Starting…" : "Add a folder"}
             </button>
           </Way>
-          <Way icon="registry" title="Open a pipeline file" about="Open a pipeline.yml that someone sent you.">
+          <Way icon="registry" title="Open a pipeline file" about="Open a pipeline.yml someone sent you.">
             <OpenFile label="Choose a file" className={OUTLINED} />
           </Way>
         </div>
@@ -106,13 +106,13 @@ const OUTLINED = "self-start flex items-center gap-2 h-[36px] px-4 rounded-butto
 
 function Way({ icon, title, about, children }: { icon: IconName; title: string; about: string; children: ReactNode }) {
   return (
-    <section className="flex flex-col gap-3 p-4 rounded-panel border border-line bg-surface">
+    <section className="flex flex-col gap-4 p-5 rounded-panel border border-line bg-surface">
       <span className="w-[32px] h-[32px] rounded-control flex items-center justify-center bg-now-soft text-now-ink"><Icon name={icon} size={16} /></span>
-      <div className="flex flex-col gap-1">
+      <div className="flex flex-col gap-[6px]">
         <h3 className="m-0 text-[14px] font-semibold text-ink">{title}</h3>
         <p className="m-0 text-[12.5px] leading-[1.45] text-ink-2">{about}</p>
       </div>
-      <div className="mt-auto flex flex-col">{children}</div>
+      <div className="mt-auto pt-1 flex flex-col">{children}</div>
     </section>
   );
 }
