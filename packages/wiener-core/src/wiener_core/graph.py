@@ -57,6 +57,9 @@ class NodeRun(BaseModel):
     failed: int = 0
     running: int = 0
     total: int = 0
+    contract_id: str | None = None
+    """The step's tool, from the pipeline the run used; none for a run drawn from its tasks. Home
+    names a running step by it, as the canvas does (usability part 7)."""
     attempts: int = 1
     """The most any one task of this process needed. **A second ring means something
     retried** — §9.1 — and one ring is not an absence of information."""
@@ -90,6 +93,7 @@ def coloured(pipeline, layout: Layout, state: RunState) -> RunGraph:
         runs.append(NodeRun(
             id=step.id,
             process=step.process,
+            contract_id=step.module.contract_id if step.module else None,
             done=sum(1 for t in tasks if t.status in ("COMPLETED", "CACHED")),
             failed=sum(1 for t in tasks if t.status in ("FAILED", "ABORTED")),
             running=sum(1 for t in tasks if t.status in ("RUNNING", "SUBMITTED")),

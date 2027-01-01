@@ -11,6 +11,8 @@ export type Task = wiener["schemas"]["TaskOut"];
 export type RunNode = {
   id: string; process: string;
   done: number; failed: number; running: number; total: number; attempts: number;
+  /** The step's tool, when the run's pipeline names it. */
+  contract_id?: string | null;
 };
 export type Bar = {
   task_id: number; attempt: number; status: string;

@@ -18,6 +18,7 @@ import { valuesOf } from "./values";
 import type { Author } from "./format";
 import { anchorOf, cardHeight, foldedInputs, LivingNode, OUT_W, shownPorts, type ReviewState, type StepProgress } from "./LivingNode";
 import { Menu } from "../../ui/Menu";
+import { toolOf } from "../tools";
 
 type Channel = components["schemas"]["ChannelView"];
 type Rule = components["schemas"]["InputRule"];
@@ -715,7 +716,7 @@ export function LivingCanvas({
             takes={steps[id]?.takes_samples?.samples}
             samples={samples}
             version={steps[id]?.contract_id.split("@")[1]}
-            tool={steps[id]?.contract_id.split("@")[0].replace(/^[^/]+\//, "").replaceAll("/", " ")}
+            tool={steps[id] ? toolOf(steps[id].contract_id) : undefined}
             does={(steps[id] as { does?: string | null } | undefined)?.does}
             measures={measuring(id)}
             setRow={setRowOf(id)}

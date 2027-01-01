@@ -585,6 +585,8 @@ class PlacedNode(BaseModel):
     running: int = 0
     total: int = 0
     attempts: int = 1
+    contract_id: str | None = None
+    """The step's tool (usability part 7); none for a run drawn from its tasks."""
 
 
 class DrawnWire(BaseModel):
@@ -655,7 +657,7 @@ def graph(run_id: str, request: Request, response: Response) -> RunGraphOut:
                 inputs=list(ports[placed.id].inputs), outputs=list(ports[placed.id].outputs),
                 done=by_id[placed.id].done, failed=by_id[placed.id].failed,
                 running=by_id[placed.id].running, total=by_id[placed.id].total,
-                attempts=by_id[placed.id].attempts,
+                attempts=by_id[placed.id].attempts, contract_id=by_id[placed.id].contract_id,
             )
             for placed in laid.nodes
         ],

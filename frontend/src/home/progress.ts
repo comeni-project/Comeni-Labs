@@ -1,6 +1,7 @@
 import type { components } from "../api/schema";
 import { ownerOf, type RunNode, type RunRow } from "../analysis/run/model";
 import { phaseOf, type WienerKinds } from "../wiener/kinds";
+import { toolOf } from "../build/tools";
 
 export type Draft = components["schemas"]["DraftRow"];
 export type { RunRow };
@@ -64,8 +65,10 @@ export function standing(d: Draft, run: RunRow | undefined, nodes: RunNode[] | u
   // drawing says nothing about how far the run has got.
   const done = `${parts.done} of ${steps(nodes.length)} done`;
   const at = nodes.find((n) => state(n) === (phase.tone === "wrong" ? "failed" : "now"));
-  if (phase.tone === "wrong") return { parts, words: at ? `Failed at ${at.process} · ${done}` : `${phase.words} · ${done}` };
-  return { parts, words: at && !phase.ended ? `${at.process} · ${done}` : `${phase.words} · ${done}` };
+  // The step by its tool, as the canvas names it; the process name only when no tool is known.
+  const named = at && (at.contract_id ? toolOf(at.contract_id) : at.process);
+  if (phase.tone === "wrong") return { parts, words: at ? `Failed at ${named} · ${done}` : `${phase.words} · ${done}` };
+  return { parts, words: at && !phase.ended ? `${named} · ${done}` : `${phase.words} · ${done}` };
 }
 
 export function dataLine(d: Draft): string {

@@ -114,3 +114,20 @@ def test_a_run_without_its_artifact_is_drawn_from_its_processes():
     star = runs[1]
     assert (star.process, star.done, star.failed, star.total) == ("NFCORE:STAR_ALIGN", 1, 1, 2)
     assert runs[2].running == 1
+
+
+def test_a_node_names_the_tool_its_step_runs(spine):
+    """Home names a running step by its tool, as the canvas does (usability part 7): the node
+    carries the step's contract from the pipeline the run used."""
+    run = coloured(spine, dag_core.of(graph_of(spine)), replay(_events()))
+    star = next(node for node in run.nodes if node.process == "STAR_ALIGN")
+    step = next(s for s in spine.steps if s.process == "STAR_ALIGN")
+    assert star.contract_id == step.module.contract_id
+
+
+def test_a_node_drawn_from_its_tasks_names_no_tool():
+    from wiener_core.graph import recorded
+    from wiener_core.state import RunState
+
+    _, nodes = recorded(RunState(run_id="r"))
+    assert all(node.contract_id is None for node in nodes)

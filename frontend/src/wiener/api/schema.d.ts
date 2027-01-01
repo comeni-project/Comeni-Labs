@@ -1626,6 +1626,8 @@ export interface components {
              * @default 1
              */
             attempts: number;
+            /** Contract Id */
+            contract_id?: string | null;
         };
         /** Point */
         Point: {
