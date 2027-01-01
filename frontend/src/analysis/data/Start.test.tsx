@@ -38,17 +38,16 @@ it("picks folders on the page, each saying what it looks like, then reads them (
   expect(within(folders).getByText("2 folders", { selector: "b" })).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Read these folders" }));
   expect(onTick).toHaveBeenCalledWith(["/d/reads", "/d/reference"]);
-  const reads = screen.getByRole("region", { name: "What Comeni reads" });
-  expect(await within(reads).findByText("sequencing reads (FASTQ)")).toBeTruthy();
-  expect(within(reads).getByText(".fastq .fq, and .gz")).toBeTruthy();
-  expect(within(reads).getByText("Paired, read length")).toBeTruthy();
+  const types = screen.getByRole("region", { name: "Data types" });
+  expect(await within(types).findByText("sequencing reads (FASTQ)")).toBeTruthy();
+  expect(within(types).getByText(/\.fastq \.fq, and \.gz/)).toBeTruthy();
 });
 
 it("with the forge off, no link to add a reader", async () => {
   forge.on = false;
   render(<MemoryRouter><QueryClientProvider client={new QueryClient()}><Start ticked={[]} onTick={vi.fn()} /></QueryClientProvider></MemoryRouter>);
-  const reads = await screen.findByRole("region", { name: "What Comeni reads" });
-  await within(reads).findByText("sequencing reads (FASTQ)");
+  const types = await screen.findByRole("region", { name: "Data types" });
+  await within(types).findByText("sequencing reads (FASTQ)");
   await new Promise((r) => setTimeout(r, 20));
   expect(screen.queryByText(/Add a reader in the Forge/)).toBeNull();
   forge.on = true;
@@ -123,4 +122,17 @@ it("a dropped folder found in two places asks which", async () => {
   fireEvent.drop(await screen.findByTestId("drop-area"), { dataTransfer: dropOf([reads()]) });
   fireEvent.click(await screen.findByRole("button", { name: "/d/old/reads" }));
   expect(screen.getByText("1 folder", { selector: "b" })).toBeTruthy();
+});
+
+it("data types are a search over names and extensions", async () => {
+  start();
+  const types = await screen.findByRole("region", { name: "Data types" });
+  await within(types).findByText("sequencing reads (FASTQ)");
+  expect(screen.queryByRole("region", { name: "What Comeni reads" })).toBeNull();
+  const box = within(types).getByRole("searchbox", { name: "Find a type or extension" });
+  fireEvent.change(box, { target: { value: ".gtf" } });
+  expect(within(types).queryByText("sequencing reads (FASTQ)")).toBeNull();
+  expect(within(types).getByText("gene annotation (GTF)")).toBeTruthy();
+  fireEvent.change(box, { target: { value: "nothing like it" } });
+  expect(within(types).getByText("No type matches")).toBeTruthy();
 });

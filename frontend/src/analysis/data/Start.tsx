@@ -18,7 +18,6 @@ type Folder = components["schemas"]["Folder"];
 type Reader = components["schemas"]["Reader"];
 
 const tree = (path: string | null, offset = 0) => (path === null ? "/data/tree" : `/data/tree?path=${encodeURIComponent(path)}${offset ? `&file_offset=${offset}` : ""}`);
-const words = (id: string) => id.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
 const ROW = "grid grid-cols-[44px_minmax(0,1fr)] sm:grid-cols-[44px_minmax(0,1fr)_64px_minmax(0,1.3fr)] gap-x-3 gap-y-1 items-center px-5";
 
 /** **Data before anything is read** (board 2026-11-16): the folders under the data roots on the
@@ -134,7 +133,7 @@ function Row({ folder, depth, open: startOpen, chosen, find, onFlip, onFlipAll, 
                                    ${allOn ? "bg-now border-now" : someOn ? "bg-now-soft border-now" : "bg-surface border-ink-3"}`} />
                 {(allOn || someOn) && <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none"
                             stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"
-                            className={`absolute pointer-events-none ${allOn ? "text-surface" : "text-now"}`}><path d={allOn ? "m5 12 4 4 10-10" : "M6 12h12"} /></svg>}
+                            className={`absolute pointer-events-none ${allOn ? "text-surface" : "text-now-ink"}`}><path d={allOn ? "m5 12 4 4 10-10" : "M6 12h12"} /></svg>}
               </label>
             : <span />}
           <span className="flex items-center gap-2 min-w-0" style={{ paddingLeft: depth * 20 }}>
@@ -190,28 +189,42 @@ function Row({ folder, depth, open: startOpen, chosen, find, onFlip, onFlipAll, 
   );
 }
 
+/** **Data types** (board row 06): what Comeni recognises, as a search, so the list still works when
+ *  imports add hundreds; six shown at a time. From the readers (their extensions) and the
+ *  reference types. */
 function Readers() {
   const typeName = useTypeNames();
   const readers = useQuery({ queryKey: ["data-readers"], queryFn: () => get<Reader[]>("/data/readers") });
   const references = useQuery({ queryKey: ["reference-types"], queryFn: () => get<string[]>("/data/reference-types") });
+  const [find, setFind] = useState("");
+  const all = [
+    ...(readers.data ?? []).filter((r) => r.by === "code").map((r) => ({
+      id: r.type_id, name: typeName(r.type_id),
+      ext: `${r.extensions.join(" ")}${r.compressed.length ? `, and ${r.compressed.join(" ")}` : ""}`,
+    })),
+    ...(references.data ?? []).filter((t) => !(readers.data ?? []).some((r) => r.type_id === t))
+      .map((t) => ({ id: t, name: typeName(t), ext: "" })),
+  ];
+  const q = find.trim().toLowerCase();
+  const hits = all.filter((t) => !q || `${t.name} ${t.id} ${t.ext}`.toLowerCase().includes(q));
   return (
-    <Panel title="What Comeni reads">
-      <div className="flex flex-col px-5 pb-4">
-        {readers.error && <p className="m-0 text-[12.5px] text-needs-you-ink">The readers could not be listed.</p>}
-        {(readers.data ?? []).filter((r) => r.by === "code").map((r) => (
-          <div key={r.id} className="flex flex-col gap-[2px] py-[10px] border-b border-line-soft">
-            <span className="text-[13.5px] font-semibold text-ink">{typeName(r.type_id)}</span>
-            <span className="font-data text-[11.5px] text-ink-3">{r.extensions.join(" ")}{r.compressed.length ? `, and ${r.compressed.join(" ")}` : ""}</span>
-            {r.measures.length > 0 && <span className="text-[12.5px] text-ink-2">{words(r.measures.map((m) => m.replace(/_/g, " ")).join(", "))}</span>}
-          </div>
-        ))}
-        {(references.data ?? []).length > 0 && (
-          <div className="flex flex-col gap-[2px] py-[10px] border-b border-line-soft">
-            <span className="text-[13.5px] font-semibold text-ink">References</span>
-            <span className="text-[12.5px] text-ink-2">{(references.data ?? []).map(typeName).join(", ")}</span>
-          </div>
-        )}
-        <ForgeOnly><Link to="/forge" className="mt-3 text-[12.5px] font-semibold text-now-ink no-underline">Another format? Add a reader in the Forge</Link></ForgeOnly>
+    <Panel title="Data types" hint={all.length ? `${all.length} Comeni recognises` : undefined}>
+      <div className="flex flex-col gap-2 px-5 pb-4">
+        {readers.error && <p className="m-0 text-[12.5px] text-needs-you-ink">The data types could not be listed.</p>}
+        <input type="search" aria-label="Find a type or extension" placeholder="Find a type or extension, e.g. .gtf"
+               value={find} onChange={(e) => setFind(e.target.value)}
+               className="h-[34px] px-[10px] border border-line-2 rounded-control bg-surface text-[13px] text-ink" />
+        <ul aria-label="Data types" className="list-none m-0 p-0 flex flex-col">
+          {hits.slice(0, 6).map((t) => (
+            <li key={t.id} className="flex flex-col gap-[1px] py-[7px] border-t border-line-soft">
+              <span className="text-[13px] font-semibold text-ink">{t.name}</span>
+              <span className="font-data text-[11.5px] text-ink-3">{t.id}{t.ext ? ` · ${t.ext}` : ""}</span>
+            </li>
+          ))}
+        </ul>
+        {hits.length > 6 && <span className="text-[12px] text-ink-3">{hits.length - 6} more, narrow the search</span>}
+        {all.length > 0 && hits.length === 0 && <span className="text-[12px] text-ink-3">No type matches</span>}
+        <ForgeOnly><Link to="/forge" className="mt-1 text-[12.5px] font-semibold text-now-ink no-underline">Another format? Add a reader in the Forge</Link></ForgeOnly>
       </div>
     </Panel>
   );
