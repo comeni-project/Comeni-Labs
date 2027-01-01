@@ -9,7 +9,7 @@ import { RegistryTabs } from "./RegistryTabs";
 import { SearchBar } from "./SearchBar";
 import { Selected } from "./Selected";
 import type { CataloguePage } from "./useCatalogue";
-import { useCatalogue, useFilters } from "./useCatalogue";
+import { rowKey, useCatalogue, useFilters } from "./useCatalogue";
 import { useRefreshOnOpen, useSyncNow } from "./useSyncNow";
 import { ago } from "../format";
 
@@ -27,7 +27,8 @@ export function Catalogue() {
   const pages = catalogue.data?.pages ?? [];
   const first = pages[0];
   const rows = pages.flatMap((page) => page.rows);
-  const selected = rows.find((row) => row.path === filters.module) ?? rows[0];
+  const selected = rows.find((row) => rowKey(row) === filters.module)
+    ?? rows.find((row) => row.path === filters.module) ?? rows[0];
   const filtered = !!(filters.q.trim() || filters.states.length || filters.sources.length || filters.suites.length
     || filters.topics.length || filters.reads.length || filters.makes.length);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -62,8 +63,8 @@ export function Catalogue() {
           <div className={`reg-work ${filtersOpen ? "has-filters-open" : ""}`}>
             <ToolFilters page={first} open={filtersOpen} onToggle={() => setFiltersOpen(!filtersOpen)} />
             <section aria-label="Modules" className="reg-col reg-list">
-              <ModuleTable rows={rows} selected={selected?.path ?? ""}
-                           onSelect={(path) => filters.set("module", [path])}
+              <ModuleTable rows={rows} selected={selected ? rowKey(selected) : ""}
+                           onSelect={(key) => filters.set("module", [key])}
                            header={<>
                              <p aria-live="polite" className="m-0 text-[13.5px] min-w-0">
                                <strong className="font-semibold">{filtered ? "Matches" : "Best matches"}</strong>{" "}

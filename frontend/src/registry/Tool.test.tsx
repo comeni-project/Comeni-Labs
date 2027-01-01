@@ -46,9 +46,10 @@ const PAGE = {
   },
 };
 
-function at(answer: { ok: boolean; status?: number; body: unknown }) {
-  const fetch = vi.fn().mockImplementation(() => Promise.resolve({
-    ok: answer.ok, status: answer.status ?? 200, json: async () => answer.body }));
+function at(answer: { ok: boolean; status?: number; body: unknown }, forgeOn = true) {
+  const fetch = vi.fn().mockImplementation((url: string) => Promise.resolve(String(url).endsWith("/health/forge")
+    ? { ok: true, status: 200, json: async () => ({ on: forgeOn }) }
+    : { ok: answer.ok, status: answer.status ?? 200, json: async () => answer.body }));
   vi.stubGlobal("fetch", fetch);
   render(
     <QueryClientProvider client={makeClient()}>
@@ -98,4 +99,14 @@ it("a tool's tests are listed", async () => {
 it("an unknown id shows the MF0504 refusal", async () => {
   at({ ok: false, status: 404, body: { detail: "MF0504: no tool 'x' in the registry" } });
   expect(await screen.findByText(/MF0504: no tool/)).toBeTruthy();
+});
+
+it("with the forge off, the tool page offers no re-forge", async () => {
+  at({ ok: true, body: PAGE }, false);
+  await screen.findByRole("heading", { level: 1, name: "star/align" });
+  const nfcore = await screen.findByRole("region", { name: "From nf-core" });
+  expect(within(nfcore).getByText(/2\.7\.11c/)).toBeTruthy();
+  await new Promise((r) => setTimeout(r, 20));
+  expect(screen.queryByRole("heading", { name: "Change it" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Draft again" })).toBeNull();
 });

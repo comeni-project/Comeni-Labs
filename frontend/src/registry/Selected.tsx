@@ -5,6 +5,7 @@ import type { components } from "../api/schema";
 import { Failed } from "../ui/States";
 import { toneOf } from "./families";
 import { useOpenProposal } from "../forge/api";
+import { ForgeOnly } from "../forge/useForgeOn";
 import { labelOf, pillOf } from "./states";
 import type { ModuleRow } from "./useCatalogue";
 import { useFilters, useModuleDetail } from "./useCatalogue";
@@ -60,11 +61,14 @@ export function Selected({ row }: { row: ModuleRow | undefined }) {
   const action = row.forgeable === false
     ? <span className="text-[12.5px] text-ink-3 max-w-[340px]">{row.source} ships a container image, not a Nextflow module, so there is nothing to forge from yet.</span>
     : row.state === "update_available"
-    ? <button type="button" className={primary} disabled={start.isPending} onClick={forge}>Update to {row.tool_version}</button>
+    ? <>
+        <ForgeOnly><button type="button" className={primary} disabled={start.isPending} onClick={forge}>Update to {row.tool_version}</button></ForgeOnly>
+        <span className="text-[12.5px] text-ink-2">Newer upstream: {row.tool_version}</span>
+      </>
     : row.state === "not_imported"
-      ? <button type="button" className={primary} disabled={start.isPending} onClick={forge}>Forge this</button>
+      ? <ForgeOnly><button type="button" className={primary} disabled={start.isPending} onClick={forge}>Forge this</button></ForgeOnly>
       : row.state === "merged_not_released" || row.state === "in_review"
-        ? <Link to="/forge" className={primary}>Open forging</Link>
+        ? <ForgeOnly><Link to="/forge" className={primary}>Open forging</Link></ForgeOnly>
         : <Link to="/" className={primary}>Use in a build</Link>;
   const takes = [...row.formats_in.map((f) => ({ f, m: false })), ...row.mentions_in.map((f) => ({ f, m: true }))];
   const makes = [...row.formats_out.map((f) => ({ f, m: false })), ...row.mentions_out.map((f) => ({ f, m: true }))];

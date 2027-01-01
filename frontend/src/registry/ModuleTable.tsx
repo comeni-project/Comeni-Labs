@@ -1,6 +1,6 @@
 import { FormatPills } from "./FormatPills";
 import { labelOf, StateDot } from "./states";
-import type { ModuleRow } from "./useCatalogue";
+import { rowKey, type ModuleRow } from "./useCatalogue";
 
 /** **The tool list** (board "7 · Registry"): a card that scrolls on its own, one slim row a tool —
  *  its state dot, path and version, what it does, and what it takes and makes. The selected row
@@ -21,12 +21,12 @@ export function ModuleTable({ rows, selected, onSelect, header, notice, more, fo
       {notice && <p className="m-0 flex flex-wrap items-center gap-x-2 gap-y-1 px-4 py-2 border-b border-line-soft bg-surface-2 text-[12px] text-ink-2">{notice}</p>}
       <div role="rowgroup" className="reg-rows relative flex flex-col overflow-y-auto min-h-0 flex-1">
         {rows.map((row) => {
-          const on = row.path === selected;
+          const on = rowKey(row) === selected;
           const cut = row.path.lastIndexOf("/") + 1;
           return (
             <div key={`${row.source}/${row.path}`} role="row" tabIndex={0} aria-selected={on}
-                 onClick={() => onSelect(row.path)}
-                 onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect(row.path); } }}
+                 onClick={() => onSelect(rowKey(row))}
+                 onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect(rowKey(row)); } }}
                  className={`flex flex-col gap-1 pl-[13px] pr-4 py-[10px] border-b border-line-soft border-l-[3px] cursor-pointer transition-colors
                              ${on ? "bg-now-soft border-l-now" : "border-l-transparent hover:bg-hover"}`}>
               <span role="cell" className="flex items-center gap-2 min-w-0">
@@ -35,6 +35,7 @@ export function ModuleTable({ rows, selected, onSelect, header, notice, more, fo
                   {cut > 0 && <span className="font-normal">{row.path.slice(0, cut)}</span>}{row.path.slice(cut)}
                 </span>
                 <span className="ml-auto shrink-0 font-data text-[11.5px] text-ink-3 tabular-nums">{row.tool_version ?? "unknown"}</span>
+                <span className="shrink-0 font-data text-[11px] text-ink-3">{row.source}</span>
               </span>
               {row.description && <span role="cell" className="pl-[15px] text-[12px] text-ink-2 truncate">{row.description}</span>}
               <span role="cell" className="pl-[15px] flex items-center gap-1 min-w-0 overflow-hidden">
