@@ -49,7 +49,7 @@ sidebar's Run entry.
 **Interfaces:**
 - Produces: `demo_runs(draft_id, artifact_id, steps, running=False, samples=("sample_01","sample_02","sample_03"), cores=20, memory_gb=32) -> dict`.
 
-- [ ] **Step 1: Write the failing tests** (pure, no database):
+- [x] **Step 1: Write the failing tests** (pure, no database):
   - `test_a_finished_demo_run_reaches_every_step`: for each finished run, the set of `process` in
     `process_completed` events equals the steps' processes.
   - `test_per_sample_steps_run_once_per_sample`: a step marked per-sample in `steps` (its
@@ -58,14 +58,14 @@ sidebar's Run entry.
   - `test_reservations_never_exceed_the_place`: at every instant, the sum of `cpus` of running tasks
     ≤ `cores` and of `memory_bytes` ≤ `memory_gb` GiB.
   - `test_peak_memory_stays_under_what_was_asked`: every trace's `peak_rss_bytes` ≤ `memory_bytes`.
-- [ ] **Step 2: Run; expect FAIL.** `uv run pytest tests/tools/test_seed_demo.py -v`
-- [ ] **Step 3: Rewrite `demo_runs`:** schedule tasks in step order; start a task when its inputs'
+- [x] **Step 2: Run; expect FAIL.** `uv run pytest tests/tools/test_seed_demo.py -v`
+- [x] **Step 3: Rewrite `demo_runs`:** schedule tasks in step order; start a task when its inputs'
   step is done and the place has room (a simple list scheduler over `cores`/`memory_gb`); the last
   finished run still fails on its last task. Keep events folded by Wiener, never a stated phase.
-- [ ] **Step 4: Run; expect PASS.** Also `uv run pytest packages/wiener-api/tests/test_demo.py`.
-- [ ] **Step 5: Reseed the dev stack** only with the operator's go (it writes to the live stack's
+- [x] **Step 4: Run; expect PASS.** Also `uv run pytest packages/wiener-api/tests/test_demo.py`.
+- [x] **Step 5: Reseed the dev stack** only with the operator's go (it writes to the live stack's
   databases); otherwise note it for the browser check.
-- [ ] **Step 6: Commit** `fix(demo): seeded runs are whole runs, within their place`
+- [x] **Step 6: Commit** `fix(demo): seeded runs are whole runs, within their place`
 
 ### Task 2: `memory used` in the run's series
 
@@ -78,13 +78,13 @@ sidebar's Run entry.
   `peak_rss_bytes` of attempts running then; present only when every attempt that finished reported
   `peak_rss_bytes`.
 
-- [ ] **Step 1: Write the failing tests:** `test_memory_used_sums_peaks_of_running_attempts` (two
+- [x] **Step 1: Write the failing tests:** `test_memory_used_sums_peaks_of_running_attempts` (two
   overlapping attempts, 2 GiB and 3 GiB peaks → 5 GiB in the overlap bin, 2 GiB before it);
   `test_no_memory_used_curve_without_peaks` (one attempt lacking `peak_rss_bytes` → no curve).
-- [ ] **Step 2: Run; expect FAIL.** `uv run pytest packages/wiener-core/tests/test_series.py -v`
-- [ ] **Step 3: Implement** beside `memory reserved`, reusing the binning `cpu used` uses.
-- [ ] **Step 4: Run; expect PASS**, then `make client` to regenerate types if the schema changed.
-- [ ] **Step 5: Commit** `feat(wiener-core): the series carries memory used`
+- [x] **Step 2: Run; expect FAIL.** `uv run pytest packages/wiener-core/tests/test_series.py -v`
+- [x] **Step 3: Implement** beside `memory reserved`, reusing the binning `cpu used` uses.
+- [x] **Step 4: Run; expect PASS**, then `make client` to regenerate types if the schema changed.
+- [x] **Step 5: Commit** `feat(wiener-core): the series carries memory used`
 
 ### Task 3: One headline for a run
 
@@ -96,17 +96,17 @@ sidebar's Run entry.
 **Interfaces:**
 - Produces: `runSummary(nodes: RunNode[], declared: number, state: RunState, where: string): { chip: "Done" | "Running" | "Failed" | "Stopped" | "Lost"; line: string }`.
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - done, 7 of 7 nodes complete, 24 min 27 s, "this computer" → line `7 of 7 steps · no failures · 24 min 27 s on this computer`.
   - running, 5 of 7 → chip `Running`, line starts `5 of 7 steps ·`.
   - failed with one failure → chip `Failed`, line contains `1 failed`.
   - done but only 2 of 7 declared steps in the record → line `2 of 7 steps ran · 5 did not run · …`.
-- [ ] **Step 2: Run; expect FAIL.** `cd frontend && npx vitest run src/analysis/run/runSummary.test.ts`
-- [ ] **Step 3: Implement** `runSummary`; the run header (RunPage) shows `chip` and `line`; delete the
+- [x] **Step 2: Run; expect FAIL.** `cd frontend && npx vitest run src/analysis/run/runSummary.test.ts`
+- [x] **Step 3: Implement** `runSummary`; the run header (RunPage) shows `chip` and `line`; delete the
   "How far it has got" section's separate counting in `Overview.tsx` (the sample-progress bar stays
   only while running).
-- [ ] **Step 4: Run; expect PASS**; `npx vitest run src/analysis/run` green.
-- [ ] **Step 5: Commit** `feat(run): one headline for a run, from its steps`
+- [x] **Step 4: Run; expect PASS**; `npx vitest run src/analysis/run` green.
+- [x] **Step 5: Commit** `feat(run): one headline for a run, from its steps`
 
 ### Task 4: Usage figures, pure
 
@@ -122,14 +122,14 @@ sidebar's Run entry.
   - `overLimit(series, limits): { from_ms: number; to_ms: number }[]` — spans where `memory reserved` exceeds `limits.memoryBytes`.
   - `at(series, timeline, t_ms): { cores: { used: number; reserved: number }; memory: { used: number; reserved: number }; steps: string[] }`.
 
-- [ ] **Step 1: Write the failing tests** with a hand-built series and timeline: peak cores is the max
+- [x] **Step 1: Write the failing tests** with a hand-built series and timeline: peak cores is the max
   of `cpu used`; core-hours is the area under `cpu used` in hours; `limitsOf("awsbatch", m)` is
   `null`; `overLimit` returns the one span over 32 GiB; `at` at a time inside two bars lists both
   processes; `usage of an open run` uses `to_ms` of the open series.
-- [ ] **Step 2: Run; expect FAIL.** `cd frontend && npx vitest run src/analysis/run/usage.test.ts`
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Run; expect PASS.**
-- [ ] **Step 5: Commit** `feat(run): usage figures from the series, one module`
+- [x] **Step 2: Run; expect FAIL.** `cd frontend && npx vitest run src/analysis/run/usage.test.ts`
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Run; expect PASS.**
+- [x] **Step 5: Commit** `feat(run): usage figures from the series, one module`
 
 ### Task 5: The *What it used* panel
 
@@ -151,14 +151,14 @@ and Memory charts (y ticks 0/mid/top, used line + 12% wash, reserved grey line, 
 crosshair over all three, bars not running at the pointer at 25% opacity, a card with time, steps
 running, and a used/reserved table.
 
-- [ ] **Step 1: Write the failing tests:** renders four figures with values from a stubbed series;
+- [x] **Step 1: Write the failing tests:** renders four figures with values from a stubbed series;
   the timeline has one row per lane with the step's name; hovering (fireEvent.mouseMove on the plot
   at 50%) shows a card whose steps match `at()`; with `runner="awsbatch"` there is no text
   `this computer`; with an empty series the panel says `This run recorded no use of its place.`
-- [ ] **Step 2: Run; expect FAIL.** `cd frontend && npx vitest run src/analysis/run/Usage.test.tsx`
-- [ ] **Step 3: Implement** with inline SVG (no chart library), widths in percent of the plot.
-- [ ] **Step 4: Run; expect PASS**; whole run folder and `src/home` green (Home uses `seriesQuery`).
-- [ ] **Step 5: Commit** `feat(run): What it used, one time axis for steps, cores and memory`
+- [x] **Step 2: Run; expect FAIL.** `cd frontend && npx vitest run src/analysis/run/Usage.test.tsx`
+- [x] **Step 3: Implement** with inline SVG (no chart library), widths in percent of the plot.
+- [x] **Step 4: Run; expect PASS**; whole run folder and `src/home` green (Home uses `seriesQuery`).
+- [x] **Step 5: Commit** `feat(run): What it used, one time axis for steps, cores and memory`
 
 ### Task 6: Overview layout, step hover card, Results column
 
@@ -176,13 +176,13 @@ pipeline publishes" with its outputs, then *Worth a look* (failed, retried, over
 reserved over limit). Hovering a step shows a card: name, tool, `n of n done, none retried`, time,
 `peak of asked GB`, `used of asked cores`, "Click to open in Steps".
 
-- [ ] **Step 1: Write the failing tests** in RunPage.test: the canvas region spans the page width
+- [x] **Step 1: Write the failing tests** in RunPage.test: the canvas region spans the page width
   (no sibling column beside it); `Results` says `This run published no files.` when results are
   `published: true, files: []`; hovering the Align reads node shows `2.1 of 4 GB asked`.
-- [ ] **Step 2: Run; expect FAIL.** `cd frontend && npx vitest run src/analysis/run/RunPage.test.tsx`
-- [ ] **Step 3: Implement**; delete `ResultsSoFar`'s duplicate progress list.
-- [ ] **Step 4: Run; expect PASS.**
-- [ ] **Step 5: Commit** `feat(run): the overview as the board draws it`
+- [x] **Step 2: Run; expect FAIL.** `cd frontend && npx vitest run src/analysis/run/RunPage.test.tsx`
+- [x] **Step 3: Implement**; delete `ResultsSoFar`'s duplicate progress list.
+- [x] **Step 4: Run; expect PASS.**
+- [x] **Step 5: Commit** `feat(run): the overview as the board draws it`
 
 ### Task 7: Steps: pick on the canvas, a summary, a trace table
 
@@ -190,16 +190,16 @@ reserved over limit). Hovering a step shows a card: name, tool, `n of n done, no
 - Modify: `frontend/src/analysis/run/Steps.tsx`
 - Test: `frontend/src/analysis/run/Steps.test.tsx`
 
-- [ ] **Step 1: Write the failing tests:** clicking a node on the canvas shows its name as the table's
+- [x] **Step 1: Write the failing tests:** clicking a node on the canvas shows its name as the table's
   heading; the summary strip shows `Samples 2 of 2 done`, `Longest`, `Cores used, of asked`,
   `Peak memory, of asked`, `Read · written` from the overview row; the table columns are Sample,
   Status, Attempt, Waited, Ran for, Cores used, Peak memory (RSS), Exit, Log; a memory cell shows one
   number (`5.4 GB`) with the asked amount in its title; a failed run opens on the failed step.
-- [ ] **Step 2: Run; expect FAIL.** `cd frontend && npx vitest run src/analysis/run/Steps.test.tsx`
-- [ ] **Step 3: Implement:** the graph/timeline tabs go (the overview carries the timeline); the
+- [x] **Step 2: Run; expect FAIL.** `cd frontend && npx vitest run src/analysis/run/Steps.test.tsx`
+- [x] **Step 3: Implement:** the graph/timeline tabs go (the overview carries the timeline); the
   canvas selects; `StepTasks` gains the strip and columns.
-- [ ] **Step 4: Run; expect PASS.**
-- [ ] **Step 5: Commit** `feat(run): Steps picks on the canvas, with a trace-style table`
+- [x] **Step 4: Run; expect PASS.**
+- [x] **Step 5: Commit** `feat(run): Steps picks on the canvas, with a trace-style table`
 
 ### Task 8: Outputs says which absence it is
 
@@ -207,14 +207,14 @@ reserved over limit). Hovering a step shows a card: name, tool, `n of n done, no
 - Modify: `frontend/src/analysis/run/Outputs.tsx:110-120,192`
 - Test: `frontend/src/analysis/run/Outputs.test.tsx`
 
-- [ ] **Step 1: Write the failing tests:** finished run, `files: []`, `published: true` → `Run 4
+- [x] **Step 1: Write the failing tests:** finished run, `files: []`, `published: true` → `Run 4
   published no files.` then `This pipeline publishes` and `Gene counts matrix` / `counts.matrix`;
   live run → `Nothing published yet.`; `published: false` → today's sentence for a pipeline that
   predates publishing, unchanged.
-- [ ] **Step 2: Run; expect FAIL.** `cd frontend && npx vitest run src/analysis/run/Outputs.test.tsx`
-- [ ] **Step 3: Implement** from the run's pipeline outputs (`/runs/{id}/pipeline`).
-- [ ] **Step 4: Run; expect PASS.**
-- [ ] **Step 5: Commit** `feat(run): Outputs says whether the run is over and what it publishes`
+- [x] **Step 2: Run; expect FAIL.** `cd frontend && npx vitest run src/analysis/run/Outputs.test.tsx`
+- [x] **Step 3: Implement** from the run's pipeline outputs (`/runs/{id}/pipeline`).
+- [x] **Step 4: Run; expect PASS.**
+- [x] **Step 5: Commit** `feat(run): Outputs says whether the run is over and what it publishes`
 
 ### Task 9: Console: the shell opens when asked; its errors fixed
 
@@ -222,17 +222,17 @@ reserved over limit). Hovering a step shows a card: name, tool, `n of n done, no
 - Modify: `frontend/src/analysis/run/ConsolePage.tsx:100-140`, `frontend/src/analysis/run/Terminal.tsx`
 - Test: create `frontend/src/analysis/run/ConsolePage.test.tsx`
 
-- [ ] **Step 1: Write the failing tests:** on load there is a button `Open a shell` and no element
+- [x] **Step 1: Write the failing tests:** on load there is a button `Open a shell` and no element
   labelled `Shell in the run's folder`; clicking it mounts the shell; the bar reads `Shell in
   runs/<id8> · full access to this computer`; the Assistant is not open on load when no model is
   set.
-- [ ] **Step 2: Reproduce** the xterm `dimensions` error (Terminal mounted while hidden) and the
+- [x] **Step 2: Reproduce** the xterm `dimensions` error (Terminal mounted while hidden) and the
   `terminal/commands` 404 in the browser console; write down the cause in the commit message.
-- [ ] **Step 3: Run; expect FAIL.** `cd frontend && npx vitest run src/analysis/run/ConsolePage.test.tsx`
-- [ ] **Step 4: Implement:** mount the shell only when opened; fit the terminal after it is visible;
+- [x] **Step 3: Run; expect FAIL.** `cd frontend && npx vitest run src/analysis/run/ConsolePage.test.tsx`
+- [x] **Step 4: Implement:** mount the shell only when opened; fit the terminal after it is visible;
   ask for commands only when the commands list opens, and handle a 404 as "no commands".
-- [ ] **Step 5: Run; expect PASS.**
-- [ ] **Step 6: Commit** `fix(run): the console's shell opens on request, without errors`
+- [x] **Step 5: Run; expect PASS.**
+- [x] **Step 6: Commit** `fix(run): the console's shell opens on request, without errors`
 
 ### Task 10: The Run entry opens the live run; no endless loading
 
@@ -241,15 +241,35 @@ reserved over limit). Hovering a step shows a card: name, tool, `n of n done, no
   `frontend/src/analysis/run/RunPage.tsx:140-160`
 - Test: `frontend/src/app/rail/Rail.test.tsx`, `frontend/src/home/Home.test.tsx`, `frontend/src/analysis/run/RunPage.test.tsx`
 
-- [ ] **Step 1: Write the failing tests:** the Run entry links to the live run when one runs, else the
+- [x] **Step 1: Write the failing tests:** the Run entry links to the live run when one runs, else the
   latest, else New run; its subtitle names the run being viewed; a running analysis's row on Home
   opens `/a/<id>/run/<live run>`; a `keep` answer of 422 shows its message instead of `Reading the run…`;
   Cancel is a button labelled `Cancel run`; Delete is inside the ⋯ menu.
-- [ ] **Step 2: Run; expect FAIL.**
+- [x] **Step 2: Run; expect FAIL.**
   `cd frontend && npx vitest run src/app/rail src/home/Home.test.tsx src/analysis/run/RunPage.test.tsx`
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Run; expect PASS**; then `cd frontend && npx vitest run && npx tsc -b`, and
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Run; expect PASS**; then `cd frontend && npx vitest run && npx tsc -b`, and
   `make check TEST_MENDEL_URL=…mendel_fresh TEST_WIENER_URL=…wiener_fresh`.
-- [ ] **Step 5: Browser check** rows 01–04 at 1440×900 (the seeded run after Task 1's reseed), with
+- [x] **Step 5: Browser check** rows 01–04 at 1440×900 (the seeded run after Task 1's reseed), with
   screenshots; compare with the board; fix differences before the commit.
-- [ ] **Step 6: Commit** `feat(run): the Run entry and Home open the live run`
+- [x] **Step 6: Commit** `feat(run): the Run entry and Home open the live run`
+
+## Done (2027-01-01)
+
+Commits `67f2ebf4..` on `feat/usability-redesign`. `make check` (fresh test databases): 5,352 passed,
+two housekeeping failures fixed after (the generated architecture, `now.md` over budget); frontend
+suite and types green. Browser check of rows 01–04 on a demo run: no page errors.
+
+Deviations (each in the ledger as a ruling):
+- **Task 2 not built.** `wiener_core.series` deliberately has no summed peak-memory curve (a sum of
+  peaks describes an instant that never happened). Memory draws what was reserved and each
+  attempt's own peak; the figure is the most memory one step used.
+- **No "waiting" segment or column**: Wiener's bars and tasks carry no submit time.
+- **Task 1 step 5 not done**: reseeding the live stack waits for the operator's go.
+- Outputs says "This run", not "Run 4"; the run hover figures go into the canvas's one hover card.
+- Found on the way: New run read "Reading the run…" for ever when keeping failed (fixed, tested);
+  the console's `dimensions` error came from React's double mount (fixed, checked in the browser).
+
+Deferred: a measuring step reads "Measure a fact" (wording, Part 7); the over-limit item's See
+links to the overview; the pipeline draws small in the 420px band; a log that cannot be read leaves
+the Nextflow pane blank.
