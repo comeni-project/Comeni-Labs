@@ -114,7 +114,7 @@ function Recorded({ nodes, live, selected, onSelect }: {
 function Went({ node, row }: { node: RunNode; row?: ProcessRow }) {
   if (!row || node.total === 0) return null;
   const retried = Math.max(0, node.attempts - node.done - node.failed);
-  const cores = row.cpus_asked && row.cpu_used_pct != null ? Math.round(row.cpus_asked * row.cpu_used_pct / 10) / 10 : null;
+  const cores = row.cpu_used_pct != null ? Math.round(row.cpu_used_pct / 10) / 10 : null;
   return (
     <span className="grid grid-cols-[62px_1fr] gap-x-2 gap-y-[2px] pt-[6px] border-t border-line-soft text-[12px]">
       <span className="text-ink-3">Ran</span>
@@ -124,7 +124,7 @@ function Went({ node, row }: { node: RunNode; row?: ProcessRow }) {
         <><span className="text-ink-3">Memory</span>
           <span className="font-data">{bytes(row.memory_peak_bytes)}{row.memory_asked_bytes ? ` of ${bytes(row.memory_asked_bytes)} asked` : ""}</span></>
       )}
-      {cores !== null && <><span className="text-ink-3">Cores</span><span className="font-data">{cores} of {row.cpus_asked}</span></>}
+      {cores !== null && <><span className="text-ink-3">Cores</span><span className="font-data">{cores}{row.cpus_asked ? ` of ${row.cpus_asked}` : ""}</span></>}
       <span className="col-span-2 pt-1 text-[12px] font-semibold text-now-ink">Click to open in Steps</span>
     </span>
   );

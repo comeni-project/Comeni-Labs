@@ -3,121 +3,42 @@ import { useState } from "react";
 import { useNavigate } from "react-router";
 
 import { useUrlState } from "../../app/useUrlState";
-import { Panel } from "../../ui/Panel";
 import { get as fromWiener } from "../../wiener/api/client";
-import { ganttOf, progressOf, taskWords, type RunNode, type Task, type TimelineData } from "./model";
+import { progressOf, taskWords, type ProcessRow, type RunNode, type Task } from "./model";
 import { RunCanvas } from "./RunCanvas";
 import { seconds } from "./units";
 import { factsOf, nameOfSample, useRun, useRunData, useRunDrawing, type RunSample } from "./useRuns";
 import { bytes } from "../../format";
 
-const VIEWS = [{ id: "graph", label: "Graph" }, { id: "timeline", label: "Timeline" }] as const;
-
-/** Run's Steps (`Run.dc.html`): the steps as a graph or as a timeline, and under either the tasks of
- *  the step picked in it. **The pick is in the address** (`?step=`), so it holds across the views. */
+/** Run's Steps (`Run.dc.html`): the pipeline, and under it the samples of the step picked on it.
+ *  **The pick is in the address** (`?step=`); with none, the failed step, else the last that ran.
+ *  When each step ran is on the overview's timeline. */
 export function Steps({ draftId, runId, live }: { draftId: string; runId: string; live: boolean }) {
-  const [view, setView] = useUrlState<"graph" | "timeline">("view", "graph");
-  const [step, setStep] = useUrlState("step", "");
+  const [picked, setStep] = useUrlState("step", "");
   const run = useRun(runId);
   const { samples } = useRunData(runId, draftId);
   const nodes = run.graph.data?.nodes ?? [];
+  const step = picked || (nodes.find((n) => n.failed > 0) ?? [...nodes].reverse().find((n) => n.done + n.running > 0))?.id || "";
+  const row = run.overview.data?.rows?.find((r) => r.process === nodes.find((n) => n.id === step)?.process);
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-3">
-        <div role="group" aria-label="View" className="flex p-[3px] rounded-control bg-surface-2 border border-line">
-          {VIEWS.map((v) => (
-            <button key={v.id} type="button" aria-pressed={view === v.id} onClick={() => setView(v.id)}
-                    className={`px-3 py-[5px] rounded-control border-0 text-[12.5px] font-semibold cursor-pointer
-                                ${view === v.id ? "bg-surface text-ink shadow-e1" : "bg-transparent text-ink-2 hover:text-ink"}`}>
-              {v.label}
-            </button>
-          ))}
-        </div>
-        <span className="text-[12.5px] text-ink-3">Pick a step in either view to see its tasks below</span>
-      </div>
-      {view === "timeline" ? (
-        <Gantt runId={runId} nodes={nodes} live={live} selected={step} onSelect={setStep} />
-      ) : (
-        <section aria-label="Pipeline" className="relative h-[min(60vh,620px)] min-h-[380px] flex flex-col bg-surface border border-line rounded-panel overflow-hidden">
-          <RunCanvas draftId={draftId} runId={runId} nodes={nodes} inferred={run.graph.data?.inferred} samples={samples.length} live={live}
-                     selected={step || null} onSelect={(id) => setStep(id ?? "")} />
-        </section>
-      )}
-      {step ? <StepTasks runId={runId} node={nodes.find((n) => n.id === step)} step={step}
+      <section aria-label="Pipeline" className="relative h-[min(52vh,520px)] min-h-[360px] flex flex-col bg-surface border border-line rounded-panel overflow-hidden">
+        <RunCanvas draftId={draftId} runId={runId} nodes={nodes} inferred={run.graph.data?.inferred} samples={samples.length} live={live}
+                   rows={run.overview.data?.rows} selected={step || null} onSelect={(id) => setStep(id ?? "")} />
+      </section>
+      {step ? <StepTasks runId={runId} node={nodes.find((n) => n.id === step)} step={step} row={row}
                          samples={samples} live={live} />
-        : <p className="m-0 text-[13px] text-ink-3">No step picked yet.</p>}
+        : <p className="m-0 text-[13px] text-ink-3">Click a step on the canvas to see its samples.</p>}
     </>
-  );
-}
-
-/** *When each step ran*: one bar a step, from its first sample starting to its last finishing. */
-function Gantt({ runId, nodes, live, selected, onSelect }: {
-  runId: string; nodes: RunNode[]; live: boolean; selected: string; onSelect: (step: string) => void;
-}) {
-  const timeline = useQuery({
-    queryKey: ["timeline", runId],
-    queryFn: () => fromWiener<TimelineData>(`/api/runs/${runId}/timeline`),
-    refetchInterval: live ? 5_000 : false,
-  });
-  const facts = factsOf(useRunDrawing(runId).data);
-  if (timeline.error) return <Panel title="When each step ran"><p role="alert" className="m-0 px-5 pb-4 text-[13px] text-needs-you-ink">The timeline could not be read.</p></Panel>;
-  if (!timeline.data) return <Panel title="When each step ran"><p className="m-0 px-5 pb-4 text-[13px] text-ink-3">{timeline.isPending ? "Reading…" : "Nothing has run yet."}</p></Panel>;
-  const g = ganttOf(timeline.data, Date.now());
-  const span = Math.max(1, g.to - g.from);
-  const at = (ms: number) => `${(100 * (ms - g.from)) / span}%`;
-  const clock = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: span < 600_000 ? "2-digit" : undefined });
-  const ticks = [0, 1 / 3, 2 / 3].map((f) => g.from + f * span);
-  const idOf = (process: string) => nodes.find((n) => n.process === process)?.id ?? "";
-  return (
-    <Panel title="When each step ran" hint="first sample starting → last sample finishing">
-      <div className="px-5 pb-4 overflow-x-auto">
-        <div className="min-w-[640px]">
-          <div className="grid grid-cols-[180px_minmax(0,1fr)_110px] gap-3 pb-2 text-[11.5px] text-ink-3">
-            <span>Step</span>
-            <span className="relative h-[14px]">
-              {ticks.map((t) => <span key={t} className="absolute font-data" style={{ left: at(t) }}>{clock(t)}</span>)}
-              <span className="absolute right-0 font-data">{timeline.data.open ? "now" : clock(g.to)}</span>
-            </span>
-            <span className="text-right">Slowest sample</span>
-          </div>
-          <ul aria-label="When each step ran" className="list-none m-0 p-0 flex flex-col">
-            {g.rows.map((row) => {
-              const id = idOf(row.process);
-              const on = id !== "" && id === selected;
-              return (
-                <li key={row.process}>
-                  <button type="button" aria-pressed={on} onClick={() => id && onSelect(id)}
-                          data-testid={`gantt-${id || row.process}`}
-                          className="w-full grid grid-cols-[180px_minmax(0,1fr)_110px] items-center gap-3 px-2 -mx-2 py-[7px] rounded-control border-0 text-left cursor-pointer bg-transparent hover:bg-surface-2"
-                          style={on ? { background: "var(--now-soft)", boxShadow: "inset 3px 0 0 var(--now)" } : undefined}>
-                    <span className="text-[13px] font-semibold text-ink truncate">{facts[id]?.does ?? row.process}</span>
-                    <span className="relative h-[10px] rounded-xs bg-line-soft">
-                      <span className="absolute top-0 bottom-0 rounded-xs"
-                            style={{ left: at(row.start), width: `max(3px, ${(100 * (row.end - row.start)) / span}%)`,
-                                     background: row.live ? "var(--now-mid)" : "var(--done)" }} />
-                    </span>
-                    <span className="text-right font-data text-[12px] text-ink-2">{seconds(row.slowest)}</span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-          <p className="m-0 pt-3 flex gap-4 text-[12px] text-ink-2">
-            <span className="flex items-center gap-[6px]"><span aria-hidden className="w-[10px] h-[6px] rounded-xs" style={{ background: "var(--done)" }} />finished</span>
-            <span className="flex items-center gap-[6px]"><span aria-hidden className="w-[10px] h-[6px] rounded-xs" style={{ background: "var(--now-mid)" }} />not finished</span>
-          </p>
-        </div>
-      </div>
-    </Panel>
   );
 }
 
 type Filter = "all" | "running" | "waiting" | "failed" | "retried";
 
 /** The picked step's tasks: one row a sample, with how it went, and a search. */
-function StepTasks({ runId, node, step, samples, live }: {
-  runId: string; node?: RunNode; step: string; samples: RunSample[]; live: boolean;
+function StepTasks({ runId, node, step, row, samples, live }: {
+  runId: string; node?: RunNode; step: string; row?: ProcessRow; samples: RunSample[]; live: boolean;
 }) {
   const navigate = useNavigate();
   const [filter, setFilter] = useState<Filter>("all");
@@ -146,7 +67,7 @@ function StepTasks({ runId, node, step, samples, live }: {
   const filters: Filter[] = ["all", "running", "waiting", ...(count("failed") ? ["failed" as const] : []), "retried"];
 
   return (
-    <section aria-label="Tasks" className="bg-surface border border-line rounded-panel">
+    <section aria-label="Samples" className="bg-surface border border-line rounded-panel">
       <header className="flex flex-wrap items-center gap-3 px-5 pt-4 pb-3">
         <h2 className="m-0 text-[15.5px] font-semibold text-ink">{facts?.does ?? node?.process ?? step}</h2>
         {built && <span className="font-data text-[12px] text-ink-3">{node?.process ?? ""} {built.contract_id.split("@")[1]}</span>}
@@ -163,11 +84,12 @@ function StepTasks({ runId, node, step, samples, live }: {
                  className="h-[28px] w-[150px] px-2 rounded-control border border-line-2 bg-surface text-[12.5px] text-ink" />
         </span>
       </header>
+      <Figures node={node} row={row} tasks={seen} />
       <div className="overflow-x-auto">
         <table className="w-full min-w-[640px] border-collapse text-[13px]">
           <thead>
             <tr className="text-left text-[11.5px] text-ink-3">
-              {["Sample", "Status", "Attempt", "Time", "Peak memory", "Note", ""].map((h) => (
+              {["Sample", "Status", "Attempt", "Ran for", "Cores used", "Peak memory (RSS)", "Exit", ""].map((h) => (
                 <th key={h} className="font-semibold px-5 py-2 border-t border-line-soft">{h}</th>
               ))}
             </tr>
@@ -186,9 +108,10 @@ function StepTasks({ runId, node, step, samples, live }: {
                     </span>
                   </td>
                   <td className={`px-5 py-[8px] font-data ${(task?.attempts ?? 1) > 1 ? "text-measured-ink" : "text-ink-2"}`}>{task?.attempts ?? 1}</td>
-                  <td className="px-5 py-[8px] font-data text-ink-2">{task?.realtime_ms != null ? seconds(task.realtime_ms) : "—"}</td>
-                  <td className="px-5 py-[8px] font-data text-ink-2">{task ? bytes(task.peak_rss_bytes) : "—"}</td>
-                  <td className="px-5 py-[8px] text-ink-3">{note}</td>
+                  <td className="px-5 py-[8px] font-data text-ink-2">{task?.realtime_ms != null ? seconds(task.realtime_ms) : note || "—"}</td>
+                  <td className="px-5 py-[8px] font-data text-ink-2">{task?.pct_cpu != null ? `${cores(task.pct_cpu / 100)}${row?.cpus_asked ? ` of ${row.cpus_asked}` : ""}` : "—"}</td>
+                  <td className="px-5 py-[8px]"><Memory task={task} /></td>
+                  <td className="px-5 py-[8px] font-data text-ink-2">{task?.latest_exit ?? "—"}</td>
                   <td className="px-5 py-[8px] text-right">
                     {task && node && (
                       <button type="button" onClick={() => navigate(`../console?process=${encodeURIComponent(node.process)}`, { relative: "path" })}
@@ -209,3 +132,49 @@ function StepTasks({ runId, node, step, samples, live }: {
 }
 
 const DOT = { done: "var(--done)", running: "var(--now)", waiting: "var(--line-2)", failed: "var(--needs-you)" };
+
+function cores(n: number): string {
+  return Number.isInteger(n) ? String(n) : n.toFixed(1);
+}
+
+/** A sample's peak memory: one number, on a bar measured against what its attempt asked. */
+function Memory({ task }: { task?: Task }) {
+  if (!task?.peak_rss_bytes) return <span className="font-data text-ink-3">—</span>;
+  const asked = task.history?.[task.history.length - 1]?.memory_bytes ?? null;
+  const share = asked ? Math.min(1, task.peak_rss_bytes / asked) : null;
+  return (
+    <span className="flex items-center gap-2" title={asked ? `${bytes(task.peak_rss_bytes)} of ${bytes(asked)} asked (${Math.round(share! * 100)}%)` : undefined}>
+      {share !== null && (
+        <span aria-hidden className="relative w-[120px] h-[10px] rounded-xs bg-surface-2">
+          <span className="absolute inset-y-0 left-0 rounded-xs bg-[var(--data)]" style={{ width: `${share * 100}%` }} />
+        </span>
+      )}
+      <span data-testid="memory" className="font-data text-ink-2 whitespace-nowrap">{bytes(task.peak_rss_bytes)}</span>
+    </span>
+  );
+}
+
+/** **The step, in figures** (Seqera's task view): samples done, the longest, cores and memory used
+ *  of what it asked, and the data it read and wrote, from the run's measures of the step. */
+function Figures({ node, row, tasks }: { node?: RunNode; row?: ProcessRow; tasks: Task[] }) {
+  const longest = tasks.reduce((top, t) => Math.max(top, t.realtime_ms ?? 0), 0);
+  const used = row?.cpu_used_pct != null ? row.cpu_used_pct / 100 : null;
+  const memShare = row?.memory_peak_bytes && row.memory_asked_bytes ? row.memory_peak_bytes / row.memory_asked_bytes : null;
+  const cell = (label: string, value: string, sub = "", bar: number | null = null) => (
+    <li key={label} className="flex flex-col gap-[2px] min-w-0">
+      <span className="text-[11.5px] text-ink-3">{label}</span>
+      <span className="text-[16px] font-semibold text-ink tabular-nums">{value}{sub && <span className="ml-[5px] text-[12px] font-normal text-ink-3">{sub}</span>}</span>
+      {bar !== null && <span aria-hidden className="block h-[4px] mt-1 rounded-xs bg-surface-2"><span className="block h-[4px] rounded-xs bg-[var(--data)]" style={{ width: `${Math.min(1, bar) * 100}%` }} /></span>}
+    </li>
+  );
+  return (
+    <ul aria-label="The step, in figures" className="list-none m-0 px-5 pb-4 grid grid-cols-2 lg:grid-cols-5 gap-5">
+      {cell("Samples", node ? `${node.done} of ${node.total}` : "—", "done")}
+      {cell("Longest", longest ? seconds(longest) : "—")}
+      {cell("Cores used, of asked", used !== null ? cores(used) : "—", row?.cpus_asked ? `of ${row.cpus_asked}` : "", used !== null && row?.cpus_asked ? used / row.cpus_asked : null)}
+      {cell("Peak memory, of asked", memShare !== null ? `${Math.round(memShare * 100)}%` : "—",
+            row?.memory_peak_bytes && row.memory_asked_bytes ? `${bytes(row.memory_peak_bytes)} of ${bytes(row.memory_asked_bytes)}` : "", memShare)}
+      {cell("Read · written", row?.read_bytes != null ? `${bytes(row.read_bytes)} · ${bytes(row.write_bytes)}` : "—")}
+    </ul>
+  );
+}
