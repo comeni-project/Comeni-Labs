@@ -14,7 +14,7 @@ export type Row = { draft: Draft; standing: Standing; needsYou: boolean; running
   runId?: string;
   /** Its place's queue when its run waits there, in order. */
   queue?: { place: string; names: { name: string; current: boolean }[] } };
-type Filter = "all" | "needs" | "running" | "queued" | "pinned";
+type Filter = "all" | "needs" | "running" | "inQueue" | "pinned";
 
 /** **Every analysis, one row each** (mix H): its name and data, one bar for where it stands with
  *  words under it, when it changed, and `⋯`. Filters narrow it; pinned rows sit first in their own
@@ -40,11 +40,11 @@ export function Analyses({ rows, selected, onSelect, onDownload, pinned, onPin }
     all: rows.length,
     needs: rows.filter((r) => r.needsYou).length,
     running: rows.filter((r) => r.running).length,
-    queued: rows.filter((r) => !!r.queue).length,
+    inQueue: rows.filter((r) => !!r.queue).length,
     pinned: rows.filter((r) => pinned.has(r.draft.id)).length,
   };
   const keep = (r: Row) => (filter === "all" || (filter === "needs" && r.needsYou)
-    || (filter === "running" && r.running) || (filter === "queued" && !!r.queue) || (filter === "pinned" && pinned.has(r.draft.id)))
+    || (filter === "running" && r.running) || (filter === "inQueue" && !!r.queue) || (filter === "pinned" && pinned.has(r.draft.id)))
     && (r.draft.name || "Untitled").toLowerCase().includes(query.trim().toLowerCase());
   const shown = rows.filter(keep);
   const top = shown.filter((r) => pinned.has(r.draft.id));
@@ -154,14 +154,14 @@ export function Analyses({ rows, selected, onSelect, onDownload, pinned, onPin }
     );
   };
 
-  const FILTERS: [Filter, string][] = [["all", "All"], ["needs", "Needs you"], ["running", "Running"], ["queued", "Queued"], ["pinned", "Pinned"]];
+  const FILTERS: [Filter, string][] = [["all", "All"], ["needs", "Needs you"], ["running", "Running"], ["inQueue", "Queued"], ["pinned", "Pinned"]];
   return (
     <section aria-label="Analyses" className="flex flex-col gap-2 min-w-0">
       <header className="flex items-start gap-2 flex-wrap lg:flex-nowrap">
         <h2 className="m-0 mr-2 shrink-0 text-[17px] leading-[34px] font-semibold text-ink">Analyses</h2>
         <div role="group" aria-label="Show" className="h-[34px] shrink-0 flex items-center gap-[2px] overflow-x-auto">
           {/* Queued and Pinned only when there are some (or chosen): a zero there says nothing. */}
-          {FILTERS.filter(([key]) => !(key === "queued" || key === "pinned") || counts[key] > 0 || filter === key).map(([key, label]) => (
+          {FILTERS.filter(([key]) => !(key === "inQueue" || key === "pinned") || counts[key] > 0 || filter === key).map(([key, label]) => (
             <button key={key} type="button" aria-pressed={filter === key} onClick={() => setFilter(key)}
                     className={`flex items-center gap-[5px] whitespace-nowrap px-[10px] py-[6px] rounded-full border-0 text-[12.5px]
                                 cursor-pointer ${filter === key ? "bg-surface-2 text-ink font-semibold" : "bg-transparent text-ink-2 hover:text-ink"}`}>
