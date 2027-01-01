@@ -4,8 +4,10 @@ import { MemoryRouter } from "react-router";
 import { expect, it, vi } from "vitest";
 
 const forge = vi.hoisted(() => ({ on: true }));
+const locate = vi.hoisted(() => ({ items: [] as { name: string; kind: string; folders: string[] }[] }));
 
 vi.mock("../../api/client", () => ({
+  post: vi.fn(async () => ({ items: locate.items, complete: true })),
   get: vi.fn(async (url: string) => {
     if (url === "/health/forge") return { on: forge.on };
     if (url === "/data/tree") return { path: null, files: 0, folders: [{ name: "data", path: "/d", files: 0, folders: 2, looks_like: [] }] };
@@ -80,4 +82,45 @@ it("says where the folders are, and nothing filler", async () => {
   expect(await within(folders).findByText("in /d")).toBeTruthy();
   expect(within(folders).getByText("Nothing ticked yet")).toBeTruthy();
   expect(screen.queryByRole("region", { name: "Elsewhere" })).toBeNull();
+});
+
+type Entry = { isFile: boolean; isDirectory: boolean; name: string; file?: (ok: (f: File) => void) => void;
+               createReader?: () => { readEntries: (ok: (e: Entry[]) => void) => void } };
+const fileEntry = (file: File): Entry => ({ isFile: true, isDirectory: false, name: file.name, file: (ok) => ok(file) });
+const folderEntry = (name: string, children: Entry[]): Entry => ({
+  isFile: false, isDirectory: true, name,
+  createReader: () => { let given = false; return { readEntries: (ok) => { ok(given ? [] : children); given = true; } }; },
+});
+const dropOf = (entries: Entry[]) => ({
+  types: ["Files"], files: [], dropEffect: "none",
+  items: entries.map((e) => ({ kind: "file", webkitGetAsEntry: () => e, getAsFile: () => null })),
+});
+const reads = () => folderEntry("reads", [fileEntry(new File(["@r1"], "s1_R1.fastq.gz"))]);
+
+it("dropping a folder ticks it where it lies", async () => {
+  locate.items = [{ name: "reads", kind: "folder", folders: ["/d/reads"] }];
+  start();
+  const area = await screen.findByTestId("drop-area");
+  fireEvent.dragEnter(area, { dataTransfer: { types: ["Files"] } });
+  expect(area.dataset.over).toBe("true");
+  expect(area.textContent).toContain("Let go to tick where it is");
+  fireEvent.drop(area, { dataTransfer: dropOf([reads()]) });
+  const folders = screen.getByRole("region", { name: "Folders" });
+  await waitFor(() => expect(within(folders).getByRole("checkbox", { name: "Use reads" })).toBeChecked());
+});
+
+it("a dropped folder that is not in the data folder says so, and ticks nothing", async () => {
+  locate.items = [{ name: "reads", kind: "folder", folders: [] }];
+  start();
+  fireEvent.drop(await screen.findByTestId("drop-area"), { dataTransfer: dropOf([reads()]) });
+  expect(await screen.findByText("Comeni cannot find reads in its data folders. It reads files only there.")).toBeTruthy();
+  expect(screen.getByText("Nothing ticked yet")).toBeTruthy();
+});
+
+it("a dropped folder found in two places asks which", async () => {
+  locate.items = [{ name: "reads", kind: "folder", folders: ["/d/reads", "/d/old/reads"] }];
+  start();
+  fireEvent.drop(await screen.findByTestId("drop-area"), { dataTransfer: dropOf([reads()]) });
+  fireEvent.click(await screen.findByRole("button", { name: "/d/old/reads" }));
+  expect(screen.getByText("1 folder", { selector: "b" })).toBeTruthy();
 });

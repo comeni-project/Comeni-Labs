@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { Link } from "react-router";
 
-import { get } from "../../api/client";
+import { get, post } from "../../api/client";
 import type { components } from "../../api/schema";
 import { useTypeNames } from "../../build/living/useTypeNames";
 import { Panel } from "../../ui/Panel";
@@ -10,6 +10,8 @@ import { CloudFolders } from "./CloudFolders";
 import { FileLocation } from "./FileLocation";
 import { bytes } from "../../format";
 import { ForgeOnly } from "../../forge/useForgeOn";
+import { useDropZone, type Drop } from "../../home/drop";
+import { cannotFind } from "../../home/useStartFromData";
 
 type Listing = components["schemas"]["FolderListing"];
 type Folder = components["schemas"]["Folder"];
@@ -47,12 +49,15 @@ export function Start({ ticked, onTick, onCancel, usedFiles = [] }: {
       return on ? [...rest, ...inside.map((f) => f.path)].sort() : rest;
     });
   };
+  /** Folders found for a drop, ticked where they lie. */
+  const tickAll = (paths: string[]) => setChosen((c) => [...new Set([...c, ...paths])].sort());
   const total = chosen.reduce((n, p) => n + (files[p] ?? 0), 0);
   const rootPaths = (roots.data?.folders ?? []).map((f) => f.path);
   const only = (roots.data?.folders ?? []).length === 1;
 
   return (
     <div className="grid gap-[14px] items-start grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="flex flex-col gap-[14px] min-w-0">
       <Panel title="Folders" hint={rootPaths.length === 1 ? <span className="font-data">in {rootPaths[0]}</span> : undefined} actions={
         <input aria-label="Find a folder" placeholder="Find a folder" value={find} onChange={(e) => setFind(e.target.value)}
                className="h-[32px] w-[220px] max-w-full px-[10px] border border-line-2 rounded-control bg-surface text-[13px] text-ink" />
@@ -79,6 +84,8 @@ export function Start({ ticked, onTick, onCancel, usedFiles = [] }: {
           </button>
         </footer>
       </Panel>
+      <DropArea onFound={tickAll} />
+      </div>
       <div className="flex flex-col gap-[14px] min-w-0">
         <Readers />
         <CloudFolders chosen={chosen} onFlip={flipCloud} />
@@ -207,5 +214,54 @@ function Readers() {
         <ForgeOnly><Link to="/forge" className="mt-3 text-[12.5px] font-semibold text-now-ink no-underline">Another format? Add a reader in the Forge</Link></ForgeOnly>
       </div>
     </Panel>
+  );
+}
+
+type Located = { name: string; kind: "folder" | "file"; folders: string[] };
+
+/** **Drop a folder or files to tick them where they lie** (board row 06): the browser gives names
+ *  and sizes, `POST /data/locate` finds them under the data folders, and they are ticked; nothing is
+ *  sent but names and sizes. A name found in two places asks which; one found nowhere says so. */
+function DropArea({ onFound }: { onFound: (folders: string[]) => void }) {
+  const [said, setSaid] = useState<string | null>(null);
+  const [choose, setChoose] = useState<{ found: string[]; folders: string[] } | null>(null);
+  const take = async (drop: Drop) => {
+    setSaid(null); setChoose(null);
+    let found: Located[];
+    try {
+      found = (await post<{ items: Located[] }>("/data/locate", { items: drop.items })).items;
+    } catch (error) {
+      return setSaid((error as Error).message);
+    }
+    const missing = found.filter((f) => !f.folders.length).map((f) => f.name);
+    if (missing.length) return setSaid(cannotFind(missing));
+    const twice = found.find((f) => f.folders.length > 1);
+    const once = found.filter((f) => f.folders.length === 1).map((f) => f.folders[0]);
+    if (twice) return setChoose({ found: once, folders: twice.folders });
+    onFound(once);
+  };
+  const { over, zone } = useDropZone((drop) => void take(drop));
+  return (
+    <div className="flex flex-col gap-2">
+      <div data-testid="drop-area" data-over={over ? "true" : undefined} {...zone}
+           className={`flex items-center justify-center gap-[10px] h-16 rounded-panel border-2 border-dashed text-[13.5px] font-semibold transition-colors
+                       ${over ? "border-now bg-now-soft text-now-ink" : "border-line-2 text-ink-2"}`}>
+        <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"
+             className={`transition-transform ${over ? "translate-y-[3px]" : ""}`}><path d="M12 4v12M6 10l6 6 6-6M5 20h14" /></svg>
+        {over ? "Let go to tick where it is" : "Drop a folder or files here"}
+      </div>
+      {said && <p role="alert" className="m-0 text-[12.5px] text-needs-you-ink">{said}</p>}
+      {choose && (
+        <div role="group" aria-label="Which folder" className="flex flex-wrap items-center gap-2 text-[12.5px] text-ink-2">
+          Found in two places:
+          {choose.folders.map((f) => (
+            <button key={f} type="button" onClick={() => { onFound([...choose.found, f]); setChoose(null); }}
+                    className="h-[30px] px-[10px] rounded-control border border-line-2 bg-surface font-data text-[12px] text-ink cursor-pointer hover:bg-surface-2">
+              {f}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
