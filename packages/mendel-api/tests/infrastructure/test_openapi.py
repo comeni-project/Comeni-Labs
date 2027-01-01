@@ -161,6 +161,7 @@ def test_every_operation_is_named_by_hand():
         ("/api/health", "get"): "liveness",
         ("/api/health/registry", "get"): "registryHealth",
         ("/api/data/tree", "get"): "readDataTree",
+        ("/api/data/locate", "post"): "locateDropped",
         ("/api/data/reference-types", "get"): "readReferenceTypes",
         ("/api/data/machine", "get"): "readMachine",
         ("/api/data/{draft_id}", "get"): "readAnalysisData",

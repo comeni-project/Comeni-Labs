@@ -33,12 +33,18 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
   pipeline file.
 - **Home draws a kept pipeline again**, and *Just pipeline.yml* saves the file, not the JSON
   around it.
+- **Drop a folder or files to start.** In the New analysis window, *Start from your data* takes a
+  dropped folder or files and finds them in the data folders by name and size, so nothing is
+  uploaded; *Open a pipeline file* takes one dropped `.yml`. Each says plainly what it was handed
+  when it cannot use it, and a drag over the window shows where to let go.
 - **Download opens where it fits**, upward near the foot of the screen, and says in one sentence
   why samples or references cannot be included yet.
 - **Home's rows read as two lines**, and a queued run opens plainly instead of offering to watch.
 
 ### mendel-api
 
+- **`POST /api/data/locate`** finds dropped folders or files under the data roots by name and
+  size, for the drop-to-start window.
 - **The Registry refreshes on use, not on a clock.** Starting Comeni and opening the Registry
   look for a newer registry release and sync a module catalogue more than a day old. The 3 am
   sync and the hourly release check are gone.

@@ -11,7 +11,7 @@ from comeni_core.data.placement import is_cloud
 from comeni_core.diagnostics import coded
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Query
 from fastapi.concurrency import run_in_threadpool
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from mendel_api import agent_hook, identity, jobs
 from mendel_api.db import session_scope
@@ -60,6 +60,18 @@ def read_tree(path: str | None = None,
         for entry in listing.entries:
             entry.type_id = kinds.kind_of(entry.name, reference_folder=reference, tables=tables)
     return listing
+
+
+class DroppedItems(BaseModel):
+    items: list[roots.Dropped] = Field(max_length=200)
+
+
+@router.post("/locate", operation_id="locateDropped",
+             summary="Find dropped folders or files in the data folders, by name and size")
+async def locate_dropped(body: DroppedItems) -> roots.Found:
+    """**A drop is a lookup, never an upload** (drop-to-start spec): the browser sends names and
+    sizes, and the folders that match are found under the person's data roots."""
+    return await run_in_threadpool(roots.locate, body.items, settings.person_roots)
 
 
 @router.get("/readers", operation_id="readDataReaders",

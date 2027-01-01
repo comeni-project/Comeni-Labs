@@ -258,7 +258,7 @@ describe("Home (mix H)", () => {
     fireEvent.click(screen.getByRole("button", { name: "New analysis" }));
     const start = await screen.findByRole("dialog", { name: "New analysis" });
     expect(within(start).getByRole("heading", { name: "Describe it" })).toBeTruthy();
-    expect(within(start).getByRole("button", { name: "Add a folder" })).toBeTruthy();
+    expect(within(start).getByRole("button", { name: "Add a folder or files" })).toBeTruthy();
     expect(within(start).getByRole("button", { name: "Choose a file" })).toBeTruthy();
   });
 

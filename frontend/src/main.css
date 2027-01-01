@@ -185,6 +185,15 @@ body {
 }
 @media (prefers-reduced-motion: reduce) { .travel { animation: none; opacity: 0; } }
 
+/* 7. DROP — a place that takes a dropped folder or file, while one is dragged over the window
+   (the operator asked for it, 2027-01-01). Its dashed edge marches and its arrow nods; under
+   reduced motion the edge and arrow stand still and only the colour says where to let go. */
+.drop-ants rect { stroke-dasharray: 7 5; animation: drop-ants 0.9s linear infinite; }
+@keyframes drop-ants { to { stroke-dashoffset: -24; } }
+.drop-nod { animation: drop-nod 1s var(--ease) infinite; }
+@keyframes drop-nod { 50% { transform: translateY(3px); } }
+@media (prefers-reduced-motion: reduce) { .drop-ants rect, .drop-nod { animation: none; } }
+
 /* 1. SETTLE — rows and cards arriving. */
 .settle { animation: settle 200ms var(--ease) backwards; }
 @keyframes settle { from { opacity: 0; transform: translateY(4px); } }

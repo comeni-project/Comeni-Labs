@@ -1022,6 +1022,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/data/locate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Find dropped folders or files in the data folders, by name and size
+         * @description **A drop is a lookup, never an upload** (drop-to-start spec): the browser sends names and
+         *     sizes, and the folders that match are found under the person's data roots.
+         */
+        post: operations["locateDropped"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/data/readers": {
         parameters: {
             query?: never;
@@ -3866,6 +3887,37 @@ export interface components {
             };
         };
         /**
+         * Dropped
+         * @description What a browser can say about something dropped on the page: its kind, its name, and some of
+         *     its files by path and size. Never where it is, and never its contents.
+         */
+        Dropped: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "folder" | "file";
+            /** Name */
+            name: string;
+            /**
+             * Files
+             * @default []
+             */
+            files: components["schemas"]["DroppedFile"][];
+        };
+        /** DroppedFile */
+        DroppedFile: {
+            /** Path */
+            path: string;
+            /** Size */
+            size: number;
+        };
+        /** DroppedItems */
+        DroppedItems: {
+            /** Items */
+            items: components["schemas"]["Dropped"][];
+        };
+        /**
          * EditAuthoringDraft
          * @description The canvas as the person left it: the server reads what changed and records it.
          */
@@ -4320,6 +4372,13 @@ export interface components {
             /** Modules */
             modules: number;
         };
+        /** Found */
+        Found: {
+            /** Items */
+            items: components["schemas"]["Located"][];
+            /** Complete */
+            complete: boolean;
+        };
         /** Fragment */
         Fragment: {
             /** Path */
@@ -4643,6 +4702,18 @@ export interface components {
         LocalProvider: {
             /** Provider */
             provider: string;
+        };
+        /** Located */
+        Located: {
+            /** Name */
+            name: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "folder" | "file";
+            /** Folders */
+            folders: string[];
         };
         /**
          * Looks
@@ -8863,6 +8934,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    locateDropped: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DroppedItems"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Found"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

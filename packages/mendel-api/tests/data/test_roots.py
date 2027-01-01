@@ -207,3 +207,57 @@ def test_a_rule_deciding_several_roles_names_them_all(monkeypatch):
     monkeypatch.setattr(kinds, "_tests", lambda measurer_id: [])
     [rule] = kinds._fact("read_length", "read_length").rules
     assert rule.role == "alignment, trimming"
+
+
+# ═══ Finding a drop (drop-to-start spec) ═══════════════════════════════════════════════════════
+# A browser never says where a dropped folder is: it sends names and sizes, and the folder is found
+# under the roots. Nothing is copied.
+
+SIZE = len(b"@r\nA\n+\nI\n")
+
+
+def _folder(name, *files):
+    return roots.Dropped(kind="folder", name=name,
+                         files=[roots.DroppedFile(path=p, size=s) for p, s in files])
+
+
+def test_a_dropped_folder_is_found_by_its_name_and_its_files(root):
+    [found] = roots.locate([_folder("liver", ("L01_R1.fastq.gz", SIZE))], [root]).items
+    assert found.folders == [str((root / "liver").resolve())]
+
+
+def test_a_folder_of_the_same_name_with_other_files_is_not_it(root):
+    (root / "elsewhere" / "liver").mkdir(parents=True)
+    (root / "elsewhere" / "liver" / "L01_R1.fastq.gz").write_bytes(b"different size")
+    [found] = roots.locate([_folder("liver", ("L01_R1.fastq.gz", SIZE))], [root]).items
+    assert found.folders == [str((root / "liver").resolve())]
+
+
+def test_two_folders_that_both_match_are_both_offered(root):
+    twin = root / "copy" / "liver"
+    twin.mkdir(parents=True)
+    (twin / "L01_R1.fastq.gz").write_bytes(b"@r\nA\n+\nI\n")
+    [found] = roots.locate([_folder("liver", ("L01_R1.fastq.gz", SIZE))], [root]).items
+    assert found.folders == sorted([str((root / "liver").resolve()), str(twin.resolve())])
+
+
+def test_a_dropped_file_answers_with_the_folder_it_is_in(root):
+    dropped = roots.Dropped(kind="file", name="L01_R2.fastq.gz",
+                            files=[roots.DroppedFile(path="L01_R2.fastq.gz", size=SIZE)])
+    [found] = roots.locate([dropped], [root]).items
+    assert found.folders == [str((root / "liver").resolve())]
+
+
+def test_what_is_not_under_the_roots_is_not_found_and_hidden_folders_are_not_looked_in(root):
+    (root / ".hidden" / "secret").mkdir()
+    (root / ".hidden" / "secret" / "a.txt").write_bytes(b"x")
+    found = roots.locate([_folder("secret", ("a.txt", 1)), _folder("nowhere", ("b", 1))], [root])
+    assert [f.folders for f in found.items] == [[], []] and found.complete
+
+
+def test_the_route_finds_a_drop_under_the_person_s_roots(root, monkeypatch):
+    monkeypatch.setattr(settings, "data_roots", [root])
+    answer = TestClient(create_app()).post("/api/data/locate", json={"items": [
+        {"kind": "folder", "name": "liver", "files": [{"path": "L01_R1.fastq.gz", "size": SIZE}]}]})
+    assert answer.status_code == 200
+    assert answer.json()["items"][0]["folders"] == [str((root / "liver").resolve())]

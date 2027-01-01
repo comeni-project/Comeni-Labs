@@ -44,7 +44,7 @@ describe("the rail", () => {
     at("/a/d1/data", <RailSlot><AnalysisSlot draftId="d1" page="data" /></RailSlot>);
     fireEvent.click(await within(rail()).findByRole("button", { name: "New analysis" }));
     const start = await screen.findByRole("dialog", { name: "New analysis" });
-    for (const way of ["Describe it", "Start from a folder", "Open a pipeline file"]) {
+    for (const way of ["Describe it", "Start from your data", "Open a pipeline file"]) {
       expect(within(start).getByRole("heading", { name: way })).toBeTruthy();
     }
     fireEvent.keyDown(document, { key: "Escape" });
