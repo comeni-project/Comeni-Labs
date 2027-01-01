@@ -55,6 +55,7 @@ def test_every_operation_is_named_by_hand():
         ("/api/forge/catalogue/flow", "get"): "readCatalogueFlow",
         ("/api/forge/catalogue/{source}/{path}", "get"): "readCatalogueModule",
         ("/api/forge/catalogue/sync", "post"): "syncCatalogue",
+        ("/api/forge/catalogue/refresh", "post"): "refreshCatalogue",
         ("/api/registry/tools/{contract_id}", "get"): "readTool",
         # Rules proposed from people's answers (#462).
         ("/api/rules/proposals", "get"): "readRuleProposals",

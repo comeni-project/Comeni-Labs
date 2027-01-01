@@ -127,6 +127,11 @@
   ],
   [
    "POST",
+   "/api/forge/catalogue/refresh",
+   "refreshCatalogue"
+  ],
+  [
+   "POST",
    "/api/forge/catalogue/sync",
    "syncCatalogue"
   ],
