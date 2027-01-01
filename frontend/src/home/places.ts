@@ -19,7 +19,6 @@ export type Place = {
   dot: Dot;
 };
 
-const runs = (n: number) => `${n} ${n === 1 ? "run" : "runs"}`;
 
 /** Every place to run, in Wiener's order. A run waiting or going is always on one of them: a place
  *  with such a run cannot be removed, and the database holds every run to its place. */
@@ -34,18 +33,17 @@ export function placesOf(runners: Runner[], board: RunRow[], kinds: WienerKinds 
     const waiting = mine.filter((r) => phaseOf(kinds, r.phase)?.tone !== "happening")
       .sort((a, b) => a.submitted_at.localeCompare(b.submitted_at));
     const dot: Dot = place.problems.length ? "down" : live.length ? "run" : waiting.length ? "queue" : "idle";
+    // Running and queued counted apart (audit finding 8): "Running 4" counted the queued too.
     const words = place.problems.length ? "Can't be used"
-      : live.length && waiting.length ? `${runs(live.length)} · ${waiting.length} waiting`
-      : live.length ? runs(live.length)
-      : waiting.length ? `${runs(waiting.length)} waiting` : "Idle";
+      : live.length && waiting.length ? `${live.length} running · ${waiting.length} queued`
+      : live.length ? `${live.length} running`
+      : waiting.length ? `${waiting.length} queued` : "Idle";
     return { name, label: place.label, detail: place.detail, here: place.here, live, waiting, words, dot };
   });
 }
 
-/** *Next in the queue*, *2nd in the queue*, *21st in the queue*. */
+/** **A run's place in the queue**, as what is ahead of it: *Next to start*, *1 ahead*, never
+ *  *1st* or *2nd* (board row 10). `n` counts from 1. */
 export function inQueue(n: number): string {
-  if (n === 1) return "Next in the queue";
-  const teen = n % 100 >= 11 && n % 100 <= 13;
-  const suffix = teen ? "th" : ({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[n % 10] ?? "th";
-  return `${n}${suffix} in the queue`;
+  return n <= 1 ? "Next to start" : `${n - 1} ahead`;
 }

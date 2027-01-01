@@ -25,9 +25,9 @@ describe("the places a run can go", () => {
     const places = placesOf(runners, [run("a", "local", "running"), run("b", "aws", "running"),
       run("c", "hpc", "queued"), run("d", "hpc", "queued"), run("e", "aws", "succeeded")], kinds);
     expect(places.map((p) => [p.label, p.words, p.dot])).toEqual([
-      ["This computer", "1 run", "run"],
-      ["AWS Batch", "1 run", "run"],
-      ["Lab cluster", "2 runs waiting", "queue"],
+      ["This computer", "1 running", "run"],
+      ["AWS Batch", "1 running", "run"],
+      ["Lab cluster", "2 queued", "queue"],
       ["Azure Batch", "Can't be used", "down"],
     ]);
   });
@@ -51,15 +51,12 @@ describe("the places a run can go", () => {
   it("running and waiting together count both", () => {
     const places = placesOf([runner("hpc", "Lab cluster", true)],
                             [run("a", "hpc", "running"), run("b", "hpc", "queued")], kinds);
-    expect(places[0].words).toBe("1 run · 1 waiting");
+    expect(places[0].words).toBe("1 running · 1 queued");
   });
 });
 
 describe("a place in the queue", () => {
-  it("is said in plain order", () => {
-    expect([1, 2, 3, 4, 11, 12, 13, 21, 22].map(inQueue)).toEqual([
-      "Next in the queue", "2nd in the queue", "3rd in the queue", "4th in the queue", "11th in the queue",
-      "12th in the queue", "13th in the queue", "21st in the queue", "22nd in the queue",
-    ]);
+  it("is said as what is ahead of it, never 1st or 2nd", () => {
+    expect([1, 2, 3, 22].map(inQueue)).toEqual(["Next to start", "1 ahead", "2 ahead", "21 ahead"]);
   });
 });

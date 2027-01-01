@@ -178,7 +178,7 @@ describe("Home (mix H)", () => {
     at();
     const strip = await screen.findByRole("group", { name: "Places to run" });
     const here = await within(strip).findByRole("button", { name: /This computer/ });
-    expect(here.textContent).toContain("1 run");
+    expect(here.textContent).toContain("1 running");
     fireEvent.click(here);
     const card = await screen.findByRole("dialog", { name: "This computer" });
     expect(await within(card).findByText("10 of 12 cores")).toBeTruthy();
@@ -367,7 +367,7 @@ describe("Home's queue", () => {
     at({ runs: [{ ...RUNNING, phase: "queued" }] });
     fireEvent.click(await screen.findByRole("button", { name: /This computer/ }));
     const card = await screen.findByRole("dialog", { name: "This computer" });
-    expect(within(card).getByText("Next in the queue")).toBeTruthy();
+    expect(within(card).getByText("Next to start")).toBeTruthy();
   });
 });
 
