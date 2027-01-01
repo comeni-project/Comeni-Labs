@@ -109,4 +109,6 @@ it("with the forge off, the tool page offers no re-forge", async () => {
   await new Promise((r) => setTimeout(r, 20));
   expect(screen.queryByRole("heading", { name: "Change it" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Draft again" })).toBeNull();
+  expect(screen.getByText("No registered tests for this version.")).toBeTruthy();
+  expect(screen.queryByText(/in the Forge/)).toBeNull();
 });
