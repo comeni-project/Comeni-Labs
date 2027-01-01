@@ -58,9 +58,14 @@ describe("the rail", () => {
       .toEqual(["Home", "Forge", "Registry"]));
   });
 
-  it('the slot shows "Open an analysis…" when no analysis is open', () => {
-    at("/");
+  it('away from Home with no analysis open, the slot shows "Open an analysis…"', () => {
+    at("/registry");
     expect(within(rail()).getByText("Open an analysis…")).toBeTruthy();
+  });
+
+  it("on Home, where the list is, the slot shows no prompt", () => {
+    at("/");
+    expect(within(rail()).queryByText("Open an analysis…")).toBeNull();
   });
 
   it("inside an analysis the active page's sub-pages are indented under it", async () => {

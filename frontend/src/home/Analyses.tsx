@@ -98,27 +98,29 @@ export function Analyses({ rows, selected, onSelect, onDownload, pinned, onPin }
                  openMenu(box.right - 220, box.top + 40);
                }
              }}
-             className={`grid items-center gap-4 px-[14px] py-[11px] rounded-control cursor-pointer outline-none
-                         [grid-template-columns:minmax(0,1.1fr)_minmax(0,1.4fr)_96px_28px]
+             className={`grid items-start gap-4 px-[14px] py-[12px] rounded-control cursor-pointer outline-none
+                         [grid-template-columns:minmax(0,1.2fr)_minmax(0,1fr)_96px_28px]
                          max-md:[grid-template-columns:minmax(0,1fr)_28px] focus-visible:shadow-[var(--ring)]
                          ${selected === id ? "bg-now-soft outline outline-1 outline-now-line" : "hover:bg-hover"}`}>
           <div className="min-w-0 flex flex-col gap-[2px]">
             {renaming === id ? (
               <RenameField name={r.draft.name} onDone={(next) => next === null ? setRenaming(null) : void rename(id, next)} />
             ) : (
-              <span className="flex items-center gap-[7px] text-[14px] font-semibold text-ink truncate">
+              <span className="flex items-center gap-[7px] text-[14px] leading-[20px] font-semibold text-ink truncate">
                 {name}
                 {pinned.has(id) && <span aria-label="pinned" className="text-[11px] text-ink-3">●</span>}
               </span>
             )}
             <span className="text-[12px] text-ink-3 truncate">{dataLine(r.draft)}</span>
           </div>
-          <div className="min-w-0 flex flex-col gap-[6px] max-md:col-span-2 max-md:row-start-2">
+          {/* The standing's words on the name's line and its bar on the data line, so each row reads
+              as two lines across: what it is and where it stands, then its data and its progress. */}
+          <div className="min-w-0 max-w-[440px] flex flex-col gap-[9px] max-md:col-span-2 max-md:row-start-2">
+            <span className="text-[13px] leading-[20px] text-ink-2 truncate">{r.standing.words}</span>
             <StandingBar parts={r.standing.parts} words={r.standing.words} />
-            <span className="text-[12.5px] text-ink-2 truncate">{r.standing.words}</span>
           </div>
-          <span className="text-[12px] text-ink-3 max-md:hidden">{when(r.draft.updated_at)}</span>
-          <button type="button" aria-label={`${name} menu`} aria-haspopup="menu"
+          <span className="text-[12px] leading-[20px] text-ink-3 max-md:hidden">{when(r.draft.updated_at)}</span>
+          <button type="button" aria-label={`${name} menu`} aria-haspopup="menu" style={{ marginTop: -4 }}
                   onClick={(e) => { e.stopPropagation(); const b = e.currentTarget.getBoundingClientRect(); openMenu(b.right - 220, b.bottom + 4); }}
                   className="w-7 h-7 rounded-control border-0 bg-transparent text-ink-3 cursor-pointer hover:bg-surface-2 hover:text-ink">
             ⋯
@@ -161,12 +163,12 @@ export function Analyses({ rows, selected, onSelect, onDownload, pinned, onPin }
         <span className="ml-auto" />
         <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search analyses"
                aria-label="Search analyses"
-               className="w-[200px] min-w-[120px] shrink px-3 py-[6px] rounded-control border border-line bg-surface
+               className="w-[220px] min-w-[120px] shrink h-[32px] px-3 rounded-control border border-line bg-surface
                           text-[12.5px] text-ink outline-none focus:shadow-[var(--ring)]" />
         <NewAnalysis look="header" />
       </header>
       <div aria-hidden className="grid gap-4 px-[14px] text-[11.5px] text-ink-3
-                                  [grid-template-columns:minmax(0,1.1fr)_minmax(0,1.4fr)_96px_28px] max-md:hidden">
+                                  [grid-template-columns:minmax(0,1.2fr)_minmax(0,1fr)_96px_28px] max-md:hidden">
         <span>Analysis</span><span>Progress</span><span>Changed</span><span />
       </div>
       {top.length > 0 && <Group title="Pinned">{top.map(row)}</Group>}
