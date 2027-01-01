@@ -124,3 +124,20 @@ export function taskWords(status: string | undefined): "done" | "running" | "wai
   if (status === "RUNNING") return "running";
   return "waiting";
 }
+
+/** **A run's headline**, one owner for every screen that says how far a run got: its steps
+ *  finished of the pipeline's, its failures, how long, and where when that is this computer. A
+ *  finished run whose record lacks some steps says they did not run, so "Done" never sits beside
+ *  "2 of 7" unexplained (audit finding 1). */
+export function runSummary({ nodes, ended, elapsed, where }: {
+  nodes: RunNode[]; ended: boolean; elapsed: string; where: string | null;
+}): string {
+  const finished = nodes.filter((n) => n.total > 0 && n.done >= n.total).length;
+  const failed = nodes.reduce((sum, n) => sum + n.failed, 0);
+  const unreached = ended && failed === 0 ? nodes.filter((n) => n.total === 0).length : 0;
+  const steps = unreached
+    ? `${finished} of ${nodes.length} steps ran · ${unreached} did not run`
+    : `${finished} of ${nodes.length} steps`;
+  const failures = failed ? `${failed} failed` : "no failures";
+  return `${steps} · ${failures} · ${elapsed}${where ? ` on ${where}` : ""}`;
+}

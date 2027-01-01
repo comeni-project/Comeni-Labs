@@ -11,15 +11,15 @@ import { overAsked, progressOf, retryWhy, samplesOf, type ProcessRow, type RunNo
 import { Measured } from "./Measured";
 import { RunCanvas } from "./RunCanvas";
 import { seconds } from "./units";
-import { factsOf, nameOfSample, useRun, useRunData, useRunDrawing, type RunState } from "./useRuns";
+import { factsOf, nameOfSample, useRun, useRunData, useRunDrawing } from "./useRuns";
 import { GiB, bytes } from "../../format";
 
 type Machine = components["schemas"]["Machine"];
 
 /** Run's Overview (`Run.dc.html`): how far it has got first, then the live pipeline, what is worth a
  *  look, the results so far and this machine. */
-export function Overview({ draftId, runId, base, state, live, stop, where = "this machine" }: {
-  draftId: string; runId: string; base: string; state: RunState; live: boolean; stop: ReactNode;
+export function Overview({ draftId, runId, base, live, stop, where = "this machine" }: {
+  draftId: string; runId: string; base: string; live: boolean; stop: ReactNode;
   /** Where its steps run, as the Now panel says it (#618). */
   where?: string;
 }) {
@@ -51,54 +51,34 @@ export function Overview({ draftId, runId, base, state, live, stop, where = "thi
     const id = nodeOf(process)?.id;
     return id ? `${base}/steps?step=${encodeURIComponent(id)}` : `${base}/steps`;
   };
-  const failures = failed.data?.total ?? state.counts.failed;
   const retries = retried.data?.total ?? 0;
   const togo = counted.inProgress + counted.waiting;
-  // **Steps, when nothing runs per sample**: a pipeline over one reference still says how far it is.
+  // **Samples only when something runs per sample**; the run's header says how many steps are done.
   const bySteps = counted.total === 0 || perSample.size === 0;
-  const stepsDone = nodes.filter((n) => n.total > 0 && n.done >= n.total).length;
 
   return (
     <>
-      <section aria-label="How far it has got" className="bg-surface border border-line rounded-panel px-5 py-3 flex flex-col gap-[10px]">
-        <div className="flex flex-wrap items-start gap-3">
-          <div className="flex flex-col gap-1">
-            <p data-testid="run-status" className="m-0 text-ink">
-              <span className="text-[28px] font-semibold tracking-[-.02em] tabular-nums">{bySteps ? stepsDone : counted.finished}</span>
-              <span className="text-[15px] text-ink-2"> of {bySteps ? nodes.length : counted.total} {bySteps ? "steps" : "samples"} finished</span>
-            </p>
-            <p className="m-0 text-[13px] text-ink-2">
-              {bySteps ? `${nodes.length - stepsDone} to go` : `${togo} to go`}
-              {" · "}{failures ? <span className="text-needs-you-ink font-semibold">{failures} failed</span> : "no failures"}
+      {live && !bySteps && (
+        <section aria-label="How far it has got" className="bg-surface border border-line rounded-panel px-5 py-3 flex flex-col gap-[10px]">
+          <div className="flex items-center gap-3">
+            <p data-testid="run-status" className="m-0 text-[13px] text-ink-2">
+              <b className="text-ink tabular-nums">{counted.finished}</b> of {counted.total} samples finished · {togo} to go
               {retries > 0 && ` · ${retries} ${retries === 1 ? "retry" : "retries"}`}
             </p>
-            {!bySteps && <p className="m-0 text-[12px] text-ink-3">
-              {samples.reduce((n, sample) => n + sample.files.length, 0)} input files
-              {samples.length > 0 && samples.every((sample) => sample.files.length === 2)
-                ? " · each read pair counts as one sample" : ""}
-            </p>}
+            <span className="ml-auto flex items-center gap-2">{stop}</span>
           </div>
-          <span className="ml-auto flex items-center gap-2">
-            <Link to={`${base}/outputs`} className="h-[32px] px-3 inline-flex items-center rounded-control border border-line-2 bg-surface text-[13px] font-semibold text-ink no-underline hover:bg-surface-2">
-              Outputs
-            </Link>
-            {stop}
-          </span>
-        </div>
-        {!bySteps && (
-          <>
-            <div aria-hidden className="flex h-[8px] rounded-full overflow-hidden bg-line-soft">
-              <span style={{ width: `${(100 * counted.finished) / counted.total}%`, background: "var(--done)" }} />
-              <span style={{ width: `${(100 * counted.inProgress) / counted.total}%`, background: "var(--now-mid)" }} />
-            </div>
-            <p className="m-0 flex flex-wrap gap-4 text-[12.5px] text-ink-2">
-              <Legend colour="var(--done)">finished {counted.finished}</Legend>
-              <Legend colour="var(--now-mid)">in progress {counted.inProgress}</Legend>
-              <Legend colour="var(--line-2)">waiting {counted.waiting}</Legend>
-            </p>
-          </>
-        )}
-      </section>
+          <div aria-hidden className="flex h-[8px] rounded-full overflow-hidden bg-line-soft">
+            <span style={{ width: `${(100 * counted.finished) / counted.total}%`, background: "var(--done)" }} />
+            <span style={{ width: `${(100 * counted.inProgress) / counted.total}%`, background: "var(--now-mid)" }} />
+          </div>
+          <p className="m-0 flex flex-wrap gap-4 text-[12.5px] text-ink-2">
+            <Legend colour="var(--done)">finished {counted.finished}</Legend>
+            <Legend colour="var(--now-mid)">in progress {counted.inProgress}</Legend>
+            <Legend colour="var(--line-2)">waiting {counted.waiting}</Legend>
+          </p>
+        </section>
+      )}
+      {live && bySteps && stop && <div className="flex justify-end">{stop}</div>}
 
       <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_380px] xl:grid-cols-[minmax(0,1fr)_440px] items-stretch flex-1">
         <Panel className="flex flex-col" title="Pipeline" actions={

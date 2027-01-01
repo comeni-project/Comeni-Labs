@@ -11,7 +11,7 @@ import { DeleteRun } from "./DeleteRun";
 import { elapsed } from "./elapsed";
 import { hasEnded, phaseOf, useWienerKinds, wordsOf, type WienerKinds } from "../../wiener/kinds";
 import { lookOf } from "../../ui/tones";
-import type { RunRow } from "./model";
+import { runSummary, type RunRow } from "./model";
 import { Outputs } from "./Outputs";
 import { Overview } from "./Overview";
 import { Send } from "./Send";
@@ -121,10 +121,10 @@ function RunView({ draftId, runId, n, sub, base }: {
             <span aria-hidden className="w-[6px] h-[6px] rounded-full" style={{ background: look.colour }} />
             {phase?.words}
           </span>
-          <span className="text-[13px] text-ink-2">
-            {state.started_at_ms != null && `started ${new Date(state.started_at_ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · `}
-            <span className="tabular-nums">{elapsed(state.started_at_ms, state.ended_at_ms, now)}</span>
-            {here(state.runner) && " · this computer"}
+          <span data-testid="run-summary" className="text-[13px] text-ink-2 tabular-nums">
+            {runSummary({ nodes: run.graph.data?.nodes ?? [], ended: !!phase?.ended,
+                          elapsed: elapsed(state.started_at_ms, state.ended_at_ms, now),
+                          where: here(state.runner) ? "this computer" : null })}
           </span>
           {!here(state.runner) && state.runner && (
             <span data-testid="run-where" className="inline-flex items-center gap-[6px] h-[26px] px-[10px] rounded-full border border-now-line bg-now-soft text-[12.5px] font-semibold text-now-ink">
@@ -155,7 +155,7 @@ function RunView({ draftId, runId, n, sub, base }: {
           : sub === "outputs" ? <Outputs draftId={draftId} runId={runId} live={run.live} />
           : sub === "console" ? <ConsolePage draftId={draftId} runId={runId} phase={state.phase}
                                              remoteOn={!here(state.runner) && state.runner ? labelOf(state.runner) : undefined} />
-          : <Overview draftId={draftId} runId={runId} base={base} state={state} live={run.live}
+          : <Overview draftId={draftId} runId={runId} base={base} live={run.live}
                       where={!here(state.runner) && state.runner ? labelOf(state.runner) : "this computer"}
                       stop={run.live ? <Cancel runId={runId} /> : null} />}
       </div>
