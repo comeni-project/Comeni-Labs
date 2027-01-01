@@ -32,20 +32,21 @@ export function Ask({ starters, inputRef }: { starters: string[]; inputRef?: Ref
     <div className="flex flex-col gap-3">
       <form aria-label="describe a new analysis"
             onSubmit={(e) => { e.preventDefault(); if (ready) begin.mutate({ prompt: prompt.trim() }); }}
-            className="bg-surface border border-line rounded-panel flex gap-3 flex-wrap items-center pl-4 pr-2 py-2
+            className="bg-surface border border-line rounded-panel flex gap-3 flex-wrap items-center min-h-[52px] pl-4 pr-[8px] py-[8px]
                        focus-within:border-now-line focus-within:shadow-[var(--ring)]">
         <input ref={input} value={prompt} onChange={(e) => setPrompt(e.target.value)}
                disabled={begin.isPending} aria-label={QUESTION}
                placeholder="Start a new analysis: what do you want to find out?"
                className="min-w-0 grow basis-[200px] bg-transparent border-0 outline-none text-[15px] text-ink placeholder:text-ink-3" />
-        <div className="flex items-center gap-2 shrink-0 ml-auto">
+        {/* A main button's raised edge is 3px under its face: its face is 3px shorter, tops aligned. */}
+        <div className="flex items-start gap-2 shrink-0 ml-auto">
           <button type="button" onClick={() => folder.mutate()} disabled={folder.isPending}
-                  className={`flex items-center gap-2 px-2 py-[6px] border-0 bg-transparent rounded-control
+                  className={`flex items-center gap-2 h-[36px] px-3 border-0 bg-transparent rounded-control
                               text-[13px] text-ink-2 cursor-pointer hover:bg-hover`}>
             <Icon name="data" size={15} /> Add a folder
           </button>
           <button type="submit" disabled={!ready}
-                  className="px-[16px] py-[7px] border-0 rounded-button font-semibold text-[13.5px] cursor-pointer
+                  className="h-[33px] px-[18px] border-0 rounded-button font-semibold text-[13.5px] cursor-pointer
                              bg-action text-on-action shadow-raise disabled:cursor-not-allowed disabled:opacity-40">
             {begin.isPending ? "Starting…" : "Start"}
           </button>

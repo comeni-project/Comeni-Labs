@@ -76,14 +76,17 @@ export function Preview({ row, run, places, kinds, download, onClose }: {
           </div>
         ))}
       </dl>
-      <div className="mt-auto flex flex-wrap gap-2 pt-2">
-        <Link to={main.to} className={`grow text-center px-4 py-[9px] rounded-button text-[13px] no-underline focus-visible:shadow-[var(--ring)]
-                                       ${main.plain ? "border border-line-2 text-ink hover:bg-hover"
-                                                    : "bg-action text-on-action shadow-raise font-semibold"}`}>{main.words}</Link>
+      {/* One row, three equal buttons of one height: the main one filled, the others outlined. */}
+      <div className={`mt-auto pt-2 grid gap-2 ${d.steps > 0 ? "grid-cols-3" : "grid-cols-2"}`}>
+        <Link to={main.to} className={`self-start flex items-center justify-center px-3 rounded-button text-[13px] font-semibold
+                                       no-underline whitespace-nowrap focus-visible:shadow-[var(--ring)]
+                                       ${main.plain ? "h-[38px] border border-line-2 bg-surface text-ink hover:bg-hover"
+                                                    : "h-[35px] bg-action text-on-action shadow-raise"}`}>{main.words}</Link>
         <Link to={analysisAddress(d.id, "build")}
-              className="grow text-center px-4 py-[9px] rounded-button border border-line-2 text-[13px] text-ink no-underline
-                         hover:bg-hover">Open in Build</Link>
-        {d.steps > 0 && <DownloadMenu key={String(download)} draftId={d.id} startOpen={download} onFile={() => void saveKept(d.id)} />}
+              className="h-[38px] flex items-center justify-center px-3 rounded-button border border-line-2 bg-surface text-[13px]
+                         font-semibold text-ink no-underline whitespace-nowrap hover:bg-hover">Open in Build</Link>
+        {d.steps > 0 && <DownloadMenu key={String(download)} draftId={d.id} startOpen={download} full
+                                      onFile={() => void saveKept(d.id)} />}
       </div>
     </aside>
   );

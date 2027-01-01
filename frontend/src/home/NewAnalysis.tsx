@@ -20,8 +20,8 @@ export function NewAnalysis({ look }: { look: "header" | "plus" }) {
       <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-expanded={open}
               aria-label="New analysis" title="New analysis"
               className={look === "header"
-                ? `flex items-center gap-[6px] whitespace-nowrap h-[32px] px-3 rounded-button border-0 bg-action
-                   text-on-action shadow-raise text-[12.5px] font-semibold cursor-pointer focus-visible:shadow-[var(--ring)]`
+                ? `self-start flex items-center gap-[6px] whitespace-nowrap h-[31px] px-[14px] rounded-button border-0 bg-action
+                   text-on-action shadow-raise text-[13px] font-semibold cursor-pointer focus-visible:shadow-[var(--ring)]`
                 : `w-[38px] shrink-0 flex items-center justify-center rounded-control border border-line bg-surface
                    text-ink-2 cursor-pointer hover:bg-surface-2 hover:text-ink focus-visible:shadow-[var(--ring)]`}>
         <Icon name="plus" size={15} />{look === "header" && "New analysis"}

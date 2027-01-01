@@ -7,8 +7,10 @@ import { fitHeight, useFit, type Fit } from "../../ui/fit";
 
 /** **Download** for a pipeline: a tick for each thing the zip may hold, and the results of a
  *  run beside it. The browser fetches each zip itself, so a large one never sits in this page. */
-export function DownloadMenu({ draftId, onFile, startOpen = false }: {
+export function DownloadMenu({ draftId, onFile, startOpen = false, full = false }: {
   draftId: string; onFile: () => void;
+  /** Fills its cell at the height of the buttons beside it, as in Home's preview. */
+  full?: boolean;
   /** Opened at once: Home's row menu asks for *Download…* and the preview opens this. */
   startOpen?: boolean;
 }) {
@@ -30,7 +32,10 @@ export function DownloadMenu({ draftId, onFile, startOpen = false }: {
   }, [open]);
   return (
     <div ref={root} className="relative whitespace-normal">
-      <Secondary aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)}>Download</Secondary>
+      <Secondary aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)}
+                 style={full ? { width: "100%", height: 38, paddingTop: 0, paddingBottom: 0, fontSize: 13 } : undefined}>
+        Download
+      </Secondary>
       {open && <DownloadPanel draftId={draftId} onFile={onFile} onClose={() => close(true)} fit={fit} />}
     </div>
   );

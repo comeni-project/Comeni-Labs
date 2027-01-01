@@ -98,8 +98,8 @@ export function Analyses({ rows, selected, onSelect, onDownload, pinned, onPin }
                  openMenu(box.right - 220, box.top + 40);
                }
              }}
-             className={`grid items-start gap-4 px-[14px] py-[12px] rounded-control cursor-pointer outline-none
-                         [grid-template-columns:minmax(0,1.2fr)_minmax(0,1fr)_96px_28px]
+             className={`grid items-start gap-x-8 gap-y-2 px-[16px] py-[12px] rounded-control cursor-pointer outline-none
+                         [grid-template-columns:minmax(0,1.5fr)_minmax(0,1fr)_112px_28px]
                          max-md:[grid-template-columns:minmax(0,1fr)_28px] focus-visible:shadow-[var(--ring)]
                          ${selected === id ? "bg-now-soft outline outline-1 outline-now-line" : "hover:bg-hover"}`}>
           <div className="min-w-0 flex flex-col gap-[2px]">
@@ -115,7 +115,7 @@ export function Analyses({ rows, selected, onSelect, onDownload, pinned, onPin }
           </div>
           {/* The standing's words on the name's line and its bar on the data line, so each row reads
               as two lines across: what it is and where it stands, then its data and its progress. */}
-          <div className="min-w-0 max-w-[440px] flex flex-col gap-[9px] max-md:col-span-2 max-md:row-start-2">
+          <div className="min-w-0 flex flex-col gap-[9px] max-md:col-span-2 max-md:row-start-2">
             <span className="text-[13px] leading-[20px] text-ink-2 truncate">{r.standing.words}</span>
             <StandingBar parts={r.standing.parts} words={r.standing.words} />
           </div>
@@ -148,9 +148,9 @@ export function Analyses({ rows, selected, onSelect, onDownload, pinned, onPin }
   const FILTERS: [Filter, string][] = [["all", "All"], ["needs", "Needs you"], ["running", "Running"], ["pinned", "Pinned"]];
   return (
     <section aria-label="Analyses" className="flex flex-col gap-2 min-w-0">
-      <header className="flex items-center gap-[6px] flex-wrap">
-        <h2 className="m-0 mr-2 text-[17px] font-semibold text-ink">Analyses</h2>
-        <div role="group" aria-label="Show" className="flex items-center gap-[2px] overflow-x-auto">
+      <header className="flex items-start gap-2 flex-wrap">
+        <h2 className="m-0 mr-2 text-[17px] leading-[34px] font-semibold text-ink">Analyses</h2>
+        <div role="group" aria-label="Show" className="h-[34px] flex items-center gap-[2px] overflow-x-auto">
           {FILTERS.map(([key, label]) => (
             <button key={key} type="button" aria-pressed={filter === key} onClick={() => setFilter(key)}
                     className={`flex items-center gap-[6px] whitespace-nowrap px-3 py-[6px] rounded-full border-0 text-[12.5px]
@@ -163,12 +163,12 @@ export function Analyses({ rows, selected, onSelect, onDownload, pinned, onPin }
         <span className="ml-auto" />
         <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search analyses"
                aria-label="Search analyses"
-               className="w-[220px] min-w-[120px] shrink h-[32px] px-3 rounded-control border border-line bg-surface
+               className="w-[220px] min-w-[120px] shrink h-[34px] px-3 rounded-control border border-line bg-surface
                           text-[12.5px] text-ink outline-none focus:shadow-[var(--ring)]" />
         <NewAnalysis look="header" />
       </header>
-      <div aria-hidden className="grid gap-4 px-[14px] text-[11.5px] text-ink-3
-                                  [grid-template-columns:minmax(0,1.2fr)_minmax(0,1fr)_96px_28px] max-md:hidden">
+      <div aria-hidden className="grid gap-x-8 px-[16px] pt-[6px] pb-[2px] text-[11.5px] text-ink-3
+                                  [grid-template-columns:minmax(0,1.5fr)_minmax(0,1fr)_112px_28px] max-md:hidden">
         <span>Analysis</span><span>Progress</span><span>Changed</span><span />
       </div>
       {top.length > 0 && <Group title="Pinned">{top.map(row)}</Group>}
