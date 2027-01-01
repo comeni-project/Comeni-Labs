@@ -14,8 +14,8 @@ components:
     crosscutting: true
   home:
     title: Home
-    description: Where a person lands - their analyses and what needs them.
-    paths: [frontend/src/home]
+    description: Where a person lands - their analyses, what needs them, and the setup card.
+    paths: [frontend/src/home, frontend/src/onboarding]
   analysis:
     title: Data and Run
     description: Ticking data folders, what was found in them, and running and watching an analysis.
