@@ -145,9 +145,10 @@ def test_refused_data_is_422_before_any_byte(client, kept, data):  # noqa: F811
     data.missing.append(Missing(channel="gtf", type_id="t", why="no reference is annotation.gtf"))
     shown = client.post(f"/api/pipeline/drafts/{kept}/download/options").json()
     [samples] = [o for o in shown if o["key"] == "samples"]
-    assert samples["refused"] == "no reference is annotation.gtf" and samples["bytes"] == 0
+    assert samples["refused"] == "Not every input is given yet. Run shows what is missing."
+    assert samples["bytes"] == 0
     answer = _get(client, kept, "pipeline", "samples")
-    assert answer.status_code == 422 and "annotation.gtf" in answer.text
+    assert answer.status_code == 422 and "Run shows what is missing" in answer.text
     assert _get(client, kept, "pipeline", "docker").status_code == 200
 
 

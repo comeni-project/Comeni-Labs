@@ -59,7 +59,8 @@ function at({ drafts = [COUNTS, ISOLATES] as unknown[], runs = [RUNNING] as unkn
       }
       return { ok: true, status: 200, json: async () => ({ latest }) };
     }
-    if (url.endsWith("/api/wiener/runners") && wiener) return { ok: true, status: 200, json: async () => ({ runners: [HERE], worker }) };
+    if (url.endsWith("/api/wiener/runners") && wiener) return { ok: true, status: 200, json: async () => ({ runners: [HERE] }) };
+    if (url.endsWith("/api/wiener/workers")) return { ok: true, status: 200, json: async () => ({ present: worker }) };
     if (url.endsWith("/health/ai")) return new Promise(() => {});
     if (url.includes("/api/runs") && !wiener) throw new TypeError("unreachable");
     const body = url.endsWith("/settings/ai") ? { configured: model }
@@ -232,6 +233,36 @@ describe("Home (mix H)", () => {
     expect((await within(preview).findByRole("link", { name: "Watch the run" })).className).toContain("bg-action");
   });
 
+  it("the sentence bar is only for words: the folder start lives in New analysis", async () => {
+    at({ model: false });
+    await analyses();
+    const bar = screen.getByRole("form", { name: "describe a new analysis" });
+    expect(within(bar).queryByRole("button", { name: /Add a folder/ })).toBeNull();
+    // Without a model the bar says so, and its button is to set one up: no link line under it.
+    const setUp = await within(bar).findByRole("link", { name: "Set up a model" });
+    expect(setUp.getAttribute("href")).toBe("/settings#models");
+    expect(within(bar).queryByRole("button", { name: "Start" })).toBeNull();
+  });
+
+  it("without a model, Describe it offers a button to set one up and no empty box", async () => {
+    at({ model: false });
+    await analyses();
+    fireEvent.click(screen.getByRole("button", { name: "New analysis" }));
+    const start = await screen.findByRole("dialog", { name: "New analysis" });
+    expect(await within(start).findByRole("link", { name: "Set up a model" })).toBeTruthy();
+    expect(within(start).queryByRole("textbox")).toBeNull();
+  });
+
+  it("New analysis in the list's header opens the three ways to start one", async () => {
+    at();
+    await analyses();
+    fireEvent.click(screen.getByRole("button", { name: "New analysis" }));
+    const start = await screen.findByRole("dialog", { name: "New analysis" });
+    expect(within(start).getByRole("heading", { name: "Describe it" })).toBeTruthy();
+    expect(within(start).getByRole("button", { name: "Add a folder or files" })).toBeTruthy();
+    expect(within(start).getByRole("button", { name: "Choose a file" })).toBeTruthy();
+  });
+
   it("clicking anywhere but a row or the preview clears the selection", async () => {
     at();
     await analyses();
@@ -314,6 +345,13 @@ describe("Home (mix H)", () => {
 });
 
 describe("Home's queue", () => {
+  it("asks whether a worker is here only while runs wait", async () => {
+    at({ runs: [RUNNING] });
+    await screen.findByRole("group", { name: "Places to run" });
+    const asked = () => (fetch as unknown as { mock: { calls: [string][] } }).mock.calls.some(([u]) => String(u).endsWith("/api/wiener/workers"));
+    expect(asked()).toBe(false);
+  });
+
   it("says when runs wait and no worker is there to start them", async () => {
     at({ runs: [{ ...RUNNING, phase: "queued" }], worker: false });
     expect(await screen.findByText("No worker is running. Runs wait until one starts.")).toBeTruthy();

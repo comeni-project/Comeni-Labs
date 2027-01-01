@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from functools import cached_property
 from pathlib import Path
 
 from wiener_api.runners.store import Listed, Listing, ObjectStore, StoreError, _folder
@@ -18,14 +19,19 @@ class AzureBlobStore(ObjectStore):
         self.container = container
         self.prefix = prefix.strip("/")
         self._account_key = account_key
-        if client is None:
-            from azure.storage.blob import BlobServiceClient
+        self._endpoint = endpoint
+        if client is not None:
+            self.__dict__["_client"] = client
 
-            url = endpoint or f"https://{account}.blob.core.windows.net"
-            client = BlobServiceClient(account_url=url, credential={
-                "account_name": account, "account_key": account_key,
-            }).get_container_client(container)
-        self._client = client
+    @cached_property
+    def _client(self):
+        """Built the first time the store is used, not when it is made (see `S3Store._client`)."""
+        from azure.storage.blob import BlobServiceClient
+
+        url = self._endpoint or f"https://{self.account}.blob.core.windows.net"
+        return BlobServiceClient(account_url=url, credential={
+            "account_name": self.account, "account_key": self._account_key,
+        }).get_container_client(self.container)
 
     def __repr__(self) -> str:
         return f"AzureBlobStore(az://{self.container}/{self.prefix})"

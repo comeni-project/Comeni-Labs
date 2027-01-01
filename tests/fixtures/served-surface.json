@@ -6,6 +6,11 @@
    "whatNeedsYou"
   ],
   [
+   "POST",
+   "/api/data/locate",
+   "locateDropped"
+  ],
+  [
    "GET",
    "/api/data/machine",
    "readMachine"
@@ -124,6 +129,11 @@
    "GET",
    "/api/forge/catalogue/flow",
    "readCatalogueFlow"
+  ],
+  [
+   "POST",
+   "/api/forge/catalogue/refresh",
+   "refreshCatalogue"
   ],
   [
    "POST",

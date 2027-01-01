@@ -157,3 +157,24 @@ def test_a_signed_url_lasts_only_its_time_to_live(store, tmp_path):
     url = store.signed_url("x.fq.gz", timedelta(seconds=1))
     time.sleep(2.5)
     assert requests.get(url, timeout=10).status_code == 403
+
+
+def test_a_store_builds_its_cloud_client_when_first_used_not_when_listed(monkeypatch):
+    """Listing places builds each place: a cloud client made then cost tens of milliseconds on
+    every listing, for a name and a label. It is made the first time the store is used."""
+    import boto3
+    from wiener_api.runners.s3 import S3Store
+
+    made = []
+    monkeypatch.setattr(boto3.session, "Session", lambda **kw: made.append(kw) or _Session())
+    store = S3Store("bucket", "runs", region="eu-west-1", access_key_id="a", secret_access_key="b")
+    assert made == []
+    store.uri("x")
+    assert made == []
+    assert store._client is not None and len(made) == 1
+    assert store._client is store._client and len(made) == 1
+
+
+class _Session:
+    def client(self, *args, **kwargs):
+        return object()

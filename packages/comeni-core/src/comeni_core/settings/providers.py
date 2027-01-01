@@ -13,7 +13,10 @@ class Provider(ABC):
     label: ClassVar[str]
     category: ClassVar[str]
     mark: ClassVar[str]
-    """The two letters on its card."""
+    """The two letters on its card, when it has no logo."""
+    logo: ClassVar[str | None] = None
+    """Which logo the browser draws on its card, from the one set it ships (`ProviderMark`);
+    `None` for a server the lab runs itself, which keeps its letters."""
     server: ClassVar[Server]
     """What its server speaks, the preset's default for `connection.server`."""
     endpoint: ClassVar[str] = ""
@@ -56,6 +59,7 @@ class CustomProvider(Provider):
 
 class OllamaProvider(Provider):
     id, label, category, mark, server = "ollama", "Ollama", "Local server", "Ol", "ollama"
+    logo = "ollama"
     endpoint = "http://ollama:11434"
     detail = "Models on your machine or network"
     docs = "https://docs.ollama.com/"
@@ -66,6 +70,7 @@ class OllamaProvider(Provider):
 class LmStudioProvider(Provider):
     id, label, category, mark, server = "lmstudio", "LM Studio", "Local server", "LM", \
         "openai_compatible"
+    logo = "lmstudio"
     endpoint = "http://host.docker.internal:1234/v1"
     detail = "Connect a running local server"
     docs = "https://lmstudio.ai/docs/developer/core/server"
@@ -74,6 +79,7 @@ class LmStudioProvider(Provider):
 
 class OpenAIProvider(Provider):
     id, label, category, mark, server = "openai", "OpenAI API", "API key", "O", "hosted"
+    logo = "openai"
     endpoint = "https://api.openai.com/v1"
     detail = "Connect with an OpenAI API key"
     docs = "https://developers.openai.com/api/docs/quickstart"
@@ -82,6 +88,7 @@ class OpenAIProvider(Provider):
 
 class AnthropicProvider(Provider):
     id, label, category, mark, server = "anthropic", "Anthropic API", "API key", "A", "hosted"
+    logo = "anthropic"
     endpoint = "https://api.anthropic.com"
     detail = "Claude models through the API"
     docs = "https://platform.claude.com/docs/en/get-api-key"
@@ -94,6 +101,7 @@ class AnthropicProvider(Provider):
 
 class GeminiProvider(Provider):
     id, label, category, mark, server = "gemini", "Google Gemini", "API key", "G", "hosted"
+    logo = "gemini"
     endpoint = "https://generativelanguage.googleapis.com/v1beta/openai"
     detail = "Connect with a Google AI Studio key"
     docs = "https://ai.google.dev/gemini-api/docs/openai"
@@ -102,6 +110,7 @@ class GeminiProvider(Provider):
 
 class OpenRouterProvider(Provider):
     id, label, category, mark, server = "openrouter", "OpenRouter", "API key", "OR", "hosted"
+    logo = "openrouter"
     endpoint = "https://openrouter.ai/api/v1"
     detail = "Multiple providers through one API"
     docs = "https://openrouter.ai/docs/quickstart"
@@ -111,6 +120,7 @@ class OpenRouterProvider(Provider):
 class ChatGptProvider(Provider):
     id, label, category, mark, server = "chatgpt", "ChatGPT subscription", "Subscription", "C", \
         "hosted"
+    logo = "openai"
     detail = "Use the installation’s ChatGPT sign-in"
     docs = "https://docs.litellm.ai/docs/providers/chatgpt"
     listed = "chatgpt/"

@@ -31,3 +31,12 @@ def test_discovery_refuses_a_subscription_and_takes_every_probed_provider():
     for p in PROVIDERS:
         if p.probed:
             ConnectionDraft(server=p.server, provider=p.id, endpoint="https://example.org/v1")
+
+
+def test_each_provider_says_which_logo_the_browser_draws():
+    """A provider's card shows its own logo, from the one set the browser ships; a server the lab
+    runs itself has none and keeps its letters."""
+    logos = {p.id: p.logo for p in read_kinds().providers}
+    assert logos == {"custom": None, "ollama": "ollama", "lmstudio": "lmstudio", "openai": "openai",
+                     "anthropic": "anthropic", "gemini": "gemini", "openrouter": "openrouter",
+                     "chatgpt": "openai"}

@@ -20,6 +20,7 @@ def test_every_operation_is_named_by_hand():
         ("/api/runs", "post"): "submitRun",
         ("/api/wiener/kinds", "get"): "readWienerKinds",
         ("/api/wiener/runners", "get"): "listRunners",
+        ("/api/wiener/workers", "get"): "readWorkers",
         ("/api/wiener/runners/{name}/check", "post"): "checkRunner",
         ("/api/wiener/runners/check", "post"): "checkUnsavedRunner",
         ("/api/wiener/sources", "get"): "listSources",

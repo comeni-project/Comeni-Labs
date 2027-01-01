@@ -103,6 +103,23 @@ describe("DownloadMenu", () => {
     expect(within(panel).queryByRole("link", { name: "Open the report" })).toBeNull();
   });
 
+  it("opens upward, inside the window, when the button is near the bottom", async () => {
+    // Home's preview puts Download near the foot of the screen (jsdom's window is 768 tall).
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
+      { top: 680, bottom: 712, left: 900, right: 1000, width: 100, height: 32, x: 900, y: 680, toJSON: () => ({}) });
+    const { panel } = await open();
+    expect(panel.dataset.opens).toBe("up");
+    expect(parseFloat(panel.style.maxHeight)).toBeLessThanOrEqual(680 - 12);
+  });
+
+  it("opens downward where there is room below", async () => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
+      { top: 60, bottom: 92, left: 900, right: 1000, width: 100, height: 32, x: 900, y: 60, toJSON: () => ({}) });
+    const { panel } = await open();
+    expect(panel.dataset.opens).toBe("down");
+    expect(parseFloat(panel.style.maxHeight)).toBeLessThanOrEqual(768 - 92 - 12);
+  });
+
   it("says why a choice cannot be made", async () => {
     const { panel, box } = await open();
     expect(box(/^References/)).toBeDisabled();

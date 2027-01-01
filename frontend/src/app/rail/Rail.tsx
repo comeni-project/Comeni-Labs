@@ -62,11 +62,13 @@ export function Rail() {
         <Place to="/registry" icon="registry" label="Registry" mini={mini}
                end={false} />
       </ul>
-      <div role="separator" className="h-px bg-line-soft mx-1 my-[10px]" />
+      {/* Nothing in the slot on Home: its list's own divider follows, so this one would double it. */}
+      {!(rail.filled === 0 && location.pathname === "/") && <div role="separator" className="h-px bg-line-soft mx-1 my-[10px]" />}
 
       {/* The slot: what is open. The collapse button lives with the bottom row, in one place. */}
       <div className="mb-1 flex flex-col">
-        {rail.filled === 0 && !mini && (
+        {/* On Home the list is right there: the dashed prompt is for pages away from it. */}
+        {rail.filled === 0 && !mini && location.pathname !== "/" && (
           <Link to="/" className="px-[10px] py-[9px] rounded-control border border-dashed
                                   border-line-2 text-[13px] text-ink-3 no-underline hover:text-ink">
             Open an analysis…

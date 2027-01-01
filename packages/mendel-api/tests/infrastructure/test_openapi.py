@@ -55,6 +55,7 @@ def test_every_operation_is_named_by_hand():
         ("/api/forge/catalogue/flow", "get"): "readCatalogueFlow",
         ("/api/forge/catalogue/{source}/{path}", "get"): "readCatalogueModule",
         ("/api/forge/catalogue/sync", "post"): "syncCatalogue",
+        ("/api/forge/catalogue/refresh", "post"): "refreshCatalogue",
         ("/api/registry/tools/{contract_id}", "get"): "readTool",
         # Rules proposed from people's answers (#462).
         ("/api/rules/proposals", "get"): "readRuleProposals",
@@ -160,6 +161,7 @@ def test_every_operation_is_named_by_hand():
         ("/api/health", "get"): "liveness",
         ("/api/health/registry", "get"): "registryHealth",
         ("/api/data/tree", "get"): "readDataTree",
+        ("/api/data/locate", "post"): "locateDropped",
         ("/api/data/reference-types", "get"): "readReferenceTypes",
         ("/api/data/machine", "get"): "readMachine",
         ("/api/data/{draft_id}", "get"): "readAnalysisData",

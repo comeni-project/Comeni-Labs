@@ -1022,6 +1022,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/data/locate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Find dropped folders or files in the data folders, by name and size
+         * @description **A drop is a lookup, never an upload** (drop-to-start spec): the browser sends names and
+         *     sizes, and the folders that match are found under the person's data roots.
+         */
+        post: operations["locateDropped"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/data/readers": {
         parameters: {
             query?: never;
@@ -1512,6 +1533,26 @@ export interface paths {
         put?: never;
         /** Sync the catalogue from its source now */
         post: operations["syncCatalogue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/forge/catalogue/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bring the Registry up to date if it is a day old: the catalogue and the release
+         * @description Asked by the Registry page as it opens; the server decides what is due.
+         */
+        post: operations["refreshCatalogue"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3846,6 +3887,37 @@ export interface components {
             };
         };
         /**
+         * Dropped
+         * @description What a browser can say about something dropped on the page: its kind, its name, and some of
+         *     its files by path and size. Never where it is, and never its contents.
+         */
+        Dropped: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "folder" | "file";
+            /** Name */
+            name: string;
+            /**
+             * Files
+             * @default []
+             */
+            files: components["schemas"]["DroppedFile"][];
+        };
+        /** DroppedFile */
+        DroppedFile: {
+            /** Path */
+            path: string;
+            /** Size */
+            size: number;
+        };
+        /** DroppedItems */
+        DroppedItems: {
+            /** Items */
+            items: components["schemas"]["Dropped"][];
+        };
+        /**
          * EditAuthoringDraft
          * @description The canvas as the person left it: the server reads what changed and records it.
          */
@@ -4300,6 +4372,13 @@ export interface components {
             /** Modules */
             modules: number;
         };
+        /** Found */
+        Found: {
+            /** Items */
+            items: components["schemas"]["Located"][];
+            /** Complete */
+            complete: boolean;
+        };
         /** Fragment */
         Fragment: {
             /** Path */
@@ -4623,6 +4702,18 @@ export interface components {
         LocalProvider: {
             /** Provider */
             provider: string;
+        };
+        /** Located */
+        Located: {
+            /** Name */
+            name: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "folder" | "file";
+            /** Folders */
+            folders: string[];
         };
         /**
          * Looks
@@ -5659,6 +5750,8 @@ export interface components {
             detects: boolean;
             /** Custom */
             custom: boolean;
+            /** Logo */
+            logo: string | null;
         };
         /** PublishForgeProposal */
         PublishForgeProposal: {
@@ -5797,6 +5890,11 @@ export interface components {
              * @default true
              */
             measured: boolean;
+        };
+        /** Refreshed */
+        Refreshed: {
+            /** Syncing */
+            syncing: boolean;
         };
         /**
          * Refusal
@@ -8842,6 +8940,39 @@ export interface operations {
             };
         };
     };
+    locateDropped: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DroppedItems"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Found"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     readDataReaders: {
         parameters: {
             query?: never;
@@ -9851,6 +9982,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SyncQueued"];
+                };
+            };
+            /** @description The id in the path names nothing. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A coded refusal — `MF0002`, `MF0003`, `MD…`. `forge explain <code>` expands it. A malformed body also answers 422, in FastAPI's validation shape. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description The job queue is down. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    refreshCatalogue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refreshed"];
                 };
             };
             /** @description The id in the path names nothing. */

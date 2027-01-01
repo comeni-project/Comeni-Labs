@@ -30,6 +30,8 @@ class ProviderView(BaseModel):
     """A running local server of it can be looked for."""
     custom: bool
     """The person gives its address and says what it speaks."""
+    logo: str | None
+    """Which logo its card shows; `None` keeps `mark`."""
 
 
 class MendelKinds(BaseModel):
@@ -43,5 +45,6 @@ def read_kinds() -> MendelKinds:
     return MendelKinds(providers=[ProviderView(
         id=p.id, label=p.label, category=p.category, mark=p.mark, server=p.server,
         endpoint=p.endpoint, detail=p.detail, docs=p.docs, key_url=p.key_url,
-        prefix=p.prefix(p.server), probed=p.probed, detects=bool(p.detect), custom=p.custom)
+        prefix=p.prefix(p.server), probed=p.probed, detects=bool(p.detect), custom=p.custom,
+        logo=p.logo)
         for p in PROVIDERS])

@@ -118,6 +118,28 @@ async def sync_catalogue() -> SyncQueued:
     return SyncQueued(queued=queued)
 
 
+class Refreshed(BaseModel):
+    syncing: bool
+    """Whether the catalogue is syncing now: a source was a day old, or a sync was running."""
+
+
+@router.post(
+    "/catalogue/refresh",
+    operation_id="refreshCatalogue",
+    summary="Bring the Registry up to date if it is a day old: the catalogue and the release",
+    responses={**REFUSES, 503: {"model": Refusal, "description": "The job queue is down."}},
+)
+async def refresh_catalogue() -> Refreshed:
+    """Asked by the Registry page as it opens; the server decides what is due."""
+    try:
+        return Refreshed(syncing=await catalogue.refresh())
+    except Exception as error:
+        raise HTTPException(
+            status_code=503,
+            detail=coded("MF0502", f"the refresh could not be queued: {error}"),
+        ) from error
+
+
 # ═══ Releases ═══════════════════════════════════════════════════════════════════════════════
 
 

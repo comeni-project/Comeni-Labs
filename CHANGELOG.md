@@ -17,6 +17,9 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 ### wiener-api
 
+- **Places answer at once.** The place list is read from the database alone: whether a worker is
+  here moves to its own route, `GET /api/wiener/workers`, which Home asks only while runs wait,
+  and a place's cloud client is built when it is first used, not each time the places are listed.
 - **A check table per kind.** Cloud data sources' checks have their own table. A place's check
   is held to its place by key, where before it shared a column with `source:<name>`.
 
@@ -28,6 +31,28 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 ### frontend
 
 - **The run page says this computer**, as Settings and Home do, and never a place's raw name.
+- **New analysis** sits in the header of Home's list, and as a + beside the analysis switcher.
+  Both open one window with the three ways to start: describe it, start from a folder, or open a
+  pipeline file.
+- **Home draws a kept pipeline again**, and *Just pipeline.yml* saves the file, not the JSON
+  around it.
+- **Drop a folder or files to start.** In the New analysis window, *Start from your data* takes a
+  dropped folder or files and finds them in the data folders by name and size, so nothing is
+  uploaded; *Open a pipeline file* takes one dropped `.yml`. Each says plainly what it was handed
+  when it cannot use it, and a drag over the window shows where to let go.
+- **Model providers show their own logos** on their cards in Settings, from LobeHub's MIT-licensed
+  icon set; a server the lab runs keeps its letters.
+- **Download opens where it fits**, upward near the foot of the screen, and says in one sentence
+  why samples or references cannot be included yet.
+- **Home's rows read as two lines**, and a queued run opens plainly instead of offering to watch.
+
+### mendel-api
+
+- **`POST /api/data/locate`** finds dropped folders or files under the data roots by name and
+  size, for the drop-to-start window.
+- **The Registry refreshes on use, not on a clock.** Starting Comeni and opening the Registry
+  look for a newer registry release and sync a module catalogue more than a day old. The 3 am
+  sync and the hourly release check are gone.
 
 ## [0.1.6] - 2026-12-31
 

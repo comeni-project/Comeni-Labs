@@ -62,7 +62,7 @@ class _Archive(Destination):
 def samples(pipeline: Pipeline | None, bound: Bindings, roots: list[Path]) -> Carried:
     """The samples' files, and the samplesheet that names them."""
     if bound.missing or pipeline is None:
-        return _unanswered(bound)
+        return _unanswered(pipeline, bound)
     rows = bound.params.get("input")
     if isinstance(rows, dict):
         return Carried(refused="this saved pipeline reads a folder, not a samplesheet: "
@@ -80,7 +80,7 @@ def samples(pipeline: Pipeline | None, bound: Bindings, roots: list[Path]) -> Ca
 def references(pipeline: Pipeline | None, bound: Bindings, roots: list[Path]) -> Carried:
     """Every input of the whole study: the references, and any lone file that answers one."""
     if bound.missing or pipeline is None:
-        return _unanswered(bound)
+        return _unanswered(pipeline, bound)
     named = {param: value for param, value in bound.params.items()
              if param != "input" and is_file(value)}
     try:
@@ -99,8 +99,13 @@ def _delivered(params: dict, bound: Bindings, folder: str,
     return archive, placement.answered(deliver(placement, archive))
 
 
-def _unanswered(bound: Bindings) -> Carried:
-    return Carried(refused="; ".join(m.why for m in bound.missing))
+def _unanswered(pipeline: Pipeline | None, bound: Bindings) -> Carried:
+    """Why nothing can be carried yet. With no kept pipeline, what keeping it needs. Otherwise one
+    plain sentence: the samples and the references would each repeat the same list of what is
+    missing, and Run already lists it, each with a link to fix it."""
+    if pipeline is None:
+        return Carried(refused="; ".join(m.why for m in bound.missing))
+    return Carried(refused="Not every input is given yet. Run shows what is missing.")
 
 
 def _csv(rows: list[dict[str, str]]) -> bytes:

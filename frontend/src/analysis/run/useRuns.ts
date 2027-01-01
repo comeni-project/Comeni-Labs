@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 
-import { blob, get, post } from "../../api/client";
+import { get, post } from "../../api/client";
 import type { components } from "../../api/schema";
 import type { AuthoringSession } from "../../api/types";
 import type { AnalysisData } from "../data/types";
@@ -66,11 +66,16 @@ export function useRunDrawing(runId: string) {
 
 /** **The kept pipeline, drawn**: the analysis's saved `pipeline.yml`, drawn as `useRunDrawing`
  *  draws a run's. Nothing to draw until the analysis has been kept. */
+/** The kept `pipeline.yml`, as the file's text: the route answers it inside JSON, with the
+ *  file's sections beside it, so reading the response as text would be the JSON, not the file. */
+export async function keptText(draftId: string): Promise<string> {
+  return (await get<components["schemas"]["Artifact"]>(`/pipeline/drafts/${encodeURIComponent(draftId)}/artifact`)).text;
+}
+
 export function useKeptDrawing(draftId: string, kept: boolean) {
   return useQuery({
     queryKey: ["kept-drawing", draftId],
-    queryFn: async () => post<Drawing>("/pipeline/drawing", {
-      text: await (await blob(`/pipeline/drafts/${encodeURIComponent(draftId)}/artifact`)).text() }),
+    queryFn: async () => post<Drawing>("/pipeline/drawing", { text: await keptText(draftId) }),
     enabled: kept,
     retry: false,
   });

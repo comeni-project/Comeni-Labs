@@ -133,6 +133,14 @@ it("before any sync it offers Sync now", async () => {
   expect(screen.getByText(/not been synced yet/)).toBeTruthy();
 });
 
+it("opening the Registry asks the server to bring it up to date, once", async () => {
+  const fetch = at();
+  await screen.findByRole("group", { name: /^In your registry/ });
+  const asked = fetch.mock.calls.filter(([url, init]) =>
+    String(url).endsWith("/forge/catalogue/refresh") && (init as RequestInit | undefined)?.method === "POST");
+  expect(asked).toHaveLength(1);
+});
+
 it("after a failed sync it says the catalogue is stale and why", async () => {
   at({ ...PAGE, last: { ...SYNC, outcome: "failed", error: "git clone failed", stale: true } });
   expect(await screen.findByText(/stale/)).toBeTruthy();

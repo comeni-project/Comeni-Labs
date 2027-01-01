@@ -36,14 +36,14 @@ function referenced(): Map<string, string[]> {
   return found;
 }
 
-/** The six movements, plus the two utilities that travel with them.
+/** The seven movements, plus the two utilities that travel with them.
  *
  *  Listed rather than discovered, because the point of the list is that adding a sixth is a
- *  design decision — `docs/explanation/visual-identity.md`, Motion (the sixth, `travel`, was one: #702). A name that is not here cannot be caught by this guard,
+ *  design decision — `docs/explanation/visual-identity.md`, Motion (the sixth, `travel`, was one: #702; the seventh, `drop-ants` and `drop-nod`, another, 2027-01-01). A name that is not here cannot be caught by this guard,
  *  which is the trade: a closed list catches a deleted rule and misses an invented class, and
  *  the invented one is what code review is for.
  */
-const MOVEMENTS = ["settle", "stagger", "grow-x", "flow", "live", "blink", "lift", "travel", "tnum"];
+const MOVEMENTS = ["settle", "stagger", "grow-x", "flow", "live", "blink", "lift", "travel", "drop-ants", "drop-nod", "tnum"];
 
 /** The layout utilities, which fail the same silent way: `className="band"` with no rule is a
  *  one-column grid that looks like a deliberate one-column grid. */

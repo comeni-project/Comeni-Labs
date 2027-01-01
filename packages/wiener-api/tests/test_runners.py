@@ -244,9 +244,9 @@ def test_the_worker_counts_each_place_against_its_own_limit(monkeypatch):
     assert (limit("local"), limit("lab-aws"), limit("a-place-since-removed")) == (2, 3, None)
 
 
-def test_the_list_says_whether_a_worker_is_there_to_start_runs(client, monkeypatch):
+def test_whether_a_worker_is_there_to_start_runs_is_its_own_question(client, monkeypatch):
     """The run queue in Postgres, goal 7: runs waiting with no worker look busy unless the page
-    can say none is there. `None` when Redis cannot say."""
+    can say none is there. `None` when Redis cannot say. Its own route, apart from the places."""
     from wiener_api.services import control
 
     async def here():
@@ -260,4 +260,17 @@ def test_the_list_says_whether_a_worker_is_there_to_start_runs(client, monkeypat
 
     for present, said in ((here, True), (nobody, False), (cannot_say, None)):
         monkeypatch.setattr(control, "present_hosts", present)
-        assert client.get("/api/wiener/runners").json()["worker"] is said
+        assert client.get("/api/wiener/workers").json() == {"present": said}
+
+
+def test_the_places_are_the_database_s_and_never_ask_redis(client, monkeypatch):
+    """Listing places is a read of a few rows: whether a worker is here is another fact, with
+    its own route, asked only when it matters. A Redis that does not answer cannot slow it."""
+    from wiener_api import jobs
+
+    async def never():
+        raise AssertionError("listing places asked Redis")
+
+    monkeypatch.setattr(jobs, "pool", never)
+    page = client.get("/api/wiener/runners").json()
+    assert page["runners"] and "worker" not in page

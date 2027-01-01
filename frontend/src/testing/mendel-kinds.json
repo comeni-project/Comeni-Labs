@@ -13,7 +13,8 @@
       "prefix": "openai/",
       "probed": true,
       "detects": false,
-      "custom": true
+      "custom": true,
+      "logo": null
     },
     {
       "id": "ollama",
@@ -28,7 +29,8 @@
       "prefix": "ollama_chat/",
       "probed": true,
       "detects": true,
-      "custom": false
+      "custom": false,
+      "logo": "ollama"
     },
     {
       "id": "lmstudio",
@@ -43,7 +45,8 @@
       "prefix": "openai/",
       "probed": true,
       "detects": true,
-      "custom": false
+      "custom": false,
+      "logo": "lmstudio"
     },
     {
       "id": "openai",
@@ -58,7 +61,8 @@
       "prefix": "openai/",
       "probed": true,
       "detects": false,
-      "custom": false
+      "custom": false,
+      "logo": "openai"
     },
     {
       "id": "anthropic",
@@ -73,7 +77,8 @@
       "prefix": "anthropic/",
       "probed": true,
       "detects": false,
-      "custom": false
+      "custom": false,
+      "logo": "anthropic"
     },
     {
       "id": "gemini",
@@ -88,7 +93,8 @@
       "prefix": "openai/",
       "probed": true,
       "detects": false,
-      "custom": false
+      "custom": false,
+      "logo": "gemini"
     },
     {
       "id": "openrouter",
@@ -103,7 +109,8 @@
       "prefix": "openai/",
       "probed": true,
       "detects": false,
-      "custom": false
+      "custom": false,
+      "logo": "openrouter"
     },
     {
       "id": "chatgpt",
@@ -118,7 +125,8 @@
       "prefix": "chatgpt/",
       "probed": false,
       "detects": false,
-      "custom": false
+      "custom": false,
+      "logo": "openai"
     }
   ]
 }

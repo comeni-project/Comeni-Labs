@@ -6,6 +6,7 @@ import { ChatgptSignin } from "./ChatgptSignin";
 import { useKinds } from "../kinds";
 import { primaryButton, providerOf, secondaryButton, setupField, type Connection, type Provider } from "./providers";
 import { listModels, type ActionResult } from "./useAction";
+import { ProviderMark } from "./ProviderMark";
 
 export type SetupResult = { connection: Connection; model: string; useDefault: boolean };
 type Step = "provider" | "connect" | "model" | "review";
@@ -121,7 +122,7 @@ export function ConnectionSetup({ initial, preset, names, defaultAllowed, sugges
         </div>
         <div className="provider-grid">
           {providers.filter((p) => category === "All" || category === p.category).map((p) => <button type="button" key={p.id} onClick={() => chooseProvider(p)} className="provider-card">
-            <span className="provider-monogram" aria-hidden>{p.mark}</span><span className="text-label text-ink-3">{p.category}</span>
+            <ProviderMark provider={p} /><span className="text-label text-ink-3">{p.category}</span>
             <strong className="text-body text-ink">{p.label}</strong><span className="text-secondary text-ink-3">{p.detail}</span>
             <span className="provider-card-arrow" aria-hidden>↗</span>
           </button>)}
@@ -184,7 +185,7 @@ export function ConnectionSetup({ initial, preset, names, defaultAllowed, sugges
       </>}
       {step === "review" && provider && <>
         <div className="connection-review">
-          <span className="provider-monogram" aria-hidden>{provider.mark}</span><div className="min-w-0"><strong className="text-body">{name}</strong>
+          <ProviderMark provider={provider} /><div className="min-w-0"><strong className="text-body">{name}</strong>
             <p className="m-0 text-secondary text-ink-2 break-all">{model ? model.startsWith(provider.prefix) ? model.slice(provider.prefix.length) : model : "Model will be chosen later"}</p>
             <p className="m-0 text-label text-ink-3">{subscription ? "ChatGPT sign-in" : cloud ? "API key" : endpoint}</p></div><span aria-hidden className="text-done-ink ml-auto">✓</span>
         </div>

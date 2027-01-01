@@ -244,3 +244,25 @@ def test_the_flow_follows_the_source_filter(client):
     assert client.get("/api/forge/catalogue/flow", params=shown).json(), "nf-core has these"
     none = client.get("/api/forge/catalogue/flow", params={**shown, "source": "pegi3s"}).json()
     assert none == [], "no pegi3s tool joins them"
+
+
+def test_opening_the_registry_refreshes_what_is_a_day_old(client, monkeypatch):
+    """The page asks on opening; the server decides. The catalogue syncs only when a source is
+    due, and the installation checks for a newer registry release each time."""
+    from datetime import UTC, datetime, timedelta
+
+    queued = []
+
+    async def enqueue(name, **kwargs):
+        queued.append(name)
+        return True
+
+    monkeypatch.setattr(jobs, "enqueue", enqueue)
+    monkeypatch.setattr(catalogue, "SOURCES", ("nf-core",))
+    assert client.post("/api/forge/catalogue/refresh").json() == {"syncing": False}
+    assert queued == ["follow_registry_releases"]
+    queued.clear()
+    later = datetime.now(UTC) + timedelta(days=2)
+    monkeypatch.setattr(catalogue, "_now", lambda: later)
+    assert client.post("/api/forge/catalogue/refresh").json() == {"syncing": True}
+    assert sorted(queued) == ["follow_registry_releases", "sync_catalogue_job"]

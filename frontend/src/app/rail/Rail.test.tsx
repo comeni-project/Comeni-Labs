@@ -35,6 +35,22 @@ const rail = () => screen.getByRole("navigation", { name: "Comeni" });
 afterEach(() => localStorage.clear());
 
 describe("the rail", () => {
+  it("the rail's top holds no New analysis: it lives with the list and the switcher", () => {
+    at("/");
+    expect(within(rail()).queryByRole("button", { name: "New analysis" })).toBeNull();
+  });
+
+  it("inside an analysis, a + beside the switcher opens the ways to start another", async () => {
+    at("/a/d1/data", <RailSlot><AnalysisSlot draftId="d1" page="data" /></RailSlot>);
+    fireEvent.click(await within(rail()).findByRole("button", { name: "New analysis" }));
+    const start = await screen.findByRole("dialog", { name: "New analysis" });
+    for (const way of ["Describe it", "Start from your data", "Open a pipeline file"]) {
+      expect(within(start).getByRole("heading", { name: way })).toBeTruthy();
+    }
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "New analysis" })).toBeNull());
+  });
+
   it("places are Home, Forge, Registry, the Forge only when it is switched on", async () => {
     at("/");
     const places = within(rail()).getByRole("list", { name: "Places" });
@@ -42,9 +58,14 @@ describe("the rail", () => {
       .toEqual(["Home", "Forge", "Registry"]));
   });
 
-  it('the slot shows "Open an analysis…" when no analysis is open', () => {
-    at("/");
+  it('away from Home with no analysis open, the slot shows "Open an analysis…"', () => {
+    at("/registry");
     expect(within(rail()).getByText("Open an analysis…")).toBeTruthy();
+  });
+
+  it("on Home, where the list is, the slot shows no prompt", () => {
+    at("/");
+    expect(within(rail()).queryByText("Open an analysis…")).toBeNull();
   });
 
   it("inside an analysis the active page's sub-pages are indented under it", async () => {

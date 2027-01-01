@@ -11,7 +11,7 @@ from arq import cron
 from arq.connections import RedisSettings
 from arq.worker import func
 
-from mendel_api import agent_hook
+from mendel_api import agent_hook, jobs
 from mendel_api.services import (
     catalogue,
     forge_releases,
@@ -96,6 +96,9 @@ async def sync_catalogue_job(ctx: dict) -> int:
     from mendel_forge.pegi3s import Pegi3sSource
 
     await asyncio.to_thread(catalogue.run_sync, Pegi3sSource())
+    if settings.forge:  # what upstream changed for the forge's modules, now the catalogue is new
+        await jobs.enqueue("check_forge_updates",
+                           job_id=f"check_forge_updates:after:{done and done.id}")
     return done.id if done else 0  # 0: another sync held the source, and this one did nothing
 
 
@@ -154,6 +157,18 @@ async def startup(ctx: dict) -> None:
     if swept:
         logging.getLogger(__name__).warning("%d interrupted scans marked failed", swept)
     await asyncio.to_thread(_warm)
+    await refresh_registry(ctx)
+
+
+async def refresh_registry(ctx: dict) -> None:
+    """**A launch brings the Registry up to date**, as opening the Registry page does: a newer
+    registry release, and a catalogue a day old (`catalogue.refresh`). No clock does it: Comeni
+    is a tool that is often closed, so a 3 am or hourly job would fire only while it runs."""
+    try:
+        await catalogue.refresh()
+    except Exception:  # the queue not there yet: the Registry page asks again when it opens
+        logging.getLogger(__name__).warning("the registry refresh could not be queued",
+                                            exc_info=True)
 
 
 class WorkerSettings:
@@ -190,17 +205,11 @@ class WorkerSettings:
         # Part H: once a day, what is past its retention limit.
         cron(retention.retention_sweep, hour=4, minute=0),
         *([
-            # Forge part 1: the nf-core catalogue, once a day (a person can still sync it).
-            cron(sync_catalogue_job, hour=3, minute=0),
             # Forge MVP 4: tests running in Wiener.
             cron(poll_forge_tests, second={0, 30}),
             # Forge MVP 5: CI on an open pull request, every minute.
             cron(poll_forge_pull_requests, second=0),
-            # Forge plan, slice 4: what upstream changed, at startup and after the nightly sync.
-            cron(check_forge_updates, hour=3, minute=30, run_at_startup=True),
         ] if settings.forge else []),
-        # Forge MVP 6: an installation following `latest` moves within the hour.
-        cron(follow_registry_releases, minute=7, run_at_startup=True),
     ]
     """**`unique=True` is arq's default and is load-bearing**: two worker replicas would
     otherwise each start the same sweep at the same minute."""
