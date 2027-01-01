@@ -55,7 +55,9 @@ export function useSend(draftId: string, { name = "", keep = false, runner = "lo
   const failed = kept.error ?? bindings.error ?? send.error;
   return {
     bindings: bindings.data ?? null,
-    loading: (keep && kept.isPending) || bindings.isPending,
+    // A bindings query that never runs (the pipeline could not be kept) is not loading: the page
+    // says why instead of "Reading the run…" for ever (audit: the 422 from keep was never shown).
+    loading: (keep && kept.isPending) || (!kept.isError && bindings.isPending),
     send: send.mutateAsync,
     sending: send.isPending,
     error: failed ? (failed instanceof Error ? failed.message : String(failed)) : null,

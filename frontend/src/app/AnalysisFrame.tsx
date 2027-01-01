@@ -11,7 +11,7 @@ import { useAnalysisRuns } from "../analysis/run/useRuns";
 import { analysisAddress } from "./address";
 import { AnalysisSlot, type AnalysisPage } from "./rail/AnalysisSlot";
 import { RailSlot } from "./rail/RailContext";
-import { useWienerKinds, wordsOf } from "../wiener/kinds";
+import { hasEnded, useWienerKinds, wordsOf } from "../wiener/kinds";
 
 type DraftOut = components["schemas"]["DraftOut"];
 type AnalysisData = components["schemas"]["AnalysisDataView"];
@@ -45,25 +45,29 @@ export function AnalysisFrame() {
   // Samples to check, not checks: one odd in two measurements is one (walk 2026-11-16).
   const checks = new Set((data.data?.checks ?? []).map((c) => c.sample)).size;
   const steps = draft.data?.graph.nodes.length ?? 0;
-  const latest = useAnalysisRuns(draftId).list[0];
+  const runs = useAnalysisRuns(draftId).list;
   const kinds = useWienerKinds().data;
+  const after = location.pathname.split("/").slice(3);
+  const page: AnalysisPage = after[0] === "build" || after[0] === "run" ? after[0] : "data";
+  const run = page === "run" ? after[1] : undefined;
+  // **The Run entry goes to the run that matters** (audit finding 7): the live one, else the
+  // latest; its line names the run being viewed, else that one. New run is in the runs list.
+  const live = runs.find(({ run: r }) => !hasEnded(kinds, r.phase));
+  const goTo = live ?? runs[0];
+  const named = runs.find(({ run: r }) => r.id === run) ?? goTo;
   const status = {
     data: !data.data?.folders.length ? "No data yet"
       : data.data.scan.state === "scanning" ? "Reading…"
       : `${kept} samples${checks ? ` · ${checks} to check` : ""}`,
     build: steps ? `${steps} ${steps === 1 ? "step" : "steps"}` : "Not built",
-    run: latest ? `Run ${latest.n} · ${wordsOf(kinds, latest.run.phase).toLowerCase()}` : "Not run yet",
+    run: named ? `Run ${named.n} · ${wordsOf(kinds, named.run.phase).toLowerCase()}` : "Not run yet",
   };
   const counts = data.data
     ? { folders: data.data.folders.length, samples: data.data.samples.length, references: data.data.references.length, files: data.data.files }
     : {};
-  const after = location.pathname.split("/").slice(3);
-  const page: AnalysisPage = after[0] === "build" || after[0] === "run" ? after[0] : "data";
-  const run = page === "run" ? after[1] : undefined;
-
   return (
     <AnalysisContext.Provider value={{ draftId, name: draft.data?.name ?? "" }}>
-      <RailSlot><AnalysisSlot draftId={draftId} page={page} run={run} status={status} counts={counts} /></RailSlot>
+      <RailSlot><AnalysisSlot draftId={draftId} page={page} run={run} runTo={goTo?.run.id} status={status} counts={counts} /></RailSlot>
       {draft.error ? <Failed error={draft.error} /> : <Outlet />}
     </AnalysisContext.Provider>
   );

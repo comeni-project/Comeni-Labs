@@ -1,5 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
 
@@ -128,4 +128,38 @@ it("hovering a step on the run's canvas says how it went", async () => {
   const card = await screen.findByTestId("hover-star_align", {}, { timeout: 3000 });
   expect(card.textContent).toContain("2.1 GB of 4.0 GB asked");
   expect(card.textContent).toContain("Click to open in Steps");
+});
+
+function runEntry() {
+  const inRuns = screen.queryByRole("list", { name: "Runs of this analysis" });
+  return screen.getAllByRole("link").find((a) => a.textContent?.startsWith("Run") && !inRuns?.contains(a)
+    && a.getAttribute("href")?.startsWith("/a/d1/run"))!;
+}
+
+it("the Run entry opens the live run, and its line names the run being viewed", async () => {
+  stubRunServers({ runs: [RUN("r1", DIGEST, "2026-11-16T09:00:00Z"), RUN("r2", DIGEST, "2026-11-16T10:00:00Z", "running")] });
+  at("/a/d1/run/r1");
+  await screen.findByRole("list", { name: "Runs of this analysis" });
+  await waitFor(() => expect(runEntry().getAttribute("href")).toBe("/a/d1/run/r2"));
+  expect(runEntry().textContent).toContain("Run 1");
+});
+
+it("a running run's Cancel is a button", async () => {
+  stubRunServers({ runs: [RUN("r1", DIGEST, "2026-11-16T09:00:00Z"), RUN("r2", DIGEST, "2026-11-16T10:00:00Z", "running")] });
+  const inner = globalThis.fetch as unknown as (url: string, init?: RequestInit) => Promise<Response>;
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => (String(url).endsWith("/api/runs/r2")
+    ? { ok: true, status: 200, json: async () => ({ run_id: "r2", phase: "running", counts: { succeeded: 1, failed: 0, cached: 0, running: 1, submitted: 0 },
+                                                   started_at_ms: 0, ended_at_ms: null }) }
+    : inner(url, init))));
+  at("/a/d1/run/r2");
+  expect(await screen.findByRole("button", { name: "Cancel run" })).toBeTruthy();
+});
+
+it("a finished run's Delete is in its menu, not beside Report", async () => {
+  stubRunServers({ runs: [RUN("r1", DIGEST, "2026-11-16T09:00:00Z")] });
+  at("/a/d1/run/r1");
+  const more = await screen.findByRole("button", { name: "More for this run" });
+  expect(screen.queryByRole("button", { name: /^Delete/ })).toBeNull();
+  fireEvent.click(more);
+  expect(await screen.findByRole("menuitem", { name: /Delete this run/ })).toBeTruthy();
 });

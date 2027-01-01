@@ -38,11 +38,13 @@ const PAGES: { page: AnalysisPage; label: string; icon: IconName }[] = [
 
 /** What is open: the analysis switcher, then Data / Build / Run with the active page's sub-pages
  *  indented under it. `status` is the one-line state under each page's name ("24 samples"). */
-export function AnalysisSlot({ draftId, page, run, status = {}, counts = {} }: {
+export function AnalysisSlot({ draftId, page, run, runTo, status = {}, counts = {} }: {
   draftId: string;
   page: AnalysisPage;
   /** The run open under Run, whose sub-pages are listed; none, and Run lists no sub-pages. */
   run?: string;
+  /** The run the Run entry opens: the live one, else the latest; none, and it opens New run. */
+  runTo?: string;
   status?: Partial<Record<AnalysisPage, string>>;
   /** A number beside a sub-page: how many samples, references, files. */
   counts?: Record<string, number>;
@@ -63,7 +65,7 @@ export function AnalysisSlot({ draftId, page, run, status = {}, counts = {} }: {
         const on = p === page;
         return (
           <div key={p} className="flex flex-col">
-            <Link to={`${base}/${p}`} title={label} aria-label={mini ? label : undefined}
+            <Link to={p === "run" && runTo ? `${base}/run/${encodeURIComponent(runTo)}` : `${base}/${p}`} title={label} aria-label={mini ? label : undefined}
                   aria-current={on && subs.length === 0 ? "page" : undefined}
                   className={`flex items-center gap-[11px] rounded-control no-underline
                               ${mini ? "w-10 h-10 mx-auto justify-center" : "px-[10px] py-[9px]"}

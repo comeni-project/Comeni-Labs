@@ -87,6 +87,7 @@ export function Home() {
       needsYou: needsOf(d, run, kinds).length > 0,
       running: phase?.ended === false,
       ran: !!run,
+      runId: run?.id,
     };
   });
   const needing = analyses.map((d) => ({ draft: d, reasons: needsOf(d, runOf(d), kinds) })).filter((n) => n.reasons.length);

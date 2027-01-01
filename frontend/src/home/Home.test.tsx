@@ -382,3 +382,13 @@ describe("Home's runs", () => {
     expect(document.body.textContent).not.toContain("nf-core/quast");
   });
 });
+
+it("opening a running analysis opens its live run", async () => {
+  const router = at();
+  const liver = await screen.findByRole("button", { name: "Liver RNA-seq counts" });
+  fireEvent.click(liver);
+  // Once the run is known (the preview offers to watch it), opening the row goes to it.
+  await screen.findByRole("link", { name: "Watch the run" });
+  fireEvent.doubleClick(liver);
+  await waitFor(() => expect(router.state.location.pathname).toBe("/a/aaaa1111/run/cccc3333"));
+});

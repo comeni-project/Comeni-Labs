@@ -9,7 +9,9 @@ import { NewAnalysis } from "./NewAnalysis";
 import { type Draft, type Standing, dataLine, when } from "./progress";
 import { StandingBar } from "./StandingBar";
 
-export type Row = { draft: Draft; standing: Standing; needsYou: boolean; running: boolean; ran: boolean };
+export type Row = { draft: Draft; standing: Standing; needsYou: boolean; running: boolean; ran: boolean;
+  /** Its latest run: a running analysis opens there. */
+  runId?: string };
 type Filter = "all" | "needs" | "running" | "pinned";
 
 /** **Every analysis, one row each** (mix H): its name and data, one bar for where it stands with
@@ -77,6 +79,8 @@ export function Analyses({ rows, selected, onSelect, onDownload, pinned, onPin }
     await client.invalidateQueries({ queryKey: ["drafts"] });
   };
 
+  // **A running analysis opens on its live run** (audit): its Data page was where nothing happens.
+  const opening = (r: Row) => (r.running && r.runId ? analysisAddress(r.draft.id, "run", r.runId) : analysisAddress(r.draft.id));
   const row = (r: Row) => {
     const id = r.draft.id;
     const name = r.draft.name || "Untitled";
@@ -85,11 +89,11 @@ export function Analyses({ rows, selected, onSelect, onDownload, pinned, onPin }
       <li key={id} className="relative" data-keeps-selection>
         <div role="button" tabIndex={0} aria-pressed={selected === id} aria-label={name}
              onClick={() => onSelect(selected === id ? null : id)}
-             onDoubleClick={() => navigate(analysisAddress(id))}
+             onDoubleClick={() => navigate(opening(r))}
              onContextMenu={(e) => { e.preventDefault(); openMenu(e.clientX, e.clientY); }}
              onKeyDown={(e) => {
                if (e.target !== e.currentTarget) return;
-               if (e.key === "Enter") { e.preventDefault(); if (selected === id) navigate(analysisAddress(id)); else onSelect(id); }
+               if (e.key === "Enter") { e.preventDefault(); if (selected === id) navigate(opening(r)); else onSelect(id); }
                else if (e.key === " ") { e.preventDefault(); onSelect(selected === id ? null : id); }
                else if (e.key === "F2") { e.preventDefault(); setRenaming(id); }
                else if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) {
