@@ -38,6 +38,8 @@ it("clicking a step on the canvas picks it, and the pick is in the address", asy
   expect((await screen.findByTestId("task-row-WT_REP1")).textContent).toContain("done");
   expect(screen.getByTestId("task-row-WT_REP2").textContent).toContain("running");
   expect(screen.getByTestId("task-row-RAP1 (late)").textContent).toContain("did not run");
+  // On a finished run nothing is waiting: a sample with no task did not run, in its status too.
+  expect(within(screen.getByTestId("task-row-RAP1 (late)")).queryByText("waiting")).toBeNull();
 });
 
 it("a picked step has a summary and a trace-style table", async () => {

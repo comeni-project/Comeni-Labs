@@ -54,14 +54,14 @@ describe("the three collection shapes", () => {
   it("says how many only where a measurement said so, and never on the wire", () => {
     expect(flowLabel("many", null)).toBe("×N items · once per item");
     collect();
-    expect(screen.getByTestId("living-source-reads")).toHaveTextContent("12 samples");
+    expect(screen.getByTestId("living-source-reads")).toHaveTextContent("12 described");
     expect(screen.getByTestId("living-source-reference")).not.toHaveTextContent("samples");
   });
 
   it("says each step runs once or per item, from the server's answer", () => {
     // The boards say it once for the canvas, and the ports' shape says it per step.
     collect();
-    expect(screen.getByTestId("canvas-samples")).toHaveTextContent("12 samples, each run on its own");
+    expect(screen.getByTestId("canvas-samples")).toHaveTextContent("12 samples described, none chosen yet");
     expect(screen.getByTestId("living-node-fastqc").querySelector('[data-port-mark="many"]')).not.toBeNull();
     expect(screen.getByTestId("living-node-multiqc").querySelector('[data-port-mark="many"]')).toBeNull();
   });

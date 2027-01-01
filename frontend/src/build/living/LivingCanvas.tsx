@@ -271,7 +271,10 @@ export function LivingCanvas({
     label: [...facts].sort(([a], [b]) => a.localeCompare(b))
       .map(([fact, settings]) => `${fact} → ${[...settings].sort().join(", ")}`).join("; ") }));
 
-  const count = channels.find((c) => c.grain === "sample")?.count ?? null;
+  // **Samples chosen in Data count first** (usability part 9); the description's own count is
+  // said as described, never as samples there are (audit finding 2).
+  const described = channels.find((c) => c.grain === "sample")?.count ?? null;
+  const count = samples ?? null;
   /** The ports a card draws — the ones its wires reach — in the card's own order. */
   const portsOf = (node: string, side: "in" | "out") =>
     shownPorts(steps[node]?.ports ?? []).filter((p) => p.side === side);
@@ -529,9 +532,9 @@ export function LivingCanvas({
                 {stale ? "Outdated — the last pipeline built" : "Updating…"}
               </span>
             )}
-            {count !== null && (
+            {(count !== null || described !== null) && (
               <span data-testid="canvas-samples" className="ml-auto text-[13px] text-ink-2">
-                {count} samples, each run on its own
+                {count !== null ? `${count} samples, each run on its own` : `${described} samples described, none chosen yet`}
               </span>
             )}
           </div>
@@ -692,7 +695,7 @@ export function LivingCanvas({
 
       {sources.map(({ channel, box }) => (
         <SourceNode key={channel.name} at={box} name={channel.name} typeId={channel.type_id}
-                    states={channel.states} grain={channel.grain} count={channel.count ?? samples ?? null}
+                    states={channel.states} grain={channel.grain} count={samples ?? null} described={channel.count ?? null}
                     given={given[channel.type_id]} drag={chipDrag(`source:${channel.name}`, box)} />
       ))}
       {results.map((r) => (

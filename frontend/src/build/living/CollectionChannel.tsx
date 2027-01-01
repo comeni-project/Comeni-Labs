@@ -162,6 +162,7 @@ export function SourceNode({
   states,
   grain,
   count,
+  described,
   given,
   drag,
 }: {
@@ -171,6 +172,8 @@ export function SourceNode({
   states: string[];
   grain: "study" | "sample";
   count: number | null;
+  /** How many samples the description said, when none are chosen yet. */
+  described?: number | null;
   /** The file Data answers it with, when Data has one (a reference's name). */
   given?: string;
   /** Pointer handlers that move it on its own (walk 2026-11-17); absent, it stays put. */
@@ -178,7 +181,8 @@ export function SourceNode({
 }) {
   const typeName = useTypeNames();
   const what = chipName(typeName(typeId));
-  const detail = given ?? (grain === "sample" ? (count === null ? "samples" : `${count} samples`) : "not given yet");
+  const detail = given ?? (grain === "sample"
+    ? (count !== null ? `${count} samples` : described != null ? `${described} described` : "samples") : "not given yet");
   return (
     <div
       data-testid={`living-source-${name}`}

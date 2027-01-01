@@ -59,7 +59,8 @@ function StepTasks({ runId, node, step, row, samples, live }: {
        ...seen.filter((t) => !samples.some((s) => s.key === t.tag)).map((t) => ({ sample: t.tag ?? `task ${t.task_id}`, task: t }))]
     : seen.length ? seen.map((t) => ({ sample: t.tag ? nameOfSample(samples, t.tag) : `task ${t.task_id}`, task: t as Task | undefined }))
     : [{ sample: facts?.gathers ? "all samples" : "reference", task: undefined as Task | undefined }];
-  const words = (task?: Task) => (task ? taskWords(task.status) : "waiting");
+  // A sample with no task waits while the run goes; once it is over, it did not run.
+  const words = (task?: Task) => (task ? taskWords(task.status) : live ? "waiting" : "did not run");
   const count = (f: Filter) => rows.filter((r) => f === "all" || (f === "retried" ? (r.task?.attempts ?? 1) > 1 : words(r.task) === f)).length;
   const shown = rows.filter((r) => (filter === "all" || (filter === "retried" ? (r.task?.attempts ?? 1) > 1 : words(r.task) === filter))
     && r.sample.toLowerCase().includes(find.trim().toLowerCase()));
@@ -108,7 +109,7 @@ function StepTasks({ runId, node, step, row, samples, live }: {
                     </span>
                   </td>
                   <td className={`px-5 py-[8px] font-data ${(task?.attempts ?? 1) > 1 ? "text-measured-ink" : "text-ink-2"}`}>{task?.attempts ?? 1}</td>
-                  <td className="px-5 py-[8px] font-data text-ink-2">{task?.realtime_ms != null ? seconds(task.realtime_ms) : note || "—"}</td>
+                  <td className="px-5 py-[8px] font-data text-ink-2">{task?.realtime_ms != null ? seconds(task.realtime_ms) : (task || live) && note ? note : "—"}</td>
                   <td className="px-5 py-[8px] font-data text-ink-2">{task?.pct_cpu != null ? `${cores(task.pct_cpu / 100)}${row?.cpus_asked ? ` of ${row.cpus_asked}` : ""}` : "—"}</td>
                   <td className="px-5 py-[8px]"><Memory task={task} /></td>
                   <td className="px-5 py-[8px] font-data text-ink-2">{task?.latest_exit ?? "—"}</td>
@@ -131,7 +132,8 @@ function StepTasks({ runId, node, step, row, samples, live }: {
   );
 }
 
-const DOT = { done: "var(--done)", running: "var(--now)", waiting: "var(--line-2)", failed: "var(--needs-you)" };
+const DOT: Record<string, string> = { done: "var(--done)", running: "var(--now)", waiting: "var(--line-2)", failed: "var(--needs-you)",
+                                      "did not run": "var(--line-2)" };
 
 function cores(n: number): string {
   return Number.isInteger(n) ? String(n) : n.toFixed(1);
