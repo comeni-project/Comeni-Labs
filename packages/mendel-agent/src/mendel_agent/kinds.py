@@ -34,8 +34,10 @@ class Subject(Protocol):
     def revision(self) -> int:
         """The subject's revision now: stored on each turn as what it was composed against."""
 
-    def tool_context(self, who: str) -> object:
-        """What the kind's tools are called with this turn, acting as `who`."""
+    def tool_context(self, who: str, call: Callable[[], str | None]) -> object:
+        """What the kind's tools are called with this turn, acting as `who`. `call` answers the
+        model call that asked for the tool running now (`ai_invocation.id`), recorded before its
+        tools run: an AI write keeps it, so its choice names the call that made it."""
 
     def annotate(self) -> Callable:
         """The hook that notes what each tool call is doing and what it touched."""

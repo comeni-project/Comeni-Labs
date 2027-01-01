@@ -370,7 +370,8 @@ def _run_turn(conversation_id: str, seq: int, transport: AgentTransport | None,
     controls = _Deadline(record.RedisControls(conversation_id), deadline)
     try:
         ended = agent.run_turn(seq, kind.description.prompt(), events,
-                               subject.tool_context(kind.description.who), sink, controls,
+                               subject.tool_context(kind.description.who,
+                                                    lambda: invocations.last), sink, controls,
                                resume=resume)
     except _TimedOut:
         _end_open_calls(conversation_id, seq, "MI0237", sink)

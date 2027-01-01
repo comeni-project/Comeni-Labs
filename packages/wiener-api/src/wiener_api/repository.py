@@ -29,6 +29,7 @@ from wiener_api.models import (
     Runner,
     RunnerCheck,
     RunTask,
+    SourceCheck,
     WienerSetting,
 )
 from wiener_api.task_query import TaskQuery
@@ -574,16 +575,22 @@ def last_sweep(session: Session, lab_id: str) -> tuple[datetime, dict[str, int]]
     return ran_at, dict(rows)
 
 
-def record_check(session: Session, lab_id: str, name: str, at: datetime,
+Check = type[RunnerCheck] | type[SourceCheck]
+
+
+def record_check(session: Session, lab_id: str, kind: Check, name: str, at: datetime,
                  problems: list[str]) -> None:
-    """A runner's latest check, replacing the one before."""
-    row = session.get(RunnerCheck, (lab_id, name))
+    """A place's or a source's latest check, in its own kind's table, replacing the one before."""
+    if kind is RunnerCheck and name == HERE:
+        here(session, lab_id)
+    row = session.get(kind, (lab_id, name))
     if row is None:
-        session.add(RunnerCheck(lab_id=lab_id, name=name, checked_at=at, problems=problems))
+        session.add(kind(lab_id=lab_id, name=name, checked_at=at, problems=problems))
     else:
         row.checked_at, row.problems = at, problems
 
 
-def runner_checks(session: Session, lab_id: str) -> dict[str, tuple[datetime, list[str]]]:
-    rows = session.scalars(select(RunnerCheck).where(RunnerCheck.lab_id == lab_id)).all()
+def checks(session: Session, lab_id: str, kind: Check) -> dict[str, tuple[datetime, list[str]]]:
+    """Each place's or each source's latest check, by name."""
+    rows = session.scalars(select(kind).where(kind.lab_id == lab_id)).all()
     return {r.name: (r.checked_at, list(r.problems or [])) for r in rows}

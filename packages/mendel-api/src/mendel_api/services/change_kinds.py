@@ -116,8 +116,9 @@ class ChangeHandler(ABC):
 
     @abstractmethod
     def apply(self, draft_id: str, change: DecisionChange, stack, *, said: dict, heard: dict,
-              who: str) -> bool:
-        """Write it. `False` when there was nothing to write; otherwise the revision says."""
+              who: str, invocation: str | None = None) -> bool:
+        """Write it. `False` when there was nothing to write; otherwise the revision says.
+        `invocation`: the model call that made the change, kept on an observation it writes."""
 
     @abstractmethod
     def describe(self, stack, change: DecisionChange) -> str:
@@ -134,7 +135,7 @@ class Measurement(ChangeHandler):
         return any(f.subject == change.subject and f.origin is not FactOrigin.OPEN
                    for f in decisions.read(draft_id).facts)
 
-    def apply(self, draft_id, change, stack, *, said, heard, who):
+    def apply(self, draft_id, change, stack, *, said, heard, who, invocation=None):
         subject = change.subject
         _measurement(stack, subject, None if change.retract else change.value)
         current = {f.subject: f for f in decisions.read(draft_id).facts}
@@ -147,7 +148,7 @@ class Measurement(ChangeHandler):
         if change.retract and current.get(subject) is None:
             return False
         decisions.set_fact(draft_id, subject, None if change.retract else change.value, **said,
-                           **({} if change.retract else heard))
+                           invocation=invocation, **({} if change.retract else heard))
         return True
 
     def describe(self, stack, change):
@@ -167,7 +168,7 @@ class Input(ChangeHandler):
                    and (i.present or i.origin is not FactOrigin.OPEN)
                    for i in decisions.read(draft_id).inputs)
 
-    def apply(self, draft_id, change, stack, *, said, heard, who):
+    def apply(self, draft_id, change, stack, *, said, heard, who, invocation=None):
         current = decisions.read(draft_id)
         old = next((i for i in current.inputs
                     if i.key == change.subject or i.type_id == change.subject), None)
@@ -226,7 +227,7 @@ class Want(ChangeHandler):
         return any(w.type_id == change.subject and w.present
                    for w in decisions.read(draft_id).wants)
 
-    def apply(self, draft_id, change, stack, *, said, heard, who):
+    def apply(self, draft_id, change, stack, *, said, heard, who, invocation=None):
         _type(stack, change.subject)
         if change.retract:
             return decisions.retract_want(draft_id, change.subject, **said) is not None
@@ -248,7 +249,7 @@ class Require(ChangeHandler):
         return any(w.type_id == change.subject and w.present
                    for w in decisions.read(draft_id).wants)
 
-    def apply(self, draft_id, change, stack, *, said, heard, who):
+    def apply(self, draft_id, change, stack, *, said, heard, who, invocation=None):
         subject = change.subject
         _type(stack, subject)
         unknown = [s for s in change.states if s not in stack.vocabulary.types[subject]]
@@ -277,7 +278,7 @@ class Pin(ChangeHandler):
         return any(p.site == _site(change) and p.contract
                    for p in decisions.read(draft_id).producers)
 
-    def apply(self, draft_id, change, stack, *, said, heard, who):
+    def apply(self, draft_id, change, stack, *, said, heard, who, invocation=None):
         _type(stack, change.subject)
         if change.retract or change.kind == "producer":
             if not self.retracts(draft_id, change):
@@ -305,7 +306,7 @@ class Parameter(ChangeHandler):
         return any(p.name == change.subject and p.value is not None
                    for p in decisions.read(draft_id).parameters)
 
-    def apply(self, draft_id, change, stack, *, said, heard, who):
+    def apply(self, draft_id, change, stack, *, said, heard, who, invocation=None):
         _parameter(stack, change.subject)
         if change.retract:
             if not self.retracts(draft_id, change):
@@ -334,7 +335,7 @@ class Asked(ChangeHandler):
         return any(" ".join(a.phrase.split()).casefold() == key
                    for a in decisions.read_asked(draft_id))
 
-    def apply(self, draft_id, change, stack, *, said, heard, who):
+    def apply(self, draft_id, change, stack, *, said, heard, who, invocation=None):
         if change.retract:
             return decisions.retract_asked(draft_id, change.subject, **said) is not None
         decisions.set_asked(draft_id, change.subject, **said, **heard)
@@ -366,7 +367,7 @@ class PortChoice(ChangeHandler):
     def _write(self, draft_id: str, change: DecisionChange, said: dict) -> None:
         """Write the choice."""
 
-    def apply(self, draft_id, change, stack, *, said, heard, who):
+    def apply(self, draft_id, change, stack, *, said, heard, who, invocation=None):
         self.check(stack, change)
         if change.retract:
             if not self.retracts(draft_id, change):
@@ -502,7 +503,7 @@ class _InputFlag(ChangeHandler):
         """It is set, not retracted: a retraction is a change like any other."""
         return True
 
-    def apply(self, draft_id, change, stack, *, said, heard, who):
+    def apply(self, draft_id, change, stack, *, said, heard, who, invocation=None):
         _type(stack, change.subject)
         current = next((i for i in decisions.read(draft_id).inputs
                         if i.type_id == change.subject and i.present), None)
@@ -545,7 +546,7 @@ class Retain(ChangeHandler):
     def retracts(self, draft_id, change):
         return True
 
-    def apply(self, draft_id, change, stack, *, said, heard, who):
+    def apply(self, draft_id, change, stack, *, said, heard, who, invocation=None):
         decisions.retain_fact(draft_id, change.subject, who=who)
         return True
 
@@ -564,7 +565,7 @@ class Observation(ChangeHandler):
     def retracts(self, draft_id, change):
         return True
 
-    def apply(self, draft_id, change, stack, *, said, heard, who):
+    def apply(self, draft_id, change, stack, *, said, heard, who, invocation=None):
         decisions.select_observation(draft_id, change.subject, change.observation_id, who=who)
         return True
 

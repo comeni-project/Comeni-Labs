@@ -212,6 +212,26 @@ describe("Home (mix H)", () => {
     expect(await screen.findByRole("complementary", { name: "Overview" })).toBeTruthy();
   });
 
+  it("only a run in progress is the selected analysis's main button", async () => {
+    at({ runs: [{ ...RUNNING, phase: "queued" }] });
+    await analyses();
+    fireEvent.click(row("Liver RNA-seq counts"));
+    const preview = await screen.findByRole("complementary", { name: "Liver RNA-seq counts, selected" });
+    const waiting = await within(preview).findByRole("link", { name: "Open the run" });
+    expect(waiting.className).not.toContain("bg-action");
+    expect(within(preview).queryByRole("link", { name: "Watch the run" })).toBeNull();
+    expect(within(preview).getByText("Sent")).toBeTruthy();
+    expect(within(preview).getByText("Runs on")).toBeTruthy();
+  });
+
+  it("a running analysis's main button is to watch it", async () => {
+    at();
+    await analyses();
+    fireEvent.click(row("Liver RNA-seq counts"));
+    const preview = await screen.findByRole("complementary", { name: "Liver RNA-seq counts, selected" });
+    expect((await within(preview).findByRole("link", { name: "Watch the run" })).className).toContain("bg-action");
+  });
+
   it("clicking anywhere but a row or the preview clears the selection", async () => {
     at();
     await analyses();

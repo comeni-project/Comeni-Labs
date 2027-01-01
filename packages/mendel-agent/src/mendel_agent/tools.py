@@ -5,6 +5,7 @@ A tool is `comeni_ai.agent.tools.Tool`, defined once in its module (`read`, `cha
 agent and the MCP server run the same definitions through `run_guarded`.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from comeni_ai.agent.tools import Tool, ToolResult, Toolset, call, printable, spec_of
@@ -22,6 +23,8 @@ class ToolContext:
     session_id: str | None
     who: str
     expected_revision: int
+    call: Callable[[], str | None] = field(default=lambda: None, compare=False, repr=False)
+    """The model call that asked for the tool running now, when a model did (`Subject`)."""
     builds: dict = field(default_factory=dict, compare=False, repr=False)
     """The pipelines built in this context, by what each was built from (#551): one turn's
     `resolve`, `read_pipeline` and `read_step` build once per state of the decisions."""

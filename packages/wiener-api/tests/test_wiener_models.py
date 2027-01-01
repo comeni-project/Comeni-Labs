@@ -15,8 +15,11 @@ def test_the_tables_are_the_four_that_argued_for_themselves():
     # so each runner's last check is shown with it; argued on the model.
     # `runner` (keys and one source): a run names a place, and only a row can be held to it by a
     # foreign key; argued on the model.
+    # `source_check` (keys and one source): a source's check was a `source:` prefix in
+    # `runner_check`, one column for two kinds; argued on the model.
     assert tables == {"run", "run_event", "run_task", "run_artifact", "run_intent",
-                      "wiener_setting", "retention_sweep", "runner_check", "runner"}, (
+                      "wiener_setting", "retention_sweep", "runner_check", "runner",
+                      "source_check"}, (
         f"the tables moved: {sorted(tables)}. run_event is the record and run_task and run "
         "are projections of it with a rebuild path — a table that is neither needs an "
         "argument in docs/design/wiener.md §7.1 before it exists. NOTE: `run_message` is "

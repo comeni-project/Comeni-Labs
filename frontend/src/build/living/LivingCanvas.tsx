@@ -527,7 +527,7 @@ export function LivingCanvas({
             )}
             {count !== null && (
               <span data-testid="canvas-samples" className="ml-auto text-[13px] text-ink-2">
-                {count} samples, one task each
+                {count} samples, each run on its own
               </span>
             )}
           </div>

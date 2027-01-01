@@ -8,6 +8,7 @@ from fastapi import APIRouter, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
 
 from wiener_api import db, repository, sources
+from wiener_api.models import SourceCheck
 from wiener_api.runners.store import StoreError
 from wiener_api.settings import settings
 
@@ -45,7 +46,7 @@ def _source(name: str) -> sources.DataSource:
 
 def _checks() -> dict:
     with db.session_scope() as session:
-        return repository.runner_checks(session, settings.lab_id)
+        return repository.checks(session, settings.lab_id, SourceCheck)
 
 
 @router.get("", operation_id="listSources", summary="The cloud data sources Data can read")
@@ -54,8 +55,8 @@ def list_sources() -> SourcesPage:
     return SourcesPage(
         sources=[SourceView(name=s.name, label=s.label, kind=s.kind, kind_label=s.kind_label,
                             uri=s.uri_root,
-                            checked_at=checks.get(f"source:{s.name}", (None, []))[0],
-                            problems=checks.get(f"source:{s.name}", (None, []))[1])
+                            checked_at=checks.get(s.name, (None, []))[0],
+                            problems=checks.get(s.name, (None, []))[1])
                  for _, s in sorted(built.sources.items())],
         unusable=[SourceProblem(name=n, why=[p.what for p in ps])
                   for n, ps in sorted(built.problems.items())])
@@ -125,7 +126,7 @@ class Checked(BaseModel):
 def check_source(name: str) -> Checked:
     problems = [p.what for p in _source(name).check()]
     with db.session_scope() as session:
-        repository.record_check(session, settings.lab_id, f"source:{name}", datetime.now(UTC),
+        repository.record_check(session, settings.lab_id, SourceCheck, name, datetime.now(UTC),
                                 problems)
     return Checked(name=name, ok=not problems, problems=problems)
 

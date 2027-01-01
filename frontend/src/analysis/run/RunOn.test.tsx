@@ -44,11 +44,11 @@ function sheet(runners = [LOCAL, AWS, HPC, BROKEN], onRun = vi.fn()) {
 
 beforeEach(() => { localStorage.clear(); posted.mockClear(); });
 
-it("runs on this machine until another place is chosen, and nothing is copied there", () => {
+it("runs on this computer until another place is chosen, and nothing is copied there", () => {
   const onRun = sheet();
-  fireEvent.click(screen.getByRole("button", { name: "Run on this machine" }));
+  fireEvent.click(screen.getByRole("button", { name: "Run on this computer" }));
   expect(onRun).toHaveBeenCalled();
-  expect(screen.getByRole("heading", { name: "What happens on this machine" })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "What happens on this computer" })).toBeTruthy();
   expect(screen.queryByRole("note", { name: "What is copied" })).toBeNull();
 });
 
@@ -77,10 +77,10 @@ it("choosing a place renames the button, says what is copied where, and is remem
   expect(localStorage.getItem("comeni.runner.d1")).toBe("lab-hpc");
 });
 
-it("a remembered place that cannot be used now falls back to this machine", () => {
+it("a remembered place that cannot be used now falls back to this computer", () => {
   localStorage.setItem("comeni.runner.d1", "old-aws");
   sheet();
-  expect(screen.getByRole("button", { name: "Run on this machine" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Run on this computer" })).toBeTruthy();
 });
 
 it("a place that cannot read the analysis's cloud data is greyed out with why", async () => {
@@ -95,7 +95,7 @@ it("a place that cannot read the analysis's cloud data is greyed out with why", 
   expect(hpc).toHaveTextContent("Can't read this data: Lab HPC does not read cloud data yet");
 });
 
-it("on this machine, cloud files are said to be downloaded for the run through week-long links", async () => {
+it("on this computer, cloud files are said to be downloaded for the run through week-long links", async () => {
   const { post } = await import("../../wiener/api/client");
   vi.mocked(post).mockImplementation(async () => ({ destination: "", in_place: 0, files: 0, bytes: 0, downloads: 2, cannot: [] }) as never);
   render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>

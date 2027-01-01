@@ -316,9 +316,10 @@ def set_fact(
     heard=None,
     heard_seq=None,
     varies=False,
+    invocation=None,
 ):
     """`varies`: the person said it differs between samples (#466), which is recorded like a
-    value, with none."""
+    value, with none. `invocation`: the model call that set it, kept on its observation."""
     fact = FactDecision(
         subject=subject,
         value=value,
@@ -344,7 +345,7 @@ def set_fact(
                         acknowledge=True,
                     ).id
         observation = (
-            _observe(db, draft, fact, heard=heard, heard_seq=heard_seq)
+            _observe(db, draft, fact, heard=heard, heard_seq=heard_seq, invocation_id=invocation)
             if value is not None or varies else None
         )
         return _write(

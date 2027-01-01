@@ -79,7 +79,7 @@ export function Rail() {
 
       <div className="mt-auto pt-3 flex flex-col gap-1">
         <Jump mini={mini} />
-        <div role="group" aria-label="This machine"
+        <div role="group" aria-label="This computer"
              className={`flex items-center border-t border-line-soft pt-2 ${mini ? "flex-col gap-[2px]" : "gap-1"}`}>
           {toggle}
           <Link to={settings} aria-label="Settings" title="Settings"
@@ -98,7 +98,7 @@ export function Rail() {
                         hover:text-ink no-underline text-[15px] font-semibold">?</a>
           {!mini && (
             <span className="ml-auto flex items-center gap-[6px] text-[12px] text-ink-3 pr-2"
-                  title="Comeni reads files on this machine">
+                  title="Comeni reads files on this computer">
               <span className="w-[7px] h-[7px] rounded-full bg-done" aria-hidden="true" />Local
             </span>
           )}

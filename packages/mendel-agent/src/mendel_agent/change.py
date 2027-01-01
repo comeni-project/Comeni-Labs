@@ -76,7 +76,7 @@ class UndoArgs(BaseModel):
 
 
 def _apply(ctx: ToolContext, change: DecisionChange) -> TextView:
-    moved = changes.apply(ctx.draft_id, change, who=ctx.who)
+    moved = changes.apply(ctx.draft_id, change, who=ctx.who, invocation=ctx.call())
     said = changes.describe(change)
     return TextView(text=said if moved else f"nothing changed: {said}")
 

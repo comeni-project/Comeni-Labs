@@ -15,6 +15,20 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 ## [Unreleased]
 
+### wiener-api
+
+- **A check table per kind.** Cloud data sources' checks have their own table. A place's check
+  is held to its place by key, where before it shared a column with `source:<name>`.
+
+### mendel-agent
+
+- **An AI choice names the model call that made it.** A fact the builder sets and an item the
+  forge agent proposes keep the id of the model call that asked for them.
+
+### frontend
+
+- **The run page says this computer**, as Settings and Home do, and never a place's raw name.
+
 ## [0.1.6] - 2026-12-31
 
 Every link between records has a key the database holds, and each fact has one source.

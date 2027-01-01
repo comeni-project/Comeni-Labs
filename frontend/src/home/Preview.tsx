@@ -41,14 +41,18 @@ export function Preview({ row, run, places, kinds, download, onClose }: {
   // A name mid-sentence: this computer is not a proper name, the others are.
   const at = run && places.find((p) => p.name === run.runner);
   const place = run && (at?.here ? "this computer" : at?.label ?? run.runner);
-  const main = live ? { to: analysisAddress(d.id, "run", run!.id), words: "Watch the run" }
-    : run && phase?.tone === "done" ? { to: analysisAddress(d.id, "run", run.id), words: "Open results" }
-    : { to: analysisAddress(d.id), words: "Open" };
+  // A run waiting its turn has nothing to watch yet: it opens plainly, and only a moving run or
+  // finished results take the highlighted button.
+  const waiting = live && phase?.tone === "waiting";
+  const main = waiting ? { to: analysisAddress(d.id, "run", run!.id), words: "Open the run", plain: true }
+    : live ? { to: analysisAddress(d.id, "run", run!.id), words: "Watch the run", plain: false }
+    : run && phase?.tone === "done" ? { to: analysisAddress(d.id, "run", run.id), words: "Open results", plain: false }
+    : { to: analysisAddress(d.id), words: "Open", plain: false };
   const facts: [string, string][] = [
     ["Samples", dataLine(d)],
     ...(d.steps ? [["Steps", String(d.steps)] as [string, string]] : []),
-    ...(place ? [[live ? "Running on" : "Ran on", at?.label ?? place] as [string, string]] : []),
-    ...(run ? [[live ? "Started" : "Last run", ago(run.ended_at ?? run.submitted_at)] as [string, string]] : []),
+    ...(place ? [[waiting ? "Runs on" : live ? "Running on" : "Ran on", at?.label ?? place] as [string, string]] : []),
+    ...(run ? [[waiting ? "Sent" : live ? "Started" : "Last run", ago(run.ended_at ?? run.submitted_at)] as [string, string]] : []),
     ...(d.makes?.length ? [["Makes", d.makes.join(", ")] as [string, string]] : []),
   ];
   return (
@@ -73,8 +77,9 @@ export function Preview({ row, run, places, kinds, download, onClose }: {
         ))}
       </dl>
       <div className="mt-auto flex flex-wrap gap-2 pt-2">
-        <Link to={main.to} className="grow text-center px-4 py-[9px] rounded-button bg-action text-on-action shadow-raise text-[13px]
-                                      font-semibold no-underline focus-visible:shadow-[var(--ring)]">{main.words}</Link>
+        <Link to={main.to} className={`grow text-center px-4 py-[9px] rounded-button text-[13px] no-underline focus-visible:shadow-[var(--ring)]
+                                       ${main.plain ? "border border-line-2 text-ink hover:bg-hover"
+                                                    : "bg-action text-on-action shadow-raise font-semibold"}`}>{main.words}</Link>
         <Link to={analysisAddress(d.id, "build")}
               className="grow text-center px-4 py-[9px] rounded-button border border-line-2 text-[13px] text-ink no-underline
                          hover:bg-hover">Open in Build</Link>

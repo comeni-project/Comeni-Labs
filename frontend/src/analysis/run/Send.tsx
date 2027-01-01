@@ -260,7 +260,7 @@ export function Send({ draftId, kept }: { draftId: string; kept: boolean }) {
                   {" "}{wordsOf(kinds, previous.phase).toLowerCase()}
                   {previous.ended_at ? ` in ${spanOf(previous.submitted_at, previous.ended_at)}` : ""}.
                 </span>
-                <span className="text-[12px] text-ink-3">Finished tasks are reused where nothing changed.</span>
+                <span className="text-[12px] text-ink-3">Finished steps are reused where nothing changed.</span>
               </section>
             )}
           </div>

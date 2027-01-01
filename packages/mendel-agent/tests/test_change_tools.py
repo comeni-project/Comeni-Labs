@@ -96,11 +96,11 @@ def test_a_change_landing_between_the_check_and_the_write_is_refused(clean, monk
     ctx = _rnaseq()
     real = changes.apply
 
-    def raced(draft_id, change, *, who):
+    def raced(draft_id, change, *, who, invocation=None):
         with decisions.expecting(None):
             real(draft_id, DecisionChange(kind="parameter", subject="min_mqs", value=10),
                  who="ana")
-        return real(draft_id, change, who=who)
+        return real(draft_id, change, who=who, invocation=invocation)
 
     monkeypatch.setattr(change_tools.changes, "apply", raced)
     refused = call(ctx, "set_value", {"name": "min_mqs", "value": 20, "because": "stricter"})

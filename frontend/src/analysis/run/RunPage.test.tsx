@@ -29,7 +29,7 @@ it("run is disabled while bindings report missing, and each links to data", asyn
   expect(within(reads).getByText("no kept sample is fastq.reads")).toBeTruthy();
   expect(within(reads).getByRole("link", { name: "Open Samples" }).getAttribute("href")).toBe("/a/d1/data/samples");
   expect(within(checks).getByTestId("check-missing-1").querySelector("a")?.getAttribute("href")).toBe("/a/d1/data/references");
-  expect((screen.getByRole("button", { name: "Run on this machine" }) as HTMLButtonElement).disabled).toBe(true);
+  expect((screen.getByRole("button", { name: "Run on this computer" }) as HTMLButtonElement).disabled).toBe(true);
 });
 
 it("run is offered with the bindings' summary when nothing is missing", async () => {
@@ -38,7 +38,7 @@ it("run is offered with the bindings' summary when nothing is missing", async ()
   const inputs = await screen.findByTestId("check-inputs");
   expect(inputs.dataset.state).toBe("ok");
   expect(inputs.textContent).toContain("3 samples, 1 reference");
-  expect((screen.getByRole("button", { name: "Run on this machine" }) as HTMLButtonElement).disabled).toBe(false);
+  expect((screen.getByRole("button", { name: "Run on this computer" }) as HTMLButtonElement).disabled).toBe(false);
   expect(screen.queryByRole("textbox")).toBeNull();
 });
 
@@ -78,10 +78,10 @@ it("a run says where it ran, in its header and in the rail (issue 618)", async (
   expect(await within(rail).findByText(/Lab HPC · done/)).toBeTruthy();
 });
 
-it("a run on this machine says so and wears no runner chip", async () => {
+it("a run on this computer says so and wears no runner chip", async () => {
   stubRunServers({ runs: [RUN("r1", DIGEST, "2026-11-16T09:00:00Z")] });
   at("/a/d1/run/r1");
-  expect(await screen.findByText(/this machine/)).toBeTruthy();
+  expect(await screen.findByText(/this computer/)).toBeTruthy();
   expect(screen.queryByTestId("run-where")).toBeNull();
 });
 

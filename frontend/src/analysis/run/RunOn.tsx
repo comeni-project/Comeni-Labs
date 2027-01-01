@@ -11,7 +11,7 @@ export { type Runner, useChosenRunner, useRunners } from "./runners";
 /** What the place does with the data, in one line, as the menu and the panel say it. */
 function doesLine(runner: Runner, copies?: Copies): string {
   const fetched = copies?.downloads ? ` · downloads ${downloads(copies.downloads)}` : "";
-  if (!runner.remote) return `Steps run here · nothing leaves this machine${fetched}`;
+  if (!runner.remote) return `Steps run here · nothing leaves this computer${fetched}`;
   if (!copies) return "Counting what would be copied…";
   const copied = copies.files ? `copies ${copies.files} ${copies.files === 1 ? "file" : "files"} (${bytes(copies.bytes)})` : "copies nothing";
   const line = copies.in_place ? `Reads ${copies.in_place} in place, ${copied}` : copied.charAt(0).toUpperCase() + copied.slice(1);
@@ -47,7 +47,7 @@ export function RunOn({ runners, unusable, chosen, onChoose, onRun, disabled, se
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const place = runners.find((r) => r.name === chosen);
-  const label = !place || !place.remote ? "this machine" : place.label;
+  const label = !place || !place.remote ? "this computer" : place.label;
   const blocked = (useCopies(place, params).data?.cannot ?? []).length > 0;
   useEffect(() => {
     if (!open) return;
@@ -132,7 +132,7 @@ export function WhatHappens({ runner, params, machine }: {
   const head = runner.how_it_runs;
   const facts = local
     ? [machine ? `Every step runs here: ${machine.cpus} cores, ${bytes(machine.memory_free_gb * GiB)} free now.` : "Every step runs here.",
-       "Files on this machine are read where they are.",
+       "Files on this computer are read where they are.",
        ...(copies.data?.downloads ? [downloadsFact(copies.data.downloads)] : []),
        "Results go to this run's folder."]
     : [head,
@@ -141,7 +141,7 @@ export function WhatHappens({ runner, params, machine }: {
        "Results come back to this run's folder."];
   return (
     <section aria-label="What happens" className="bg-surface border border-line rounded-panel px-[18px] py-[14px] flex flex-col gap-[10px]">
-      <h2 className="m-0 text-[15.5px] font-semibold text-ink">What happens on {local ? "this machine" : runner.label}</h2>
+      <h2 className="m-0 text-[15.5px] font-semibold text-ink">What happens on {local ? "this computer" : runner.label}</h2>
       <ul className="m-0 pl-[18px] flex flex-col gap-[6px] text-[13px] leading-[1.5] text-ink">
         {facts.map((f) => <li key={f}>{f}</li>)}
       </ul>
