@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 
 import { analysisAddress } from "../app/address";
-import { lastOf, seriesQuery } from "../analysis/run/Overview";
+import { lastOf, seriesQuery } from "../analysis/run/usage";
 import { graphQuery } from "../analysis/run/useRuns";
 import { GiB, bytes, sizeParts, usedOf } from "../format";
 import { Spark } from "../ui/Spark";

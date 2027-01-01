@@ -11,6 +11,7 @@ import { overAsked, progressOf, retryWhy, samplesOf, type ProcessRow, type RunNo
 import { Measured } from "./Measured";
 import { RunCanvas } from "./RunCanvas";
 import { seconds } from "./units";
+import { seriesQuery } from "./usage";
 import { factsOf, nameOfSample, useRun, useRunData, useRunDrawing } from "./useRuns";
 import { GiB, bytes } from "../../format";
 
@@ -192,24 +193,6 @@ function ResultsSoFar({ runId, base, nodes, facts, samples, live }: {
 }
 
 /** *This machine · now*: what a run here has to work with. */
-type Curve = { name: string; unit: string; points: { at_ms: number; value: number }[] };
-type Series = { curves: Curve[]; from_ms: number; to_ms: number; open: boolean };
-
-/** **What a run reserved and used over its life**: one query for the run page and Home. */
-export function seriesQuery(runId: string, live: boolean) {
-  return {
-    queryKey: ["series", runId],
-    queryFn: () => fromWiener<Series>(`/api/runs/${runId}/series`),
-    refetchInterval: live ? 5_000 : (false as const),
-  };
-}
-
-/** The last value of a named curve, or 0. */
-export function lastOf(series: Series | undefined, name: string): number {
-  const pts = series?.curves?.find((c) => c.name === name)?.points ?? [];
-  return pts.length ? pts[pts.length - 1].value : 0;
-}
-
 /** **What the run uses** (#511), from what Wiener recorded over its life: cores and memory its
  *  tasks reserved, and how many ran at once — drawn over the run's time. While it runs, the card is
  *  *Now*, with the machine's free cores and memory beside it (counting every program on it); once
