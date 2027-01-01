@@ -9,6 +9,7 @@ import { useKinds } from "../kinds";
 import { modelName, primaryButton, providerOf, secondaryButton, type Connection, type Provider } from "./providers";
 import { listModels } from "./useAction";
 import { useWrite, type Entry, type Menu } from "./usePreferences";
+import { ProviderMark } from "./ProviderMark";
 
 /** Guided setup over the same sealed collection used by the settings API. */
 export function ModelConnections({ entry, menu }: { entry: Entry; menu?: Menu }) {
@@ -57,7 +58,7 @@ export function ModelConnections({ entry, menu }: { entry: Entry; menu?: Menu })
     <div className="flex flex-col gap-4">
       {!editing && found.map(({ provider, server }) => (
         <div key={provider.id} className="flex flex-wrap items-center gap-3 rounded-control border border-dashed border-line-2 px-4 py-3">
-          <span className="provider-monogram" aria-hidden>{provider.mark}</span>
+          <ProviderMark provider={provider} />
           <div className="flex-1 min-w-0">
             <p className="m-0 text-body text-ink">Found on this computer: {provider.label}</p>
             <p className="m-0 text-secondary text-ink-3">{server.endpoint} · {server.models.length} {server.models.length === 1 ? "model" : "models"}</p>
@@ -123,7 +124,7 @@ function ConnectionCard({ record, disabled, current, canMakeDefault, onMakeDefau
   return (
     <div className="connection-record">
       <div className="flex flex-wrap items-center gap-3">
-        <span className="provider-monogram" aria-hidden>{provider?.mark}</span>
+        <ProviderMark provider={provider} />
         <div className="flex-1 min-w-0">
           <div className="flex flex-wrap items-center gap-2"><strong className="text-body">{record.name}</strong>
             {record.locked && <Badge>Fixed at setup</Badge>}</div>

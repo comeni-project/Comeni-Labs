@@ -37,6 +37,8 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
   dropped folder or files and finds them in the data folders by name and size, so nothing is
   uploaded; *Open a pipeline file* takes one dropped `.yml`. Each says plainly what it was handed
   when it cannot use it, and a drag over the window shows where to let go.
+- **Model providers show their own logos** on their cards in Settings, from LobeHub's MIT-licensed
+  icon set; a server the lab runs keeps its letters.
 - **Download opens where it fits**, upward near the foot of the screen, and says in one sentence
   why samples or references cannot be included yet.
 - **Home's rows read as two lines**, and a queued run opens plainly instead of offering to watch.

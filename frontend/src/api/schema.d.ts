@@ -5750,6 +5750,8 @@ export interface components {
             detects: boolean;
             /** Custom */
             custom: boolean;
+            /** Logo */
+            logo: string | null;
         };
         /** PublishForgeProposal */
         PublishForgeProposal: {
