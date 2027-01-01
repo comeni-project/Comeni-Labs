@@ -99,3 +99,33 @@ it("the console of a remote run offers no shell, and says why", async () => {
   expect(await screen.findByTestId("no-shell")).toHaveTextContent("This run's steps run on Lab HPC");
   expect(screen.queryByLabelText("Shell in the run's folder")).toBeNull();
 });
+
+/** Wraps the run servers' stub so `/overview` answers with measured steps (usability part 2). */
+function withRows(rows: object[]) {
+  const inner = globalThis.fetch as unknown as (url: string, init?: RequestInit) => Promise<Response>;
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) =>
+    String(url).endsWith("/overview")
+      ? { ok: true, status: 200, json: async () => ({ rows, steps_declared: 2, steps_finished: 2 }) }
+      : inner(url, init)));
+}
+
+it("the overview gives the pipeline the page's width, and says the run published no files", async () => {
+  stubRunServers({ runs: [RUN("r1", DIGEST, "2026-11-16T09:00:00Z")] });
+  at("/a/d1/run/r1");
+  const pipeline = await screen.findByTestId("run-pipeline");
+  const panel = pipeline.closest("section")!;
+  expect(within(panel.parentElement!).queryByRole("list", { name: "Worth a look" })).toBeNull();
+  expect((await screen.findByTestId("run-results")).textContent).toBe("This run published no files.");
+});
+
+it("hovering a step on the run's canvas says how it went", async () => {
+  stubRunServers({ runs: [RUN("r1", DIGEST, "2026-11-16T09:00:00Z")] });
+  withRows([{ process: "STAR_ALIGN", tasks: 3, done: 3, memory_peak_bytes: 2.1 * 2 ** 30, memory_asked_bytes: 4 * 2 ** 30,
+              realtime_ms: 195_000, cpus_asked: 2, cpu_used_pct: 45.5 }]);
+  at("/a/d1/run/r1");
+  const pipeline = await screen.findByTestId("run-pipeline");
+  (await within(pipeline).findByTestId("living-node-star_align", {}, { timeout: 3000 })).focus();
+  const card = await screen.findByTestId("hover-star_align", {}, { timeout: 3000 });
+  expect(card.textContent).toContain("2.1 GB of 4.0 GB asked");
+  expect(card.textContent).toContain("Click to open in Steps");
+});

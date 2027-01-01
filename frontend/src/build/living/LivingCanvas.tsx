@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 
 import type { components } from "../../api/schema";
 import type { DraftEdge, DraftGraph, PortView, Step } from "../../api/types";
@@ -83,6 +83,7 @@ export function LivingCanvas({
   onConnected,
   progress,
   animateProgress = false,
+  howItWent,
   fitOnOpen = false,
   fitTo = null,
   given = {},
@@ -131,6 +132,8 @@ export function LivingCanvas({
   progress?: Record<string, StepProgress>;
   /** Animate actual running tasks only while their run is live. */
   animateProgress?: boolean;
+  /** **On Run**: how each step went, added under its hover card (time, memory, cores). */
+  howItWent?: Record<string, ReactNode>;
   /** Fit the drawing to the frame when it first has steps (Run's panels, which open small). */
   fitOnOpen?: boolean;
   /** **These steps fitted in view** whenever they change (Outputs: a file's whole way through the
@@ -795,7 +798,7 @@ export function LivingCanvas({
       })}
       {hovered && at[hovered] && steps[hovered] && hovered !== beside?.node && (
         <HoverCard step={steps[hovered]} at={{ x: at[hovered].x + widthOf(hovered) + 14, y: at[hovered].y }}
-                   samples={samples} measuring={measuring(hovered)} typeName={typeName} />
+                   samples={samples} measuring={measuring(hovered)} typeName={typeName} went={howItWent?.[hovered]} />
       )}
       {picking && editable && (
         <Picker port={picking.port} node={picking.node} at={picking.at}
@@ -817,8 +820,9 @@ export function LivingCanvas({
 
 /** **A step's details on hover** (#511): the tool and version, how often it runs, and what goes in
  *  and comes out, by type — what the card leaves out to stay small. */
-function HoverCard({ step, at, samples, measuring, typeName }: {
+function HoverCard({ step, at, samples, measuring, typeName, went }: {
   step: Step; at: Point; samples?: number; measuring: boolean; typeName: (id: string) => string;
+  went?: ReactNode;
 }) {
   const [tool, version] = step.contract_id.split("@");
   const ins = step.ports.filter((p) => p.side === "in");
@@ -850,6 +854,7 @@ function HoverCard({ step, at, samples, measuring, typeName }: {
           ))}
         </span>
       )}
+      {went}
     </div>
   );
 }
