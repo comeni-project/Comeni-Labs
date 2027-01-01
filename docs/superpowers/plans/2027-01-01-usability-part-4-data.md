@@ -38,36 +38,47 @@ area reuses `useDropZone` and `POST /api/data/locate` (as New analysis does).
 
 ### Task 1: A tick box on every folder that leads to files; no filler
 
-- [ ] **Step 1: Failing tests** (Start.test): a root folder with no files of its own and two
+- [x] **Step 1: Failing tests** (Start.test): a root folder with no files of its own and two
   subfolders has a checkbox `Use data and the folders in it`; ticking it ticks `reads` and
   `reference` (their checkboxes checked, the footer says `2 folders`); the Folders panel says
   `in /d` for a single root; the footer with nothing ticked says `Nothing ticked yet`; there is no
   panel `Elsewhere`; DataPage while picking shows no sentence under the title.
-- [ ] **Step 2: Run; expect FAIL.** `cd frontend && npx vitest run src/analysis/data`
-- [ ] **Step 3: Implement.** The parent box lists the folder (`tree(path)`) and flips every child
+- [x] **Step 2: Run; expect FAIL.** `cd frontend && npx vitest run src/analysis/data`
+- [x] **Step 3: Implement.** The parent box lists the folder (`tree(path)`) and flips every child
   with files: checked when all are chosen, mixed (`aria-checked="mixed"`) when some.
-- [ ] **Step 4: Run; expect PASS.**
-- [ ] **Step 5: Commit** `feat(data): every folder that leads to files can be ticked`
+- [x] **Step 4: Run; expect PASS.**
+- [x] **Step 5: Commit** `feat(data): every folder that leads to files can be ticked`
 
 ### Task 2: Drop a folder to tick it where it lies
 
-- [ ] **Step 1: Failing tests:** dropping (a `drop` event with a `dataTransfer` the test builds) a
+- [x] **Step 1: Failing tests:** dropping (a `drop` event with a `dataTransfer` the test builds) a
   folder `reads` that locate finds at `/d/reads` ticks it; one found nowhere says
   `reads is not in the data folder.`; one found in two places lists both with a button each;
   dragging over the area gives it `data-over="true"` and the words `Let go to tick where it is`.
-- [ ] **Step 2: Run; expect FAIL.**
-- [ ] **Step 3: Implement** with `useDropZone` and `post("/data/locate", { items })`.
-- [ ] **Step 4: Run; expect PASS.**
-- [ ] **Step 5: Commit** `feat(data): drop a folder to tick it where it lies`
+- [x] **Step 2: Run; expect FAIL.**
+- [x] **Step 3: Implement** with `useDropZone` and `post("/data/locate", { items })`.
+- [x] **Step 4: Run; expect PASS.**
+- [x] **Step 5: Commit** `feat(data): drop a folder to tick it where it lies`
 
 ### Task 3: Data types, searchable
 
-- [ ] **Step 1: Failing tests:** a panel `Data types` with a search box; with more than six types,
+- [x] **Step 1: Failing tests:** a panel `Data types` with a search box; with more than six types,
   six show and `n more, narrow the search`; typing `.gtf` leaves the annotation type; a search with
   no match says `No type matches`; the panel `What Comeni reads` is gone.
-- [ ] **Step 2: Run; expect FAIL.**
-- [ ] **Step 3: Implement** from `/data/readers` (name, extensions, measures) and
+- [x] **Step 2: Run; expect FAIL.**
+- [x] **Step 3: Implement** from `/data/readers` (name, extensions, measures) and
   `/data/reference-types`, one list, searched over name, id and extensions.
-- [ ] **Step 4: Run; expect PASS**; frontend suite and types.
-- [ ] **Step 5: Browser check** of Data (picking) at 1440×900 against row 06.
-- [ ] **Step 6: Commit** `feat(data): data types as a search`
+- [x] **Step 4: Run; expect PASS**; frontend suite and types.
+- [x] **Step 5: Browser check** of Data (picking) at 1440×900 against row 06.
+- [x] **Step 6: Commit** `feat(data): data types as a search`
+
+## Done (2027-01-01)
+
+Commits `198eddae..` on `feat/usability-redesign`. Frontend 913 tests green, types clean, lint adds no
+finding; browser check of row 06 (the dev data folder is empty, so the layout, drop area and types
+were checked; ticking is covered by tests).
+Deviations: folder size and modified are not shown (rulings above); `cannotFind` is exported from
+`home/useStartFromData.ts` so the drop area says the same sentence as New analysis.
+Found: the Vite dev server kept a stale `GuideLayer.tsx` after an edit (a tooling hiccup, not code);
+touching the file reloaded it. Deferred: the green "Used by this pipeline" strip shows zeros before
+anything is read (it should be neutral then).
