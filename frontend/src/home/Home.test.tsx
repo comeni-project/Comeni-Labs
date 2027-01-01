@@ -139,7 +139,7 @@ describe("Welcome (issue 702, board WelcomeC)", () => {
   it("without a model it says so, links to Settings, and a folder still starts", async () => {
     at({ drafts: [], runs: [], model: false });
     const setUp = await screen.findByRole("link", { name: "set one up" });
-    expect(setUp.getAttribute("href")).toBe("/settings#models");
+    expect(setUp.getAttribute("href")).toMatch(/^\/settings\?guide=set-up-a-model&from=%2F.*#models$/);
     fireEvent.change(box(), { target: { value: "Which genes change?" } });
     expect(start().disabled).toBe(true);
     expect((screen.getByRole("button", { name: /Data folder/ }) as HTMLButtonElement).disabled).toBe(false);
@@ -178,7 +178,7 @@ describe("Home (mix H)", () => {
     at();
     const strip = await screen.findByRole("group", { name: "Places to run" });
     const here = await within(strip).findByRole("button", { name: /This computer/ });
-    expect(here.textContent).toContain("1 run");
+    expect(here.textContent).toContain("1 running");
     fireEvent.click(here);
     const card = await screen.findByRole("dialog", { name: "This computer" });
     expect(await within(card).findByText("10 of 12 cores")).toBeTruthy();
@@ -240,7 +240,7 @@ describe("Home (mix H)", () => {
     expect(within(bar).queryByRole("button", { name: /Add a folder/ })).toBeNull();
     // Without a model the bar says so, and its button is to set one up: no link line under it.
     const setUp = await within(bar).findByRole("link", { name: "Set up a model" });
-    expect(setUp.getAttribute("href")).toBe("/settings#models");
+    expect(setUp.getAttribute("href")).toMatch(/^\/settings\?guide=set-up-a-model&from=%2F.*#models$/);
     expect(within(bar).queryByRole("button", { name: "Start" })).toBeNull();
   });
 
@@ -367,7 +367,7 @@ describe("Home's queue", () => {
     at({ runs: [{ ...RUNNING, phase: "queued" }] });
     fireEvent.click(await screen.findByRole("button", { name: /This computer/ }));
     const card = await screen.findByRole("dialog", { name: "This computer" });
-    expect(within(card).getByText("Next in the queue")).toBeTruthy();
+    expect(within(card).getByText("Next to start")).toBeTruthy();
   });
 });
 
@@ -381,4 +381,47 @@ describe("Home's runs", () => {
     expect(within(card).getByText("A tool test")).toBeTruthy();
     expect(document.body.textContent).not.toContain("nf-core/quast");
   });
+});
+
+it("opening a running analysis opens its live run", async () => {
+  const router = at();
+  const liver = await screen.findByRole("button", { name: "Liver RNA-seq counts" });
+  fireEvent.click(liver);
+  // Once the run is known (the preview offers to watch it), opening the row goes to it.
+  await screen.findByRole("link", { name: "Watch the run" });
+  fireEvent.doubleClick(liver);
+  await waitFor(() => expect(router.state.location.pathname).toBe("/a/aaaa1111/run/cccc3333"));
+});
+
+it("hovering a running analysis's bar shows its steps done, running and to come", async () => {
+  at();
+  const liver = await screen.findByRole("button", { name: "Liver RNA-seq counts" });
+  const bar = await within(liver.closest("li")!).findByRole("img", { name: /steps done/ });
+  fireEvent.mouseEnter(bar.parentElement!);
+  const card = await screen.findByRole("tooltip");
+  expect(card.textContent).toMatch(/1\s*done/);
+  expect(card.textContent).toMatch(/1\s*running/);
+  expect(card.textContent).toMatch(/2\s*to come/);
+});
+
+it("hovering a queued analysis's bar shows its place's queue, this one marked", async () => {
+  const waiting = { ...RUNNING, id: "q1", phase: "queued", submitted_at: "2026-11-16T10:00:00Z" };
+  at({ runs: [waiting] });
+  const liver = await screen.findByRole("button", { name: "Liver RNA-seq counts" });
+  const li = liver.closest("li")!;
+  const bar = await within(li).findByRole("img", { name: /queued|waiting|queue/i });
+  fireEvent.mouseEnter(bar.parentElement!);
+  const card = await screen.findByRole("tooltip");
+  expect(card.textContent).toContain("queue");
+  expect(within(card).getByText("Liver RNA-seq counts").closest("[data-current]")).toBeTruthy();
+});
+
+it("a queued analysis says where and what is ahead; Running and Queued are counted apart", async () => {
+  const going = { ...RUNNING, id: "g1" };
+  const waiting = { ...RUNNING, id: "q1", phase: "queued", analysis: "bbbb2222", submitted_at: "2026-11-16T10:00:00Z" };
+  at({ runs: [going, waiting] });
+  const isolates = await screen.findByRole("button", { name: "E. coli isolate assembly QC" });
+  expect(await within(isolates.closest("li")!).findByRole("img", { name: "Queued · Next to start" })).toBeTruthy();
+  expect((await screen.findByRole("button", { name: /^Running/ })).textContent).toContain("1");
+  expect(screen.getByRole("button", { name: /^Queued/ }).textContent).toContain("1");
 });

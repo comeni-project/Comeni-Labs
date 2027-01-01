@@ -8,7 +8,7 @@ import { Assistant } from "./Assistant";
 
 const configured = { value: true };
 vi.mock("../home/useAiConfigured", () => ({
-  useAiConfigured: () => ({ pending: false, configured: configured.value }),
+  useAiConfigured: () => ({ pending: false, configured: configured.value, none: !configured.value }),
 }));
 vi.mock("../api/client", () => ({
   post: vi.fn(async () => ({ session_id: "s1" })),
@@ -53,11 +53,10 @@ it("drawer opens over the page and keeps page state", async () => {
   expect(screen.getByRole("button", { name: "count 1" })).toBeTruthy();
 });
 
-it("without a model the drawer says so and links to settings", () => {
+it("without a model the button is a door to the guide, not an empty drawer", () => {
   configured.value = false;
   page();
-  fireEvent.click(screen.getByRole("button", { name: "Assistant" }));
-  expect(screen.getByText("Needs a model")).toBeTruthy();
-  expect(screen.getByRole("link", { name: /Connect a model/ }).getAttribute("href")).toBe("/settings#models");
-  expect(screen.queryByRole("textbox", { name: "Message" })).toBeNull();
+  const door = screen.getByRole("link", { name: /Assistant · needs a model/ });
+  expect(door.getAttribute("href")).toMatch(/^\/settings\?guide=set-up-a-model&from=%2Fa%2Fd1%2Fdata/);
+  expect(screen.queryByRole("button", { name: "Assistant" })).toBeNull();
 });

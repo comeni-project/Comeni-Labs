@@ -171,6 +171,8 @@ def test_the_graph_is_the_pipelines_own_layout(client, session):
     # effect somebody has to discover.
     assert by_id["trimgalore"]["x"] < by_id["star_align"]["x"] < by_id["samtools_sort"]["x"]
     assert graph["width"] > 0 and graph["height"] > 0
+    # Each node names its step's tool, so Home can say it as the canvas does (usability part 7).
+    assert by_id["star_align"]["contract_id"].startswith("nf-core/star/align@")
 
 
 def test_a_graph_for_a_run_that_has_done_nothing_still_draws_every_step(client):

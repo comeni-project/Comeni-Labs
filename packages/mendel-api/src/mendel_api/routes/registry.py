@@ -10,7 +10,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from mendel_api.refusals import REFUSES
-from mendel_api.services import module_page, registry_choices
+from mendel_api.services import module_page, registry_choices, registry_releases
 from mendel_api.services.lookup import TypeCard
 from mendel_api.services.lookup import type_ as lookup_type
 from mendel_api.services.module_page import ModulePage
@@ -89,3 +89,10 @@ def read_tool(contract_id: str) -> ModulePage:
         raise HTTPException(
             status_code=404, detail=coded("MF0504", f"no tool {contract_id!r} in the registry")
         ) from None
+
+
+@router.get("/versions", operation_id="readRegistryVersions",
+            summary="The registry's published versions, which is in use, and what changed")
+def read_versions() -> registry_releases.VersionsPage:
+    """For everyone, the forge on or off: read from what the last check found (usability part 6)."""
+    return registry_releases.versions()

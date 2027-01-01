@@ -54,6 +54,9 @@ class FollowStatus(BaseModel):
     """Releases that failed to fetch or load, by tag, and why."""
     signature: str | None = None
     """What the release in use showed (#661): `verified`, `unsigned`, or `untrusted: <why>`."""
+    published: list[Release] = []
+    """What was published at the last check, newest first, with its notes: Versions reads it here,
+    so a look at the page never asks GitHub."""
 
 
 def _wanted() -> str:
@@ -210,7 +213,7 @@ def follow() -> str | None:
     using = _using()
     signature = (_root() / using / SIGNATURE) if using else None
     _write_status(FollowStatus(using=using, wanted=wanted, checked_at=datetime.now(UTC),
-                               problem=problem, refused=refused,
+                               problem=problem, refused=refused, published=published,
                                signature=signature.read_text().strip()
                                if signature and signature.is_file() else None))
     return _using()
@@ -270,3 +273,44 @@ def offers() -> list[Offer]:
         return [Offer(label="Stop updating", value=found.using)]
     return [Offer(label="Update again", value=LATEST)]
 
+
+
+class Version(BaseModel):
+    tag: str
+    published_at: datetime | None = None
+    notes: str = ""
+    in_use: bool = False
+    signature: str | None = None
+    """What its signature showed once fetched (`verified`, `unsigned`, `untrusted: …`); none
+    before."""
+    compare_url: str | None = None
+    """Its changes on GitHub against the release before it; none for the oldest listed."""
+
+
+class VersionsPage(BaseModel):
+    using: str | None = None
+    wanted: str = LATEST
+    checked_at: datetime | None = None
+    problem: str | None = None
+    releases: list[Version] = []
+
+
+def versions() -> VersionsPage:
+    """**Versions, for everyone** (usability part 6): what the last check found published, with
+    its notes, which is in use and what its signature showed. Read from the status the check
+    wrote, never from GitHub."""
+    found = status()
+    tags = [r.tag for r in found.published]
+
+    def signature(tag: str) -> str | None:
+        said = _root() / tag / SIGNATURE if settings.registries_root else None
+        return said.read_text().strip() if said and said.is_file() else None
+
+    repo = f"https://github.com/{settings.registry_repo}"
+    return VersionsPage(
+        using=found.using, wanted=found.wanted, checked_at=found.checked_at, problem=found.problem,
+        releases=[Version(tag=r.tag, published_at=r.published_at, notes=r.notes,
+                          in_use=r.tag == found.using, signature=signature(r.tag),
+                          compare_url=(f"{repo}/compare/{tags[i + 1]}...{r.tag}"
+                                       if i + 1 < len(tags) else None))
+                  for i, r in enumerate(found.published)])

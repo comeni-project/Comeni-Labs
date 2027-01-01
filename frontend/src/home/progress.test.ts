@@ -21,6 +21,13 @@ const node = (process: string, done: number, total: number, running = 0, failed 
   ({ id: process, process, done, total, running, failed, attempts: done + running + failed });
 
 describe("where an analysis stands", () => {
+  it("a running step is named by its tool, as the canvas names it", () => {
+    const nodes = [node("TRIMGALORE", 2, 2), { ...node("SAMTOOLS_FAIDX", 0, 1, 1), contract_id: "nf-core/samtools/faidx@1.24" }];
+    expect(standing(draft({ steps: 2 }), run("running"), nodes, kinds).words).toBe("samtools faidx · 1 of 2 steps done");
+    const failed = [{ ...node("STAR_ALIGN", 0, 1, 0, 1), contract_id: "nf-core/star/align@2.7.11b" }];
+    expect(standing(draft({ steps: 1 }), run("failed"), failed, kinds).words).toBe("Failed at star align · 0 of 1 step done");
+  });
+
   it("a finished run is done, every step", () => {
     expect(standing(draft({ steps: 5 }), run("succeeded"), undefined, kinds))
       .toEqual({ parts: { done: 5, now: 0, ask: 0, failed: 0, todo: 0 }, words: "Done · 5 steps" });

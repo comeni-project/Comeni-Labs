@@ -39,3 +39,13 @@ it("a missing input stops the send before anything reaches wiener", async () => 
   await act(async () => { await result.current.send().catch(() => null); });
   expect(posted.mock.calls.some(([url]) => String(url).includes("/api/"))).toBe(false);
 });
+
+it("a pipeline that cannot be kept stops loading and says why", async () => {
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) =>
+    init?.method === "POST" && String(url).endsWith("/keep")
+      ? { ok: false, status: 422, json: async () => ({ detail: "nothing is built yet" }) }
+      : { ok: true, status: 200, json: async () => ({}) }));
+  const { result } = renderHook(() => useSend("d1", { keep: true }), { wrapper });
+  await waitFor(() => expect(result.current.loading).toBe(false));
+  expect(result.current.error).toMatch(/nothing is built yet/);
+});

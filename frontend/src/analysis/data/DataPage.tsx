@@ -46,9 +46,7 @@ export function DataPage() {
         <header className="flex flex-wrap items-end gap-[14px]">
           <div className="flex flex-col gap-1 min-w-0">
             <h1 className="m-0 text-[22px] font-semibold tracking-[-.015em] text-ink">{sub ? TITLES[sub] : "Data"}</h1>
-            {picking ? (
-              <span className="text-[13.5px] text-ink-2">Pick the folders that hold this analysis's data. Files are read where they are, never copied.</span>
-            ) : data.data && <Summary data={data.data} />}
+            {!picking && data.data && <Summary data={data.data} />}
           </div>
           {!picking && folders.length > 0 && data.data?.scan.state !== "scanning" && (
             <span className="ml-auto flex items-center gap-2 text-[12.5px] text-ink-3">

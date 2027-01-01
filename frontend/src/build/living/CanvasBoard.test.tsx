@@ -102,7 +102,7 @@ describe("an input on the canvas", () => {
   it("says what it is and what answers it: how many samples, or the file Data gave", () => {
     collect();
     const reads = screen.getByTestId("living-source-reads");
-    expect(reads).toHaveTextContent("12 samples");
+    expect(reads).toHaveTextContent("12 described");
     expect(reads.getAttribute("title")).toContain("params.reads");
     expect(screen.getByTestId("living-source-reference")).toHaveTextContent("not given yet");
   });
@@ -118,7 +118,7 @@ describe("the canvas frame", () => {
   it("captions the pipeline's size and how many samples it runs over", () => {
     collect();
     expect(screen.getByTestId("canvas-caption")).toHaveTextContent(/steps · \d+ inputs/);
-    expect(screen.getByTestId("canvas-samples")).toHaveTextContent("12 samples, each run on its own");
+    expect(screen.getByTestId("canvas-samples")).toHaveTextContent("12 samples described, none chosen yet");
   });
 
   it("has Fit and a legend of what the colours mean", () => {

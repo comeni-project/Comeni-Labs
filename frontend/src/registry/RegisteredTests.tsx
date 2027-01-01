@@ -5,6 +5,7 @@ import { get, post } from "../api/client";
 import type { components } from "../api/schema";
 import { get as fromRunner, post as toRunner, upload } from "../wiener/api/client";
 import { hasEnded, phaseOf, useWienerKinds } from "../wiener/kinds";
+import { ForgeOnly } from "../forge/useForgeOn";
 
 type Test = components["schemas"]["ModulePage"]["tests"][number];
 type Case = { name: string; fingerprint: string; run_name: string };
@@ -60,7 +61,11 @@ export function RegisteredTests({ toolId, tests }: { toolId: string; tests: Test
   const unavailable = cases.isPending || cases.isError || runs.isPending || runs.isError;
   const live = (test: Case) => runs.data?.some((run) => run.test === test.fingerprint && !hasEnded(kinds, run.phase));
   const button = "px-3 py-2 rounded-control border border-line-2 bg-surface text-[12px] font-semibold text-ink cursor-pointer hover:bg-hover disabled:opacity-50 disabled:cursor-not-allowed";
-  if (!tests.length) return <p className="m-0 text-[12.5px] text-ink-2">No registered tests for this version. Draft the tool again in the Forge to add them.</p>;
+  if (!tests.length) return (
+    <p className="m-0 text-[12.5px] text-ink-2">
+      No registered tests for this version.<ForgeOnly> Draft the tool again in the Forge to add them.</ForgeOnly>
+    </p>
+  );
   return <div className="flex flex-col gap-3">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <span className="text-[12px] text-ink-3">Public test data · runs in the background · checks expected outputs</span>

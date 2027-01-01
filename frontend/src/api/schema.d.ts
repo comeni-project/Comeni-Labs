@@ -162,6 +162,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/registry/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The registry's published versions, which is in use, and what changed
+         * @description For everyone, the forge on or off: read from what the last check found (usability part 6).
+         */
+        get: operations["readRegistryVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/kinds": {
         parameters: {
             query?: never;
@@ -7219,6 +7239,46 @@ export interface components {
              */
             findings: components["schemas"]["Finding"][];
         };
+        /** Version */
+        Version: {
+            /** Tag */
+            tag: string;
+            /** Published At */
+            published_at?: string | null;
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+            /**
+             * In Use
+             * @default false
+             */
+            in_use: boolean;
+            /** Signature */
+            signature?: string | null;
+            /** Compare Url */
+            compare_url?: string | null;
+        };
+        /** VersionsPage */
+        VersionsPage: {
+            /** Using */
+            using?: string | null;
+            /**
+             * Wanted
+             * @default latest
+             */
+            wanted: string;
+            /** Checked At */
+            checked_at?: string | null;
+            /** Problem */
+            problem?: string | null;
+            /**
+             * Releases
+             * @default []
+             */
+            releases: components["schemas"]["Version"][];
+        };
         /**
          * Where
          * @description Persistence boundary for a setting; browser values never reach the server.
@@ -7432,6 +7492,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    readRegistryVersions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionsPage"];
                 };
             };
         };

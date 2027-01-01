@@ -4,13 +4,16 @@ import { useState, type ReactNode } from "react";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { RegistryTabs } from "../../registry/RegistryTabs";
 import { AnalysisSlot } from "./AnalysisSlot";
 import { Rail } from "./Rail";
 import { RailControls, RailProvider, RailSlot } from "./RailContext";
 
+const forge = vi.hoisted(() => ({ on: true }));
+
 vi.mock("../../api/client", () => ({
   get: vi.fn(async (path: string) =>
-    path === "/health/forge" ? { on: true }
+    path === "/health/forge" ? { on: forge.on }
       : path.startsWith("/pipeline/drafts/")
         ? { id: "d1", name: "Liver RNA-seq counts" }
         : { drafts: [{ id: "d1", name: "Liver RNA-seq counts" }] }),
@@ -138,4 +141,20 @@ it("keeps the page's controls mounted while the rail is collapsed", () => {
   fireEvent.click(within(rail()).getByRole("button", { name: "Collapse sidebar" }));
   fireEvent.click(within(rail()).getByRole("button", { name: "Expand sidebar" }));
   expect(within(rail()).getByRole("button", { name: "count 1" })).toBeTruthy();
+});
+
+it("with the forge off, Registry has no Releases page", async () => {
+  forge.on = false;
+  at("/registry", <RegistryTabs />);
+  const pages = await screen.findByRole("list", { name: "Registry pages" });
+  await new Promise((r) => setTimeout(r, 20));
+  expect(within(pages).getAllByRole("link").map((a) => a.getAttribute("aria-label"))).toEqual(["Tools", "Vocabulary", "Measurers", "Versions"]);
+  forge.on = true;
+});
+
+it("with the forge on, Registry lists its Releases page", async () => {
+  at("/registry", <RegistryTabs />);
+  const pages = await screen.findByRole("list", { name: "Registry pages" });
+  await waitFor(() => expect(within(pages).getAllByRole("link").map((a) => a.getAttribute("aria-label")))
+    .toEqual(["Tools", "Vocabulary", "Measurers", "Versions", "Releases"]));
 });

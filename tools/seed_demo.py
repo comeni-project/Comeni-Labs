@@ -119,10 +119,10 @@ def existing_draft(api: Api, name: str) -> str | None:
     return None
 
 
-def steps_of(api: Api, draft_id: str) -> list[dict[str, Any]]:
-    """The kept pipeline's steps, as its file has them (`id`, `process`)."""
+def pipeline_of(api: Api, draft_id: str) -> dict[str, Any]:
+    """The kept pipeline as its file has it: its `steps` and `channels`."""
     artifact = api.request("GET", f"/pipeline/drafts/{draft_id}/artifact")
-    return yaml.safe_load(artifact["text"]).get("steps") or []
+    return yaml.safe_load(artifact["text"]) or {}
 
 
 def bundle_of(draft_id: str) -> bytes:
@@ -137,70 +137,131 @@ def bundle_of(draft_id: str) -> bytes:
     return buffer.getvalue()
 
 
+DEMO_SAMPLES = ("sample_01", "sample_02", "sample_03")
+
+
+def per_sample_steps(steps: list[dict[str, Any]], channels: list[dict[str, Any]]) -> set[str]:
+    """The steps that run once per sample: those reading a sample-grain channel, or a per-sample
+    step's output without gathering it."""
+    sample_channels = {c["name"] for c in channels if c.get("grain") == "sample"}
+    found: set[str] = set()
+    for step in steps:  # a pipeline's steps come in the order they run
+        for port in step.get("inputs") or []:
+            source = (port.get("source") or "").split(".")[0]
+            if (port.get("channel") in sample_channels
+                    or (source in found and not port.get("gather"))):
+                found.add(step["id"])
+    return found
+
+
+def _after(step: dict[str, Any]) -> set[str]:
+    """The steps this one reads from."""
+    return {(port.get("source") or "").split(".")[0]
+            for port in step.get("inputs") or [] if port.get("source")}
+
+
+def _schedule(tasks: list[dict[str, Any]], steps: list[dict[str, Any]], cores: int,
+              memory: int, fail_at: int | None, clock: int) -> None:
+    """Give each task a `start` and `end`, as a place with `cores` and `memory` runs them: a task
+    starts once the steps it reads from are done and there is room for it. A failed task's
+    dependents never start."""
+    after = {s["id"]: _after(s) for s in steps}
+    pending, running, failed = list(tasks), [], set()
+    while pending or running:
+        done = {t["step"] for t in tasks} - {t["step"] for t in pending + running}
+        pending = [t for t in pending if not after[t["step"]] & failed]
+        for t in [t for t in pending if after[t["step"]] <= done]:
+            if (sum(r["cpus"] for r in running) + t["cpus"] <= cores
+                    and sum(r["memory"] for r in running) + t["memory"] <= memory):
+                t["start"], t["end"] = clock, clock + t["ms"]
+                running.append(t)
+                pending.remove(t)
+        if not running:
+            return
+        first = min(running, key=lambda r: r["end"])
+        clock = first["end"]
+        running.remove(first)
+        if first["n"] == fail_at:
+            failed.add(first["step"])
+
+
+def _trace(t: dict[str, Any], run_number: int, failed: bool) -> dict[str, Any]:
+    """A finished task as Nextflow's trace reports it; its peak memory under what it asked."""
+    n = t["n"]
+    return {
+        "task_id": n, "process": t["process"], "name": f"{t['process']} ({t['tag'] or 'demo'})",
+        "status": "FAILED" if failed else "COMPLETED", "exit": 1 if failed else 0, "attempt": 1,
+        "submit_ms": t["start"] - 12_000, "start_ms": t["start"], "complete_ms": t["end"],
+        "duration_ms": t["end"] - t["start"] + 12_000, "realtime_ms": t["end"] - t["start"],
+        "cpus": t["cpus"], "memory_bytes": t["memory"],
+        "peak_rss_bytes": int(t["memory"] * (0.3 + ((n * 13) % 50) / 100)),
+        "pct_cpu": 42.5 + ((n * 19 + run_number * 11) % 53),
+        "read_bytes": (40 + n * 35) * 1024**2, "write_bytes": (18 + n * 21) * 1024**2,
+        "hash": f"demo/{n:06x}", "tag": t["tag"],
+    }
+
+
 def demo_runs(draft_id: str, artifact_id: str, steps: list[dict[str, Any]],
-              running: bool = False) -> dict[str, Any]:
+              channels: list[dict[str, Any]] | None = None, running: bool = False,
+              samples: tuple[str, ...] = DEMO_SAMPLES, cores: int = 20,
+              memory_gb: int = 32) -> dict[str, Any]:
     """The demo runs as their events, in the shape `wiener_api.demo.DemoRuns` reads: four
-    finished runs (the last failed), or one still going. Wiener folds the events into the runs'
-    state, as it does a real run's; nothing here says a phase or a task's status directly.
+    finished runs (the last failed), or one still going. **Whole runs**: every step runs, once per
+    sample where it reads per sample, each starting when the steps it reads from are done and the
+    place has the cores and memory for it (a list scheduler). Wiener folds the events into the
+    runs' state, as it does a real run's; nothing here says a phase or a task's status directly.
 
     The running one has no Nextflow behind it, so after half an hour of silence the worker
     gives up on it and it reads *lost*, which is the truth about it."""
     now = datetime.now(UTC).replace(microsecond=0)
+    # A step with no id is named by its process, so its dependents and tasks can refer to it.
+    steps = [{**step, "id": step.get("id") or step.get("process", "STEP").lower()}
+             for step in steps]
+    per_sample = per_sample_steps(steps, channels or [])
     runs = []
     specs = ((5, False),) if running else tuple(enumerate((False, False, False, True), start=1))
     for run_number, failed in specs:
         run_id = hashlib.sha256(f"comeni-demo:{draft_id}:{run_number}".encode()).hexdigest()[:32]
-        started = (now - timedelta(minutes=3) if running
+        started = (now - timedelta(minutes=9) if running
                    else now - timedelta(days=run_number - 1, hours=run_number))
         base_ms = int(started.timestamp() * 1000)
-        task_total = 21 if running else (2, 5, 8, 5)[run_number - 1]
-        stage_indices = [min((task_id - 1) * len(steps) // task_total, len(steps) - 1)
-                         for task_id in range(1, task_total + 1)]
+        # One task per sample for a per-sample step, else one; each sized from its step.
+        tasks = []
+        for index, step in enumerate(steps):
+            process = step.get("process", step.get("id", "STEP"))
+            for tag in (samples if step["id"] in per_sample else (None,)):
+                n = len(tasks) + 1
+                size = (index + run_number) % 5
+                tasks.append({"n": n, "step": step["id"], "process": process, "tag": tag,
+                              "cpus": (2, 4, 8, 6, 12)[size],
+                              "memory": (4, 8, 16, 8, 24)[size] * 1024**3,
+                              "ms": 240_000 + ((n * 37 + run_number * 11) % 9) * 20_000})
+        # The failed run fails late, so most of it ran: its last task in a short pipeline, else the
+        # one before, which stops what reads from it.
+        fail_at = (tasks[-1] if len(tasks) < 4 else tasks[-2])["n"] if failed else None
+        _schedule(tasks, steps, cores, memory_gb * 1024**3, fail_at, base_ms + 12_000)
         events: list[dict[str, Any]] = [{"kind": "started", "at_ms": base_ms}]
-        for task_id in range(1, task_total + 1):
-            stage_index = stage_indices[task_id - 1]
-            stage_order = stage_indices[: task_id - 1].count(stage_index)
-            process = steps[stage_index].get("process", steps[stage_index].get("id", "STEP"))
-            task_failed = failed and task_id == task_total
-            task_running = running and task_id > task_total - 4
-            # Tight spacing lets repeated samples overlap in the same process lane, making
-            # parallel cores visible rather than looking like a serial pipeline.
-            start_gap = 55000 if running else 120000 + run_number * 7000
-            start_ms = (base_ms + stage_index * start_gap + stage_order * 5000 if running
-                        else base_ms + task_id * start_gap)
-            complete_ms = (base_ms + stage_index * start_gap + 50000 + stage_order * 1000
-                           if running else start_ms + 120000 + task_id * 18000 + run_number * 5000)
-            memory_bytes = (4, 8, 16, 8, 32)[(task_id + run_number - 2) % 5] * 1024**3
-            trace = {
-                "task_id": task_id, "process": process, "name": f"{process} (demo)",
-                "status": "FAILED" if task_failed else "COMPLETED",
-                "exit": 1 if task_failed else 0, "attempt": 1,
-                "submit_ms": start_ms - 500, "start_ms": start_ms, "complete_ms": complete_ms,
-                "duration_ms": complete_ms - start_ms,
-                "realtime_ms": complete_ms - start_ms - 12000,
-                "cpus": (2, 4, 8, 6, 12)[(task_id + run_number - 2) % 5],
-                "memory_bytes": memory_bytes,
-                "peak_rss_bytes": int(memory_bytes * (0.28 + task_id * 0.06)),
-                "pct_cpu": 42.5 + ((task_id * 19 + run_number * 11) % 53),
-                "read_bytes": (40 + task_id * 35) * 1024**2,
-                "write_bytes": (18 + task_id * 21) * 1024**2,
-                "hash": f"demo/{task_id:06x}", "tag": f"sample_{task_id:02d}",
-            }
+        now_ms = int(now.timestamp() * 1000)
+        scheduled = [t for t in tasks if "start" in t]
+        for t in scheduled:
+            if running and t["start"] > now_ms:
+                continue
+            trace = _trace(t, run_number, failed=t["n"] == fail_at)
             unfinished = {"exit": None, "complete_ms": None, "duration_ms": None,
                           "realtime_ms": None}
-            events.append({"kind": "process_submitted", "at_ms": start_ms - 500,
+            events.append({"kind": "process_submitted", "at_ms": t["start"] - 12_000,
                            "trace": {**trace, **unfinished, "status": "SUBMITTED",
                                      "start_ms": None}})
-            events.append({"kind": "process_started", "at_ms": start_ms,
+            events.append({"kind": "process_started", "at_ms": t["start"],
                            "trace": {**trace, **unfinished, "status": "RUNNING"}})
-            if not task_running:
-                events.append({"kind": "process_completed", "at_ms": complete_ms,
-                               "trace": trace})
+            if not (running and t["end"] > now_ms):
+                events.append({"kind": "process_completed", "at_ms": t["end"], "trace": trace})
         if not running:
             last = max(e["at_ms"] for e in events)
+            ok = [t for t in scheduled if t["n"] != fail_at]
             events.append({"kind": "completed", "at_ms": last + 60_000, "manifest": {
                 "success": not failed, "exit_status": 1 if failed else 0,
-                "succeeded": task_total - int(failed), "failed": int(failed), "cached": 0,
+                "succeeded": len(ok), "failed": int(failed), "cached": 0,
                 "ignored": 0, "report": "demo failure" if failed else None}})
         runs.append({
             "run_id": run_id, "artifact_id": artifact_id, "name": f"rnaseq-demo-{run_number}",
@@ -212,7 +273,8 @@ def demo_runs(draft_id: str, artifact_id: str, steps: list[dict[str, Any]],
 
 
 def seed_fake_runs(
-    api: Api, draft_id: str, name: str, steps: list[dict[str, Any]], running: bool = False
+    api: Api, draft_id: str, name: str, steps: list[dict[str, Any]], running: bool = False,
+    channels: list[dict[str, Any]] | None = None,
 ) -> list[str]:
     """Demo runs, replayed through Wiener's own fold (`python -m wiener_api.demo`) in its
     container. Wiener has no public "fake run" route on purpose."""
@@ -222,7 +284,7 @@ def seed_fake_runs(
     # Sent with its analysis (#536), so its runs are this analysis's, not every analysis's that
     # was built from the same example.
     artifact = api.upload(bundle_of(draft_id), name, draft_id)
-    runs = demo_runs(draft_id, artifact["artifact_id"], steps, running)
+    runs = demo_runs(draft_id, artifact["artifact_id"], steps, channels, running)
     result = subprocess.run(
         ["docker", "compose", "exec", "-T", "wiener-api", "python", "-m", "wiener_api.demo"],
         input=json.dumps(runs).encode(), capture_output=True, check=False)
@@ -250,13 +312,16 @@ def seed(args: argparse.Namespace) -> dict[str, str | None]:
     if args.keep:
         kept = api.request("POST", f"/pipeline/drafts/{draft_id}/keep")
 
+    wants_runs = getattr(args, "fake_runs", False) or getattr(args, "fake_running", False)
+    pipeline = pipeline_of(api, draft_id) if wants_runs else {}
     fake_runs = (
         seed_fake_runs(
             Api(args.wiener, args.timeout),
             draft_id,
             args.running_name if args.fake_running else args.name,
-            steps_of(api, draft_id),
+            pipeline.get("steps") or [],
             running=args.fake_running,
+            channels=pipeline.get("channels") or [],
         )
         if getattr(args, "fake_runs", False) or getattr(args, "fake_running", False)
         else []

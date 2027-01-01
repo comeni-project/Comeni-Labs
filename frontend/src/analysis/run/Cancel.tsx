@@ -45,11 +45,10 @@ export function Cancel({ runId }: { runId: string }) {
         type="button"
         data-testid="cancel-run"
         onClick={() => setAsking(true)}
-        className="text-label px-[15px] py-2
-                   bg-transparent border border-line text-ink-3 cursor-pointer hover:text-ink"
-        style={{ transition: `color var(--t)` }}
+        className="h-[32px] px-[14px] rounded-control border border-needs-you-line bg-surface text-[13px]
+                   font-semibold text-needs-you-ink cursor-pointer hover:bg-needs-you-soft"
       >
-        cancel
+        Cancel run
       </button>
     );
   }

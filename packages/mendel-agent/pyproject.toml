@@ -1,6 +1,6 @@
 [project]
 name = "mendel-agent"
-version = "0.1.6"
+version = "0.1.7"
 requires-python = ">=3.12"
 description = "Mendel's agents: the engine's tools, the builder and forge agents that use them, and MCP"
 license = "Apache-2.0"

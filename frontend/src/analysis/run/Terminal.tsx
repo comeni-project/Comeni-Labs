@@ -75,39 +75,50 @@ export const Terminal = forwardRef<TerminalHandle, {
     });
     const fit = new FitAddon();
     xterm.loadAddon(fit);
-    xterm.open(box.current);
     term.current = xterm;
     const fitNow = () => { try { fit.fit(); } catch { /* not laid out yet */ } };
-    fitNow();
-
-    const url = new URL(path, window.location.href);
-    url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
-    onState?.("connecting");
-    const ws = new WebSocket(url.toString());
-    ws.binaryType = "arraybuffer";
-    socket.current = ws;
+    // **Opened on the next frame, and not at all once disposed.** React mounts an effect twice in
+    // development; a terminal opened and disposed at once left xterm a timer that read its
+    // renderer after disposal ("reading 'dimensions'", audit finding 4).
+    let disposed = false;
+    let ws: WebSocket | null = null;
+    let typed: { dispose(): void } | null = null;
+    const watch = new ResizeObserver(() => resize());
+    const themed = new MutationObserver(() => { xterm.options.theme = themeOf(); });
     const resize = () => {
+      if (disposed) return;
       fitNow();
-      if (interactive && ws.readyState === WebSocket.OPEN) {
+      if (interactive && ws?.readyState === WebSocket.OPEN) {
         ws.send(JSON.stringify({ type: "resize", cols: xterm.cols, rows: xterm.rows }));
       }
     };
-    ws.onopen = () => { setOpen(true); onState?.("open"); resize(); };
-    ws.onclose = () => { setOpen(false); onState?.("closed"); };
-    ws.onmessage = (message) => {
-      xterm.write(typeof message.data === "string" ? message.data : new Uint8Array(message.data as ArrayBuffer));
-    };
-    const typed = interactive ? xterm.onData((data) => ws.send(JSON.stringify({ type: "input", data }))) : null;
-    const watch = new ResizeObserver(resize);
-    watch.observe(box.current);
-    // The theme follows the app's: re-read the tokens when it changes.
-    const themed = new MutationObserver(() => { xterm.options.theme = themeOf(); });
-    themed.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "class"] });
+    const frame = requestAnimationFrame(() => {
+      if (disposed || !box.current) return;
+      xterm.open(box.current);
+      fitNow();
+      const url = new URL(path, window.location.href);
+      url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+      onState?.("connecting");
+      ws = new WebSocket(url.toString());
+      ws.binaryType = "arraybuffer";
+      socket.current = ws;
+      ws.onopen = () => { setOpen(true); onState?.("open"); resize(); };
+      ws.onclose = () => { setOpen(false); onState?.("closed"); };
+      ws.onmessage = (message) => {
+        xterm.write(typeof message.data === "string" ? message.data : new Uint8Array(message.data as ArrayBuffer));
+      };
+      typed = interactive ? xterm.onData((data) => ws?.send(JSON.stringify({ type: "input", data }))) : null;
+      watch.observe(box.current);
+      // The theme follows the app's: re-read the tokens when it changes.
+      themed.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "class"] });
+    });
     return () => {
+      disposed = true;
+      cancelAnimationFrame(frame);
       typed?.dispose();
       watch.disconnect();
       themed.disconnect();
-      ws.close();
+      ws?.close();
       xterm.dispose();
       term.current = null;
       socket.current = null;

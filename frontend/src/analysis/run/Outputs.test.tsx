@@ -9,9 +9,10 @@ const FILES = [
   { process: "subread_featurecounts", name: "WT_REP1.featureCounts.tsv", size_bytes: 4200, viewable: true, kind: "table" },
   { process: "subread_featurecounts", name: "WT_REP2.featureCounts.tsv", size_bytes: 4200, viewable: true, kind: "table" },
 ];
+const answer = vi.hoisted(() => ({ results: null as null | object }));
 vi.mock("../../wiener/api/client", () => ({
   get: vi.fn(async (url: string) => (url.includes("/measured") ? { facts: [], decided: [] }
-    : { published: true, total: 4, files: FILES })),
+    : answer.results ?? { published: true, total: 4, files: FILES })),
 }));
 const lit: (string[] | null)[] = [];
 const shown: { fitTo?: string[] | null; focus?: string | null }[] = [];
@@ -34,11 +35,33 @@ vi.mock("./useRuns", () => ({
 
 import { Outputs, sampleOf, upstream } from "./Outputs";
 
-function page() {
+function page(live = false) {
   vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, text: async () => "Geneid\tWT_REP1.bam\nYAL068C\t3\n" })));
-  render(<QueryClientProvider client={new QueryClient()}><Outputs draftId="d1" runId="r1" live={false} /></QueryClientProvider>);
+  render(<QueryClientProvider client={new QueryClient()}><Outputs draftId="d1" runId="r1" live={live} /></QueryClientProvider>);
 }
-afterEach(() => { vi.unstubAllGlobals(); lit.length = 0; shown.length = 0; });
+afterEach(() => { vi.unstubAllGlobals(); lit.length = 0; shown.length = 0; answer.results = null; });
+
+it("a finished run that published nothing says so, and what the pipeline publishes", async () => {
+  answer.results = { published: true, total: 0, files: [] };
+  page();
+  expect(await screen.findByText("This run published no files.")).toBeTruthy();
+  const publishes = screen.getByRole("list", { name: "This pipeline publishes" });
+  expect(within(publishes).getByText("Count reads")).toBeTruthy();
+  expect(screen.queryByText("Nothing published yet.")).toBeNull();
+});
+
+it("a run still going says nothing is published yet", async () => {
+  answer.results = { published: true, total: 0, files: [] };
+  page(true);
+  expect(await screen.findByText("Nothing published yet.")).toBeTruthy();
+});
+
+it("a finished run with no record of publishing says that, not 'yet'", async () => {
+  answer.results = { published: false, total: 0, files: [] };
+  page();
+  expect(await screen.findByText("This run kept no record of published files.")).toBeTruthy();
+  expect(screen.queryByText("Nothing published yet.")).toBeNull();
+});
 
 it("opens on what the pipeline made; a table is shown in its folder, not opened in a tab (demo 2026-11-17)", async () => {
   page();

@@ -1,6 +1,8 @@
 import { useEffect } from "react";
 import { Outlet } from "react-router";
 
+import { GuideLayer } from "../ui/GuideLayer";
+
 import { Rail } from "./rail/Rail";
 import { RailProvider } from "./rail/RailContext";
 import { painted, useTheme } from "./useTheme";
@@ -19,6 +21,7 @@ export function Shell() {
         <main className="flex-1 min-w-0 h-dvh grid grid-rows-[minmax(0,1fr)] overflow-hidden">
           <Outlet />
         </main>
+        <GuideLayer />
       </div>
     </RailProvider>
   );

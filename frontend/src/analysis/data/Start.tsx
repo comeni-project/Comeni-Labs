@@ -2,20 +2,22 @@ import { useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { Link } from "react-router";
 
-import { get } from "../../api/client";
+import { get, post } from "../../api/client";
 import type { components } from "../../api/schema";
 import { useTypeNames } from "../../build/living/useTypeNames";
 import { Panel } from "../../ui/Panel";
 import { CloudFolders } from "./CloudFolders";
 import { FileLocation } from "./FileLocation";
 import { bytes } from "../../format";
+import { ForgeOnly } from "../../forge/useForgeOn";
+import { useDropZone, type Drop } from "../../home/drop";
+import { cannotFind } from "../../home/useStartFromData";
 
 type Listing = components["schemas"]["FolderListing"];
 type Folder = components["schemas"]["Folder"];
 type Reader = components["schemas"]["Reader"];
 
 const tree = (path: string | null, offset = 0) => (path === null ? "/data/tree" : `/data/tree?path=${encodeURIComponent(path)}${offset ? `&file_offset=${offset}` : ""}`);
-const words = (id: string) => id.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
 const ROW = "grid grid-cols-[44px_minmax(0,1fr)] sm:grid-cols-[44px_minmax(0,1fr)_64px_minmax(0,1.3fr)] gap-x-3 gap-y-1 items-center px-5";
 
 /** **Data before anything is read** (board 2026-11-16): the folders under the data roots on the
@@ -38,12 +40,24 @@ export function Start({ ticked, onTick, onCancel, usedFiles = [] }: {
     setFiles((f) => ({ ...f, [uri]: count }));
     setChosen((c) => (c.includes(uri) ? c.filter((p) => p !== uri) : [...c, uri].sort()));
   };
+  /** A folder holding only folders: tick or untick each folder in it that holds files. */
+  const flipAll = (inside: Folder[], on: boolean) => {
+    setFiles((f) => ({ ...f, ...Object.fromEntries(inside.map((c) => [c.path, c.files])) }));
+    setChosen((c) => {
+      const rest = c.filter((p) => !inside.some((f) => f.path === p));
+      return on ? [...rest, ...inside.map((f) => f.path)].sort() : rest;
+    });
+  };
+  /** Folders found for a drop, ticked where they lie. */
+  const tickAll = (paths: string[]) => setChosen((c) => [...new Set([...c, ...paths])].sort());
   const total = chosen.reduce((n, p) => n + (files[p] ?? 0), 0);
+  const rootPaths = (roots.data?.folders ?? []).map((f) => f.path);
   const only = (roots.data?.folders ?? []).length === 1;
 
   return (
     <div className="grid gap-[14px] items-start grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_340px]">
-      <Panel title="Folders" actions={
+      <div className="flex flex-col gap-[14px] min-w-0">
+      <Panel title="Folders" hint={rootPaths.length === 1 ? <span className="font-data">in {rootPaths[0]}</span> : undefined} actions={
         <input aria-label="Find a folder" placeholder="Find a folder" value={find} onChange={(e) => setFind(e.target.value)}
                className="h-[32px] w-[220px] max-w-full px-[10px] border border-line-2 rounded-control bg-surface text-[13px] text-ink" />
       }>
@@ -52,12 +66,12 @@ export function Start({ ticked, onTick, onCancel, usedFiles = [] }: {
         </div>
         {roots.error && <p className="m-0 px-5 py-3 text-[13px] text-needs-you-ink">No data folder is set up on this installation.</p>}
         {(roots.data?.folders ?? []).map((folder) => (
-          <Row key={folder.path} folder={folder} depth={0} open={only} chosen={chosen} find={find.trim().toLowerCase()} onFlip={flip} usedFiles={usedFiles} />
+          <Row key={folder.path} folder={folder} depth={0} open={only} chosen={chosen} find={find.trim().toLowerCase()} onFlip={flip} onFlipAll={flipAll} usedFiles={usedFiles} />
         ))}
         <footer className="flex flex-wrap items-center gap-3 px-5 py-[14px] border-t border-line-soft">
           <span className="text-[13px] text-ink-2">
             {chosen.length ? <><b className="text-ink">{chosen.length} {chosen.length === 1 ? "folder" : "folders"}</b>{total ? ` · ${total} files` : ""}</>
-              : "Tick the folders that hold this analysis's data."}
+              : "Nothing ticked yet"}
           </span>
           {onCancel && (
             <button type="button" onClick={onCancel}
@@ -69,21 +83,19 @@ export function Start({ ticked, onTick, onCancel, usedFiles = [] }: {
           </button>
         </footer>
       </Panel>
+      <DropArea onFound={tickAll} />
+      </div>
       <div className="flex flex-col gap-[14px] min-w-0">
         <Readers />
         <CloudFolders chosen={chosen} onFlip={flipCloud} />
-        <Panel title="Elsewhere">
-          <div className="flex flex-col gap-2 px-5 pb-4 text-[13px] text-ink-3">
-            <span className="flex justify-between">Public data by accession<span className="text-[12px]">later</span></span>
-          </div>
-        </Panel>
       </div>
     </div>
   );
 }
 
-function Row({ folder, depth, open: startOpen, chosen, find, onFlip, usedFiles }: {
+function Row({ folder, depth, open: startOpen, chosen, find, onFlip, onFlipAll, usedFiles }: {
   folder: Folder; depth: number; open: boolean; chosen: string[]; find: string; onFlip: (f: Folder) => void;
+  onFlipAll: (inside: Folder[], on: boolean) => void;
   usedFiles: string[];
 }) {
   const typeName = useTypeNames();
@@ -91,7 +103,12 @@ function Row({ folder, depth, open: startOpen, chosen, find, onFlip, usedFiles }
   // Open down to every ticked folder, so what is ticked is in sight.
   const [open, setOpen] = useState(startOpen || chosen.some((p) => p.startsWith(`${folder.path}/`)));
   const [fileOffset, setFileOffset] = useState(0);
-  const inside = useQuery({ queryKey: ["data-tree", folder.path, fileOffset], queryFn: () => get<Listing>(tree(folder.path, fileOffset)), enabled: open });
+  // A folder holding only folders lists them to be ticked together, open or not.
+  const holder = folder.files === 0 && folder.folders > 0;
+  const inside = useQuery({ queryKey: ["data-tree", folder.path, fileOffset], queryFn: () => get<Listing>(tree(folder.path, fileOffset)), enabled: open || holder });
+  const withFiles = (inside.data?.folders ?? []).filter((c) => c.files > 0);
+  const allOn = withFiles.length > 0 && withFiles.every((c) => chosen.includes(c.path));
+  const someOn = !allOn && withFiles.some((c) => chosen.includes(c.path));
   const on = chosen.includes(folder.path);
   const shown = !find || folder.name.toLowerCase().includes(find);
   const looks = folder.looks_like ?? [];
@@ -107,6 +124,16 @@ function Row({ folder, depth, open: startOpen, chosen, find, onFlip, usedFiles }
                 {on && <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none"
                             stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"
                             className="absolute pointer-events-none text-surface"><path d="m5 12 4 4 10-10" /></svg>}
+              </label>
+            : holder && withFiles.length > 0
+            ? <label className="relative grid place-items-center w-[44px] h-[44px] rounded-control cursor-pointer hover:bg-hover">
+                <input type="checkbox" checked={allOn} aria-checked={someOn ? "mixed" : allOn} aria-label={`Use ${folder.name} and the folders in it`}
+                       onChange={() => onFlipAll(withFiles, !allOn)}
+                       className={`appearance-none m-0 w-[22px] h-[22px] rounded-xs border-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-now
+                                   ${allOn ? "bg-now border-now" : someOn ? "bg-now-soft border-now" : "bg-surface border-ink-3"}`} />
+                {(allOn || someOn) && <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none"
+                            stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"
+                            className={`absolute pointer-events-none ${allOn ? "text-surface" : "text-now-ink"}`}><path d={allOn ? "m5 12 4 4 10-10" : "M6 12h12"} /></svg>}
               </label>
             : <span />}
           <span className="flex items-center gap-2 min-w-0" style={{ paddingLeft: depth * 20 }}>
@@ -134,7 +161,7 @@ function Row({ folder, depth, open: startOpen, chosen, find, onFlip, usedFiles }
         </div>
       )}
       {open && (inside.data?.folders ?? []).map((child) => (
-        <Row key={child.path} folder={child} depth={depth + 1} open={false} chosen={chosen} find={find} onFlip={onFlip} usedFiles={usedFiles} />
+        <Row key={child.path} folder={child} depth={depth + 1} open={false} chosen={chosen} find={find} onFlip={onFlip} onFlipAll={onFlipAll} usedFiles={usedFiles} />
       ))}
       {open && inside.isPending && <p role="status" className="m-0 px-5 py-2 text-secondary text-ink-3">Loading files…</p>}
       {open && inside.isError && <p role="alert" className="m-0 px-5 py-2 text-secondary text-needs-you-ink">Could not list this folder. <button type="button" onClick={() => void inside.refetch()} className="connection-text-button">Retry</button></p>}
@@ -162,29 +189,92 @@ function Row({ folder, depth, open: startOpen, chosen, find, onFlip, usedFiles }
   );
 }
 
+/** **Data types** (board row 06): what Comeni recognises, as a search, so the list still works when
+ *  imports add hundreds; six shown at a time. From the readers (their extensions) and the
+ *  reference types. */
 function Readers() {
   const typeName = useTypeNames();
   const readers = useQuery({ queryKey: ["data-readers"], queryFn: () => get<Reader[]>("/data/readers") });
   const references = useQuery({ queryKey: ["reference-types"], queryFn: () => get<string[]>("/data/reference-types") });
+  const [find, setFind] = useState("");
+  const all = [
+    ...(readers.data ?? []).filter((r) => r.by === "code").map((r) => ({
+      id: r.type_id, name: typeName(r.type_id),
+      ext: `${r.extensions.join(" ")}${r.compressed.length ? `, and ${r.compressed.join(" ")}` : ""}`,
+    })),
+    ...(references.data ?? []).filter((t) => !(readers.data ?? []).some((r) => r.type_id === t))
+      .map((t) => ({ id: t, name: typeName(t), ext: "" })),
+  ];
+  const q = find.trim().toLowerCase();
+  const hits = all.filter((t) => !q || `${t.name} ${t.id} ${t.ext}`.toLowerCase().includes(q));
   return (
-    <Panel title="What Comeni reads">
-      <div className="flex flex-col px-5 pb-4">
-        {readers.error && <p className="m-0 text-[12.5px] text-needs-you-ink">The readers could not be listed.</p>}
-        {(readers.data ?? []).filter((r) => r.by === "code").map((r) => (
-          <div key={r.id} className="flex flex-col gap-[2px] py-[10px] border-b border-line-soft">
-            <span className="text-[13.5px] font-semibold text-ink">{typeName(r.type_id)}</span>
-            <span className="font-data text-[11.5px] text-ink-3">{r.extensions.join(" ")}{r.compressed.length ? `, and ${r.compressed.join(" ")}` : ""}</span>
-            {r.measures.length > 0 && <span className="text-[12.5px] text-ink-2">{words(r.measures.map((m) => m.replace(/_/g, " ")).join(", "))}</span>}
-          </div>
-        ))}
-        {(references.data ?? []).length > 0 && (
-          <div className="flex flex-col gap-[2px] py-[10px] border-b border-line-soft">
-            <span className="text-[13.5px] font-semibold text-ink">References</span>
-            <span className="text-[12.5px] text-ink-2">{(references.data ?? []).map(typeName).join(", ")}</span>
-          </div>
-        )}
-        <Link to="/forge" className="mt-3 text-[12.5px] font-semibold text-now-ink no-underline">Another format? Add a reader in the Forge</Link>
+    <Panel title="Data types" hint={all.length ? `${all.length} Comeni recognises` : undefined}>
+      <div className="flex flex-col gap-2 px-5 pb-4">
+        {readers.error && <p className="m-0 text-[12.5px] text-needs-you-ink">The data types could not be listed.</p>}
+        <input type="search" aria-label="Find a type or extension" placeholder="Find a type or extension, e.g. .gtf"
+               value={find} onChange={(e) => setFind(e.target.value)}
+               className="h-[34px] px-[10px] border border-line-2 rounded-control bg-surface text-[13px] text-ink" />
+        <ul aria-label="Data types" className="list-none m-0 p-0 flex flex-col">
+          {hits.slice(0, 6).map((t) => (
+            <li key={t.id} className="flex flex-col gap-[1px] py-[7px] border-t border-line-soft">
+              <span className="text-[13px] font-semibold text-ink">{t.name}</span>
+              <span className="font-data text-[11.5px] text-ink-3">{t.id}{t.ext ? ` · ${t.ext}` : ""}</span>
+            </li>
+          ))}
+        </ul>
+        {hits.length > 6 && <span className="text-[12px] text-ink-3">{hits.length - 6} more, narrow the search</span>}
+        {all.length > 0 && hits.length === 0 && <span className="text-[12px] text-ink-3">No type matches</span>}
+        <ForgeOnly><Link to="/forge" className="mt-1 text-[12.5px] font-semibold text-now-ink no-underline">Another format? Add a reader in the Forge</Link></ForgeOnly>
       </div>
     </Panel>
+  );
+}
+
+type Located = { name: string; kind: "folder" | "file"; folders: string[] };
+
+/** **Drop a folder or files to tick them where they lie** (board row 06): the browser gives names
+ *  and sizes, `POST /data/locate` finds them under the data folders, and they are ticked; nothing is
+ *  sent but names and sizes. A name found in two places asks which; one found nowhere says so. */
+function DropArea({ onFound }: { onFound: (folders: string[]) => void }) {
+  const [said, setSaid] = useState<string | null>(null);
+  const [choose, setChoose] = useState<{ found: string[]; folders: string[] } | null>(null);
+  const take = async (drop: Drop) => {
+    setSaid(null); setChoose(null);
+    let found: Located[];
+    try {
+      found = (await post<{ items: Located[] }>("/data/locate", { items: drop.items })).items;
+    } catch (error) {
+      return setSaid((error as Error).message);
+    }
+    const missing = found.filter((f) => !f.folders.length).map((f) => f.name);
+    if (missing.length) return setSaid(cannotFind(missing));
+    const twice = found.find((f) => f.folders.length > 1);
+    const once = found.filter((f) => f.folders.length === 1).map((f) => f.folders[0]);
+    if (twice) return setChoose({ found: once, folders: twice.folders });
+    onFound(once);
+  };
+  const { over, zone } = useDropZone((drop) => void take(drop));
+  return (
+    <div className="flex flex-col gap-2">
+      <div data-testid="drop-area" data-over={over ? "true" : undefined} {...zone}
+           className={`flex items-center justify-center gap-[10px] h-16 rounded-panel border-2 border-dashed text-[13.5px] font-semibold transition-colors
+                       ${over ? "border-now bg-now-soft text-now-ink" : "border-line-2 text-ink-2"}`}>
+        <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"
+             className={`transition-transform ${over ? "translate-y-[3px]" : ""}`}><path d="M12 4v12M6 10l6 6 6-6M5 20h14" /></svg>
+        {over ? "Let go to tick where it is" : "Drop a folder or files here"}
+      </div>
+      {said && <p role="alert" className="m-0 text-[12.5px] text-needs-you-ink">{said}</p>}
+      {choose && (
+        <div role="group" aria-label="Which folder" className="flex flex-wrap items-center gap-2 text-[12.5px] text-ink-2">
+          Found in two places:
+          {choose.folders.map((f) => (
+            <button key={f} type="button" onClick={() => { onFound([...choose.found, f]); setChoose(null); }}
+                    className="h-[30px] px-[10px] rounded-control border border-line-2 bg-surface font-data text-[12px] text-ink cursor-pointer hover:bg-surface-2">
+              {f}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }

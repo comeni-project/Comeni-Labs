@@ -37,6 +37,7 @@ def test_every_operation_is_named_by_hand():
         ("/api/registry/tiers", "get"): "listTiers",
         # What a person can pick from (the registry redesign).
         ("/api/registry/choices", "get"): "readChoices",
+        ("/api/registry/versions", "get"): "readRegistryVersions",
         # The forge's catalogue of upstream modules (forge part 1, #362).
         ("/api/forge/catalogue", "get"): "readCatalogue",
         # What analyses want that nothing in the registry makes (#534).

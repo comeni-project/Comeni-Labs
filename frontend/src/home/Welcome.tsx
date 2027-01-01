@@ -16,6 +16,7 @@ import { useAiConfigured } from "./useAiConfigured";
 import { useBegin } from "./useBegin";
 import { useStart } from "./useStart";
 import { useTypedExample } from "./useTypedExample";
+import { GuideLink } from "../ui/GuideLayer";
 
 const QUESTION = "What do you want to find out?";
 
@@ -76,7 +77,7 @@ export function Welcome() {
               {!model.pending && (
                 <span className={`${CHIP} cursor-default`}>
                   <span aria-hidden className={`w-[7px] h-[7px] rounded-full ${model.configured ? "bg-done" : "bg-measured"}`} />
-                  {model.configured ? "AI model: set up" : <>AI model: none, <Link to="/settings#models" className="text-now-ink">set one up</Link></>}
+                  {model.configured ? "AI model: set up" : <>AI model: none, <GuideLink guide="set-up-a-model" className="text-now-ink">set one up</GuideLink></>}
                 </span>
               )}
               <span className="flex-1" />

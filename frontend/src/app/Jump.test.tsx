@@ -27,6 +27,8 @@ function at(path: string, { runsDown = false, empty = false, draftsDown = false,
     // The list only: a single draft's address must not answer with the list.
     const body = /\/pipeline\/drafts(\?|$)/.test(url) ? { drafts: empty ? [] : DRAFTS, total: 0 }
       : url.includes("/api/runs") ? { runs: empty ? [] : RUNS, total: 0 }
+      : url.includes("/forge/catalogue") ? { rows: url.includes("q=fastqc") ? [{ source: "nf-core", path: "fastqc", tool_version: "0.12.1", state: "imported" }] : [], total: 1 }
+      : url.endsWith("/pipeline/authoring/vocabulary") ? { types: {}, names: { "qc.report": "quality-control report" } }
       : null;
     // Anything else is not this test's business: a 404 leaves the page in its error state
     // rather than half-drawn from an empty answer.
@@ -51,7 +53,7 @@ describe("jump to a pipeline or run", () => {
   it.each([[false], [true]])("opens on Ctrl+K or ⌘K (meta: %s) with the field focused", async (meta) => {
     at("/build");
     press(document.body, meta);
-    const dialog = await screen.findByRole("dialog", { name: /jump/i });
+    const dialog = await screen.findByRole("dialog", { name: "Search" });
     expect(within(dialog).getByRole("combobox")).toBe(document.activeElement);
   });
 
@@ -61,16 +63,16 @@ describe("jump to a pipeline or run", () => {
     document.body.appendChild(field);
     field.focus();
     press(field);
-    expect(await screen.findByRole("dialog", { name: /jump/i })).toBeTruthy();
+    expect(await screen.findByRole("dialog", { name: "Search" })).toBeTruthy();
     field.remove();
   });
 
   it("stays one dialog when the shortcut is pressed twice", async () => {
     at("/build");
     press();
-    await screen.findByRole("dialog", { name: /jump/i });
+    await screen.findByRole("dialog", { name: "Search" });
     press();
-    expect(screen.getAllByRole("dialog", { name: /jump/i })).toHaveLength(1);
+    expect(screen.getAllByRole("dialog", { name: "Search" })).toHaveLength(1);
   });
 
   it("filters as you type and opens the chosen one", async () => {
@@ -84,7 +86,7 @@ describe("jump to a pipeline or run", () => {
     ]);
     await userEvent.keyboard("{ArrowDown}{Enter}");
     await waitFor(() => expect(router.state.location.pathname).toBe("/runs/b71e04d2aaaa"));
-    expect(screen.queryByRole("dialog", { name: /jump/i })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Search" })).toBeNull();
   });
 
   it("opens a pipeline built in a conversation at its Build page (issue 390)", async () => {
@@ -100,7 +102,7 @@ describe("jump to a pipeline or run", () => {
   it("still lists pipelines when runs cannot be read", async () => {
     at("/build", { runsDown: true });
     press();
-    const dialog = await screen.findByRole("dialog", { name: /jump/i });
+    const dialog = await screen.findByRole("dialog", { name: "Search" });
     await waitFor(() => expect(within(dialog).getByText("Runs could not be read")).toBeTruthy());
     expect(within(dialog).getAllByRole("option").map((o) => o.textContent)).toEqual([
       expect.stringContaining("chip-peaks"), expect.stringContaining("rnaseq-star"),
@@ -122,11 +124,11 @@ describe("jump to a pipeline or run", () => {
 
   it("closes on Esc and gives focus back", async () => {
     at("/registry");
-    const opener = await screen.findByRole("button", { name: /jump to a pipeline or run/i });
+    const opener = await screen.findByRole("button", { name: "Search" });
     await userEvent.click(opener);
-    await screen.findByRole("dialog", { name: /jump/i });
+    await screen.findByRole("dialog", { name: "Search" });
     await userEvent.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: /jump/i })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Search" })).toBeNull());
     expect(document.activeElement).toBe(opener);
   });
 
@@ -146,9 +148,9 @@ describe("jump to a pipeline or run", () => {
     document.body.appendChild(field);
     field.focus();
     press(field);
-    await screen.findByRole("dialog", { name: /jump/i });
+    await screen.findByRole("dialog", { name: "Search" });
     await userEvent.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: /jump/i })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Search" })).toBeNull());
     expect(document.activeElement).toBe(field);
     field.remove();
   });
@@ -186,7 +188,7 @@ describe("the palette's details (issue 383)", () => {
   it("groups each list under its heading", async () => {
     at("/build");
     press();
-    const pipelines = await screen.findByRole("group", { name: "Pipelines" });
+    const pipelines = await screen.findByRole("group", { name: "Analyses" });
     expect(within(pipelines).getAllByRole("option").length).toBe(2);
     expect(screen.queryByRole("presentation")).toBeNull();
   });
@@ -204,16 +206,16 @@ describe("the palette's details (issue 383)", () => {
 
   it("does not open on Ctrl+Shift+K or Ctrl+Alt+K", async () => {
     at("/build");
-    await screen.findByRole("button", { name: /jump/i });
+    await screen.findByRole("button", { name: "Search" });
     fireEvent.keyDown(document.body, { key: "K", ctrlKey: true, shiftKey: true });
     fireEvent.keyDown(document.body, { key: "k", ctrlKey: true, altKey: true });
-    expect(screen.queryByRole("dialog", { name: /jump/i })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Search" })).toBeNull();
   });
 
   it("locks the page's scroll while open, and gives it back", async () => {
     at("/build");
     press();
-    const dialog = await screen.findByRole("dialog", { name: /jump/i });
+    const dialog = await screen.findByRole("dialog", { name: "Search" });
     expect(document.body.style.overflow).toBe("hidden");
     fireEvent.keyDown(dialog, { key: "Escape" });
     await waitFor(() => expect(document.body.style.overflow).toBe(""));
@@ -221,7 +223,18 @@ describe("the palette's details (issue 383)", () => {
 
   it("says Ctrl K off a Mac", async () => {
     at("/build");
-    const button = await screen.findByRole("button", { name: /jump/i });
+    const button = await screen.findByRole("button", { name: "Search" });
     expect(button.textContent).toContain("Ctrl K");
   });
+});
+
+
+it("finds tools as you type, and hands the words to the Registry's search", async () => {
+  const router = at("/build");
+  press();
+  const box = await screen.findByRole("combobox");
+  fireEvent.change(box, { target: { value: "fastqc" } });
+  expect(await screen.findByRole("group", { name: "Tools" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("link", { name: 'Search the Registry for "fastqc"' }));
+  await waitFor(() => expect(router.state.location.pathname + router.state.location.search).toBe("/registry?q=fastqc"));
 });

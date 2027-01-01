@@ -6,6 +6,7 @@ import type { components } from "../api/schema";
 import { useTitle } from "../app/useTitle";
 import { Failed, Loading } from "../ui/States";
 import { modulePath, useOpenProposal } from "../forge/api";
+import { ForgeOnly } from "../forge/useForgeOn";
 import { ToolDiagram } from "./parts/ToolDiagram";
 import { RegistryTabs } from "./RegistryTabs";
 import { RegisteredTests } from "./RegisteredTests";
@@ -90,13 +91,13 @@ function Body({ tool, path }: { tool: ModulePage; path: string }) {
         <aside aria-label="Where it comes from" className="flex-[1_1_280px] max-w-[340px] flex flex-col gap-4">
           <Origin tool={tool} />
           <NfCore tool={tool} />
-          <div className="bg-surface border border-line rounded-panel px-5 py-[18px]">
+          <ForgeOnly><div className="bg-surface border border-line rounded-panel px-5 py-[18px]">
             <h2 className="m-0 mb-2 text-[14px] font-semibold">Change it</h2>
             <p className="m-0 mb-[14px] text-[13px] text-ink-2 leading-[1.5]">
               Re-forging opens a pull request that replaces this tool.
             </p>
             <Reforge tool={tool} />
-          </div>
+          </div></ForgeOnly>
         </aside>
       </div>
     </>

@@ -1,12 +1,13 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
 
 import { post } from "../api/client";
 import { ChatPanel } from "../build/living/ChatPanel";
 import { useAuthoringSession } from "../build/living/useAuthoringSession";
 import { useAiConfigured } from "../home/useAiConfigured";
 import { Drawer } from "../ui/Drawer";
+import { GuideLink } from "../ui/GuideLayer";
 
 /** The assistant over a page (#511): a floating button that opens the analysis's conversation in
  *  a drawer. It is the same conversation Build has, with the Data tools, so the page underneath
@@ -17,6 +18,16 @@ export function Assistant({ draftId }: { draftId: string }) {
   const [open, setOpen] = useState(params.get("assistant") === "1");
   const [session, setSession] = useState<string | null>(null);
   const model = useAiConfigured();
+  // Without a model the button is a door to the guide, not a drawer with nothing in it.
+  if (model.none) {
+    return (
+      <GuideLink guide="set-up-a-model"
+                 className="fixed right-4 bottom-4 z-20 h-11 px-4 rounded-full border border-line-2 bg-surface text-ink-3
+                            text-[13.5px] font-semibold shadow-e2 no-underline flex items-center gap-2">
+        Assistant · needs a model
+      </GuideLink>
+    );
+  }
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} aria-label="Assistant"
@@ -52,7 +63,7 @@ function NeedsAModel() {
         Everything on this page works without one. The assistant reads your data and changes it for you once a model
         is connected.
       </p>
-      <Link to="/settings#models" className="self-start text-[13px] text-now-ink">Connect a model in Settings</Link>
+      <GuideLink guide="set-up-a-model" className="self-start text-[13px] text-now-ink">Connect a model in Settings</GuideLink>
     </div>
   );
 }

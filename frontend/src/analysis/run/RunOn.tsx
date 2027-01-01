@@ -4,7 +4,7 @@ import { Link } from "react-router";
 
 import { post as toWiener } from "../../wiener/api/client";
 import { type Copies, type Params, type Runner, usable, useCopies } from "./runners";
-import { GiB, ago, bytes } from "../../format";
+import { ago, bytes } from "../../format";
 
 export { type Runner, useChosenRunner, useRunners } from "./runners";
 
@@ -66,7 +66,8 @@ export function RunOn({ runners, unusable, chosen, onChoose, onRun, disabled, se
         </button>
         <button type="button" aria-haspopup="listbox" aria-expanded={open} aria-label="Choose where it runs"
                 onClick={() => setOpen(!open)}
-                className="w-[42px] border-0 border-l border-action-edge bg-action-edge text-on-action shadow-raise cursor-pointer flex items-center justify-center">
+                className={`w-[42px] border-0 border-l shadow-raise cursor-pointer flex items-center justify-center
+                            ${disabled || sending || blocked ? "border-line bg-line-soft text-ink-3" : "border-action-edge bg-action-edge text-on-action"}`}>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
         </button>
       </div>
@@ -117,9 +118,7 @@ function PlaceOption({ runner, selected, params, onPick }: {
 
 /** **What happens on …**: for the chosen place, where the steps run, what is read in place, what
  *  is copied and where, and that the copies go with the run (safety audit D1, D7). */
-export function WhatHappens({ runner, params, machine }: {
-  runner: Runner | undefined; params: Params; machine?: { cpus: number; memory_free_gb: number };
-}) {
+export function WhatHappens({ runner, params }: { runner: Runner | undefined; params: Params }) {
   const client = useQueryClient();
   const copies = useCopies(runner, params);
   const check = useMutation({
@@ -128,13 +127,13 @@ export function WhatHappens({ runner, params, machine }: {
   });
   if (!runner) return null;
   const local = !runner.remote;
+  // **This computer, with nothing to say, says nothing** (board row 05): the run reads files where
+  // they are and the header already names where it runs. Downloads and refusals are still said.
+  if (local && !copies.data?.downloads && !(copies.data?.cannot ?? []).length) return null;
   const status = statusOf(runner);
   const head = runner.how_it_runs;
   const facts = local
-    ? [machine ? `Every step runs here: ${machine.cpus} cores, ${bytes(machine.memory_free_gb * GiB)} free now.` : "Every step runs here.",
-       "Files on this computer are read where they are.",
-       ...(copies.data?.downloads ? [downloadsFact(copies.data.downloads)] : []),
-       "Results go to this run's folder."]
+    ? [...(copies.data?.downloads ? [downloadsFact(copies.data.downloads)] : [])]
     : [head,
        ...(copies.data?.in_place ? [`${copies.data.in_place} ${copies.data.in_place === 1 ? "file is" : "files are"} read in place.`] : []),
        ...(copies.data?.downloads ? [downloadsFact(copies.data.downloads)] : []),

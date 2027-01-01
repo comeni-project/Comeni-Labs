@@ -2,14 +2,17 @@ import type { Positions } from "../../build/geometry";
 import { LivingCanvas } from "../../build/living/LivingCanvas";
 import { Loading } from "../../ui/States";
 import type { StepProgress } from "../../build/living/LivingNode";
-import { progressOf, type RunNode, type StepFacts } from "./model";
+import { bytes } from "../../format";
+import { progressOf, type ProcessRow, type RunNode, type StepFacts } from "./model";
+import { seconds } from "./units";
 import { type Drawing, factsOf, useRunData, useRunDrawing } from "./useRuns";
 
 /** **The run, drawn on Build's canvas** (#511, `Run.dc.html`): the steps of the pipeline it used,
  *  from the run's own file, each with how far it has got. The one other drawing is of a run whose
  *  pipeline file is gone (#613). */
-export function RunCanvas({ draftId, runId, nodes, inferred = false, samples, live, selected, onSelect, lit = null, focus = null, fit = true, fitTo = null }: {
-  draftId: string;
+export function RunCanvas({ runId, nodes, inferred = false, samples, live, selected, onSelect, lit = null, focus = null, fit = true, fitTo = null, rows }: {
+  /** The run's steps as `/overview` measures them, for each step's hover card. */
+  rows?: ProcessRow[];
   runId: string;
   nodes: RunNode[];
   /** `/graph`'s `inferred`: the run's pipeline file is gone, and `nodes` are what its tasks recorded. */
@@ -28,7 +31,7 @@ export function RunCanvas({ draftId, runId, nodes, inferred = false, samples, li
   fitTo?: string[] | null;
 }) {
   const drawing = useRunDrawing(runId);
-  const { references } = useRunData(runId, draftId);
+  const { references } = useRunData(runId);
   if (inferred) return <Recorded nodes={nodes} live={live} selected={selected} onSelect={onSelect} />;
   if (drawing.isPending) return <Loading what="the pipeline" />;
   const frame = drawing.data;
@@ -44,6 +47,7 @@ export function RunCanvas({ draftId, runId, nodes, inferred = false, samples, li
       samples={samples || undefined}
       progress={progress}
       animateProgress={live}
+      howItWent={rows ? Object.fromEntries(nodes.map((n) => [n.id, <Went key={n.id} node={n} row={rows.find((r) => r.process === n.process)} />])) : undefined}
       given={references}
       lit={lit}
       focus={focus}
@@ -101,5 +105,26 @@ function Recorded({ nodes, live, selected, onSelect }: {
         })}
       </ol>
     </div>
+  );
+}
+
+/** **How a step went**, under its hover card on the run's canvas: how many ran and were retried,
+ *  its longest time, its peak memory of what it asked, its cores used of what it asked. */
+function Went({ node, row }: { node: RunNode; row?: ProcessRow }) {
+  if (!row || node.total === 0) return null;
+  const retried = Math.max(0, node.attempts - node.done - node.failed);
+  const cores = row.cpu_used_pct != null ? Math.round(row.cpu_used_pct / 10) / 10 : null;
+  return (
+    <span className="grid grid-cols-[62px_1fr] gap-x-2 gap-y-[2px] pt-[6px] border-t border-line-soft text-[12px]">
+      <span className="text-ink-3">Ran</span>
+      <span>{node.done} of {node.total} done{node.failed ? `, ${node.failed} failed` : ""}{retried ? `, ${retried} retried` : ", none retried"}</span>
+      {row.realtime_ms != null && <><span className="text-ink-3">Time</span><span className="font-data">{seconds(row.realtime_ms)}</span></>}
+      {row.memory_peak_bytes != null && (
+        <><span className="text-ink-3">Memory</span>
+          <span className="font-data">{bytes(row.memory_peak_bytes)}{row.memory_asked_bytes ? ` of ${bytes(row.memory_asked_bytes)} asked` : ""}</span></>
+      )}
+      {cores !== null && <><span className="text-ink-3">Cores</span><span className="font-data">{cores}{row.cpus_asked ? ` of ${row.cpus_asked}` : ""}</span></>}
+      <span className="col-span-2 pt-1 text-[12px] font-semibold text-now-ink">Click to open in Steps</span>
+    </span>
   );
 }

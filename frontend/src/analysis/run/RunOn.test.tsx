@@ -48,7 +48,8 @@ it("runs on this computer until another place is chosen, and nothing is copied t
   const onRun = sheet();
   fireEvent.click(screen.getByRole("button", { name: "Run on this computer" }));
   expect(onRun).toHaveBeenCalled();
-  expect(screen.getByRole("heading", { name: "What happens on this computer" })).toBeTruthy();
+  // Nothing to say beyond running here: no card of filler (audit finding 18, board row 05).
+  expect(screen.queryByRole("heading", { name: "What happens on this computer" })).toBeNull();
   expect(screen.queryByRole("note", { name: "What is copied" })).toBeNull();
 });
 
@@ -101,7 +102,22 @@ it("on this computer, cloud files are said to be downloaded for the run through 
   render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
     <WhatHappens runner={LOCAL} params={{ input: [{ sample: "S1", reads_1: "s3://lab-data/S1_R1.fq.gz" }] }} />
   </QueryClientProvider></MemoryRouter>);
-  const panel = screen.getByRole("region", { name: "What happens" });
+  const panel = await screen.findByRole("region", { name: "What happens" });
   expect(await within(panel).findByText(/2 cloud files are downloaded into this run's work folder/)).toBeTruthy();
   expect(within(panel).getByText(/links that last 7 days/)).toBeTruthy();
+});
+
+it("says nothing for this computer when nothing is downloaded or refused", () => {
+  render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <WhatHappens runner={LOCAL} params={null} />
+  </QueryClientProvider></MemoryRouter>);
+  expect(screen.queryByRole("region", { name: "What happens" })).toBeNull();
+  expect(screen.queryByText(/Every step runs here/)).toBeNull();
+});
+
+it("the arrow rests when the run cannot start", () => {
+  render(<MemoryRouter><QueryClientProvider client={new QueryClient()}>
+    <RunOn runners={[LOCAL]} unusable={[]} chosen="local" onChoose={() => undefined} onRun={() => undefined} disabled sending={false} params={null} />
+  </QueryClientProvider></MemoryRouter>);
+  expect(screen.getByRole("button", { name: "Choose where it runs" }).className).not.toContain("bg-action-edge");
 });

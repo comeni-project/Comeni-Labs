@@ -4,6 +4,7 @@ import { Link, useNavigate } from "react-router";
 
 import { remove } from "../../wiener/api/client";
 import { hasEnded, useWienerKinds } from "../../wiener/kinds";
+import { Menu } from "../../ui/Menu";
 
 
 /** Delete a finished run — **permanent**, so it asks first and says what goes (Part H).
@@ -25,18 +26,30 @@ export function useDeleteRun(runId: string, onDone: () => void) {
 
 export function DeleteRun({ runId, phase }: { runId: string; phase: string }) {
   const [asking, setAsking] = useState(false);
+  const [menu, setMenu] = useState(false);
   const navigate = useNavigate();
   const send = useDeleteRun(runId, () => navigate("/runs"));
   const kinds = useWienerKinds().data;
 
   if (!hasEnded(kinds, phase)) return null;
+  // **Delete waits in the run's menu** (audit finding 20): beside Report it weighed the same as
+  // opening the report, for an act that cannot be undone.
   if (!asking) {
     return (
-      <button type="button" data-testid="delete-run" onClick={() => setAsking(true)}
-              className="px-[14px] py-[7px] rounded-button border border-line-2 bg-surface text-[13px]
-                         font-semibold text-ink-2 cursor-pointer hover:text-ink focus-visible:shadow-[var(--ring)]">
-        Delete
-      </button>
+      <span className="relative">
+        <button type="button" data-testid="delete-run" aria-label="More for this run" aria-haspopup="menu"
+                aria-expanded={menu} onClick={() => setMenu(!menu)}
+                className="h-[34px] w-[34px] rounded-button border border-line-2 bg-surface text-[15px] leading-none
+                           text-ink-2 cursor-pointer hover:text-ink focus-visible:shadow-[var(--ring)]">
+          ⋯
+        </button>
+        {menu && (
+          <span className="absolute right-0 top-[40px] z-20">
+            <Menu label="This run" items={[{ id: "delete", label: "Delete this run…", danger: true }]}
+                  onChoose={() => { setMenu(false); setAsking(true); }} onClose={() => setMenu(false)} />
+          </span>
+        )}
+      </span>
     );
   }
   return (

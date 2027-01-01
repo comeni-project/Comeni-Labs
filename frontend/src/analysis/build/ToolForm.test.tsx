@@ -105,6 +105,11 @@ describe("ToolForm", () => {
     expect(props.onAsk).toHaveBeenCalledWith("strandedness");
   });
 
+  it("without a model, no setting offers Ask AI", () => {
+    form({ canAsk: false });
+    expect(screen.queryByRole("button", { name: /^Ask AI about/ })).toBeNull();
+  });
+
   it("a file setting shows its Data binding, never a path input", () => {
     form();
     const inputs = screen.getByRole("group", { name: "Inputs" });

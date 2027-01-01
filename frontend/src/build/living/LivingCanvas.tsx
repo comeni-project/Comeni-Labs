@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 
 import type { components } from "../../api/schema";
 import type { DraftEdge, DraftGraph, PortView, Step } from "../../api/types";
@@ -18,6 +18,7 @@ import { valuesOf } from "./values";
 import type { Author } from "./format";
 import { anchorOf, cardHeight, foldedInputs, LivingNode, OUT_W, shownPorts, type ReviewState, type StepProgress } from "./LivingNode";
 import { Menu } from "../../ui/Menu";
+import { toolOf } from "../tools";
 
 type Channel = components["schemas"]["ChannelView"];
 type Rule = components["schemas"]["InputRule"];
@@ -83,6 +84,7 @@ export function LivingCanvas({
   onConnected,
   progress,
   animateProgress = false,
+  howItWent,
   fitOnOpen = false,
   fitTo = null,
   given = {},
@@ -131,6 +133,8 @@ export function LivingCanvas({
   progress?: Record<string, StepProgress>;
   /** Animate actual running tasks only while their run is live. */
   animateProgress?: boolean;
+  /** **On Run**: how each step went, added under its hover card (time, memory, cores). */
+  howItWent?: Record<string, ReactNode>;
   /** Fit the drawing to the frame when it first has steps (Run's panels, which open small). */
   fitOnOpen?: boolean;
   /** **These steps fitted in view** whenever they change (Outputs: a file's whole way through the
@@ -267,7 +271,10 @@ export function LivingCanvas({
     label: [...facts].sort(([a], [b]) => a.localeCompare(b))
       .map(([fact, settings]) => `${fact} → ${[...settings].sort().join(", ")}`).join("; ") }));
 
-  const count = channels.find((c) => c.grain === "sample")?.count ?? null;
+  // **Samples chosen in Data count first** (usability part 9); the description's own count is
+  // said as described, never as samples there are (audit finding 2).
+  const described = channels.find((c) => c.grain === "sample")?.count ?? null;
+  const count = samples ?? null;
   /** The ports a card draws — the ones its wires reach — in the card's own order. */
   const portsOf = (node: string, side: "in" | "out") =>
     shownPorts(steps[node]?.ports ?? []).filter((p) => p.side === side);
@@ -525,9 +532,9 @@ export function LivingCanvas({
                 {stale ? "Outdated — the last pipeline built" : "Updating…"}
               </span>
             )}
-            {count !== null && (
+            {(count !== null || described !== null) && (
               <span data-testid="canvas-samples" className="ml-auto text-[13px] text-ink-2">
-                {count} samples, each run on its own
+                {count !== null ? `${count} samples, each run on its own` : `${described} samples described, none chosen yet`}
               </span>
             )}
           </div>
@@ -688,7 +695,7 @@ export function LivingCanvas({
 
       {sources.map(({ channel, box }) => (
         <SourceNode key={channel.name} at={box} name={channel.name} typeId={channel.type_id}
-                    states={channel.states} grain={channel.grain} count={channel.count ?? samples ?? null}
+                    states={channel.states} grain={channel.grain} count={samples ?? null} described={channel.count ?? null}
                     given={given[channel.type_id]} drag={chipDrag(`source:${channel.name}`, box)} />
       ))}
       {results.map((r) => (
@@ -712,7 +719,7 @@ export function LivingCanvas({
             takes={steps[id]?.takes_samples?.samples}
             samples={samples}
             version={steps[id]?.contract_id.split("@")[1]}
-            tool={steps[id]?.contract_id.split("@")[0].replace(/^[^/]+\//, "").replaceAll("/", " ")}
+            tool={steps[id] ? toolOf(steps[id].contract_id) : undefined}
             does={(steps[id] as { does?: string | null } | undefined)?.does}
             measures={measuring(id)}
             setRow={setRowOf(id)}
@@ -795,7 +802,7 @@ export function LivingCanvas({
       })}
       {hovered && at[hovered] && steps[hovered] && hovered !== beside?.node && (
         <HoverCard step={steps[hovered]} at={{ x: at[hovered].x + widthOf(hovered) + 14, y: at[hovered].y }}
-                   samples={samples} measuring={measuring(hovered)} typeName={typeName} />
+                   samples={samples} measuring={measuring(hovered)} typeName={typeName} went={howItWent?.[hovered]} />
       )}
       {picking && editable && (
         <Picker port={picking.port} node={picking.node} at={picking.at}
@@ -817,8 +824,9 @@ export function LivingCanvas({
 
 /** **A step's details on hover** (#511): the tool and version, how often it runs, and what goes in
  *  and comes out, by type — what the card leaves out to stay small. */
-function HoverCard({ step, at, samples, measuring, typeName }: {
+function HoverCard({ step, at, samples, measuring, typeName, went }: {
   step: Step; at: Point; samples?: number; measuring: boolean; typeName: (id: string) => string;
+  went?: ReactNode;
 }) {
   const [tool, version] = step.contract_id.split("@");
   const ins = step.ports.filter((p) => p.side === "in");
@@ -850,6 +858,7 @@ function HoverCard({ step, at, samples, measuring, typeName }: {
           ))}
         </span>
       )}
+      {went}
     </div>
   );
 }

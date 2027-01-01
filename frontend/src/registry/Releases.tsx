@@ -5,6 +5,8 @@ import { useTitle } from "../app/useTitle";
 import { Failed, Loading } from "../ui/States";
 import { RegistryTabs } from "./RegistryTabs";
 import { useCutRelease, useReleases, type ReleasesPage } from "./useReleases";
+import { ForgeOnly, useForgeOn } from "../forge/useForgeOn";
+import { Navigate } from "react-router";
 
 const panel = "bg-surface border border-line rounded-panel";
 
@@ -16,6 +18,9 @@ const heading = "m-0 px-5 py-4 border-b border-line text-[15px] font-semibold";
 export function Releases() {
   useTitle("Releases");
   const page = useReleases();
+  const forge = useForgeOn();
+  // Releases is the maintainers' page; with the forge off, Versions is where a release is read.
+  if (forge.data && !forge.data.on) return <Navigate to="/registry/versions" replace />;
   if (page.isPending) return <><RegistryTabs /><Loading what="the releases" /></>;
   if (page.isError || !page.data) return <><RegistryTabs /><Failed error={page.error} /></>;
   const view = page.data;
@@ -28,8 +33,10 @@ export function Releases() {
           <h1 className="m-0 text-[22px] font-semibold">Releases</h1>
           <p className="m-0 text-[13.5px] text-ink-2">{view.in_use}</p>
           {view.problem && <p className="m-0 text-[13px] text-needs-you-ink">{view.problem}</p>}
-          <Unreleased view={view} />
-          <Cut view={view} />
+          <ForgeOnly>
+            <Unreleased view={view} />
+            <Cut view={view} />
+          </ForgeOnly>
         </div>
         <div className="flex flex-col gap-[14px] min-w-0">
         <aside aria-label="Releases" className={panel}>
@@ -58,7 +65,7 @@ export function Releases() {
         <section aria-label="Learned rules" className={`${panel} px-5 py-4 flex flex-col gap-2`}>
           <h2 className="m-0 text-[15px] font-semibold">Learned rules</h2>
           <p className="m-0 text-[12.5px] text-ink-2">Rules proposed from answers people keep giving, waiting for your approval before a release carries them.</p>
-          <Link to="/registry/learned" className="text-[12.5px] font-semibold text-now-ink no-underline">Review learned rules</Link>
+          <ForgeOnly><Link to="/registry/learned" className="text-[12.5px] font-semibold text-now-ink no-underline">Review learned rules</Link></ForgeOnly>
         </section>
         </div>
       </div>

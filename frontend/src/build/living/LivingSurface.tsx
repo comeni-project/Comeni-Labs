@@ -26,6 +26,7 @@ import { RailControls } from "../../app/rail/RailContext";
 import { useBrowserSetting } from "../../preferences/useBrowserSetting";
 import { standingOf } from "../useBuilder";
 import { type InputFrom, ToolForm } from "../../analysis/build/ToolForm";
+import { useAiConfigured } from "../../home/useAiConfigured";
 
 /** The builder's composition (#463): **wires state and callbacks, draws nothing itself.**
  *
@@ -88,6 +89,10 @@ export function LivingSurface({
   const [browsing, setBrowsing] = useState(false);
   const [pane, setPane] = useState<"chat" | "canvas">("chat");
   const [tab, setTab] = useState<SideTab>(selected ? "step" : "assistant");
+  // **Without a model, AI controls rest** (audit finding 13): Build opens on the step, the
+  // Assistant tab says why and leads to the guide, and no step offers to ask.
+  const model = useAiConfigured();
+  const needsModel = model.none;
   // The analysis's kept samples: a per-sample step reads ×N, a fan-in port *all N*.
   const data = useQuery({
     queryKey: ["analysis-data", session.draft_id],
@@ -149,7 +154,7 @@ export function LivingSurface({
   const aiAt = (node: string) => session.ai_unreviewed.filter((c) => c.node === node)
     .map((c) => ({ what: c.what, because: c.because }));
   const menuItems = (node: string): MenuItem[] => [
-    { id: "ask", label: "Ask about this step" },
+    ...(needsModel ? [] : [{ id: "ask", label: "Ask about this step" }]),
     { id: "settings", label: "Settings…" },
     ...(hasInputs(steps[node]) ? [{ id: "inputs", label: "Inputs…" }] : []),
     { id: "swap", label: "Swap tool…" },
@@ -357,7 +362,7 @@ export function LivingSurface({
           )}
         </section>
 
-        <SidePanel tab={tab} onTab={setTab}
+        <SidePanel tab={tab} onTab={setTab} needsModel={needsModel}
                    step={chosen && steps[chosen] ? (
                      <>
                        <header className="flex flex-col gap-2 px-5 pt-4 pb-3">
@@ -397,7 +402,7 @@ export function LivingSurface({
                            </button>
                          </section>
                        )}
-                       <ToolForm step={steps[chosen]} aiChoices={aiAt(chosen)}
+                       <ToolForm step={steps[chosen]} aiChoices={aiAt(chosen)} canAsk={!needsModel}
                                  inputs={inputsOf(chosen, steps, frame, session.draft_id)}
                                  onSet={(setting, value) => onSetParam(chosen, setting, value)}
                                  onAsk={(setting) => {

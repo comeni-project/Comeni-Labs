@@ -21,6 +21,12 @@ function open(phase: string, answer: { ok: boolean; status: number; json: () => 
   return fetch;
 }
 
+/** Delete waits in the run's menu: open it, then choose Delete this run. */
+function ask() {
+  fireEvent.click(screen.getByTestId("delete-run"));
+  fireEvent.click(screen.getByRole("menuitem", { name: /Delete this run/ }));
+}
+
 describe("deleting a run", () => {
   it("offers nothing for a run that is still going", () => {
     open("running");
@@ -29,7 +35,7 @@ describe("deleting a run", () => {
 
   it("asks first, says what goes, and points at the retention settings", async () => {
     const fetch = open("succeeded");
-    fireEvent.click(screen.getByTestId("delete-run"));
+    ask();
     // A request starts a tick after the click, so wait one before saying none was sent.
     await new Promise((settle) => setTimeout(settle, 20));
     expect(fetch).not.toHaveBeenCalled();
@@ -41,7 +47,7 @@ describe("deleting a run", () => {
 
   it("deletes on the second press", async () => {
     const fetch = open("failed");
-    fireEvent.click(screen.getByTestId("delete-run"));
+    ask();
     fireEvent.click(screen.getByTestId("delete-run-yes"));
     await waitFor(() => expect(fetch).toHaveBeenCalledWith(
       "/api/runs/r1", expect.objectContaining({ method: "DELETE" })));
@@ -50,7 +56,7 @@ describe("deleting a run", () => {
   it("says the server's sentence when it refuses", async () => {
     open("cancelled", { ok: false, status: 409,
                         json: async () => ({ detail: "this run is running: cancel it first" }) });
-    fireEvent.click(screen.getByTestId("delete-run"));
+    ask();
     fireEvent.click(screen.getByTestId("delete-run-yes"));
     expect(await screen.findByText(/cancel it first/)).toBeInTheDocument();
   });

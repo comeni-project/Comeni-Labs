@@ -546,6 +546,11 @@
    "lookupType"
   ],
   [
+   "GET",
+   "/api/registry/versions",
+   "readRegistryVersions"
+  ],
+  [
    "POST",
    "/api/rules/learned/{name}/withdraw",
    "withdrawLearnedRule"

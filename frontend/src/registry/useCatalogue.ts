@@ -10,6 +10,13 @@ export type ModuleRow = components["schemas"]["ModuleRow"];
 export type ModuleDetail = components["schemas"]["ModuleDetail"];
 export type FormatLink = components["schemas"]["FormatLink"];
 
+/** **A catalogue row's key**: its source and path, since two sources can carry one path (nf-core's
+ *  and pegi3s's `fastqc`). The URL's `module` holds it; a bare path from an older link still finds
+ *  its first row. */
+export function rowKey(row: { source: string; path: string }): string {
+  return `${row.source}/${row.path}`;
+}
+
 const PER_PAGE = 50;
 
 /** The catalogue's filters live in the address, so a view can be linked and survives a reload.

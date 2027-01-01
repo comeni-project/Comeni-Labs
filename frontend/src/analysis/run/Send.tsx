@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 
 import { get } from "../../api/client";
@@ -17,8 +18,9 @@ import { GiB, bytes } from "../../format";
 import { useWienerKinds, wordsOf } from "../../wiener/kinds";
 
 type Machine = components["schemas"]["Machine"];
-type State = "ok" | "warn" | "fail";
-type Check = { key: string; state: State; title: string; detail: string; fix?: { to: string; words: string } };
+type State = "ok" | "warn" | "fail" | "wait";
+/** A pre-flight check; `channel` names the input a missing-data check is about. */
+type Check = { key: string; state: State; title: string; detail: string; fix?: { to: string; words: string }; channel?: string };
 
 
 /** **New run** (#511, board *New run*): what it reads, the pre-flight checks, what it will make,
@@ -32,6 +34,8 @@ export function Send({ draftId, kept }: { draftId: string; kept: boolean }) {
   // Wiener's default place (this machine) when nothing else is chosen, or until the list loads.
   const [where, setWhere] = useChosenRunner(draftId, places, runners.data?.default ?? "");
   const sending = useSend(draftId, { name, keep: !kept, runner: where });
+  // The input a hovered problem is about, outlined in What it reads.
+  const [hovered, setHovered] = useState<string | null>(null);
   const base = `/a/${encodeURIComponent(draftId)}`;
   const typeName = useTypeNames();
   const canvas = useBuildCanvas(draftId);
@@ -87,13 +91,16 @@ export function Send({ draftId, kept }: { draftId: string; kept: boolean }) {
     ...(missing.filter((x) => !x.why.startsWith("file not found")).length === 0
       ? [{ key: "inputs", state: "ok" as const, title: "Every input has data", detail: sending.bindings?.summary ?? "" }]
       : missing.filter((x) => !x.why.startsWith("file not found")).map((x, i) => ({
-          key: `missing-${i}`, state: "fail" as const, title: x.channel ? `${chipName(typeName(x.type_id))} missing` : "Nothing to run yet",
+          key: `missing-${i}`, state: "fail" as const, channel: x.channel ?? undefined, title: x.channel ? `${chipName(typeName(x.type_id))} missing` : "Nothing to run yet",
           detail: x.why, fix: x.channel ? { to: `${base}/data/${/reference/.test(x.why) ? "references" : "samples"}`, words: /reference/.test(x.why) ? "Add a reference" : "Open Samples" }
             : { to: `${base}/build`, words: "Open Build" },
         }))),
     gone.length ? { key: "files", state: "fail", title: "Some files are gone", detail: gone.map((g) => g.why.replace("file not found: ", "")).join(", "), fix: { to: `${base}/data/files`, words: "Open Files" } }
+      // **Nothing to check waits** (audit finding 18): "All 0 files are there" passed green.
+      : files === 0 ? { key: "files", state: "wait", title: "Files are there", detail: "checked once samples are chosen" }
       : { key: "files", state: "ok", title: `All ${files} files are there`, detail: "Read just now, where they are" },
     odd.length ? { key: "agree", state: "warn", title: `${odd.length} ${odd.length === 1 ? "sample" : "samples"} to check`, detail: odd.map((c) => c.name).join(", "), fix: { to: `${base}/data`, words: "Check in Data" } }
+      : kept_.length === 0 ? { key: "agree", state: "wait", title: "Samples agree", detail: "checked once samples are chosen" }
       : { key: "agree", state: "ok", title: "Samples agree", detail: length ? `Same read length (${String(length)}) and pairing` : `${kept_.length} read alike` },
     open.length ? { key: "values", state: "fail", title: `${open.length} ${open.length === 1 ? "setting needs" : "settings need"} a value`, detail: open.map((o) => `${o.name}, on ${o.step}`).join("; "), fix: { to: `${base}/build`, words: "Set in Build" } }
       : { key: "values", state: "ok", title: "No setting needs a value", detail: `${steps.reduce((n, s) => n + s.settings.length, 0)} settled` },
@@ -135,7 +142,7 @@ export function Send({ draftId, kept }: { draftId: string; kept: boolean }) {
           <span className="ml-auto flex items-center gap-3">
             <span data-testid="run-ready" className={`flex items-center gap-[6px] text-[12.5px] ${ready ? "text-done-ink" : "text-needs-you-ink"}`}>
               <span aria-hidden className={`w-[7px] h-[7px] rounded-full ${ready ? "bg-done" : "bg-needs-you"}`} />
-              {ready ? (looking.length ? `Ready · ${looking.length} to look at` : "Ready") : `${failing.length + (missing.length && !failing.length ? 1 : 0) || 1} to fix first`}
+              {ready ? (looking.length ? `Ready · ${looking.length} to look at` : "Ready") : problemsWord(failing.length + (missing.length && !failing.length ? 1 : 0) || 1)}
             </span>
             <RunOn runners={places} unusable={runners.data?.unusable ?? []} chosen={where} onChoose={setWhere}
                    onRun={go} disabled={!ready} sending={sending.sending}
@@ -156,8 +163,9 @@ export function Send({ draftId, kept }: { draftId: string; kept: boolean }) {
               )}
               <ul aria-label="Inputs" className="list-none m-0 p-0">
                 {reads.map(({ c, lacking, mine, ref, name: what }) => (
-                  <li key={c.name} data-testid={`reads-${c.name}`}
-                      className={`grid grid-cols-[22px_160px_minmax(0,1fr)_auto] gap-x-[14px] gap-y-[6px] items-start px-5 py-3 border-t border-line-soft ${lacking ? "bg-needs-you-soft" : ""}`}>
+                  <li key={c.name} data-testid={`reads-${c.name}`} data-hovered={hovered === c.name ? "true" : undefined}
+                      className={`grid grid-cols-[22px_160px_minmax(0,1fr)_auto] gap-x-[14px] gap-y-[6px] items-start px-5 py-3 border-t border-line-soft ${lacking ? "bg-needs-you-soft" : ""}
+                                  ${hovered === c.name ? "shadow-[inset_0_0_0_2px_var(--needs-you)]" : ""}`}>
                     <Mark state={lacking ? "fail" : "ok"} small />
                     <span className="flex flex-col gap-[2px]">
                       <span className="text-[13.5px] font-semibold text-ink">{what}</span>
@@ -240,18 +248,32 @@ export function Send({ draftId, kept }: { draftId: string; kept: boolean }) {
 
           <div className="flex flex-col gap-3 min-w-0">
             {!ready && failing.length > 0 && (
-              <section aria-label="To fix first" className="bg-surface border border-needs-you-line rounded-panel px-[18px] py-[14px] flex flex-col gap-[10px]">
-                <h2 className="m-0 text-[15.5px] font-semibold text-ink">{failing.length} {failing.length === 1 ? "thing" : "things"} to fix first</h2>
-                <ol className="m-0 pl-[18px] flex flex-col gap-2 text-[13px] text-ink-2">
+              <section aria-label="Problems" className="bg-surface border border-needs-you-line rounded-panel px-[18px] pt-[14px] pb-2 flex flex-col">
+                <header className="flex items-baseline justify-between gap-3 pb-2">
+                  <h2 className="m-0 text-[15.5px] font-semibold text-needs-you-ink">{problemsWord(failing.length)}</h2>
+                  <span className="text-[12px] text-ink-3">Run turns on when they are fixed</span>
+                </header>
+                <ul className="list-none m-0 p-0 flex flex-col">
                   {failing.map((c) => (
-                    <li key={c.key}>{c.title}{c.fix && <> · <Link to={c.fix.to} className="font-semibold text-now-ink no-underline hover:underline">{c.fix.words}</Link></>}</li>
+                    <li key={c.key} onMouseEnter={() => setHovered(c.channel ?? null)} onMouseLeave={() => setHovered(null)}
+                        className="flex items-center gap-3 py-[10px] border-t border-line-soft">
+                      <Mark state="fail" small />
+                      <span className="flex flex-col gap-[1px] min-w-0 flex-1">
+                        <span className="text-[13.5px] font-semibold text-ink">{c.title}</span>
+                        <span className="text-[12.5px] text-ink-2">{c.detail}</span>
+                      </span>
+                      {c.fix && (
+                        <Link to={c.fix.to} className="shrink-0 inline-flex items-center h-[30px] px-[10px] rounded-control border border-line-2 bg-surface text-[12.5px] font-semibold text-ink no-underline hover:bg-surface-2">
+                          {c.fix.words}
+                        </Link>
+                      )}
+                    </li>
                   ))}
-                </ol>
-                <span className="text-[12px] text-ink-3">Run comes on by itself once these are done.</span>
+                </ul>
               </section>
             )}
             <WhatHappens runner={places.find((r) => r.name === where) ?? places[0]}
-                         params={(sending.bindings?.params as Record<string, unknown> | undefined) ?? null} machine={m} />
+                         params={(sending.bindings?.params as Record<string, unknown> | undefined) ?? null} />
             {previous && (
               <section aria-label="Last time" className="bg-surface border border-line rounded-panel px-[18px] py-[14px] flex flex-col gap-[6px]">
                 <h2 className="m-0 text-[15.5px] font-semibold text-ink">Last time</h2>
@@ -289,15 +311,20 @@ function spanOf(from: string, to: string): string {
 /** A check's mark: a tick, an exclamation or a cross, in its meaning's colours. */
 function Mark({ state, small = false }: { state: State; small?: boolean }) {
   const look = { ok: ["var(--done-soft)", "var(--done-ink)", "M5 12l5 5 9-10"],
+                 wait: ["var(--surface-2)", "var(--ink-3)", "M8 12h8"],
                  warn: ["var(--measured-soft)", "var(--measured-ink)", "M12 7v6M12 17h.01"],
                  fail: ["var(--needs-you-soft)", "var(--needs-you-ink)", "M7 7l10 10M17 7L7 17"] }[state];
   const size = small ? 16 : 28;
   return (
-    <span aria-label={state === "ok" ? "passed" : state === "warn" ? "look at this" : "to fix"} role="img"
+    <span aria-label={state === "ok" ? "passed" : state === "warn" ? "look at this" : state === "wait" ? "waits" : "to fix"} role="img"
           className="rounded-full flex items-center justify-center shrink-0" style={{ width: size, height: size, background: look[0], marginTop: small ? 2 : 0 }}>
       <svg aria-hidden width={small ? 10 : 14} height={small ? 10 : 14} viewBox="0 0 24 24" fill="none" stroke={look[1]} strokeWidth={3} strokeLinecap="round">
         <path d={look[2]} />
       </svg>
     </span>
   );
+}
+
+function problemsWord(n: number): string {
+  return `${n} ${n === 1 ? "problem" : "problems"}`;
 }

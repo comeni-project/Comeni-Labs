@@ -190,3 +190,45 @@ def test_settings_says_what_is_in_use(follow):
     follow(FakeSource("v0.2.0"))
     assert "v0.2.0" in registry_releases.describe()
     yaml.safe_load((active_registry().parent / "release.yml").read_text())
+
+
+class NotedSource(FakeSource):
+    """Releases with notes and dates, as GitHub gives them."""
+
+    def releases(self):
+        if self.down:
+            raise ReleaseUnavailable("GitHub could not be reached: ConnectError")
+        return [Release(tag=t, notes=f"Notes of {t}.",
+                        published_at=f"2026-12-{10 + i:02d}T10:00:00Z")
+                for i, t in enumerate(self.tags)]
+
+
+def test_versions_lists_what_is_published_newest_first_with_notes_and_the_one_in_use(follow):
+    follow(NotedSource("v0.9.0", "v0.10.0"))
+    page = registry_releases.versions()
+    assert [r.tag for r in page.releases] == ["v0.10.0", "v0.9.0"]
+    newest = page.releases[0]
+    assert newest.in_use and not page.releases[1].in_use
+    assert newest.notes == "Notes of v0.10.0."
+    repo = f"https://github.com/{settings.registry_repo}"
+    assert newest.compare_url == f"{repo}/compare/v0.9.0...v0.10.0"
+    assert page.releases[1].compare_url is None
+    assert page.using == "v0.10.0" and page.wanted == "latest" and page.checked_at is not None
+    # The release in use was fetched and checked: unsigned here; one never fetched says nothing.
+    assert newest.signature == "unsigned" and page.releases[1].signature is None
+
+
+def test_versions_asks_github_nothing(follow, monkeypatch):
+    follow(NotedSource("v0.9.0", "v0.10.0"))
+
+    def refuse():
+        raise AssertionError("Versions read GitHub")
+
+    monkeypatch.setattr(registry_releases, "source", refuse)
+    assert [r.tag for r in registry_releases.versions().releases] == ["v0.10.0", "v0.9.0"]
+
+
+def test_versions_before_any_check_is_empty(monkeypatch, tmp_path):
+    monkeypatch.setattr(settings, "registries_root", tmp_path / "registries")
+    page = registry_releases.versions()
+    assert page.releases == [] and page.using is None

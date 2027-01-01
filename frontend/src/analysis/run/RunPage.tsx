@@ -11,7 +11,7 @@ import { DeleteRun } from "./DeleteRun";
 import { elapsed } from "./elapsed";
 import { hasEnded, phaseOf, useWienerKinds, wordsOf, type WienerKinds } from "../../wiener/kinds";
 import { lookOf } from "../../ui/tones";
-import type { RunRow } from "./model";
+import { runSummary, type RunRow } from "./model";
 import { Outputs } from "./Outputs";
 import { Overview } from "./Overview";
 import { Send } from "./Send";
@@ -121,10 +121,10 @@ function RunView({ draftId, runId, n, sub, base }: {
             <span aria-hidden className="w-[6px] h-[6px] rounded-full" style={{ background: look.colour }} />
             {phase?.words}
           </span>
-          <span className="text-[13px] text-ink-2">
-            {state.started_at_ms != null && `started ${new Date(state.started_at_ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · `}
-            <span className="tabular-nums">{elapsed(state.started_at_ms, state.ended_at_ms, now)}</span>
-            {here(state.runner) && " · this computer"}
+          <span data-testid="run-summary" className="text-[13px] text-ink-2 tabular-nums">
+            {runSummary({ nodes: run.graph.data?.nodes ?? [], ended: !!phase?.ended,
+                          elapsed: elapsed(state.started_at_ms, state.ended_at_ms, now),
+                          where: here(state.runner) ? "this computer" : null })}
           </span>
           {!here(state.runner) && state.runner && (
             <span data-testid="run-where" className="inline-flex items-center gap-[6px] h-[26px] px-[10px] rounded-full border border-now-line bg-now-soft text-[12.5px] font-semibold text-now-ink">
@@ -150,25 +150,25 @@ function RunView({ draftId, runId, n, sub, base }: {
             {state.stopped.replace(/^M[A-Z]\d{4}: /, "")}.
           </p>
         )}
-        <NotKept runId={runId} draftId={draftId} />
-        {sub === "steps" ? <Steps draftId={draftId} runId={runId} live={run.live} />
+        <NotKept runId={runId} />
+        {sub === "steps" ? <Steps runId={runId} live={run.live} />
           : sub === "outputs" ? <Outputs draftId={draftId} runId={runId} live={run.live} />
           : sub === "console" ? <ConsolePage draftId={draftId} runId={runId} phase={state.phase}
                                              remoteOn={!here(state.runner) && state.runner ? labelOf(state.runner) : undefined} />
-          : <Overview draftId={draftId} runId={runId} base={base} state={state} live={run.live}
-                      where={!here(state.runner) && state.runner ? labelOf(state.runner) : "this computer"}
+          : <Overview runId={runId} base={base} live={run.live}
+                      here={here(state.runner)}
                       stop={run.live ? <Cancel runId={runId} /> : null} />}
       </div>
     </div>
   );
 }
 
-/** A run from before 0.0.5 kept no record of its data: what is shown may not be what it read. */
-function NotKept({ runId, draftId }: { runId: string; draftId: string }) {
-  if (useRunData(runId, draftId).kept) return null;
+/** A run from before 0.0.5 kept no record of its data: its samples are named from its steps. */
+function NotKept({ runId }: { runId: string }) {
+  if (useRunData(runId).kept) return null;
   return (
     <p data-testid="data-not-kept" className="m-0 text-[12.5px] text-ink-3">
-      This run kept no record of its data. The samples shown are the analysis's now.
+      This run kept no record of its data; its samples are named as its steps recorded them.
     </p>
   );
 }

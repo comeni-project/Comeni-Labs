@@ -100,7 +100,7 @@ function PipelineMap({ row, run, live }: { row: Row; run: RunRow | undefined; li
   if (!d.steps) return <Say>Nothing is built yet. Open it in Build to start.</Say>;
   if (run) {
     if (!graph.data) return <Loading what="the pipeline" />;
-    return <RunCanvas draftId={d.id} runId={run.id} nodes={graph.data.nodes} inferred={graph.data.inferred}
+    return <RunCanvas runId={run.id} nodes={graph.data.nodes} inferred={graph.data.inferred}
                       samples={d.data?.samples ?? 0} live={live} selected={null} onSelect={() => {}} />;
   }
   if (!d.kept) return <Say>This pipeline has not been kept yet. Open it in Build to see it.</Say>;

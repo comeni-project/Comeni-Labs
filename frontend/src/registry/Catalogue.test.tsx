@@ -41,9 +41,10 @@ const CHOICES = { types: [], roles: [], tools: [
 ] };
 const FITS = { row: {}, module: {}, fits: { takes_from: [{ path: "star/align", via: "fastq" }], feeds: [] } };
 
-function at(page: unknown = PAGE, entry = "/registry") {
+function at(page: unknown = PAGE, entry = "/registry", forgeOn = true) {
   const fetch = vi.fn().mockImplementation((url: string) => {
-    const reply = url.includes("/catalogue/flow") ? LINKS
+    const reply = url.endsWith("/health/forge") ? { on: forgeOn }
+      : url.includes("/catalogue/flow") ? LINKS
       : url.includes("/registry/choices") ? CHOICES
         : url.includes("/catalogue/nf-core/") ? FITS
           // The selected tool's own page, for its registered tests (none here).
@@ -215,3 +216,40 @@ it("the preview says what fits with the registry", async () => {
   expect(await within(panel).findByRole("button", { name: /star\/align/ })).toBeTruthy();
 });
 
+
+it("with the forge off, a tool not in the registry offers nothing", async () => {
+  at({ ...PAGE, rows: [row("quast", "not_imported")] }, "/registry", false);
+  const card = await screen.findByRole("region", { name: "Selected module" });
+  expect(await within(card).findByText("Not in your registry")).toBeTruthy();
+  await new Promise((r) => setTimeout(r, 20));
+  expect(within(card).queryByRole("button", { name: "Forge this" })).toBeNull();
+});
+
+it("with the forge off, an update upstream is stated, not offered", async () => {
+  at({ ...PAGE, rows: [row("star/align", "update_available", { tool_version: "2.7.11c", registry_version: "2.7.11b",
+                                                               contract_id: "nf-core/star/align@2.7.11b" })] }, "/registry", false);
+  const card = await screen.findByRole("region", { name: "Selected module" });
+  expect(await within(card).findByText("Newer upstream: 2.7.11c")).toBeTruthy();
+  expect(within(card).queryByRole("button", { name: "Update to 2.7.11c" })).toBeNull();
+});
+
+it("with the forge on, the forge actions stay", async () => {
+  at({ ...PAGE, rows: [row("quast", "not_imported")] });
+  const card = await screen.findByRole("region", { name: "Selected module" });
+  expect(await within(card).findByRole("button", { name: "Forge this" })).toBeTruthy();
+});
+
+it("two rows with one path are told apart by source", async () => {
+  at({ ...PAGE, rows: [row("fastqc", "imported", { description: "nf-core's FastQC" }),
+                       row("fastqc", "not_imported", { source: "pegi3s", description: "pegi3s's FastQC" })] });
+  const rows = await screen.findAllByRole("row", { name: /fastqc/ });
+  expect(rows).toHaveLength(2);
+  expect(within(rows[0]).getByText("nf-core")).toBeTruthy();
+  expect(within(rows[1]).getByText("pegi3s")).toBeTruthy();
+  fireEvent.click(rows[1]);
+  const selected = await screen.findAllByRole("row", { selected: true });
+  expect(selected).toHaveLength(1);
+  expect(within(selected[0]).getByText("pegi3s")).toBeTruthy();
+  const card = screen.getByRole("region", { name: "Selected module" });
+  expect(await within(card).findByText("pegi3s's FastQC")).toBeTruthy();
+});

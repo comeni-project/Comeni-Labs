@@ -62,7 +62,7 @@ export function useStartFromData() {
   return { now, take, choose, clear: () => setNow({ state: "idle" }) };
 }
 
-function cannotFind(names: string[]): string {
+export function cannotFind(names: string[]): string {
   const said = names.length === 1 ? names[0] : names.length === 2 ? `${names[0]} and ${names[1]}`
     : `${names[0]} and ${names.length - 1} more`;
   return `Comeni cannot find ${said} in its data folders. It reads files only there.`;

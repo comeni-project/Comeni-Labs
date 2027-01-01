@@ -17,10 +17,10 @@ import { Analyses, type Row } from "./Analyses";
 import { Ask } from "./Ask";
 import { NeedsYou, Overview } from "./Overview";
 import { usePins } from "./pins";
-import { placesOf } from "./places";
+import { inQueue, placesOf } from "./places";
 import { Places } from "./Places";
 import { Preview } from "./Preview";
-import { type RunRow, dataLine, needsOf, standing } from "./progress";
+import { type RunRow, dataLine, needsOf, ownerOf, standing } from "./progress";
 import { useAiConfigured } from "./useAiConfigured";
 import { Welcome } from "./Welcome";
 
@@ -78,19 +78,29 @@ export function Home() {
   if (drafts.error) return <Failed error={drafts.error} />;
   if (!analyses.length) return <Welcome />;
 
+  const places = placesOf(runners.data?.runners ?? [], board, kinds);
   const rows: Row[] = analyses.map((d) => {
     const run = runOf(d);
+    const place = run && places.find((p) => p.waiting.some((w) => w.id === run.id));
     const phase = run && phaseOf(kinds, run.phase);
     return {
       draft: d,
-      standing: standing(d, run, run && nodesFor.get(run.id), kinds),
+      // A queued run says what is ahead of it; its place's queue is on hover (board row 10).
+      standing: place
+        ? { ...standing(d, run, undefined, kinds), words: `Queued · ${inQueue(place.waiting.findIndex((w) => w.id === run!.id) + 1)}` }
+        : standing(d, run, run && nodesFor.get(run.id), kinds),
       needsYou: needsOf(d, run, kinds).length > 0,
-      running: phase?.ended === false,
+      // Running and queued apart (audit finding 8): a queued run is not running.
+      running: phase?.ended === false && !place,
       ran: !!run,
+      runId: run?.id,
+      queue: place ? { place: place.label, names: place.waiting.map((w) => ({
+        // A run no analysis sent is a tool test, as the place's card says.
+        name: (() => { const owner = ownerOf(w, analyses); return owner ? owner.name || "Untitled" : "A tool test"; })(),
+        current: w.id === run!.id })) } : undefined,
     };
   });
   const needing = analyses.map((d) => ({ draft: d, reasons: needsOf(d, runOf(d), kinds) })).filter((n) => n.reasons.length);
-  const places = placesOf(runners.data?.runners ?? [], board, kinds);
   const chosen = rows.find((r) => r.draft.id === selected);
 
   return (

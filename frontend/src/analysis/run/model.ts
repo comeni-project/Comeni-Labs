@@ -11,6 +11,8 @@ export type Task = wiener["schemas"]["TaskOut"];
 export type RunNode = {
   id: string; process: string;
   done: number; failed: number; running: number; total: number; attempts: number;
+  /** The step's tool, when the run's pipeline names it. */
+  contract_id?: string | null;
 };
 export type Bar = {
   task_id: number; attempt: number; status: string;
@@ -75,25 +77,6 @@ export function progressOf(node: RunNode | undefined, facts: StepFacts | undefin
   return { state: "waiting", done: 0, running: 0, of, label };
 }
 
-/** *When each step ran*: from its first task starting to its last finishing, and its slowest task. */
-export function ganttOf(timeline: TimelineData, now: number) {
-  const to = timeline.open ? Math.max(timeline.to_ms, now) : timeline.to_ms;
-  return {
-    from: timeline.from_ms,
-    to,
-    rows: timeline.lanes.filter((l) => l.bars.length > 0).map((lane) => {
-      const ends = lane.bars.map((b) => b.end_ms ?? to);
-      return {
-        process: lane.process,
-        start: Math.min(...lane.bars.map((b) => b.start_ms)),
-        end: Math.max(...ends),
-        live: lane.bars.some((b) => b.end_ms === null),
-        slowest: Math.max(...lane.bars.map((b, i) => ends[i] - b.start_ms)),
-      };
-    }).sort((a, b) => a.start - b.start),
-  };
-}
-
 const GB = 2 ** 30;
 
 /** Steps that asked for far more memory than they used: at least 4 GB asked, eight times the peak.
@@ -123,4 +106,36 @@ export function taskWords(status: string | undefined): "done" | "running" | "wai
   if (status === "FAILED" || status === "ABORTED") return "failed";
   if (status === "RUNNING") return "running";
   return "waiting";
+}
+
+/** **A run's headline**, one owner for every screen that says how far a run got: its steps
+ *  finished of the pipeline's, its failures, how long, and where when that is this computer. A
+ *  finished run whose record lacks some steps says they did not run, so "Done" never sits beside
+ *  "2 of 7" unexplained (audit finding 1). */
+export function runSummary({ nodes, ended, elapsed, where }: {
+  nodes: RunNode[]; ended: boolean; elapsed: string; where: string | null;
+}): string {
+  const finished = nodes.filter((n) => n.total > 0 && n.done >= n.total).length;
+  const failed = nodes.reduce((sum, n) => sum + n.failed, 0);
+  const unreached = ended && failed === 0 ? nodes.filter((n) => n.total === 0).length : 0;
+  const steps = unreached
+    ? `${finished} of ${nodes.length} steps ran · ${unreached} did not run`
+    : `${finished} of ${nodes.length} steps`;
+  const failures = failed ? `${failed} failed` : "no failures";
+  return `${steps} · ${failures} · ${elapsed}${where ? ` on ${where}` : ""}`;
+}
+
+/** **Which absence a run's outputs are**, in one sentence, one owner for Outputs and the overview:
+ *  still running, finished and published nothing, or no record of publishing at all. None when
+ *  there are files. */
+export function absenceOf(results: { total: number; published: boolean } | undefined, live: boolean): string | null {
+  if (!results || results.total > 0) return null;
+  if (live) return "Nothing published yet.";
+  return results.published ? "This run published no files." : "This run kept no record of published files.";
+}
+
+/** The steps whose output nothing else reads: what a pipeline publishes. Measuring steps are not. */
+export function endsOf<T extends { id: string }>(steps: T[], edges: { from_node: string }[]): T[] {
+  const read = new Set(edges.map((e) => e.from_node));
+  return steps.filter((s) => !read.has(s.id) && !/^measure_/.test(s.id));
 }
