@@ -38,7 +38,11 @@ export function ConsolePage({ draftId, runId, phase, remoteOn }: {
   const kinds = useWienerKinds().data;
   // A run that went wrong opens with the assistant beside it, and reads its failure.
   const wrong = phaseOf(kinds, phase)?.tone === "wrong";
-  const [assistant, setAssistant] = useState(wrong);
+  // It opens by itself beside a run that went wrong, and only when a model can answer there.
+  const ai = useAiConfigured();
+  const [asked, setAssistant] = useState<boolean | null>(null);
+  const assistant = asked ?? (wrong && ai.configured);
+  const [shellOpen, setShellOpen] = useState(false);
   const [split, setSplit] = useState(0.52);
   const [live, setLive] = useState<"connecting" | "open" | "closed">("connecting");
   const area = useRef<HTMLDivElement>(null);
@@ -46,9 +50,13 @@ export function ConsolePage({ draftId, runId, phase, remoteOn }: {
   const base = `/api/runs/${encodeURIComponent(runId)}/terminal`;
 
   const failed = useFailure(draftId, runId, wrong);
+  // Asked for when there is a shell to type them into, or a failed run to resume; none when the
+  // run's folder is not on this computer (a 404), which is no commands, not an error.
   const list = useQuery({
     queryKey: ["terminal-commands", runId],
     queryFn: () => fromWiener<{ commands: Command[] }>(`${base}/commands`),
+    enabled: !remoteOn && (shellOpen || wrong),
+    retry: false,
   });
   const resume = list.data?.commands.find((c) => c.name === "Resume the run")?.command;
 
@@ -72,12 +80,12 @@ export function ConsolePage({ draftId, runId, phase, remoteOn }: {
             {failed.exit === 137 ? ", it ran out of memory." : "."}
           </span>
           {failed.folder && (
-            <button type="button" className={QUIET} onClick={() => { setCwd(failed.folder!); setShellKey((k) => k + 1); }}>
+            <button type="button" className={QUIET} onClick={() => { setCwd(failed.folder!); setShellKey((k) => k + 1); setShellOpen(true); }}>
               Open its folder in the shell
             </button>
           )}
           {resume && (
-            <button type="button" onClick={() => shell.current?.run(resume)}
+            <button type="button" onClick={() => { setShellOpen(true); setTimeout(() => shell.current?.run(resume), 0); }}
                     className="h-[32px] px-[14px] rounded-control border-0 bg-action text-on-action shadow-raise text-[13px] font-semibold cursor-pointer">
               Resume the run
             </button>
@@ -98,13 +106,20 @@ export function ConsolePage({ draftId, runId, phase, remoteOn }: {
                       aria-pressed={assistant}>Assistant</button>
             </span>
           </div>
-          <div className="flex flex-col min-h-0" style={{ flex: remoteOn ? 1 : split }}>
+          <div className="flex flex-col min-h-0" style={{ flex: remoteOn || !shellOpen ? 1 : split }}>
             <Terminal ref={nextflow} path={`${base}/console`} label="What Nextflow printed" onState={setLive} />
           </div>
           {remoteOn ? (
             <p data-testid="no-shell" className="m-0 shrink-0 px-[14px] py-[10px] border-t border-line-soft bg-surface-2 text-[12.5px] text-ink-2">
               A shell opens only beside runs on this machine. This run's steps run on {remoteOn}; what Nextflow printed is above.
             </p>
+          ) : !shellOpen ? (
+            <div className={`${PANE} border-t border-line-soft`}>
+              <span className="text-[13px] font-semibold text-ink">Shell</span>
+              <span className="font-data text-[11.5px] text-ink-3 truncate">in runs/{runId.slice(0, 8)}</span>
+              <Access />
+              <button type="button" onClick={() => setShellOpen(true)} className={`${QUIET} ml-auto text-ink font-semibold`}>Open a shell</button>
+            </div>
           ) : (<>
           <div role="separator" aria-orientation="horizontal" aria-label="Resize the panes" onPointerDown={dragSplit}
                className="h-[9px] shrink-0 flex items-center justify-center bg-surface-2 border-y border-line-soft cursor-row-resize touch-none">
@@ -113,10 +128,7 @@ export function ConsolePage({ draftId, runId, phase, remoteOn }: {
           <div className={PANE}>
             <span className="text-[13px] font-semibold text-ink">Shell</span>
             <span className="font-data text-[11.5px] text-ink-3 truncate">in runs/{runId.slice(0, 8)}{cwd ? `/${cwd}` : ""}</span>
-            <span title="This shell can use Docker on this machine, which is full control of it"
-                  className="px-2 py-[2px] rounded-control bg-measured-soft text-measured-ink text-[11.5px] font-semibold whitespace-nowrap">
-              full access to this machine
-            </span>
+            <Access />
             <span className="ml-auto flex gap-[6px]">
               <button type="button" onClick={() => setCommands(true)}
                       className={`${QUIET} flex items-center gap-[6px] text-ink font-semibold`}>
@@ -271,5 +283,15 @@ function Talk({ sessionId, runId, cwd, base, shell }: {
                  onStop={living.stop} onWithdraw={living.withdraw} onRevoke={living.revoke} onPermit={living.permit} onMode={living.setMode}
                  onAnswer={living.answer} onRetry={living.retry} notices={null} />
     </div>
+  );
+}
+
+/** What a shell beside a run can do, said before it opens. */
+function Access() {
+  return (
+    <span title="This shell can use Docker on this computer, which is full control of it"
+          className="px-2 py-[2px] rounded-control bg-measured-soft text-measured-ink text-[11.5px] font-semibold whitespace-nowrap">
+      full access to this computer
+    </span>
   );
 }
