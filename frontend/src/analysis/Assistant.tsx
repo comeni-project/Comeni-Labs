@@ -18,6 +18,16 @@ export function Assistant({ draftId }: { draftId: string }) {
   const [open, setOpen] = useState(params.get("assistant") === "1");
   const [session, setSession] = useState<string | null>(null);
   const model = useAiConfigured();
+  // Without a model the button is a door to the guide, not a drawer with nothing in it.
+  if (model.none) {
+    return (
+      <GuideLink guide="set-up-a-model"
+                 className="fixed right-4 bottom-4 z-20 h-11 px-4 rounded-full border border-line-2 bg-surface text-ink-3
+                            text-[13.5px] font-semibold shadow-e2 no-underline flex items-center gap-2">
+        Assistant · needs a model
+      </GuideLink>
+    );
+  }
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} aria-label="Assistant"

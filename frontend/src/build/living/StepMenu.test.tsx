@@ -1,5 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { AuthoringSession } from "../../api/types";
@@ -16,8 +16,9 @@ afterEach(() => vi.unstubAllGlobals());
 
 const idle = { ...FAKE_SESSION, working: false } as AuthoringSession;
 
-function surface(session: AuthoringSession = idle, selected: string | null = null) {
-  vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => ({}) })));
+function surface(session: AuthoringSession = idle, selected: string | null = null, configured?: boolean) {
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => ({ ok: true, status: 200,
+    json: async () => (configured !== undefined && String(url).includes("/settings/ai") ? { configured } : {}) })));
   const props = {
     session: framed(session, FAKE_STEPS, FAKE_CHANNELS), graph: session.graph, preview: null,
     selected, onSelect: vi.fn(), composer: "", onCompose: vi.fn(), sending: [], onSay: vi.fn(),
@@ -34,6 +35,14 @@ const node = (id: string) => screen.getByTestId(`living-node-${id}`);
 const items = () => within(screen.getByRole("menu")).getAllByRole("menuitem").map((i) => i.textContent);
 
 describe("the step menu", () => {
+  it("without a model, offers nothing to ask", async () => {
+    surface(idle, null, false);
+    await waitFor(() => expect(screen.getByRole("tab", { name: /Assistant/ }).getAttribute("aria-selected")).toBe("false"));
+    fireEvent.contextMenu(node("star_align"));
+    expect(items()).not.toContain("Ask about this step");
+    expect(screen.getByRole("tab", { name: "Step" }).getAttribute("aria-selected")).toBe("true");
+  });
+
   it("opens on a right-click with the items the step allows", () => {
     surface();
     fireEvent.contextMenu(node("star_align"));

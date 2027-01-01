@@ -23,12 +23,14 @@ type AiChoice = { what: string; because: string };
  *
  *  Inputs are **bindings, never paths**: an input reads another step's output or a Data table, and
  *  the form says which and links to it (invariant 15). */
-export function ToolForm({ step, aiChoices, inputs, onSet, onAsk, onAccept, onConnect, onSwitchInput }: {
+export function ToolForm({ step, aiChoices, inputs, onSet, onAsk, onAccept, onConnect, onSwitchInput, canAsk = true }: {
   step: AnsweredStep;
   aiChoices: AiChoice[];
   inputs: InputFrom[];
   onSet: (setting: string, value: string) => void;
   onAsk: (setting: string) => void;
+  /** A model is set, so a setting may offer Ask AI; without one it is not offered. */
+  canAsk?: boolean;
   /** The person accepts what the AI chose at this step. */
   onAccept: () => void;
   /** Feed an input nothing feeds: pick a step that makes what it reads. */
@@ -45,7 +47,7 @@ export function ToolForm({ step, aiChoices, inputs, onSet, onAsk, onAccept, onCo
   const basic = step.settings.filter((s) => isBasic(s, !!aiFor(s.name)));
   const rest = step.settings.filter((s) => !isBasic(s, !!aiFor(s.name)));
   const row = (s: Answered) => (
-    <Row key={s.name} setting={s} process={step.process} ai={aiFor(s.name)} onSet={onSet} onAsk={onAsk}
+    <Row key={s.name} setting={s} process={step.process} ai={aiFor(s.name)} onSet={onSet} onAsk={canAsk ? onAsk : undefined}
          onAccept={onAccept} />
   );
 
@@ -120,7 +122,7 @@ function Section({ label, bare = false, children }: { label: string; bare?: bool
 
 function Row({ setting: s, process, ai, onSet, onAsk, onAccept }: {
   setting: Answered; process: string; ai: AiChoice | undefined;
-  onSet: (setting: string, value: string) => void; onAsk: (setting: string) => void; onAccept: () => void;
+  onSet: (setting: string, value: string) => void; onAsk?: (setting: string) => void; onAccept: () => void;
 }) {
   // An open value's recorded reason is the resolver's placeholder for *nobody decided this*; say
   // it in the person's words (issue 384). The pipeline file keeps the record verbatim.
@@ -135,11 +137,13 @@ function Row({ setting: s, process, ai, onSet, onAsk, onAccept }: {
         <span className="font-data text-[12.5px] font-medium text-ink truncate">{s.name}</span>
         {s.explain && <Hint name={s.name} text={s.explain} />}
         <SourceTag source={sourceOf(s, !!ai)} />
-        <button type="button" onClick={() => onAsk(s.name)} aria-label={`Ask AI about ${s.name}`}
-                className="ml-auto shrink-0 px-2 py-[3px] rounded-control border border-ai-line bg-ai-soft text-[11.5px]
-                           font-semibold text-ai cursor-pointer hover:brightness-95">
-          ✦ Ask AI
-        </button>
+        {onAsk && (
+          <button type="button" onClick={() => onAsk(s.name)} aria-label={`Ask AI about ${s.name}`}
+                  className="ml-auto shrink-0 px-2 py-[3px] rounded-control border border-ai-line bg-ai-soft text-[11.5px]
+                             font-semibold text-ai cursor-pointer hover:brightness-95">
+            ✦ Ask AI
+          </button>
+        )}
       </div>
       <Control setting={s} onSet={(v) => onSet(s.name, v)} />
       {status && <p className={`m-0 text-[12px] ${standing === "open" ? "text-needs-you-ink" : "text-ink-3"}`}>{status}</p>}

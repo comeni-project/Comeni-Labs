@@ -17,5 +17,7 @@ export function useAiConfigured() {
     queryFn: () => get<AiConfigured>("/settings/ai"),
     retry: false,
   });
-  return { pending: asked.isPending, configured: asked.data?.configured === true };
+  // `none`: the server said no model is set. Not known (still asking, or no answer) is not none,
+  // so AI controls rest only on that answer.
+  return { pending: asked.isPending, configured: asked.data?.configured === true, none: asked.data?.configured === false };
 }
