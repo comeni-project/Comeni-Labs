@@ -237,7 +237,19 @@ describe("Home (mix H)", () => {
     await analyses();
     const bar = screen.getByRole("form", { name: "describe a new analysis" });
     expect(within(bar).queryByRole("button", { name: /Add a folder/ })).toBeNull();
-    expect(await screen.findByText(/to start from a folder/)).toBeTruthy();
+    // Without a model the bar says so, and its button is to set one up: no link line under it.
+    const setUp = await within(bar).findByRole("link", { name: "Set up a model" });
+    expect(setUp.getAttribute("href")).toBe("/settings#models");
+    expect(within(bar).queryByRole("button", { name: "Start" })).toBeNull();
+  });
+
+  it("without a model, Describe it offers a button to set one up and no empty box", async () => {
+    at({ model: false });
+    await analyses();
+    fireEvent.click(screen.getByRole("button", { name: "New analysis" }));
+    const start = await screen.findByRole("dialog", { name: "New analysis" });
+    expect(await within(start).findByRole("link", { name: "Set up a model" })).toBeTruthy();
+    expect(within(start).queryByRole("textbox")).toBeNull();
   });
 
   it("New analysis in the list's header opens the three ways to start one", async () => {

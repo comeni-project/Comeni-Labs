@@ -63,37 +63,35 @@ function Ways({ onClose }: { onClose: () => void }) {
           <button type="button" onClick={onClose}
                   className="border-0 bg-transparent text-[12px] text-ink-3 cursor-pointer hover:text-ink">Esc to close</button>
         </div>
-        <div className="grid gap-3 md:grid-cols-[1.4fr_1fr_1fr]">
-          <Way icon="spark" title="Describe it" about="Say what you want to find out. The AI suggests the steps, and you check each one.">
-            <form aria-label="describe a new analysis" className="flex flex-col gap-2"
-                  onSubmit={(e) => { e.preventDefault(); if (ready) begin.mutate({ prompt: prompt.trim() }); }}>
-              <textarea ref={input} value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={3}
-                        aria-label="What do you want to find out?" disabled={!model.configured || begin.isPending}
-                        placeholder={model.configured ? "Which genes change in treated samples?" : "Needs a model"}
-                        className="resize-none px-3 py-2 rounded-control border border-line bg-surface text-[13px] text-ink
-                                   outline-none focus:shadow-[var(--ring)] disabled:opacity-60" />
-              {!model.pending && !model.configured ? (
-                <Link to="/settings#models" className="text-[12.5px] text-now-ink">Set up a model first</Link>
-              ) : (
+        <div className={`grid gap-3 ${model.configured ? "md:grid-cols-[1.4fr_1fr_1fr]" : "md:grid-cols-3"}`}>
+          {!model.pending && !model.configured ? (
+            <Way icon="spark" title="Describe it" about="This needs a model to read what you write.">
+              <Link to="/settings#models" className={OUTLINED}>Set up a model</Link>
+            </Way>
+          ) : (
+            <Way icon="spark" title="Describe it" about="Say what you want to find out, and the AI suggests the steps.">
+              <form aria-label="describe a new analysis" className="flex flex-col gap-2"
+                    onSubmit={(e) => { e.preventDefault(); if (ready) begin.mutate({ prompt: prompt.trim() }); }}>
+                <textarea ref={input} value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={3}
+                          aria-label="What do you want to find out?" disabled={begin.isPending}
+                          placeholder="Which genes change in treated samples?"
+                          className="resize-none px-3 py-2 rounded-control border border-line bg-surface text-[13px] text-ink
+                                     outline-none focus:shadow-[var(--ring)]" />
                 <button type="submit" disabled={!ready}
-                        className="self-start px-4 py-[7px] border-0 rounded-button font-semibold text-[13px] cursor-pointer
+                        className="self-start h-[33px] px-4 border-0 rounded-button font-semibold text-[13px] cursor-pointer
                                    bg-action text-on-action shadow-raise disabled:cursor-not-allowed disabled:opacity-40">
                   {begin.isPending ? "Starting…" : "Start"}
                 </button>
-              )}
-            </form>
-          </Way>
-          <Way icon="data" title="Start from a folder" about="Pick the folder your files are in. You choose the steps. No model needed.">
-            <button type="button" onClick={() => folder.mutate()} disabled={folder.isPending}
-                    className="self-start px-4 py-[7px] rounded-button border border-line-2 bg-surface text-[13px] text-ink
-                               cursor-pointer hover:bg-hover">
+              </form>
+            </Way>
+          )}
+          <Way icon="data" title="Start from a folder" about="Pick the folder with your files and choose the steps yourself.">
+            <button type="button" onClick={() => folder.mutate()} disabled={folder.isPending} className={OUTLINED}>
               {folder.isPending ? "Starting…" : "Add a folder"}
             </button>
           </Way>
-          <Way icon="registry" title="Open a pipeline file" about="Someone sent you a pipeline.yml. Open it to run it or change it.">
-            <OpenFile label="Choose a file"
-                      className="self-start flex items-center gap-2 px-4 py-[7px] rounded-button border border-line-2 bg-surface
-                                 text-[13px] text-ink cursor-pointer hover:bg-hover" />
+          <Way icon="registry" title="Open a pipeline file" about="Open a pipeline.yml that someone sent you.">
+            <OpenFile label="Choose a file" className={OUTLINED} />
           </Way>
         </div>
         {error && <p role="alert" className="m-0 text-[12.5px] text-needs-you-ink">{error.message}</p>}
@@ -102,6 +100,9 @@ function Ways({ onClose }: { onClose: () => void }) {
     document.body,
   );
 }
+
+/** The outlined button each way ends with, so the three sit on one line. */
+const OUTLINED = "self-start flex items-center gap-2 h-[36px] px-4 rounded-button border border-line-2 bg-surface text-[13px] font-semibold text-ink no-underline cursor-pointer hover:bg-hover";
 
 function Way({ icon, title, about, children }: { icon: IconName; title: string; about: string; children: ReactNode }) {
   return (
