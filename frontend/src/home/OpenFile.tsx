@@ -14,7 +14,7 @@ export type OpenedState = { differences?: string[] };
 
 /** **Open a pipeline file** (#521): the browser reads a saved `pipeline.yml` and sends its text,
  *  never a path. It opens on Build; when today's tools build it differently, Build says what moved. */
-export function OpenFile({ className }: { className: string }) {
+export function OpenFile({ className, label = "Open a pipeline file" }: { className: string; label?: string }) {
   const input = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
   const open = useMutation({
@@ -27,7 +27,7 @@ export function OpenFile({ className }: { className: string }) {
     <>
       <button type="button" onClick={() => input.current?.click()} className={className}
               disabled={open.isPending}>
-        <Icon name="registry" size={15} /> {open.isPending ? "Opening…" : "Open a pipeline file"}
+        <Icon name="registry" size={15} /> {open.isPending ? "Opening…" : label}
       </button>
       <input ref={input} type="file" accept=".yml,.yaml" hidden aria-label="Pipeline file"
              onChange={(e) => {

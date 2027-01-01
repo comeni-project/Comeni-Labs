@@ -232,6 +232,16 @@ describe("Home (mix H)", () => {
     expect((await within(preview).findByRole("link", { name: "Watch the run" })).className).toContain("bg-action");
   });
 
+  it("New analysis in the list's header opens the three ways to start one", async () => {
+    at();
+    await analyses();
+    fireEvent.click(screen.getByRole("button", { name: "New analysis" }));
+    const start = await screen.findByRole("dialog", { name: "New analysis" });
+    expect(within(start).getByRole("heading", { name: "Describe it" })).toBeTruthy();
+    expect(within(start).getByRole("button", { name: "Add a folder" })).toBeTruthy();
+    expect(within(start).getByRole("button", { name: "Choose a file" })).toBeTruthy();
+  });
+
   it("clicking anywhere but a row or the preview clears the selection", async () => {
     at();
     await analyses();

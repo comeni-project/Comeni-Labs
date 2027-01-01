@@ -35,21 +35,20 @@ const rail = () => screen.getByRole("navigation", { name: "Comeni" });
 afterEach(() => localStorage.clear());
 
 describe("the rail", () => {
-  it("+ New analysis opens the ways to start one, from any page, and Esc closes it", async () => {
-    at("/registry");
-    fireEvent.click(within(rail()).getByRole("button", { name: "New analysis" }));
-    const start = await screen.findByRole("dialog", { name: "New analysis" });
-    expect(within(start).getByRole("textbox", { name: "What do you want to find out?" })).toBeTruthy();
-    expect(within(start).getByRole("button", { name: /Add a folder/ })).toBeTruthy();
-    expect(within(start).getByRole("button", { name: /Open a pipeline file/ })).toBeTruthy();
-    fireEvent.keyDown(document, { key: "Escape" });
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "New analysis" })).toBeNull());
+  it("the rail's top holds no New analysis: it lives with the list and the switcher", () => {
+    at("/");
+    expect(within(rail()).queryByRole("button", { name: "New analysis" })).toBeNull();
   });
 
-  it("collapsed, New analysis is a + that says what it is", () => {
-    localStorage.setItem("comeni.rail.mini", "true");
-    at("/");
-    expect(within(rail()).getByRole("button", { name: "New analysis" }).getAttribute("title")).toBe("New analysis");
+  it("inside an analysis, a + beside the switcher opens the ways to start another", async () => {
+    at("/a/d1/data", <RailSlot><AnalysisSlot draftId="d1" page="data" /></RailSlot>);
+    fireEvent.click(await within(rail()).findByRole("button", { name: "New analysis" }));
+    const start = await screen.findByRole("dialog", { name: "New analysis" });
+    for (const way of ["Describe it", "Start from a folder", "Open a pipeline file"]) {
+      expect(within(start).getByRole("heading", { name: way })).toBeTruthy();
+    }
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "New analysis" })).toBeNull());
   });
 
   it("places are Home, Forge, Registry, the Forge only when it is switched on", async () => {

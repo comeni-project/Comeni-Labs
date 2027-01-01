@@ -1,11 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { Link, NavLink, useNavigate } from "react-router";
+import { Link, NavLink } from "react-router";
 
-import { get, post } from "../../api/client";
+import { get } from "../../api/client";
 import type { components } from "../../api/schema";
 import { Icon, type IconName } from "./icons";
 import { useRail } from "./RailContext";
+import { NewAnalysis } from "../../home/NewAnalysis";
 
 type DraftOut = components["schemas"]["DraftOut"];
 type DraftsPage = components["schemas"]["DraftsPage"];
@@ -106,7 +107,6 @@ export function AnalysisSlot({ draftId, page, run, status = {}, counts = {} }: {
 function Switcher({ draftId, name }: { draftId: string; name: string }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
-  const navigate = useNavigate();
   const drafts = useQuery({
     queryKey: ["drafts"],
     queryFn: () => get<DraftsPage>("/pipeline/drafts"),
@@ -120,21 +120,11 @@ function Switcher({ draftId, name }: { draftId: string; name: string }) {
     document.addEventListener("keydown", esc);
     return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", esc); };
   }, [open]);
-  const [failed, setFailed] = useState(false);
-  const fresh = async () => {
-    setOpen(false);
-    try {
-      const { id } = await post<{ id: string }>("/pipeline/drafts", { name: "" });
-      navigate(`/a/${encodeURIComponent(id)}/data`);
-    } catch {
-      setFailed(true);
-    }
-  };
-
   return (
     <div ref={box} className="relative mb-2">
+      <div className="flex gap-[6px]">
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-haspopup="listbox"
-              className="w-full flex items-center justify-between gap-2 px-[10px] py-[9px] rounded-control border
+              className="min-w-0 grow flex items-center justify-between gap-2 px-[10px] py-[9px] rounded-control border
                          border-line bg-surface cursor-pointer text-left">
         <span className="flex flex-col gap-[1px] min-w-0">
           <span className="text-[11.5px] text-ink-3">Analysis</span>
@@ -142,7 +132,8 @@ function Switcher({ draftId, name }: { draftId: string; name: string }) {
         </span>
         <span className="text-ink-3"><Icon name="updown" size={16} /></span>
       </button>
-      {failed && <p role="alert" className="m-0 mt-1 px-1 text-[12px] text-needs-you-ink">A new analysis could not start.</p>}
+      <NewAnalysis look="plus" />
+      </div>
       {open && (
         <div role="listbox" aria-label="Analyses"
              className="absolute z-20 left-0 right-0 mt-1 rounded-control border border-line bg-surface shadow-e2 py-1
@@ -155,11 +146,6 @@ function Switcher({ draftId, name }: { draftId: string; name: string }) {
               {d.name || d.id.slice(0, 8)}
             </Link>
           ))}
-          <button type="button" onClick={fresh}
-                  className="w-full text-left px-[10px] py-[7px] text-[13px] text-now-ink border-0 bg-transparent
-                             cursor-pointer hover:bg-surface-2">
-            + New analysis
-          </button>
         </div>
       )}
     </div>

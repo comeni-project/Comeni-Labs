@@ -5,7 +5,7 @@ import { useNavigate } from "react-router";
 import { get, put, remove as deleteAt } from "../api/client";
 import { analysisAddress } from "../app/address";
 import { Menu, type MenuItem } from "../ui/Menu";
-import { OpenFile } from "./OpenFile";
+import { NewAnalysis } from "./NewAnalysis";
 import { type Draft, type Standing, dataLine, when } from "./progress";
 import { StandingBar } from "./StandingBar";
 
@@ -159,12 +159,11 @@ export function Analyses({ rows, selected, onSelect, onDownload, pinned, onPin }
           ))}
         </div>
         <span className="ml-auto" />
-        <OpenFile className="flex items-center gap-2 border-0 bg-transparent px-2 py-1 text-[12.5px] text-ink-2
-                             cursor-pointer hover:text-ink rounded-control whitespace-nowrap" />
         <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search analyses"
                aria-label="Search analyses"
-               className="w-[200px] max-w-full px-3 py-[6px] rounded-control border border-line bg-surface
+               className="w-[200px] min-w-[120px] shrink px-3 py-[6px] rounded-control border border-line bg-surface
                           text-[12.5px] text-ink outline-none focus:shadow-[var(--ring)]" />
+        <NewAnalysis look="header" />
       </header>
       <div aria-hidden className="grid gap-4 px-[14px] text-[11.5px] text-ink-3
                                   [grid-template-columns:minmax(0,1.1fr)_minmax(0,1.4fr)_96px_28px] max-md:hidden">
