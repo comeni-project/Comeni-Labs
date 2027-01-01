@@ -46,25 +46,27 @@ async def forget(redis) -> None:
         await redis.delete(_presence_key(host()))
 
 
-async def present_hosts() -> set[str] | None:
-    """Every worker that is here, by host, or `None` when Redis cannot say."""
+async def _present() -> list[str] | None:
+    """The hosts of the workers that are here, sorted, or `None` when Redis cannot say."""
     try:
-        keys = await (await jobs.pool()).keys(_presence_key("*"))
+        found = await (await jobs.pool()).keys(_presence_key("*"))
     except Exception:  # noqa: BLE001 — "cannot say" is an answer the caller acts on
         return None
-    names = (k.decode() if isinstance(k, bytes) else k for k in keys)
-    return {name.removeprefix(_presence_key("")) for name in names}
+    return sorted((k.decode() if isinstance(k, bytes) else k).removeprefix(_presence_key(""))
+                  for k in found)
+
+
+async def present_hosts() -> set[str] | None:
+    """Every worker that is here, by host, or `None` when Redis cannot say."""
+    hosts = await _present()
+    return None if hosts is None else set(hosts)
 
 
 async def someone_present() -> str | None:
     """A worker that is here, any of them, or `None`: every worker on this host holds its
     Docker socket, so any can stop a run's containers."""
-    try:
-        keys = await (await jobs.pool()).keys(_presence_key("*"))
-    except Exception:  # noqa: BLE001 — nobody to ask is an answer
-        return None
-    hosts = sorted(k.decode() if isinstance(k, bytes) else k for k in keys)
-    return hosts[0].removeprefix(_presence_key("")) if hosts else None
+    hosts = await _present()
+    return hosts[0] if hosts else None
 
 
 async def present(at: str) -> bool | None:

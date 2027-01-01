@@ -56,9 +56,6 @@ class RunnersPage(BaseModel):
     """Configured runners that cannot be built, and why: shown in Settings, never offered."""
     removed: list[RemovedPlace] = []
     """Places since removed, kept so their runs keep their label; never offered."""
-    worker: bool | None
-    """Whether a worker is here to start queued runs; `None` when Redis cannot say. Without one,
-    runs wait in the queue and nothing starts them (the run queue in Postgres, goal 7)."""
 
 
 def _view(runner: runners.Runner, checks: dict) -> RunnerView:
@@ -92,19 +89,12 @@ def _removed() -> list[RemovedPlace]:
 
 
 @router.get("", operation_id="listRunners", summary="Where runs can execute")
-async def list_runners() -> RunnersPage:
-    import asyncio
-
-    from wiener_api.services import control
-
-    # Database reads off the event loop; Redis is asked on it.
-    built = await asyncio.to_thread(runners.of_installation)
-    checks = await asyncio.to_thread(_checks)
-    removed = await asyncio.to_thread(_removed)
-    present = await control.present_hosts()
+def list_runners() -> RunnersPage:
+    """**The places are the database's**, read in one go: whether a worker is here is another
+    fact, Redis's, with its own route (`readWorkers`), so a slow Redis never holds this list."""
+    built, checks, removed = runners.of_installation(), _checks(), _removed()
     return RunnersPage(
         removed=removed,
-        worker=None if present is None else bool(present),
         runners=[_view(r, checks) for _, r in sorted(built.runners.items(),
                                              key=lambda item: (item[0] != runners.LOCAL, item[0]))],
         unusable=[RunnerProblem(name=n, why=[p.what for p in ps])

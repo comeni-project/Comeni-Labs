@@ -16,6 +16,17 @@ export function useRunners() {
   return useQuery({ queryKey: ["runners"], queryFn: () => fromWiener<RunnersPage>("/api/wiener/runners"), retry: false });
 }
 
+/** Whether a worker is here to start queued runs, asked only when `asking`: every install starts
+ *  one, so this is whether it is alive now, and it changes what a page says only while runs wait.
+ *  `null` when not asked, or when Redis cannot say. */
+export function useWorkerHere(asking: boolean): boolean | null {
+  const asked = useQuery({
+    queryKey: ["workers"], enabled: asking, retry: false, refetchInterval: asking ? 10_000 : false,
+    queryFn: () => fromWiener<{ present: boolean | null }>("/api/wiener/workers"),
+  });
+  return asking ? asked.data?.present ?? null : null;
+}
+
 /** A place a run may be sent to now: built, and its last check found nothing (or it was never
  *  checked). One with problems stays in the menu, greyed out with them. */
 export const usable = (r: Runner) => !(r.problems ?? []).length;

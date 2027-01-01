@@ -514,7 +514,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Where runs can execute */
+        /**
+         * Where runs can execute
+         * @description **The places are the database's**, read in one go: whether a worker is here is another
+         *     fact, Redis's, with its own route (`readWorkers`), so a slow Redis never holds this list.
+         */
         get: operations["listRunners"];
         put?: never;
         post?: never;
@@ -580,6 +584,26 @@ export interface paths {
          *     in place (`Runner.reads_in_place`). Refused values are said by the submit's own checks.
          */
         post: operations["previewRunnerCopies"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/wiener/workers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether a worker is here to start queued runs
+         * @description Asked as Home does, only while runs wait: with nothing queued, it changes nothing shown.
+         */
+        get: operations["readWorkers"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2014,8 +2038,6 @@ export interface components {
              * @default []
              */
             removed: components["schemas"]["RemovedPlace"][];
-            /** Worker */
-            worker: boolean | null;
         };
         /**
          * RunsPage
@@ -2445,6 +2467,11 @@ export interface components {
             sources: components["schemas"]["SourceKindView"][];
             /** Outputs */
             outputs: components["schemas"]["OutputKindView"][];
+        };
+        /** Workers */
+        Workers: {
+            /** Present */
+            present: boolean | null;
         };
         /**
          * Kind
@@ -3342,6 +3369,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    readWorkers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Workers"];
                 };
             };
         };

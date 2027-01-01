@@ -59,7 +59,8 @@ function at({ drafts = [COUNTS, ISOLATES] as unknown[], runs = [RUNNING] as unkn
       }
       return { ok: true, status: 200, json: async () => ({ latest }) };
     }
-    if (url.endsWith("/api/wiener/runners") && wiener) return { ok: true, status: 200, json: async () => ({ runners: [HERE], worker }) };
+    if (url.endsWith("/api/wiener/runners") && wiener) return { ok: true, status: 200, json: async () => ({ runners: [HERE] }) };
+    if (url.endsWith("/api/wiener/workers")) return { ok: true, status: 200, json: async () => ({ present: worker }) };
     if (url.endsWith("/health/ai")) return new Promise(() => {});
     if (url.includes("/api/runs") && !wiener) throw new TypeError("unreachable");
     const body = url.endsWith("/settings/ai") ? { configured: model }
@@ -344,6 +345,13 @@ describe("Home (mix H)", () => {
 });
 
 describe("Home's queue", () => {
+  it("asks whether a worker is here only while runs wait", async () => {
+    at({ runs: [RUNNING] });
+    await screen.findByRole("group", { name: "Places to run" });
+    const asked = () => (fetch as unknown as { mock: { calls: [string][] } }).mock.calls.some(([u]) => String(u).endsWith("/api/wiener/workers"));
+    expect(asked()).toBe(false);
+  });
+
   it("says when runs wait and no worker is there to start them", async () => {
     at({ runs: [{ ...RUNNING, phase: "queued" }], worker: false });
     expect(await screen.findByText("No worker is running. Runs wait until one starts.")).toBeTruthy();

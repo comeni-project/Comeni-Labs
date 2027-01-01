@@ -7,7 +7,7 @@ import type { components } from "../api/schema";
 import { analysisAddress } from "../app/address";
 import { RailControls } from "../app/rail/RailContext";
 import { useTitle } from "../app/useTitle";
-import { useRunners } from "../analysis/run/runners";
+import { useRunners, useWorkerHere } from "../analysis/run/runners";
 import { graphQuery } from "../analysis/run/useRuns";
 import { Failed, Loading } from "../ui/States";
 import { get as fromWiener } from "../wiener/api/client";
@@ -71,6 +71,8 @@ export function Home() {
                                                      && phaseOf(kinds, r.phase)?.tone !== "stopped");
   const graphs = useQueries({ queries: asked.map((r) => graphQuery(r!.id, phaseOf(kinds, r!.phase)?.ended === false)) });
   const nodesFor = new Map(asked.map((r, i) => [r!.id, graphs[i]?.data?.nodes]));
+  // Whether a worker is here changes what the page says only while runs wait for one.
+  const worker = useWorkerHere(board.some((r) => phaseOf(kinds, r.phase)?.tone === "waiting"));
 
   if (drafts.isLoading || model.pending) return <Loading what="your analyses" />;
   if (drafts.error) return <Failed error={drafts.error} />;
@@ -111,7 +113,7 @@ export function Home() {
         {/* Not before the places are known: until then a run's place is only its raw name. */}
         {(runners.data || runners.error || runs.error) && (
           <Places places={places} drafts={analyses} kinds={kinds} away={!!runs.error}
-                  worker={runners.data?.worker ?? null} />
+                  worker={worker} />
         )}
         <Ask starters={[]} inputRef={bar} />
         {/* Beside the list on a wide screen; on a phone *Needs you* goes above it and the rest after. */}

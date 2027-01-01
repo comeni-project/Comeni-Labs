@@ -17,6 +17,9 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 ### wiener-api
 
+- **Places answer at once.** The place list is read from the database alone: whether a worker is
+  here moves to its own route, `GET /api/wiener/workers`, which Home asks only while runs wait,
+  and a place's cloud client is built when it is first used, not each time the places are listed.
 - **A check table per kind.** Cloud data sources' checks have their own table. A place's check
   is held to its place by key, where before it shared a column with `source:<name>`.
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import timedelta
+from functools import cached_property
 from pathlib import Path
 
 from wiener_api.runners.store import Listed, Listing, ObjectStore, StoreError, _folder
@@ -16,19 +17,25 @@ class S3Store(ObjectStore):
                  secret_access_key: str, endpoint_url: str | None = None, client=None):
         self.bucket = bucket
         self.prefix = prefix.strip("/")
-        if client is None:
-            import boto3
+        self._credentials = (region, access_key_id, secret_access_key, endpoint_url)
+        if client is not None:
+            self.__dict__["_client"] = client
 
-            session = boto3.session.Session(
-                aws_access_key_id=access_key_id, aws_secret_access_key=secret_access_key,
-                region_name=region)
-            from botocore.config import Config
+    @cached_property
+    def _client(self):
+        """Built the first time the store is used, not when it is made: listing places makes
+        every place, and a client costs tens of milliseconds for nothing there."""
+        import boto3
+        from botocore.config import Config
 
-            # Signature v4: the only one every region accepts, and the one whose signed links
-            # (#651) carry a relative expiry Amazon caps at seven days.
-            client = session.client("s3", endpoint_url=endpoint_url,
-                                    config=Config(signature_version="s3v4"))
-        self._client = client
+        region, access_key_id, secret_access_key, endpoint_url = self._credentials
+        session = boto3.session.Session(
+            aws_access_key_id=access_key_id, aws_secret_access_key=secret_access_key,
+            region_name=region)
+        # Signature v4: the only one every region accepts, and the one whose signed links
+        # (#651) carry a relative expiry Amazon caps at seven days.
+        return session.client("s3", endpoint_url=endpoint_url,
+                              config=Config(signature_version="s3v4"))
 
     def __repr__(self) -> str:
         return f"S3Store(s3://{self.bucket}/{self.prefix})"
