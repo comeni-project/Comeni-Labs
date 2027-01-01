@@ -232,6 +232,14 @@ describe("Home (mix H)", () => {
     expect((await within(preview).findByRole("link", { name: "Watch the run" })).className).toContain("bg-action");
   });
 
+  it("the sentence bar is only for words: the folder start lives in New analysis", async () => {
+    at({ model: false });
+    await analyses();
+    const bar = screen.getByRole("form", { name: "describe a new analysis" });
+    expect(within(bar).queryByRole("button", { name: /Add a folder/ })).toBeNull();
+    expect(await screen.findByText(/to start from a folder/)).toBeTruthy();
+  });
+
   it("New analysis in the list's header opens the three ways to start one", async () => {
     at();
     await analyses();

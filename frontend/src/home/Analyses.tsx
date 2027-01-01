@@ -98,7 +98,7 @@ export function Analyses({ rows, selected, onSelect, onDownload, pinned, onPin }
                  openMenu(box.right - 220, box.top + 40);
                }
              }}
-             className={`grid items-start gap-x-8 gap-y-2 px-[16px] py-[12px] rounded-control cursor-pointer outline-none
+             className={`grid items-start gap-x-8 gap-y-2 -ml-[16px] px-[16px] py-[12px] rounded-control cursor-pointer outline-none
                          [grid-template-columns:minmax(0,1.5fr)_minmax(0,1fr)_112px_28px]
                          max-md:[grid-template-columns:minmax(0,1fr)_28px] focus-visible:shadow-[var(--ring)]
                          ${selected === id ? "bg-now-soft outline outline-1 outline-now-line" : "hover:bg-hover"}`}>
@@ -167,7 +167,7 @@ export function Analyses({ rows, selected, onSelect, onDownload, pinned, onPin }
                           text-[12.5px] text-ink outline-none focus:shadow-[var(--ring)]" />
         <NewAnalysis look="header" />
       </header>
-      <div aria-hidden className="grid gap-x-8 px-[16px] pt-[6px] pb-[2px] text-[11.5px] text-ink-3
+      <div aria-hidden className="grid gap-x-8 pl-0 pr-[16px] pt-[18px] pb-[4px] text-[11.5px] text-ink-3
                                   [grid-template-columns:minmax(0,1.5fr)_minmax(0,1fr)_112px_28px] max-md:hidden">
         <span>Analysis</span><span>Progress</span><span>Changed</span><span />
       </div>
