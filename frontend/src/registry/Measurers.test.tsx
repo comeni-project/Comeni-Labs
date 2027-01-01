@@ -16,9 +16,10 @@ const FAI = { id: "genome_length_fai", type_id: "fai", by: "tool", uses: "nf-cor
   facts: [{ measurement: "genome_length", unit: "bp", description: null, rules: [], tests: [],
             settings: [{ name: "star_sa_index_nbases", formula: "round(min(14, log₂(genome length) / 2 − 1))" }] }] };
 
-function at(body: object) {
+function at(body: object, forgeOn = true) {
   vi.stubGlobal("fetch", vi.fn().mockImplementation((url: string) =>
-    Promise.resolve({ ok: true, status: 200, json: async () => (String(url).includes("/data/readers") ? body : []) })));
+    Promise.resolve({ ok: true, status: 200, json: async () => (String(url).endsWith("/health/forge") ? { on: forgeOn }
+      : String(url).includes("/data/readers") ? body : []) })));
   render(
     <QueryClientProvider client={makeClient()}>
       <RouterProvider router={createMemoryRouter(routes, { initialEntries: ["/registry/measurers"] })} />
@@ -43,4 +44,16 @@ it("a tool's output says the setting it works out, and the chip narrows the list
   const detail = await screen.findByRole("region", { name: "Selected measurer" });
   expect(within(detail).getByRole("heading", { name: "samtools faidx output" })).toBeTruthy();
   expect(within(detail).getByText("round(min(14, log₂(genome length) / 2 − 1))")).toBeTruthy();
+});
+
+it("with the forge off, no Add a measurement", async () => {
+  at([FASTQ, FAI], false);
+  await screen.findByRole("region", { name: "Selected measurer" });
+  await new Promise((r) => setTimeout(r, 20));
+  expect(screen.queryByRole("link", { name: "Add a measurement" })).toBeNull();
+});
+
+it("with the forge on, Add a measurement stays", async () => {
+  at([FASTQ, FAI]);
+  expect(await screen.findByRole("link", { name: "Add a measurement" })).toBeTruthy();
 });

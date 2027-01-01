@@ -3,8 +3,11 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { expect, it, vi } from "vitest";
 
+const forge = vi.hoisted(() => ({ on: true }));
+
 vi.mock("../../api/client", () => ({
   get: vi.fn(async (url: string) => {
+    if (url === "/health/forge") return { on: forge.on };
     if (url === "/data/tree") return { path: null, files: 0, folders: [{ name: "data", path: "/d", files: 0, folders: 2, looks_like: [] }] };
     if (url === "/data/tree?path=%2Fd") return { path: "/d", files: 0, folders: [
       { name: "reads", path: "/d/reads", files: 10, folders: 0, looks_like: [{ type_id: "fastq.reads", count: 10 }] },
@@ -37,4 +40,19 @@ it("picks folders on the page, each saying what it looks like, then reads them (
   expect(await within(reads).findByText("sequencing reads (FASTQ)")).toBeTruthy();
   expect(within(reads).getByText(".fastq .fq, and .gz")).toBeTruthy();
   expect(within(reads).getByText("Paired, read length")).toBeTruthy();
+});
+
+it("with the forge off, no link to add a reader", async () => {
+  forge.on = false;
+  render(<MemoryRouter><QueryClientProvider client={new QueryClient()}><Start ticked={[]} onTick={vi.fn()} /></QueryClientProvider></MemoryRouter>);
+  const reads = await screen.findByRole("region", { name: "What Comeni reads" });
+  await within(reads).findByText("sequencing reads (FASTQ)");
+  await new Promise((r) => setTimeout(r, 20));
+  expect(screen.queryByText(/Add a reader in the Forge/)).toBeNull();
+  forge.on = true;
+});
+
+it("with the forge on, the link to add a reader stays", async () => {
+  render(<MemoryRouter><QueryClientProvider client={new QueryClient()}><Start ticked={[]} onTick={vi.fn()} /></QueryClientProvider></MemoryRouter>);
+  expect(await screen.findByText(/Add a reader in the Forge/)).toBeTruthy();
 });

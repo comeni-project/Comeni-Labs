@@ -9,6 +9,7 @@ import { Panel } from "../../ui/Panel";
 import { CloudFolders } from "./CloudFolders";
 import { FileLocation } from "./FileLocation";
 import { bytes } from "../../format";
+import { ForgeOnly } from "../../forge/useForgeOn";
 
 type Listing = components["schemas"]["FolderListing"];
 type Folder = components["schemas"]["Folder"];
@@ -183,7 +184,7 @@ function Readers() {
             <span className="text-[12.5px] text-ink-2">{(references.data ?? []).map(typeName).join(", ")}</span>
           </div>
         )}
-        <Link to="/forge" className="mt-3 text-[12.5px] font-semibold text-now-ink no-underline">Another format? Add a reader in the Forge</Link>
+        <ForgeOnly><Link to="/forge" className="mt-3 text-[12.5px] font-semibold text-now-ink no-underline">Another format? Add a reader in the Forge</Link></ForgeOnly>
       </div>
     </Panel>
   );

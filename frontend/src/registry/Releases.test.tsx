@@ -12,12 +12,12 @@ const PAGE = { in_use: "Using v0.4.0, following latest.", published: [{ tag: "v0
                unreleased: UNRELEASED, merged: [{ module: "nf-core/quast", version: "5.3.0", number: 7, url: "https://x/7" }],
                suggested: "v0.5.0", notes: "- `a@1`: added.", recent: [], unavailable: null, problem: null };
 
-function at(body: object) {
+function at(body: object, forgeOn = true) {
   const calls: { url: string; method: string; body: unknown }[] = [];
   vi.stubGlobal("fetch", vi.fn().mockImplementation((url: string, init?: RequestInit) => {
     calls.push({ url: String(url), method: init?.method ?? "GET",
                  body: init?.body ? JSON.parse(String(init.body)) : null });
-    return Promise.resolve({ ok: true, status: 200, json: async () => body });
+    return Promise.resolve({ ok: true, status: 200, json: async () => (String(url).endsWith("/health/forge") ? { on: forgeOn } : body) });
   }));
   render(
     <QueryClientProvider client={makeClient()}>
@@ -97,4 +97,12 @@ it("without a token it says why and offers no form", async () => {
 it("GitHub unreadable still draws the page and says so", async () => {
   at({ ...PAGE, unreleased: null, problem: "GitHub could not be reached: ConnectError" });
   expect(await screen.findByText(/could not be reached/)).toBeTruthy();
+});
+
+it("with the forge off, no cutting and no learned rules", async () => {
+  at(PAGE, false);
+  await screen.findByText(/Using v0\.4\.0/);
+  await new Promise((r) => setTimeout(r, 20));
+  expect(screen.queryByRole("heading", { name: "Cut a release" })).toBeNull();
+  expect(screen.queryByRole("link", { name: "Review learned rules" })).toBeNull();
 });
