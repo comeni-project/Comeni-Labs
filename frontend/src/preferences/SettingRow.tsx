@@ -36,7 +36,7 @@ function Row({ entry, onWrite, refusal, menu, value = entry.shown.value }: Props
                          label={setting.label} reset={() => onWrite(setting.default ?? null)} />;
   const control = drawn.draw({ entry, value, disabled: shown.locked, onWrite, menu });
   return (
-    <div data-testid="preference" className="setting-row py-[16px] border-t border-line-soft first:border-t-0">
+    <div data-testid="preference" data-guide={setting.key} className="setting-row py-[16px] border-t border-line-soft first:border-t-0">
       <div className={`grid gap-x-[20px] gap-y-[8px] items-center grid-cols-[minmax(0,1fr)_auto]
                        ${drawn.inline ? "md:grid-cols-[minmax(0,1fr)_auto_auto]" : ""}`}>
         <div className="relative flex flex-wrap items-center gap-x-[6px] gap-y-[4px] min-w-0">

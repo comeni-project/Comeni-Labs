@@ -970,3 +970,13 @@ body {
 /* Seven names do not fit a phone's width; each row's own words say its value there. */
 @media (max-width: 560px) { .timeline-axis { display: none; } }
 
+
+/* A guide's ring: the page dimmed around its target, the target ringed, pulsing twice (part 5). */
+.guide-ring {
+  box-shadow: 0 0 0 3px var(--now), 0 0 0 9999px var(--scrim);
+  animation: guide-pulse 1.6s ease-in-out 2;
+}
+@keyframes guide-pulse {
+  50% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--now) 40%, transparent), 0 0 0 9999px var(--scrim); }
+}
+@media (prefers-reduced-motion: reduce) { .guide-ring { animation: none; } }
