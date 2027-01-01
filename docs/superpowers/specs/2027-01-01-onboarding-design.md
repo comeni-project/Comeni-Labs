@@ -84,10 +84,17 @@ the target and a *Try it* line, and moves on when the action happens. The existi
 8. Run overview: reading a run. *Finish*.
 
 **Run the example** (stop 7): a window says Comeni will download a small RNA-seq test dataset from
-nf-core into `comeni-example` in the data folder, then the tools, then run it here. It shows the
-download size and a run time, both measured before release. *Download and run* shows progress
-(test data, tools, the run); *Not now* leaves stop 7. Without internet the tour goes on without
-the run.
+nf-core into its references folder, then run the pipeline on this computer, downloading each tool
+the first time it is used. It shows the download size and a run time, both measured before
+release. *Download and run* shows progress (test data, then the run); *Not now* leaves stop 7.
+Without internet the tour goes on without the run.
+
+The data folder is mounted read-only in the release, so the test data does not go there: the Mendel
+worker, which already downloads standard references into the references folder (the one folder it
+may write), downloads it into `<references>/comeni-example` with the same verified download. That
+folder counts as a data folder while it exists; Wiener already reads the references folder. The
+board's separate *Tools* line is dropped: the run pulls each container as its first steps start,
+so there is nothing apart from the run to measure.
 
 **Tour `the-forge`** (maintainers): 1. a Registry tool that is not in the registry: *Forge this*;
 2. the forge's list of proposals; 3. Releases: *Cut a release*.
