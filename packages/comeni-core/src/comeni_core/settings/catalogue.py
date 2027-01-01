@@ -415,13 +415,36 @@ AUTHOR = Setting.text(
     env="COMENI_AUTHOR",
 )
 
+SETUP_CARD = Setting.toggle(
+    key="system.setup_card",
+    label="Setup card on Home",
+    description="Show the setup card on Home until everything in it is done.",
+    consequence="Only the card changes. Nothing you set up is undone.",
+    default=True,
+)
+TOURS_FINISHED = Setting.text(
+    key="system.tours_finished",
+    label="Tours finished",
+    description="The tours finished on this install.",
+    consequence="The setup card counts a tour as done while it is listed here.",
+    default="",
+    group=DETAILS,
+)
+DATA_FOLDERS = _reported(
+    "system.data_folders",
+    "Data folders",
+    "The folders Comeni reads your data from. They are set when Comeni is installed.",
+    group=None,
+)
+
 SYSTEM = Section(
     page="install",
     key="system",
     title="This install",
     lede="Who works here and what is installed.",
     order=9,
-    settings=(AUTHOR, VERSIONS, DATABASE, REDIS, MODEL_SERVER),
+    settings=(AUTHOR, DATA_FOLDERS, SETUP_CARD, VERSIONS, DATABASE, REDIS, MODEL_SERVER,
+              TOURS_FINISHED),
 )
 
 WIENER_ENV = ReadOnlyHere(why="set when Comeni was installed")

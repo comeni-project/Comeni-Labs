@@ -113,3 +113,10 @@ def test_the_model_server_is_checked_on_its_own_after_the_menu(monkeypatch):
     assert entries["system.database"].get("checks", False) is False
     assert client.get("/api/settings/system.model/check").json() == {"says": "nothing answered"}
     assert client.get("/api/settings/system.database/check").status_code == 404
+
+
+def test_data_folders_are_reported_as_paths(monkeypatch, tmp_path):
+    from mendel_api.settings import settings
+
+    monkeypatch.setattr(settings, "data_roots", [tmp_path, tmp_path / "more"])
+    assert reports.REPORTERS["system.data_folders"]() == f"{tmp_path}, {tmp_path / 'more'}"

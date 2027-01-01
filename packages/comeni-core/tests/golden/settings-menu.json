@@ -1150,6 +1150,78 @@
         },
         {
           "setting": {
+            "key": "system.data_folders",
+            "label": "Data folders",
+            "description": "The folders Comeni reads your data from. They are set when Comeni is installed.",
+            "consequence": null,
+            "kind": "readonly",
+            "control": "report",
+            "group": null,
+            "default": null,
+            "env": null,
+            "options": [],
+            "minimum": null,
+            "maximum": null,
+            "unavailable": {
+              "kind": "read_only_here",
+              "why": "reported by the server; not changed here",
+              "says": "Shown here, set elsewhere: reported by the server; not changed here."
+            },
+            "where": "installation",
+            "fields": [],
+            "item_name": "name",
+            "from_env": null,
+            "actions": [],
+            "inherit_default": true,
+            "of": null
+          },
+          "shown": {
+            "value": null,
+            "source": "default",
+            "locked": true,
+            "reason": {
+              "kind": "read_only_here",
+              "why": "reported by the server; not changed here",
+              "says": "Shown here, set elsewhere: reported by the server; not changed here."
+            },
+            "set": null,
+            "last4": null
+          }
+        },
+        {
+          "setting": {
+            "key": "system.setup_card",
+            "label": "Setup card on Home",
+            "description": "Show the setup card on Home until everything in it is done.",
+            "consequence": "Only the card changes. Nothing you set up is undone.",
+            "kind": "toggle",
+            "control": "toggle",
+            "group": null,
+            "default": true,
+            "env": null,
+            "options": [],
+            "minimum": null,
+            "maximum": null,
+            "unavailable": null,
+            "where": "installation",
+            "fields": [],
+            "item_name": "name",
+            "from_env": null,
+            "actions": [],
+            "inherit_default": true,
+            "of": null
+          },
+          "shown": {
+            "value": true,
+            "source": "default",
+            "locked": false,
+            "reason": null,
+            "set": null,
+            "last4": null
+          }
+        },
+        {
+          "setting": {
             "key": "system.versions",
             "label": "Versions",
             "description": "The version of each part of this install.",
@@ -1304,6 +1376,38 @@
               "why": "reported by the server; not changed here",
               "says": "Shown here, set elsewhere: reported by the server; not changed here."
             },
+            "set": null,
+            "last4": null
+          }
+        },
+        {
+          "setting": {
+            "key": "system.tours_finished",
+            "label": "Tours finished",
+            "description": "The tours finished on this install.",
+            "consequence": "The setup card counts a tour as done while it is listed here.",
+            "kind": "text",
+            "control": "text",
+            "group": "Technical details",
+            "default": "",
+            "env": null,
+            "options": [],
+            "minimum": null,
+            "maximum": null,
+            "unavailable": null,
+            "where": "installation",
+            "fields": [],
+            "item_name": "name",
+            "from_env": null,
+            "actions": [],
+            "inherit_default": true,
+            "of": null
+          },
+          "shown": {
+            "value": "",
+            "source": "default",
+            "locked": false,
+            "reason": null,
             "set": null,
             "last4": null
           }
