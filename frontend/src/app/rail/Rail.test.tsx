@@ -35,6 +35,23 @@ const rail = () => screen.getByRole("navigation", { name: "Comeni" });
 afterEach(() => localStorage.clear());
 
 describe("the rail", () => {
+  it("+ New analysis opens the ways to start one, from any page, and Esc closes it", async () => {
+    at("/registry");
+    fireEvent.click(within(rail()).getByRole("button", { name: "New analysis" }));
+    const start = await screen.findByRole("dialog", { name: "New analysis" });
+    expect(within(start).getByRole("textbox", { name: "What do you want to find out?" })).toBeTruthy();
+    expect(within(start).getByRole("button", { name: /Add a folder/ })).toBeTruthy();
+    expect(within(start).getByRole("button", { name: /Open a pipeline file/ })).toBeTruthy();
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "New analysis" })).toBeNull());
+  });
+
+  it("collapsed, New analysis is a + that says what it is", () => {
+    localStorage.setItem("comeni.rail.mini", "true");
+    at("/");
+    expect(within(rail()).getByRole("button", { name: "New analysis" }).getAttribute("title")).toBe("New analysis");
+  });
+
   it("places are Home, Forge, Registry, the Forge only when it is switched on", async () => {
     at("/");
     const places = within(rail()).getByRole("list", { name: "Places" });
