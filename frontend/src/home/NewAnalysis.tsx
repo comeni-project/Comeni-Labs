@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { useLocation, useNavigate } from "react-router";
+import { useLocation, useNavigate, useSearchParams } from "react-router";
 
 import { analysisAddress } from "../app/address";
 import { Icon, type IconName } from "../app/rail/icons";
@@ -17,7 +17,16 @@ import { GuideLink } from "../ui/GuideLayer";
 export function NewAnalysis({ look }: { look: "header" | "plus" }) {
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
+  const [params, setParams] = useSearchParams();
   useEffect(() => setOpen(false), [pathname]);
+  // `?new=1` opens it (the setup card's *Start your own analysis*), once: the parameter is dropped.
+  useEffect(() => {
+    if (look !== "header" || params.get("new") !== "1") return;
+    setOpen(true);
+    const next = new URLSearchParams(params);
+    next.delete("new");
+    setParams(next, { replace: true });
+  }, [look, params, setParams]);
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-expanded={open}

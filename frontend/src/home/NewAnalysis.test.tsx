@@ -125,3 +125,10 @@ it("a name two folders share is asked about, and the one chosen is ticked", asyn
   await waitFor(() => expect(router.state.location.pathname).toBe("/a/new1/data"));
   expect(asked.find((a) => a.url.endsWith("/data/new1/folders"))?.body).toEqual({ folders: ["/data/b/liver"] });
 });
+
+it("?new=1 opens New analysis, once", async () => {
+  const router = createMemoryRouter([{ path: "/", element: <NewAnalysis look="header" /> }], { initialEntries: ["/?new=1"] });
+  render(<QueryClientProvider client={new QueryClient()}><RouterProvider router={router} /></QueryClientProvider>);
+  expect(await screen.findByRole("dialog")).toBeTruthy();
+  await waitFor(() => expect(router.state.location.search).toBe(""));
+});

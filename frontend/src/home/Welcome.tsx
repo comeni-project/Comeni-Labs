@@ -17,6 +17,7 @@ import { useBegin } from "./useBegin";
 import { useStart } from "./useStart";
 import { useTypedExample } from "./useTypedExample";
 import { GuideLink } from "../ui/GuideLayer";
+import { SetupCard } from "../onboarding/SetupCard";
 
 const QUESTION = "What do you want to find out?";
 
@@ -117,6 +118,7 @@ export function Welcome() {
           <button type="button" onClick={() => byHand.mutate()} className={LINK}>Build a pipeline step by step</button>
           <OpenFile className={LINK} />
         </nav>
+        <div className="w-[min(560px,100%)] mt-6"><SetupCard /></div>
       </main>
 
       <Status configured={model.configured} />
