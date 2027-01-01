@@ -62,3 +62,38 @@ describe("a pipeline with no name (issue 494)", () => {
     expect(jumpTargets("7031", unnamed, []).pipelines).toHaveLength(1);
   });
 });
+
+
+describe("tools and data types (usability part 8)", () => {
+  const TOOLS = [
+    { source: "nf-core", path: "fastqc", tool_version: "0.12.1", state: "imported" },
+    { source: "pegi3s", path: "fastqc", tool_version: "0.13.0", state: "not_imported" },
+  ] as never[];
+  const NAMES = { "annotation.gtf": "gene annotation (GTF)", "fastq.reads": "sequencing reads (FASTQ)" };
+
+  it("lists the tools the Registry matched, with their source, version and whether they are in it", () => {
+    const { tools } = jumpTargets("fastqc", [], [], undefined, { tools: TOOLS, names: {} });
+    expect(tools.map((t) => [t.label, t.detail])).toEqual([
+      ["fastqc", "nf-core · 0.12.1 · in your registry"],
+      ["fastqc", "pegi3s · 0.13.0 · not in your registry"],
+    ]);
+    expect(tools[1].to).toBe("/registry?q=fastqc&module=pegi3s%2Ffastqc");
+  });
+
+  it("puts tools named by the words before tools that only read that format", () => {
+    const rows = [{ source: "pegi3s", path: "abyss", state: "not_imported" }, { source: "nf-core", path: "fastqc", state: "imported" }] as never[];
+    expect(jumpTargets("fastq", [], [], undefined, { tools: rows, names: {} }).tools.map((t) => t.label)).toEqual(["fastqc", "abyss"]);
+  });
+
+  it("finds a data type by its name or its id", () => {
+    const { types } = jumpTargets("gtf", [], [], undefined, { tools: [], names: NAMES });
+    expect(types.map((t) => [t.label, t.detail])).toEqual([["gene annotation (GTF)", "annotation.gtf"]]);
+    expect(types[0].to).toBe("/registry/vocabulary");
+    expect(jumpTargets("", [], [], undefined, { tools: [], names: NAMES }).types).toEqual([]);
+  });
+
+  it("tells two analyses with one name apart", () => {
+    const twins = [draft("aaaa1111", "rnaseq", "2026-10-18T10:00:00Z"), draft("bbbb2222", "rnaseq", "2026-10-19T10:00:00Z")];
+    expect(jumpTargets("rnaseq", twins, []).pipelines.map((t) => t.detail)).toEqual(["6 steps · bbbb2222", "6 steps · aaaa1111"]);
+  });
+});

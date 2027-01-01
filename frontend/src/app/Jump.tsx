@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 
 import { get } from "../api/client";
 import type { components } from "../api/schema";
@@ -9,7 +9,7 @@ import { lookOf } from "../ui/tones";
 import { phaseOf, useWienerKinds } from "../wiener/kinds";
 import { get as fromWiener } from "../wiener/api/client";
 import type { components as wiener } from "../wiener/api/schema";
-import { jumpTargets, type Target } from "./jump";
+import { jumpTargets, type Target, type ToolRow } from "./jump";
 
 type DraftsPage = components["schemas"]["DraftsPage"];
 
@@ -64,7 +64,7 @@ export function Jump({ mini = false }: { mini?: boolean }) {
         ref={opener}
         type="button"
         onClick={show}
-        aria-label="Jump to a pipeline or run"
+        aria-label="Search"
         title={mini ? `Jump to a pipeline or run (${SHORTCUT})` : undefined}
         className={`flex items-center gap-[11px] w-full rounded-control border-0 bg-transparent text-ink-2
                     text-[13px] cursor-pointer hover:bg-surface-2 hover:text-ink transition-colors
@@ -99,9 +99,23 @@ function Palette({ onClose }: { onClose: () => void }) {
     retry: false,
   });
 
+  const typed = query.trim();
+  const catalogue = useQuery({
+    queryKey: ["jump-tools", typed],
+    queryFn: () => get<{ rows: ToolRow[] }>(`/forge/catalogue?${new URLSearchParams({ q: typed, limit: "20", sort: "best" }).toString()}`),
+    enabled: typed.length >= 2,
+    retry: false,
+  });
+  const vocabulary = useQuery({
+    queryKey: ["authoring-vocabulary"],
+    queryFn: () => get<{ names: Record<string, string> }>("/pipeline/authoring/vocabulary"),
+    staleTime: Infinity,
+    retry: false,
+  });
   const kinds = useWienerKinds().data;
-  const found = jumpTargets(query, drafts.data?.drafts ?? [], runs.data?.runs ?? [], kinds);
-  const options = [...found.pipelines, ...found.runs];
+  const found = jumpTargets(query, drafts.data?.drafts ?? [], runs.data?.runs ?? [], kinds,
+                            { tools: typed.length >= 2 ? catalogue.data?.rows ?? [] : [], names: vocabulary.data?.names ?? {} });
+  const options = [...found.pipelines, ...found.runs, ...found.tools, ...found.types];
   const current = Math.min(active, Math.max(0, options.length - 1));
 
   // The page behind stays put while the palette is open, as under the settings overlay.
@@ -176,7 +190,7 @@ function Palette({ onClose }: { onClose: () => void }) {
     <div className="fixed inset-0 z-50 flex justify-center items-start pt-[12vh] px-4"
          style={{ background: "var(--scrim)" }}
          onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-      <div role="dialog" aria-modal="true" aria-label="Jump to a pipeline or run" onKeyDown={onKeyDown}
+      <div role="dialog" aria-modal="true" aria-label="Search" onKeyDown={onKeyDown}
            className="w-full max-w-[560px] rounded-panel border border-line bg-surface shadow-e3 overflow-hidden">
         <input
           autoFocus
@@ -184,17 +198,17 @@ function Palette({ onClose }: { onClose: () => void }) {
           aria-expanded="true"
           aria-controls={listId}
           aria-activedescendant={options[current] ? optionId(options[current]) : undefined}
-          aria-label="Pipeline or run"
-          placeholder="Jump to a pipeline or run"
+          aria-label="Search for an analysis, run, tool or data type"
+          placeholder="Search analyses, runs, tools and data types"
           value={query}
           onChange={(event) => { setQuery(event.target.value); setActive(0); }}
           className="w-full px-4 py-3 text-heading bg-surface text-ink border-0 border-b border-line
                      outline-none"
         />
-        <div id={listId} role="listbox" aria-label="Pipelines and runs" className="m-0 p-2 max-h-[60vh] overflow-y-auto">
+        <div id={listId} role="listbox" aria-label="Results" className="m-0 p-2 max-h-[60vh] overflow-y-auto">
           {found.pipelines.length > 0 && (
             <div role="group" aria-labelledby={`${listId}-pipelines`}>
-              <div id={`${listId}-pipelines`} className="px-3 pt-2 pb-1 text-label text-ink-3">Pipelines</div>
+              <div id={`${listId}-pipelines`} className="px-3 pt-2 pb-1 text-label text-ink-3">Analyses</div>
               {found.pipelines.map(row)}
             </div>
           )}
@@ -202,6 +216,18 @@ function Palette({ onClose }: { onClose: () => void }) {
             <div role="group" aria-labelledby={`${listId}-runs`}>
               <div id={`${listId}-runs`} className="px-3 pt-3 pb-1 text-label text-ink-3">Runs</div>
               {found.runs.map(row)}
+            </div>
+          )}
+          {found.tools.length > 0 && (
+            <div role="group" aria-labelledby={`${listId}-tools`}>
+              <div id={`${listId}-tools`} className="px-3 pt-3 pb-1 text-label text-ink-3">Tools</div>
+              {found.tools.map(row)}
+            </div>
+          )}
+          {found.types.length > 0 && (
+            <div role="group" aria-labelledby={`${listId}-types`}>
+              <div id={`${listId}-types`} className="px-3 pt-3 pb-1 text-label text-ink-3">Data types</div>
+              {found.types.map(row)}
             </div>
           )}
         </div>
@@ -212,6 +238,12 @@ function Palette({ onClose }: { onClose: () => void }) {
         )}
         {query && options.length === 0 && !drafts.isPending && !runs.isPending && (
           <p className="m-0 px-5 pb-4 text-secondary text-ink-3">Nothing matches "{query}"</p>
+        )}
+        {typed && (
+          <Link to={`/registry?${new URLSearchParams({ q: typed }).toString()}`} onClick={onClose}
+                className="block px-5 py-3 border-t border-line text-secondary font-semibold text-now-ink no-underline hover:bg-surface-2">
+            Search the Registry for "{typed}"
+          </Link>
         )}
       </div>
     </div>
