@@ -10,6 +10,7 @@ import { SettingsPage } from "../preferences/SettingsPage";
 import { ProposalPage } from "../forge/ProposalPage";
 import { LearnedRules } from "../registry/LearnedRules";
 import { Releases } from "../registry/Releases";
+import { Versions } from "../registry/Versions";
 import { MeasurersPage } from "../registry/Measurers";
 import { VocabularyPage } from "../registry/Vocabulary";
 import { Tool } from "../registry/Tool";
@@ -51,6 +52,7 @@ export const routes: RouteObject[] = [
       { path: "/forge", element: <ForgeDashboard /> },
       { path: "/forge/:id", element: <ProposalPage /> },
       { path: "/registry/releases", element: <Releases /> },
+      { path: "/registry/versions", element: <Versions /> },
       { path: "/registry/vocabulary", element: <VocabularyPage /> },
       { path: "/registry/measurers", element: <MeasurersPage /> },
       { path: "/registry/learned", element: <LearnedRules /> },

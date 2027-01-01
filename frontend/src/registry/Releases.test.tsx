@@ -99,10 +99,9 @@ it("GitHub unreadable still draws the page and says so", async () => {
   expect(await screen.findByText(/could not be reached/)).toBeTruthy();
 });
 
-it("with the forge off, no cutting and no learned rules", async () => {
+it("with the forge off, Releases leads to Versions: no cutting, no learned rules", async () => {
   at(PAGE, false);
-  await screen.findByText(/Using v0\.4\.0/);
-  await new Promise((r) => setTimeout(r, 20));
+  expect(await screen.findByRole("heading", { level: 1, name: "Versions" })).toBeTruthy();
   expect(screen.queryByRole("heading", { name: "Cut a release" })).toBeNull();
   expect(screen.queryByRole("link", { name: "Review learned rules" })).toBeNull();
 });

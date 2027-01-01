@@ -148,7 +148,7 @@ it("with the forge off, Registry has no Releases page", async () => {
   at("/registry", <RegistryTabs />);
   const pages = await screen.findByRole("list", { name: "Registry pages" });
   await new Promise((r) => setTimeout(r, 20));
-  expect(within(pages).getAllByRole("link").map((a) => a.getAttribute("aria-label"))).toEqual(["Tools", "Vocabulary", "Measurers"]);
+  expect(within(pages).getAllByRole("link").map((a) => a.getAttribute("aria-label"))).toEqual(["Tools", "Vocabulary", "Measurers", "Versions"]);
   forge.on = true;
 });
 
@@ -156,5 +156,5 @@ it("with the forge on, Registry lists its Releases page", async () => {
   at("/registry", <RegistryTabs />);
   const pages = await screen.findByRole("list", { name: "Registry pages" });
   await waitFor(() => expect(within(pages).getAllByRole("link").map((a) => a.getAttribute("aria-label")))
-    .toEqual(["Tools", "Vocabulary", "Measurers", "Releases"]));
+    .toEqual(["Tools", "Vocabulary", "Measurers", "Versions", "Releases"]));
 });

@@ -41,6 +41,7 @@ export function RegistryTabs(_: { registryAt?: string }) {
       count: vocabulary.data?.types ? String(Object.keys(vocabulary.data.types).length) : "" },
     { to: "/registry/measurers", label: "Measurers", end: false,
       count: Array.isArray(readers.data) ? String(readers.data.length) : "" },
+    { to: "/registry/versions", label: "Versions", end: false, count: "" },
   ];
   return (
     <RailSlot>

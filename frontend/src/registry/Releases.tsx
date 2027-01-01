@@ -5,7 +5,8 @@ import { useTitle } from "../app/useTitle";
 import { Failed, Loading } from "../ui/States";
 import { RegistryTabs } from "./RegistryTabs";
 import { useCutRelease, useReleases, type ReleasesPage } from "./useReleases";
-import { ForgeOnly } from "../forge/useForgeOn";
+import { ForgeOnly, useForgeOn } from "../forge/useForgeOn";
+import { Navigate } from "react-router";
 
 const panel = "bg-surface border border-line rounded-panel";
 
@@ -17,6 +18,9 @@ const heading = "m-0 px-5 py-4 border-b border-line text-[15px] font-semibold";
 export function Releases() {
   useTitle("Releases");
   const page = useReleases();
+  const forge = useForgeOn();
+  // Releases is the maintainers' page; with the forge off, Versions is where a release is read.
+  if (forge.data && !forge.data.on) return <Navigate to="/registry/versions" replace />;
   if (page.isPending) return <><RegistryTabs /><Loading what="the releases" /></>;
   if (page.isError || !page.data) return <><RegistryTabs /><Failed error={page.error} /></>;
   const view = page.data;
