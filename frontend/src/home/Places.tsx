@@ -47,17 +47,17 @@ export function Places({ places, drafts, kinds, away, worker }: {
   const more = places.slice(shown.length);
   return (
     <div ref={strip} role="group" aria-label="Places to run"
-         className="relative flex flex-wrap items-stretch min-h-[44px] rounded-panel border border-line bg-surface max-md:flex-nowrap
-                    max-md:overflow-x-auto max-md:border-0 max-md:bg-transparent max-md:gap-2">
+         className="relative flex flex-wrap items-stretch min-h-[44px] rounded-panel border border-line bg-surface max-md:flex-col
+                    max-md:gap-0 max-md:overflow-hidden">
       {shown.map((p) => (
-        <div key={p.name} className="relative flex" onMouseEnter={() => !held && setOpen(p.name)}
+        <div key={p.name} className="relative flex max-md:w-full" onMouseEnter={() => !held && setOpen(p.name)}
              onMouseLeave={() => !held && setOpen(null)}>
           <button type="button" aria-expanded={open === p.name} aria-controls={`place-${p.name}`}
                   onClick={() => { const on = !(open === p.name && held); setOpen(on ? p.name : null); setHeld(on); }}
                   onFocus={() => setOpen(p.name)}
                   className={`flex items-center gap-[9px] px-4 min-h-[44px] border-0 border-r border-line bg-transparent text-left
                               cursor-pointer whitespace-nowrap hover:bg-surface-2 focus-visible:outline-none
-                              focus-visible:shadow-[var(--ring)] max-md:rounded-full max-md:border max-md:bg-surface
+                              focus-visible:shadow-[var(--ring)] max-md:w-full max-md:border-r-0 max-md:border-b
                               ${open === p.name ? "bg-surface-2" : ""}`}>
             <PlaceDot dot={p.dot} />
             <span className="text-[13px] font-semibold text-ink">{p.label}</span>

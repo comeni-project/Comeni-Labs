@@ -32,11 +32,16 @@ export function Ask({ starters, inputRef }: { starters: string[]; inputRef?: Ref
             onSubmit={(e) => { e.preventDefault(); if (ready) begin.mutate({ prompt: prompt.trim() }); }}
             className="bg-surface border border-line rounded-panel flex gap-3 flex-wrap items-center min-h-[52px] pl-4 pr-[8px] py-[8px]
                        focus-within:border-now-line focus-within:shadow-[var(--ring)]">
+        {/* Without a model, a sentence that wraps (a placeholder cannot), beside its door. */}
+        {!model.pending && !model.configured ? (
+          <span className="min-w-0 grow basis-[200px] text-[15px] text-ink-3">Describing an analysis in words needs a model.</span>
+        ) : (
         <input ref={input} value={prompt} onChange={(e) => setPrompt(e.target.value)}
                disabled={begin.isPending || (!model.pending && !model.configured)} aria-label={QUESTION}
                placeholder={!model.pending && !model.configured ? "Describing an analysis in words needs a model"
                  : "Start a new analysis: what do you want to find out?"}
                className="min-w-0 grow basis-[200px] bg-transparent border-0 outline-none text-[15px] text-ink placeholder:text-ink-3" />
+        )}
         <div className="flex items-center shrink-0 ml-auto">
           {!model.pending && !model.configured ? (
             <GuideLink guide="set-up-a-model"
