@@ -7,12 +7,14 @@ import { analysisAddress } from "../app/address";
 import { Menu, type MenuItem } from "../ui/Menu";
 import { NewAnalysis } from "./NewAnalysis";
 import { type Draft, type Standing, dataLine, when } from "./progress";
-import { StandingBar } from "./StandingBar";
+import { ProgressDetail, QueueDetail, StandingBar } from "./StandingBar";
 
 export type Row = { draft: Draft; standing: Standing; needsYou: boolean; running: boolean; ran: boolean;
   /** Its latest run: a running analysis opens there. */
-  runId?: string };
-type Filter = "all" | "needs" | "running" | "pinned";
+  runId?: string;
+  /** Its place's queue when its run waits there, in order. */
+  queue?: { place: string; names: { name: string; current: boolean }[] } };
+type Filter = "all" | "needs" | "running" | "queued" | "pinned";
 
 /** **Every analysis, one row each** (mix H): its name and data, one bar for where it stands with
  *  words under it, when it changed, and `⋯`. Filters narrow it; pinned rows sit first in their own
@@ -38,10 +40,11 @@ export function Analyses({ rows, selected, onSelect, onDownload, pinned, onPin }
     all: rows.length,
     needs: rows.filter((r) => r.needsYou).length,
     running: rows.filter((r) => r.running).length,
+    queued: rows.filter((r) => !!r.queue).length,
     pinned: rows.filter((r) => pinned.has(r.draft.id)).length,
   };
   const keep = (r: Row) => (filter === "all" || (filter === "needs" && r.needsYou)
-    || (filter === "running" && r.running) || (filter === "pinned" && pinned.has(r.draft.id)))
+    || (filter === "running" && r.running) || (filter === "queued" && !!r.queue) || (filter === "pinned" && pinned.has(r.draft.id)))
     && (r.draft.name || "Untitled").toLowerCase().includes(query.trim().toLowerCase());
   const shown = rows.filter(keep);
   const top = shown.filter((r) => pinned.has(r.draft.id));
@@ -121,7 +124,9 @@ export function Analyses({ rows, selected, onSelect, onDownload, pinned, onPin }
               as two lines across: what it is and where it stands, then its data and its progress. */}
           <div className="min-w-0 flex flex-col gap-[9px] max-md:col-span-2 max-md:row-start-2">
             <span className="text-[13px] leading-[20px] text-ink-2 truncate">{r.standing.words}</span>
-            <StandingBar parts={r.standing.parts} words={r.standing.words} />
+            <StandingBar parts={r.standing.parts} words={r.standing.words}
+                         detail={r.queue ? <QueueDetail place={r.queue.place} names={r.queue.names} />
+                           : r.running ? <ProgressDetail parts={r.standing.parts} words={r.standing.words} /> : undefined} />
           </div>
           <span className="text-[12px] leading-[20px] text-ink-3 max-md:hidden">{when(r.draft.updated_at)}</span>
           <button type="button" aria-label={`${name} menu`} aria-haspopup="menu" style={{ marginTop: -4 }}
@@ -149,15 +154,16 @@ export function Analyses({ rows, selected, onSelect, onDownload, pinned, onPin }
     );
   };
 
-  const FILTERS: [Filter, string][] = [["all", "All"], ["needs", "Needs you"], ["running", "Running"], ["pinned", "Pinned"]];
+  const FILTERS: [Filter, string][] = [["all", "All"], ["needs", "Needs you"], ["running", "Running"], ["queued", "Queued"], ["pinned", "Pinned"]];
   return (
     <section aria-label="Analyses" className="flex flex-col gap-2 min-w-0">
-      <header className="flex items-start gap-2 flex-wrap">
-        <h2 className="m-0 mr-2 text-[17px] leading-[34px] font-semibold text-ink">Analyses</h2>
-        <div role="group" aria-label="Show" className="h-[34px] flex items-center gap-[2px] overflow-x-auto">
-          {FILTERS.map(([key, label]) => (
+      <header className="flex items-start gap-2 flex-wrap lg:flex-nowrap">
+        <h2 className="m-0 mr-2 shrink-0 text-[17px] leading-[34px] font-semibold text-ink">Analyses</h2>
+        <div role="group" aria-label="Show" className="h-[34px] shrink-0 flex items-center gap-[2px] overflow-x-auto">
+          {/* Queued and Pinned only when there are some (or chosen): a zero there says nothing. */}
+          {FILTERS.filter(([key]) => !(key === "queued" || key === "pinned") || counts[key] > 0 || filter === key).map(([key, label]) => (
             <button key={key} type="button" aria-pressed={filter === key} onClick={() => setFilter(key)}
-                    className={`flex items-center gap-[6px] whitespace-nowrap px-3 py-[6px] rounded-full border-0 text-[12.5px]
+                    className={`flex items-center gap-[5px] whitespace-nowrap px-[10px] py-[6px] rounded-full border-0 text-[12.5px]
                                 cursor-pointer ${filter === key ? "bg-surface-2 text-ink font-semibold" : "bg-transparent text-ink-2 hover:text-ink"}`}>
               {label}
               <span className={`text-[11.5px] ${key === "needs" && counts.needs ? "text-measured-ink" : "text-ink-3"}`}>{counts[key]}</span>
@@ -167,7 +173,7 @@ export function Analyses({ rows, selected, onSelect, onDownload, pinned, onPin }
         <span className="ml-auto" />
         <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search analyses"
                aria-label="Search analyses"
-               className="w-[220px] min-w-[120px] shrink h-[34px] px-3 rounded-control border border-line bg-surface
+               className="w-[180px] min-w-[96px] shrink h-[34px] px-3 rounded-control border border-line bg-surface
                           text-[12.5px] text-ink outline-none focus:shadow-[var(--ring)]" />
         <NewAnalysis look="header" />
       </header>

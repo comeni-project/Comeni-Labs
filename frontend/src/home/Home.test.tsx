@@ -392,3 +392,36 @@ it("opening a running analysis opens its live run", async () => {
   fireEvent.doubleClick(liver);
   await waitFor(() => expect(router.state.location.pathname).toBe("/a/aaaa1111/run/cccc3333"));
 });
+
+it("hovering a running analysis's bar shows its steps done, running and to come", async () => {
+  at();
+  const liver = await screen.findByRole("button", { name: "Liver RNA-seq counts" });
+  const bar = await within(liver.closest("li")!).findByRole("img", { name: /steps done/ });
+  fireEvent.mouseEnter(bar.parentElement!);
+  const card = await screen.findByRole("tooltip");
+  expect(card.textContent).toMatch(/1\s*done/);
+  expect(card.textContent).toMatch(/1\s*running/);
+  expect(card.textContent).toMatch(/2\s*to come/);
+});
+
+it("hovering a queued analysis's bar shows its place's queue, this one marked", async () => {
+  const waiting = { ...RUNNING, id: "q1", phase: "queued", submitted_at: "2026-11-16T10:00:00Z" };
+  at({ runs: [waiting] });
+  const liver = await screen.findByRole("button", { name: "Liver RNA-seq counts" });
+  const li = liver.closest("li")!;
+  const bar = await within(li).findByRole("img", { name: /queued|waiting|queue/i });
+  fireEvent.mouseEnter(bar.parentElement!);
+  const card = await screen.findByRole("tooltip");
+  expect(card.textContent).toContain("queue");
+  expect(within(card).getByText("Liver RNA-seq counts").closest("[data-current]")).toBeTruthy();
+});
+
+it("a queued analysis says where and what is ahead; Running and Queued are counted apart", async () => {
+  const going = { ...RUNNING, id: "g1" };
+  const waiting = { ...RUNNING, id: "q1", phase: "queued", analysis: "bbbb2222", submitted_at: "2026-11-16T10:00:00Z" };
+  at({ runs: [going, waiting] });
+  const isolates = await screen.findByRole("button", { name: "E. coli isolate assembly QC" });
+  expect(await within(isolates.closest("li")!).findByRole("img", { name: "Queued · Next to start" })).toBeTruthy();
+  expect((await screen.findByRole("button", { name: /^Running/ })).textContent).toContain("1");
+  expect(screen.getByRole("button", { name: /^Queued/ }).textContent).toContain("1");
+});
