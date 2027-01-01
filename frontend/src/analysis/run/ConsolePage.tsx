@@ -49,7 +49,7 @@ export function ConsolePage({ draftId, runId, phase, remoteOn }: {
   const over = hasEnded(kinds, phase);
   const base = `/api/runs/${encodeURIComponent(runId)}/terminal`;
 
-  const failed = useFailure(draftId, runId, wrong);
+  const failed = useFailure(runId, wrong);
   // Asked for when there is a shell to type them into, or a failed run to resume; none when the
   // run's folder is not on this computer (a 404), which is no commands, not an error.
   const list = useQuery({
@@ -159,9 +159,9 @@ export function ConsolePage({ draftId, runId, phase, remoteOn }: {
 }
 
 /** The failed step of a failed run, and its task's folder from Nextflow's own error (`Work dir:`). */
-function useFailure(draftId: string, runId: string, enabled: boolean) {
+function useFailure(runId: string, enabled: boolean) {
   const run = useRun(runId);
-  const { samples } = useRunData(runId, draftId);
+  const { samples } = useRunData(runId);
   const facts = factsOf(useRunDrawing(runId).data);
   const failed = useQuery({
     queryKey: ["failed-tasks", runId, "first"],

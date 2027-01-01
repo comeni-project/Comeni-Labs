@@ -208,3 +208,10 @@ it("a ready run has no Problems card", async () => {
   await screen.findByTestId("check-inputs");
   expect(screen.queryByRole("region", { name: "Problems" })).toBeNull();
 });
+
+it("a run that kept no record of its data says its samples are named from its steps", async () => {
+  stubRunServers({ runs: [RUN("r1", DIGEST, "2026-11-16T09:00:00Z")], manifest: null });
+  at("/a/d1/run/r1");
+  expect((await screen.findByTestId("data-not-kept")).textContent)
+    .toBe("This run kept no record of its data; its samples are named as its steps recorded them.");
+});

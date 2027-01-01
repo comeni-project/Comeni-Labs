@@ -60,7 +60,7 @@ export function Outputs({ draftId, runId, live }: { draftId: string; runId: stri
   });
   const drawing = useRunDrawing(runId);
   const facts = factsOf(drawing.data);
-  const { samples: read } = useRunData(runId, draftId);
+  const { samples: read } = useRunData(runId);
   const samples = useMemo(() => read.map((s) => s.key), [read]);
   const called = (key: string | null) => (key === null ? "" : nameOfSample(read, key));
   const run = useRun(runId);
@@ -248,7 +248,7 @@ export function Outputs({ draftId, runId, live }: { draftId: string; runId: stri
         {cur && (
           <Preview runId={runId} draftId={draftId} file={cur} step={stepOf(cur)} nameOf={nameOf} sample={sampleOf(cur.name, samples)}
                    edges={edges} files={files} stepOf={stepOf} samples={samples}
-                   canvas={<RunCanvas draftId={draftId} runId={runId} nodes={run.graph.data?.nodes ?? []} inferred={run.graph.data?.inferred} samples={samples.length}
+                   canvas={<RunCanvas runId={runId} nodes={run.graph.data?.nodes ?? []} inferred={run.graph.data?.inferred} samples={samples.length}
                                       live={live} selected={stepOf(cur)}
                                       onSelect={(id) => id && setSteps((was) => toggle(was, id))}
                                       lit={path} fitTo={path} fit={false} />}

@@ -150,12 +150,12 @@ function RunView({ draftId, runId, n, sub, base }: {
             {state.stopped.replace(/^M[A-Z]\d{4}: /, "")}.
           </p>
         )}
-        <NotKept runId={runId} draftId={draftId} />
-        {sub === "steps" ? <Steps draftId={draftId} runId={runId} live={run.live} />
+        <NotKept runId={runId} />
+        {sub === "steps" ? <Steps runId={runId} live={run.live} />
           : sub === "outputs" ? <Outputs draftId={draftId} runId={runId} live={run.live} />
           : sub === "console" ? <ConsolePage draftId={draftId} runId={runId} phase={state.phase}
                                              remoteOn={!here(state.runner) && state.runner ? labelOf(state.runner) : undefined} />
-          : <Overview draftId={draftId} runId={runId} base={base} live={run.live}
+          : <Overview runId={runId} base={base} live={run.live}
                       here={here(state.runner)}
                       stop={run.live ? <Cancel runId={runId} /> : null} />}
       </div>
@@ -163,12 +163,12 @@ function RunView({ draftId, runId, n, sub, base }: {
   );
 }
 
-/** A run from before 0.0.5 kept no record of its data: what is shown may not be what it read. */
-function NotKept({ runId, draftId }: { runId: string; draftId: string }) {
-  if (useRunData(runId, draftId).kept) return null;
+/** A run from before 0.0.5 kept no record of its data: its samples are named from its steps. */
+function NotKept({ runId }: { runId: string }) {
+  if (useRunData(runId).kept) return null;
   return (
     <p data-testid="data-not-kept" className="m-0 text-[12.5px] text-ink-3">
-      This run kept no record of its data. The samples shown are the analysis's now.
+      This run kept no record of its data; its samples are named as its steps recorded them.
     </p>
   );
 }

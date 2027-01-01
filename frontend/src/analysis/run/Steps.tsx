@@ -13,10 +13,10 @@ import { bytes } from "../../format";
 /** Run's Steps (`Run.dc.html`): the pipeline, and under it the samples of the step picked on it.
  *  **The pick is in the address** (`?step=`); with none, the failed step, else the last that ran.
  *  When each step ran is on the overview's timeline. */
-export function Steps({ draftId, runId, live }: { draftId: string; runId: string; live: boolean }) {
+export function Steps({ runId, live }: { runId: string; live: boolean }) {
   const [picked, setStep] = useUrlState("step", "");
   const run = useRun(runId);
-  const { samples } = useRunData(runId, draftId);
+  const { samples } = useRunData(runId);
   const nodes = run.graph.data?.nodes ?? [];
   const step = picked || (nodes.find((n) => n.failed > 0) ?? [...nodes].reverse().find((n) => n.done + n.running > 0))?.id || "";
   const row = run.overview.data?.rows?.find((r) => r.process === nodes.find((n) => n.id === step)?.process);
@@ -24,7 +24,7 @@ export function Steps({ draftId, runId, live }: { draftId: string; runId: string
   return (
     <>
       <section aria-label="Pipeline" className="relative h-[min(52vh,520px)] min-h-[360px] flex flex-col bg-surface border border-line rounded-panel overflow-hidden">
-        <RunCanvas draftId={draftId} runId={runId} nodes={nodes} inferred={run.graph.data?.inferred} samples={samples.length} live={live}
+        <RunCanvas runId={runId} nodes={nodes} inferred={run.graph.data?.inferred} samples={samples.length} live={live}
                    rows={run.overview.data?.rows} selected={step || null} onSelect={(id) => setStep(id ?? "")} />
       </section>
       {step ? <StepTasks runId={runId} node={nodes.find((n) => n.id === step)} step={step} row={row}

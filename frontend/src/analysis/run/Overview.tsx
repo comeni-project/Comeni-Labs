@@ -18,14 +18,14 @@ import { bytes } from "../../format";
 
 /** Run's Overview (`Run.dc.html`): how far it has got first, then the live pipeline, what is worth a
  *  look, the results so far and this machine. */
-export function Overview({ draftId, runId, base, live, stop, here }: {
-  draftId: string; runId: string; base: string; live: boolean; stop: ReactNode;
+export function Overview({ runId, base, live, stop, here }: {
+  runId: string; base: string; live: boolean; stop: ReactNode;
   /** Whether it runs on this computer, so its use is drawn against this computer (#618). */
   here: boolean;
 }) {
   const navigate = useNavigate();
   const run = useRun(runId);
-  const { samples } = useRunData(runId, draftId);
+  const { samples } = useRunData(runId);
   const facts = factsOf(useRunDrawing(runId).data);  // the run's own steps
   const nodes = run.graph.data?.nodes ?? [];
   const rows = run.overview.data?.rows ?? [];
@@ -88,7 +88,7 @@ export function Overview({ draftId, runId, base, live, stop, here }: {
         <Link to={`${base}/steps`} className="h-[28px] px-3 inline-flex items-center rounded-control border border-line-2 bg-surface text-[12.5px] font-semibold text-ink no-underline hover:bg-surface-2">Open</Link>
       }>
         <div className="relative h-[420px] flex flex-col border-t border-line-soft" data-testid="run-pipeline">
-          <RunCanvas draftId={draftId} runId={runId} nodes={nodes} inferred={run.graph.data?.inferred} samples={samples.length} live={live}
+          <RunCanvas runId={runId} nodes={nodes} inferred={run.graph.data?.inferred} samples={samples.length} live={live}
                      rows={rows} selected={null} onSelect={(step) => step && navigate(`${base}/steps?step=${encodeURIComponent(step)}`)} />
         </div>
       </Panel>

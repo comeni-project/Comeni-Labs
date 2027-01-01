@@ -4,11 +4,10 @@ import { useEffect, useRef } from "react";
 import { get, post } from "../../api/client";
 import type { components } from "../../api/schema";
 import type { AuthoringSession } from "../../api/types";
-import type { AnalysisData } from "../data/types";
 import { get as fromWiener, text } from "../../wiener/api/client";
 import type { components as wiener } from "../../wiener/api/schema";
 import { hasEnded, useWienerKinds } from "../../wiener/kinds";
-import { numbered, type ProcessRow, type RunNode, type StepFacts } from "./model";
+import { numbered, type ProcessRow, type RunNode, type StepFacts, type Task } from "./model";
 
 type DraftsPage = components["schemas"]["DraftsPage"];
 type RunsPage = wiener["schemas"]["RunsPage"];
@@ -156,7 +155,7 @@ type RunData = {
 
 /** **The data this run read** (its manifest), whatever the analysis holds now: a renamed or removed
  *  sample does not change a finished run. */
-export function useRunData(runId: string, draftId: string): RunData {
+export function useRunData(runId: string): RunData {
   const manifest = useQuery({
     queryKey: ["run-manifest", runId],
     queryFn: () => fromWiener<Manifest>(`/api/runs/${runId}/manifest`),
@@ -164,21 +163,16 @@ export function useRunData(runId: string, draftId: string): RunData {
     retry: false,
   });
   const before = manifest.isError;
-  const now = useQuery({
-    queryKey: ["analysis-data", draftId],
-    queryFn: () => get<AnalysisData>(`/data/${encodeURIComponent(draftId)}`),
+  // **A run's samples are its own record's** (usability part 9): one that kept no record of its
+  // data is named by the samples its steps ran on, never by the analysis's data as it is now.
+  const ran = useQuery({
+    queryKey: ["run-task-tags", runId],
+    queryFn: () => fromWiener<{ tasks: Task[] }>(`/api/runs/${runId}/tasks?limit=500`),
     enabled: before,
   });
-  const drawing = useRunDrawing(runId);
   if (before) {
-    const types = new Set((drawing.data?.channels ?? []).filter((c) => c.grain === "sample").map((c) => c.type_id));
-    const read = (now.data?.samples ?? []).filter((s) => !s.left_out && types.has(s.type_id ?? ""));
-    return {
-      kept: false,
-      // Such a run named its samples by their names.
-      samples: read.map((s) => ({ key: s.name, name: s.name, files: s.files.map((f) => ({ name: f })) })),
-      references: Object.fromEntries((now.data?.references ?? []).map((r) => [r.type_id, r.name])),
-    };
+    const tags = [...new Set((ran.data?.tasks ?? []).map((t) => t.tag).filter((t): t is string => !!t))].sort();
+    return { kept: false, samples: tags.map((tag) => ({ key: tag, name: tag, files: [] })), references: {} };
   }
   const data = manifest.data?.data;
   return {

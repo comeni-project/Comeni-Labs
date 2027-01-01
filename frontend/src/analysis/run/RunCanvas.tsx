@@ -10,8 +10,7 @@ import { type Drawing, factsOf, useRunData, useRunDrawing } from "./useRuns";
 /** **The run, drawn on Build's canvas** (#511, `Run.dc.html`): the steps of the pipeline it used,
  *  from the run's own file, each with how far it has got. The one other drawing is of a run whose
  *  pipeline file is gone (#613). */
-export function RunCanvas({ draftId, runId, nodes, inferred = false, samples, live, selected, onSelect, lit = null, focus = null, fit = true, fitTo = null, rows }: {
-  draftId: string;
+export function RunCanvas({ runId, nodes, inferred = false, samples, live, selected, onSelect, lit = null, focus = null, fit = true, fitTo = null, rows }: {
   /** The run's steps as `/overview` measures them, for each step's hover card. */
   rows?: ProcessRow[];
   runId: string;
@@ -32,7 +31,7 @@ export function RunCanvas({ draftId, runId, nodes, inferred = false, samples, li
   fitTo?: string[] | null;
 }) {
   const drawing = useRunDrawing(runId);
-  const { references } = useRunData(runId, draftId);
+  const { references } = useRunData(runId);
   if (inferred) return <Recorded nodes={nodes} live={live} selected={selected} onSelect={onSelect} />;
   if (drawing.isPending) return <Loading what="the pipeline" />;
   const frame = drawing.data;
