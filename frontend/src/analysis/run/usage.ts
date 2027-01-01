@@ -81,7 +81,7 @@ export function overLimit(series: Series, limits: Limits): { from_ms: number; to
 
 /** **The run at one moment**: cores used and reserved, memory reserved, and the steps running. */
 export function at(series: Series, timeline: TimelineData, t: number) {
-  const steps = timeline.lanes
+  const steps = (timeline.lanes ?? [])
     .filter((lane) => lane.bars.some((b) => b.start_ms <= t && (b.end_ms == null || t < b.end_ms)))
     .map((lane) => lane.process);
   return {

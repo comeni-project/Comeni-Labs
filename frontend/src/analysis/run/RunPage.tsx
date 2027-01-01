@@ -156,7 +156,7 @@ function RunView({ draftId, runId, n, sub, base }: {
           : sub === "console" ? <ConsolePage draftId={draftId} runId={runId} phase={state.phase}
                                              remoteOn={!here(state.runner) && state.runner ? labelOf(state.runner) : undefined} />
           : <Overview draftId={draftId} runId={runId} base={base} live={run.live}
-                      where={!here(state.runner) && state.runner ? labelOf(state.runner) : "this computer"}
+                      here={here(state.runner)}
                       stop={run.live ? <Cancel runId={runId} /> : null} />}
       </div>
     </div>

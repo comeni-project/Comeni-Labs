@@ -1,28 +1,22 @@
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
-import { Spark } from "../../ui/Spark";
 
-import { get } from "../../api/client";
-import type { components } from "../../api/schema";
 import { Panel } from "../../ui/Panel";
 import { get as fromWiener } from "../../wiener/api/client";
-import { overAsked, progressOf, retryWhy, samplesOf, type ProcessRow, type RunNode, type Task } from "./model";
+import { overAsked, progressOf, retryWhy, samplesOf, type RunNode, type Task } from "./model";
 import { Measured } from "./Measured";
 import { RunCanvas } from "./RunCanvas";
-import { seconds } from "./units";
-import { seriesQuery } from "./usage";
+import { Usage } from "./Usage";
 import { factsOf, nameOfSample, useRun, useRunData, useRunDrawing } from "./useRuns";
-import { GiB, bytes } from "../../format";
-
-type Machine = components["schemas"]["Machine"];
+import { bytes } from "../../format";
 
 /** Run's Overview (`Run.dc.html`): how far it has got first, then the live pipeline, what is worth a
  *  look, the results so far and this machine. */
-export function Overview({ draftId, runId, base, live, stop, where = "this machine" }: {
+export function Overview({ draftId, runId, base, live, stop, here }: {
   draftId: string; runId: string; base: string; live: boolean; stop: ReactNode;
-  /** Where its steps run, as the Now panel says it (#618). */
-  where?: string;
+  /** Whether it runs on this computer, so its use is drawn against this computer (#618). */
+  here: boolean;
 }) {
   const navigate = useNavigate();
   const run = useRun(runId);
@@ -111,11 +105,11 @@ export function Overview({ draftId, runId, base, live, stop, where = "this machi
             ]}
           />
           <ResultsSoFar runId={runId} base={base} nodes={nodes} facts={facts} samples={samples.length} live={live} />
-          <MachineCard runId={runId} rows={rows} live={live} nameOf={nameOf} where={where} />
         </div>
       </div>
       {/* What the run measured beside what it was built on (issue 465): a disagreement flags the
           decisions that rested on the estimate. */}
+      <Usage runId={runId} live={live} here={here} rows={rows} nameOf={nameOf} order={nodes.map((n) => n.process)} />
       <Measured runId={runId} live={live} samples={samples} />
     </>
   );
@@ -193,109 +187,3 @@ function ResultsSoFar({ runId, base, nodes, facts, samples, live }: {
 }
 
 /** *This machine · now*: what a run here has to work with. */
-/** **What the run uses** (#511), from what Wiener recorded over its life: cores and memory its
- *  tasks reserved, and how many ran at once — drawn over the run's time. While it runs, the card is
- *  *Now*, with the machine's free cores and memory beside it (counting every program on it); once
- *  it is over, it is *What it used*: the same curves as the run's history, with its peaks. */
-export function MachineCard({ runId, rows, live, nameOf, where = "this machine" }: {
-  runId: string; rows: ProcessRow[]; live: boolean; nameOf: (process: string) => string; where?: string;
-}) {
-  const machine = useQuery({
-    queryKey: ["machine"],
-    queryFn: () => get<Machine>("/data/machine"),
-    refetchInterval: live ? 10_000 : false,
-    retry: false,
-  });
-  const series = useQuery(seriesQuery(runId, live));
-  const m = machine.data;
-  const curve = (name: string) => series.data?.curves?.find((c) => c.name === name)?.points ?? [];
-  const cores = curve("cpu reserved");
-  // Cores used: each task's mean %cpu over its run, so it arrives as each task ends (#532).
-  const used = curve("cpu used");
-  const cpus = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
-  const memory = curve("memory reserved");
-  const tasks = curve("attempts in flight");
-  const peak = (pts: { value: number }[]) => pts.reduce((n, p) => Math.max(n, p.value), 0);
-  const last = (pts: { value: number }[]) => (pts.length ? pts[pts.length - 1].value : 0);
-  const heaviest = [...rows].sort((x, y) => (y.memory_peak_bytes ?? 0) - (x.memory_peak_bytes ?? 0))[0];
-  const longest = [...rows].sort((x, y) => (y.realtime_ms ?? 0) - (x.realtime_ms ?? 0))[0];
-  const moved = (name: string) => {
-    // Bytes per second, binned: the area under the curve is what moved.
-    const pts = curve(name);
-    let total = 0;
-    for (let i = 1; i < pts.length; i += 1) total += pts[i - 1].value * ((pts[i].at_ms - pts[i - 1].at_ms) / 1000);
-    return total;
-  };
-  const read = moved("read"), written = moved("written");
-  const span = series.data ? Math.max(1, (series.data.open ? Date.now() : series.data.to_ms) - series.data.from_ms) : 1;
-  const chart = (pts: { at_ms: number; value: number }[], top: number, over?: { at_ms: number; value: number }[]) => (
-    <Spark points={pts} over={over} from={series.data?.from_ms ?? 0} span={span} top={Math.max(top, peak(pts), 1)} />
-  );
-  return (
-    <Panel title={live ? "Now" : "What it used"} actions={
-      <span className="text-[12.5px] text-ink-3">{live ? `this run, on ${where}` : `over ${seconds(span)}`}</span>
-    }>
-      <div className="flex flex-col gap-3 px-5 pb-4">
-        {series.data && cores.length > 0 ? (
-          <>
-            <Usage testId="usage-cores" label="Cores"
-                   value={live ? `${last(cores)} reserved now${used.length ? ` · ${cpus(peak(used))} used at most` : ""}`
-                     : `peak ${peak(cores)} reserved${used.length ? ` · ${cpus(peak(used))} used` : ""}`}
-                   of={m ? `of ${m.cpus}` : ""} chart={chart(cores, m?.cpus ?? 0, used)} />
-            <Usage label="Memory reserved" value={live ? `${bytes(last(memory))} now` : `peak ${bytes(peak(memory))}`}
-                   of={m ? `of ${bytes(m.memory_gb * GiB)}` : ""} chart={chart(memory, (m?.memory_gb ?? 0) * 2 ** 30)} />
-            <dl data-testid="machine-run" className="m-0 grid grid-cols-2 gap-2">
-              <Stat label={live ? "Tasks running" : "Tasks at once"} value={live ? String(last(tasks)) : `${peak(tasks)} at most`}
-                    detail={`${rows.reduce((n, r) => n + r.done, 0)} finished in all`} />
-              {heaviest?.memory_peak_bytes ? (
-                <Stat label="Most memory one task used" value={bytes(heaviest.memory_peak_bytes)}
-                      detail={`${nameOf(heaviest.process)}${heaviest.memory_asked_bytes ? `, of ${bytes(heaviest.memory_asked_bytes)} asked` : ""}`} />
-              ) : null}
-              {longest?.realtime_ms ? (
-                <Stat label="Longest step" value={seconds(longest.realtime_ms)} detail={nameOf(longest.process)} />
-              ) : null}
-              {read + written > 0 && (
-                <Stat label="Data moved" value={`${bytes(read)} read`} detail={`${bytes(written)} written`} />
-              )}
-            </dl>
-            {live && m && (
-              <p className="m-0 text-[12px] text-ink-3">
-                Free on the machine now: {Math.max(0, Math.round(m.cpus - m.load))} cores, {Math.round(m.memory_free_gb)} GB (every program on it counts).
-              </p>
-            )}
-          </>
-        ) : (
-          <p data-testid="machine-run" className="m-0 text-[12.5px] text-ink-3">{live ? "No task has started yet." : "This run recorded no use of the machine."}</p>
-        )}
-      </div>
-    </Panel>
-  );
-}
-
-function Usage({ label, value, of, chart, testId }: {
-  label: string; value: string; of: string; chart: React.ReactNode; testId?: string;
-}) {
-  return (
-    <div data-testid={testId} className="flex flex-col gap-[4px]">
-      <div className="flex items-baseline gap-2 text-[12.5px]">
-        <span className="text-ink-2">{label}</span>
-        <span className="ml-auto font-data text-ink">{value}</span>
-        {of && <span className="font-data text-ink-3">{of}</span>}
-      </div>
-      {chart}
-    </div>
-  );
-}
-
-/** One figure about the run, with what it refers to. */
-function Stat({ label, value, detail }: { label: string; value: string; detail: string }) {
-  return (
-    <div className="flex flex-col gap-[2px] px-3 py-2 rounded-control bg-surface-2 min-w-0">
-      <dt className="text-[11.5px] text-ink-3">{label}</dt>
-      <dd className="m-0 text-[14px] font-semibold text-ink tabular-nums">{value}</dd>
-      <dd className="m-0 text-[11.5px] text-ink-2 truncate" title={detail}>{detail}</dd>
-    </div>
-  );
-}
-
-
