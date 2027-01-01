@@ -1257,7 +1257,7 @@ model {
             color wiener
           }
           metadata {
-            modules 'wiener_api.runners, wiener_api.routes.runners'
+            modules 'wiener_api.runners, wiener_api.routes.runners, wiener_api.routes.workers'
           }
         }
         sources = component 'Cloud data' {
