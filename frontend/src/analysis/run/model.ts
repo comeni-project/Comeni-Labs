@@ -75,25 +75,6 @@ export function progressOf(node: RunNode | undefined, facts: StepFacts | undefin
   return { state: "waiting", done: 0, running: 0, of, label };
 }
 
-/** *When each step ran*: from its first task starting to its last finishing, and its slowest task. */
-export function ganttOf(timeline: TimelineData, now: number) {
-  const to = timeline.open ? Math.max(timeline.to_ms, now) : timeline.to_ms;
-  return {
-    from: timeline.from_ms,
-    to,
-    rows: timeline.lanes.filter((l) => l.bars.length > 0).map((lane) => {
-      const ends = lane.bars.map((b) => b.end_ms ?? to);
-      return {
-        process: lane.process,
-        start: Math.min(...lane.bars.map((b) => b.start_ms)),
-        end: Math.max(...ends),
-        live: lane.bars.some((b) => b.end_ms === null),
-        slowest: Math.max(...lane.bars.map((b, i) => ends[i] - b.start_ms)),
-      };
-    }).sort((a, b) => a.start - b.start),
-  };
-}
-
 const GB = 2 ** 30;
 
 /** Steps that asked for far more memory than they used: at least 4 GB asked, eight times the peak.
