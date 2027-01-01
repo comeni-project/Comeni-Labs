@@ -163,3 +163,48 @@ it("a finished run's Delete is in its menu, not beside Report", async () => {
   fireEvent.click(more);
   expect(await screen.findByRole("menuitem", { name: /Delete this run/ })).toBeTruthy();
 });
+
+const MISSING = [
+  { channel: "reads", type_id: "fastq.reads", why: "no kept sample is fastq.reads" },
+  { channel: "fasta", type_id: "genome.fasta", why: "no reference is genome.fasta" },
+];
+
+it("New run lists its problems once, each with its fix", async () => {
+  stubRunServers({ runs: [], bindings: { params: {}, summary: "0 samples", missing: MISSING } });
+  at("/a/d1/run");
+  const problems = await screen.findByRole("region", { name: "Problems" });
+  expect(within(problems).getByRole("heading").textContent).toBe("2 problems");
+  expect(within(problems).getByText("no kept sample is fastq.reads")).toBeTruthy();
+  expect(within(problems).getByRole("link", { name: "Open Samples" }).getAttribute("href")).toBe("/a/d1/data/samples");
+  expect(within(problems).getByRole("link", { name: "Add a reference" }).getAttribute("href")).toBe("/a/d1/data/references");
+  expect(screen.getByTestId("run-ready").textContent).toBe("2 problems");
+  expect(screen.queryByText(/to fix first/)).toBeNull();
+});
+
+it("hovering a problem outlines its input in What it reads", async () => {
+  stubRunServers({ runs: [], bindings: { params: {}, summary: "0 samples", missing: MISSING } });
+  at("/a/d1/run");
+  const problems = await screen.findByRole("region", { name: "Problems" });
+  fireEvent.mouseEnter(within(problems).getByText("no kept sample is fastq.reads").closest("li")!);
+  expect((await screen.findByTestId("reads-reads")).dataset.hovered).toBe("true");
+});
+
+it("checks with nothing to check wait for samples, rather than pass", async () => {
+  stubRunServers({ runs: [], bindings: { params: {}, summary: "0 samples", missing: MISSING } });
+  const inner = globalThis.fetch as unknown as (url: string, init?: RequestInit) => Promise<Response>;
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => (/\/api\/data\/d1$/.test(String(url))
+    ? { ok: true, status: 200, json: async () => ({ folders: [], files: 0, references: [], checks: [], revision: 1, samples: [], scan: { state: "done" } }) }
+    : inner(url, init))));
+  at("/a/d1/run");
+  const checks = await screen.findByRole("list", { name: "Pre-flight checks" });
+  expect(within(checks).getByTestId("check-files").dataset.state).toBe("wait");
+  expect(within(checks).getByTestId("check-agree").dataset.state).toBe("wait");
+  expect(within(checks).getByTestId("check-files").textContent).toContain("checked once samples are chosen");
+});
+
+it("a ready run has no Problems card", async () => {
+  stubRunServers({ runs: [], bindings: { params: { reads: "x" }, summary: "3 samples, 1 reference", missing: [] } });
+  at("/a/d1/run");
+  await screen.findByTestId("check-inputs");
+  expect(screen.queryByRole("region", { name: "Problems" })).toBeNull();
+});
