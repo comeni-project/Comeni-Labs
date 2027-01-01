@@ -15,9 +15,8 @@ from enum import StrEnum
 from pathlib import Path
 
 import httpx
-from pydantic import BaseModel
-
 from comeni_core.settings import catalogue
+from pydantic import BaseModel
 
 _log = logging.getLogger(__name__)
 

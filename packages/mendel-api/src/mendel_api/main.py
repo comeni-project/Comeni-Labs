@@ -23,7 +23,6 @@ from starlette.types import ASGIApp
 from mendel_api import agent_hook
 from mendel_api.refusals import locked_handler, missing_handler, refusal_handler
 from mendel_api.routes import attention as attention_routes
-from mendel_api.routes import onboarding as onboarding_routes
 from mendel_api.routes import authoring as authoring_routes
 from mendel_api.routes import build as build_routes
 from mendel_api.routes import data as data_routes
@@ -33,6 +32,7 @@ from mendel_api.routes import forge_proposals as forge_proposal_routes
 from mendel_api.routes import health as health_routes
 from mendel_api.routes import kinds as kinds_routes
 from mendel_api.routes import model_setup, tool_tests
+from mendel_api.routes import onboarding as onboarding_routes
 from mendel_api.routes import proposals as proposal_routes
 from mendel_api.routes import registry as registry_routes
 from mendel_api.routes import settings as settings_routes

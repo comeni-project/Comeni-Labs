@@ -1,9 +1,7 @@
 """What the setup card reads: each fact about this install, answered where its data is."""
 
 import httpx
-import pytest
 from fastapi.testclient import TestClient
-
 from mendel_api.main import create_app
 from mendel_api.services import onboarding
 from mendel_api.services.installation import installation
@@ -84,7 +82,6 @@ def test_the_card_and_tours_come_from_the_settings(monkeypatch):
     assert answered.tours_finished == ["how-comeni-works", "the-forge"]
 
 
-@pytest.mark.usefixtures()
 def test_the_route_answers_every_fact(monkeypatch):
     monkeypatch.setattr(settings, "wiener_url", "")
     monkeypatch.setattr(onboarding, "FACTS", tuple(
