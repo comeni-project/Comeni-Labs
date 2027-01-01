@@ -18,11 +18,19 @@ one name are told apart; a footer hands the words to the Registry's search.
 
 ### Task 1: Tools and data types in the search
 
-- [ ] **Failing tests** (`app/jump.test.ts`): given catalogue rows, tools are targets labelled by path
+- [x] **Failing tests** (`app/jump.test.ts`): given catalogue rows, tools are targets labelled by path
   with `source · version` and `in your registry` / `not in your registry`, going to the Registry with
   that tool selected; given vocabulary names, a type matches by name or id (`gtf` finds
   `annotation.gtf`), going to Vocabulary; two analyses with one name carry their short ids.
   (`app/Jump.test.tsx`): typing `fastqc` shows a group `Tools`; the footer
   `Search the Registry for "fastqc"` goes to `/registry?q=fastqc`; the first group is headed `Analyses`.
-- [ ] **Implement**; frontend suite, types; browser check of row 11.
-- [ ] **Commit** `feat(search): Ctrl K finds tools and data types`
+- [x] **Implement**; frontend suite, types; browser check of row 11.
+- [x] **Commit** `feat(search): Ctrl K finds tools and data types`
+
+## Done (2027-01-01)
+
+Frontend 926 tests green, types clean; browser check of the palette on the Registry.
+Rulings: the palette asks the catalogue for 20 best matches and shows first the tools whose name holds
+the words. Deferred (found, not fixed): the catalogue's own "best" ranking puts tools that read a
+format above tools named by the words (`q=star` → aldy, degrseq first; `q=fastq` has no fastqc in its
+top 20), which the Registry page shares; a server-side ranking change.
