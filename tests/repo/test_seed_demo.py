@@ -169,3 +169,78 @@ def test_an_upload_with_an_analysis_says_an_analysis_sent_it(monkeypatch):
     assert b'name="sent_by"\r\n\r\nanalysis' in sent[0]
     assert b'name="analysis"\r\n\r\ndraft-7' in sent[0]
     assert b'name="analysis"' not in sent[1] and b'name="sent_by"' not in sent[1]
+
+
+# **Seeded runs are whole runs** (usability part 2): every step of the kept pipeline runs, once
+# per sample where its input is per sample, within the cores and memory of the place.
+
+_CHANNELS = [{"name": "reads", "grain": "sample"}, {"name": "fasta", "grain": "study"},
+             {"name": "gtf", "grain": "study"}]
+_STEPS = [
+    {"id": "trimgalore", "process": "TRIMGALORE", "inputs": [{"channel": "reads", "source": None}]},
+    {"id": "star_genomegenerate", "process": "STAR_GENOMEGENERATE",
+     "inputs": [{"channel": "fasta", "source": None}, {"channel": "gtf", "source": None}]},
+    {"id": "star_align", "process": "STAR_ALIGN",
+     "inputs": [{"channel": None, "source": "trimgalore.reads"},
+                {"channel": None, "source": "star_genomegenerate.index"}]},
+    {"id": "subread_featurecounts", "process": "SUBREAD_FEATURECOUNTS",
+     "inputs": [{"channel": None, "source": "star_align.bam", "gather": True}]},
+]
+_SAMPLES = ("sample_01", "sample_02", "sample_03")
+
+
+def _traces(run, kind="process_completed"):
+    return [e["trace"] for e in run["events"] if e["kind"] == kind]
+
+
+def _runs(running=False):
+    return seed_demo.demo_runs("d1", "a1", _STEPS, _CHANNELS, running=running, samples=_SAMPLES,
+                               cores=20, memory_gb=32)["runs"]
+
+
+def _finished_ok(runs):
+    return [r for r in runs if any(e["kind"] == "completed" and e["manifest"]["success"]
+                                   for e in r["events"])]
+
+
+def test_a_finished_demo_run_reaches_every_step():
+    runs = _finished_ok(_runs())
+    assert runs, "no successful finished run"
+    for run in runs:
+        assert {t["process"] for t in _traces(run)} == {s["process"] for s in _STEPS}
+
+
+def test_per_sample_steps_run_once_per_sample():
+    run = _finished_ok(_runs())[0]
+    by_step: dict[str, list] = {}
+    for t in _traces(run):
+        by_step.setdefault(t["process"], []).append(t["tag"])
+    assert sorted(by_step["TRIMGALORE"]) == list(_SAMPLES)
+    assert sorted(by_step["STAR_ALIGN"]) == list(_SAMPLES)
+    assert by_step["STAR_GENOMEGENERATE"] == [None]
+    assert by_step["SUBREAD_FEATURECOUNTS"] == [None]
+
+
+def test_reservations_never_exceed_the_place():
+    for run in _runs():
+        spans = [(t["start_ms"], t["complete_ms"], t["cpus"], t["memory_bytes"])
+                 for t in _traces(run) + [t for t in _traces(run, "process_failed")]]
+        assert spans
+        for at, *_ in spans:
+            now = [s for s in spans if s[0] <= at < s[1]]
+            assert sum(s[2] for s in now) <= 20
+            assert sum(s[3] for s in now) <= 32 * 1024**3
+
+
+def test_peak_memory_stays_under_what_was_asked():
+    traces = [t for run in _runs() for t in _traces(run)]
+    assert traces
+    assert all(t["peak_rss_bytes"] <= t["memory_bytes"] for t in traces)
+
+
+def test_the_failed_demo_run_stops_where_a_step_failed():
+    failed = [r for r in _runs() if any(e["kind"] == "completed" and not e["manifest"]["success"]
+                                         for e in r["events"])]
+    assert len(failed) == 1
+    statuses = [t["status"] for t in _traces(failed[0])]
+    assert statuses.count("FAILED") == 1
