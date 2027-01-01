@@ -15,6 +15,8 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 ## [Unreleased]
 
+## [0.1.7] - 2027-01-01
+
 ### wiener-api
 
 - **Places answer at once.** The place list is read from the database alone: whether a worker is
@@ -22,6 +24,8 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
   and a place's cloud client is built when it is first used, not each time the places are listed.
 - **A check table per kind.** Cloud data sources' checks have their own table. A place's check
   is held to its place by key, where before it shared a column with `source:<name>`.
+- **A run graph names each step's tool** (`contract_id` on `/runs/{id}/graph` nodes), so Home
+  says *samtools faidx* where it said *SAMTOOLS_FAIDX*.
 
 ### mendel-agent
 
@@ -45,6 +49,25 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 - **Download opens where it fits**, upward near the foot of the screen, and says in one sentence
   why samples or references cannot be included yet.
 - **Home's rows read as two lines**, and a queued run opens plainly instead of offering to watch.
+- **The usability redesign** (audit of 2027-01-01, [spec](docs/superpowers/specs/2027-01-01-usability-redesign-design.md)):
+  - **The forge off means no forge on screen**: no *Forge this*, no re-forge, no Releases tab;
+    `/forge` leads to the Registry. Each tool names its source, and the two *fastqc* rows are told apart.
+  - **A run tells the truth**: one headline from its steps, the pipeline at full width with each
+    step's figures on hover, and *What it used* on one time axis (a bar per step and sample, cores
+    and memory against this computer, a card for any moment). Steps picks on the canvas, with a
+    trace-style table; Outputs says which absence it is; the console's shell opens when asked, and
+    its two page errors are gone. The Run entry and Home open the live run; Cancel is a button and
+    Delete waits in the run's menu. A run with no record of its data names the samples its steps ran.
+  - **New run lists its problems once**, each with its fix; checks with nothing to check wait.
+  - **Data**: a tick box on folders that hold folders, the data folder's path, a drop area that
+    ticks a dropped folder where it lies, and data types as a search.
+  - **Without a model, AI controls rest** and lead to Settings with a **guide** ringing where to add
+    one. Guides are one registry and one layer, for more later.
+  - **Versions**, a Registry page for everyone: the version new pipelines use and each release's notes.
+  - **Home** counts running and queued apart, says *Next to start* and *3 ahead*, and shows the
+    queue and the progress on hover; on a phone the places stack and the model notice wraps.
+  - **Ctrl K finds tools and data types** as well as analyses and runs.
+  - Build counts the samples chosen in Data, and says a described count as described.
 
 ### mendel-api
 
@@ -53,6 +76,9 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 - **The Registry refreshes on use, not on a clock.** Starting Comeni and opening the Registry
   look for a newer registry release and sync a module catalogue more than a day old. The 3 am
   sync and the hourly release check are gone.
+- **`GET /registry/versions`**, for everyone: each published registry release with its date,
+  notes, signature once checked and a compare link, read from what the last release check kept
+  (never GitHub on a page load).
 
 ## [0.1.6] - 2026-12-31
 
