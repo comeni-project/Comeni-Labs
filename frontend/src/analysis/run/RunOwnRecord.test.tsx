@@ -37,7 +37,9 @@ it("a run that kept no record names the samples its steps ran, never the analysi
   const inner = globalThis.fetch as unknown as (url: string, init?: RequestInit) => Promise<Response>;
   const task = (id: number, tag: string | null) => ({ task_id: id, process: "STAR_ALIGN", status: "COMPLETED", attempts: 1, tag, history: [] });
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => (String(url).includes("/tasks?limit=500")
-    ? { ok: true, status: 200, json: async () => ({ tasks: [task(1, "WT_REP1"), task(2, "RAP1"), task(3, "WT_REP1"), task(4, null)], total: 4 }) }
+    ? { ok: true, status: 200, json: async () => ({ tasks: [task(1, "WT_REP1"), task(2, "RAP1"), task(3, "WT_REP1"), task(4, null),
+        // A step that does not run per sample tags its task with what it read (a genome): not a sample.
+        { ...task(5, "GRCm39"), process: "STAR_GENOMEGENERATE" }], total: 5 }) }
     : inner(url, init))));
   page();
   expect(await screen.findByText(/not kept: RAP1=RAP1 WT_REP1=WT_REP1;/)).toBeTruthy();

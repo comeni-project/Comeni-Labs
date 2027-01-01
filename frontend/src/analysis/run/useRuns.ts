@@ -170,8 +170,12 @@ export function useRunData(runId: string): RunData {
     queryFn: () => fromWiener<{ tasks: Task[] }>(`/api/runs/${runId}/tasks?limit=500`),
     enabled: before,
   });
+  const drawing = useRunDrawing(runId);
   if (before) {
-    const tags = [...new Set((ran.data?.tasks ?? []).map((t) => t.tag).filter((t): t is string => !!t))].sort();
+    // Only steps that run per sample tag their tasks with a sample; another tags what it read.
+    const perSample = new Set((drawing.data?.steps ?? []).filter((st) => st.runs === "per_item").map((st) => st.process));
+    const tags = [...new Set((ran.data?.tasks ?? []).filter((t) => perSample.has(t.process))
+      .map((t) => t.tag).filter((t): t is string => !!t))].sort();
     return { kept: false, samples: tags.map((tag) => ({ key: tag, name: tag, files: [] })), references: {} };
   }
   const data = manifest.data?.data;
