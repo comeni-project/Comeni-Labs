@@ -150,9 +150,9 @@ REPORTERS: dict[str, Callable[[], object]] = {
 }
 
 def _publishing() -> str:
-    from mendel_api.services import github_publisher
+    from mendel_api.services import publishing_access
 
-    return github_publisher.check().says
+    return publishing_access.check().says
 
 
 CHECKS: dict[str, Callable[[], object]] = {

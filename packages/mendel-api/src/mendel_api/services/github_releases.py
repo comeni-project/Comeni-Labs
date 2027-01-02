@@ -128,7 +128,7 @@ def _extract(archive: tarfile.TarFile, into: Path, commit: str) -> None:
 
 
 def source() -> GitHubReleases:
-    from mendel_api.services.github_publisher import repository
+    from mendel_api.services.publishing_access import repository
 
     return GitHubReleases(repository())
 

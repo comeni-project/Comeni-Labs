@@ -40,7 +40,7 @@ from mendel_api.services import catalogue
 from mendel_api.services.forge import proposals, samples, store, testing
 from mendel_api.services.forge.work import works_of
 from mendel_api.services.github_publisher import publisher
-from mendel_api.services.github_publisher import token_set as publishing_token_set
+from mendel_api.services.publishing_access import token_set as publishing_token_set
 
 log = logging.getLogger(__name__)
 

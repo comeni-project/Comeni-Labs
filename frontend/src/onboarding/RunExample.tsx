@@ -11,10 +11,10 @@ type ExampleData = components["schemas"]["ExampleDataView"];
 type Phase =
   | { at: "closed" }
   | { at: "offer" }
-  | { at: "downloading" }
-  | { at: "running" }
+  | { at: "fetching" }
+  | { at: "starting" }
   | { at: "sent"; run: string }
-  | { at: "failed"; why: string };
+  | { at: "problem"; why: string };
 
 const POLL = 1000;
 
@@ -36,11 +36,11 @@ export function RunExample({ example, next, children }: {
   const view = data.data;
   const failedBefore = view.status.state === "failed" ? view.status.why ?? "the download failed" : null;
 
-  const open = () => setPhase(failedBefore ? { at: "failed", why: failedBefore } : { at: "offer" });
+  const open = () => setPhase(failedBefore ? { at: "problem", why: failedBefore } : { at: "offer" });
 
   const run = async () => {
     try {
-      setPhase({ at: "downloading" });
+      setPhase({ at: "fetching" });
       let now = view.status.state === "ready" ? view : await post<ExampleData>("/onboarding/example/data", {});
       while (now.status.state === "downloading" || now.status.state === "absent") {
         await new Promise((r) => setTimeout(r, POLL));
@@ -48,7 +48,7 @@ export function RunExample({ example, next, children }: {
         client.setQueryData(["example-data"], now);
       }
       if (now.status.state !== "ready" || !now.folder) throw new Error(now.status.why ?? "the download did not finish");
-      setPhase({ at: "running" });
+      setPhase({ at: "starting" });
       const at = encodeURIComponent(example);
       const mine = await get<{ folders: string[]; references: { path?: string | null }[] }>(`/data/${at}`);
       await put(`/data/${at}/folders`, { folders: [...new Set([...mine.folders, now.folder])] });
@@ -66,7 +66,7 @@ export function RunExample({ example, next, children }: {
       const accepted = await sending.send();
       setPhase({ at: "sent", run: accepted.run_id });
     } catch (failed) {
-      setPhase({ at: "failed", why: failed instanceof Error ? failed.message : String(failed) });
+      setPhase({ at: "problem", why: failed instanceof Error ? failed.message : String(failed) });
     }
   };
 
@@ -98,11 +98,11 @@ export function RunExample({ example, next, children }: {
                 </span>
               </>
             )}
-            {(phase.at === "downloading" || phase.at === "running" || phase.at === "sent") && (
+            {(phase.at === "fetching" || phase.at === "starting" || phase.at === "sent") && (
               <>
-                <Line name="Test data" state={phase.at === "downloading" ? `${bytes(downloaded)} of ${bytes(view.size)}` : "downloaded"}
-                      tone={phase.at === "downloading" ? "now" : "done"} />
-                <Line name="The run" state={phase.at === "sent" ? "started" : phase.at === "running" ? "starting" : "waiting"}
+                <Line name="Test data" state={phase.at === "fetching" ? `${bytes(downloaded)} of ${bytes(view.size)}` : "downloaded"}
+                      tone={phase.at === "fetching" ? "now" : "done"} />
+                <Line name="The run" state={phase.at === "sent" ? "started" : phase.at === "starting" ? "starting" : "waiting"}
                       tone={phase.at === "sent" ? "now" : "waiting"} />
                 <p className="m-0 text-[12.5px] text-ink-3">You can leave this page. The run also shows on Home.</p>
                 {phase.at === "sent" && (
@@ -112,7 +112,7 @@ export function RunExample({ example, next, children }: {
                 )}
               </>
             )}
-            {phase.at === "failed" && (
+            {phase.at === "problem" && (
               <>
                 <p role="alert" className="m-0 text-[13.5px] leading-[1.55] text-needs-you-ink">It did not work: {phase.why}.</p>
                 <span className="flex gap-2 pt-1">

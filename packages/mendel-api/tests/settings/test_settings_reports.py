@@ -19,7 +19,7 @@ def test_every_mendel_read_only_setting_has_a_reporter():
 
 def test_a_token_is_set_from_settings_or_the_workers_environment(monkeypatch):
     from cryptography.fernet import Fernet
-    from mendel_api.services import github_publisher
+    from mendel_api.services import publishing_access as github_publisher
     from mendel_api.services.installation import installation
 
     monkeypatch.setenv("COMENI_SETTINGS_KEY", Fernet.generate_key().decode())

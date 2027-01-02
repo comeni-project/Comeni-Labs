@@ -1081,7 +1081,7 @@ model {
             color forge
           }
           metadata {
-            modules 'mendel_api.routes.forge, mendel_api.routes.forge_proposals, mendel_api.routes.tool_tests, mendel_api.services.forge, mendel_api.services.forge_releases, mendel_api.services.catalogue, mendel_api.services.github_publisher, mendel_api.services.wiener_runner'
+            modules 'mendel_api.routes.forge, mendel_api.routes.forge_proposals, mendel_api.routes.tool_tests, mendel_api.services.forge, mendel_api.services.forge_releases, mendel_api.services.catalogue, mendel_api.services.github_publisher, mendel_api.services.publishing_access, mendel_api.services.wiener_runner'
           }
         }
         registry = component 'Registry' {

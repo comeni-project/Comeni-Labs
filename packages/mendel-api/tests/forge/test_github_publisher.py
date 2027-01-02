@@ -5,7 +5,7 @@ import subprocess
 
 import httpx
 import pytest
-from mendel_api.services import github_publisher
+from mendel_api.services import github_publisher, publishing_access
 from mendel_api.services.github_publisher import GitHubPublisher
 from mendel_api.settings import settings
 from mendel_forge.publishing import Change, PublishUnavailable
@@ -185,7 +185,7 @@ def test_the_check_says_what_github_answered(sealed, answer, says):
 
     installation().put("publishing.github_token", "ghp_stored_value_0001", by="test")
     installation().put("publishing.repository", "lab/fork", by="test")
-    check = github_publisher.check(transport=httpx.MockTransport(lambda r: answer))
+    check = publishing_access.check(transport=httpx.MockTransport(lambda r: answer))
     assert check.says == says
 
 
@@ -197,6 +197,6 @@ def test_the_check_says_when_github_is_away(sealed):
     def away(request):
         raise httpx.ConnectError("no route")
 
-    said = github_publisher.check(transport=httpx.MockTransport(away)).says
+    said = publishing_access.check(transport=httpx.MockTransport(away)).says
     assert said == "GitHub could not be reached."
-    assert github_publisher.check(transport=httpx.MockTransport(away)).can_write is None
+    assert publishing_access.check(transport=httpx.MockTransport(away)).can_write is None

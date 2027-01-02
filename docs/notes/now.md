@@ -14,7 +14,7 @@ cites its entry; the long form is in [the archive](journal/archive/).
 - **Then: case studies.** The operator uses the app on real analyses to find where it is hard;
   each hardship becomes an issue. (12-18)
 - **The PI's requests (#619) are built** (forget mode, a testable zip, the report, a Docker-only download); the download is walked. Remote runs (#618) shipped in 0.0.2; their real walks wait on budget (#645).
-- **Usability redesign** ([spec](../superpowers/specs/2027-01-01-usability-redesign-design.md)) released in 0.1.7; **onboarding** ([spec](../superpowers/specs/2027-01-01-onboarding-design.md)) parts 1–4 built on `feat/onboarding`, not pushed.
+- **Usability redesign** ([spec](../superpowers/specs/2027-01-01-usability-redesign-design.md)) released in 0.1.7; **onboarding** ([spec](../superpowers/specs/2027-01-01-onboarding-design.md)) parts 1–4 built on the onboarding branch, not pushed.
 - **Open:** the builder chat's quality (#497, #501–#503), the redesign's phone walk (#521–#523), #659; later #599, #579, #83.
 - **Walks run on GPT** through the ChatGPT subscription (#457), not local models. (11-10)
 

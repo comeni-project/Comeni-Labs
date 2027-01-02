@@ -235,7 +235,7 @@ def test_reference_files_are_not_the_persons_data(monkeypatch, tmp_path):
 
 
 def _counting_check(monkeypatch, result):
-    from mendel_api.services import github_publisher
+    from mendel_api.services import publishing_access as github_publisher
 
     calls = []
 
@@ -249,7 +249,7 @@ def _counting_check(monkeypatch, result):
 
 
 def test_forge_facts_are_null_with_the_forge_off(monkeypatch):
-    from mendel_api.services.github_publisher import Check
+    from mendel_api.services.publishing_access import Check
 
     monkeypatch.setattr(settings, "forge", False)
     monkeypatch.setattr(settings, "wiener_url", "")
@@ -261,7 +261,7 @@ def test_forge_facts_are_null_with_the_forge_off(monkeypatch):
 
 
 def test_a_token_that_can_write_ticks_both(monkeypatch):
-    from mendel_api.services.github_publisher import Check
+    from mendel_api.services.publishing_access import Check
 
     monkeypatch.setattr(settings, "forge", True)
     monkeypatch.setattr(settings, "wiener_url", "")
@@ -272,7 +272,7 @@ def test_a_token_that_can_write_ticks_both(monkeypatch):
 
 
 def test_github_away_is_null_and_answers_are_cached(monkeypatch):
-    from mendel_api.services.github_publisher import Check
+    from mendel_api.services.publishing_access import Check
 
     monkeypatch.setattr(settings, "forge", True)
     monkeypatch.setattr(settings, "wiener_url", "")
@@ -284,8 +284,8 @@ def test_github_away_is_null_and_answers_are_cached(monkeypatch):
 
 
 def test_a_new_token_is_asked_about_again(monkeypatch):
-    from mendel_api.services import github_publisher
-    from mendel_api.services.github_publisher import Check
+    from mendel_api.services import publishing_access as github_publisher
+    from mendel_api.services.publishing_access import Check
 
     monkeypatch.setattr(settings, "forge", True)
     monkeypatch.setattr(settings, "wiener_url", "")

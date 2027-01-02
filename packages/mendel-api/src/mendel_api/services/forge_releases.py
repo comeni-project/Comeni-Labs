@@ -36,8 +36,8 @@ from mendel_api.models import (
 )
 from mendel_api.services import registry_releases
 from mendel_api.services.forge.publishing import NO_TOKEN, publisher
-from mendel_api.services.github_publisher import token_set as publishing_token_set
 from mendel_api.services.github_releases import source
+from mendel_api.services.publishing_access import token_set as publishing_token_set
 
 log = logging.getLogger(__name__)
 

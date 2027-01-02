@@ -296,7 +296,7 @@ class VersionsPage(BaseModel):
 
 
 def _repository() -> str:
-    from mendel_api.services.github_publisher import repository
+    from mendel_api.services.publishing_access import repository
 
     return repository()
 

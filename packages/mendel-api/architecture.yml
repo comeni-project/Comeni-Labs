@@ -61,6 +61,7 @@ components:
       - mendel_api.services.forge_releases
       - mendel_api.services.catalogue
       - mendel_api.services.github_publisher
+      - mendel_api.services.publishing_access
       - mendel_api.services.wiener_runner
     part: forge
   registry:

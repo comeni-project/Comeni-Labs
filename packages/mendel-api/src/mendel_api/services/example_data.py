@@ -3,7 +3,7 @@
 
 from pathlib import Path
 
-import yaml
+from comeni_core import yaml_strict
 from comeni_core.declared.vocabulary import StandardSet
 from pydantic import BaseModel
 
@@ -20,7 +20,7 @@ class ExampleData(BaseModel):
 
 
 def load() -> ExampleData:
-    raw = yaml.safe_load(MANIFEST.read_text())
+    raw = yaml_strict.load(MANIFEST)
     return ExampleData(
         set=StandardSet(set=raw["set"], label=raw["label"], files=raw["files"]),
         measured_minutes=raw["measured_minutes"],

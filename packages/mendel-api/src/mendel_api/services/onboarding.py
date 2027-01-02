@@ -172,12 +172,12 @@ def _publishing_check():
     repository (a digest of the token, never the token)."""
     import time
 
-    from mendel_api.services import github_publisher
+    from mendel_api.services import publishing_access
 
-    key, now = (github_publisher.token_digest(), github_publisher.repository()), time.monotonic()
+    key, now = (publishing_access.token_digest(), publishing_access.repository()), time.monotonic()
     kept = _publishing.get(key)
     if kept is None or now - kept[0] > _PUBLISHING_FOR:
-        kept = (now, github_publisher.check())
+        kept = (now, publishing_access.check())
         _publishing[key] = kept
     return kept[1]
 
