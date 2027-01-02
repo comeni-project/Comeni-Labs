@@ -63,3 +63,9 @@ it("opens the three new guides on their pages", () => {
   expect(guideAddress("data-folder")).toBe("/settings?guide=data-folder#system");
   expect(guideAddress("where-runs-happen")).toBe("/settings?guide=where-runs-happen#running");
 });
+
+it("the coach mark sits above a window's backdrop (z-50)", async () => {
+  at("/settings?guide=set-up-a-model&from=%2Fa%2Fd1%2Fbuild");
+  const dialog = await screen.findByRole("dialog", { name: "Guide" });
+  expect(dialog.className).toMatch(/\bz-\[6\d\]/);
+});

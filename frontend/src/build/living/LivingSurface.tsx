@@ -302,7 +302,8 @@ export function LivingSurface({
           </button>
         ))}
       </div>
-      {inRouter && <OpenFromAddress onFile={(step) => { setFileStep(step); setView("artifact"); }} />}
+      {inRouter && <OpenFromAddress onFile={(step) => { setFileStep(step); setView("artifact"); }}
+                                    onPick={(step) => { setView("canvas"); pick(step); }} />}
       {run?.sheet}
       {view === "artifact" && !run?.sheet && (
         <div className="min-h-0" style={{ borderTop: "1px solid var(--line)" }}>
@@ -448,17 +449,20 @@ function inputsOf(node: string, steps: Record<string, AnsweredStep>,
   });
 }
 
-/** **`?view=file&step=<id>` opens the Pipeline file at that step** (a tour stop's address), once:
- *  the parameters are dropped, so later clicks behave as ever. Only inside a router. */
-function OpenFromAddress({ onFile }: { onFile: (step: string) => void }) {
+/** **An address that opens a view** (a tour stop's): `?view=file&step=<id>` opens the Pipeline
+ *  file at that step, `?step=<id>` picks the step on the canvas. Read whenever the address
+ *  changes, then dropped, so later clicks behave as ever. Only inside a router. */
+function OpenFromAddress({ onFile, onPick }: { onFile: (step: string) => void; onPick: (step: string) => void }) {
   const [params, setParams] = useSearchParams();
+  const view = params.get("view"), step = params.get("step");
   useEffect(() => {
-    if (params.get("view") !== "file") return;
-    onFile(params.get("step") ?? "");
+    if (!step && view !== "file") return;
+    if (view === "file") onFile(step ?? "");
+    else if (step) onPick(step);
     const next = new URLSearchParams(params);
     next.delete("view"); next.delete("step");
     setParams(next, { replace: true });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- read once, from the address it opened on
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per address that asks
+  }, [view, step]);
   return null;
 }

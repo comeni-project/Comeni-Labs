@@ -1,5 +1,6 @@
 import type { components } from "../api/schema";
 import type { GuideId } from "../ui/guides";
+import { tourAddress } from "../ui/tours";
 
 export type FactKey = components["schemas"]["FactKey"];
 
@@ -36,6 +37,12 @@ export const STEPS: Step[] = [
     id: "registry", title: "Registry up to date", fact: "registry_newest", show: { guide: "registry-version" },
     body: "The tools Comeni builds pipelines from. Comeni checks for a newer version each time it starts.",
     done: "Done when you're on the newest version.",
+  },
+  {
+    id: "tour", title: "Take the tour", fact: "toured_how_comeni_works",
+    show: { to: tourAddress("how-comeni-works", 1, {}) ?? "/" },
+    body: "A walk through the example pipeline, from picking data to reading a finished run.",
+    done: "Done when you finish it.",
   },
   {
     id: "own", title: "Start your own analysis", fact: "own_analysis", show: { to: "/?new=1" },

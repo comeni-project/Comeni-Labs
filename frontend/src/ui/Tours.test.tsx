@@ -117,3 +117,39 @@ it("finishing twice keeps one entry", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Finish" }));
   await waitFor(() => expect(puts).toEqual([{ url: "/api/settings/system.tours_finished", body: { value: "how-comeni-works,test" } }]));
 });
+
+it("the tour of how Comeni works has eight stops in order", () => {
+  expect(TOURS["how-comeni-works"].stops.map((s) => s.title)).toEqual([
+    "Your analyses", "Three ways to start", "Choose the data", "The pipeline", "One step",
+    "Why each choice", "Before a run", "Reading a run"]);
+});
+
+it("stop 2's Next opens the example and goes to stop 3", async () => {
+  onboarding.example = null;
+  const opened: string[] = [];
+  const real = fetch;
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+    if (url.endsWith("/onboarding/example") && init?.method === "POST") {
+      opened.push(url);
+      return new Response(JSON.stringify({ draft_id: "ex9" }), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+    return (real as typeof fetch)(url, init);
+  }));
+  const router = createMemoryRouter([
+    { path: "/", element: <><GuideLayer /><div data-guide="home.new-analysis">window</div></> },
+    { path: "/a/:id/data/folders", element: <p>folders</p> },
+  ], { initialEntries: ["/?new=1&tour=how-comeni-works&stop=2"] });
+  render(<QueryClientProvider client={new QueryClient()}><RouterProvider router={router} /></QueryClientProvider>);
+  fireEvent.click(await screen.findByRole("button", { name: "Open the example" }));
+  await waitFor(() => expect(router.state.location.pathname).toBe("/a/ex9/data/folders"));
+  expect(router.state.location.search).toBe("?tour=how-comeni-works&stop=3");
+  expect(opened).toHaveLength(1);
+});
+
+it("the count holds steady: opening the example never makes a run", async () => {
+  onboarding.example = null;
+  run = null;
+  at("/?tour=how-comeni-works&stop=1");
+  const mark = await screen.findByRole("dialog", { name: "Your analyses" });
+  expect(mark.textContent).toContain("1 of 7");
+});

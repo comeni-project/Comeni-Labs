@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { STEPS } from "../onboarding/steps";
 import { GUIDES } from "./guides";
+import { TOURS } from "./tours";
 
 /** **Every guide rings something real** (onboarding part 1): a guide's target is rendered by a
  *  component as `data-guide="<target>"`, or it is a settings key (every settings row renders
@@ -31,6 +32,17 @@ describe("guide targets", () => {
     const missing = targets.filter(([, t]) =>
       !rendered.includes(`data-guide="${t}"`) && !CATALOGUE.includes(`key="${t}"`) && !CATALOGUE.includes(`"${t}",`));
     expect(missing).toEqual([]);
+  });
+
+  it("every tour stop's target exists", () => {
+    const targets = Object.values(TOURS).flatMap((t) => t.stops.flatMap((s) => [s.target, ...(s.act ? [s.act.target] : [])]));
+    expect(targets.length).toBeGreaterThan(7);
+    // A target built from a template (`build.step.star_align`) passes when a component renders
+    // that template (`data-guide={\`build.step.${`).
+    const template = (t: string) => rendered.includes(`data-guide={\`${t.slice(0, t.lastIndexOf(".") + 1)}\${`);
+    // Passed to a component that renders it (`<Panel guide="…">`, a line's `guide: "…"`).
+    const passed = (t: string) => rendered.includes(`guide="${t}"`) || rendered.includes(`guide: "${t}"`);
+    expect(targets.filter((t) => !rendered.includes(`data-guide="${t}"`) && !template(t) && !passed(t))).toEqual([]);
   });
 
   it("every card line names a fact the server answers", () => {

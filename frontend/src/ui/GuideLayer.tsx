@@ -52,12 +52,18 @@ function TourStop() {
   const write = useWrite();
   const { ready, ...found } = useTourContext();
   const [extra, setExtra] = useState<TourContext>({});
+  const [opening, setOpening] = useState<string | null>(null);
   const context: TourContext = { ...found, ...extra };
   const id = params.get("tour") ?? "";
   const n = Number(params.get("stop"));
   const tour = TOURS[id];
   const stop = tour?.stops[n - 1];
-  const reachable = tour ? tour.stops.map((_, i) => i + 1).filter((i) => i === n || tourAddress(id, i, context)) : [];
+  // A stop is counted when its page can be filled, or when a stop from here on opens the example
+  // first and the example is all that stop lacks (opening it never makes a run).
+  const opens = (k: number) => tour.stops.some((st, j) => j + 1 >= n && j + 1 < k && st.next?.run)
+    && tourAddress(id, k, { ...context, example: context.example ?? "example" }) !== null;
+  const reachable = tour ? tour.stops.map((_, i) => i + 1)
+    .filter((i) => i === n || tourAddress(id, i, context) || opens(i)) : [];
   const after = reachable.filter((i) => i > n);
   const before = reachable.filter((i) => i < n);
   const last = after.length === 0;
@@ -69,7 +75,14 @@ function TourStop() {
     if (address) navigate(address);
   };
   const next = async () => {
-    const more = stop?.next?.run ? await stop.next.run() : {};
+    let more: TourContext = {};
+    try {
+      more = stop?.next?.run ? await stop.next.run() : {};
+    } catch (failed) {
+      setOpening(`That did not work: ${failed instanceof Error ? failed.message : String(failed)}`);
+      return;
+    }
+    setOpening(null);
     setExtra((e) => ({ ...e, ...more }));
     const ctx = { ...context, ...more };
     const to = tour.stops.map((_, i) => i + 1).find((i) => i > n && tourAddress(id, i, ctx));
@@ -78,8 +91,7 @@ function TourStop() {
   const finish = () => {
     const done = answer.data?.tours_finished ?? [];
     const value = (done.includes(id) ? done : [...done, id]).join(",");
-    write.mutate({ key: "system.tours_finished", value });
-    navigate("/");
+    write.mutate({ key: "system.tours_finished", value }, { onSuccess: () => navigate("/") });
   };
   const skip = () => {
     const rest = new URLSearchParams(params);
@@ -105,12 +117,13 @@ function TourStop() {
   return (
     <>
       {actBox && !last && (
-        <span aria-hidden data-testid="tour-beacon" className="tour-beacon fixed z-50 pointer-events-none"
+        <span aria-hidden data-testid="tour-beacon" className="tour-beacon fixed z-[60] pointer-events-none"
               style={{ top: actBox.top + 4, left: actBox.left + actBox.width - 18 }} />
       )}
       <CoachMark box={box} label={stop.title} title={stop.title} body={stop.body}
                  top={<Progress at={position} of={reachable.length} />}
-                 tryIt={last ? undefined : stop.tryIt}>
+                 tryIt={last ? undefined : stop.tryIt}
+                 problem={write.error ? `The tour could not be marked finished: ${write.error.message}` : opening ?? undefined}>
         {!last && <button type="button" onClick={skip} className={QUIET}>Skip tour</button>}
         <span className="flex-1" />
         {before.length > 0 && (
@@ -142,8 +155,9 @@ const QUIET = "h-[32px] px-1 rounded-control border-0 bg-transparent text-[13px]
 
 /** **The coach mark**: the ring (or the whole page dimmed, with no target) and the dark card with
  *  its pointer facing the target. */
-function CoachMark({ box, label, title, body, top, tryIt, children }: {
-  box: Box | null; label: string; title: string; body: string; top?: ReactNode; tryIt?: string; children: ReactNode;
+function CoachMark({ box, label, title, body, top, tryIt, problem, children }: {
+  box: Box | null; label: string; title: string; body: string; top?: ReactNode; tryIt?: string;
+  problem?: string; children: ReactNode;
 }) {
   const { callout, side } = placeCoach(box);
   return (
@@ -155,13 +169,14 @@ function CoachMark({ box, label, title, body, top, tryIt, children }: {
         <div aria-hidden className="fixed inset-0 z-40 pointer-events-none bg-[var(--scrim)]" />
       )}
       <div role="dialog" aria-label={label}
-           className="fixed z-50 w-[380px] px-4 pt-4 pb-[14px] rounded-panel bg-coach text-coach-ink shadow-e3 flex flex-col gap-2"
+           className="fixed z-[60] w-[380px] px-4 pt-4 pb-[14px] rounded-panel bg-coach text-coach-ink shadow-e3 flex flex-col gap-2"
            style={callout}>
         {side && <span aria-hidden data-side={side.side} className="coach-pointer" style={side.at} />}
         {top}
         <span className="text-[15px] font-semibold">{title}</span>
         <span className="text-[13px] leading-[1.55] text-coach-ink-2">{body}</span>
         {tryIt && <span className="text-[13px] text-coach-accent">{tryIt}</span>}
+        {problem && <span role="alert" className="text-[12.5px] text-coach-accent">{problem}</span>}
         <span className="flex items-center gap-2 pt-1">{children}</span>
       </div>
     </>

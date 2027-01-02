@@ -11,7 +11,7 @@ const RING = 2 * Math.PI * 13;
  *  and what ticks it. It leaves by itself once every line is done; Hide keeps it away (Settings ›
  *  This install brings it back). Nothing shows until the facts arrive. */
 export function SetupCard() {
-  const { ready, shown, steps, count, hide } = useOnboarding();
+  const { ready, shown, steps, count, hide, error } = useOnboarding();
   const [open, setOpen] = useState<string | null>(null);
   const { pathname, search } = useLocation();
   if (!ready || !shown || count.done === count.all) return null;
@@ -33,6 +33,7 @@ export function SetupCard() {
           Hide
         </button>
       </div>
+      {error && <p role="alert" className="m-0 px-4 py-2 text-[12.5px] text-needs-you-ink">The card could not be hidden: {error.message}</p>}
       <ol className="m-0 p-0 list-none">
         {steps.map((step, i) => {
           const isOpen = open === step.id;
@@ -60,7 +61,7 @@ export function SetupCard() {
                 <div className="pl-[46px] pr-4 pb-[14px] flex flex-col gap-2">
                   <span className="text-[12.5px] leading-[1.5] text-ink-2">{step.body}</span>
                   <span className="flex items-center gap-[10px]">
-                    <Link to={to} className="shrink-0 whitespace-nowrap h-[32px] px-3 inline-flex items-center rounded-control bg-action text-on-action text-[13px] font-semibold no-underline">
+                    <Link to={to} className="shrink-0 whitespace-nowrap h-[32px] px-3 inline-flex items-center rounded-control bg-action text-on-action shadow-raise text-[13px] font-semibold no-underline">
                       Show me
                     </Link>
                     <span className="text-[12px] text-ink-3">{step.done}</span>

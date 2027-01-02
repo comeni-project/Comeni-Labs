@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import type { AuthoringSession } from "../../api/types";
@@ -220,4 +220,22 @@ it("?view=file&step= opens the Pipeline file at that step, once", async () => {
   render(<QueryClientProvider client={new QueryClient()}><RouterProvider router={router} /></QueryClientProvider>);
   expect(await screen.findByTestId("artifact-text")).toBeTruthy();
   expect(router.state.location.search).toBe("");
+});
+
+it("?step= picks the step, and an address that arrives later is read too", async () => {
+  const { createMemoryRouter, RouterProvider } = await import("react-router");
+  const onSelect = vi.fn();
+  const props = {
+    session: framed(FAKE_SESSION, FAKE_STEPS, FAKE_CHANNELS), graph: FAKE_SESSION.graph,
+    preview: { revision: FAKE_SESSION.revision, state: "ready" as const, text: "steps:\n- id: fastqc\n", findings: [] },
+    selected: null, onSelect, composer: "", onCompose: vi.fn(), sending: [], onSay: vi.fn(),
+    onAnswer: vi.fn(), onRetry: vi.fn(), onReviewed: vi.fn(), onDismiss: vi.fn(), onAddStep: vi.fn(),
+    onSetParam: vi.fn(), onEdit: vi.fn(),
+  };
+  const router = createMemoryRouter([{ path: "/", element: <LivingSurface {...props} /> }], { initialEntries: ["/"] });
+  render(<QueryClientProvider client={new QueryClient()}><RouterProvider router={router} /></QueryClientProvider>);
+  await router.navigate("/?step=fastqc");
+  await waitFor(() => expect(onSelect).toHaveBeenCalledWith("fastqc"));
+  await router.navigate("/?view=file&step=fastqc");
+  expect(await screen.findByTestId("artifact-text")).toBeTruthy();
 });

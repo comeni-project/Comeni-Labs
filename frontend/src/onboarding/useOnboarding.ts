@@ -30,6 +30,8 @@ export function useOnboarding() {
     shown: answer.data?.card_shown ?? false,
     steps,
     count: { done, all: steps.length },
+    /** Why Hide did not stick, when it did not. */
+    error: write.error,
     hide: () => write.mutate({ key: "system.setup_card", value: false },
                              { onSettled: () => client.invalidateQueries({ queryKey: ["onboarding"] }) }),
   };

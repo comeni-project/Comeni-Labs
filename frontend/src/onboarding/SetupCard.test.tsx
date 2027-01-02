@@ -12,7 +12,8 @@ type Facts = Record<string, boolean | null>;
 let answer: { facts: Facts; card_shown: boolean; tours_finished: string[] };
 let puts: { url: string; body: unknown }[];
 
-const ALL_TRUE: Facts = { data_files: true, model: true, worker: true, registry_newest: true, own_analysis: true };
+const ALL_TRUE: Facts = { data_files: true, model: true, worker: true, registry_newest: true, own_analysis: true,
+                          toured_how_comeni_works: true };
 
 beforeEach(() => {
   puts = [];
@@ -40,7 +41,7 @@ function show() {
 
 it("ticks a line only when its fact is true", async () => {
   show();
-  expect(await screen.findByText("1 of 5 done")).toBeTruthy();
+  expect(await screen.findByText("2 of 6 done")).toBeTruthy();
   expect(screen.getByRole("button", { name: /Check your data folder/ }).querySelector("[data-done]")).toBeTruthy();
   expect(screen.getByRole("button", { name: /Connect an AI model/ }).querySelector("[data-done]")).toBeNull();
   expect(screen.getByRole("button", { name: /Connect an AI model/ }).textContent).toContain("2");
@@ -75,4 +76,12 @@ it("a hidden card stays hidden", async () => {
 it("says nothing until the facts arrive", () => {
   show();
   expect(screen.queryByRole("region", { name: "Set up Comeni" })).toBeNull();
+});
+
+it("offers the tour, and ticks it once finished", async () => {
+  answer.facts = { ...answer.facts, toured_how_comeni_works: false };
+  show();
+  fireEvent.click(await screen.findByRole("button", { name: /Take the tour/ }));
+  expect(screen.getByRole("link", { name: "Show me" }).getAttribute("href")).toBe("/?tour=how-comeni-works&stop=1");
+  expect(screen.getByText("Done when you finish it.")).toBeTruthy();
 });
