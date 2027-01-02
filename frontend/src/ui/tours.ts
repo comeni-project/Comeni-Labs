@@ -1,6 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
+import type { ComponentType, ReactNode } from "react";
 
 import { post } from "../api/client";
+import { RunExampleStop } from "../onboarding/RunExample";
 
 import { useOnboardingAnswer } from "../onboarding/useOnboarding";
 import { get as fromWiener } from "../wiener/api/client";
@@ -17,6 +19,9 @@ export type Stop = Guide & {
   act?: { target: string; label: string };
   tryIt?: string;
   next?: { label: string; run?: () => Promise<TourContext> };
+  /** Wraps the stop's Next or Finish (stop 7's Run the example): it may offer its own way on,
+   *  calling `next` with what it made; with nowhere further to go, that finishes the tour. */
+  wrap?: ComponentType<{ context: TourContext; next: (more?: TourContext) => void; children: ReactNode }>;
 };
 
 export type Tour = { id: string; title: string; stops: Stop[] };
@@ -44,7 +49,8 @@ export const TOURS: Record<string, Tour> = {
       { page: "/a/{example}/build?view=file&step=star_align", target: "build.why", title: "Why each choice",
         body: "Every value in the pipeline file says who set it and why: a rule, you, or the AI. Here, a rule picked the aligner. Values the AI picked stay marked until someone reviews them." },
       { page: "/a/{example}/run", target: "run.problems", title: "Before a run",
-        body: "Each problem has a button to fix it. The example has no data yet, so Comeni can download a small test dataset and run it here." },
+        body: "Each problem has a button to fix it. The example has no data yet, so Comeni can download a small test dataset and run it here.",
+        wrap: RunExampleStop },
       { page: "/a/{example}/run/{exampleRun}", target: "run.overview", title: "Reading a run",
         body: "This shows what each step used compared with this computer's cores and memory, and what the run produced. Steps, Outputs and Console are in the menu on the left. The report keeps every choice and its reason." },
     ],

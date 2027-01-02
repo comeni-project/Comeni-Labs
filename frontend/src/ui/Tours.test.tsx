@@ -153,3 +153,16 @@ it("the count holds steady: opening the example never makes a run", async () => 
   const mark = await screen.findByRole("dialog", { name: "Your analyses" });
   expect(mark.textContent).toContain("1 of 7");
 });
+
+it("a stop can wrap its Next, and a Next with nowhere to go finishes", async () => {
+  TOURS["wrapped"] = { id: "wrapped", title: "W", stops: [
+    { page: "/", target: "t1", title: "Only", body: "One.",
+      wrap: ({ next, children }) => <span>{children}<button type="button" onClick={() => next()}>Go on</button></span> },
+  ] };
+  const router = at("/?tour=wrapped&stop=1");
+  await screen.findByRole("dialog", { name: "Only" });
+  expect(screen.getByRole("button", { name: "Skip tour" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Go on" }));
+  await waitFor(() => expect(puts).toEqual([{ url: "/api/settings/system.tours_finished", body: { value: "wrapped" } }]));
+  await waitFor(() => expect(router.state.location.search).toBe(""));
+});

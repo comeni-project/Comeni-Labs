@@ -74,10 +74,10 @@ function TourStop() {
     const address = tourAddress(id, to, ctx);
     if (address) navigate(address);
   };
-  const next = async () => {
-    let more: TourContext = {};
+  const next = async (given: TourContext = {}) => {
+    let more: TourContext = given;
     try {
-      more = stop?.next?.run ? await stop.next.run() : {};
+      if (stop?.next?.run) more = { ...more, ...(await stop.next.run()) };
     } catch (failed) {
       setOpening(`That did not work: ${failed instanceof Error ? failed.message : String(failed)}`);
       return;
@@ -87,6 +87,7 @@ function TourStop() {
     const ctx = { ...context, ...more };
     const to = tour.stops.map((_, i) => i + 1).find((i) => i > n && tourAddress(id, i, ctx));
     if (to) go(to, ctx);
+    else finish();
   };
   const finish = () => {
     const done = answer.data?.tours_finished ?? [];
@@ -114,6 +115,10 @@ function TourStop() {
   if (here && here.split("?")[0] !== pathname) return null;
   if (!here && stop.page.split("?")[0] !== pathname) return null;
   const position = reachable.indexOf(n) + 1;
+  const Wrap = stop.wrap;
+  const onward = last
+    ? <button type="button" onClick={finish} className={NEXT}>Finish</button>
+    : <button type="button" onClick={() => void next()} className={NEXT}>{stop.next?.label ?? "Next"}</button>;
   return (
     <>
       {actBox && !last && (
@@ -124,14 +129,12 @@ function TourStop() {
                  top={<Progress at={position} of={reachable.length} />}
                  tryIt={last ? undefined : stop.tryIt}
                  problem={write.error ? `The tour could not be marked finished: ${write.error.message}` : opening ?? undefined}>
-        {!last && <button type="button" onClick={skip} className={QUIET}>Skip tour</button>}
+        {(!last || Wrap) && <button type="button" onClick={skip} className={QUIET}>Skip tour</button>}
         <span className="flex-1" />
         {before.length > 0 && (
           <button type="button" onClick={() => go(before[before.length - 1])} className={BACK}>Back</button>
         )}
-        {last
-          ? <button type="button" onClick={finish} className={NEXT}>Finish</button>
-          : <button type="button" onClick={() => void next()} className={NEXT}>{stop.next?.label ?? "Next"}</button>}
+        {Wrap ? <Wrap context={context} next={(more) => void next(more)}>{onward}</Wrap> : onward}
       </CoachMark>
     </>
   );
