@@ -86,8 +86,11 @@ def test_the_built_services_run_the_published_images_at_this_version(config, com
     assert built
     for name in built:
         image = compose["services"][name]["image"]
-        repo = release_bundle.WEB_IMAGE if name == "web" else release_bundle.PYTHON_IMAGE
-        assert image == f"{repo}:${{COMENI_VERSION}}", name
+        if name == "web":
+            assert image == f"{release_bundle.WEB_IMAGE}:${{COMENI_VERSION}}", name
+        else:
+            # `comeni start --maintainer` points COMENI_SERVER_IMAGE at the forge image.
+            assert image == f"${{COMENI_SERVER_IMAGE:-{release_bundle.PYTHON_IMAGE}}}:${{COMENI_VERSION}}", name
 
 
 def test_the_bundle_mounts_nothing_from_a_checkout(bundle, compose):
@@ -1400,3 +1403,29 @@ def test_a_shared_install_asks_for_the_token_and_says_how_to_get_it(installable)
 def test_the_smoke_run_asks_wiener_through_the_proxy_as_a_browser_does():
     text = (ROOT / "tools" / "release_smoke.sh").read_text()
     assert "/api/wiener/settings" in text
+
+
+def test_maintainer_runs_the_forge_image_with_the_forge_on(installable):
+    copy, env, _ = installable
+    done = _comeni(copy, env, "start", "--maintainer")
+    assert done.returncode == 0, done.stderr
+    kept = _settings(env)
+    assert kept["COMENI_SERVER_IMAGE"] == release_bundle.FORGE_IMAGE
+    assert kept["COMENI_FORGE"] == "on"
+
+
+def test_the_maintainer_choice_is_remembered(installable):
+    copy, env, _ = installable
+    assert _comeni(copy, env, "start", "--maintainer").returncode == 0
+    assert _comeni(copy, env, "start").returncode == 0
+    assert _settings(env)["COMENI_FORGE"] == "on"
+
+
+def test_no_maintainer_switches_back(installable):
+    copy, env, _ = installable
+    assert _comeni(copy, env, "start", "--maintainer").returncode == 0
+    done = _comeni(copy, env, "start", "--no-maintainer")
+    assert done.returncode == 0, done.stderr
+    kept = _settings(env)
+    assert kept["COMENI_SERVER_IMAGE"] == release_bundle.PYTHON_IMAGE
+    assert kept["COMENI_FORGE"] == "off"

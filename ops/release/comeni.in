@@ -8,6 +8,8 @@
 #       --share | --private        open it to other machines on the network, or not (remembered)
 #       --local-models             run a local model server too (--no-local-models: stop it)
 #       --model-jobs 4             how many model calls run at once (remembered)
+#       --maintainer               run the forge too, to add tools to the registry (remembered;
+#                                  --no-maintainer: stop)
 #     comeni add-model NAME        download a model into that server, e.g. qwen3:8b
 #     comeni token                 the token a shared install asks each browser for
 #     comeni stop                  stop it; your files stay
@@ -41,7 +43,7 @@ SAFETY_BACKUPS_KEPT=3     # are kept apart, so yours never push them out
 BACKED_UP="drafts wiener/artifacts workspace registries forge chatgpt"
 DATABASES="mendel wiener"
 POINTER="${XDG_CONFIG_HOME:-$HOME/.config}/comeni/home"
-IMAGES="ghcr.io/comeni-project/comeni ghcr.io/comeni-project/comeni-web"
+IMAGES="ghcr.io/comeni-project/comeni ghcr.io/comeni-project/comeni-forge ghcr.io/comeni-project/comeni-web"
 # How the person runs this: `comeni` once the installer has put it on the PATH, else ./comeni.
 ME="${COMENI_COMMAND:-./comeni}"
 
@@ -492,6 +494,7 @@ restore_databases() {
 
 start() {
     port_given="" data_given="" references_given="" bind_given="" profiles_given="" jobs_given=""
+    maintainer_given=""
     while [ $# -gt 0 ]; do
         case "$1" in
             --port) [ $# -ge 2 ] || fail "--port needs a number." "$ME start --port 8080"
@@ -507,6 +510,8 @@ start() {
                     case "$2" in ''|*[!0-9]*) fail "--model-jobs needs a number, not $2." "$ME start --model-jobs 4" ;; esac
                     jobs_given="$2"; shift 2 ;;
             --no-local-models) profiles_given=none; shift ;;
+            --maintainer) maintainer_given=yes; shift ;;
+            --no-maintainer) maintainer_given=no; shift ;;
             *) fail "Unknown option: $1" "$ME help" ;;
         esac
     done
@@ -523,6 +528,13 @@ start() {
     [ -z "$data_given" ] || set_setting COMENI_DATA_ROOT "$data_given"
     [ -z "$references_given" ] || set_setting COMENI_REFERENCE_ROOT "$references_given"
     [ -z "$bind_given" ] || set_setting WEB_BIND_ADDRESS "$bind_given"
+    # A maintainer install runs the image with git and the forge on; the choice is kept.
+    case "$maintainer_given" in
+        yes) set_setting COMENI_SERVER_IMAGE "ghcr.io/comeni-project/comeni-forge"
+             set_setting COMENI_FORGE on ;;
+        no)  set_setting COMENI_SERVER_IMAGE "ghcr.io/comeni-project/comeni"
+             set_setting COMENI_FORGE off ;;
+    esac
     # The browser reaches the run side through the web proxy: while only this machine can reach
     # the port, the proxy presents Wiener's token itself; shared, each person is asked for it.
     if [ "$(setting WEB_BIND_ADDRESS)" = 0.0.0.0 ]; then
@@ -553,7 +565,8 @@ start() {
 bring_up() {
     open_log start
     # Downloaded only when this release's images are not here yet: a start needs no internet.
-    if ! docker image inspect "ghcr.io/comeni-project/comeni:$VERSION" \
+    server="$(setting COMENI_SERVER_IMAGE)"
+    if ! docker image inspect "${server:-ghcr.io/comeni-project/comeni}:$VERSION" \
             "ghcr.io/comeni-project/comeni-web:$VERSION" >/dev/null 2>&1; then
         quietly "Downloading the images (about 0.5 GB, first time only)" "Downloaded the images" \
             compose pull --quiet --policy missing || { explain_failure "$log"; exit 1; }
