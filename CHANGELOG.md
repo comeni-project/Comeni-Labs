@@ -15,6 +15,8 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 ## [Unreleased]
 
+## [0.1.8] - 2027-01-02
+
 ### frontend
 
 - **Onboarding** ([spec](docs/superpowers/specs/2027-01-01-onboarding-design.md)): a setup card on
