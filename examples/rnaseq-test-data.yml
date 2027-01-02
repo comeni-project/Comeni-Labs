@@ -1,0 +1,58 @@
+# The example's test data (onboarding, Run the example): the smallest set that fills every input
+# of examples/rnaseq.yml. From nf-core/test-datasets, branch rnaseq, pinned at commit
+# 9dd6d014f560e182047992834a8d267214fbccd1 (MIT licence): two paired-end yeast samples (GSE110004), the genome and its annotation.
+# Each file is checked against its sha256 after download; the worker downloads it only when a
+# person presses Download and run. measured_minutes and measured_on are filled from a real run.
+measured_minutes: 0
+measured_on: ""
+set: rnaseq
+label: Example RNA-seq test data
+files:
+  - type_id: genome.fasta
+    file:
+      set: rnaseq
+      label: "Genome"
+      url: https://raw.githubusercontent.com/nf-core/test-datasets/9dd6d014f560e182047992834a8d267214fbccd1/reference/genome.fasta
+      sha256: df70973809f672aa58a414fef3f01e0e465bf26f10159174a616b0dee2d458e1
+      size: 234058
+      licence: MIT (nf-core/test-datasets)
+  - type_id: annotation.gtf
+    file:
+      set: rnaseq
+      label: "Gene annotation"
+      url: https://raw.githubusercontent.com/nf-core/test-datasets/9dd6d014f560e182047992834a8d267214fbccd1/reference/genes.gtf
+      sha256: 8d9e66311d90f14517cdb8683066d4b376547ea7c2153b05b510fb9ba7988835
+      size: 204286
+      licence: MIT (nf-core/test-datasets)
+  - type_id: fastq.reads
+    file:
+      set: rnaseq
+      label: "Reads, sample SRR6357070, read 1"
+      url: https://raw.githubusercontent.com/nf-core/test-datasets/9dd6d014f560e182047992834a8d267214fbccd1/testdata/GSE110004/SRR6357070_1.fastq.gz
+      sha256: 3f50541fa9cf2bedc87e7b682ada0fccfdfcd6d27b9bb81f17be230ff140ebe7
+      size: 2239317
+      licence: MIT (nf-core/test-datasets)
+  - type_id: fastq.reads
+    file:
+      set: rnaseq
+      label: "Reads, sample SRR6357070, read 2"
+      url: https://raw.githubusercontent.com/nf-core/test-datasets/9dd6d014f560e182047992834a8d267214fbccd1/testdata/GSE110004/SRR6357070_2.fastq.gz
+      sha256: 8590e1e01e568fba256aa7dced40519604cbb111ee44ab106a3dcb869660aaf4
+      size: 2232117
+      licence: MIT (nf-core/test-datasets)
+  - type_id: fastq.reads
+    file:
+      set: rnaseq
+      label: "Reads, sample SRR6357071, read 1"
+      url: https://raw.githubusercontent.com/nf-core/test-datasets/9dd6d014f560e182047992834a8d267214fbccd1/testdata/GSE110004/SRR6357071_1.fastq.gz
+      sha256: 06951c97884df8975d5419a2f0d03d435b9da722564000536524b01926970c93
+      size: 2189243
+      licence: MIT (nf-core/test-datasets)
+  - type_id: fastq.reads
+    file:
+      set: rnaseq
+      label: "Reads, sample SRR6357071, read 2"
+      url: https://raw.githubusercontent.com/nf-core/test-datasets/9dd6d014f560e182047992834a8d267214fbccd1/testdata/GSE110004/SRR6357071_2.fastq.gz
+      sha256: 00bbbf100ee90c5f681c3b4814637283732cd06e620171bd48718aa02de3a91d
+      size: 2183711
+      licence: MIT (nf-core/test-datasets)
