@@ -23,6 +23,18 @@ export const GUIDES = {
     title: "Where runs happen",
     body: "Ready means Comeni can reach Docker, so steps can run on this computer. To run them somewhere else, add a place.",
   },
+  "forge-token": {
+    page: "/settings",
+    target: "publishing.github_token",
+    title: "Add the forge's GitHub token",
+    body: "The forge uses this token to open pull requests and publish releases. Press Check to see if GitHub accepts it.",
+  },
+  "registry-repository": {
+    page: "/settings",
+    target: "publishing.repository",
+    title: "Set the registry repository",
+    body: "The forge sends new tools to this repository as pull requests. Releases are published from here too.",
+  },
   "registry-version": {
     page: "/registry/versions",
     target: "registry.versions",

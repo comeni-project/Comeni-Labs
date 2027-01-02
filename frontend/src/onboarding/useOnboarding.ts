@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { get } from "../api/client";
 import type { components } from "../api/schema";
 import { useWrite } from "../preferences/usePreferences";
+import { useForgeOn } from "../forge/useForgeOn";
 import { STEPS, type Step } from "./steps";
 
 type Onboarding = components["schemas"]["Onboarding"];
@@ -22,8 +23,10 @@ export function useOnboarding() {
   const client = useQueryClient();
   const write = useWrite();
   const answer = useOnboardingAnswer();
+  const forge = useForgeOn().data?.on === true;
   const facts = answer.data?.facts ?? {};
-  const steps: (Step & { isDone: boolean })[] = STEPS.map((s) => ({ ...s, isDone: facts[s.fact] === true }));
+  const steps: (Step & { isDone: boolean })[] = STEPS.filter((s) => !s.forMaintainers || forge)
+    .map((s) => ({ ...s, isDone: facts[s.fact] === true }));
   const done = steps.filter((s) => s.isDone).length;
   return {
     ready: !!answer.data,

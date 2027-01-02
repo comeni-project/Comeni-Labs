@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { beforeEach, expect, it, vi } from "vitest";
 
@@ -84,4 +84,24 @@ it("offers the tour, and ticks it once finished", async () => {
   fireEvent.click(await screen.findByRole("button", { name: /Take the tour/ }));
   expect(screen.getByRole("link", { name: "Show me" }).getAttribute("href")).toBe("/?tour=how-comeni-works&stop=1");
   expect(screen.getByText("Done when you finish it.")).toBeTruthy();
+});
+
+it("maintainer lines show only with the forge on, under For maintainers", async () => {
+  let forgeOn = false;
+  const real = fetch;
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) =>
+    url.endsWith("/health/forge")
+      ? new Response(JSON.stringify({ on: forgeOn }), { status: 200, headers: { "Content-Type": "application/json" } })
+      : (real as typeof fetch)(url, init)));
+  answer.facts = { ...answer.facts, forge_token: null, registry_repository: true, toured_the_forge: null };
+  show();
+  expect(await screen.findByText("2 of 6 done")).toBeTruthy();
+  expect(screen.queryByText("For maintainers")).toBeNull();
+  forgeOn = true;
+  cleanup();
+  show();
+  expect(await screen.findByText("For maintainers")).toBeTruthy();
+  expect(await screen.findByText("3 of 9 done")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: /Add the forge's GitHub token/ }));
+  expect(screen.getByText("Done when GitHub accepts the token with write access.")).toBeTruthy();
 });

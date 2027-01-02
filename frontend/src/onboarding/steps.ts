@@ -15,6 +15,8 @@ export type Step = {
   done: string;
   fact: FactKey;
   show: { guide: GuideId } | { to: string };
+  /** Only on a maintainer install (the forge on), under *For maintainers*. */
+  forMaintainers?: boolean;
 };
 
 export const STEPS: Step[] = [
@@ -48,5 +50,23 @@ export const STEPS: Step[] = [
     id: "own", title: "Start your own analysis", fact: "own_analysis", show: { to: "/?new=1" },
     body: "Describe what you want to find out, start from a folder, or open a pipeline file.",
     done: "Done when you have an analysis of your own.",
+  },
+  {
+    id: "token", title: "Add the forge's GitHub token", fact: "forge_token", forMaintainers: true,
+    show: { guide: "forge-token" },
+    body: "The forge uses it to open pull requests and publish registry releases. It needs write access to the registry repository.",
+    done: "Done when GitHub accepts the token with write access.",
+  },
+  {
+    id: "repo", title: "Set the registry repository", fact: "registry_repository", forMaintainers: true,
+    show: { guide: "registry-repository" },
+    body: "The repository where the forge opens pull requests and publishes releases.",
+    done: "Done when Comeni can reach the repository.",
+  },
+  {
+    id: "forgetour", title: "Take the forge tour", fact: "toured_the_forge", forMaintainers: true,
+    show: { to: tourAddress("the-forge", 1, {}) ?? "/" },
+    body: "A short walk through the forge, from importing a tool to publishing a release.",
+    done: "Done when you finish it.",
   },
 ];
