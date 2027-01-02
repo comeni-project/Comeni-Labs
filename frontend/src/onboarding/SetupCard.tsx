@@ -42,7 +42,7 @@ export function SetupCard() {
           return (
             <li key={step.id} className={`border-t border-line-soft ${isOpen ? "bg-surface-2" : ""}`}>
               {first && (
-                <span className="block px-4 pt-[10px] pb-[2px] text-[11.5px] font-semibold tracking-[.04em] uppercase text-ink-3">For maintainers</span>
+                <span className="block px-4 pt-[10px] pb-[2px] text-label font-semibold text-ink-3">For maintainers</span>
               )}
               <button type="button" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : step.id)}
                       className="w-full h-[43px] px-4 flex items-center gap-[10px] border-0 bg-transparent text-left cursor-pointer hover:bg-surface-2">
