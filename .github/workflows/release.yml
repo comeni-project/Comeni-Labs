@@ -30,7 +30,7 @@ env:
   OWNER: comeni-project
   # Every image a release publishes; the images and manifest matrices list the same names
   # (tests/repo/test_release_workflow.py keeps them in step).
-  IMAGES: comeni comeni-web comeni-labs
+  IMAGES: comeni comeni-forge comeni-web comeni-labs
 
 jobs:
   check:
@@ -121,7 +121,8 @@ jobs:
           Or download \`comeni-$version.tar.gz\` below and run \`./comeni start\` inside it.
 
           The images are \`ghcr.io/comeni-project/comeni:$version\`,
-          \`ghcr.io/comeni-project/comeni-web:$version\` and the launcher
+          \`ghcr.io/comeni-project/comeni-forge:$version\` (the same with the forge, for
+          \`comeni start --maintainer\`), \`ghcr.io/comeni-project/comeni-web:$version\` and the launcher
           \`ghcr.io/comeni-project/comeni-labs:$version\` (linux/amd64 and linux/arm64), signed by
           this workflow; the bundle's README says how to verify them.
           NOTES
@@ -152,8 +153,10 @@ jobs:
       fail-fast: true
       matrix:
         image:
-          # `runtime`: the release image has no git (the forge needs a source install).
+          # `runtime`: the release image has no git. `forge`: the same with git, for
+          # `comeni start --maintainer`, which runs the forge.
           - {name: comeni, file: Dockerfile, target: runtime}
+          - {name: comeni-forge, file: Dockerfile, target: forge}
           - {name: comeni-web, file: frontend/Dockerfile, target: runtime}
           # The Docker-only launcher: the Docker client and the bundle `check` generated.
           - {name: comeni-labs, file: ops/release/launcher.Dockerfile, target: launcher}
@@ -222,7 +225,7 @@ jobs:
     timeout-minutes: 15
     strategy:
       matrix:
-        image: [comeni, comeni-web, comeni-labs]
+        image: [comeni, comeni-forge, comeni-web, comeni-labs]
     permissions:
       contents: read
       packages: write

@@ -107,7 +107,8 @@ def _jobs() -> dict:
 def test_each_image_is_built_natively_for_both_architectures():
     images = _jobs()["images"]
     matrix = images["strategy"]["matrix"]
-    assert {i["name"] for i in matrix["image"]} == {"comeni", "comeni-web", "comeni-labs"}
+    assert {i["name"] for i in matrix["image"]} == {
+        "comeni", "comeni-forge", "comeni-web", "comeni-labs"}
     assert {(p["arch"], p["runner"]) for p in matrix["platform"]} == {
         ("amd64", "ubuntu-latest"), ("arm64", "ubuntu-24.04-arm")}
     [build] = [s for s in images["steps"] if s.get("id") == "build"]
@@ -115,6 +116,8 @@ def test_each_image_is_built_natively_for_both_architectures():
     assert "compression=zstd" in build["with"]["outputs"], "the smaller download"
     [python] = [i for i in matrix["image"] if i["name"] == "comeni"]
     assert python["target"] == "runtime", "the release image is the one without git"
+    [forge] = [i for i in matrix["image"] if i["name"] == "comeni-forge"]
+    assert (forge["file"], forge["target"]) == ("Dockerfile", "forge"), "--maintainer runs it"
     assert build["with"]["provenance"] == "mode=max" and build["with"]["sbom"] is True
 
 
@@ -197,6 +200,7 @@ def test_every_job_names_the_same_images():
     built = [i["name"] for i in workflow["jobs"]["images"]["strategy"]["matrix"]["image"]]
     joined = workflow["jobs"]["manifest"]["strategy"]["matrix"]["image"]
     assert "comeni-labs" in listed, "the Docker-only launcher is released"
+    assert "comeni-forge" in listed, "the image --maintainer installs is released"
     assert listed == built == joined
     for job in ("smoke", "publish"):
         steps = workflow["jobs"][job]["steps"]

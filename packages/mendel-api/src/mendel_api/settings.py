@@ -87,9 +87,6 @@ class Settings(BaseSettings):
     wiener_token: SecretStr = SecretStr("")
     """Wiener's bearer token (`MENDEL_WIENER_TOKEN`), which permits running code. Never logged,
     shown, or sent to a model."""
-    registry_repo: str = "comeni-project/comeni-registry"
-    """Where forged tools are published (`MENDEL_REGISTRY_REPO`), so a first live run can use a
-    test repository. Its token is `COMENI_FORGE_GITHUB_TOKEN`, a deploy secret on the worker."""
     database_url: str = "postgresql+psycopg://mendel:mendel@localhost:5432/mendel"
     redis_url: str = "redis://localhost:6379"
 
@@ -163,7 +160,7 @@ class Settings(BaseSettings):
     def _name_a_misspelling(self) -> "Settings":
         """A prefixed variable close to a setting and not one is named, not ignored (audit 5)."""
         for sentence in misspelled("MENDEL_", type(self).model_fields, os.environ,
-                                   others=("MENDEL_TEST_DATABASE_URL",)):
+                                   others=("MENDEL_TEST_DATABASE_URL", "MENDEL_REGISTRY_REPO")):
             logging.getLogger(__name__).warning(sentence)
         return self
 
@@ -171,8 +168,12 @@ class Settings(BaseSettings):
     @property
     def person_roots(self) -> list[Path]:
         """The data roots a person ticks folders in: all but the reference folder, whose files
-        are chosen as standard references and are never anybody's samples (#514)."""
-        return [root for root in self.data_roots if root != self.reference_root]
+        are chosen as standard references and are never anybody's samples (#514). The example's
+        test data (onboarding, Run the example) sits inside the reference folder and is ticked
+        like a person's own folder, so it is one while it exists."""
+        roots = [root for root in self.data_roots if root != self.reference_root]
+        example = self.reference_root / "comeni-example" if self.reference_root else None
+        return [*roots, example] if example is not None and example.is_dir() else roots
 
     @model_validator(mode="after")
     def _the_forge_needs_git(self) -> "Settings":

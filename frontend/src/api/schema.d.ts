@@ -753,6 +753,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/onboarding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What is set up on this install, for the setup card */
+        get: operations["readOnboarding"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/onboarding/example": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Open the example analysis for the tour, once */
+        post: operations["openExample"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/onboarding/example/data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The example's test data as it stands, for the tour's Run the example */
+        get: operations["readExampleData"];
+        put?: never;
+        /** Download the example's test data into the references folder */
+        post: operations["downloadExampleData"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/pipeline/authoring/vocabulary": {
         parameters: {
             query?: never;
@@ -4010,6 +4062,28 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /** Example */
+        Example: {
+            /** Draft Id */
+            draft_id: string;
+        };
+        /**
+         * ExampleDataView
+         * @description The test data as it stands on disk, and what the window at the tour's stop 7 says.
+         */
+        ExampleDataView: {
+            /** Offered */
+            offered: boolean;
+            /** Size */
+            size: number;
+            /** Minutes */
+            minutes: number;
+            /** Measured On */
+            measured_on: string;
+            status: components["schemas"]["StandardState"];
+            /** Folder */
+            folder?: string | null;
+        };
         /**
          * Fact
          * @description One thing measured on one sample or reference.
@@ -4084,6 +4158,12 @@ export interface components {
             /** Entries */
             entries: components["schemas"]["FactHistoryEntry"][];
         };
+        /**
+         * FactKey
+         * @description What the setup card can ask about. A new fact is a new member and a new class below.
+         * @enum {string}
+         */
+        FactKey: "data_files" | "model" | "worker" | "registry_newest" | "own_analysis" | "toured_how_comeni_works" | "forge_token" | "registry_repository" | "toured_the_forge";
         /**
          * FactKind
          * @enum {string}
@@ -5173,6 +5253,19 @@ export interface components {
             session_version: number;
             /** Registry */
             registry: string;
+        };
+        /** Onboarding */
+        Onboarding: {
+            /** Facts */
+            facts: {
+                [key: string]: boolean | null;
+            };
+            /** Card Shown */
+            card_shown: boolean;
+            /** Tours Finished */
+            tours_finished: string[];
+            /** Example */
+            example?: string | null;
         };
         /** OpenForgeProposal */
         OpenForgeProposal: {
@@ -8531,6 +8624,86 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Attention"];
+                };
+            };
+        };
+    };
+    readOnboarding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Onboarding"];
+                };
+            };
+        };
+    };
+    openExample: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Example"];
+                };
+            };
+        };
+    };
+    readExampleData: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExampleDataView"];
+                };
+            };
+        };
+    };
+    downloadExampleData: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExampleDataView"];
                 };
             };
         };

@@ -210,7 +210,7 @@ def test_versions_lists_what_is_published_newest_first_with_notes_and_the_one_in
     newest = page.releases[0]
     assert newest.in_use and not page.releases[1].in_use
     assert newest.notes == "Notes of v0.10.0."
-    repo = f"https://github.com/{settings.registry_repo}"
+    repo = "https://github.com/comeni-project/comeni-registry"
     assert newest.compare_url == f"{repo}/compare/v0.9.0...v0.10.0"
     assert page.releases[1].compare_url is None
     assert page.using == "v0.10.0" and page.wanted == "latest" and page.checked_at is not None

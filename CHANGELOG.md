@@ -15,6 +15,43 @@ mounted here as a submodule. Its changes and releases are recorded in that repos
 
 ## [Unreleased]
 
+## [0.1.8] - 2027-01-02
+
+### frontend
+
+- **Onboarding** ([spec](docs/superpowers/specs/2027-01-01-onboarding-design.md)): a setup card on
+  Home and Welcome whose lines tick from what is true on the install (data folder, a model, a
+  worker to start runs, the newest registry, a tour, an analysis of your own), each with a Show me
+  guide. Hide it, or bring it back in Settings › This install.
+- **Guides are coach marks**: dark, pointing at their target, above windows. **Tours** walk a stop
+  at a time, with their place in the address: *How Comeni works* on the example analysis, and
+  *The forge* on a maintainer install.
+- **Run the example** at the tour's stop 7: downloads a small public test dataset, ticks it, adds
+  its genome and annotation, and runs it here.
+
+### mendel-api
+
+- `GET /onboarding` answers each fact the setup card reads; `POST /onboarding/example` opens the
+  example analysis once; `GET`/`POST /onboarding/example/data` read and download the example's
+  test data (pinned by size and checksum) into `<references>/comeni-example`, by the worker.
+- The forge's GitHub token and registry repository are set in **Settings → Registry →
+  Publishing**: the token kept encrypted with the install's settings key, the worker's
+  `COMENI_FORGE_GITHUB_TOKEN` and `MENDEL_REGISTRY_REPO` still winning; its Check asks GitHub
+  whether the token can write to the repository. The read-only *GitHub token* row is gone.
+- The Data folders report and the data-files check leave out the references folder.
+
+### comeni-core
+
+- Settings `system.setup_card`, `system.tours_finished`, `system.example_analysis`,
+  `system.data_folders` (reported), and the Publishing section (`publishing.github_token`,
+  `publishing.repository`).
+
+### Deployment
+
+- `comeni start --maintainer` runs the new `comeni-forge` image (the runtime with git) with the
+  forge on, and remembers it; `--no-maintainer` switches back. The release builds and signs
+  `ghcr.io/comeni-project/comeni-forge` beside the others.
+
 ## [0.1.7] - 2027-01-01
 
 ### wiener-api

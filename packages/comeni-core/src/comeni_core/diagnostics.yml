@@ -2661,8 +2661,8 @@ MF0516:
   fires_on: [forging]
   refuses: true
   fix: |
-    The forge runs in a source install: there, set COMENI_FORGE_GITHUB_TOKEN in .env, with write access to the registry repository's contents
-    and pull requests, and restart the worker. Forging and tests work without it.
+    Add a GitHub token in Settings › Registry › Publishing, with write access to the registry repository's contents and pull
+    requests (or set COMENI_FORGE_GITHUB_TOKEN on the worker, which wins). Forging and tests work without it.
   explanation: |
     Only an installation with a token can publish. It is a deploy secret, so it is never typed into
     a page, and the worker alone holds it.

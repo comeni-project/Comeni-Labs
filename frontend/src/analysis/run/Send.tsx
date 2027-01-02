@@ -248,7 +248,7 @@ export function Send({ draftId, kept }: { draftId: string; kept: boolean }) {
 
           <div className="flex flex-col gap-3 min-w-0">
             {!ready && failing.length > 0 && (
-              <section aria-label="Problems" className="bg-surface border border-needs-you-line rounded-panel px-[18px] pt-[14px] pb-2 flex flex-col">
+              <section aria-label="Problems" data-guide="run.problems" className="bg-surface border border-needs-you-line rounded-panel px-[18px] pt-[14px] pb-2 flex flex-col">
                 <header className="flex items-baseline justify-between gap-3 pb-2">
                   <h2 className="m-0 text-[15.5px] font-semibold text-needs-you-ink">{problemsWord(failing.length)}</h2>
                   <span className="text-[12px] text-ink-3">Run turns on when they are fixed</span>

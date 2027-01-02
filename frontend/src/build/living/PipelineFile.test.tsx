@@ -258,3 +258,21 @@ describe("the AI beside the file (issue 499)", () => {
     expect(screen.getByRole("region", { name: "Ask about this pipeline" })).toBeInTheDocument();
   });
 });
+
+describe("tour targets", () => {
+  it("the shown step's why line is the tour's target", () => {
+    const text = ["steps:", "- id: star_align", "  process: STAR_ALIGN",
+      "  why: { tier: 3, reason: rule implementation:alignment }", "- id: samtools_sort",
+      "  why: { tier: 3 }", ""].join("\n");
+    file({ focusStep: "star_align", preview: { revision: 4, state: "ready", findings: [], text } });
+    const targets = document.querySelectorAll('[data-guide="build.why"]');
+    expect(targets).toHaveLength(1);
+    expect(targets[0].textContent).toContain("rule implementation:alignment");
+  });
+});
+
+it("a step without a why line marks nothing", () => {
+  const text = ["steps:", "- id: star_align", "  process: STAR_ALIGN", "- id: samtools_sort", "  why: { tier: 3 }", ""].join("\n");
+  file({ focusStep: "star_align", preview: { revision: 4, state: "ready", findings: [], text } });
+  expect(document.querySelector('[data-guide="build.why"]')).toBeNull();
+});

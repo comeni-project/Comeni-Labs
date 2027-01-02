@@ -34,6 +34,8 @@ sys.path.insert(0, str(ROOT / "tools"))
 from dev_services import STATE_PATHS  # noqa: E402
 
 PYTHON_IMAGE = "ghcr.io/comeni-project/comeni"
+FORGE_IMAGE = "ghcr.io/comeni-project/comeni-forge"
+"""The same image with git, for the forge: `comeni start --maintainer` sets COMENI_SERVER_IMAGE."""
 WEB_IMAGE = "ghcr.io/comeni-project/comeni-web"
 WEB_DOCKERFILE = "frontend/Dockerfile"
 
@@ -121,7 +123,8 @@ def bundle_services(config: dict) -> tuple[dict, set[str]]:
         build = service.pop("build", None)
         if build is not None:
             web = build.get("dockerfile") == WEB_DOCKERFILE
-            service["image"] = f"{WEB_IMAGE if web else PYTHON_IMAGE}:${{COMENI_VERSION}}"
+            server = f"${{COMENI_SERVER_IMAGE:-{PYTHON_IMAGE}}}"
+            service["image"] = f"{WEB_IMAGE if web else server}:${{COMENI_VERSION}}"
         if "volumes" in service:
             service["volumes"] = [v for v in service["volumes"]
                                   if v.get("target") != REGISTRY_TARGET]

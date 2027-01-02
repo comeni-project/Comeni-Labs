@@ -841,13 +841,13 @@ model {
           }
         }
         home = component 'Home' {
-          description 'Where a person lands - their analyses and what needs them.'
+          description 'Where a person lands - their analyses, what needs them, and the setup card.'
           technology 'Component · TypeScript, React'
           style {
             color shared
           }
           metadata {
-            modules 'frontend/src/home'
+            modules 'frontend/src/home, frontend/src/onboarding'
           }
         }
         analysis = component 'Data and Run' {
@@ -1081,7 +1081,7 @@ model {
             color forge
           }
           metadata {
-            modules 'mendel_api.routes.forge, mendel_api.routes.forge_proposals, mendel_api.routes.tool_tests, mendel_api.services.forge, mendel_api.services.forge_releases, mendel_api.services.catalogue, mendel_api.services.github_publisher, mendel_api.services.wiener_runner'
+            modules 'mendel_api.routes.forge, mendel_api.routes.forge_proposals, mendel_api.routes.tool_tests, mendel_api.services.forge, mendel_api.services.forge_releases, mendel_api.services.catalogue, mendel_api.services.github_publisher, mendel_api.services.publishing_access, mendel_api.services.wiener_runner'
           }
         }
         registry = component 'Registry' {
@@ -1116,13 +1116,13 @@ model {
         }
         errors = component 'Errors and health' {
           #crosscutting
-          description 'How a refusal looks on the wire, health checks, what needs attention, and who an answer is recorded as.'
+          description 'How a refusal looks on the wire, health checks, what needs attention, what is set up, and who an answer is recorded as.'
           technology 'Component · Python'
           style {
             color mendel
           }
           metadata {
-            modules 'mendel_api.refusals, mendel_api.routes.health, mendel_api.routes.attention, mendel_api.services.attention, mendel_api.identity'
+            modules 'mendel_api.refusals, mendel_api.routes.health, mendel_api.routes.attention, mendel_api.services.attention, mendel_api.routes.onboarding, mendel_api.services.onboarding, mendel_api.services.example_data, mendel_api.identity'
           }
         }
         app = component 'Web app' {

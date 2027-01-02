@@ -66,7 +66,7 @@ export function Selected({ row }: { row: ModuleRow | undefined }) {
         <span className="text-[12.5px] text-ink-2">Newer upstream: {row.tool_version}</span>
       </>
     : row.state === "not_imported"
-      ? <ForgeOnly><button type="button" className={primary} disabled={start.isPending} onClick={forge}>Forge this</button></ForgeOnly>
+      ? <ForgeOnly><button type="button" data-guide="registry.forge-this" className={primary} disabled={start.isPending} onClick={forge}>Forge this</button></ForgeOnly>
       : row.state === "merged_not_released" || row.state === "in_review"
         ? <ForgeOnly><Link to="/forge" className={primary}>Open forging</Link></ForgeOnly>
         : <Link to="/" className={primary}>Use in a build</Link>;

@@ -110,7 +110,7 @@ function Cut({ view }: { view: ReleasesPage }) {
     : unreleased.ahead === 0 ? "Nothing to release: main has not moved."
       : !green ? `CI on main is not green${unreleased.says ? `: ${unreleased.says}` : ""}.` : null;
   return (
-    <section aria-labelledby="cut" className={panel}>
+    <section aria-labelledby="cut" data-guide="registry.cut-release" className={panel}>
       <h2 id="cut" className={heading}>Cut a release</h2>
       {view.unavailable ? <p className="m-0 px-5 py-4 text-[13px] text-needs-you-ink">{view.unavailable}</p> : (
         <form className="px-5 py-4 flex flex-col gap-2" onSubmit={(e) => {

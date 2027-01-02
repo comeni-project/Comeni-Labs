@@ -9,7 +9,37 @@ export const GUIDES = {
     page: "/settings",
     target: "models.connections",
     title: "Add a connection here",
-    body: "An API key, a model server on this computer, or a subscription sign-in. Once one answers, AI help in Build and Data works.",
+    body: "Add an API key, a model running on this computer, or a subscription sign-in. AI help in Build and Data works once one connects.",
+  },
+  "data-folder": {
+    page: "/settings",
+    target: "system.data_folders",
+    title: "Your data folder",
+    body: "Comeni reads your files from here. It doesn't copy them. The folder is set when Comeni is installed, with the ‑‑data option.",
+  },
+  "where-runs-happen": {
+    page: "/settings",
+    target: "running.runners",
+    title: "Where runs happen",
+    body: "Ready means Comeni can reach Docker, so steps can run on this computer. To run them somewhere else, add a place.",
+  },
+  "forge-token": {
+    page: "/settings",
+    target: "publishing.github_token",
+    title: "Add the forge's GitHub token",
+    body: "The forge uses this token to open pull requests and publish releases. Press Check to see if GitHub accepts it.",
+  },
+  "registry-repository": {
+    page: "/settings",
+    target: "publishing.repository",
+    title: "Set the registry repository",
+    body: "The forge sends new tools to this repository as pull requests. Releases are published from here too.",
+  },
+  "registry-version": {
+    page: "/registry/versions",
+    target: "registry.versions",
+    title: "The tools new pipelines use",
+    body: "Comeni checks for a newer version each time it starts and when you open the Registry. Pipelines you've already built keep the version they were built with.",
   },
 } satisfies Record<string, Guide>;
 

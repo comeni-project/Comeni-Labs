@@ -139,22 +139,23 @@ def _model_answers() -> str:
     return "nothing answered"
 
 
-def publishing_token_set() -> bool:
-    """On the worker, the token; elsewhere, Compose's word that one exists."""
-    return token_state("COMENI_FORGE_GITHUB_TOKEN") == "set" or \
-        token_state("COMENI_FORGE_GITHUB_TOKEN_SET") == "set"
-
-
 REPORTERS: dict[str, Callable[[], object]] = {
     "registry.root": lambda: str(active_registry()),
     "registry.layers": _layers,
-    "registry.github": lambda: "set" if publishing_token_set() else "not set",
     "system.versions": _versions,
+    "system.data_folders": lambda: [{"folder": str(p)} for p in settings.person_roots],
     "system.database": _database,
     "system.redis": _redis,
     "system.model": _model,
 }
 
+def _publishing() -> str:
+    from mendel_api.services import publishing_access
+
+    return publishing_access.check().says
+
+
 CHECKS: dict[str, Callable[[], object]] = {
     "system.model": _model_answers,
+    "publishing.github_token": _publishing,
 }

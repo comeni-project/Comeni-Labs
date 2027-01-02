@@ -36,6 +36,9 @@
   --grid-1: rgba(90, 75, 40, .06); --grid-2: rgba(90, 75, 40, .03);
   --shadow: rgba(40, 35, 20, .22);
   --scrim: rgba(22, 24, 29, .38);
+  /* The guide layer's coach mark: dark on a light page, so guidance never reads as the app. */
+  --coach: #16181D; --coach-ink: #FFFFFF; --coach-ink-2: #D2D5DB; --coach-ink-3: #A7ABB3;
+  --coach-accent: #3FC1C9; --coach-line: rgba(255, 255, 255, .24); --coach-hover: rgba(255, 255, 255, .1);
 }
 
 /* Native controls (checkboxes, selects, scrollbars) follow the palette, not the system: a light
@@ -63,6 +66,8 @@
     --grid-1: rgba(255, 255, 255, .045); --grid-2: rgba(255, 255, 255, .022);
     --shadow: rgba(0, 0, 0, .7);
     --scrim: rgba(0, 0, 0, .6);
+    --coach: #2A2D34; --coach-ink: #FFFFFF; --coach-ink-2: #D2D5DB; --coach-ink-3: #A7ABB3;
+    --coach-accent: #5FD9D9; --coach-line: rgba(255, 255, 255, .24); --coach-hover: rgba(255, 255, 255, .1);
   }
 }
 
@@ -86,6 +91,8 @@
   --grid-1: rgba(255, 255, 255, .045); --grid-2: rgba(255, 255, 255, .022);
   --shadow: rgba(0, 0, 0, .7);
   --scrim: rgba(0, 0, 0, .6);
+  --coach: #2A2D34; --coach-ink: #FFFFFF; --coach-ink-2: #D2D5DB; --coach-ink-3: #A7ABB3;
+  --coach-accent: #5FD9D9; --coach-line: rgba(255, 255, 255, .24); --coach-hover: rgba(255, 255, 255, .1);
 }
 
 /* What does not change with the theme. The derived values read the themed ones above, so they

@@ -61,6 +61,7 @@ components:
       - mendel_api.services.forge_releases
       - mendel_api.services.catalogue
       - mendel_api.services.github_publisher
+      - mendel_api.services.publishing_access
       - mendel_api.services.wiener_runner
     part: forge
   registry:
@@ -86,12 +87,15 @@ components:
     modules: [mendel_api.services.retention]
   errors:
     title: Errors and health
-    description: How a refusal looks on the wire, health checks, what needs attention, and who an answer is recorded as.
+    description: How a refusal looks on the wire, health checks, what needs attention, what is set up, and who an answer is recorded as.
     modules:
       - mendel_api.refusals
       - mendel_api.routes.health
       - mendel_api.routes.attention
       - mendel_api.services.attention
+      - mendel_api.routes.onboarding
+      - mendel_api.services.onboarding
+      - mendel_api.services.example_data
       - mendel_api.identity
     crosscutting: true
   app:

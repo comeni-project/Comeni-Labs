@@ -37,7 +37,7 @@ export function Versions() {
         <h1 className="m-0 text-[22px] font-semibold">Versions</h1>
         <div className="grid gap-[14px] items-start lg:grid-cols-[minmax(0,1fr)_400px]">
           <div className="min-w-0 flex flex-col gap-[14px]">
-            <section aria-label="In use" className={`${panel} px-5 py-[18px] flex flex-col gap-3`}>
+            <section aria-label="In use" data-guide="registry.versions" className={`${panel} px-5 py-[18px] flex flex-col gap-3`}>
               <div className="grid grid-cols-[180px_minmax(0,1fr)] gap-y-[10px] items-center text-[13.5px]">
                 <label htmlFor="release-wanted" className="text-ink-3">New pipelines use</label>
                 <select id="release-wanted" aria-label="New pipelines use" value={wanted} disabled={setting?.shown.locked}

@@ -23,6 +23,7 @@ import { Preview } from "./Preview";
 import { type RunRow, dataLine, needsOf, ownerOf, standing } from "./progress";
 import { useAiConfigured } from "./useAiConfigured";
 import { Welcome } from "./Welcome";
+import { SetupCard } from "../onboarding/SetupCard";
 
 type DraftsPage = components["schemas"]["DraftsPage"];
 type RunsPage = wiener["schemas"]["RunsPage"];
@@ -141,7 +142,7 @@ export function Home() {
             </div>
           ) : (
             <>
-              <div className="[grid-area:needs] min-w-0"><NeedsYou needing={needing} /></div>
+              <div className="[grid-area:needs] min-w-0 flex flex-col gap-3"><SetupCard /><NeedsYou needing={needing} /></div>
               <div className="[grid-area:rest] min-w-0"><Overview drafts={analyses} runs={board} kinds={kinds} /></div>
             </>
           )}

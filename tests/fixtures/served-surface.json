@@ -306,6 +306,26 @@
    null
   ],
   [
+   "GET",
+   "/api/onboarding",
+   "readOnboarding"
+  ],
+  [
+   "POST",
+   "/api/onboarding/example",
+   "openExample"
+  ],
+  [
+   "GET",
+   "/api/onboarding/example/data",
+   "readExampleData"
+  ],
+  [
+   "POST",
+   "/api/onboarding/example/data",
+   "downloadExampleData"
+  ],
+  [
    "POST",
    "/api/pipeline",
    "buildPipeline"
@@ -654,6 +674,7 @@
  "worker": [
   "check_forge_updates",
   "cut_forge_release",
+  "download_example_data",
   "download_standard_reference",
   "follow_registry_releases",
   "merge_forge_tool",

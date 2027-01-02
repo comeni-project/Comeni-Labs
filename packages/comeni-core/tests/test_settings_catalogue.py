@@ -195,7 +195,7 @@ def test_the_registry_version_is_a_sentence_with_its_button_and_the_rest_is_deta
     assert keys["registry.release"].control == "release"
     assert "registry.release_in_use" not in keys
     detail = {k for k, s in keys.items() if s.group == "Technical details"}
-    assert {"registry.root", "registry.layers", "registry.github", "system.versions",
+    assert {"registry.root", "registry.layers", "system.versions",
             "system.database", "system.redis", "system.model"} <= detail
 
 
@@ -213,3 +213,29 @@ def test_each_sections_technical_rows_sit_together_so_they_fold_as_one():
         groups = [s.group for s in section.settings]
         seen = [g for i, g in enumerate(groups) if g and (i == 0 or groups[i - 1] != g)]
         assert len(seen) == len(set(seen)), (section.key, groups)
+
+
+def test_the_setup_card_and_finished_tours_are_kept_for_the_install():
+    from comeni_core.settings.catalogue import DETAILS
+
+    card = CATALOGUE.setting("system.setup_card")
+    assert card.kind == Kind.TOGGLE and card.default is True
+    assert card.label == "Setup card on Home"
+    tours = CATALOGUE.setting("system.tours_finished")
+    assert tours.kind == Kind.TEXT and tours.default == "" and tours.group == DETAILS
+
+
+def test_the_data_folders_are_reported_in_this_install():
+    assert CATALOGUE.setting("system.data_folders").kind == Kind.READONLY
+
+
+def test_publishing_shows_only_with_the_forge_and_keeps_the_token_secret():
+    from comeni_core.settings.catalogue import PUBLISHING
+
+    assert PUBLISHING.requires == "COMENI_FORGE" and PUBLISHING.page == "registry"
+    token = CATALOGUE.setting("publishing.github_token")
+    assert token.kind == Kind.SECRET and token.env == "COMENI_FORGE_GITHUB_TOKEN"
+    assert token.label == "GitHub token for the forge"
+    repo = CATALOGUE.setting("publishing.repository")
+    assert repo.default == "comeni-project/comeni-registry" and repo.env == "MENDEL_REGISTRY_REPO"
+    assert "registry.github" not in {s.key for s in CATALOGUE.settings()}

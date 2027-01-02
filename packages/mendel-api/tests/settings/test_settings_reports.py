@@ -17,14 +17,20 @@ def test_every_mendel_read_only_setting_has_a_reporter():
     assert {s.key for s in served} <= set(installation().reporters)
 
 
-def test_a_token_is_reported_as_set_never_as_itself(monkeypatch):
-    monkeypatch.setenv("COMENI_FORGE_GITHUB_TOKEN", "ghp_secret_value_1234")
-    assert reports.REPORTERS["registry.github"]() == "set"
-    monkeypatch.delenv("COMENI_FORGE_GITHUB_TOKEN")
-    assert reports.REPORTERS["registry.github"]() == "not set"
-    monkeypatch.setenv("COMENI_FORGE_GITHUB_TOKEN_SET", "set")
-    assert reports.REPORTERS["registry.github"]() == "set"
+def test_a_token_is_set_from_settings_or_the_workers_environment(monkeypatch):
+    from cryptography.fernet import Fernet
+    from mendel_api.services import publishing_access as github_publisher
+    from mendel_api.services.installation import installation
 
+    monkeypatch.setenv("COMENI_SETTINGS_KEY", Fernet.generate_key().decode())
+    for name in ("COMENI_FORGE_GITHUB_TOKEN", "COMENI_FORGE_GITHUB_TOKEN_SET"):
+        monkeypatch.delenv(name, raising=False)
+    assert github_publisher.token_set() is False
+    monkeypatch.setenv("COMENI_FORGE_GITHUB_TOKEN_SET", "set")
+    assert github_publisher.token_set() is True
+    monkeypatch.delenv("COMENI_FORGE_GITHUB_TOKEN_SET")
+    installation().put("publishing.github_token", "ghp_stored_value_0001", by="test")
+    assert github_publisher.token_set() is True
 
 def test_versions_name_every_package():
     names = {row["part"] for row in reports.REPORTERS["system.versions"]()}
@@ -113,3 +119,11 @@ def test_the_model_server_is_checked_on_its_own_after_the_menu(monkeypatch):
     assert entries["system.database"].get("checks", False) is False
     assert client.get("/api/settings/system.model/check").json() == {"says": "nothing answered"}
     assert client.get("/api/settings/system.database/check").status_code == 404
+
+
+def test_data_folders_are_reported_as_paths(monkeypatch, tmp_path):
+    from mendel_api.settings import settings
+
+    monkeypatch.setattr(settings, "data_roots", [tmp_path, tmp_path / "more"])
+    assert reports.REPORTERS["system.data_folders"]() == [
+        {"folder": str(tmp_path)}, {"folder": str(tmp_path / "more")}]

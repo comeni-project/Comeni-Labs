@@ -95,7 +95,15 @@ export function PipelineFile({
   const setting = (step: string, name: string) =>
     steps.find((s) => s.id === step)?.settings.find((x) => x.name === name) ?? null;
   const kindOf = (value: Answered): Kind => standingOf(value);
+  // **The shown step's first `why:`** is the tour's target (stop 6, why each choice).
+  const focused = focusStep ? stepLine(focusStep) : -1;
+  const ends = focused < 0 ? -1 : lines.findIndex((l, i) => i > focused && l.startsWith("- id: "));
+  const whyLine = focused < 0 ? -1 : lines.findIndex((l, i) => i > focused && (ends < 0 || i < ends) && /^\s+why:/.test(l));
   const decorate = (index: number, line: string): LineDecoration => {
+    const found = decorateLine(index, line);
+    return index === whyLine ? { ...(found ?? {}), guide: "build.why" } : found;
+  };
+  const decorateLine = (index: number, line: string): LineDecoration => {
     const ref = refs[index];
     const value = ref ? setting(ref.step, ref.setting) : null;
     if (filter && !(/^- id: /.test(line) || (value && kindOf(value) === filter))) return { hidden: true };

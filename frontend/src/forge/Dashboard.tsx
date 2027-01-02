@@ -48,6 +48,7 @@ export function Dashboard() {
             Browse the catalogue
           </Link>
         </div>
+        <div data-guide="forge.proposals" className="flex flex-col gap-[14px]">
         <nav aria-label="Proposals by state" className="flex gap-1 border-b border-line">
           {TABS.map((t) => {
             const count = all.filter(t.holds).length;
@@ -68,6 +69,7 @@ export function Dashboard() {
               </ul>
             )}
         </section>
+        </div>
       </div>
     </div>
   );

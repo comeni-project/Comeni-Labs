@@ -104,6 +104,13 @@
   --color-needs-you-line: var(--needs-you-line);
   --color-now: var(--now);
   --color-now-soft: var(--now-soft);
+  --color-coach: var(--coach);
+  --color-coach-ink: var(--coach-ink);
+  --color-coach-ink-2: var(--coach-ink-2);
+  --color-coach-ink-3: var(--coach-ink-3);
+  --color-coach-accent: var(--coach-accent);
+  --color-coach-line: var(--coach-line);
+  --color-coach-hover: var(--coach-hover);
   --color-now-ink: var(--now-ink);
   --color-now-line: var(--now-line);
   --color-now-mid: var(--now-mid);
@@ -980,3 +987,14 @@ body {
   50% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--now) 40%, transparent), 0 0 0 9999px var(--scrim); }
 }
 @media (prefers-reduced-motion: reduce) { .guide-ring { animation: none; } }
+/* The coach mark's pointer: a square turned 45°, on the side that faces the target. */
+.coach-pointer { position: absolute; width: 14px; height: 14px; background: var(--coach); transform: rotate(45deg); }
+.coach-pointer[data-side="up"] { top: -7px; }
+.coach-pointer[data-side="down"] { bottom: -7px; }
+.coach-pointer[data-side="left"] { left: -7px; }
+.coach-pointer[data-side="right"] { right: -7px; }
+/* A stop that waits for a click marks its target with a beacon. */
+.tour-beacon { width: 14px; height: 14px; border-radius: 50%; background: var(--coach-accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--coach-accent) 35%, transparent); animation: tour-beacon 1.6s ease-in-out infinite; }
+@keyframes tour-beacon { 50% { box-shadow: 0 0 0 9px color-mix(in srgb, var(--coach-accent) 0%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .tour-beacon { animation: none; } }

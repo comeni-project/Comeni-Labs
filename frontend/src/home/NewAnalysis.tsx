@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { useLocation, useNavigate } from "react-router";
+import { useLocation, useNavigate, useSearchParams } from "react-router";
 
 import { analysisAddress } from "../app/address";
 import { Icon, type IconName } from "../app/rail/icons";
@@ -17,7 +17,16 @@ import { GuideLink } from "../ui/GuideLayer";
 export function NewAnalysis({ look }: { look: "header" | "plus" }) {
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
+  const [params, setParams] = useSearchParams();
   useEffect(() => setOpen(false), [pathname]);
+  // `?new=1` opens it (the setup card's *Start your own analysis*), once: the parameter is dropped.
+  useEffect(() => {
+    if (look !== "header" || params.get("new") !== "1") return;
+    setOpen(true);
+    const next = new URLSearchParams(params);
+    next.delete("new");
+    setParams(next, { replace: true });
+  }, [look, params, setParams]);
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-expanded={open}
@@ -66,7 +75,7 @@ function Ways({ onClose }: { onClose: () => void }) {
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-start justify-center pt-[12vh] px-4 bg-[var(--scrim)] overflow-y-auto"
          onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div role="dialog" aria-modal="true" aria-label="New analysis"
+      <div role="dialog" aria-modal="true" aria-label="New analysis" data-guide="home.new-analysis"
            onDragEnter={(e) => { if (files(e)) setCarrying((n) => n + 1); }}
            onDragLeave={() => setCarrying((n) => Math.max(0, n - 1))}
            onDrop={() => setCarrying(0)}

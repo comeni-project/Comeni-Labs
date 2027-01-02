@@ -23,5 +23,5 @@
     "noFallthroughCasesInSwitch": true
   },
   "include": ["src"],
-  "exclude": ["src/tokens.test.ts", "src/reported.test.ts", "src/build/norule.test.ts", "src/build/living/sources.test.ts", "src/runs/TaskRow.callers.test.ts", "src/format.guard.test.ts", "src/preferences/controls.guard.test.ts", "src/forge/forgeSwitch.guard.test.ts", "src/ui/guides.guard.test.ts"]
+  "exclude": ["src/tokens.test.ts", "src/reported.test.ts", "src/build/norule.test.ts", "src/build/living/sources.test.ts", "src/runs/TaskRow.callers.test.ts", "src/format.guard.test.ts", "src/preferences/controls.guard.test.ts", "src/forge/forgeSwitch.guard.test.ts", "src/ui/guides.guard.test.ts", "src/ui/guideTargets.guard.test.ts"]
 }

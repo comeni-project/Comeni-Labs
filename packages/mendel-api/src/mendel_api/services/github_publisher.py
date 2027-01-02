@@ -121,7 +121,9 @@ class GitHubPublisher:
 
 def publisher() -> RegistryPublisher | None:
     """The installation's publisher, or `None` with no token: publishing says so."""
-    token = os.environ.get("COMENI_FORGE_GITHUB_TOKEN", "").strip()
+    from mendel_api.services.publishing_access import read_token, repository
+
+    token = read_token()
     if not token:
         return None
-    return GitHubPublisher(settings.registry_repo, token, settings.forge_cache)
+    return GitHubPublisher(repository(), token, settings.forge_cache)
