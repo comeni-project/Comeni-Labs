@@ -141,6 +141,13 @@ def _token() -> str:
     return got.get_secret_value().strip() if got is not None else ""
 
 
+def token_digest() -> str:
+    """A digest of the token, to tell one token from another without holding it."""
+    import hashlib
+
+    return hashlib.sha256(_token().encode()).hexdigest()
+
+
 def token_set() -> bool:
     """Whether a token is there to publish with: kept in Settings, or in the worker's
     environment (which the API knows by Compose's word, `COMENI_FORGE_GITHUB_TOKEN_SET`)."""

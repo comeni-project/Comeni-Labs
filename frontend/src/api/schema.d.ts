@@ -4163,7 +4163,7 @@ export interface components {
          * @description What the setup card can ask about. A new fact is a new member and a new class below.
          * @enum {string}
          */
-        FactKey: "data_files" | "model" | "worker" | "registry_newest" | "own_analysis" | "toured_how_comeni_works";
+        FactKey: "data_files" | "model" | "worker" | "registry_newest" | "own_analysis" | "toured_how_comeni_works" | "forge_token" | "registry_repository" | "toured_the_forge";
         /**
          * FactKind
          * @enum {string}

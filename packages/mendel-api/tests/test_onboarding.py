@@ -232,3 +232,66 @@ def test_reference_files_are_not_the_persons_data(monkeypatch, tmp_path):
     monkeypatch.setattr(settings, "reference_root", refs)
     assert DataFiles().check() is False
     assert reports.REPORTERS["system.data_folders"]() == [{"folder": str(data)}]
+
+
+def _counting_check(monkeypatch, result):
+    from mendel_api.services import github_publisher
+
+    calls = []
+
+    def check(**_):
+        calls.append(1)
+        return result
+
+    monkeypatch.setattr(github_publisher, "check", check)
+    onboarding.forget_publishing()
+    return calls
+
+
+def test_forge_facts_are_null_with_the_forge_off(monkeypatch):
+    from mendel_api.services.github_publisher import Check
+
+    monkeypatch.setattr(settings, "forge", False)
+    monkeypatch.setattr(settings, "wiener_url", "")
+    calls = _counting_check(monkeypatch, Check(says="x", can_write=True, reachable=True))
+    facts = onboarding.onboarding().facts
+    assert facts[FactKey.FORGE_TOKEN] is None and facts[FactKey.REGISTRY_REPO] is None
+    assert facts[FactKey.FORGE_TOURED] is None
+    assert calls == []
+
+
+def test_a_token_that_can_write_ticks_both(monkeypatch):
+    from mendel_api.services.github_publisher import Check
+
+    monkeypatch.setattr(settings, "forge", True)
+    monkeypatch.setattr(settings, "wiener_url", "")
+    _counting_check(monkeypatch, Check(says="x", can_write=True, reachable=True))
+    facts = onboarding.onboarding().facts
+    assert facts[FactKey.FORGE_TOKEN] is True and facts[FactKey.REGISTRY_REPO] is True
+    assert facts[FactKey.FORGE_TOURED] is False
+
+
+def test_github_away_is_null_and_answers_are_cached(monkeypatch):
+    from mendel_api.services.github_publisher import Check
+
+    monkeypatch.setattr(settings, "forge", True)
+    monkeypatch.setattr(settings, "wiener_url", "")
+    calls = _counting_check(monkeypatch, Check(says="GitHub could not be reached.", can_write=None))
+    first = onboarding.onboarding().facts
+    onboarding.onboarding()
+    assert first[FactKey.FORGE_TOKEN] is None and first[FactKey.REGISTRY_REPO] is None
+    assert len(calls) == 1
+
+
+def test_a_new_token_is_asked_about_again(monkeypatch):
+    from mendel_api.services import github_publisher
+    from mendel_api.services.github_publisher import Check
+
+    monkeypatch.setattr(settings, "forge", True)
+    monkeypatch.setattr(settings, "wiener_url", "")
+    calls = _counting_check(monkeypatch, Check(says="x", can_write=False, reachable=True))
+    monkeypatch.setattr(github_publisher, "token_digest", lambda: "one")
+    onboarding.onboarding()
+    monkeypatch.setattr(github_publisher, "token_digest", lambda: "two")
+    onboarding.onboarding()
+    assert len(calls) == 2

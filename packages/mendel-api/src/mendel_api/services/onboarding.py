@@ -33,6 +33,9 @@ class FactKey(StrEnum):
     REGISTRY_NEWEST = "registry_newest"
     OWN_ANALYSIS = "own_analysis"
     HOW_COMENI_WORKS = "toured_how_comeni_works"
+    FORGE_TOKEN = "forge_token"
+    REGISTRY_REPO = "registry_repository"
+    FORGE_TOURED = "toured_the_forge"
 
 
 class Fact(ABC):
@@ -142,8 +145,65 @@ class Toured(Fact):
         return self._tour in _tours_finished()
 
 
+class ForgeOnly(Fact):
+    """A maintainer's fact: `None` with the forge off, so a user's card never asks it."""
+
+    def __init__(self, inner: Fact):
+        self.key, self._inner = inner.key, inner
+
+    def check(self) -> bool | None:
+        from mendel_api.settings import settings
+
+        return self._inner.check() if settings.forge else None
+
+
+_PUBLISHING_FOR = 600.0
+"""How long GitHub's answer about the token is kept: Home asks on every visit."""
+_publishing: dict[tuple[str, str], tuple[float, object]] = {}
+
+
+def forget_publishing() -> None:
+    """Drop the kept answer (a new token was saved, or a test starts clean)."""
+    _publishing.clear()
+
+
+def _publishing_check():
+    """GitHub's answer about the token and repository, kept for ten minutes per token and
+    repository (a digest of the token, never the token)."""
+    import time
+
+    from mendel_api.services import github_publisher
+
+    key, now = (github_publisher.token_digest(), github_publisher.repository()), time.monotonic()
+    kept = _publishing.get(key)
+    if kept is None or now - kept[0] > _PUBLISHING_FOR:
+        kept = (now, github_publisher.check())
+        _publishing[key] = kept
+    return kept[1]
+
+
+class ForgeTokenWrites(Fact):
+    """The forge's token can write to the registry repository."""
+
+    key = FactKey.FORGE_TOKEN
+
+    def check(self) -> bool | None:
+        return _publishing_check().can_write
+
+
+class RegistryReachable(Fact):
+    """The registry repository can be reached."""
+
+    key = FactKey.REGISTRY_REPO
+
+    def check(self) -> bool | None:
+        return _publishing_check().reachable
+
+
 FACTS: tuple[Fact, ...] = (DataFiles(), Model(), Worker(), RegistryNewest(), OwnAnalysis(),
-                           Toured(FactKey.HOW_COMENI_WORKS, "how-comeni-works"))
+                           Toured(FactKey.HOW_COMENI_WORKS, "how-comeni-works"),
+                           ForgeOnly(ForgeTokenWrites()), ForgeOnly(RegistryReachable()),
+                           ForgeOnly(Toured(FactKey.FORGE_TOURED, "the-forge")))
 
 
 class Onboarding(BaseModel):
