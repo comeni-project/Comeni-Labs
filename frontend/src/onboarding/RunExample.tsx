@@ -88,7 +88,7 @@ export function RunExample({ example, next, children }: {
                 <dl className="m-0 grid grid-cols-[110px_1fr] gap-y-[6px] text-[13px]">
                   <dt className="text-ink-3">Download</dt><dd className="m-0">{bytes(view.size)}</dd>
                   <dt className="text-ink-3">Run time</dt>
-                  <dd className="m-0">{view.minutes > 0 ? `About ${view.minutes} minutes on ${view.measured_on}` : "Not measured yet"}</dd>
+                  <dd className="m-0">{view.minutes > 0 ? `About ${view.minutes} ${view.minutes === 1 ? "minute" : "minutes"} on ${view.measured_on}` : "Not measured yet"}</dd>
                 </dl>
                 <p className="m-0 text-[12.5px] text-ink-3">You can skip this and run your own data later.</p>
                 {sending.error && <p role="alert" className="m-0 text-[12.5px] text-needs-you-ink">Not ready to run: {sending.error}</p>}

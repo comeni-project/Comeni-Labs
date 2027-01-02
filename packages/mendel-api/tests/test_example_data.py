@@ -25,3 +25,8 @@ def test_every_file_is_pinned():
         assert re.search(r"/[0-9a-f]{40}/", f.file.url), f.file.url
         assert re.fullmatch(r"[0-9a-f]{64}", f.file.sha256)
         assert f.file.size > 0
+
+
+def test_the_run_time_was_measured():
+    data = example_data.load()
+    assert data.measured_minutes > 0 and data.measured_on

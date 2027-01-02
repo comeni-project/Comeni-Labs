@@ -91,3 +91,10 @@ it("Not now leaves stop 7 as it was", async () => {
   await waitFor(() => expect(screen.queryByRole("dialog", { name: "Run the example?" })).toBeNull());
   expect(next).not.toHaveBeenCalled();
 });
+
+it("says one minute, not one minutes", async () => {
+  view.minutes = 1;
+  show();
+  fireEvent.click(await screen.findByRole("button", { name: "Run the example…" }));
+  expect(screen.getByRole("dialog", { name: "Run the example?" }).textContent).toContain("About 1 minute on");
+});

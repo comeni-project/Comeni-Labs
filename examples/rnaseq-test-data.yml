@@ -3,8 +3,11 @@
 # 9dd6d014f560e182047992834a8d267214fbccd1 (MIT licence): two paired-end yeast samples (GSE110004), the genome and its annotation.
 # Each file is checked against its sha256 after download; the worker downloads it only when a
 # person presses Download and run. measured_minutes and measured_on are filled from a real run.
-measured_minutes: 0
-measured_on: ""
+# Measured 2027-01-02: the example pipeline on these files, with the local runner's resource cap,
+# 11 steps in 55 seconds. The tools' containers were already downloaded: a first run downloads
+# them as its steps start, which takes longer on a slow connection.
+measured_minutes: 1
+measured_on: "a computer with 20 cores and 30 GB, once the tools are downloaded"
 set: rnaseq
 label: Example RNA-seq test data
 files:
