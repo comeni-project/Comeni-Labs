@@ -40,11 +40,12 @@ from mendel_api.services import catalogue
 from mendel_api.services.forge import proposals, samples, store, testing
 from mendel_api.services.forge.work import works_of
 from mendel_api.services.github_publisher import publisher
-from mendel_api.services.reports import publishing_token_set
+from mendel_api.services.github_publisher import token_set as publishing_token_set
 
 log = logging.getLogger(__name__)
 
-NO_TOKEN = coded("MF0516", "no GitHub token is set to publish with (COMENI_FORGE_GITHUB_TOKEN)")
+NO_TOKEN = coded("MF0516", "no GitHub token is set to publish with: "
+                           "add one in Settings › Registry › Publishing")
 
 
 def _open_row(session, proposal_id: str | None = None) -> ForgePullRequest | None:

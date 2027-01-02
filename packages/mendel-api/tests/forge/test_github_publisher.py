@@ -142,3 +142,61 @@ def test_a_token_means_a_publisher(monkeypatch, tmp_path):
     monkeypatch.setenv("COMENI_FORGE_GITHUB_TOKEN", TOKEN)
     monkeypatch.setattr(settings, "forge_cache", tmp_path)
     assert isinstance(github_publisher.publisher(), GitHubPublisher)
+
+
+@pytest.fixture
+def sealed(monkeypatch):
+    from cryptography.fernet import Fernet
+
+    monkeypatch.setenv("COMENI_SETTINGS_KEY", Fernet.generate_key().decode())
+    monkeypatch.delenv("COMENI_FORGE_GITHUB_TOKEN", raising=False)
+    monkeypatch.delenv("MENDEL_REGISTRY_REPO", raising=False)
+
+
+def test_the_publisher_reads_the_token_and_repository_from_the_install(sealed):
+    from mendel_api.services.installation import installation
+
+    assert github_publisher.publisher() is None
+    installation().put("publishing.github_token", "ghp_stored_value_0001", by="test")
+    installation().put("publishing.repository", "lab/registry-fork", by="test")
+    made = github_publisher.publisher()
+    assert made is not None and made.repo == "lab/registry-fork"
+    assert made._token == "ghp_stored_value_0001"
+
+
+def test_the_environment_wins(sealed, monkeypatch):
+    from mendel_api.services.installation import installation
+
+    installation().put("publishing.github_token", "ghp_stored_value_0001", by="test")
+    monkeypatch.setenv("COMENI_FORGE_GITHUB_TOKEN", "ghp_environment_0002")
+    assert github_publisher.publisher()._token == "ghp_environment_0002"
+
+
+@pytest.mark.parametrize(("answer", "says"), [
+    (httpx.Response(200, json={"permissions": {"push": True}}),
+     "GitHub accepts this token and it can write to lab/fork."),
+    (httpx.Response(200, json={"permissions": {"push": False}}),
+     "GitHub accepts this token, but it cannot write to lab/fork."),
+    (httpx.Response(401, json={}), "GitHub does not accept this token."),
+    (httpx.Response(404, json={}), "lab/fork was not found."),
+])
+def test_the_check_says_what_github_answered(sealed, answer, says):
+    from mendel_api.services.installation import installation
+
+    installation().put("publishing.github_token", "ghp_stored_value_0001", by="test")
+    installation().put("publishing.repository", "lab/fork", by="test")
+    check = github_publisher.check(transport=httpx.MockTransport(lambda r: answer))
+    assert check.says == says
+
+
+def test_the_check_says_when_github_is_away(sealed):
+    from mendel_api.services.installation import installation
+
+    installation().put("publishing.github_token", "ghp_stored_value_0001", by="test")
+
+    def away(request):
+        raise httpx.ConnectError("no route")
+
+    said = github_publisher.check(transport=httpx.MockTransport(away)).says
+    assert said == "GitHub could not be reached."
+    assert github_publisher.check(transport=httpx.MockTransport(away)).can_write is None

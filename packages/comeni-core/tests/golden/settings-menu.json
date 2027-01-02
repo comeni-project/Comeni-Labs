@@ -1036,46 +1036,6 @@
         },
         {
           "setting": {
-            "key": "registry.github",
-            "label": "GitHub token",
-            "description": "Lets the forge open pull requests on the registry.",
-            "consequence": null,
-            "kind": "readonly",
-            "control": "report",
-            "group": "Technical details",
-            "default": null,
-            "env": null,
-            "options": [],
-            "minimum": null,
-            "maximum": null,
-            "unavailable": {
-              "kind": "read_only_here",
-              "why": "the forge needs a source install, where it is COMENI_FORGE_GITHUB_TOKEN",
-              "says": "Shown here, set elsewhere: the forge needs a source install, where it is COMENI_FORGE_GITHUB_TOKEN."
-            },
-            "where": "installation",
-            "fields": [],
-            "item_name": "name",
-            "from_env": null,
-            "actions": [],
-            "inherit_default": true,
-            "of": null
-          },
-          "shown": {
-            "value": null,
-            "source": "default",
-            "locked": true,
-            "reason": {
-              "kind": "read_only_here",
-              "why": "the forge needs a source install, where it is COMENI_FORGE_GITHUB_TOKEN",
-              "says": "Shown here, set elsewhere: the forge needs a source install, where it is COMENI_FORGE_GITHUB_TOKEN."
-            },
-            "set": null,
-            "last4": null
-          }
-        },
-        {
-          "setting": {
             "key": "registry.reference_downloads",
             "label": "Download standard references",
             "description": "Let Comeni download common reference genomes such as human GRCh38.",

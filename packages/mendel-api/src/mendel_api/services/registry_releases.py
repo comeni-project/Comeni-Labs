@@ -105,7 +105,7 @@ def _fetch(tag: str) -> Path:
     partial = _root() / f".{tag}.partial"
     commit = source().download(tag, partial / "layer")
     (partial / RELEASE_FILE).write_text(yaml.safe_dump({
-        "repository": f"https://github.com/{settings.registry_repo}", "tag": tag, "commit": commit,
+        "repository": f"https://github.com/{_repository()}", "tag": tag, "commit": commit,
         "digest": str(digest_of_directory(partial / "layer")),
     }))
     _read_only(partial)
@@ -295,6 +295,12 @@ class VersionsPage(BaseModel):
     releases: list[Version] = []
 
 
+def _repository() -> str:
+    from mendel_api.services.github_publisher import repository
+
+    return repository()
+
+
 def versions() -> VersionsPage:
     """**Versions, for everyone** (usability part 6): what the last check found published, with
     its notes, which is in use and what its signature showed. Read from the status the check
@@ -306,7 +312,7 @@ def versions() -> VersionsPage:
         said = _root() / tag / SIGNATURE if settings.registries_root else None
         return said.read_text().strip() if said and said.is_file() else None
 
-    repo = f"https://github.com/{settings.registry_repo}"
+    repo = f"https://github.com/{_repository()}"
     return VersionsPage(
         using=found.using, wanted=found.wanted, checked_at=found.checked_at, problem=found.problem,
         releases=[Version(tag=r.tag, published_at=r.published_at, notes=r.notes,

@@ -259,12 +259,6 @@ REGISTRY_RELEASE = Setting.text(
     env="MENDEL_REGISTRY_RELEASE",
     default="latest",
 )
-GITHUB_TOKEN = _reported(
-    "registry.github",
-    "GitHub token",
-    "Lets the forge open pull requests on the registry.",
-    ReadOnlyHere(why="the forge needs a source install, where it is COMENI_FORGE_GITHUB_TOKEN"),
-)
 VERSIONS = _reported(
     "system.versions", "Versions", "The version of each part of this install."
 )
@@ -358,8 +352,7 @@ REGISTRY = Section(
     title="Version and downloads",
     lede="The tools new pipelines are built from.",
     order=8,
-    settings=(REGISTRY_RELEASE, REGISTRY_ROOT, REGISTRY_LAYERS, GITHUB_TOKEN,
-              REFERENCE_DOWNLOADS),
+    settings=(REGISTRY_RELEASE, REGISTRY_ROOT, REGISTRY_LAYERS, REFERENCE_DOWNLOADS),
 )
 FORGE_COOLDOWN = Setting.number(
     key="forge.cooldown_days",
@@ -401,6 +394,33 @@ FORGE = Section(
     lede="How the forge proposes tool updates.",
     order=10,
     settings=(FORGE_COOLDOWN, FORGE_LIMIT, FORGE_IGNORED, FORGE_PINNED),
+)
+
+PUBLISHING_TOKEN = Setting.secret(
+    key="publishing.github_token",
+    label="GitHub token for the forge",
+    description="Needs write access to the registry repository's contents.",
+    consequence=(
+        "The forge opens pull requests and publishes releases with it. It is kept encrypted."
+    ),
+    env="COMENI_FORGE_GITHUB_TOKEN",
+)
+PUBLISHING_REPOSITORY = Setting.text(
+    key="publishing.repository",
+    label="Registry repository",
+    description="A fork, or the registry itself if you can write to it.",
+    consequence="New tools are proposed to it and releases are published from it.",
+    default="comeni-project/comeni-registry",
+    env="MENDEL_REGISTRY_REPO",
+)
+PUBLISHING = Section(
+    requires="COMENI_FORGE",
+    page="registry",
+    key="publishing",
+    title="Publishing",
+    lede="Used by the forge to propose tools and publish releases.",
+    order=11,
+    settings=(PUBLISHING_TOKEN, PUBLISHING_REPOSITORY),
 )
 
 AUTHOR = Setting.text(
@@ -673,5 +693,5 @@ PAGES = (
 CATALOGUE = Catalogue(
     pages=PAGES,
     sections=(APPEARANCE, BUILDING, MODELS, RETENTION, RETENTION_RUNS, RUNNING, REGISTRY,
-              FORGE, SYSTEM, DEVELOPER)
+              FORGE, PUBLISHING, SYSTEM, DEVELOPER)
 )

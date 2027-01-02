@@ -17,14 +17,20 @@ def test_every_mendel_read_only_setting_has_a_reporter():
     assert {s.key for s in served} <= set(installation().reporters)
 
 
-def test_a_token_is_reported_as_set_never_as_itself(monkeypatch):
-    monkeypatch.setenv("COMENI_FORGE_GITHUB_TOKEN", "ghp_secret_value_1234")
-    assert reports.REPORTERS["registry.github"]() == "set"
-    monkeypatch.delenv("COMENI_FORGE_GITHUB_TOKEN")
-    assert reports.REPORTERS["registry.github"]() == "not set"
-    monkeypatch.setenv("COMENI_FORGE_GITHUB_TOKEN_SET", "set")
-    assert reports.REPORTERS["registry.github"]() == "set"
+def test_a_token_is_set_from_settings_or_the_workers_environment(monkeypatch):
+    from cryptography.fernet import Fernet
+    from mendel_api.services import github_publisher
+    from mendel_api.services.installation import installation
 
+    monkeypatch.setenv("COMENI_SETTINGS_KEY", Fernet.generate_key().decode())
+    for name in ("COMENI_FORGE_GITHUB_TOKEN", "COMENI_FORGE_GITHUB_TOKEN_SET"):
+        monkeypatch.delenv(name, raising=False)
+    assert github_publisher.token_set() is False
+    monkeypatch.setenv("COMENI_FORGE_GITHUB_TOKEN_SET", "set")
+    assert github_publisher.token_set() is True
+    monkeypatch.delenv("COMENI_FORGE_GITHUB_TOKEN_SET")
+    installation().put("publishing.github_token", "ghp_stored_value_0001", by="test")
+    assert github_publisher.token_set() is True
 
 def test_versions_name_every_package():
     names = {row["part"] for row in reports.REPORTERS["system.versions"]()}

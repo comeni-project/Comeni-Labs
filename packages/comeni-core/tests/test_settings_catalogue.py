@@ -195,7 +195,7 @@ def test_the_registry_version_is_a_sentence_with_its_button_and_the_rest_is_deta
     assert keys["registry.release"].control == "release"
     assert "registry.release_in_use" not in keys
     detail = {k for k, s in keys.items() if s.group == "Technical details"}
-    assert {"registry.root", "registry.layers", "registry.github", "system.versions",
+    assert {"registry.root", "registry.layers", "system.versions",
             "system.database", "system.redis", "system.model"} <= detail
 
 
@@ -227,3 +227,15 @@ def test_the_setup_card_and_finished_tours_are_kept_for_the_install():
 
 def test_the_data_folders_are_reported_in_this_install():
     assert CATALOGUE.setting("system.data_folders").kind == Kind.READONLY
+
+
+def test_publishing_shows_only_with_the_forge_and_keeps_the_token_secret():
+    from comeni_core.settings.catalogue import PUBLISHING
+
+    assert PUBLISHING.requires == "COMENI_FORGE" and PUBLISHING.page == "registry"
+    token = CATALOGUE.setting("publishing.github_token")
+    assert token.kind == Kind.SECRET and token.env == "COMENI_FORGE_GITHUB_TOKEN"
+    assert token.label == "GitHub token for the forge"
+    repo = CATALOGUE.setting("publishing.repository")
+    assert repo.default == "comeni-project/comeni-registry" and repo.env == "MENDEL_REGISTRY_REPO"
+    assert "registry.github" not in {s.key for s in CATALOGUE.settings()}

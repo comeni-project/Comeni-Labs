@@ -14,8 +14,6 @@ from mendel_forge.releases import (
     key,
 )
 
-from mendel_api.settings import settings
-
 FRAGMENTS = "changelog.d/"
 
 
@@ -130,6 +128,8 @@ def _extract(archive: tarfile.TarFile, into: Path, commit: str) -> None:
 
 
 def source() -> GitHubReleases:
-    return GitHubReleases(settings.registry_repo)
+    from mendel_api.services.github_publisher import repository
+
+    return GitHubReleases(repository())
 
 

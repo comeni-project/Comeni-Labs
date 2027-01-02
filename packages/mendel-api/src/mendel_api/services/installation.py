@@ -20,7 +20,7 @@ def _store():
 
 
 def installation() -> Installation:
-    from comeni_core.settings.catalogue import PURPOSE_SETTINGS, REGISTRY_RELEASE
+    from comeni_core.settings.catalogue import PUBLISHING_TOKEN, PURPOSE_SETTINGS, REGISTRY_RELEASE
 
     from mendel_api.services import registry_releases, reports
     from mendel_api.services.models import goes_for
@@ -41,4 +41,12 @@ def installation() -> Installation:
     inst.notes[REGISTRY_RELEASE.key] = registry_releases.describe
     inst.offers = {REGISTRY_RELEASE.key: registry_releases.offers}
     inst.checks = dict(reports.CHECKS)
+    # A token on the worker's environment wins over the one kept here: the row says so.
+    inst.notes[PUBLISHING_TOKEN.key] = _worker_token_note
     return inst
+
+
+def _worker_token_note() -> str | None:
+    if os.environ.get("COMENI_FORGE_GITHUB_TOKEN_SET", "").strip() == "set":
+        return "A token is set in the worker's environment, and it is used instead of this one."
+    return None
