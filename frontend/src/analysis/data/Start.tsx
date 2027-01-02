@@ -57,7 +57,7 @@ export function Start({ ticked, onTick, onCancel, usedFiles = [] }: {
   return (
     <div className="grid gap-[14px] items-start grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_340px]">
       <div className="flex flex-col gap-[14px] min-w-0">
-      <Panel title="Folders" hint={rootPaths.length === 1 ? <span className="font-data">in {rootPaths[0]}</span> : undefined} actions={
+      <Panel title="Folders" guide="data.folders" hint={rootPaths.length === 1 ? <span className="font-data">in {rootPaths[0]}</span> : undefined} actions={
         <input aria-label="Find a folder" placeholder="Find a folder" value={find} onChange={(e) => setFind(e.target.value)}
                className="h-[32px] w-[220px] max-w-full px-[10px] border border-line-2 rounded-control bg-surface text-[13px] text-ink" />
       }>

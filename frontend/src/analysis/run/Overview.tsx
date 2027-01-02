@@ -92,7 +92,7 @@ export function Overview({ runId, base, live, stop, here }: {
                      rows={rows} selected={null} onSelect={(step) => step && navigate(`${base}/steps?step=${encodeURIComponent(step)}`)} />
         </div>
       </Panel>
-      <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_280px] items-start">
+      <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_280px] items-start" data-guide="run.overview">
         <Usage runId={runId} live={live} here={here} rows={rows} nameOf={nameOf} order={nodes.map((n) => n.process)} />
         <div className="flex flex-col gap-3 min-w-0">
           <Results runId={runId} base={base} nodes={nodes} facts={facts} live={live} />

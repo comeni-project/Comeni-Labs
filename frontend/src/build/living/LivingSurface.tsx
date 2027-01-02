@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useInRouterContext, useSearchParams } from "react-router";
 
 import { get } from "../../api/client";
 
@@ -133,6 +134,7 @@ export function LivingSurface({
   // the step's Settings card; the menu chooses another. Neither covers the conversation.
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [fileStep, setFileStep] = useState<string | null>(null);
+  const inRouter = useInRouterContext();
   const [kind, setKind] = useState<CardKind>("settings");
   const present = (node: string | null) => node !== null && graph.nodes.some((n) => n.id === node);
   const [cardFor, setCardFor] = useState<string | null>(selected);
@@ -300,6 +302,7 @@ export function LivingSurface({
           </button>
         ))}
       </div>
+      {inRouter && <OpenFromAddress onFile={(step) => { setFileStep(step); setView("artifact"); }} />}
       {run?.sheet}
       {view === "artifact" && !run?.sheet && (
         <div className="min-h-0" style={{ borderTop: "1px solid var(--line)" }}>
@@ -315,7 +318,7 @@ export function LivingSurface({
       <div className="living min-h-0" data-pane={pane}
            inert={view === "artifact" || run?.sheet ? true : undefined}
            style={{ display: view === "artifact" || run?.sheet ? "none" : undefined }}>
-        <section aria-label="pipeline canvas"
+        <section aria-label="pipeline canvas" data-guide="build.canvas"
                  className="living-canvas relative flex flex-col min-h-0 ml-4 sm:ml-6 mr-3 mb-6 rounded-panel border border-line overflow-hidden">
           <div className="relative flex-1 min-h-0 flex flex-col" data-testid="build-canvas">
             <LivingCanvas
@@ -443,4 +446,19 @@ function inputsOf(node: string, steps: Record<string, AnsweredStep>,
     const edge = (frame?.graph.edges ?? []).find((e) => e.to_node === node && e.to_port === p.name);
     return edge ? { port: p.name, from: { step: processName(edge.from_node) } } : { port: p.name, from: { none: true as const } };
   });
+}
+
+/** **`?view=file&step=<id>` opens the Pipeline file at that step** (a tour stop's address), once:
+ *  the parameters are dropped, so later clicks behave as ever. Only inside a router. */
+function OpenFromAddress({ onFile }: { onFile: (step: string) => void }) {
+  const [params, setParams] = useSearchParams();
+  useEffect(() => {
+    if (params.get("view") !== "file") return;
+    onFile(params.get("step") ?? "");
+    const next = new URLSearchParams(params);
+    next.delete("view"); next.delete("step");
+    setParams(next, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- read once, from the address it opened on
+  }, []);
+  return null;
 }

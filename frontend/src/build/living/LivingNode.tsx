@@ -184,6 +184,7 @@ export function LivingNode({
     <button
       type="button"
       data-node={id}
+      data-guide={`build.step.${id}`}
       data-testid={`living-node-${id}`}
       data-author={author}
       data-measures={measures ? "true" : undefined}

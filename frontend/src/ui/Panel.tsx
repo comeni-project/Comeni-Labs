@@ -1,16 +1,18 @@
 import { useId, type ReactNode } from "react";
 
 /** A titled section of a page: the board's card, with its title row and actions. */
-export function Panel({ title, hint, actions, children, className = "" }: {
+export function Panel({ title, hint, actions, children, className = "", guide }: {
   title?: string;
   hint?: ReactNode;
   actions?: ReactNode;
   children: ReactNode;
   className?: string;
+  /** A guide's or tour's target (`data-guide`). */
+  guide?: string;
 }) {
   const id = useId();
   return (
-    <section aria-labelledby={title ? id : undefined}
+    <section aria-labelledby={title ? id : undefined} data-guide={guide}
              className={`bg-surface border border-line rounded-panel min-w-0 ${className}`}>
       {title && (
         <header className="flex items-baseline gap-[10px] flex-wrap px-5 pt-4 pb-[10px]">

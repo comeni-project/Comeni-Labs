@@ -75,7 +75,7 @@ function Ways({ onClose }: { onClose: () => void }) {
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-start justify-center pt-[12vh] px-4 bg-[var(--scrim)] overflow-y-auto"
          onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div role="dialog" aria-modal="true" aria-label="New analysis"
+      <div role="dialog" aria-modal="true" aria-label="New analysis" data-guide="home.new-analysis"
            onDragEnter={(e) => { if (files(e)) setCarrying((n) => n + 1); }}
            onDragLeave={() => setCarrying((n) => Math.max(0, n - 1))}
            onDrop={() => setCarrying(0)}

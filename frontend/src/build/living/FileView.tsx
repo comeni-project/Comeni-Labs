@@ -8,6 +8,8 @@ export type LineDecoration = {
   hidden?: boolean; mark?: ReactNode; selected?: boolean; onSelect?: () => void;
   /** The line of a value that still needs the person: tinted as one. */
   open?: boolean;
+  /** A guide's or tour's target on this line (`data-guide`). */
+  guide?: string;
 } | null;
 
 /** **`pipeline.yml`, as text a person reads** (#499, direction A): line numbers, folds that open
@@ -61,6 +63,7 @@ export function FileView({ text, decorate, below, onAbout, scrollTo }: {
     drawn.push(
       <span key={index} data-testid="file-line" data-n={index + 1} onClick={deco?.onSelect}
             data-selected={deco?.selected || undefined} data-open={deco?.open || undefined}
+            data-guide={deco?.guide}
             className="grid grid-cols-[44px_18px_minmax(0,1fr)] relative"
             style={{ ...(deco?.selected ? { background: "var(--now-soft)", boxShadow: "inset 3px 0 0 var(--now)" } : {}),
                      ...(deco?.onSelect ? { cursor: "pointer" } : {}),

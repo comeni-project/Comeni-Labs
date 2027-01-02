@@ -156,7 +156,7 @@ export function Analyses({ rows, selected, onSelect, onDownload, pinned, onPin }
 
   const FILTERS: [Filter, string][] = [["all", "All"], ["needs", "Needs you"], ["running", "Running"], ["inQueue", "Queued"], ["pinned", "Pinned"]];
   return (
-    <section aria-label="Analyses" className="flex flex-col gap-2 min-w-0">
+    <section aria-label="Analyses" data-guide="home.analyses" className="flex flex-col gap-2 min-w-0">
       <header className="flex items-start gap-2 flex-wrap lg:flex-nowrap">
         <h2 className="m-0 mr-2 shrink-0 text-[17px] leading-[34px] font-semibold text-ink">Analyses</h2>
         <div role="group" aria-label="Show" className="h-[34px] shrink-0 flex items-center gap-[2px] overflow-x-auto">
