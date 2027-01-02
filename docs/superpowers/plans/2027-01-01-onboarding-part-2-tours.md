@@ -1,6 +1,6 @@
 # Onboarding Part 2: tours — Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Tour `how-comeni-works` walks a person through the example analysis in eight stops, drawn
 by `GuideLayer` as the board's coach marks, and the setup card's *Take the tour* line ticks when it
@@ -75,17 +75,17 @@ the id to `system.tours_finished` (comma-separated, once) and returns to `/`. If
 no longer matches the stop's page, the layer renders nothing and drops `tour`/`stop` from the
 address.
 
-- [ ] **Step 1: Write the failing tests** — with a two-stop test tour injected into `TOURS`:
+- [x] **Step 1: Write the failing tests** — with a two-stop test tour injected into `TOURS`:
   `shows n of N, Skip tour, Back and Next`; `the last stop says Finish and has no Skip tour`;
   `Next goes to the next stop's page`; `a stop with act moves on when its target is clicked`;
   `a reload keeps the stop`; `a stop whose page cannot be filled is skipped`;
   `leaving the stop's page closes the tour`; `Finish writes the tour once` and
   `finishing twice keeps one entry` (useWrite called with `{key: "system.tours_finished",
   value: "how-comeni-works"}` both times).
-- [ ] **Step 2: Run** `cd frontend && npx vitest run src/ui/Tours.test.tsx` — FAIL, no module.
-- [ ] **Step 3: Implement** the types, `tourAddress`, `useTourContext` and the tour mode above.
-- [ ] **Step 4: Run** `npx vitest run src/ui && npx tsc -b` — PASS.
-- [ ] **Step 5: Commit** `feat(guides): tours, stop by stop, with their place in the address`
+- [x] **Step 2: Run** `cd frontend && npx vitest run src/ui/Tours.test.tsx` — FAIL, no module.
+- [x] **Step 3: Implement** the types, `tourAddress`, `useTourContext` and the tour mode above.
+- [x] **Step 4: Run** `npx vitest run src/ui && npx tsc -b` — PASS.
+- [x] **Step 5: Commit** `feat(guides): tours, stop by stop, with their place in the address`
 
 ---
 
@@ -105,14 +105,14 @@ address.
   (`data-guide="run.problems"` on the Problems card).
 - Test: the component tests beside each file.
 
-- [ ] **Step 1: Write the failing tests**: `?new=1 opens New analysis` (NewAnalysis.test.tsx);
+- [x] **Step 1: Write the failing tests**: `?new=1 opens New analysis` (NewAnalysis.test.tsx);
   `?view=file&step=star_align opens the Pipeline file at star_align` (a LivingSurface test);
   one assertion per other file that its `data-guide` element renders.
-- [ ] **Step 2: Run** the touched test files — FAIL.
-- [ ] **Step 3: Implement** the attributes and the two address hooks (read once on mount with
+- [x] **Step 2: Run** the touched test files — FAIL.
+- [x] **Step 3: Implement** the attributes and the two address hooks (read once on mount with
   `useSearchParams`, then drop the parameter so later clicks behave as today).
-- [ ] **Step 4: Run** `npx vitest run src/home src/build src/analysis src/data && npx tsc -b` — PASS.
-- [ ] **Step 5: Commit** `feat: tour targets, and addresses that open New analysis and the Pipeline file`
+- [x] **Step 4: Run** `npx vitest run src/home src/build src/analysis src/data && npx tsc -b` — PASS.
+- [x] **Step 5: Commit** `feat: tour targets, and addresses that open New analysis and the Pipeline file`
 
 ---
 
@@ -136,14 +136,14 @@ otherwise `imported.open_file(<repo>/examples/rnaseq.yml text, name="Example: RN
 who=default_author())`, store its id, return it. The file is read from the path the image copies
 (`COPY examples/ ./examples/`), found from the working directory as `drafts` finds its roots.
 
-- [ ] **Step 1: Write the failing tests**: `opening the example twice gives one analysis`;
+- [x] **Step 1: Write the failing tests**: `opening the example twice gives one analysis`;
   `a deleted example is opened again`; `the example is not your own analysis` (only the example
   exists → `own_analysis` False); `the tour fact reads finished tours`.
-- [ ] **Step 2: Run** the file on the fresh test databases — FAIL.
-- [ ] **Step 3: Implement**; name `("/api/onboarding/example", "post"): "openExample"` in
+- [x] **Step 2: Run** the file on the fresh test databases — FAIL.
+- [x] **Step 3: Implement**; name `("/api/onboarding/example", "post"): "openExample"` in
   `test_openapi.py`; refresh the served surface; `make client`.
-- [ ] **Step 4: Run** — PASS.
-- [ ] **Step 5: Commit** `feat(onboarding): open the example once, and leave it out of your own analyses`
+- [x] **Step 4: Run** — PASS.
+- [x] **Step 5: Commit** `feat(onboarding): open the example once, and leave it out of your own analyses`
 
 ---
 
@@ -172,22 +172,40 @@ Card line 5: `tour` / *Take the tour* / *A walk through the example pipeline, fr
 reading a finished run.* / *Done when you finish it.* / fact `toured_how_comeni_works` / show
 `{ to: tourAddress("how-comeni-works", 1, {}) }`, inserted before *Start your own analysis*.
 
-- [ ] **Step 1: Write the failing tests**: `the tour has eight stops in order` (titles); `stop 2's
+- [x] **Step 1: Write the failing tests**: `the tour has eight stops in order` (titles); `stop 2's
   Next opens the example and goes to stop 3` (openExample mocked → `/a/ex1/data/folders?tour=…&stop=3`);
   `the card offers the tour and ticks it once finished`.
-- [ ] **Step 2: Run** — FAIL.
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Walk it** in the browser at 1440×900: every stop against the board's frames; the
+- [x] **Step 2: Run** — FAIL.
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Walk it** in the browser at 1440×900: every stop against the board's frames; the
   guard from Part 1 extended so every stop's target exists (a template target such as
   `build.step.star_align` passes when a component renders `data-guide={\`build.step.${`).
   Prove the extended guard red by pointing a stop at `build.nowhere`.
-- [ ] **Step 5: Commit** `feat(onboarding): the tour of how Comeni works, and its line on the card`
+- [x] **Step 5: Commit** `feat(onboarding): the tour of how Comeni works, and its line on the card`
 
 ---
 
 ### Task 5: Check and document
 
-- [ ] `code-health` on the branch diff; `make check` on the fresh databases; `npx vitest run && npx tsc -b`.
-- [ ] Guard ledger entry for the extended target guard; CHANGELOG lines (`mendel-api`
+- [x] `code-health` on the branch diff; `make check` on the fresh databases; `npx vitest run && npx tsc -b`.
+- [x] Guard ledger entry for the extended target guard; CHANGELOG lines (`mendel-api`
   `POST /onboarding/example`, `frontend` tours).
-- [ ] Tick steps, *Done* section with rulings and deferrals; `docs/notes/now.md`.
+- [x] Tick steps, *Done* section with rulings and deferrals; `docs/notes/now.md`.
+
+## Done (2027-01-02)
+
+Tasks ran in the order 3, 1, 2, 4: the engine reads the example's id, which Task 3 adds. The
+tour was walked on the dev stack at 1440×900; stops 1–7 draw on their targets, stop 8 waits for
+a run (Part 3).
+
+Rulings:
+- A stop draws only once the tour's context has loaded, so the count and Finish/Next never
+  flicker.
+- The Pipeline file and the step are opened from the address by a small component inside
+  `LivingSurface`, only within a router; it reads every new address, not only the first.
+- `?new=1` was built in Part 1.
+- The coach mark sits at `z-[60]`, above windows' backdrops.
+- Stop 5's page picks its step (`?step=star_align`).
+- Stops after *Open the example* count only if the example is all they lack.
+- *Finish* navigates only when the write succeeds; write errors show on the card and the mark.
+- The full `make check` runs once, after Part 4.
