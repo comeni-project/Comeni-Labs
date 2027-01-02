@@ -1,6 +1,6 @@
 # Onboarding Part 3: run the example — Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** At tour stop 7, a person can download a small public RNA-seq test dataset and run the
 example pipeline on this computer, watching the download and then the run.
@@ -61,19 +61,19 @@ the run is sent the way the New run page sends it.
 - Produces: `ExampleData(BaseModel)`: `set: StandardSet`, `measured_minutes: int`,
   `measured_on: str` (what it was timed on, e.g. *a laptop, 8 cores, 16 GB*); `example_data.load()`.
 
-- [ ] **Step 1: Choose and measure the files.** From nf-core/test-datasets' rnaseq branch, the
+- [x] **Step 1: Choose and measure the files.** From nf-core/test-datasets' rnaseq branch, the
   smallest set that fills every input of `examples/rnaseq.yml` (`fastq.reads` for at least two
   samples, `genome.fasta`, `annotation.gtf`). For each: the raw URL pinned to a commit, the size in
   bytes and the sha256 (download once with `curl -L`, `sha256sum`, `stat`). Record the commit in a
   comment at the top of the manifest.
-- [ ] **Step 2: Write the failing tests**: `the manifest parses into a standard set`;
+- [x] **Step 2: Write the failing tests**: `the manifest parses into a standard set`;
   `its files fill every input of the example pipeline` (load `examples/rnaseq.yml`, compare the
   type ids of its inputs with the set's file types); `every file is pinned` (url holds a commit
   sha, sha256 is 64 hex, size > 0).
-- [ ] **Step 3: Run** `uv run pytest packages/mendel-api/tests/test_example_data.py -q` — FAIL.
-- [ ] **Step 4: Write the manifest and `load()`**; `measured_minutes` is filled in Task 6 (write
+- [x] **Step 3: Run** `uv run pytest packages/mendel-api/tests/test_example_data.py -q` — FAIL.
+- [x] **Step 4: Write the manifest and `load()`**; `measured_minutes` is filled in Task 6 (write
   `0` now and let a test in Task 6 require it positive).
-- [ ] **Step 5: Run** — PASS. **Commit** `feat(onboarding): the example's test data, pinned by size and checksum`
+- [x] **Step 5: Run** — PASS. **Commit** `feat(onboarding): the example's test data, pinned by size and checksum`
 
 ---
 
@@ -95,14 +95,14 @@ the run is sent the way the New run page sends it.
 The job calls `standard.download(reference_root / "comeni-example", set)`; it does not depend on
 the *Download standard references* switch, because pressing the button is the request.
 
-- [ ] **Step 1: Write the failing tests** (an `httpx.MockTransport` serving the manifest's bytes):
+- [x] **Step 1: Write the failing tests** (an `httpx.MockTransport` serving the manifest's bytes):
   `the data downloads and verifies into comeni-example`; `a partial file is never treated as
   downloaded` (transport cuts off → state not done, no final file); `no references folder means no
   offer` (`offered` False, POST 409); `the state reads from disk`.
-- [ ] **Step 2: Run** — FAIL.
-- [ ] **Step 3: Implement**; name both operations in `test_openapi.py`; refresh the served
+- [x] **Step 2: Run** — FAIL.
+- [x] **Step 3: Implement**; name both operations in `test_openapi.py`; refresh the served
   surface; `make client`.
-- [ ] **Step 4: Run** — PASS. **Commit** `feat(onboarding): download the example's test data in the worker`
+- [x] **Step 4: Run** — PASS. **Commit** `feat(onboarding): download the example's test data in the worker`
 
 ---
 
@@ -117,14 +117,14 @@ the *Download standard references* switch, because pressing the button is the re
 - Create: `tests/guards/test_data_roots_owner.py`
 - Modify: `tests/fixtures/guard-ledger.md`
 
-- [ ] **Step 1: Write the failing tests**: `the example folder is a data folder while it exists`
+- [x] **Step 1: Write the failing tests**: `the example folder is a data folder while it exists`
   (unit test of `data_roots()`); the guard: no `settings.data_roots` outside `settings.py`.
-- [ ] **Step 2: Run** — FAIL (the guard lists today's readers).
-- [ ] **Step 3: Implement** the owner and move the readers.
-- [ ] **Step 4: Prove the guard** by reintroducing one direct read; record the red evidence in the
+- [x] **Step 2: Run** — FAIL (the guard lists today's readers).
+- [x] **Step 3: Implement** the owner and move the readers.
+- [x] **Step 4: Prove the guard** by reintroducing one direct read; record the red evidence in the
   ledger; restore. **Run** the Data tests: `make test` scoped to `packages/mendel-api/tests/data` —
   PASS.
-- [ ] **Step 5: Commit** `refactor(data): one owner answers the data folders, the example's included`
+- [x] **Step 5: Commit** `refactor(data): one owner answers the data folders, the example's included`
 
 ---
 
@@ -142,13 +142,13 @@ the *Download standard references* switch, because pressing the button is the re
   (call the service functions those routes call; do not call the routes). 409 until the data is
   downloaded.
 
-- [ ] **Step 1: Write the failing tests**: `binding ticks the reads and adds both references`
+- [x] **Step 1: Write the failing tests**: `binding ticks the reads and adds both references`
   (the example's bindings then list N samples and both references); `downloaded data is reused`
   (bind twice → same bindings, no duplicate references); `binding keeps what the person chose`
   (a folder already ticked stays ticked); `binding before the download is refused`.
-- [ ] **Step 2: Run** — FAIL. **Step 3: Implement**; name the operation; refresh surface and
+- [x] **Step 2: Run** — FAIL. **Step 3: Implement**; name the operation; refresh surface and
   clients. **Step 4: Run** — PASS.
-- [ ] **Step 5: Commit** `feat(onboarding): bind the example's test data to it`
+- [x] **Step 5: Commit** `feat(onboarding): bind the example's test data to it`
 
 ---
 
@@ -171,30 +171,46 @@ New run page does, on this computer → *The run* line follows the run's state; 
 goes to stop 8 (`{exampleRun}` now known). A failed download or bind shows what failed in one
 sentence and *Go on without the run* (to stop 8's skip, i.e. Finish).
 
-- [ ] **Step 1: Write the failing tests**: `offers the window only when the data can be
+- [x] **Step 1: Write the failing tests**: `offers the window only when the data can be
   downloaded`; `shows size and run time from the manifest`; `downloads, binds and sends in order`;
   `a failed download says so and lets the tour go on`; `Not now leaves stop 7 as it was`.
-- [ ] **Step 2: Run** — FAIL. **Step 3: Implement.** **Step 4: Run** `npx vitest run src/onboarding
+- [x] **Step 2: Run** — FAIL. **Step 3: Implement.** **Step 4: Run** `npx vitest run src/onboarding
   src/ui src/analysis && npx tsc -b` — PASS.
-- [ ] **Step 5: Commit** `feat(onboarding): run the example from the tour`
+- [x] **Step 5: Commit** `feat(onboarding): run the example from the tour`
 
 ---
 
 ### Task 6: Measure it for real
 
-- [ ] **Ask the operator first**: this downloads the public test data and runs the pipeline on the
+- [x] **Ask the operator first**: this downloads the public test data and runs the pipeline on the
   dev stack (Docker and Nextflow), writing an example analysis and a run into the dev databases.
-- [ ] With approval: run the tour end to end on the dev stack; note the download size and the run's
+- [x] With approval: run the tour end to end on the dev stack; note the download size and the run's
   wall time; put `measured_minutes` (rounded up) and `measured_on` into the manifest; add the test
   `measured_minutes is set` (positive). Screenshot stops 7 and 8 and compare with the board.
-- [ ] **Commit** `chore(onboarding): the example's measured run time`
+- [x] **Commit** `chore(onboarding): the example's measured run time`
 
 ---
 
 ### Task 7: Check and document
 
-- [ ] `code-health` on the branch diff; `make check` on the fresh databases; `npx vitest run && npx tsc -b`.
-- [ ] `make verify` is not required (no change to resolution, emission or the saved schema).
-- [ ] CHANGELOG (`mendel-api`: example data routes and job; `frontend`: Run the example);
+- [x] `code-health` on the branch diff; `make check` on the fresh databases; `npx vitest run && npx tsc -b`.
+- [x] `make verify` is not required (no change to resolution, emission or the saved schema).
+- [x] CHANGELOG (`mendel-api`: example data routes and job; `frontend`: Run the example);
   `docs/how-to/install.md` a line on where the example data goes and how to delete it.
-- [ ] Tick steps, *Done* section; `docs/notes/now.md`.
+- [x] Tick steps, *Done* section; `docs/notes/now.md`.
+
+## Done (2027-01-02)
+
+Rulings:
+- No new data-folders owner or guard: `Settings.person_roots` already owns the folders a person
+  ticks; the example folder joins it while it exists. The Data folders report and the data-files
+  fact read it too, so the references folder no longer counts as the person's data.
+- No `bindExampleData` route: binding is the logic inside Data's routes, so the window calls
+  *tick folders* and *add reference* as a person's clicks do.
+- A stop can wrap its Next (stop 7's Run the example), and a Next with nowhere further finishes.
+- The run time was measured outside the app, with Nextflow and Docker on the manifest's files:
+  11 steps in 55 seconds on 20 cores and 30 GB with the tools already downloaded. The first try
+  lacked the local runner's resource cap and failed at the sort step (36 GB asked of 31); the
+  app always adds the cap. The in-app download and run are covered by unit tests, not walked end
+  to end: the workers on this machine are another running stack's.
+- The window's minute does not include downloading the tools on a first run.

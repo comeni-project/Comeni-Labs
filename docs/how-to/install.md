@@ -104,6 +104,11 @@ Only Mendel's worker writes it; the rest read it like the data folder. Downloads
 switch on **Settings → Registry → Download standard references** (or set
 `COMENI_REFERENCE_DOWNLOADS=true`). Off, Comeni makes no such request.
 
+The tour's **Run the example** downloads a small public test dataset (about 9 MB, from
+nf-core/test-datasets) into `comeni-example` inside that same folder, only when you press
+*Download and run*; it does not need the switch above. While that folder exists you can tick it
+like your own data. Delete the folder to remove it.
+
 ## Keep or forget your work between starts
 
 By default the app keeps everything between one start and the next: your analyses, drafts,
