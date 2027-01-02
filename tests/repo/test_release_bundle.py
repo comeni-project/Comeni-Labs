@@ -90,7 +90,8 @@ def test_the_built_services_run_the_published_images_at_this_version(config, com
             assert image == f"{release_bundle.WEB_IMAGE}:${{COMENI_VERSION}}", name
         else:
             # `comeni start --maintainer` points COMENI_SERVER_IMAGE at the forge image.
-            assert image == f"${{COMENI_SERVER_IMAGE:-{release_bundle.PYTHON_IMAGE}}}:${{COMENI_VERSION}}", name
+            server = f"${{COMENI_SERVER_IMAGE:-{release_bundle.PYTHON_IMAGE}}}"
+            assert image == f"{server}:${{COMENI_VERSION}}", name
 
 
 def test_the_bundle_mounts_nothing_from_a_checkout(bundle, compose):

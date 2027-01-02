@@ -107,7 +107,8 @@ def _jobs() -> dict:
 def test_each_image_is_built_natively_for_both_architectures():
     images = _jobs()["images"]
     matrix = images["strategy"]["matrix"]
-    assert {i["name"] for i in matrix["image"]} == {"comeni", "comeni-forge", "comeni-web", "comeni-labs"}
+    assert {i["name"] for i in matrix["image"]} == {
+        "comeni", "comeni-forge", "comeni-web", "comeni-labs"}
     assert {(p["arch"], p["runner"]) for p in matrix["platform"]} == {
         ("amd64", "ubuntu-latest"), ("arm64", "ubuntu-24.04-arm")}
     [build] = [s for s in images["steps"] if s.get("id") == "build"]
