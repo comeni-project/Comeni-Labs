@@ -207,3 +207,28 @@ def test_the_data_route_reads_from_disk_and_queues_the_download(monkeypatch, tmp
     assert client.get("/api/onboarding/example/data").json()["status"]["state"] == "absent"
     assert client.post("/api/onboarding/example/data").status_code == 202
     assert queued == [("download_example_data", "example-data")]
+
+
+def test_the_example_folder_is_a_persons_folder_while_it_exists(tmp_path):
+    from mendel_api.settings import Settings
+
+    data, refs = tmp_path / "data", tmp_path / "refs"
+    data.mkdir()
+    refs.mkdir()
+    here = Settings(data_roots=[data], reference_root=refs)
+    assert here.person_roots == [data]
+    (refs / "comeni-example").mkdir()
+    assert here.person_roots == [data, refs / "comeni-example"]
+
+
+def test_reference_files_are_not_the_persons_data(monkeypatch, tmp_path):
+    from mendel_api.services import reports
+
+    data, refs = tmp_path / "data", tmp_path / "refs"
+    data.mkdir()
+    refs.mkdir()
+    (refs / "genome.fasta").write_text(">chr1\n")
+    monkeypatch.setattr(settings, "data_roots", [data, refs])
+    monkeypatch.setattr(settings, "reference_root", refs)
+    assert DataFiles().check() is False
+    assert reports.REPORTERS["system.data_folders"]() == [{"folder": str(data)}]

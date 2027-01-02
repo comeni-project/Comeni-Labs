@@ -171,8 +171,12 @@ class Settings(BaseSettings):
     @property
     def person_roots(self) -> list[Path]:
         """The data roots a person ticks folders in: all but the reference folder, whose files
-        are chosen as standard references and are never anybody's samples (#514)."""
-        return [root for root in self.data_roots if root != self.reference_root]
+        are chosen as standard references and are never anybody's samples (#514). The example's
+        test data (onboarding, Run the example) sits inside the reference folder and is ticked
+        like a person's own folder, so it is one while it exists."""
+        roots = [root for root in self.data_roots if root != self.reference_root]
+        example = self.reference_root / "comeni-example" if self.reference_root else None
+        return [*roots, example] if example is not None and example.is_dir() else roots
 
     @model_validator(mode="after")
     def _the_forge_needs_git(self) -> "Settings":

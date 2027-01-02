@@ -54,7 +54,7 @@ class DataFiles(Fact):
     def check(self) -> bool:
         from mendel_api.settings import settings
 
-        roots = self._roots if self._roots is not None else settings.data_roots
+        roots = self._roots if self._roots is not None else settings.person_roots
         return any(_holds_a_file(Path(root), _DEPTH) for root in roots)
 
 
