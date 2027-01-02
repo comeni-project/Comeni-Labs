@@ -91,6 +91,7 @@ export function RunExample({ example, next, children }: {
                   <dd className="m-0">{view.minutes > 0 ? `About ${view.minutes} minutes on ${view.measured_on}` : "Not measured yet"}</dd>
                 </dl>
                 <p className="m-0 text-[12.5px] text-ink-3">You can skip this and run your own data later.</p>
+                {sending.error && <p role="alert" className="m-0 text-[12.5px] text-needs-you-ink">Not ready to run: {sending.error}</p>}
                 <span className="flex gap-2 pt-1">
                   <button type="button" onClick={() => void run()} className={PRIMARY}>Download and run</button>
                   <button type="button" onClick={() => setPhase({ at: "closed" })} className={SECONDARY}>Not now</button>
