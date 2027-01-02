@@ -66,9 +66,12 @@ database is in a Docker volume beside the folder, and each install on a machine 
 another disk), and `comeni restore FILE` brings an install back, here or on a new machine. An
 upgrade is the next release's `comeni start`, which makes a full backup first. Comeni listens on this machine only unless
 started with `--share`: it has no accounts yet, and its analyses run Docker on the machine. The
-release runs the production configuration: registry code must be signed. It has **no forge**:
-importing tools and committing to a registry need git, which the release image leaves out to stay
-small; use a source install for the forge. Not supported: Podman, and Windows outside WSL.
+release runs the production configuration: registry code must be signed. It has **no forge**
+unless you start it with `comeni start --maintainer` (or `sh -s -- --maintainer` after the install
+line): that runs the image with git and switches the forge on, and the install remembers it;
+`--no-maintainer` switches back. The forge's GitHub token and registry repository are set in
+**Settings → Registry → Publishing**; the token is kept encrypted. Not supported: Podman, and
+Windows outside WSL.
 
 ## From source (development)
 
