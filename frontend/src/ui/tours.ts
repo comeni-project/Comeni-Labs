@@ -55,6 +55,18 @@ export const TOURS: Record<string, Tour> = {
         body: "This shows what each step used compared with this computer's cores and memory, and what the run produced. Steps, Outputs and Console are in the menu on the left. The report keeps every choice and its reason." },
     ],
   },
+  "the-forge": {
+    id: "the-forge",
+    title: "The forge",
+    stops: [
+      { page: "/registry?q=dragen", target: "registry.forge-this", title: "Import a tool",
+        body: "Forge this brings in a tool that isn't in your registry yet. The forge reads the tool's source and drafts a registry entry for it, tests included." },
+      { page: "/forge", target: "forge.proposals", title: "Review what the forge drafted",
+        body: "Proposals move from Needs you to Merged. Open one to see each field the forge filled in and why. Fix anything wrong and run the tests before you approve it." },
+      { page: "/registry/releases", target: "registry.cut-release", title: "Publish a release",
+        body: "Merged tools wait here until you publish a release. Releases are signed, and other installs pick them up the next time they check." },
+    ],
+  },
 };
 
 /** **A stop's address**: its page filled from the context, with `?tour=` and `?stop=` (1-based)

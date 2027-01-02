@@ -166,3 +166,11 @@ it("a stop can wrap its Next, and a Next with nowhere to go finishes", async () 
   await waitFor(() => expect(puts).toEqual([{ url: "/api/settings/system.tours_finished", body: { value: "wrapped" } }]));
   await waitFor(() => expect(router.state.location.search).toBe(""));
 });
+
+it("the forge tour has three stops", () => {
+  expect(TOURS["the-forge"].stops.map((s) => [s.page, s.target, s.title])).toEqual([
+    ["/registry?q=dragen", "registry.forge-this", "Import a tool"],
+    ["/forge", "forge.proposals", "Review what the forge drafted"],
+    ["/registry/releases", "registry.cut-release", "Publish a release"],
+  ]);
+});
