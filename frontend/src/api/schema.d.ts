@@ -787,6 +787,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/onboarding/example/data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The example's test data as it stands, for the tour's Run the example */
+        get: operations["readExampleData"];
+        put?: never;
+        /** Download the example's test data into the references folder */
+        post: operations["downloadExampleData"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/pipeline/authoring/vocabulary": {
         parameters: {
             query?: never;
@@ -4048,6 +4066,23 @@ export interface components {
         Example: {
             /** Draft Id */
             draft_id: string;
+        };
+        /**
+         * ExampleDataView
+         * @description The test data as it stands on disk, and what the window at the tour's stop 7 says.
+         */
+        ExampleDataView: {
+            /** Offered */
+            offered: boolean;
+            /** Size */
+            size: number;
+            /** Minutes */
+            minutes: number;
+            /** Measured On */
+            measured_on: string;
+            status: components["schemas"]["StandardState"];
+            /** Folder */
+            folder?: string | null;
         };
         /**
          * Fact
@@ -8629,6 +8664,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Example"];
+                };
+            };
+        };
+    };
+    readExampleData: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExampleDataView"];
+                };
+            };
+        };
+    };
+    downloadExampleData: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExampleDataView"];
                 };
             };
         };

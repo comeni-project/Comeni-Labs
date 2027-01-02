@@ -1,6 +1,7 @@
 """What the setup card reads: each fact about this install, answered where its data is."""
 
 import httpx
+import pytest
 from fastapi.testclient import TestClient
 from mendel_api.main import create_app
 from mendel_api.services import onboarding
@@ -138,3 +139,71 @@ def test_the_route_opens_the_example(monkeypatch, tmp_path):
     client = TestClient(create_app())
     first = client.post("/api/onboarding/example").json()["draft_id"]
     assert client.post("/api/onboarding/example").json()["draft_id"] == first
+
+
+def _tiny_set(monkeypatch, files: dict[str, bytes]):
+    """An example data set of small files, served by a local transport."""
+    import hashlib
+
+    from comeni_core.declared.vocabulary import StandardSet
+    from mendel_api.services import example_data
+
+    entries = [{"type_id": "fastq.reads", "file": {
+        "set": "rnaseq", "label": name, "url": f"https://example.test/{name}",
+        "sha256": hashlib.sha256(body).hexdigest(), "size": len(body), "licence": "MIT"}}
+        for name, body in files.items()]
+    data = example_data.ExampleData(set=StandardSet(set="rnaseq", label="t", files=entries),
+                                    measured_minutes=4, measured_on="a laptop")
+    monkeypatch.setattr(example_data, "load", lambda: data)
+    return data
+
+
+def test_the_data_downloads_and_verifies_into_comeni_example(monkeypatch, tmp_path):
+    files = {"a_1.fastq.gz": b"reads one", "a_2.fastq.gz": b"reads two"}
+    _tiny_set(monkeypatch, files)
+    monkeypatch.setattr(settings, "reference_root", tmp_path)
+    transport = httpx.MockTransport(
+        lambda r: httpx.Response(200, content=files[r.url.path.lstrip("/")]))
+    onboarding.download_example_data(client=httpx.Client(transport=transport))
+    folder = tmp_path / "comeni-example" / "rnaseq"
+    assert (folder / "a_1.fastq.gz").read_bytes() == b"reads one"
+    view = onboarding.example_data_view()
+    assert view.status.state == "ready" and view.offered and view.minutes == 4
+    assert view.measured_on == "a laptop"
+
+
+def test_a_partial_file_is_never_treated_as_downloaded(monkeypatch, tmp_path):
+    from mendel_api.services.data import standard
+
+    files = {"a_1.fastq.gz": b"reads one"}
+    _tiny_set(monkeypatch, files)
+    monkeypatch.setattr(settings, "reference_root", tmp_path)
+    transport = httpx.MockTransport(lambda r: httpx.Response(200, content=b"read"))
+    with pytest.raises(standard.Failed):
+        onboarding.download_example_data(client=httpx.Client(transport=transport))
+    assert not (tmp_path / "comeni-example" / "rnaseq" / "a_1.fastq.gz").exists()
+    assert onboarding.example_data_view().status.state != "ready"
+
+
+def test_no_references_folder_means_no_offer(monkeypatch):
+    _tiny_set(monkeypatch, {"a_1.fastq.gz": b"x"})
+    monkeypatch.setattr(settings, "reference_root", None)
+    assert onboarding.example_data_view().offered is False
+    refused = TestClient(create_app()).post("/api/onboarding/example/data")
+    assert refused.status_code == 409
+
+
+def test_the_data_route_reads_from_disk_and_queues_the_download(monkeypatch, tmp_path):
+    queued = []
+    _tiny_set(monkeypatch, {"a_1.fastq.gz": b"x"})
+    monkeypatch.setattr(settings, "reference_root", tmp_path)
+
+    async def enqueue(name, *args, **kwargs):
+        queued.append((name, kwargs.get("job_id")))
+
+    from mendel_api import jobs
+    monkeypatch.setattr(jobs, "enqueue", enqueue)
+    client = TestClient(create_app())
+    assert client.get("/api/onboarding/example/data").json()["status"]["state"] == "absent"
+    assert client.post("/api/onboarding/example/data").status_code == 202
+    assert queued == [("download_example_data", "example-data")]

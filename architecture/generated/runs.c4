@@ -20,6 +20,7 @@ model {
   comeni.mendel.inspect_child -[runs]-> comeni.lib.comeni_inspect.runners
   comeni.mendel.worker -[runs]-> comeni.app.mendel_api.agent_seam
   comeni.mendel.worker -[runs]-> comeni.app.mendel_api.data
+  comeni.mendel.worker -[runs]-> comeni.app.mendel_api.errors
   comeni.mendel.worker -[runs]-> comeni.app.mendel_api.forge
   comeni.mendel.worker -[runs]-> comeni.app.mendel_api.gates
   comeni.mendel.worker -[runs]-> comeni.app.mendel_api.jobs

@@ -215,3 +215,60 @@ def onboarding() -> Onboarding:
         tours_finished=_tours_finished(),
         example=_example_id(),
     )
+
+
+# --- The example's test data (Run the example) ---------------------------------------------
+
+EXAMPLE_FOLDER = "comeni-example"
+"""Where the example's test data goes, inside the references folder: the one folder Comeni may
+write, as the data folders are read-only."""
+
+
+class ExampleDataView(BaseModel):
+    """The test data as it stands on disk, and what the window at the tour's stop 7 says."""
+
+    offered: bool
+    """A references folder is configured, so the data can be downloaded here."""
+    size: int
+    minutes: int
+    measured_on: str
+    status: "StandardState"
+    folder: str | None = None
+    """Where the files are, once downloaded."""
+
+
+def example_data_root() -> Path | None:
+    from mendel_api.settings import settings
+
+    return settings.reference_root / EXAMPLE_FOLDER if settings.reference_root else None
+
+
+def example_data_view() -> ExampleDataView:
+    from mendel_api.services import example_data
+    from mendel_api.services.data import standard
+
+    data, root = example_data.load(), example_data_root()
+    status = standard.state(root, data.set) if root else standard.StandardState(state="absent")
+    ready = status.state == "ready"
+    return ExampleDataView(offered=root is not None, size=data.set.size,
+                           minutes=data.measured_minutes, measured_on=data.measured_on,
+                           status=status,
+                           folder=str(root / data.set.set) if ready and root else None)
+
+
+def download_example_data(*, client: httpx.Client | None = None) -> None:
+    """Fetch and verify the test data into the references folder (the worker's job). Raises
+    `standard.Failed`, having written why beside the set."""
+    from mendel_api.services import example_data
+    from mendel_api.services.data import standard
+
+    root = example_data_root()
+    if root is None:
+        raise standard.Failed("no references folder is configured on this installation")
+    root.mkdir(parents=True, exist_ok=True)
+    standard.download(root, example_data.load().set, client=client)
+
+
+from mendel_api.services.data.standard import StandardState  # noqa: E402 — for the model above
+
+ExampleDataView.model_rebuild()

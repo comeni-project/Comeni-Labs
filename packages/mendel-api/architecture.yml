@@ -94,6 +94,7 @@ components:
       - mendel_api.services.attention
       - mendel_api.routes.onboarding
       - mendel_api.services.onboarding
+      - mendel_api.services.example_data
       - mendel_api.identity
     crosscutting: true
   app:

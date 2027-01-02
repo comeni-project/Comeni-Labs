@@ -1122,7 +1122,7 @@ model {
             color mendel
           }
           metadata {
-            modules 'mendel_api.refusals, mendel_api.routes.health, mendel_api.routes.attention, mendel_api.services.attention, mendel_api.routes.onboarding, mendel_api.services.onboarding, mendel_api.identity'
+            modules 'mendel_api.refusals, mendel_api.routes.health, mendel_api.routes.attention, mendel_api.services.attention, mendel_api.routes.onboarding, mendel_api.services.onboarding, mendel_api.services.example_data, mendel_api.identity'
           }
         }
         app = component 'Web app' {

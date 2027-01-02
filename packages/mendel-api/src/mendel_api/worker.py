@@ -72,6 +72,20 @@ async def download_standard_reference(ctx: dict, set_id: str) -> str:
     return "ready"
 
 
+async def download_example_data(ctx: dict) -> str:
+    """Download and verify the example's test data (onboarding, Run the example), in a thread.
+    Pressing *Download and run* is the request: it does not wait on the references switch."""
+    from mendel_api.services import onboarding
+    from mendel_api.services.data import standard
+
+    try:
+        await asyncio.to_thread(onboarding.download_example_data)
+    except standard.Failed as failed:
+        logging.getLogger(__name__).warning("example data: %s", failed)
+        return "failed"
+    return "ready"
+
+
 async def sweep_lost_gates(ctx: dict) -> int:
     """Fail every gate whose worker never finished it (issue 278). Returns how many.
 
@@ -183,6 +197,7 @@ class WorkerSettings:
         func(scan_analysis_data, timeout=3600, max_tries=1, keep_result=0),
         # One try and no kept result: a failure is written beside the set; Retry queues again.
         func(download_standard_reference, timeout=4 * 3600, max_tries=1, keep_result=0),
+        func(download_example_data, timeout=3600, max_tries=1, keep_result=0),
         # One try: a failed sync is recorded and shown, and waits for tomorrow or *Sync now*.
         func(sync_catalogue_job, timeout=1800, max_tries=1),
         # No kept result: it would hold the job id and refuse the next attempt.
